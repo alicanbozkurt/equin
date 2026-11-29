@@ -59,7 +59,7 @@ export class EngineUnavailableError extends Error {}
 export const engineHostDaemon = defineDaemon({
   name: "browser-engine.host",
   description:
-    "The Browser app's engine host: one detached process per machine owning the Chromium (persistent profile) whose pages the app's tabs stream, so tabs survive backend restarts. Launched when a tab first attaches; exits 30 min after its last page and socket.",
+    "The Browser app's engine host: one detached process per machine owning the Chromium (persistent profile) whose pages the app's tabs stream, so tabs survive backend restarts. Launched when a tab first attaches (or at main's boot with Keep the browser engine running on); exits 30 min after its last page, socket and lease.",
   startedBy: "on-demand",
   // The process is machine-wide; the record is per backend — whichever one
   // launches or finds it.

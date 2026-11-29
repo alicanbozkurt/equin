@@ -12,7 +12,8 @@
  * Run as a self-contained bundle of this file (`infra/spawn/daemon/bundle`:
  * `bun <bundle>/…/bin/host.js --launched-by <namespace> --code-id <id>`), never
  * from a checkout — main's checkouts are per-commit slots a later build may
- * rewrite or delete under a process that outlives its backend. Exits 30 min after its last page and socket went, on `POST /shutdown`, or on
+ * rewrite or delete under a process that outlives its backend. Exits 30 min
+ * after its last page, socket and lease (`HOLD_PATH`) went, on `POST /shutdown`, or on
  * SIGTERM/SIGINT/SIGHUP — closing the browser first, which flushes the profile.
  *
  * Plan: research/2026-10-24-apps-browser-streamed-chromium.md
@@ -26,6 +27,7 @@ import { browserDir } from "@plugins/apps/plugins/browser/data-dirs";
 import { ENGINE_PROTOCOL, ENGINE_WS_PATH } from "../core";
 import { browserEngineDir, browserEngineUploadsDir } from "../data-dirs";
 import {
+  HOLD_PATH,
   HOST_FILES,
   HostShutdownBodySchema,
   type EngineHostStatus,
@@ -139,10 +141,11 @@ async function route(
   srv: Bun.Server<SocketData>,
 ): Promise<Response | undefined> {
   const { pathname } = new URL(req.url);
-  if (pathname === ENGINE_WS_PATH) {
+  if (pathname === ENGINE_WS_PATH || pathname === HOLD_PATH) {
+    const role = pathname === HOLD_PATH ? "hold" : "tab";
     if (
       srv.upgrade(req, {
-        data: { key: null, queue: Promise.resolve(), upload: null },
+        data: { role, key: null, queue: Promise.resolve(), upload: null },
       })
     ) {
       return undefined;

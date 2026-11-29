@@ -59,6 +59,11 @@ const FRAME_QUALITY = 70;
 const MAX_BUFFERED = 512 * 1024;
 
 export interface SocketData {
+  /**
+   * `tab`: a viewed tab (`ENGINE_WS_PATH`, the wire in `core/protocol.ts`).
+   * `hold`: a lease (`HOLD_PATH`) — it says nothing; its being open is the point.
+   */
+  role: "tab" | "hold";
   /** The key this socket attached to; `null` before its `attach`. */
   key: string | null;
   /** Messages are handled one at a time, in arrival order. */
@@ -105,6 +110,8 @@ interface RemotePage {
 const pages = new Map<string, RemotePage>();
 const byPage = new Map<Page, RemotePage>();
 const sockets = new Set<ClientSocket>();
+/** Open leases (`HOLD_PATH`): while any is, the host stays up with its browser started. */
+const holders = new Set<ClientSocket>();
 /** Pages this host is creating itself — `context.on("page")` must not adopt them as popups. */
 const ownPages = new WeakSet<Page>();
 const pendingOwn = new Set<Promise<Page>>();
@@ -112,6 +119,8 @@ const pendingOwn = new Set<Promise<Page>>();
 let lastInput: RemotePage | null = null;
 
 let context: Promise<BrowserContext> | null = null;
+/** Set by {@link closeAll}: the host is going, a held browser is not restarted. */
+let exiting = false;
 let hooks: {
   onChange: () => void;
   onIdle: () => void;
@@ -128,11 +137,13 @@ export function wirePages(h: NonNullable<typeof hooks>): void {
 export function pagesSnapshot(): {
   pages: number;
   sockets: number;
+  holders: number;
   idleExitAt: string | null;
 } {
   return {
     pages: pages.size,
     sockets: sockets.size,
+    holders: holders.size,
     idleExitAt: hostIdleAt?.toISOString() ?? null,
   };
 }
@@ -145,7 +156,7 @@ function armHostIdle(): void {
   if (hostIdle) clearTimeout(hostIdle);
   hostIdle = null;
   hostIdleAt = null;
-  if (pages.size > 0 || sockets.size > 0) return;
+  if (pages.size > 0 || sockets.size > 0 || holders.size > 0) return;
   hostIdleAt = new Date(Date.now() + HOST_IDLE_MS);
   hostIdle = setTimeout(() => hooks?.onIdle(), HOST_IDLE_MS);
 }
@@ -278,15 +289,20 @@ async function launch(): Promise<BrowserContext> {
     // Chromium crashed or was closed: every page went with it.
     context = null;
     for (const rp of [...pages.values()]) forget(rp, "the browser closed");
+    // Held, the browser is started again now rather than on the next tab —
+    // unless the host is exiting.
+    if (holders.size > 0 && !exiting) warmBrowser();
   });
   return ctx;
 }
 
 /** Close every page and the browser (persisting the profile). */
 export async function closeAll(): Promise<void> {
+  exiting = true;
   const ctx = context;
   context = null;
   for (const ws of sockets) ws.close(1001, "browser engine exiting");
+  for (const ws of holders) ws.close(1001, "browser engine exiting");
   if (!ctx) return;
   await (await ctx).close();
 }
@@ -831,13 +847,38 @@ async function setFrozen(rp: RemotePage, frozen: boolean): Promise<void> {
 
 // ── Sockets ──────────────────────────────────────────────────────────────
 
+/**
+ * Start the browser ahead of any tab (a lease is open). A launch that fails
+ * ends every lease with 1011 and the reason, so the holder reports it rather
+ * than holding a host with no browser; the next tab's attach launches again.
+ */
+function warmBrowser(): void {
+  getContext().catch((err: unknown) => {
+    const reason = `Chromium did not start: ${errorOf(err)}`.slice(0, 120);
+    for (const ws of holders) ws.close(1011, reason);
+  });
+}
+
 export function onOpen(ws: ClientSocket): void {
+  if (ws.data.role === "hold") {
+    holders.add(ws);
+    warmBrowser();
+    armHostIdle();
+    changed();
+    return;
+  }
   sockets.add(ws);
   armHostIdle();
   changed();
 }
 
 export function onClose(ws: ClientSocket): void {
+  if (ws.data.role === "hold") {
+    holders.delete(ws);
+    armHostIdle();
+    changed();
+    return;
+  }
   sockets.delete(ws);
   const upload = ws.data.upload;
   ws.data.upload = null;
@@ -856,6 +897,10 @@ export function onClose(ws: ClientSocket): void {
 }
 
 export function onMessage(ws: ClientSocket, raw: string | Buffer): void {
+  if (ws.data.role === "hold") {
+    ws.close(1008, "a lease sends nothing");
+    return;
+  }
   ws.data.queue = ws.data.queue.then(async () => {
     if (ws.readyState !== WebSocket.OPEN) return;
     if (typeof raw !== "string") {

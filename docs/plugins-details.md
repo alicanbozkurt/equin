@@ -835,31 +835,42 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Endpoint callers: `history`
           - Exemptions:
             - Exempts itself from: `pane/no-pane-header-bar` — `web/components/bookmarks-bar.tsx` (sanctioned)
-        - **`engine`** — The Browser app's engine, backend half: relays each viewed tab's socket (ENGINE_WS_PATH) byte for byte to the machine's engine host over its Unix socket — launching the host (a detached `bin/host.ts`, Chromium on a persistent profile in apps/browser/profile) when there is none, after checking Chromium is installed (requesting the install when not), and replacing it when it runs other code and this backend is main or the namespace that launched it.
-          - Cross-plugin:
-            - Imported by: `apps/browser/webview`
-          - Exemptions:
-            - Exempts itself from:
-              - `no-raw-websocket` — `machine/internal/relay.ts` (sanctioned)
-              - `boundaries/no-platform-api` — `shared/code-id.ts` (sanctioned)
-              - `scroll-safety/no-scrolling-focus` — `bin/page-script.ts` (sanctioned)
+        - **`engine`** — Registers the browser engine's settings (Keep the browser engine running), so they appear in Settings → Config. Registers the browser engine's settings (Keep the browser engine running) for Settings → Config; main's backend reads them in the machine half.
+          - Web:
+            - Contributes: `ConfigV2.WebRegister` "config"
+            - Uses: `config_v2.ConfigV2`
+          - Server:
+            - Contributes: `ConfigV2.Register` "config"
+            - Uses: `config_v2.ConfigV2`
           - Core:
+            - Uses:
+              - `config_v2.defineConfig`
+              - `fields/bool/config.boolField`
             - Exports (types):
               - `ClientMessage`
               - `EngineViewport`
               - `HostEvent`
               - `PageState`
             - Exports (values):
+              - `browserEngineConfig`
               - `ClientMessageSchema`
               - `ENGINE_PROTOCOL`
               - `ENGINE_WS_PATH`
               - `HostEventSchema`
               - `PageStateSchema`
               - `UPLOAD_CHUNK_BYTES`
+          - Cross-plugin:
+            - Imported by: `apps/browser/webview`
+          - Exemptions:
+            - Exempts itself from:
+              - `no-raw-websocket` — `machine/internal/relay.ts`, `machine/internal/resident.ts` (sanctioned)
+              - `boundaries/no-platform-api` — `shared/code-id.ts` (sanctioned)
+              - `scroll-safety/no-scrolling-focus` — `bin/page-script.ts` (sanctioned)
           - Machine:
             - Register:
               - `defineDaemon('browser-engine.host')`
               - `defineFileWatcher('browser-engine.host-status')`
+              - `defineWarmup('browser-engine.resident')`
         - **`history`** — Browser history: a headless recorder that logs every navigation to the history store, plus the browserRecents live value (read with useLive). Browser history store (browser_history table), the distinct-by-url recents live value, and the POST /api/browser/history record endpoint.
           - Web:
             - Contributes:
@@ -18423,8 +18434,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 117 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×117
+    - Slot contributors: 118 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×118
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -18691,8 +18702,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withListOrder`
       - `withOverrideLegend`
   - Cross-plugin:
-    - Imported by: 168 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `apps` ×44
+    - Imported by: 169 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `apps` ×45
       - `debug` ×18
       - `conversations` ×15
       - `tasks` ×14
@@ -31812,8 +31823,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 92 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
-              - `apps` ×30
+            - Imported by: 93 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+              - `apps` ×31
               - `debug` ×14
               - `backup` ×11
               - `conversations` ×7
@@ -35503,9 +35514,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withNotifyBatch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 134 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 135 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
-          - `apps` ×16
+          - `apps` ×17
           - `debug` ×15
           - `conversations` ×14
           - `tasks` ×14
@@ -44174,8 +44185,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WarmupHost`
           - `warmupRunOf`
       - Cross-plugin:
-        - Imported by: 39 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
-          - `apps` ×8
+        - Imported by: 40 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
+          - `apps` ×9
           - `tasks` ×8
           - `infra` ×6
           - `conversations` ×4
@@ -47433,9 +47444,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withDeadline`
     - **`error-subject`** — What an error is about, carried by the error: SubjectError (a shared throw site — the migration runner, the trigger installer — names the one subject it failed for), errorSubject(err) (the subjects along the cause chain plus the innermost class code, ENOENT / SQLSTATE) and crashFieldsOf(err, scope?) — the errorType / stack / scope every crash filer derives from an error, and normalizeMessage(message) — a message as an identity (ids, hashes and numbers stripped), shared by every kind and subject keyed on a failure's text, so a shared throw site's failures land on one report row per cause instead of one for all. Enforced by error-subject/crash-fields-of.
       - Cross-plugin:
-        - Imported by: 41 plugins — full list in [`plugins/packages/plugins/error-subject/REFERENCE.md`](../plugins/packages/plugins/error-subject/REFERENCE.md)
+        - Imported by: 42 plugins — full list in [`plugins/packages/plugins/error-subject/REFERENCE.md`](../plugins/packages/plugins/error-subject/REFERENCE.md)
           - `infra` ×9
-          - `apps` ×6
+          - `apps` ×7
           - `database` ×6
           - `conversations` ×5
           - `reports` ×4

@@ -3,10 +3,10 @@ import type { Exemptions } from "@plugins/framework/plugins/tooling/plugins/exem
 export default [
   {
     rule: "no-raw-websocket",
-    paths: ["machine/internal/relay.ts"],
+    paths: ["machine/internal/relay.ts", "machine/internal/resident.ts"],
     kind: "sanctioned",
     reason:
-      "A backend-to-host socket, not a browser tab's: the relay dials the engine host's Unix socket (`ws+unix://`) and passes the tab's frames through — SharedWebSocket is a browser SharedWorker primitive with no Unix-socket transport.",
+      "Backend-to-host sockets, not a browser tab's: the relay (and main's lease, resident.ts) dials the engine host's Unix socket (`ws+unix://`) and passes the tab's frames through — SharedWebSocket is a browser SharedWorker primitive with no Unix-socket transport.",
   },
   {
     rule: "boundaries/no-platform-api",

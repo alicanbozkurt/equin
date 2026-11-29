@@ -1,3 +1,4 @@
+export { browserEngineConfig } from "./config";
 export {
   ENGINE_WS_PATH,
   ENGINE_PROTOCOL,

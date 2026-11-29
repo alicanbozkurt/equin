@@ -1,0 +1,5 @@
+// @hash 9d73744c7c37
+{
+  // When on, the Chromium the Browser app and web-page panes draw from is started with main and kept running, so a page opens without waiting for Chromium to start. It costs about half a gigabyte of memory while no page is open. Off by default: Chromium starts on the first page and stops 30 minutes after the last one closes.
+  "keepRunning": false
+}

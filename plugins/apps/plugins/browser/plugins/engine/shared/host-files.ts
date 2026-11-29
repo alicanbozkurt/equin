@@ -11,6 +11,15 @@ export const HOST_FILES = {
 /** Origin of the host's HTTP routes over its Unix socket (the host is not on TCP). */
 export const HOST_ORIGIN = "http://browser-engine";
 
+/**
+ * A lease on the host (WebSocket upgrade): while any is open the host never
+ * exits for idleness and keeps its browser started, so the first tab opens
+ * without waiting for Chromium. Main's backend holds one while the "Keep the
+ * browser engine running" setting is on (`machine/internal/resident.ts`); the
+ * lease ends with the holder, so a backend that dies lets the host idle out.
+ */
+export const HOLD_PATH = "/hold";
+
 /** `POST /shutdown {reason}`: close every page (persisting the profile) and exit. */
 export const HostShutdownBodySchema = z.object({ reason: z.string() });
 
@@ -35,7 +44,9 @@ export const EngineHostStatusSchema = z.object({
   pages: z.number().int().min(0),
   /** Client sockets attached right now. */
   sockets: z.number().int().min(0),
-  /** When the host exits for want of pages and sockets; `null` while any is open. */
+  /** Leases held on the host ({@link HOLD_PATH}) right now. */
+  holders: z.number().int().min(0),
+  /** When the host exits for want of pages, sockets and leases; `null` while any is open. */
   idleExitAt: z.string().nullable(),
 });
 export type EngineHostStatus = z.infer<typeof EngineHostStatusSchema>;
