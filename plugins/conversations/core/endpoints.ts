@@ -195,11 +195,3 @@ export const listConversationTurns = defineEndpoint({
     turns: z.array(TurnSchema),
   }),
 });
-
-/**
- * Close a conversation (the sidebar's close). Predicted like
- * `exitConversation` — a near-duplicate of it, to be merged.
- */
-export const closeConversation = defineEndpoint({
-  route: "POST /api/conversations/:id/close",
-});

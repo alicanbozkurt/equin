@@ -1,6 +1,6 @@
 import type { MachinePluginDefinition } from "@plugins/framework/plugins/server-core/core";
 import { handleExit } from "./internal/handle-exit";
-import { exitConversation } from "../core/endpoints";
+import { exitConversation } from "../shared/endpoints";
 
 export default {
   httpRoutes: {

@@ -1,12 +1,12 @@
 import { DropdownMenuItem } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
+import { getEndpointErrorMessage } from "@plugins/infra/plugins/endpoints/web";
 import {
   conversationName,
   type Conversation as ConversationRecord,
 } from "@plugins/tasks/plugins/tasks-core/core";
 import { useLiveConversation } from "@plugins/conversations/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
-import { exitConversation } from "../../core";
+import { useExitConversation } from "../internal/use-exit-conversation";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
@@ -19,9 +19,10 @@ export function ExitItem({
 }) {
   const live = useLiveConversation(conversation);
   const toast = useToast();
-  // No success notification: the user saw it close.
-  const close = useEndpointMutation(exitConversation, {
-    onError: (err) =>
+  // Shown closed at click; no success notification: the user saw it close.
+  // A refusal puts the conversation back as it was and says so.
+  const exit = useExitConversation();
+  const failed = (err: unknown) =>
       toast({
         type: "conversation",
         category: "conversations",
@@ -29,17 +30,14 @@ export function ExitItem({
         description: "",
         subjectId: conversation.id,
         subjectName: conversationName(conversation),
-        detail: err.message,
+      detail: getEndpointErrorMessage(err),
         variant: "error",
-      }),
-  });
+    });
 
   // Closing stops the agent, which needs the computer: on a host without
   // it (the demo) the entry is disabled and says why.
-  const isPending = close.kind === "available" && close.isPending;
   const disabled =
-    close.kind === "unavailable" ||
-    isPending ||
+    !exit.available ||
     live.status === "gone" ||
     live.status === "done" ||
     live.status === "starting";
@@ -47,14 +45,13 @@ export function ExitItem({
   return (
     <DropdownMenuItem
       disabled={disabled}
-      title={close.kind === "unavailable" ? close.message : undefined}
+      title={exit.available ? undefined : exit.message}
       onClick={() => {
-        if (close.kind === "available")
-          close.mutate({ params: { id: conversation.id } });
+        if (exit.available) exit.close(conversation.id).catch(failed);
       }}
     >
       <Icon icon={logoutIcon} className="size-4" />
-      {isPending ? "Closing…" : "Close"}
+      Close
     </DropdownMenuItem>
   );
 }

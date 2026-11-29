@@ -421,7 +421,7 @@ serves them.
 
 ## Plugin reference
 
-- Description: tasks-core web presence: eagerly registers the boot-critical conversations-* / tasks.v3 resource descriptors so boot-snapshot can hydrate them before first paint, and owns the client-side reads of them (useTaskAttempts / useTaskConversations, the one join from a task to the attempts and runs it produced, each a read of the task's own scope; useTaskCluster, a task's dependency cluster — its row, then its cluster's rows — with the dependency graph over them). Schema + repository layer for the tasks/attempts/conversations FK cluster.
+- Description: tasks-core web presence: eagerly registers the boot-critical conversations-* / tasks.v3 resource descriptors so boot-snapshot can hydrate them before first paint, and owns the client-side reads of them (useTaskAttempts / useTaskConversations, the one join from a task to the attempts and runs it produced, each a read of the task's own scope; useTaskCluster, a task's dependency cluster — its row, then its cluster's rows — with the dependency graph over them); writeConversationClose, the one way a close is written from the browser — the conversation shown closed on every read at once (its by-id row done by the server's own close columns, gone from the live sets), sent on the conversation's own send lane (conversationWriteLane, which a Restore joins so it leaves after the close), the prediction dropped when the close is refused. Schema + repository layer for the tasks/attempts/conversations FK cluster.
 - Load-bearing: yes
 - Web:
   - Contributes:
@@ -435,15 +435,24 @@ serves them.
     - `network/live.LiveFieldOption`
     - `network/live.LiveFieldOptionsRead`
     - `network/live.mapRow`
+    - `network/live.resourceSendLaneKey`
+    - `network/live.SendLaneKey`
     - `network/live.useLive`
     - `network/live/live-state.foldResource`
     - `network/live/live-state.mapResource`
     - `network/live/live-state.ResourceResult`
-  - Exports (types): `TaskCluster`
+    - `network/live/optimistic-mutation.rowPrediction`
+    - `network/live/optimistic-mutation.writeRowsAcross`
+  - Exports (types):
+    - `ConversationCloser`
+    - `TaskCluster`
   - Exports (values):
+    - `conversationCloser`
+    - `conversationWriteLane`
     - `useTaskAttempts`
     - `useTaskCluster`
     - `useTaskConversations`
+    - `writeConversationClose`
 - Server:
   - Contributes: 61 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `resource.declare` ×41
@@ -750,6 +759,8 @@ serves them.
     - `AUTO_START_LAUNCH_CAUSES`
     - `BLOCKED_STATUSES`
     - `buildTaskPrompt`
+    - `closedConversationColumns`
+    - `closedConversationRow`
     - `CONVERSATION_LAUNCH_CAUSE_OPTIONS`
     - `CONVERSATION_LAUNCH_CAUSES`
     - `conversationAttachmentLinks`

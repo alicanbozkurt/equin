@@ -53,6 +53,10 @@ export {
 } from "./conversation-status";
 export { isAdoptedConversation } from "./adopted";
 export { conversationName } from "./conversation-name";
+export {
+  closedConversationColumns,
+  closedConversationRow,
+} from "./conversation-close";
 export type {
   ConversationStatus,
   ConversationWorkingOn,

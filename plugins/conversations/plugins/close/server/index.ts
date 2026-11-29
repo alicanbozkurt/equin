@@ -1,5 +1,5 @@
 import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-core/core";
-import { closeConversation } from "@plugins/conversations/core";
+import { closeConversation } from "../shared";
 import { handleClose } from "./internal/handle-close";
 
 export { CloseTeardown } from "./internal/teardown";

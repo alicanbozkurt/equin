@@ -1213,7 +1213,7 @@ export function useLive<Row, F, S extends string>(
     case "all":
       // eslint-disable-next-line react-hooks/rules-of-hooks -- the branch is fixed per call site: asserted above
       return useAll(
-        (source as LiveAllCollection<Row, string>).all,
+        source as LiveAllCollection<Row, string>,
         (query ?? undefined) as AllQuery<Row> | undefined,
       );
     case "all-pages":
@@ -1674,9 +1674,10 @@ function useQueryValueList<T, Q, QIn>(
  * shared copy. One unconditional call either way (rules of hooks).
  */
 function useAll<Row>(
-  all: LiveAllCollection<Row, string>["all"],
+  collection: LiveAllCollection<Row, string>,
   query: AllQuery<Row> | undefined,
 ): ResourceResult<unknown> {
+  const all = collection.all;
   // A scoped set (`all: { by }`) is read by its scope, the whole set by none:
   // the overloads pair them, this holds the line for an untyped caller (the
   // server would refuse the tuple as a contract mismatch, far from here).
@@ -1694,7 +1695,22 @@ function useAll<Row>(
       `useLive("${all.key}"): \`where\` on a set declared without \`all.by\` — it has one tuple, the whole set.`,
     );
   }
-  return useResource(all, where, { gate: true, select: query?.select });
+  // The writes predicted on the set's rows (`./row-overlay`), drawn INSIDE
+  // the selector — before the caller's slice — so a sliced read keeps
+  // re-rendering only when its slice changes, the prediction included. No
+  // filter: a row is changed in place, or gone when the write takes it out
+  // of the set.
+  const patches = useRowPatches(collection.key);
+  const userSelect = query?.select;
+  const select = useMemo(() => {
+    if (patches.length === 0) return userSelect;
+    const keyOf = idKeyOf(collection.id);
+    return (rows: Row[]) => {
+      const drawn = overlayRows(patches, rows, keyOf, null) as Row[];
+      return userSelect === undefined ? drawn : userSelect(drawn);
+    };
+  }, [patches, userSelect, collection]);
+  return useResource(all, where, { gate: true, select });
 }
 
 /** What `useAll` reads: a scope (a scoped set's), a slice, both or neither. */

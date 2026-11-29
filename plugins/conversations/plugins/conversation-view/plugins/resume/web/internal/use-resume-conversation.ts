@@ -10,6 +10,8 @@ import {
   type NotificationActionKind,
 } from "@plugins/shell/plugins/notifications/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
+import { enqueueOnSendLane } from "@plugins/network/plugins/live/web";
+import { conversationWriteLane } from "@plugins/tasks/plugins/tasks-core/web";
 import { resumeConversationEndpoint } from "../../core";
 
 /** The conversation a resume is about: its id and its name as shown now. */
@@ -38,6 +40,10 @@ function resumeErrorText(err: EndpointError): string {
  * about the conversation, with Retry, the server's reason as the developer
  * detail. Success says nothing: the user is looking at the conversation come
  * back. Resolves either way; a refusal is the notification, not a throw.
+ *
+ * Sent on the conversation's write lane, so a Restore clicked while its
+ * close is still in flight (the close is shown at once; its agent stop is
+ * not) leaves after the close the server is still answering.
  */
 export function useResumeConversation(): (
   conv: ResumeSubject,
@@ -63,9 +69,10 @@ export function useResumeConversation(): (
           },
         });
       try {
-        const result = await fetchEndpoint(resumeConversationEndpoint, {
-          id: conv.id,
-        });
+        const result = await enqueueOnSendLane(
+          conversationWriteLane(conv.id),
+          () => fetchEndpoint(resumeConversationEndpoint, { id: conv.id }),
+        );
         if (result.kind === "unavailable") fail(result.message);
       } catch (err) {
         if (!(err instanceof EndpointError)) throw err;

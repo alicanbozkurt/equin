@@ -50,7 +50,6 @@ export {
   interruptConversationTurn,
   stopConversation,
   listConversationTurns,
-  closeConversation,
   CreateConversationBodySchema,
   PostTurnBodySchema,
   ListTurnsQuerySchema,

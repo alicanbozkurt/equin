@@ -597,10 +597,15 @@ a mail list) moves the row out of some windows and changes it in others, and
 no one consumer holds every window. `optimistic-mutation`'s `writeRows(c, {
 ids, columns, apply, send })` pushes a **row patch** (`web/internal/row-overlay.ts`,
 module-level per collection key) that every `useLive` read of `c` draws at
-once — the paged window reads (`use-pages.ts`), id sets and row reads:
+once — the paged window reads (`use-pages.ts`), id sets, row reads and an
+`all` set's reads (drawn inside the selector, before the caller's slice, so a
+sliced read still re-renders only when its slice moves):
 
 - each named row as `apply` leaves it (pure — the same reducer the server
-  runs, from the consumer's `core/`);
+  runs, from the consumer's `core/`) — or, when `apply` answers `null`, the
+  row taken out of the collection's set on every read (an id read included):
+  a membership the server decides by its own `where`, which no read's filter
+  states (a closed conversation leaving `conversations-active`);
 - in a window, a row whose predicted values put it out of the window's
   filter is left out. The filter is re-decided on `columns` ONLY,
   three-valued (a clause on any other column is unknown — the server may
@@ -619,7 +624,12 @@ once — the paged window reads (`use-pages.ts`), id sets and row reads:
   pinned clock) only when a patch applies to one of its rows.
 - A rejected send drops the patch and rethrows to the caller (who says so).
 - Sends ride the collection's send lane, so writes leave in order (an undo
-  after its write).
+  after its write). One write read through several collections is
+  `writeRowsAcross([rowPrediction(c, p), …], { lane, send })`: every patch
+  pushed at once and acked or dropped with the one send, on the lane of the
+  entity it is about (a conversation's: tasks-core's
+  `writeConversationClose`), so a slow write holds no other entity's behind
+  it.
 - Residual: a frame computed before the write but delivered after its ack
   shows the old row until the write's own re-read lands.
 
@@ -2060,9 +2070,9 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `sliceRange`
     - `windowAppPreload`
 - Cross-plugin:
-  - Imported by: 378 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 379 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×97
-    - `conversations` ×74
+    - `conversations` ×75
     - `tasks` ×37
     - `debug` ×36
     - `infra` ×25
@@ -2130,6 +2140,7 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
   - Web: `@plugins/network/plugins/live/web/testing`
     - `activeSendLaneCount` — Occupied lanes.
     - `pageZeroParams` — The tuple a paged read of `collection` subscribes for its first page, asked nothing (`{}`): the page plan's start page, encoded by the collection's page source.
+    - `rowPatchesOf` — The collection's overlay entries now (the hook's snapshot).
     - `UNCONFIRMED_MS` — How long an optimistic op may stay unconfirmed before it is reported.
     - Types: `OptimisticDivergenceReport`, `OptimisticRejectionReport`
   - Server: `@plugins/network/plugins/live/server/testing`

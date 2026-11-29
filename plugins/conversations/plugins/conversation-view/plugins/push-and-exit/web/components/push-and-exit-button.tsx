@@ -44,9 +44,11 @@ import { useConfig } from "@plugins/config_v2/web";
 import { pushAndExitConfig } from "../../shared";
 import { pushAndExitDelivery } from "../internal/delivery";
 import { useResumeConversation } from "@plugins/conversations/plugins/conversation-view/plugins/resume/web";
-import { exitConversation } from "@plugins/conversations/plugins/conversation-view/plugins/exit/core";
-import { dropAndExit } from "@plugins/conversations/plugins/conversation-view/plugins/drop-and-exit/core";
-import { droppedNotification } from "@plugins/conversations/plugins/conversation-view/plugins/drop-and-exit/web";
+import { useExitConversation } from "@plugins/conversations/plugins/conversation-view/plugins/exit/web";
+import {
+  droppedNotification,
+  useDropAndExit,
+} from "@plugins/conversations/plugins/conversation-view/plugins/drop-and-exit/web";
 import {
   useToast,
   type ToastArgs,
@@ -87,6 +89,12 @@ const stopIcon = symbol("stop");
 // single runner (`onClick`) drives all of them, so every action shares the same
 // in-flight guard, double-click protection, and error handling — no per-mode
 // try/toast duplication.
+//
+// The closes (exit / drop-and-exit) return SYNCHRONOUSLY too: the close is
+// predicted on every read (tasks-core's `writeConversationClose`), so the
+// button turns to Restore at click instead of spinning through the agent's
+// stop; their answer (a drop's notice, a refusal's toast — the conversation
+// back as it was) lands when it lands (`settleLater`).
 //
 // The turn-sending modes (send / queue / go / push-and-exit) return
 // SYNCHRONOUSLY: they hand the turn to `useSendConversationTurn`'s send and the
@@ -206,6 +214,8 @@ export function PushAndExitButton(_: PromptEditorActionProps) {
   const fetchEndpoint = useFetchEndpoint();
   const toast = useToast();
   const resume = useResumeConversation();
+  const exitClose = useExitConversation();
+  const dropClose = useDropAndExit();
   const awaitingStart = useTurnAwaitingStart(convId);
 
   // Restore / Send / Stop work in every workspace; the edited-files read feeds
@@ -395,21 +405,54 @@ export function PushAndExitButton(_: PromptEditorActionProps) {
       case "exit-sibling":
         return {
           verb: "Close",
-          run: async () => {
-            machineValue(await fetchEndpoint(exitConversation, { id: convId }));
+          run: () => {
+            if (!exitClose.available) throw new Error(exitClose.message);
+            settleLater("Close", exitClose.close(convId));
           },
         };
       case "drop-and-exit":
         return {
           verb: "Drop & Close",
-          run: async () => {
-            const { dropped } = machineValue(
-              await fetchEndpoint(dropAndExit, { id: convId }),
+          run: () => {
+            if (!dropClose.available) throw new Error(dropClose.message);
+            settleLater(
+              "Drop & Close",
+              dropClose.close(convId),
+              ({ dropped }) =>
+                dropped ? droppedNotification(subject) : undefined,
             );
-            return dropped ? droppedNotification(subject) : undefined;
           },
         };
     }
+  }
+
+  function failed(verb: string, err: unknown): void {
+    toast({
+      type: "conversation",
+      category: "conversations",
+      title: `${verb} failed`,
+      description: "",
+      subjectId: subject.id,
+      subjectName: subject.name,
+      detail: endpointErrorText(err),
+      variant: "error",
+    });
+  }
+
+  // A predicted write's answer, after the click already showed it: its
+  // notice if it has one, its refusal as the failure toast.
+  function settleLater<T>(
+    verb: string,
+    answer: Promise<T>,
+    notice?: (value: T) => ToastArgs | undefined,
+  ): void {
+    answer.then(
+      (value) => {
+        const n = notice?.(value);
+        if (n) toast(n);
+      },
+      (err: unknown) => failed(verb, err),
+    );
   }
 
   async function onClick() {
@@ -421,16 +464,7 @@ export function PushAndExitButton(_: PromptEditorActionProps) {
       const notice = await spec.run();
       if (notice) toast(notice);
     } catch (err) {
-      toast({
-        type: "conversation",
-        category: "conversations",
-        title: `${spec.verb} failed`,
-        description: "",
-        subjectId: subject.id,
-        subjectName: subject.name,
-        detail: endpointErrorText(err),
-        variant: "error",
-      });
+      failed(spec.verb, err);
     } finally {
       setBusy(false);
     }

@@ -13,3 +13,7 @@ export type {
   OptimisticRejectionReport,
 } from "../internal/write-sinks";
 export { UNCONFIRMED_MS } from "../internal/unconfirmed-deadline";
+// The row overlay's entries of a collection now — what a writer's suite
+// (optimistic-mutation's `writeRowsAcross`) reads to pin that its patches
+// were pushed, and dropped or acked with the send.
+export { rowPatchesOf } from "../internal/row-overlay";

@@ -4,7 +4,7 @@
 `research/2026-10-22-global-demo-scope-sealed.md` (G6, *Conversation close*).
 
 - `server/` (portable) — `POST /api/conversations/:id/close`
-  (`closeConversation`, declared in `conversations/core`): the row moves to
+  (`closeConversation`, declared in this plugin's private `shared/`): the row moves to
   `done` (`markConversationClosed`) on every host, the demo's in-browser server
   included, then every `CloseTeardown` contribution runs **before the request
   returns**. The slot is how the runtime half reaches the portable endpoint: a
@@ -29,7 +29,7 @@
 
 ## Plugin reference
 
-- Description: Closing a conversation, portable half: POST /api/conversations/:id/close marks it done on every host (markConversationClosed) — the demo's in-browser server included — then runs every CloseTeardown contribution before it returns (the desktop's stops the agent).
+- Description: Closing a conversation, web half: useCloseConversation, the one way the browser sends POST /api/conversations/:id/close — the conversation shown closed at click on every read (tasks-core's writeConversationClose), back as it was when the server refuses. Closing a conversation, portable half: POST /api/conversations/:id/close marks it done on every host (markConversationClosed) — the demo's in-browser server included — then runs every CloseTeardown contribution before it returns (the desktop's stops the agent).
 - Server:
   - Contributes:
     - `conversations.close.teardown` "stop-agent"
@@ -39,8 +39,18 @@
     - `tasks/tasks-core.markConversationClosed`
   - Exports (types): `CloseTeardownSpec`
   - Exports (values): `CloseTeardown`
+  - Routes: `POST /api/conversations/:id/close`
+- Web:
+  - Uses:
+    - `infra/endpoints.useFetchEndpoint`
+    - `tasks/tasks-core.writeConversationClose`
+  - Exports (values): `useCloseConversation`
 - Cross-plugin:
-  - Imported by: `conversations/conversation-progress`
+  - Imported by:
+    - `conversations/conversation-progress`
+    - `conversations/conversations-view`
+- Shared:
+  - Exports (values): `closeConversation`
 - Machine:
   - Register: `defineJob('conversations.teardown-closed')`
 

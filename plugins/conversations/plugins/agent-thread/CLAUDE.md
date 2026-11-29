@@ -108,11 +108,13 @@ newest turn's finished steps, its running step, its accepted results, and
   text inserts at the editor's caret, and `canSend` is the composer's own gate.
 - `<EndThreadButton conversationId onEnded? />` — **Close** (×), the UI's
   `exit_clean` and the host's one way to put the thread away: an icon button
-  that calls the conversation view's `dropAndExit` (drop-and-exit core —
-  drops the task unless work landed, which a scratch run never has, then closes
-  the conversation), then `onEnded`. Always shown: pending until the row is in, and once the
+  that calls the conversation view's Drop & Close (drop-and-exit's
+  `useDropAndExit` — drops the task unless work landed, which a scratch run
+  never has, then closes the conversation), then `onEnded` once the server
+  holds it. The thread reads closed at click (the close is predicted on every
+  read). Always shown: pending until the row is in, and once the
   conversation is `done` / `gone` / deleted a click only calls `onEnded`.
-  A failure is a toast. The host places it (the
+  A failure is a toast, and the thread is back as it was. The host places it (the
   thread's `headerAction`, typically) and clears its own selection in
   `onEnded`.
 - `AgentThreadView` — the same look over given turns, every live part handed
@@ -173,7 +175,7 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
     - `AgentThreadSlots.StepLabel` "TodoWrite" → `TodoWriteStepLabel`
     - `AgentThreadSlots.StepLabel` "AskUserQuestion" → `AskUserQuestionStepLabel`
     - `AgentThreadSlots.StepLabel` "^(Agent|Task)$" → `AgentStepLabel`
-  - Uses: 70 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 71 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations/conversation-view/pending-turn` ×10
     - `network/live/live-state` ×7
     - `conversations/conversation-view/jsonl-viewer` ×4
@@ -188,6 +190,7 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
     - `primitives/slot-render` ×2
     - `primitives/text-editor` ×2
     - `shell/notifications` ×2
+    - `conversations/conversation-view/drop-and-exit.useDropAndExit`
     - `conversations/conversation-view/jsonl-viewer/assistant-text.AgentProse`
     - `conversations/conversation-view/jsonl-viewer/event-turn.EventTurnCard`
     - `conversations/conversation-view/jsonl-viewer/tool-call.ToolNameLabel`

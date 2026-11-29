@@ -2,11 +2,13 @@ import {
   enqueueOnSendLane,
   pushRowPatch,
   resourceSendLaneKey,
+  type RowPatchHandle,
+  type SendLaneKey,
 } from "@plugins/network/plugins/live/web";
 import type { LiveRowsCollection } from "@plugins/network/plugins/live/core";
 
-/** A write to some rows of a collection, predicted on every read of it (see {@link writeRows}). */
-export interface RowWrite<Row, T> {
+/** What a write does to some rows of ONE collection, as every read of it draws it. */
+export interface RowPrediction<Row> {
   /** The rows it changes, by key. */
   ids: readonly string[];
   /**
@@ -15,10 +17,38 @@ export interface RowWrite<Row, T> {
    * window leaves it at once; `[]` for a write that moves no row.
    */
   columns: readonly (keyof Row & string)[];
-  /** The row as the write leaves it — pure, the same reducer the server applies where one exists. */
-  apply: (row: Row) => Row;
+  /**
+   * The row as the write leaves it — pure, the same reducer the server
+   * applies where one exists — or `null`: the write takes the row out of
+   * this collection's set (a membership the server decides by its own
+   * `where`, which no read's filter states).
+   */
+  apply: (row: Row) => Row | null;
+}
+
+/** A write to some rows of a collection, predicted on every read of it (see {@link writeRows}). */
+export interface RowWrite<Row, T> extends RowPrediction<Row> {
   /** The write itself. Resolved: the server holds it (and has notified its readers). */
   send: () => Promise<T>;
+}
+
+/** One collection and what a write does to its rows (an entry of {@link writeRowsAcross}). */
+export type CollectionRowPrediction = {
+  // A collection with its own row type each: the pair is checked where it is
+  // built (`rowPrediction`), so the list holds them erased.
+  readonly collection: LiveRowsCollection<unknown>;
+  readonly prediction: RowPrediction<unknown>;
+};
+
+/** Pair a collection with what a write does to its rows, typed by that collection's rows. */
+export function rowPrediction<Row>(
+  collection: LiveRowsCollection<Row>,
+  prediction: RowPrediction<Row>,
+): CollectionRowPrediction {
+  return {
+    collection: collection as LiveRowsCollection<unknown>,
+    prediction: prediction as RowPrediction<unknown>,
+  };
 }
 
 /**
@@ -35,25 +65,45 @@ export interface RowWrite<Row, T> {
  * rejection is returned to the caller, who says so — a write is never
  * reverted silently.
  */
-export async function writeRows<Row, T>(
+export function writeRows<Row, T>(
   collection: LiveRowsCollection<Row>,
   write: RowWrite<Row, T>,
 ): Promise<T> {
-  const handle = pushRowPatch(collection.key, {
-    ids: new Set(write.ids),
-    columns: new Set(write.columns),
-    apply: (row) => write.apply(row as Row) as Record<string, unknown>,
+  return writeRowsAcross([rowPrediction(collection, write)], {
+    lane: resourceSendLaneKey(collection.key, undefined),
+    send: write.send,
   });
+}
+
+/**
+ * {@link writeRows} for ONE write whose rows are read through several
+ * collections (a conversation closed: changed in the by-id read, gone from
+ * the live set): each collection's prediction is pushed at once, acked or
+ * dropped together with the one send.
+ *
+ * The send rides `lane` — the entity the write is about, so two writes to it
+ * leave in order (a restore after its close) while writes to other entities
+ * do not wait behind a slow one.
+ */
+export async function writeRowsAcross<T>(
+  predictions: readonly CollectionRowPrediction[],
+  write: { lane: SendLaneKey; send: () => Promise<T> },
+): Promise<T> {
+  const handles: RowPatchHandle[] = predictions.map(
+    ({ collection, prediction }) =>
+      pushRowPatch(collection.key, {
+        ids: new Set(prediction.ids),
+        columns: new Set(prediction.columns),
+        apply: (row) => prediction.apply(row) as Record<string, unknown> | null,
+      }),
+  );
   let answer: T;
   try {
-    answer = await enqueueOnSendLane(
-      resourceSendLaneKey(collection.key, undefined),
-      write.send,
-    );
+    answer = await enqueueOnSendLane(write.lane, write.send);
   } catch (err) {
-    handle.drop();
+    for (const h of handles) h.drop();
     throw err;
   }
-  handle.ack();
+  for (const h of handles) h.ack();
   return answer;
 }

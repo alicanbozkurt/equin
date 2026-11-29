@@ -137,9 +137,13 @@ row changed, or gone from each window its new values no longer match on
 send resolves (rows received after it are the server's; `writeRows`
 resolves to the send's answer) and dropped — the error rethrown — when it
 rejects. `apply` follows the rule above: the server's
-own reducer, from `core/`. Read side and its rules: `network/live`'s
-CLAUDE.md, "Writes drawn on every read: the row overlay". Consumer: the Mail
-thread list's triage (`apps/mail/threads`).
+own reducer, from `core/` — or `null`, the row taken out of that
+collection's set. `writeRowsAcross(predictions, { lane, send })` is one write
+predicted on several collections (each `rowPrediction(c, p)`), sent on the
+lane of the entity it is about. Read side and its rules: `network/live`'s
+CLAUDE.md, "Writes drawn on every read: the row overlay". Consumers: the Mail
+thread list's triage (`apps/mail/threads`), and every conversation close
+(tasks-core's `writeConversationClose`).
 
 ## API
 
@@ -635,10 +639,10 @@ that drops it from the overlay — is emitted on `clientLatencySink`
 
 ## Plugin reference
 
-- Description: Optimistic-mutation primitive over live-state: useOptimisticResource replays pending ops on server truth (overlay/replay) under the never-revert policy — causal (ack-watermark) and content-based confirmation, denial only under causal proof, keep-rendered transient failures with reconnect auto-retry, and permanent (4xx) rejections dropped and reported. writeRows predicts a write on rows of a collection read through windows: every read draws it at once (the row changed, or gone from each window whose filter it no longer matches), ordered on the collection's send lane, giving way to the server's rows once acked, dropped and rethrown when rejected.
+- Description: Optimistic-mutation primitive over live-state: useOptimisticResource replays pending ops on server truth (overlay/replay) under the never-revert policy — causal (ack-watermark) and content-based confirmation, denial only under causal proof, keep-rendered transient failures with reconnect auto-retry, and permanent (4xx) rejections dropped and reported. writeRows predicts a write on rows of a collection read through windows: every read draws it at once (the row changed, or gone from each window whose filter it no longer matches), ordered on the collection's send lane (writeRowsAcross: one write predicted on several collections at once — a row may also leave a collection's set — sent on the lane of the entity it is about), giving way to the server's rows once acked, dropped and rethrown when rejected.
 - Web:
-  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `network/live` ×10
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live` ×12
     - `network/live/live-state` ×9
     - `infra/endpoints` ×6
     - `primitives/networking` ×2
@@ -646,22 +650,27 @@ that drops it from the overlay — is emitted on `clientLatencySink`
     - `primitives/sync-status.useReportSync`
   - Exports (types):
     - `AwaitResourceWrite`
+    - `CollectionRowPrediction`
     - `OptimisticOptions`
     - `OptimisticResult`
     - `OptimisticSettled`
+    - `RowPrediction`
     - `RowWrite`
   - Exports (values):
     - `enqueueDetachedWrite`
     - `enqueueResourceWrite`
     - `OpNoLongerApplies`
+    - `rowPrediction`
     - `useAwaitResourceWrite`
     - `useOptimisticResource`
     - `writeRows`
+    - `writeRowsAcross`
 - Cross-plugin:
   - Imported by:
     - `apps/mail/threads`
     - `apps/sonata/track-mixer`
     - `page/editor`
+    - `tasks/tasks-core`
     - `ui/theme-engine/saved-themes`
 - Exemptions:
   - Exempts itself from:

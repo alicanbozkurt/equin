@@ -19367,7 +19367,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `attachmentRefsOf`
       - `BackgroundWorkSchema`
       - `canSendTurn`
-      - `closeConversation`
       - `conversationPartialMessage`
       - `conversationRoute`
       - `CONVERSATIONS_CATEGORY_ID`
@@ -19404,8 +19403,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `SYSTEM_CATEGORY_ID`
       - `withdrawConversationTurn`
   - Cross-plugin:
-    - Imported by: 93 plugins — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
-      - `conversations` ×62
+    - Imported by: 92 plugins — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
+      - `conversations` ×61
       - `tasks` ×12
       - `apps` ×6
       - `infra` ×3
@@ -19460,7 +19459,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AgentThreadSlots.StepLabel` "TodoWrite" → `TodoWriteStepLabel`
           - `AgentThreadSlots.StepLabel` "AskUserQuestion" → `AskUserQuestionStepLabel`
           - `AgentThreadSlots.StepLabel` "^(Agent|Task)$" → `AgentStepLabel`
-        - Uses: 70 symbols — full list in [`plugins/conversations/plugins/agent-thread/REFERENCE.md`](../plugins/conversations/plugins/agent-thread/REFERENCE.md)
+        - Uses: 71 symbols — full list in [`plugins/conversations/plugins/agent-thread/REFERENCE.md`](../plugins/conversations/plugins/agent-thread/REFERENCE.md)
           - `conversations/conversation-view/pending-turn` ×10
           - `network/live/live-state` ×7
           - `conversations/conversation-view/jsonl-viewer` ×4
@@ -19475,6 +19474,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/slot-render` ×2
           - `primitives/text-editor` ×2
           - `shell/notifications` ×2
+          - `conversations/conversation-view/drop-and-exit.useDropAndExit`
           - `conversations/conversation-view/jsonl-viewer/assistant-text.AgentProse`
           - `conversations/conversation-view/jsonl-viewer/event-turn.EventTurnCard`
           - `conversations/conversation-view/jsonl-viewer/tool-call.ToolNameLabel`
@@ -20056,7 +20056,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/website/demos/workspace/story`
       - Machine:
         - Register: `mcpTool('register_before_after')`
-    - **`close`** — Closing a conversation, portable half: POST /api/conversations/:id/close marks it done on every host (markConversationClosed) — the demo's in-browser server included — then runs every CloseTeardown contribution before it returns (the desktop's stops the agent).
+    - **`close`** — Closing a conversation, web half: useCloseConversation, the one way the browser sends POST /api/conversations/:id/close — the conversation shown closed at click on every read (tasks-core's writeConversationClose), back as it was when the server refuses. Closing a conversation, portable half: POST /api/conversations/:id/close marks it done on every host (markConversationClosed) — the demo's in-browser server included — then runs every CloseTeardown contribution before it returns (the desktop's stops the agent).
       - Server:
         - Contributes:
           - `conversations.close.teardown` "stop-agent"
@@ -20066,8 +20066,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/tasks-core.markConversationClosed`
         - Exports (types): `CloseTeardownSpec`
         - Exports (values): `CloseTeardown`
+        - Routes: `POST /api/conversations/:id/close`
+      - Web:
+        - Uses:
+          - `infra/endpoints.useFetchEndpoint`
+          - `tasks/tasks-core.writeConversationClose`
+        - Exports (values): `useCloseConversation`
       - Cross-plugin:
-        - Imported by: `conversations/conversation-progress`
+        - Imported by:
+          - `conversations/conversation-progress`
+          - `conversations/conversations-view`
+      - Shared:
+        - Exports (values): `closeConversation`
       - Machine:
         - Register: `defineJob('conversations.teardown-closed')`
     - **`commit-conversation`** — The commit row action that opens the conversation which wrote a commit (its conversation trailer) in a new browser tab.
@@ -20994,22 +21004,28 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state.ResourceErrorInline`
               - `primitives/css/badge.Badge`
               - `tasks.useActiveDependentCount`
-        - **`drop-and-exit`** — Exit-menu entry that marks the top task as dropped and closes the conversation; droppedNotification, the Conversation dropped notification every drop surface sends. The one exit-settlement policy every conversation-close path shares (settleTaskOnExit): the Drop & Close endpoint (its machine half) drops a task whose work has not landed; the agent-driven exit_clean finalize never drops, and delivers an attempt with nothing to land so the task reads done.
+        - **`drop-and-exit`** — Exit-menu entry that marks the top task as dropped and closes the conversation; droppedNotification, the Conversation dropped notification every drop surface sends; useDropAndExit, the one way the browser sends Drop & Close — shown closed at click on every read. The one exit-settlement policy every conversation-close path shares (settleTaskOnExit): the Drop & Close endpoint (its machine half) drops a task whose work has not landed; the agent-driven exit_clean finalize never drops, and delivers an attempt with nothing to land so the task reads done.
           - Web:
             - Contributes: `ExitMenu.Item` "drop-and-exit" → `DropAndExitItem`
             - Uses:
               - `conversations.useHasActiveSiblings`
               - `conversations.useLiveConversation`
               - `conversations/conversation-view/exit-menu.ExitMenu`
-              - `infra/endpoints.useEndpointMutation`
+              - `infra/endpoints.getEndpointErrorMessage`
+              - `infra/endpoints.useFetchEndpoint`
+              - `infra/endpoints.useMachineAvailability`
               - `network/live.useLive`
               - `network/live/live-state.foldResource`
               - `network/live/live-state.ResourceResult`
               - `network/live/live-state.useCombinedResources`
               - `primitives/css/ui-kit.DropdownMenuItem`
               - `shell/notifications.useToast`
+              - `tasks/tasks-core.conversationCloser`
+              - `tasks/tasks-core.ConversationCloser`
               - `ui/icons.Icon`
-            - Exports (values): `droppedNotification`
+            - Exports (values):
+              - `droppedNotification`
+              - `useDropAndExit`
           - Server:
             - Uses:
               - `tasks/attempt-work.decideOnStanding`
@@ -21022,19 +21038,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Machine:
             - Uses: `infra/endpoints.implementMachine`
             - Routes: `POST /api/conversations/:id/drop-and-exit`
-          - Core:
-            - Uses: `infra/endpoints.defineEndpoint`
-            - Exports (types):
-              - `ExitClose`
-              - `ExitSettlement`
-            - Exports (values):
-              - `dropAndExit`
-              - `exitSettlement`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
             - Imported by:
               - `conversations/agent-thread`
               - `conversations/conversation-view/push-and-exit`
+          - Core:
+            - Exports (types):
+              - `ExitClose`
+              - `ExitSettlement`
+            - Exports (values): `exitSettlement`
+          - Shared:
+            - Exports (values): `dropAndExit`
         - **`drop-dependents`** — Exit-menu entry that drops the task and all its transitive dependents, then closes the conversation.
           - Web:
             - Contributes: `ExitMenu.Item` "drop-dependents" → `DropDependentsItem`
@@ -21053,25 +21068,29 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens: `ui/tokens/shape --spacing`
           - Shared:
             - Exports (values): `dropDependents`
-        - **`exit`** — Exit-menu entry that closes the conversation without changing any task state.
+        - **`exit`** — Exit-menu entry that closes the conversation without changing any task state; useExitConversation, the one way the browser sends that close — shown closed at click on every read.
           - Web:
             - Contributes: `ExitMenu.Item` "exit" → `ExitItem`
             - Uses:
               - `conversations.useLiveConversation`
               - `conversations/conversation-view/exit-menu.ExitMenu`
-              - `infra/endpoints.useEndpointMutation`
+              - `infra/endpoints.getEndpointErrorMessage`
+              - `infra/endpoints.useFetchEndpoint`
+              - `infra/endpoints.useMachineAvailability`
               - `primitives/css/ui-kit.DropdownMenuItem`
               - `shell/notifications.useToast`
+              - `tasks/tasks-core.conversationCloser`
+              - `tasks/tasks-core.ConversationCloser`
               - `ui/icons.Icon`
+            - Exports (values): `useExitConversation`
           - Machine:
             - Uses: `infra/endpoints.implementMachine`
             - Routes: `POST /api/conversations/:id/exit`
-          - Core:
-            - Uses: `infra/endpoints.defineEndpoint`
-            - Exports (values): `exitConversation`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
             - Imported by: `conversations/conversation-view/push-and-exit`
+          - Shared:
+            - Exports (values): `exitConversation`
         - **`exit-menu`** — Ghost icon button next to Push & Exit that opens a menu of exit actions (hold, exit, drop, drop dependents). Hosts the ExitMenu.Item slot each action contributes to.
           - Web:
             - Slots: `ExitMenu.Item`
@@ -21145,9 +21164,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `conversations.useLiveConversation`
               - `conversations/conversation-view/exit-menu.ExitMenu`
-              - `infra/endpoints.useEndpointMutation`
+              - `infra/endpoints.getEndpointErrorMessage`
+              - `infra/endpoints.useFetchEndpoint`
+              - `infra/endpoints.useMachineAvailability`
               - `primitives/css/ui-kit.DropdownMenuItem`
               - `shell/notifications.useToast`
+              - `tasks/tasks-core.conversationCloser`
+              - `tasks/tasks-core.ConversationCloser`
               - `ui/icons.Icon`
           - Machine:
             - Uses: `infra/endpoints.implementMachine`
@@ -23977,12 +24000,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Hints.Hint` "push-and-exit.exit"
               - `Hints.Hint` "push-and-exit.go"
               - `Hints.Hint` "push-and-exit.push-and-exit"
-            - Uses: 35 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/push-and-exit/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/push-and-exit/REFERENCE.md)
+            - Uses: 37 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/push-and-exit/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/push-and-exit/REFERENCE.md)
               - `conversations/conversation-view/pending-turn` ×5
               - `conversations/conversation-view` ×3
               - `hints` ×3
               - `infra/endpoints` ×3
               - `config_v2` ×2
+              - `conversations/conversation-view/drop-and-exit` ×2
               - `conversations` ×2
               - `network/live` ×2
               - `primitives/css/ui-kit` ×2
@@ -23990,7 +24014,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/prompt-editor` ×2
               - `shell/notifications` ×2
               - `conversations/conversation-view/code.useEditedFiles`
-              - `conversations/conversation-view/drop-and-exit.droppedNotification`
+              - `conversations/conversation-view/exit.useExitConversation`
               - `conversations/conversation-view/resume.useResumeConversation`
               - `ids.IdKinds`
               - `network/live/live-state.combineResources`
@@ -24168,10 +24192,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/endpoints.getEndpointErrorMessage`
               - `infra/endpoints.useFetchEndpoint`
               - `infra/endpoints.useMachineAvailability`
+              - `network/live.enqueueOnSendLane`
               - `primitives/icon-button.IconButton`
               - `shell/notifications.NotificationActionKind`
               - `shell/notifications.Notifications`
               - `shell/notifications.useToast`
+              - `tasks/tasks-core.conversationWriteLane`
             - Exports (types): `ResumeSubject`
             - Exports (values):
               - `useResumeConversation`
@@ -24513,13 +24539,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Contributes: `Shell.Sidebar` "Conversations" → `ConversationsSidebar`
         - Uses:
+          - `conversations/close.useCloseConversation`
           - `conversations/conversation-view.conversationPane`
           - `conversations/conversations-view/data-view.ConversationsSidebarDataView`
           - `conversations/pane-restore.loadRouteForConversation`
-          - `infra/endpoints.useFetchEndpoint`
+          - `infra/endpoints.getEndpointErrorMessage`
           - `primitives/pane.useOpenPane`
           - `primitives/pane.usePaneStore`
           - `shell.Shell`
+          - `shell/notifications.useToast`
       - Plugins:
         - **`data-view`** — Umbrella for the DataView conversation-list sidebar: owns the merged multi-source DataView surface (one config, one unified switcher) mounted directly by the conversations-view mount point. Per-source sub-plugins (Queue, History) contribute into SidebarSources and name their rows through SidebarConversationItem, which reads the Conversation list title setting (conversation / task / short task title). Registers the conversation list's config (which title each row shows) so the Settings → Config value persists.
           - Web:
@@ -46392,9 +46420,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 378 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 379 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×97
-          - `conversations` ×74
+          - `conversations` ×75
           - `tasks` ×37
           - `debug` ×36
           - `infra` ×25
@@ -46462,6 +46490,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Web: `@plugins/network/plugins/live/web/testing`
           - `activeSendLaneCount` — Occupied lanes.
           - `pageZeroParams` — The tuple a paged read of `collection` subscribes for its first page, asked nothing (`{}`): the page plan's start page, encoded by the collection's page source.
+          - `rowPatchesOf` — The collection's overlay entries now (the hook's snapshot).
           - `UNCONFIRMED_MS` — How long an optimistic op may stay unconfirmed before it is reported.
           - Types: `OptimisticDivergenceReport`, `OptimisticRejectionReport`
         - Server: `@plugins/network/plugins/live/server/testing`
@@ -46937,10 +46966,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Test helpers:
             - Server: `@plugins/network/plugins/live/plugins/live-state-snapshot/server/testing`
               - `pruneChangelog` — Prune the durable changelog, and record what it deleted in the SAME statement: the prune horizon (`max_pruned_xid`) moves to the highest xid this run deleted, never down.
-        - **`optimistic-mutation`** — Optimistic-mutation primitive over live-state: useOptimisticResource replays pending ops on server truth (overlay/replay) under the never-revert policy — causal (ack-watermark) and content-based confirmation, denial only under causal proof, keep-rendered transient failures with reconnect auto-retry, and permanent (4xx) rejections dropped and reported. writeRows predicts a write on rows of a collection read through windows: every read draws it at once (the row changed, or gone from each window whose filter it no longer matches), ordered on the collection's send lane, giving way to the server's rows once acked, dropped and rethrown when rejected.
+        - **`optimistic-mutation`** — Optimistic-mutation primitive over live-state: useOptimisticResource replays pending ops on server truth (overlay/replay) under the never-revert policy — causal (ack-watermark) and content-based confirmation, denial only under causal proof, keep-rendered transient failures with reconnect auto-retry, and permanent (4xx) rejections dropped and reported. writeRows predicts a write on rows of a collection read through windows: every read draws it at once (the row changed, or gone from each window whose filter it no longer matches), ordered on the collection's send lane (writeRowsAcross: one write predicted on several collections at once — a row may also leave a collection's set — sent on the lane of the entity it is about), giving way to the server's rows once acked, dropped and rethrown when rejected.
           - Web:
-            - Uses: 29 symbols — full list in [`plugins/network/plugins/live/plugins/optimistic-mutation/REFERENCE.md`](../plugins/network/plugins/live/plugins/optimistic-mutation/REFERENCE.md)
-              - `network/live` ×10
+            - Uses: 31 symbols — full list in [`plugins/network/plugins/live/plugins/optimistic-mutation/REFERENCE.md`](../plugins/network/plugins/live/plugins/optimistic-mutation/REFERENCE.md)
+              - `network/live` ×12
               - `network/live/live-state` ×9
               - `infra/endpoints` ×6
               - `primitives/networking` ×2
@@ -46948,22 +46977,27 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/sync-status.useReportSync`
             - Exports (types):
               - `AwaitResourceWrite`
+              - `CollectionRowPrediction`
               - `OptimisticOptions`
               - `OptimisticResult`
               - `OptimisticSettled`
+              - `RowPrediction`
               - `RowWrite`
             - Exports (values):
               - `enqueueDetachedWrite`
               - `enqueueResourceWrite`
               - `OpNoLongerApplies`
+              - `rowPrediction`
               - `useAwaitResourceWrite`
               - `useOptimisticResource`
               - `writeRows`
+              - `writeRowsAcross`
           - Cross-plugin:
             - Imported by:
               - `apps/mail/threads`
               - `apps/sonata/track-mixer`
               - `page/editor`
+              - `tasks/tasks-core`
               - `ui/theme-engine/saved-themes`
           - Exemptions:
             - Exempts itself from:
@@ -65943,8 +65977,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×8
           - `ui/tokens/density` ×6
           - `ui/tokens/shape` ×2
-        - Imported by: 83 plugins — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
-          - `conversations` ×18
+        - Imported by: 84 plugins — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
+          - `conversations` ×19
           - `apps` ×15
           - `tasks` ×13
           - `debug` ×5
@@ -70392,7 +70426,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `conversations/conversation-view/jsonl-viewer/tool-call/task-triage`
           - `tasks/sidequest-autopilot`
-    - **`tasks-core`** — tasks-core web presence: eagerly registers the boot-critical conversations-* / tasks.v3 resource descriptors so boot-snapshot can hydrate them before first paint, and owns the client-side reads of them (useTaskAttempts / useTaskConversations, the one join from a task to the attempts and runs it produced, each a read of the task's own scope; useTaskCluster, a task's dependency cluster — its row, then its cluster's rows — with the dependency graph over them). Schema + repository layer for the tasks/attempts/conversations FK cluster.
+    - **`tasks-core`** — tasks-core web presence: eagerly registers the boot-critical conversations-* / tasks.v3 resource descriptors so boot-snapshot can hydrate them before first paint, and owns the client-side reads of them (useTaskAttempts / useTaskConversations, the one join from a task to the attempts and runs it produced, each a read of the task's own scope; useTaskCluster, a task's dependency cluster — its row, then its cluster's rows — with the dependency graph over them); writeConversationClose, the one way a close is written from the browser — the conversation shown closed on every read at once (its by-id row done by the server's own close columns, gone from the live sets), sent on the conversation's own send lane (conversationWriteLane, which a Restore joins so it leaves after the close), the prediction dropped when the close is refused. Schema + repository layer for the tasks/attempts/conversations FK cluster.
       - Web:
         - Contributes:
           - `FieldPresentation.Register` "exposure:tasks_ext_mandate"
@@ -70405,15 +70439,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `network/live.LiveFieldOption`
           - `network/live.LiveFieldOptionsRead`
           - `network/live.mapRow`
+          - `network/live.resourceSendLaneKey`
+          - `network/live.SendLaneKey`
           - `network/live.useLive`
           - `network/live/live-state.foldResource`
           - `network/live/live-state.mapResource`
           - `network/live/live-state.ResourceResult`
-        - Exports (types): `TaskCluster`
+          - `network/live/optimistic-mutation.rowPrediction`
+          - `network/live/optimistic-mutation.writeRowsAcross`
+        - Exports (types):
+          - `ConversationCloser`
+          - `TaskCluster`
         - Exports (values):
+          - `conversationCloser`
+          - `conversationWriteLane`
           - `useTaskAttempts`
           - `useTaskCluster`
           - `useTaskConversations`
+          - `writeConversationClose`
       - Server:
         - Contributes: 61 contributions — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
           - `resource.declare` ×41
@@ -70720,6 +70763,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AUTO_START_LAUNCH_CAUSES`
           - `BLOCKED_STATUSES`
           - `buildTaskPrompt`
+          - `closedConversationColumns`
+          - `closedConversationRow`
           - `CONVERSATION_LAUNCH_CAUSE_OPTIONS`
           - `CONVERSATION_LAUNCH_CAUSES`
           - `conversationAttachmentLinks`

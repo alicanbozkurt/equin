@@ -5,7 +5,7 @@ import {
   getConversation,
   markConversationClosed,
 } from "@plugins/tasks/plugins/tasks-core/server";
-import { exitConversation } from "../../core/endpoints";
+import { exitConversation } from "../../shared/endpoints";
 
 export const handleExit = implementMachine(
   exitConversation,

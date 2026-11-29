@@ -269,7 +269,6 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `attachmentRefsOf`
     - `BackgroundWorkSchema`
     - `canSendTurn`
-    - `closeConversation`
     - `conversationPartialMessage`
     - `conversationRoute`
     - `CONVERSATIONS_CATEGORY_ID`
@@ -306,8 +305,8 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `SYSTEM_CATEGORY_ID`
     - `withdrawConversationTurn`
 - Cross-plugin:
-  - Imported by: 93 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×62
+  - Imported by: 92 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×61
     - `tasks` ×12
     - `apps` ×6
     - `infra` ×3
@@ -335,7 +334,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
   - **`all-conversations`** — All-conversations app pane: a live DataView over the `conversations.all.v2` collection (filter/sort/search over every conversation, kept fresh by the routed change feed) reachable from the…
   - **`automatic-turn`** — Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an…
   - **`before-after`** — Before / after pairs in the browser: registers the ba id kind; draws a register_before_after call as its tool row with a swipe preview of the pair under it (read back by tool-use id; Open in pane)…
-  - **`close`** — Closing a conversation, portable half: POST /api/conversations/:id/close marks it done on every host (markConversationClosed) — the demo's in-browser server included — then runs every CloseTeardown…
+  - **`close`** — Closing a conversation, web half: useCloseConversation, the one way the browser sends POST /api/conversations/:id/close — the conversation shown closed at click on every read (tasks-core's…
   - **`commit-conversation`** — The commit row action that opens the conversation which wrote a commit (its conversation trailer) in a new browser tab.
   - **`compaction-context`** [exempt] [1 sub-plugin] — The compaction-context backend: the CompactionContext contribution (a plugin's restore — re-record what the compacted agent no longer holds, return the text to hand back; a `whole` part is never…
   - **`companion-status`** — The agents' part of every companion's status line (Companion.Status 'agents' — the menu-bar tray's header, later the browser extension's): from useConversations(), partitioned like the agent…

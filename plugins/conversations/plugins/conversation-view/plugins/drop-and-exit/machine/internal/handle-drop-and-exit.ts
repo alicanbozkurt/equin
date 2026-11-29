@@ -5,7 +5,7 @@ import {
   getConversation,
   markConversationClosed,
 } from "@plugins/tasks/plugins/tasks-core/server";
-import { dropAndExit } from "../../core/endpoints";
+import { dropAndExit } from "../../shared/endpoints";
 import { settleTaskOnExit } from "../../server/internal/settle-task-on-exit";
 
 export const handleDropAndExit = implementMachine(

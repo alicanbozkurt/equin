@@ -68,6 +68,26 @@ describe("filterVerdict", () => {
 });
 
 describe("overlayRows", () => {
+  it("takes a row out of every read when its write answers null, until the write is dropped", () => {
+    const rows = [row("a", ["inbox"]), row("b", ["inbox"])];
+    const h = pushRowPatch("t-leave", {
+      ids: new Set(["a"]),
+      columns: new Set(),
+      apply: () => null,
+    });
+    // An id read and a window read alike: the row is out of the set.
+    expect(
+      overlayRows(storeEntries("t-leave"), rows, keyOf, null).map((r) => r.id),
+    ).toEqual(["b"]);
+    expect(
+      overlayRows(storeEntries("t-leave"), rows, keyOf, window).map(
+        (r) => r.id,
+      ),
+    ).toEqual(["b"]);
+    h.drop();
+    expect(overlayRows(storeEntries("t-leave"), rows, keyOf, null)).toBe(rows);
+  });
+
   it("leaves a row out of a window its write moves it out of, and changes it elsewhere", () => {
     const rows = [row("a", ["inbox"]), row("b", ["inbox"])];
     const h = archive("t1", ["a"]);

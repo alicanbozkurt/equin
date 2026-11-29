@@ -15,6 +15,7 @@ import type {
   ConversationStatus,
   ConversationWorkingOn,
 } from "../../../core";
+import { closedConversationColumns } from "../../../core";
 import { _attempts, _conversations, _tasks } from "../tables";
 import { conversations } from "../views";
 import {
@@ -567,11 +568,11 @@ export async function markConversationClosed(
     await withTaskStatusChange(taskId ?? [], tx, async () => {
       await tx
         .update(_conversations)
+        // The close's columns, as every close button predicts them
+        // (`closedConversationRow`).
         .set({
-          ...statusWrite("done"),
-          endedAt,
-          workingOn: null,
-          statusUnverifiedSince: null,
+          ...closedConversationColumns(endedAt),
+          ...statusWrite(closedConversationColumns(endedAt).status),
         })
         .where(eq(_conversations.id, id));
     });

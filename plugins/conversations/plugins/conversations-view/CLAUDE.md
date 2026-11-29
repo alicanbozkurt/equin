@@ -8,13 +8,15 @@
 - Web:
   - Contributes: `Shell.Sidebar` "Conversations" → `ConversationsSidebar`
   - Uses:
+    - `conversations/close.useCloseConversation`
     - `conversations/conversation-view.conversationPane`
     - `conversations/conversations-view/data-view.ConversationsSidebarDataView`
     - `conversations/pane-restore.loadRouteForConversation`
-    - `infra/endpoints.useFetchEndpoint`
+    - `infra/endpoints.getEndpointErrorMessage`
     - `primitives/pane.useOpenPane`
     - `primitives/pane.usePaneStore`
     - `shell.Shell`
+    - `shell/notifications.useToast`
 - Sub-plugins:
   - **`data-view`** [2 sub-plugins] — Umbrella for the DataView conversation-list sidebar: owns the merged multi-source DataView surface (one config, one unified switcher) mounted directly by the conversations-view mount point.…
   - **`grouped`** — Registers the conversation-group id kind (`cgrp-…`) in the browser's id registry, the twin of the server registration. Conversation-group persistence (tables + addMemberToGroup) backing the improve…

@@ -33,7 +33,9 @@
 // show — per message, by provider search). A row leaves a window when its
 // predicted row is definitely out AND its server row was not already: the
 // write is what moved it. It never enters a window by prediction — the
-// server's re-read brings it.
+// server's re-read brings it. A write may also take a row out of the
+// collection's set outright (`apply` answers `null`): a membership the
+// server decides by its own `where`, which no read's filter states.
 
 import { useSyncExternalStore } from "react";
 import {
@@ -51,10 +53,16 @@ export interface RowPatch {
    * these only. Empty for a write that moves no row between windows.
    */
   readonly columns: ReadonlySet<string>;
-  /** The row as the write leaves it: pure, a new object, the id unchanged. */
+  /**
+   * The row as the write leaves it: pure, a new object, the id unchanged —
+   * or `null`: the write takes the row out of this collection's set (a
+   * conversation closed leaves the live set, whose membership the server
+   * decides by its own `where`, no read's filter). Left out of every read of
+   * the collection, an id read included (it no longer answers the id).
+   */
   readonly apply: (
     row: Readonly<Record<string, unknown>>,
-  ) => Record<string, unknown>;
+  ) => Record<string, unknown> | null;
 }
 
 /** A pushed patch: mark it acked once the server holds the write, or drop it (the write did not happen). */
@@ -275,10 +283,11 @@ export function overlayRows<Row>(
       return;
     }
     out ??= rows.slice(0, i) as Row[];
-    let next: Record<string, unknown> = { ...record };
+    let next: Record<string, unknown> | null = { ...record };
     const columns = new Set<string>();
     for (const e of apply) {
       next = e.patch.apply(next);
+      if (next === null) return;
       for (const c of e.patch.columns) columns.add(c);
     }
     if (window !== null && columns.size > 0) win ??= window();

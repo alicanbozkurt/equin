@@ -1,7 +1,7 @@
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { DropdownMenuItem } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useMemo } from "react";
-import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
+import { getEndpointErrorMessage } from "@plugins/infra/plugins/endpoints/web";
 import {
   conversationName,
   type Conversation as ConversationRecord,
@@ -22,7 +22,8 @@ import {
   standingOf,
   type AttemptWorkPayload,
 } from "@plugins/tasks/plugins/attempt-work/core";
-import { dropAndExit, exitSettlement } from "../../core";
+import { exitSettlement } from "../../core";
+import { useDropAndExit } from "../internal/use-drop-and-exit";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { droppedNotification } from "../internal/dropped-notification";
 
@@ -97,12 +98,11 @@ function DropAndExitEntry({
     id: conversation.id,
     name: conversationName(conversation),
   };
-  const close = useEndpointMutation(dropAndExit, {
-    // A close that dropped nothing says nothing: the user saw it happen.
-    onSuccess: (data) => {
-      if (data.dropped) toast(droppedNotification(subject));
-    },
-    onError: (err) =>
+  // Shown closed at click. A close that dropped nothing says nothing (the
+  // user saw it happen); a drop says so once the server answers; a refusal
+  // puts the conversation back as it was and says so.
+  const drop = useDropAndExit();
+  const failed = (err: unknown) =>
       toast({
         type: "conversation",
         category: "conversations",
@@ -110,10 +110,9 @@ function DropAndExitEntry({
         description: "",
         subjectId: subject.id,
         subjectName: subject.name,
-        detail: err.message,
+      detail: getEndpointErrorMessage(err),
         variant: "error",
-      }),
-  });
+    });
 
   // Dropping the task only makes sense when this is the last active conversation
   // on it. If a sibling is still active, the plain "Close" exit entry already
@@ -138,10 +137,8 @@ function DropAndExitEntry({
 
   // Closing stops the agent, which needs the computer: on a host without
   // it (the demo) the entry is disabled and says why.
-  const isPending = close.kind === "available" && close.isPending;
   const disabled =
-    close.kind === "unavailable" ||
-    isPending ||
+    !drop.available ||
     live.status === "gone" ||
     live.status === "done" ||
     live.status === "starting";
@@ -149,12 +146,12 @@ function DropAndExitEntry({
   const { icon, label, variant } = landed
     ? {
         icon: checkCircleIcon,
-        label: isPending ? "Completing…" : "Complete & Close",
+        label: "Complete & Close",
         variant: "default" as const,
       }
     : {
         icon: deleteForeverIcon,
-        label: isPending ? "Dropping…" : "Drop & Close",
+        label: "Drop & Close",
         variant: "destructive" as const,
       };
 
@@ -162,10 +159,12 @@ function DropAndExitEntry({
     <DropdownMenuItem
       variant={variant}
       disabled={disabled}
-      title={close.kind === "unavailable" ? close.message : undefined}
+      title={drop.available ? undefined : drop.message}
       onClick={() => {
-        if (close.kind === "available")
-          close.mutate({ params: { id: conversation.id } });
+        if (!drop.available) return;
+        drop.close(conversation.id).then(({ dropped }) => {
+          if (dropped) toast(droppedNotification(subject));
+        }, failed);
       }}
     >
       <Icon icon={icon} className="size-4" />

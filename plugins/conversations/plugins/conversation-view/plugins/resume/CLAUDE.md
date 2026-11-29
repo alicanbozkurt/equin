@@ -13,10 +13,12 @@
     - `infra/endpoints.getEndpointErrorMessage`
     - `infra/endpoints.useFetchEndpoint`
     - `infra/endpoints.useMachineAvailability`
+    - `network/live.enqueueOnSendLane`
     - `primitives/icon-button.IconButton`
     - `shell/notifications.NotificationActionKind`
     - `shell/notifications.Notifications`
     - `shell/notifications.useToast`
+    - `tasks/tasks-core.conversationWriteLane`
   - Exports (types): `ResumeSubject`
   - Exports (values):
     - `useResumeConversation`

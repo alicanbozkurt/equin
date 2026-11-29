@@ -10,9 +10,13 @@
   - Uses:
     - `conversations.useLiveConversation`
     - `conversations/conversation-view/exit-menu.ExitMenu`
-    - `infra/endpoints.useEndpointMutation`
+    - `infra/endpoints.getEndpointErrorMessage`
+    - `infra/endpoints.useFetchEndpoint`
+    - `infra/endpoints.useMachineAvailability`
     - `primitives/css/ui-kit.DropdownMenuItem`
     - `shell/notifications.useToast`
+    - `tasks/tasks-core.conversationCloser`
+    - `tasks/tasks-core.ConversationCloser`
     - `ui/icons.Icon`
 - Machine:
   - Uses: `infra/endpoints.implementMachine`

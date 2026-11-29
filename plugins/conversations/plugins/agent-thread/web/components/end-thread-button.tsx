@@ -1,12 +1,9 @@
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
-import {
-  getEndpointErrorMessage,
-  useEndpointMutation,
-} from "@plugins/infra/plugins/endpoints/web";
+import { getEndpointErrorMessage } from "@plugins/infra/plugins/endpoints/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
 import { useConversation } from "@plugins/conversations/web";
-import { dropAndExit } from "@plugins/conversations/plugins/conversation-view/plugins/drop-and-exit/core";
+import { useDropAndExit } from "@plugins/conversations/plugins/conversation-view/plugins/drop-and-exit/web";
 
 const closeIcon = symbol("close");
 
@@ -25,8 +22,9 @@ export interface EndThreadButtonProps {
  *
  * Always there, so a thread is never left without a way out: pending until
  * the conversation's row has arrived, and once it is closed (`done`), gone or
- * deleted a click only hands back. A failure is a toast; the thread stays as
- * it was. Closing stops the agent, which needs the computer: on a host
+ * deleted a click only hands back. The thread reads closed at click (the
+ * close is predicted on every read); `onEnded` runs once the server holds
+ * it. A refusal is a toast, and the thread is back as it was. Closing stops the agent, which needs the computer: on a host
  * without it (the demo) the button is disabled and its tooltip says why.
  */
 export function EndThreadButton({
@@ -35,17 +33,15 @@ export function EndThreadButton({
 }: EndThreadButtonProps) {
   const row = useConversation(conversationId);
   const toast = useToast();
-  const close = useEndpointMutation(dropAndExit, {
-    onSuccess: () => onEnded?.(),
-    onError: (err) =>
-      toast({
-        type: "conversation-close-failed",
-        category: "conversations",
-        title: "Couldn't close the conversation",
-        description: getEndpointErrorMessage(err),
-        variant: "error",
-      }),
-  });
+  const drop = useDropAndExit();
+  const failed = (err: unknown) =>
+    toast({
+      type: "conversation-close-failed",
+      category: "conversations",
+      title: "Couldn't close the conversation",
+      description: getEndpointErrorMessage(err),
+      variant: "error",
+    });
   if (row.status === "error") throw row.error;
   const ended =
     row.status === "ready" &&
@@ -57,12 +53,12 @@ export function EndThreadButton({
       <IconButton icon={closeIcon} label="Close" onClick={() => onEnded?.()} />
     );
   }
-  if (close.kind === "unavailable") {
+  if (!drop.available) {
     return (
       <IconButton
         icon={closeIcon}
         label="Close"
-        tooltip={close.message}
+        tooltip={drop.message}
         disabled
       />
     );
@@ -72,8 +68,10 @@ export function EndThreadButton({
       icon={closeIcon}
       label="Close"
       tooltip="Close — ends the conversation and drops its task"
-      loading={row.status !== "ready" || close.isPending}
-      onClick={() => close.mutate({ params: { id: conversationId } })}
+      loading={row.status !== "ready"}
+      onClick={() => {
+        drop.close(conversationId).then(() => onEnded?.(), failed);
+      }}
     />
   );
 }

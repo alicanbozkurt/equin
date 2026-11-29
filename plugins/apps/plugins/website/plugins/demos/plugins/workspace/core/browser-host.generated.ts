@@ -231,6 +231,7 @@ export const browserHost = {
     "conversations.agents",
     "conversations.all-conversations",
     "conversations.before-after",
+    "conversations.close",
     "conversations.commit-conversation",
     "conversations.conversation-category",
     "conversations.conversation-preprompt",

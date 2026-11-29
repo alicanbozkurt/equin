@@ -1,6 +1,6 @@
 import { markConversationClosed } from "@plugins/tasks/plugins/tasks-core/server";
 import { implement } from "@plugins/infra/plugins/endpoints/server";
-import { closeConversation } from "@plugins/conversations/core";
+import { closeConversation } from "../../shared";
 import { CloseTeardown } from "./teardown";
 
 // A close, on every host: the conversation is done, then every contributed
