@@ -30,7 +30,7 @@ import {
   HOLD_PATH,
   HOST_FILES,
   HostShutdownBodySchema,
-  type EngineHostStatus,
+  type EngineHostStatusFile,
 } from "../shared/host-files";
 import {
   closeAll,
@@ -86,7 +86,7 @@ if (existsSync(socketPath)) unlinkSync(socketPath);
 let exiting: string | null = null;
 
 function writeStatus(state: "ready" | "exited"): void {
-  const status: EngineHostStatus = {
+  const status: EngineHostStatusFile = {
     protocol: ENGINE_PROTOCOL,
     codeId,
     pid: process.pid,

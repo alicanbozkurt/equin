@@ -24,9 +24,17 @@ export const HOLD_PATH = "/hold";
 export const HostShutdownBodySchema = z.object({ reason: z.string() });
 
 /**
- * What the host publishes in `status.json`, rewritten whole on every change.
- * `ready` while it serves; `exited` is its last write on a clean exit. `ready`
- * for a dead pid is a host that died without saying so.
+ * What a backend reads of `status.json`: the host's identity, enough to judge
+ * it (use it, replace it, wait for it). Every host version writes these, so a
+ * backend can always tell a running host from a failed launch and replace an
+ * older one — the counts below are the host's own and NOT read here (zod
+ * drops them), so a count added in one version never leaves the previous
+ * version's host unreadable (report-1795992221-e9g1kd: an older host without
+ * `holders` read as `unreadable`, so main waited out a launch the running
+ * host's lock refused instead of replacing it). Changing these fields is a
+ * change every backend must understand: bump `ENGINE_PROTOCOL`.
+ * `ready` while it serves; `exited` is its last write on a clean exit.
+ * `ready` for a dead pid is a host that died without saying so.
  */
 export const EngineHostStatusSchema = z.object({
   /** The wire protocol (`ENGINE_PROTOCOL`) this host speaks. */
@@ -40,16 +48,20 @@ export const EngineHostStatusSchema = z.object({
   state: z.enum(["ready", "exited"]),
   exitReason: z.string().nullable(),
   updatedAt: z.string(),
-  /** Remote pages open (attached or not). */
-  pages: z.number().int().min(0),
-  /** Client sockets attached right now. */
-  sockets: z.number().int().min(0),
-  /** Leases held on the host ({@link HOLD_PATH}) right now. */
-  holders: z.number().int().min(0),
-  /** When the host exits for want of pages, sockets and leases; `null` while any is open. */
-  idleExitAt: z.string().nullable(),
 });
 export type EngineHostStatus = z.infer<typeof EngineHostStatusSchema>;
+
+/** What the host writes: its identity plus its own counts, for a person reading the file. */
+export interface EngineHostStatusFile extends EngineHostStatus {
+  /** Remote pages open (attached or not). */
+  pages: number;
+  /** Tab sockets attached right now. */
+  sockets: number;
+  /** Leases held on the host ({@link HOLD_PATH}) right now. */
+  holders: number;
+  /** When the host exits for want of pages, sockets and leases; `null` while any is open. */
+  idleExitAt: string | null;
+}
 
 /** The machine's engine host as a backend reads it. */
 export type EngineStatus =
