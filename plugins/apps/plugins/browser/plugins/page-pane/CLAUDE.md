@@ -16,12 +16,15 @@
     - `apps/browser/shell.BrowserTabsStore`
     - `apps/browser/shell.BrowserToolbar`
     - `apps/browser/shell.singlePageTabs`
+    - `apps/browser/shell.useBrowserRemote`
     - `apps/browser/shell.useBrowserTabs`
+    - `apps/browser/webview.closeRemotePages`
     - `conversations/conversation-view/markdown-extensions.MarkdownExtensions`
     - `primitives/css/clip.Clip`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
     - `primitives/css/ui-kit.cn`
+    - `primitives/kept-state.usePlaceClosed`
     - `primitives/link-gesture.activationProps`
     - `primitives/pane.defineRoute`
     - `primitives/pane.Pane`

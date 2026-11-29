@@ -997,12 +997,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/browser/shell.BrowserTabsStore`
               - `apps/browser/shell.BrowserToolbar`
               - `apps/browser/shell.singlePageTabs`
+              - `apps/browser/shell.useBrowserRemote`
               - `apps/browser/shell.useBrowserTabs`
+              - `apps/browser/webview.closeRemotePages`
               - `conversations/conversation-view/markdown-extensions.MarkdownExtensions`
               - `primitives/css/clip.Clip`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/spacing.Stack`
               - `primitives/css/ui-kit.cn`
+              - `primitives/kept-state.usePlaceClosed`
               - `primitives/link-gesture.activationProps`
               - `primitives/pane.defineRoute`
               - `primitives/pane.Pane`
@@ -1170,11 +1173,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --muted-foreground`
               - `ui/tokens/color-palette --ring`
-        - **`webview`** — Browser webview: the active tab's page streamed from the engine's Chromium — JPEG screencast frames drawn on a canvas, mouse / wheel / keyboard / IME / clipboard input sent back over the tab's engine socket, the page's dialogs, <select> menus, popups, downloads and file choosers (an upload prompt streaming the picked files to the page) rendered with app primitives, and a 'Show it here' state when another window took over the tab — with a loading bar, the start page for an empty tab, closed tabs' remote pages closed on the host, plus an open-in-system-browser chrome action.
+        - **`webview`** — Browser webview: the active tab's page streamed from the engine's Chromium — JPEG screencast frames drawn on a canvas, mouse / wheel / keyboard / IME / clipboard input sent back over the tab's engine socket, the page's dialogs, <select> menus, popups, downloads and file choosers (an upload prompt streaming the picked files to the page) rendered with app primitives, and a 'Show it here' state when another window took over the tab — with a loading bar, the start page for an empty tab, closed tabs' remote pages closed on the host (and, through closeRemotePages(keys) and a page-root closer, the pages of a surface that is gone — a closed web-page pane), plus an open-in-system-browser chrome action.
           - Web:
             - Contributes:
               - `Browser.Viewport` "Viewport" → `Viewport`
               - `Browser.Actions` "Chrome actions" → `OpenExternal`
+              - `Core.Root` → `RemotePageCloser`
             - Uses: 37 symbols — full list in [`plugins/apps/plugins/browser/plugins/webview/REFERENCE.md`](../plugins/apps/plugins/browser/plugins/webview/REFERENCE.md)
               - `primitives/css/ui-kit` ×10
               - `apps/browser/shell` ×6
@@ -1195,6 +1199,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/log-channels.clientLog`
               - `shell/notifications.useToast`
               - `ui/icons.Icon`
+            - Exports (values): `closeRemotePages`
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --background`
@@ -1206,6 +1211,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --space-md`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
+            - Imported by: `apps/browser/page-pane`
           - Exemptions:
             - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/remote-tab.tsx` (debt)
     - **`chord`** — Chord — a chord ear trainer that plays loops of real songs whose chords you have turned on, asks you to name each chord, and keeps track of how well you know each one.
@@ -37433,8 +37439,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `Core.Root`
           - `Core.Boot`
-        - Slot contributors: 47 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `Core.Root` ×45
+        - Slot contributors: 48 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `Core.Root` ×46
           - `Core.Boot` ×2
       - Core:
         - Uses:
@@ -37523,9 +37529,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 124 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+        - Imported by: 125 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
           - `primitives` ×28
-          - `apps` ×22
+          - `apps` ×23
           - `ui` ×10
           - `reports` ×9
           - `apps-core` ×7
@@ -58904,7 +58910,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/text-editor/paste-images`
           - `primitives/text-editor/pasted-text`
           - `tasks/proposals`
-    - **`kept-state`** — Kept state: what a reload, a tab switch or an upgrade must give back. defineKept declares a piece of it in one of two tiers — work (what the user made and the server does not have yet: its own local store, refused when full, one entry per subject) or view (where the user was looking: one pooled session store, keyed by the ambient KeepScope — the pane instance, else the tab — and dropped when that place closes, forgetKeepScope) — and useKept reads it as a useState drop-in. useDraft is the same over a store the caller declared (defineStore). Writes are batched to the end of the frame and flushed on pagehide (flushKept). submitKept clears work only once its send is taken, so a reload between the click and the ack keeps it. readDraft/writeDraft are the render-free twin for callers writing at input frequency; onDraftWritten(scope, listener) observes every write and clear in one composition scope; legacyDraftKeys carries drafts written before web-storage into a store. core/ holds the required `keep` prop of every text-input primitive (TextKeep: a kept binding, a part projected from one — keptPart / keptField / keptItem, so plain state has no spelling as kept — or transient("<why>")), and lint/ bans raw text fields (kept-state/no-raw-text-input).
+    - **`kept-state`** — Kept state: what a reload, a tab switch or an upgrade must give back. defineKept declares a piece of it in one of two tiers — work (what the user made and the server does not have yet: its own local store, refused when full, one entry per subject) or view (where the user was looking: one pooled session store, keyed by the ambient KeepScope — the pane instance, else the tab — and dropped when that place closes, forgetKeepScope; usePlaceClosed(fn) runs fn as the place of its caller closes, for what it holds outside the page) — and useKept reads it as a useState drop-in. useDraft is the same over a store the caller declared (defineStore). Writes are batched to the end of the frame and flushed on pagehide (flushKept). submitKept clears work only once its send is taken, so a reload between the click and the ack keeps it. readDraft/writeDraft are the render-free twin for callers writing at input frequency; onDraftWritten(scope, listener) observes every write and clear in one composition scope; legacyDraftKeys carries drafts written before web-storage into a store. core/ holds the required `keep` prop of every text-input primitive (TextKeep: a kept binding, a part projected from one — keptPart / keptField / keptItem, so plain state has no spelling as kept — or transient("<why>")), and lint/ bans raw text fields (kept-state/no-raw-text-input).
       - Web:
         - Uses:
           - `primitives/dom/web-storage.defineStore`
@@ -58916,6 +58922,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/dom/web-storage.Store`
           - `primitives/dom/web-storage.StoreSpec`
           - `primitives/dom/web-storage.useStore`
+          - `primitives/latest-ref.useEventCallback`
           - `primitives/latest-ref.useLatestRef`
         - Exports (types):
           - `DraftOptions`
@@ -58944,12 +58951,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useDraft`
           - `useKeepScope`
           - `useKept`
+          - `usePlaceClosed`
           - `useTransient`
           - `writeDraft`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --input`
-        - Imported by: 139 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
-          - `apps` ×39
+        - Imported by: 140 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
+          - `apps` ×40
           - `primitives` ×28
           - `conversations` ×13
           - `fields` ×11

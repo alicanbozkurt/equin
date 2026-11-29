@@ -1115,6 +1115,7 @@
   {"list":"framework.web-sdk.root","plugin":"apps-core.app-usage","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"apps-core.layout","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"apps-core.pane-morph","fact":{"component":{"$code":true},"scope":"page"}},
+  {"list":"framework.web-sdk.root","plugin":"apps.browser.webview","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"apps.deploy.site-reports.channel","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"apps.deploy.site-reports.channel.slow-load","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"apps.home.tour","fact":{"component":{"$code":true},"scope":"page"}},

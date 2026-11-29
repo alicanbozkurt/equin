@@ -18,7 +18,7 @@ import { RemoteTab } from "./remote-tab";
  * Closed tabs' remote pages are closed here ({@link RemoteClose}).
  */
 export function Viewport() {
-  const { tabs, activeId, pendingCloses } = useBrowserRemote();
+  const { tabs, activeId, pendingCloses, closeDelivered } = useBrowserRemote();
   const { servesUrls } = useTransport();
   const active = tabs.find((t) => t.id === activeId);
 
@@ -41,7 +41,9 @@ export function Viewport() {
         </Center>
       )}
       {servesUrls &&
-        pendingCloses.map((key) => <RemoteClose key={key} pageKey={key} />)}
+        pendingCloses.map((key) => (
+          <RemoteClose key={key} pageKey={key} onDelivered={closeDelivered} />
+        ))}
     </Overlay>
   );
 }

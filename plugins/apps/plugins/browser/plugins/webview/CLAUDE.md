@@ -4,11 +4,12 @@
 
 ## Plugin reference
 
-- Description: Browser webview: the active tab's page streamed from the engine's Chromium — JPEG screencast frames drawn on a canvas, mouse / wheel / keyboard / IME / clipboard input sent back over the tab's engine socket, the page's dialogs, <select> menus, popups, downloads and file choosers (an upload prompt streaming the picked files to the page) rendered with app primitives, and a 'Show it here' state when another window took over the tab — with a loading bar, the start page for an empty tab, closed tabs' remote pages closed on the host, plus an open-in-system-browser chrome action.
+- Description: Browser webview: the active tab's page streamed from the engine's Chromium — JPEG screencast frames drawn on a canvas, mouse / wheel / keyboard / IME / clipboard input sent back over the tab's engine socket, the page's dialogs, <select> menus, popups, downloads and file choosers (an upload prompt streaming the picked files to the page) rendered with app primitives, and a 'Show it here' state when another window took over the tab — with a loading bar, the start page for an empty tab, closed tabs' remote pages closed on the host (and, through closeRemotePages(keys) and a page-root closer, the pages of a surface that is gone — a closed web-page pane), plus an open-in-system-browser chrome action.
 - Web:
   - Contributes:
     - `Browser.Viewport` "Viewport" → `Viewport`
     - `Browser.Actions` "Chrome actions" → `OpenExternal`
+    - `Core.Root` → `RemotePageCloser`
   - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×10
     - `apps/browser/shell` ×6
@@ -29,6 +30,7 @@
     - `primitives/log-channels.clientLog`
     - `shell/notifications.useToast`
     - `ui/icons.Icon`
+  - Exports (values): `closeRemotePages`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --background`
@@ -40,6 +42,7 @@
     - `ui/tokens/density --space-md`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
+  - Imported by: `apps/browser/page-pane`
 - Exemptions:
   - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/remote-tab.tsx` (debt)
 

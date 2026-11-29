@@ -16,6 +16,7 @@
 // App-content plugins pinned EAGER (would otherwise defer), and why:
 //   - apps/plugins/agent-manager/plugins/welcome: watched boot slot Shell.Sidebar
 //   - apps/plugins/browser/plugins/engine: dependency closure (imported by an eager plugin)
+//   - apps/plugins/browser/plugins/webview: watched boot slot Core.Root
 //   - apps/plugins/deploy/plugins/analytics/plugins/collect: dependency closure (imported by an eager plugin)
 //   - apps/plugins/deploy/plugins/site-feeds/plugins/box: preloaded descriptor (site-feeds.entries)
 //   - apps/plugins/events/plugins/events-core: dependency closure (imported by an eager plugin)
@@ -60,7 +61,6 @@ export const DEFERRED_PLUGIN_PATHS: ReadonlySet<string> = new Set([
   "apps/plugins/browser/plugins/page-pane",
   "apps/plugins/browser/plugins/start-page",
   "apps/plugins/browser/plugins/tabs",
-  "apps/plugins/browser/plugins/webview",
   "apps/plugins/chord/plugins/curriculum",
   "apps/plugins/chord/plugins/isle-building",
   "apps/plugins/chord/plugins/piano",

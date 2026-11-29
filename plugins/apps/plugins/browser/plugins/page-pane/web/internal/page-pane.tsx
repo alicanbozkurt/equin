@@ -13,8 +13,11 @@ import {
   BrowserTabsStore,
   BrowserToolbar,
   singlePageTabs,
+  useBrowserRemote,
   useBrowserTabs,
 } from "@plugins/apps/plugins/browser/plugins/shell/web";
+import { closeRemotePages } from "@plugins/apps/plugins/browser/plugins/webview/web";
+import { usePlaceClosed } from "@plugins/primitives/plugins/kept-state/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -29,9 +32,11 @@ import { PublishPageTitle, usePageTitle } from "./page-titles";
  *   (re)created when the host no longer holds it.
  * - `;page` — the remote page's key on the engine host. In the URL so a reload
  *   of this tab re-attaches the same live page (its history, scroll, sign-in
- *   form) rather than loading `url` afresh. A pane nobody shows lets its page
- *   go: the host freezes it after a minute and closes it after 30 (engine's
- *   host-pages).
+ *   form) rather than loading `url` afresh. Closing the pane (its ×, or its
+ *   tab) closes its pages on the host ({@link ClosePagesWithPane}); a pane
+ *   that ends otherwise (replaced by another open) is only no longer shown,
+ *   and the host freezes its page after a minute and closes it after 30
+ *   (engine's host-pages).
  *
  * Titled by the page's own title once it reports one (its host until then).
  * No Expand (`promote: false`): the toolbar's "Open in system browser" is the
@@ -64,11 +69,30 @@ function WebPagePaneBody() {
   return (
     <BrowserTabsStore.Provider initial={() => singlePageTabs({ key, url })}>
       <PublishPageTitle pageKey={key} />
+      <ClosePagesWithPane />
       <PaneChrome pane={webPagePane}>
         <WebPageView />
       </PaneChrome>
     </BrowserTabsStore.Provider>
   );
+}
+
+/**
+ * Closes the pane's pages on the engine host when the pane is closed for good
+ * — its first page and every popup it opened, plus closed popups whose close
+ * is still undelivered. An unmount (a hidden tab) closes nothing: the pane
+ * comes back and re-attaches. Delivered from the page's root
+ * (`closeRemotePages`), since this pane and its sockets unmount with the close.
+ */
+function ClosePagesWithPane() {
+  const { tabs, pendingCloses } = useBrowserRemote();
+  usePlaceClosed(() =>
+    closeRemotePages([
+      ...tabs.filter((t) => t.remote).map((t) => t.key),
+      ...pendingCloses,
+    ]),
+  );
+  return null;
 }
 
 /**

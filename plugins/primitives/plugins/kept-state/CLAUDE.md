@@ -109,6 +109,12 @@ store for a closed tab. An unmount is not a close — a hidden tab comes back.
 The pool's TTL is the backstop for places that end without a close (a pane
 replaced in place).
 
+`usePlaceClosed(fn)` runs `fn` when the caller's place (or one enclosing it)
+is forgotten, while the caller is still mounted — for what a place holds
+outside the page and should release when it ends (the web-page pane's remote
+Chromium pages). Never on an unmount, and never for a place that ends without
+a close, so such a holder keeps its own backstop.
+
 ## Writes: batched, flushed on pagehide
 
 A setter updates React state and schedules the storage write at the end of
@@ -213,7 +219,7 @@ processes, writes). What is left is work held in ordinary component state, and
 
 ## Plugin reference
 
-- Description: Kept state: what a reload, a tab switch or an upgrade must give back. defineKept declares a piece of it in one of two tiers — work (what the user made and the server does not have yet: its own local store, refused when full, one entry per subject) or view (where the user was looking: one pooled session store, keyed by the ambient KeepScope — the pane instance, else the tab — and dropped when that place closes, forgetKeepScope) — and useKept reads it as a useState drop-in. useDraft is the same over a store the caller declared (defineStore). Writes are batched to the end of the frame and flushed on pagehide (flushKept). submitKept clears work only once its send is taken, so a reload between the click and the ack keeps it. readDraft/writeDraft are the render-free twin for callers writing at input frequency; onDraftWritten(scope, listener) observes every write and clear in one composition scope; legacyDraftKeys carries drafts written before web-storage into a store. core/ holds the required `keep` prop of every text-input primitive (TextKeep: a kept binding, a part projected from one — keptPart / keptField / keptItem, so plain state has no spelling as kept — or transient("<why>")), and lint/ bans raw text fields (kept-state/no-raw-text-input).
+- Description: Kept state: what a reload, a tab switch or an upgrade must give back. defineKept declares a piece of it in one of two tiers — work (what the user made and the server does not have yet: its own local store, refused when full, one entry per subject) or view (where the user was looking: one pooled session store, keyed by the ambient KeepScope — the pane instance, else the tab — and dropped when that place closes, forgetKeepScope; usePlaceClosed(fn) runs fn as the place of its caller closes, for what it holds outside the page) — and useKept reads it as a useState drop-in. useDraft is the same over a store the caller declared (defineStore). Writes are batched to the end of the frame and flushed on pagehide (flushKept). submitKept clears work only once its send is taken, so a reload between the click and the ack keeps it. readDraft/writeDraft are the render-free twin for callers writing at input frequency; onDraftWritten(scope, listener) observes every write and clear in one composition scope; legacyDraftKeys carries drafts written before web-storage into a store. core/ holds the required `keep` prop of every text-input primitive (TextKeep: a kept binding, a part projected from one — keptPart / keptField / keptItem, so plain state has no spelling as kept — or transient("<why>")), and lint/ bans raw text fields (kept-state/no-raw-text-input).
 - Web:
   - Uses:
     - `primitives/dom/web-storage.defineStore`
@@ -225,6 +231,7 @@ processes, writes). What is left is work held in ordinary component state, and
     - `primitives/dom/web-storage.Store`
     - `primitives/dom/web-storage.StoreSpec`
     - `primitives/dom/web-storage.useStore`
+    - `primitives/latest-ref.useEventCallback`
     - `primitives/latest-ref.useLatestRef`
   - Exports (types):
     - `DraftOptions`
@@ -253,12 +260,13 @@ processes, writes). What is left is work held in ordinary component state, and
     - `useDraft`
     - `useKeepScope`
     - `useKept`
+    - `usePlaceClosed`
     - `useTransient`
     - `writeDraft`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --input`
-  - Imported by: 139 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×39
+  - Imported by: 140 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×40
     - `primitives` ×28
     - `conversations` ×13
     - `fields` ×11

@@ -1,5 +1,12 @@
-import { Component, createContext, useContext, type ReactNode } from "react";
+import {
+  Component,
+  createContext,
+  useContext,
+  useEffect,
+  type ReactNode,
+} from "react";
 import { removeEntriesWhere } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
+import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
 
 /**
  * Where view state belongs: the path of nested places the calling component
@@ -145,6 +152,7 @@ export function viewEntryId(path: string, owner: string, key?: string): string {
  * close (a pane replaced in place).
  */
 export function forgetKeepScope(segment: string): void {
+  for (const listener of [...forgetListeners]) listener(segment);
   forgotten.delete(segment);
   forgotten.add(segment);
   if (forgotten.size > FORGOTTEN_MAX) {
@@ -157,4 +165,34 @@ export function forgetKeepScope(segment: string): void {
     if (bar < 0) return false;
     return id.slice(VIEW_ID_PREFIX.length, bar).split("/").includes(segment);
   });
+}
+
+const forgetListeners = new Set<(segment: string) => void>();
+
+/**
+ * Run `onClosed` when the place the caller renders in is closed for good — its
+ * pane instance closed, or its tab closed (any enclosing place's
+ * {@link forgetKeepScope}) — while the caller is still mounted, before the
+ * close's unmount. Not on an unmount: a hidden tab or a pane scrolled out of a
+ * Miller chain comes back. For what a place holds outside the page that it
+ * should let go of when it ends (a remote page on a host).
+ *
+ * A place that ends without a close (a pane replaced in place by an open) and
+ * a caller outside every `KeepScope` never fire: the holder still needs its
+ * own backstop for those.
+ */
+export function usePlaceClosed(onClosed: () => void): void {
+  const path = useKeepScope();
+  const fire = useEventCallback(onClosed);
+  useEffect(() => {
+    if (path === null) return;
+    const segments = path.split("/");
+    const listener = (segment: string) => {
+      if (segments.includes(segment)) fire();
+    };
+    forgetListeners.add(listener);
+    return () => {
+      forgetListeners.delete(listener);
+    };
+  }, [path, fire]);
 }
