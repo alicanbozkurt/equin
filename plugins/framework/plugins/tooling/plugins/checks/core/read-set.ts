@@ -395,6 +395,19 @@ function createRecordingView(
       return matches;
     },
     recordQuery: (grepArg, fixed, pathspecs, matches) => {
+      // The fingerprint guards a selection only if it covers every file the
+      // selection could hold, so a file git selected outside it means the
+      // pathspec was misread (`pathspecToRegex`) and the guard is blind.
+      // No flaw: the domain is a translation of git's pathspec grammar, which
+      // fails safe on what it cannot read (`pathspecBody`); this catches a
+      // spelling it reads wrongly, whenever that spelling selects anything.
+      const domain = new Set(snapshot.matchPathspecs(pathspecs));
+      const outside = matches.filter((m) => !domain.has(m));
+      if (outside.length > 0) {
+        throw new Error(
+          `read-set: git selected ${outside.length} file(s) outside the fingerprint domain of pathspecs ${JSON.stringify(pathspecs)} (e.g. ${outside[0]}) — pathspecToRegex misreads this pathspec, so a new matching file would replay a stale PASS. Fix pathspecToRegex (framework/tooling/core/pathspec.ts).`,
+        );
+      }
       queries.push({
         grepArg,
         fixed,

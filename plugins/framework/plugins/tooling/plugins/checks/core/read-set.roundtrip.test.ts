@@ -65,14 +65,20 @@ afterAll(() => {
 });
 
 /** Record a read-set by running the real grepCode under a recording view. */
-async function record(): Promise<ReadSet> {
+async function record(pathspecs?: string[]): Promise<ReadSet> {
   const treeHash = await computeTreeHash(root);
   expect(treeHash).toBeTruthy();
   const snap = await loadTreeSnapshot(root, treeHash!);
   expect(snap).not.toBeNull();
   const view = snap!.createRecordingView(CODE_KEY);
   const matches = await withScanView(treeHash!, view, null, () =>
-    grepCode({ root, pattern: /new WebSocket\(/, grepArg: "new WebSocket(", fixed: true }),
+    grepCode({
+      root,
+      pattern: /new WebSocket\(/,
+      grepArg: "new WebSocket(",
+      fixed: true,
+      ...(pathspecs ? { pathspecs } : {}),
+    }),
   );
   // Sanity: the fixture has exactly one real match, in a.ts.
   expect(matches.map((m) => m.path)).toEqual(["a.ts"]);
@@ -151,3 +157,21 @@ test("case 3 (H9): a brand-new file that newly matches the predicate is a MISS",
     rmSync(join(root, "c.ts"), { force: true });
   }
 });
+
+// report-1795992466-zhhf7x: `"."` was read as a file named `.`, so its
+// fingerprint covered no file, never moved, and the replay was skipped — a
+// brand-new offender replayed the PASS. Every spelling of the whole tree, and
+// a short-magic one the translator cannot read, must see the new file.
+for (const pathspecs of [["."], ["./"], [":/"], [":!README.md"]]) {
+  test(`case 3 (H9) over pathspecs ${JSON.stringify(pathspecs)}: a brand-new matching file is a MISS`, async () => {
+    const rs = await record(pathspecs);
+    write("sub/c.ts", "const w = new WebSocket(x);\n");
+    try {
+      const v = await revalidate(rs);
+      expect(v.hit).toBe(false);
+      if (!v.hit) expect(v.reason).toContain("query match set changed");
+    } finally {
+      rmSync(join(root, "sub"), { recursive: true, force: true });
+    }
+  });
+}

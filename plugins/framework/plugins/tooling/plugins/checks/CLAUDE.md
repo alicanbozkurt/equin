@@ -373,6 +373,14 @@ logic edits replayed the PASS the old logic recorded. Two consequences:
   `import()` whose path is not a literal, a file read at run time. Go through
   `ctx.repo()`.
 
+**A grep's guard is only as wide as its pathspec's reading.** A recorded
+`git grep -l` is replayed only when the fingerprint of the files under its
+pathspecs moved, and that domain is `pathspecToRegex`'s reading of git's
+grammar (`tooling/core/pathspec.ts`). It must be a superset: a spelling it
+cannot read is the whole tree, never a guess (`"."` once read as a file named
+`.`, so a new offender replayed a cached PASS). Recording throws when git's
+selection falls outside the domain.
+
 Three checks document why they stay off it; read them before adopting:
 [`format-clean`](plugins/format-clean/check/index.ts) and
 [`lint-directives-stable`](plugins/lint-directives-stable/check/index.ts) start

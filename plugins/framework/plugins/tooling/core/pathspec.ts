@@ -42,21 +42,94 @@ export function pathsUnder(sorted: readonly string[], dir: string): string[] {
 // see `globPaths`.
 const SUBTREE_GLOB = /^([^:*?[][^*?[]*)\/\*\*$/;
 
+/** Matches every repo-relative path: the answer for a pathspec not understood. */
+const EVERY_PATH = /^/;
+
+/** The long-form magic words whose body is still a plain path or glob. */
+const UNDERSTOOD_MAGIC = new Set(["glob", "literal", "top"]);
+
+interface PathspecBody {
+  body: string;
+  /** `:(literal)`: no wildcard at all, the body is a path. */
+  literal: boolean;
+}
+
 /**
- * Strip a leading git pathspec magic signature so the glob body is left to
- * translate. Long form `:(glob)` / `:(glob,icase)` / `:(top)…`; the trailing `)`
- * closes the group. Short form (`:!`, `:^`) is an EXCLUDE pathspec — not stripped
- * here (no flipped check uses one), so it degrades to the literal-prefix branch,
- * which over-matches (safe). Returns `{ body, glob }` where `glob` is true when
- * the `:(glob)` magic was present (so `*` must NOT span `/`); we ignore that and
- * always let `*` span `/` because OVER-matching is the safe direction.
+ * The pathspec's body as a repo-relative path or glob, or `null` when the
+ * pathspec is not one this translator can prove it reads. Every check scans
+ * from the repo root, so git reads `.` as the whole tree and `./x` as `x`.
+ *
+ * Fails SAFE, not open: an unknown spelling is the whole tree (an unnecessary
+ * re-run), never a guess that may match nothing (`"."` once read as a file
+ * named `.`, so a new offender replayed a cached PASS). Long-form magic keeps
+ * its body only for `glob` / `literal` / `top`; short magic (`:!`, `:^`, `:/`),
+ * any other word (`icase`: a case-sensitive regex would under-match), a `\`
+ * escape and a POSIX class (`[:alpha:]`) are the whole tree.
  */
-function stripPathspecMagic(pathspec: string): string {
-  if (pathspec.startsWith(":(")) {
-    const close = pathspec.indexOf(")");
-    if (close >= 0) return pathspec.slice(close + 1);
+function pathspecBody(pathspec: string): PathspecBody | null {
+  let body = pathspec;
+  let literal = false;
+  if (body.startsWith(":(")) {
+    const close = body.indexOf(")");
+    if (close < 0) return null;
+    const words = body
+      .slice(2, close)
+      .split(",")
+      .map((w) => w.trim());
+    if (!words.every((w) => UNDERSTOOD_MAGIC.has(w))) return null;
+    literal = words.includes("literal");
+    body = body.slice(close + 1);
+  } else if (body.startsWith(":")) {
+    return null;
   }
-  return pathspec;
+  body = body.replace(/\/{2,}/g, "/");
+  while (body.startsWith("./")) body = body.slice(2);
+  if (body === "" || body === ".") return null;
+  if (body.split("/").some((seg) => seg === "." || seg === "..")) return null;
+  if (!literal && (body.includes("\\") || body.includes("[:"))) return null;
+  return { body, literal };
+}
+
+/** `^<path>(/.*)?$`: the path itself or anything under it (git's dir prefix). */
+function literalPrefix(path: string): string {
+  const esc = path.replace(/\/+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return `^${esc}(/.*)?$`;
+}
+
+/** A wildcard body as a regex source, or `null` when it is not one it can read. */
+function globSource(body: string): string | null {
+  let out = "";
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i]!;
+    if (ch === "*") {
+      // `**` → `.*` and CONSUME a following `/` so zero intermediate segments
+      // still match (superset). A single `*` → `.*` (spans `/`, a superset of
+      // git-glob semantics — safe).
+      if (body[i + 1] === "*") {
+        out += ".*";
+        i++;
+        if (body[i + 1] === "/") i++;
+      } else {
+        out += ".*";
+      }
+    } else if (ch === "?") out += ".";
+    else if (ch === "[") {
+      const end = body.indexOf("]", i);
+      if (end < 0) {
+        out += "\\[";
+      } else {
+        // git's negated class is `[!…]`; in a regex `!` is a member. A class
+        // whose `]` is its first member (`[]a]`) is not read.
+        const cls = body.slice(i + 1, end);
+        const negated = cls.startsWith("!") || cls.startsWith("^");
+        const members = negated ? cls.slice(1) : cls;
+        if (members === "") return null;
+        out += `[${negated ? "^" : ""}${members}]`;
+        i = end;
+      }
+    } else out += ch.replace(/[.+^${}()|\\/]/g, "\\$&");
+  }
+  return `^${out}$`;
 }
 
 /**
@@ -67,48 +140,30 @@ function stripPathspecMagic(pathspec: string): string {
  * be a superset of the true `git grep -l … -- <pathspec>` file set, or a brand-
  * new matching file could slip past unrecorded.
  *
- * Handles: leading git magic (`:(glob)…`, stripped first), `**` and `*` (both
+ * Handles: the whole tree (`.`, `./`, and every spelling `pathspecBody`
+ * cannot read — see there), leading `./` and repeated `/`, long-form magic
+ * (`:(glob)…`, stripped first; `:(literal)` a plain path), `**` and `*` (both
  * mapped to `.*`, spanning `/` — a superset of git-glob's `*` which does not),
  * a double-star followed by a slash (the trailing slash is folded into the `.*`
  * so zero intermediate segments still match — `plugins/[**]/x.ts` matches
- * `plugins/x.ts`), `?` → `.`, and `[…]` char classes. A magic-free pathspec
- * matches itself OR anything under it (git's dir-prefix default).
+ * `plugins/x.ts`), `?` → `.`, and `[…]` / `[!…]` char classes. Every body also
+ * matches itself OR anything under it, as git does (a wildcard pathspec
+ * selects the file literally named so too); a class that does not compile is
+ * the whole tree.
  */
 export function pathspecToRegex(pathspec: string): RegExp {
-  const body = stripPathspecMagic(pathspec);
-  const hasMagic = /[*?[]/.test(body);
-  if (hasMagic) {
-    let out = "";
-    for (let i = 0; i < body.length; i++) {
-      const ch = body[i]!;
-      if (ch === "*") {
-        // `**` → `.*` and CONSUME a following `/` so zero intermediate segments
-        // still match (superset). A single `*` → `.*` (spans `/`, a superset of
-        // git-glob semantics — safe).
-        if (body[i + 1] === "*") {
-          out += ".*";
-          i++;
-          if (body[i + 1] === "/") i++;
-        } else {
-          out += ".*";
-        }
-      } else if (ch === "?") out += ".";
-      else if (ch === "[") {
-        const end = body.indexOf("]", i);
-        if (end < 0) {
-          out += "\\[";
-        } else {
-          out += body.slice(i, end + 1);
-          i = end;
-        }
-      } else out += ch.replace(/[.+^${}()|\\]/g, "\\$&");
-    }
-    return new RegExp(`^${out}$`);
+  const read = pathspecBody(pathspec);
+  if (read === null) return EVERY_PATH;
+  const prefix = literalPrefix(read.body);
+  if (read.literal || !/[*?[]/.test(read.body)) return new RegExp(prefix);
+  const glob = globSource(read.body);
+  if (glob === null) return EVERY_PATH;
+  try {
+    return new RegExp(`${glob}|${prefix}`);
+  } catch (err) {
+    if (err instanceof SyntaxError) return EVERY_PATH;
+    throw err;
   }
-  // No magic: a plain path matches itself OR anything under it (dir prefix).
-  const dir = body.replace(/\/+$/, "");
-  const esc = dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^${esc}(/.*)?$`);
 }
 
 /**
