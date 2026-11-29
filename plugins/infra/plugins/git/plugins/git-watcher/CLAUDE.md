@@ -40,6 +40,15 @@ main, 2026-11-09).
   deepest existing dir; its appearing, or a followed dir going
   (`WatchedDirGoneError`), re-plans the follow (new one opened before the old
   closes — they share each dir's subscription).
+- **Tags are announced on change only.** A `refs/tags/` entry changing,
+  `packed-refs` changing (a packed tag OR branch deleted, `pack-refs`), the
+  follow's (re)open handing `packed-refs` as a look, a lost watch: each is a
+  signal to re-read the tag listing (`for-each-ref refs/tags/`, one at a time,
+  coalesced), and `git-watcher.tags` is notified only when its digest moved —
+  as a ref is announced only when its sha moved. The value has no subscriber of
+  its own, so the runtime never compares it: a bare notify ran every reader's
+  `recomputeOn` (upstream.publisher-status's git spawns at every main boot,
+  report-1794960600-sz5i1r).
 - **A ref deleted** → its sha goes `null` (announced). **A branch renamed** is
   its old name deleted; tracked refs are computed at boot, so the new name is
   followed only after a restart.

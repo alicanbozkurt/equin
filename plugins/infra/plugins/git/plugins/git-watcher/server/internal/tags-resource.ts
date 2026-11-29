@@ -1,21 +1,14 @@
 import { serveValue } from "@plugins/network/plugins/live/server";
-import { runGit } from "@plugins/primitives/plugins/commit-list/server";
-import { ensureMainWorktreeRoot } from "@plugins/infra/plugins/worktree/server";
-import { hashHex } from "@plugins/packages/plugins/string-hash/core";
 import { gitTags } from "../../core";
+import { readTagsDigest } from "./tags-digest";
 
 /**
- * Notified by the ref watcher (./watcher.ts) when `refs/tags/` gains or loses
- * an entry, or `packed-refs` changes (a packed tag deleted, `pack-refs`).
+ * Notified by the ref watcher (./watcher.ts) only when the tag listing moved:
+ * a `refs/tags/` entry or `packed-refs` changing is a signal it re-reads the
+ * digest on, never a change by itself.
  */
 export const gitTagsServed = serveValue(gitTags, {
   source: "external",
   changes: "notified",
-  loader: async () => {
-    const listing = await runGit(
-      ["for-each-ref", "--format=%(refname) %(objectname)", "refs/tags/"],
-      await ensureMainWorktreeRoot(),
-    );
-    return { digest: hashHex(listing) };
-  },
+  loader: async () => ({ digest: await readTagsDigest() }),
 });

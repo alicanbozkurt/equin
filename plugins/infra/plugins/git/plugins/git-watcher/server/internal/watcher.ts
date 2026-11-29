@@ -15,6 +15,7 @@ import { planRefFollow, samePlan, type RefFollowPlan } from "./ref-files";
 import { refAdvanced } from "./tables-ref-advanced";
 import { refHeadServed } from "./ref-head-resource";
 import { gitTagsServed } from "./tags-resource";
+import { readTagsDigest } from "./tags-digest";
 import { ensureTagsDir } from "./tags-dir";
 import { runRefReactions } from "./reactions";
 
@@ -58,6 +59,39 @@ let followed: {
 let started = false;
 // The children watch of `<common>/refs/tags` (see startTagsWatch).
 let releaseTagsWatch: (() => void) | null = null;
+// The tag listing's digest as last announced (or seeded) — the baseline every
+// tags signal is compared against, as `lastKnownSha` is for the refs. Null
+// while unknown (not seeded, or a read failed): the next check announces.
+let lastTagsDigest: string | null = null;
+
+// A tags signal — a `refs/tags/` entry changing, `packed-refs` changing, a
+// follow's (re)open handing `packed-refs` as a look, a lost watch — is a
+// reason to LOOK, never a change by itself: announcing each one re-ran every
+// reader's recompute for an unchanged listing. git-watcher.tags has no
+// subscriber of its own, so the runtime never compares its value: a notify
+// cascades straight into its readers' recomputeOn (upstream.publisher-status:
+// ~7 git spawns, 1–1.5 s under boot load, at every main boot —
+// report-1794960600-sz5i1r). So the listing is re-read here and announced only
+// when it moved. One check at a time; signals landing mid-check fold into one
+// trailing check.
+const tagChecks = createCoalescer({
+  name: "git-watcher.tag-checks",
+  run: () =>
+    runTracked("git-watcher:tag-check", async () => {
+      let digest: string;
+      try {
+        digest = await readTagsDigest();
+      } catch (err) {
+        // Cannot prove the listing unchanged: announce, and say why.
+        lastTagsDigest = null;
+        gitTagsServed.notify();
+        throw err;
+      }
+      if (digest === lastTagsDigest) return;
+      lastTagsDigest = digest;
+      gitTagsServed.notify();
+    }),
+});
 
 // One recompute at a time — a change, a re-plan and a lost-events report
 // included — with the triggers landing mid-run folded into one trailing run.
@@ -125,14 +159,14 @@ function openFollow(plan: RefFollowPlan): Promise<FileWatcher> {
     // a ref file or packed-refs changing re-reads the shas.
     onChange: (events) => {
       // A packed tag deleted, or `pack-refs` folding loose tags in, rewrites
-      // packed-refs alone: nothing under refs/tags/ is left to hear it.
-      // (A reopen hands an update for every followed file: a no-op notify.)
-      if (events.some((e) => e.path === `${commonDir}/packed-refs`)) {
-        gitTagsServed.notify();
-      }
-      return recomputes.run(
+      // packed-refs alone: nothing under refs/tags/ is left to hear it. So
+      // does any packed BRANCH deleted, and every (re)open of the follow hands
+      // packed-refs as a look: checked, announced only if the tags moved.
+      const packed = events.some((e) => e.path === `${commonDir}/packed-refs`);
+      const refs = recomputes.run(
         events.some((e) => plan.structural.has(e.path)) ? ["replan"] : [],
       );
+      return packed ? Promise.all([refs, tagChecks.run()]) : refs;
     },
     // A followed dir going (a nesting dir removed once its last loose ref was
     // packed) re-plans from the dirs that are left; any other loss re-reads.
@@ -155,6 +189,16 @@ export async function startGitWatcher(): Promise<void> {
   } catch (err) {
     console.error("[git-watcher] cannot resolve git common dir", err);
     return;
+  }
+
+  // The tags baseline, before any watch opens: a tag created between this
+  // read and the watches arming is caught by the follow's first-open look of
+  // packed-refs, which checks against it.
+  try {
+    lastTagsDigest = await readTagsDigest();
+  } catch (err) {
+    console.error("[git-watcher] initial tags digest failed", err);
+    lastTagsDigest = null;
   }
 
   // Seed lastKnownSha without emitting — the watcher's contract is "fire on
@@ -197,8 +241,10 @@ async function startTagsWatch(dir: string): Promise<void> {
   const release = await acquireDirWatch({
     dir: await ensureTagsDir(dir),
     scope: "children",
-    onChange: () => gitTagsServed.notify(),
-    onLost: () => gitTagsServed.notify(),
+    onChange: () => tagChecks.run(),
+    // The hub's onLost returns nothing: fire the check (a failed one is an
+    // unhandled rejection, reported — never swallowed).
+    onLost: () => tagChecks.trigger(),
   });
   if (!started) {
     release(); // stopped while it opened
