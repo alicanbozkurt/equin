@@ -21000,10 +21000,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `droppedNotification`
           - Server:
             - Uses:
-              - `tasks/attempt-work.getAttemptStanding`
+              - `tasks/attempt-work.decideOnStanding`
               - `tasks/tasks-core.deliverTaskIfNoActiveSibling`
               - `tasks/tasks-core.dropTaskIfNoActiveSibling`
-            - Exports (types): `ExitSettled`
+            - Exports (types):
+              - `ExitSettled`
+              - `ExitSettlementResult`
             - Exports (values): `settleTaskOnExit`
           - Machine:
             - Uses: `infra/endpoints.implementMachine`
@@ -66935,11 +66937,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/tasks-core.hasAttemptDelivery`
           - `tasks/tasks-core.listConversationIdsForAttempt`
           - `tasks/tasks-core.listPushesForAttempt`
+        - Exports (types): `StandingDecision`
         - Exports (values):
           - `attemptWorkEtag`
+          - `decideOnStanding`
           - `deltaEtag`
           - `evictLandedShas`
-          - `getAttemptStanding`
           - `landedShasFrom`
           - `probeHeadMain`
           - `readBranch`

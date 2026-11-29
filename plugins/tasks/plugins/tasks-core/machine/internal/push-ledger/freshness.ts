@@ -30,11 +30,12 @@ const LEDGER_KEY = "pushes";
 /**
  * Which `main` tip the ledger must cover: `"watched"` — as this host's ref
  * watcher last heard it (a `Map` read; what a read path and the ref reaction
- * want, since the watcher's next advance re-runs them) — or `"git"`, as git
+ * want, since the watcher's next advance re-runs them) — `"git"`, as git
  * holds it now (one `rev-parse`; what a write whose derived status reads the
- * ledger at once wants — see `PushLedgerImpl.ensureCurrent`).
+ * ledger at once wants — see `PushLedgerImpl.ensureCurrent`) — or `{ sha }`,
+ * a tip the caller has just read from git itself (`PushLedgerImpl.ensureCovers`).
  */
-export type LedgerTip = "watched" | "git";
+export type LedgerTip = "watched" | "git" | { readonly sha: string };
 
 /**
  * The cheap, ungated fingerprint: `main`'s tip. The watcher tracks
@@ -44,6 +45,7 @@ export type LedgerTip = "watched" | "git";
  * null means "not seeded", never "main unchanged".
  */
 async function mainTip(tip: LedgerTip): Promise<string> {
+  if (typeof tip === "object") return tip.sha;
   const known = tip === "watched" ? lastKnownMainSha() : null;
   if (known) return known;
   const root = await ensureMainWorktreeRoot();

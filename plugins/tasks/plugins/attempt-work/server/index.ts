@@ -1,10 +1,11 @@
 import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-core/core";
 
 export {
-  getAttemptStanding,
+  decideOnStanding,
   landedShasFrom,
   evictLandedShas,
 } from "./internal/work";
+export type { StandingDecision } from "./internal/work";
 // The pending-side git reads, shared with commits-graph (which measures the same
 // branch for its chip and pane). One home, so "ahead of main" is one question with
 // one answer.

@@ -51,7 +51,7 @@ ever be **ORed into** a positive answer — see `standingOf` — and never used 
 conclude a negative one. Its absence proves nothing at all.
 
 Anything new that wants to know whether an attempt has work at stake reads
-`getAttemptStanding` (a decision) / the `attemptWork` live value (a display),
+`decideOnStanding` (a decision) / the `attemptWork` live value (a display),
 not the ledger. What stays on the ledger
 is everything that is *about one specific recorded push* (`task-events`,
 `push-profiling`, the per-push diff, the review pane, the `pushes.landed` trigger)
@@ -88,13 +88,24 @@ answer — the commit is in HEAD and not in that `main`, so it reads `pending`.
 `measure.test.ts` reproduces the mixed read.
 
 Which tip is the caller's: the live value reads the watcher's (it is
-recomputed on every advance the watcher hears); **`getAttemptStanding`** — the
+recomputed on every advance the watcher hears); **`decideOnStanding`** — the
 read for a decision (the exit-drop guard, the outcome report) — reads git's
 own `main` at that instant, and adds the one fact the live value does not
 carry: a checkout holding uncommitted work turns `"none"` into `"pending"`
 (agents never commit; work held for review lives only in the checkout —
 task-1794193514-ia99gm was dropped over it). Not on the live value, because no
-signature of it sees an edit to the tree.
+signature of it sees an edit to the tree. The caller hands its decision (a pure
+function of the standing), so the tree is read only when it can move the
+answer (Drop & Close drops on `"none"` and `"pending"` alike, so it runs no
+`git status`), and the `main` sha it read comes back with the decision, for the
+close's ledger pull (`markConversationClosed`'s `mainSha`): one close, one
+`rev-parse` of `main`.
+
+A decision read right after a backend restart misses the memo even while a tab
+watches the value: the replayed subscription is answered `up-to-date` from the
+signature alone (its ETag matches), so the new process never ran the loader and
+holds no value. The first read pays one measurement (report-1795741988-k53hro,
+7 s after a boot).
 
 ## `no-branch` is an answer, not a failure
 
@@ -142,7 +153,7 @@ Everything that could make the standing merely *unknown* is kept out of that arm
   attempt row, its conversation ids, its ledger count, its delivery), and
   `contextFrom(attemptId, facts)` derives the measurement's context purely. Two
   producers of the facts: the live value's followed rows (`attemptFactsFrom`)
-  and `readAttemptFacts` (the same facts by SQL) behind `getAttemptStanding`, for the
+  and `readAttemptFacts` (the same facts by SQL) behind `decideOnStanding`, for the
   callers that are not a resource (the exit-drop guard, the outcome-report MCP
   tool). The signature folds in both tips, the conversation set (it grows while
   an attempt runs), the ledger count (a push row can land with no local ref
@@ -194,11 +205,12 @@ Everything that could make the standing merely *unknown* is kept out of that arm
     - `tasks/tasks-core.hasAttemptDelivery`
     - `tasks/tasks-core.listConversationIdsForAttempt`
     - `tasks/tasks-core.listPushesForAttempt`
+  - Exports (types): `StandingDecision`
   - Exports (values):
     - `attemptWorkEtag`
+    - `decideOnStanding`
     - `deltaEtag`
     - `evictLandedShas`
-    - `getAttemptStanding`
     - `landedShasFrom`
     - `probeHeadMain`
     - `readBranch`

@@ -1,13 +1,29 @@
-import { getAttemptStanding } from "@plugins/tasks/plugins/attempt-work/server";
+import { decideOnStanding } from "@plugins/tasks/plugins/attempt-work/server";
 import {
   deliverTaskIfNoActiveSibling,
   dropTaskIfNoActiveSibling,
 } from "@plugins/tasks/plugins/tasks-core/server";
 import type { Conversation } from "@plugins/tasks/plugins/tasks-core/core";
-import { exitSettlement, type ExitClose } from "../../core/drop-policy";
+import type { Resolvable } from "@plugins/network/plugins/live/plugins/live-state/core";
+import {
+  exitSettlement,
+  type ExitClose,
+  type ExitSettlement,
+} from "../../core/drop-policy";
 
 /** What a close did to its task: what `exitSettlement` asked, or `"kept"`. */
 export type ExitSettled = "dropped" | "delivered" | "kept";
+
+/** What `settleTaskOnExit` did, and the `main` it measured against. */
+export interface ExitSettlementResult {
+  readonly settled: ExitSettled;
+  /**
+   * `main`'s tip as git held it when the standing was measured: hand it to
+   * `markConversationClosed`'s `mainSha`, so the close's ledger pull reads
+   * no second tip.
+   */
+  readonly mainSha: string;
+}
 
 /**
  * The one exit-settlement policy, shared by every conversation-close path that
@@ -19,7 +35,7 @@ export type ExitSettled = "dropped" | "delivered" | "kept";
  *
  * Never drop or deliver when work is at stake OR unmeasurable:
  *
- * - **Unknown state is not a licence to drop a task.** `getAttemptStanding` returns a
+ * - **Unknown state is not a licence to drop a task.** `decideOnStanding` returns a
  *   `Resolvable`, and its unresolved arm means the standing could not be
  *   measured at all (the attempt row is gone). Leaving the task as `attempted`
  *   is recoverable by a human; dropping work we cannot account for is not.
@@ -31,10 +47,12 @@ export type ExitSettled = "dropped" | "delivered" | "kept";
  *   cleanly had its task dropped with no UI involved. (The ledger is a git-derived
  *   projection now, but its emptiness still is not evidence: it records only what
  *   landed, and only commits that carry a trailer.)
- * - **The standing is a decision read** (`getAttemptStanding`): `main` as git
+ * - **The standing is a decision read** (`decideOnStanding`): `main` as git
  *   holds it at this instant, one snapshot for every count, and uncommitted
  *   work in the checkout counts as pending — an agent never commits, so work
- *   held for review lives only there.
+ *   held for review lives only there. The policy is handed in as the
+ *   decision, so the tree is read only when it can change what this close
+ *   does (`exit-clean`: deliver on `"none"`, keep on `"pending"`).
  * - **`standingOf` is a discriminated value, not a count.** There is no array
  *   here whose emptiness could be misread, and the drop is reachable only from a
  *   measured standing that `close` allows (see `exitSettlement`): the manual
@@ -54,10 +72,20 @@ export type ExitSettled = "dropped" | "delivered" | "kept";
 export async function settleTaskOnExit(
   conversation: Conversation,
   close: ExitClose,
+): Promise<ExitSettlementResult> {
+  const { decision, mainSha } = await decideOnStanding(
+    conversation.attemptId,
+    (standing) => exitSettlement(standing, close),
+  );
+  return { settled: await settle(conversation, decision), mainSha };
+}
+
+async function settle(
+  conversation: Conversation,
+  decision: Resolvable<ExitSettlement>,
 ): Promise<ExitSettled> {
-  const standing = await getAttemptStanding(conversation.attemptId);
-  if (!standing.resolved) return "kept";
-  switch (exitSettlement(standing.value, close)) {
+  if (!decision.resolved) return "kept";
+  switch (decision.value) {
     case "keep":
       return "kept";
     case "drop":

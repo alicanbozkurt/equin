@@ -443,9 +443,16 @@ export async function deleteConversationRow(id: string): Promise<void> {
 // wedged git or ledger keeps refusing would leave the agent reading `working`
 // forever. Reported, the status is late (the ledger's next pull promotes it),
 // not wrong — I6: a missing push row claims nothing.
-async function ledgerCurrentBeforeEnding(): Promise<void> {
+//
+// `mainSha` is `main`'s tip as the caller has just read it from git (a close
+// that measured its attempt against git's `main` first): the pull covers that
+// tip instead of reading its own, so one close reads `main` once.
+async function ledgerCurrentBeforeEnding(mainSha?: string): Promise<void> {
   try {
-    await PushLedger.get().ensureCurrent();
+    const ledger = PushLedger.get();
+    await (mainSha === undefined
+      ? ledger.ensureCurrent()
+      : ledger.ensureCovers(mainSha));
   } catch (err) {
     const error = err instanceof Error ? err : new Error(String(err));
     reportServerError({
@@ -540,9 +547,14 @@ export async function touchConversationViewed(id: string): Promise<void> {
 
 export async function markConversationClosed(
   id: string,
-  endedAt: Date = new Date(),
+  opts: {
+    readonly endedAt?: Date;
+    /** `main`'s tip as the caller just read it from git — see `ledgerCurrentBeforeEnding`. */
+    readonly mainSha?: string;
+  } = {},
 ): Promise<void> {
-  await ledgerCurrentBeforeEnding();
+  const endedAt = opts.endedAt ?? new Date();
+  await ledgerCurrentBeforeEnding(opts.mainSha);
   const { taskId, state: prev } = await conversationContext(id);
   // The close and its event commit together: `conversation.statusChanged` is
   // what stops a closed conversation's agent (close's teardown trigger, a

@@ -22,10 +22,12 @@
   - Exports (values): `droppedNotification`
 - Server:
   - Uses:
-    - `tasks/attempt-work.getAttemptStanding`
+    - `tasks/attempt-work.decideOnStanding`
     - `tasks/tasks-core.deliverTaskIfNoActiveSibling`
     - `tasks/tasks-core.dropTaskIfNoActiveSibling`
-  - Exports (types): `ExitSettled`
+  - Exports (types):
+    - `ExitSettled`
+    - `ExitSettlementResult`
   - Exports (values): `settleTaskOnExit`
 - Machine:
   - Uses: `infra/endpoints.implementMachine`

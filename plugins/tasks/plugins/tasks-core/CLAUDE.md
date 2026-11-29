@@ -107,7 +107,10 @@ seeded rows ARE the ledger.
   that pushed and closed at once read `attempted` ("ended without landing")
   until it caught up (task-1794187243-6jyy8o). So the derived status is a
   function of what is on `main` when the session ends, not of when a file event
-  arrived.
+  arrived. A close that has just read git's `main` itself (Drop & Close and
+  `exit_clean`, whose settlement measured the attempt against it) passes that
+  sha as `markConversationClosed`'s `mainSha`, and the pull covers it through
+  **`ensureCovers(mainSha)`** without a second `rev-parse`.
 
 ## Status batches ride the transaction
 
@@ -161,7 +164,7 @@ I5 is about **completeness**; I3 (`tasks/attempt-work/CLAUDE.md`) is about
 **interpretation**. Even a complete ledger cannot see a commit that carries no
 trailer (a `--from-main` push), so a row still only ever *proves* a push happened
 and its absence still proves nothing. Anything asking "does this attempt have work
-at stake?" reads `getAttemptStanding`, not this table.
+at stake?" reads attempt-work's `decideOnStanding`, not this table.
 
 Full design: `research/2026-08-18-global-push-ledger-git-projection.md`.
 
@@ -177,7 +180,7 @@ Full design: `research/2026-08-18-global-push-ledger-git-projection.md`.
 There is deliberately **no `abandoned`**, and no arm that means "nothing landed".
 Removing the value is the enforcement: the conclusion has no spelling, so no future
 CASE arm or consumer can reach it. If you are about to add one back, the thing you
-want is almost certainly `getAttemptStanding` (I3) — `has_push IS NULL` conflates *never
+want is almost certainly `decideOnStanding` (I3) — `has_push IS NULL` conflates *never
 pushed*, *finished with nothing to push*, *landed untrailered* and *the ledger has
 not caught up*, and it is `false` for every hibernated (`gone`) attempt too.
 

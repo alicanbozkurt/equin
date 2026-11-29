@@ -50,11 +50,15 @@ export const exitCleanFinalizeJob = defineJob({
       // finished investigation, filing and design as abandoned
       // (task-1795653352-zsoo64).
       const conversation = await getConversation(conversationId);
-      const settled = conversation
+      const settlement = conversation
         ? await settleTaskOnExit(conversation, "exit-clean")
-        : "kept";
+        : null;
+      const settled = settlement?.settled ?? "kept";
 
-      await markConversationClosed(conversationId);
+      // The ledger pull covers the `main` the settlement just read from git.
+      await markConversationClosed(conversationId, {
+        mainSha: settlement?.mainSha,
+      });
       await deleteConversation(conversationId);
       // Server-side terminus of the clean push-and-exit flow: persist the
       // close notification exactly once (the client used to fire this toast

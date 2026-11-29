@@ -19,12 +19,15 @@ export const handleDropAndExit = implementMachine(
     }
 
     // The user chose Drop from the exit menu: anything not yet in `main` drops.
-    const dropped =
-      (await settleTaskOnExit(conversation, "drop-and-close")) === "dropped";
+    const { settled, mainSha } = await settleTaskOnExit(
+      conversation,
+      "drop-and-close",
+    );
 
-    await markConversationClosed(id);
+    // The ledger pull covers the `main` the decision just read from git.
+    await markConversationClosed(id, { mainSha });
     await deleteConversation(id);
 
-    return { ok: true, dropped };
+    return { ok: true, dropped: settled === "dropped" };
   },
 );

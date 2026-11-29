@@ -22,6 +22,10 @@ export default {
         runTracked("push-ledger.reconcile", async () => {
           await ensurePushLedgerFresh("git");
         }),
+      ensureCovers: (mainSha) =>
+        runTracked("push-ledger.reconcile", async () => {
+          await ensurePushLedgerFresh({ sha: mainSha });
+        }),
     }),
   ],
 } satisfies MachinePluginDefinition;

@@ -7,7 +7,13 @@
  */
 import { describe, expect, test } from "bun:test";
 import { attemptBranchRef } from "@plugins/infra/plugins/worktree/core";
-import { attemptFactsFrom, contextFrom, type AttemptFacts } from "./work";
+import type { Standing } from "../../core/standing";
+import {
+  attemptFactsFrom,
+  contextFrom,
+  decideOverCommitted,
+  type AttemptFacts,
+} from "./work";
 
 const ATTEMPT = "att-1-abc";
 const CREATED = new Date("2026-10-01T12:00:00.000Z");
@@ -125,5 +131,54 @@ describe("attempt facts", () => {
       kind: "no-git",
       delivered: false,
     });
+  });
+});
+
+describe("decideOverCommitted", () => {
+  // The two exit policies' shapes (drop-and-exit's `exitSettlement`): Drop &
+  // Close keeps only landed work; exit_clean delivers only on "none".
+  const dropAndClose = (s: Standing) => (s === "landed" ? "keep" : "drop");
+  const exitClean = (s: Standing) => (s === "none" ? "deliver" : "keep");
+
+  function tree(dirty: boolean) {
+    const reads = { count: 0 };
+    return {
+      reads,
+      uncommitted: async () => {
+        reads.count += 1;
+        return dirty;
+      },
+    };
+  }
+
+  test("a decision that is the same on none and pending reads no tree", async () => {
+    const t = tree(true);
+    expect(await decideOverCommitted("none", dropAndClose, t.uncommitted)).toBe(
+      "drop",
+    );
+    expect(t.reads.count).toBe(0);
+  });
+
+  test("a decision that differs reads the tree: uncommitted work is pending", async () => {
+    const dirty = tree(true);
+    expect(
+      await decideOverCommitted("none", exitClean, dirty.uncommitted),
+    ).toBe("keep");
+    expect(dirty.reads.count).toBe(1);
+    const clean = tree(false);
+    expect(
+      await decideOverCommitted("none", exitClean, clean.uncommitted),
+    ).toBe("deliver");
+  });
+
+  test("a committed pending or landed standing reads no tree", async () => {
+    const t = tree(false);
+    expect(await decideOverCommitted("pending", exitClean, t.uncommitted)).toBe(
+      "keep",
+    );
+    expect(
+      await decideOverCommitted("landed", dropAndClose, t.uncommitted),
+    ).toBe("keep");
+    expect(t.reads.count).toBe(0);
   });
 });

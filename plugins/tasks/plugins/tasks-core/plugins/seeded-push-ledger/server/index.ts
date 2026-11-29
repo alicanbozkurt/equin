@@ -8,6 +8,7 @@ export default {
     PushLedger.provide({
       ensureFresh: async () => {},
       ensureCurrent: async () => {},
+      ensureCovers: async () => {},
     }),
   ],
 } satisfies ServerPluginDefinition;

@@ -27,6 +27,15 @@ export interface PushLedgerImpl {
    * (task-1794187243-6jyy8o). Throws like `ensureFresh`.
    */
   ensureCurrent(): Promise<void>;
+  /**
+   * `ensureCurrent` for a caller that has just read `main`'s tip from git
+   * itself — a close that measured its attempt's standing against git's
+   * `main` — so the pull covers THAT tip and reads none of its own: one close,
+   * one `rev-parse` (task-1795992025-ckdwkd). `mainSha` must be a git read,
+   * never the ref watcher's copy, or this is `ensureFresh` under another name.
+   * Throws like `ensureFresh`.
+   */
+  ensureCovers(mainSha: string): Promise<void>;
 }
 
 export const PushLedger = defineHostService<PushLedgerImpl>(

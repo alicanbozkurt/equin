@@ -927,7 +927,9 @@ async function beginRespawnResume(
         await updateConversation(row.id, {
           closeRequested: row.closeRequested,
         });
-        await markConversationClosed(row.id, row.endedAt ?? new Date());
+        await markConversationClosed(row.id, {
+          endedAt: row.endedAt ?? new Date(),
+        });
       } else {
         await updateConversation(row.id, {
           status: restored,

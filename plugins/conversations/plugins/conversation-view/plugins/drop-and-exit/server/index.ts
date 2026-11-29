@@ -1,7 +1,10 @@
 import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-core/core";
 
 export { settleTaskOnExit } from "./internal/settle-task-on-exit";
-export type { ExitSettled } from "./internal/settle-task-on-exit";
+export type {
+  ExitSettled,
+  ExitSettlementResult,
+} from "./internal/settle-task-on-exit";
 
 export default {
   description:

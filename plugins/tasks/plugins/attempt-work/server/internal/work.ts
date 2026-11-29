@@ -409,12 +409,25 @@ export async function attemptWorkFrom(
   });
 }
 
+/** What `decideOnStanding` answers: the decision, and the `main` it read. */
+export interface StandingDecision<D> {
+  /** The caller's decision over the measured standing; unresolved when the standing could not be measured. */
+  readonly decision: Resolvable<D>;
+  /**
+   * `main`'s tip as git held it when the standing was measured — the one
+   * `rev-parse` of the decision, for the caller's next read of `main` (a close
+   * pulling the push ledger current: tasks-core's `markConversationClosed`
+   * `mainSha`), so one close reads `main` once.
+   */
+  readonly mainSha: string;
+}
+
 /**
- * The standing a DECISION acts on — the exit-drop guard —
- * not a display: measured against `main` as git holds it now (never the
- * watcher's copy, which may not have heard a push that landed seconds ago),
- * through the same memo, so a caller pays nothing extra when a subscriber
- * already measured the same tips.
+ * A DECISION over the attempt's standing — the exit-drop guard — not a
+ * display: measured against `main` as git holds it now (never the watcher's
+ * copy, which may not have heard a push that landed seconds ago), through the
+ * same memo, so a caller pays nothing extra when a subscriber already measured
+ * the same tips.
  *
  * And one fact the live value does not carry: a checkout holding uncommitted
  * work. Agents do not commit — `./equin push` does — so an agent that held
@@ -426,25 +439,49 @@ export async function attemptWorkFrom(
  * Not on the live value because no signature of it sees an edit to the tree
  * (a chip would show the state as of the last ref move); a decision reads it
  * at the moment it decides.
+ *
+ * The caller hands its decision (`decide`, a pure function of the standing)
+ * rather than reading the standing, so the tree is read only when it can move
+ * the answer: a committed `"none"` whose decision differs from `"pending"`'s.
+ * Drop & Close drops either way, so it pays no `git status`; `exit_clean`
+ * delivers on `"none"` only, so it does (task-1795992025-ckdwkd).
  */
-export async function getAttemptStanding(
+export async function decideOnStanding<D>(
   attemptId: string,
-): Promise<Resolvable<Standing>> {
+  decide: (standing: Standing) => D,
+): Promise<StandingDecision<D>> {
   const facts = await readAttemptFacts(attemptId);
   const mainSha = await readMainShaFromGit(await ensureMainWorktreeRoot());
   const work = await workMemo.get(attemptId, { input: { facts, mainSha } });
-  if (!work.resolved) return work;
-  const standing = standingOf(work.value);
-  if (standing !== "none") return resolved(standing);
+  if (!work.resolved) return { decision: work, mainSha };
   // Only a git checkout has a tree to read (a scratch workspace's standing is
   // its delivery alone).
   const read = contextFrom(attemptId, facts);
   const worktreePath = read.kind === "ok" ? read.ctx.worktreePath : null;
-  return resolved(
-    worktreePath !== null && (await hasUncommitted(worktreePath))
-      ? "pending"
-      : "none",
+  const decision = await decideOverCommitted(
+    standingOf(work.value),
+    decide,
+    async () => worktreePath !== null && (await hasUncommitted(worktreePath)),
   );
+  return { decision: resolved(decision), mainSha };
+}
+
+/**
+ * The decision over a committed standing, reading the tree (`uncommitted`)
+ * only when it can move the answer: a committed `"none"` turns `"pending"`
+ * when the checkout holds uncommitted work, so the tree is read only when the
+ * decision on `"none"` differs from the one on `"pending"`.
+ */
+export async function decideOverCommitted<D>(
+  committed: Standing,
+  decide: (standing: Standing) => D,
+  uncommitted: () => Promise<boolean>,
+): Promise<D> {
+  if (committed !== "none") return decide(committed);
+  const ifNone = decide("none");
+  const ifPending = decide("pending");
+  if (ifNone === ifPending) return ifNone;
+  return (await uncommitted()) ? ifPending : ifNone;
 }
 
 // A reaped checkout holds nothing uncommitted: its work, if any, is in the
