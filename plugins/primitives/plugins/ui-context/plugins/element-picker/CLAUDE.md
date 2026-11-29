@@ -35,6 +35,13 @@ mid-pick — a host that hid itself for the pick is never left hidden.
   `keydown` track the hovered element, select on click, and cancel on Esc.
   `pointerdown` is swallowed (`preventDefault` + `stopPropagation`) so a pick
   launched from inside an open popover is not read as an outside press.
+- **Frames are inert while picking.** A frame's document (a mail body, a
+  prototype, an embed) receives the pointer over its box, so the window
+  listeners never heard a click there — the click went into the frame, took
+  focus, and Escape went with it. While armed, an adopted stylesheet sets
+  `pointer-events: none` on every `iframe`/`frame`/`object`/`embed` (lifted while
+  `mod` passes clicks through), so a click over a frame picks the frame element;
+  a frame focused at arm time is blurred so keys reach the page.
 - **⌘-click (Ctrl elsewhere) is a real click.** With `mod` held
   (`isModHeld`, from `shortcuts`) every handler stands aside: the press and the
   click reach the app untouched, and the highlight drops (re-evaluated on the

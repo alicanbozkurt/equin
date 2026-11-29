@@ -38,6 +38,18 @@ interface Described {
   pluginId?: string;
 }
 
+/**
+ * A frame's document receives the pointer and the keyboard over its box: a
+ * move, press or key there never reaches this window, so the picker's window
+ * listeners go deaf over it — the click lands in the frame (and takes focus,
+ * so Escape no longer reaches us either). While picking, no frame takes the
+ * pointer: the frame element itself is hit-tested like any other element and
+ * is what a click over it picks. Lifted while `mod` passes clicks through, so
+ * a ⌘-click still reaches the frame's content.
+ */
+const FRAMES_INERT =
+  "iframe, frame, object, embed { pointer-events: none !important; }";
+
 function describe(el: Element): Described {
   const meta = collectMeta(el);
   return { el, label: uiContextLabel(meta), pluginId: meta.pluginId };
@@ -60,6 +72,21 @@ export function PickerOverlay({
     let pointer: { x: number; y: number } | null = null;
     let passThrough = false;
     let described: Described | null = null;
+
+    const frames = new CSSStyleSheet();
+    frames.replaceSync(FRAMES_INERT);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, frames];
+    const setPassThrough = (next: boolean) => {
+      if (next === passThrough) return;
+      passThrough = next;
+      frames.replaceSync(next ? "" : FRAMES_INERT);
+    };
+    // A frame focused before the pick (the reader clicked into it) holds the
+    // keyboard: hand it back to this document so Escape cancels.
+    if (document.activeElement instanceof HTMLIFrameElement) {
+      document.activeElement.blur();
+    }
+
     const refresh = () => {
       const el =
         pointer && !passThrough ? resolveTarget(pointer.x, pointer.y) : null;
@@ -77,7 +104,7 @@ export function PickerOverlay({
 
     const onMove = (e: MouseEvent) => {
       pointer = { x: e.clientX, y: e.clientY };
-      passThrough = isModHeld(e);
+      setPassThrough(isModHeld(e));
       refresh();
     };
 
@@ -114,7 +141,7 @@ export function PickerOverlay({
       // Pressing or releasing `mod` without moving the pointer flips the mode
       // too; the event's own modifier state already reflects the change.
       if (isModHeld(e) !== passThrough) {
-        passThrough = isModHeld(e);
+        setPassThrough(isModHeld(e));
         refresh();
       }
     };
@@ -127,6 +154,9 @@ export function PickerOverlay({
     // eslint-disable-next-line shortcuts/no-window-key-listener -- same page-wide pick mode: releasing mod (⌘ / Ctrl) hands clicks back to the picker.
     window.addEventListener("keyup", onKey, true);
     return () => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (s) => s !== frames,
+      );
       window.removeEventListener("mousemove", onMove, true);
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("click", onClick, true);
