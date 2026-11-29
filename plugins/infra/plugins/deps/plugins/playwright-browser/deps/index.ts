@@ -11,6 +11,11 @@ export {
   playwrightBrowser,
   playwrightSystemPackages,
 } from "./internal/playwright-browser";
+export { launchBarePersistentChromium } from "./internal/bare-persistent";
+export type {
+  BareChromium,
+  BarePersistentChromiumLaunchOptions,
+} from "./internal/bare-persistent";
 export type {
   ChromiumLaunchOptions,
   ChromiumSignalOwner,

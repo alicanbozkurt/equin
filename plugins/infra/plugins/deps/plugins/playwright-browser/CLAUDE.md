@@ -49,6 +49,19 @@ const headed = await launchChromium(ready, { headless: false });  // headed bina
   (host tools) over one parse — so host code that cannot reach the
   `deps/` barrel (the layout-geometry suite under `web/`) reads an install the
   same way the kind does, after `./equin deps install chromium --json`.
+- **`launchBarePersistentChromium(ready, userDataDir, opts)`**: a persistent
+  Chromium Playwright drives with none of its page defaults
+  (`connectOverCDP(transport, { noDefaults: true })` over Chromium's own
+  debugging pipe, fds 3/4 — no TCP port), launched on Playwright's own argv
+  (`playwrightArgv`). For a caller that decides which pages are visible:
+  Playwright's launch emulates focus on every page, and Chromium counts a
+  focus-emulating session as a capturer, so every page — a background tab of
+  a minimized window included — stays visible and keeps rendering. Bare, a
+  page is hidden until a CDP session of the caller emulates focus; downloads
+  are the browser's (`Browser.setDownloadBehavior`, no `download` event); no
+  viewport / user agent / locale is emulated. Returns `{ context, close() }`
+  (`close` ends the pipe — Chromium quits as on Cmd+Q, profile flushed — and
+  waits for its exit). User: `apps/browser/engine`.
 - **Bundles keep `playwright` external** (`PLAYWRIGHT_BUNDLE_EXTERNAL`, the
   `external` a daemon bundle passes — `infra/spawn/daemon/bundle`): inlined,
   Bun bakes playwright-core's `__dirname` as the checkout's install path. The
@@ -96,6 +109,8 @@ const headed = await launchChromium(ready, { headless: false });  // headed bina
     - `user-path/no-unproven-claim` — `core/internal/executables.ts` (sanctioned)
 - Deps:
   - Exports (types):
+    - `BareChromium`
+    - `BarePersistentChromiumLaunchOptions`
     - `ChromiumLaunchOptions`
     - `ChromiumSignalOwner`
     - `PersistentChromiumLaunchOptions`
@@ -103,6 +118,7 @@ const headed = await launchChromium(ready, { headless: false });  // headed bina
     - `PlaywrightBrowserSource`
   - Exports (values):
     - `connectChromium`
+    - `launchBarePersistentChromium`
     - `launchChromium`
     - `launchPersistentChromium`
     - `PLAYWRIGHT_BUNDLE_EXTERNAL`

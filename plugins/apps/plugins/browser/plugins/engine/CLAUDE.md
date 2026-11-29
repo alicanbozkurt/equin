@@ -37,12 +37,24 @@ pid, `launchedBy` namespace, page/socket counts, idle deadline), and
   a page showed itself (a popup's window). Minimized, a window is in no window
   overview (Mission Control) — an off-screen position alone does not hide it
   (macOS clamps it back onto a display), and a background-only app
-  cannot be hidden (`NSRunningApplication.hide` refuses). With the
-  no-backgrounding flags every tab of a minimized window paints and
-  screencasts at full rate, front tab or not, so a page is never brought to
-  the front: `bringToFront` / `Target.activateTarget` restore the window onto
+  cannot be hidden (`NSRunningApplication.hide` refuses). A tab the host
+  makes visible paints and screencasts at full rate, front tab or not (the
+  no-backgrounding flags keep the minimized window unthrottled), so a page is
+  never brought to the front: `bringToFront` / `Target.activateTarget` restore the window onto
   the screen. `LSUIElement` makes Chromium abort at start — do not use it.
   Elsewhere: the headless shell.
+- **Visible only while viewed**: Chromium is launched *bare*
+  (`launchBarePersistentChromium`: Playwright connected over the debugging
+  pipe with `noDefaults`), because Playwright's own launch emulates focus on
+  every page, and a focus-emulating CDP session counts as a capturer that
+  keeps the page visible — every unviewed tab kept rendering and compositing
+  (measured 2026-11-29: GPU ~9% with 7 frozen pages; synthetic: 4 animated
+  pages, GPU 50% → 0 unviewed, 20% → 0 frozen). `setViewed` turns focus
+  emulation on at attach (before the screencast starts: a hidden page sends
+  no frames) and off when its socket goes; unviewed, a page is `hidden` like
+  any background tab. Downloads are the browser's own on a bare launch:
+  `Browser.setDownloadBehavior` on the browser session, each file staged by
+  guid in a tmp dir, then moved to `~/Downloads` (`wireDownloads`).
 - **Not an automated browser**: no `--enable-automation`, Blink's
   `AutomationControlled` off — `navigator.webdriver` is false.
 
@@ -99,8 +111,10 @@ pid, `launchedBy` namespace, page/socket counts, idle deadline), and
 
 ## Lifecycle
 
-- A page with no socket: frozen after 60 s (`Debugger.pause` — headless pages
-  are always "visible" and rasterize on the CPU), closed after 30 min. Attach
+- A page with no socket: hidden at once (no frames, no compositing), frozen
+  after 60 s (`Debugger.pause`: a hidden page's JavaScript still runs, and
+  headless pages are always "visible" and rasterize on the CPU), closed after
+  30 min. Attach
   thaws it and clears both deadlines. `close` closes it now.
 - The host starts Chromium on the first attach, or at once when a lease is
   taken.

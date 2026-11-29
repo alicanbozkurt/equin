@@ -10,19 +10,23 @@
  */
 import { existsSync } from "@plugins/packages/plugins/timed-fs/core";
 import { extname, join } from "node:path";
+import { copyFile, mkdtemp, rename, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import type { ServerWebSocket } from "bun";
 import type {
   BrowserContext,
   CDPSession,
   Dialog,
-  Download,
   FileChooser,
   Page,
 } from "playwright";
 import { readyNow } from "@plugins/infra/plugins/deps/deps";
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import { backgroundOnlyChromium } from "./background-app";
-import { launchPersistentChromium } from "@plugins/infra/plugins/deps/plugins/playwright-browser/deps";
+import {
+  launchBarePersistentChromium,
+  type BareChromium,
+} from "@plugins/infra/plugins/deps/plugins/playwright-browser/deps";
 import { chromium } from "@plugins/infra/plugins/safe-fetch/plugins/browser-fetch/deps";
 import {
   ClientMessageSchema,
@@ -103,6 +107,8 @@ interface RemotePage {
   /** Where this page's uploaded files are kept; minted on its first upload. */
   uploadsDir: string | null;
   frozen: boolean;
+  /** Whether the page is visible: emulating focus, while a socket views it (`setViewed`). */
+  viewed: boolean;
   orphanTimer: ReturnType<typeof setTimeout> | null;
   freezeTimer: ReturnType<typeof setTimeout> | null;
 }
@@ -210,9 +216,10 @@ const LAUNCH_ARGS = [
  * (`newOwnPage`). A window shown, then minimized, plays the macOS minimize
  * animation on the user's desktop; an off-screen position does not hide one
  * (macOS clamps a window opened at -20000 back onto a display), and Mission
- * Control lays out every window that is not minimized. With the flags below a
- * minimized window is never throttled: measured 2026-11-23, every tab of it —
- * the front one or not — keeps painting and screencasting at full rate.
+ * Control lays out every window that is not minimized. A tab of it the host
+ * makes visible (`setViewed`: focus emulation, while a socket views it) paints
+ * and screencasts at full rate, front tab or not; the flags below keep the
+ * minimized window itself from being throttled. Every other tab is hidden.
  * Elsewhere (Linux: no display) Chromium stays the headless shell.
  */
 const HEADED = process.platform === "darwin";
@@ -235,21 +242,17 @@ async function launch(): Promise<BrowserContext> {
       `Chromium is not installed (${installed.kind}). Run \`./equin deps install chromium\`.`,
     );
   }
+  // Bare: Playwright emulates focus on none of its pages, so a page is
+  // visible (painting, compositing) only while a socket views it
+  // (`setViewed`) — Playwright's own launch kept every page visible for good.
   const options = {
-    // The client's canvas decides the viewport (`Emulation.setDeviceMetricsOverride`
-    // per attach), so Playwright must not emulate one of its own.
-    viewport: null,
-    // host.ts's own signal handler closes the browser (flushing the profile),
-    // then exits.
-    signals: "process" as const,
-    acceptDownloads: true,
     headless: !HEADED,
     args: HEADED ? [...LAUNCH_ARGS, ...HEADED_ARGS] : LAUNCH_ARGS,
     ...(HEADED ? { derive: backgroundOnlyChromium, startupWindow: false } : {}),
     // Playwright's default: the automation infobar and `navigator.webdriver`.
     ignoreDefaultArgs: ["--enable-automation"],
   };
-  let ctx = await launchPersistentChromium(
+  let bare = await launchBarePersistentChromium(
     installed.ready,
     hooks.profileDir,
     options,
@@ -257,20 +260,30 @@ async function launch(): Promise<BrowserContext> {
   if (!HEADED) {
     // The headless shell announces itself as `HeadlessChrome`, which sites
     // refuse or degrade. Relaunch as the Chrome it is (same version).
-    const probe = ctx.pages()[0] ?? (await ctx.newPage());
+    const probe = bare.context.pages()[0] ?? (await bare.context.newPage());
     const ua = await probe.evaluate(() => navigator.userAgent);
     if (ua.includes("HeadlessChrome")) {
-      await ctx.close();
-      ctx = await launchPersistentChromium(installed.ready, hooks.profileDir, {
-        ...options,
-        userAgent: ua.replace("HeadlessChrome", "Chrome"),
-      });
+      await bare.close();
+      bare = await launchBarePersistentChromium(
+        installed.ready,
+        hooks.profileDir,
+        {
+          ...options,
+          args: [
+            ...options.args,
+            `--user-agent=${ua.replace("HeadlessChrome", "Chrome")}`,
+          ],
+        },
+      );
     }
   }
+  const ctx = bare.context;
+  bareChromiums.set(ctx, bare);
   const browser = ctx.browser();
   if (!browser) throw new Error("[browser-engine] the context has no browser");
   const session = await browser.newBrowserCDPSession();
   browserSessions.set(ctx, session);
+  await wireDownloads(session);
   // The anchor: a blank page that is nobody's tab, holding open the window
   // every page opens into. Headless, the launch's own blank page is it.
   const anchor = HEADED ? await openAnchor(ctx, session) : ctx.pages()[0];
@@ -304,8 +317,16 @@ export async function closeAll(): Promise<void> {
   for (const ws of sockets) ws.close(1001, "browser engine exiting");
   for (const ws of holders) ws.close(1001, "browser engine exiting");
   if (!ctx) return;
-  await (await ctx).close();
+  const bare = bareChromiums.get(await ctx);
+  if (!bare)
+    throw new Error("[browser-engine] a context this host did not launch");
+  await bare.close();
+  if (downloadsStaging)
+    await rm(downloadsStaging, { recursive: true, force: true });
 }
+
+/** Where Chromium writes downloads before they are moved to ~/Downloads. */
+let downloadsStaging: string | null = null;
 
 // ── Pages ────────────────────────────────────────────────────────────────
 
@@ -331,6 +352,8 @@ async function openAnchor(
   return await pageOf(ctx, opened);
 }
 
+/** Each context's launched Chromium, which `closeAll` closes. */
+const bareChromiums = new WeakMap<BrowserContext, BareChromium>();
 /** Each context's browser-level CDP session, which opens pages (`newOwnPage`). */
 const browserSessions = new WeakMap<BrowserContext, CDPSession>();
 
@@ -431,6 +454,7 @@ async function register(key: string, page: Page): Promise<RemotePage> {
     chooser: null,
     uploadsDir: null,
     frozen: false,
+    viewed: false,
     orphanTimer: null,
     freezeTimer: null,
   };
@@ -439,9 +463,6 @@ async function register(key: string, page: Page): Promise<RemotePage> {
   wirePage(rp);
   await cdp.send("Page.enable");
   if (HEADED) await hideWindow(cdp);
-  // Every page believes it has focus (caret, :focus, focus events), whichever
-  // the user looks at.
-  await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   armHostIdle();
   changed();
   return rp;
@@ -480,14 +501,6 @@ function wirePage(rp: RemotePage): void {
   // dialog would open in the off-screen window, where nobody can answer it.
   page.on("filechooser", (chooser) => {
     void onFileChooser(rp, chooser).catch(ignoreGone(page));
-  });
-  page.on("download", (download) => {
-    saveDownload(rp, download).catch((err: unknown) => {
-      send(rp.client, {
-        t: "error",
-        message: `Download failed: ${errorOf(err)}`,
-      });
-    });
   });
   page.on("close", () => forget(rp, "the page closed"));
 }
@@ -732,14 +745,112 @@ function downloadPath(name: string): string {
   return path;
 }
 
-async function saveDownload(rp: RemotePage, download: Download): Promise<void> {
-  const path = downloadPath(download.suggestedFilename());
-  await download.saveAs(path);
-  send(rp.client, {
-    t: "download",
-    name: path.slice(path.lastIndexOf("/") + 1),
-    path,
+/**
+ * Downloads are the browser's own (a bare launch: Playwright handles none):
+ * each is written under a staging dir by its guid, then moved to a free
+ * `~/Downloads/<name>` and announced to the page it started in.
+ */
+async function wireDownloads(session: CDPSession): Promise<void> {
+  const staging = await mkdtemp(join(tmpdir(), "browser-engine-downloads-"));
+  downloadsStaging = staging;
+  const started = new Map<
+    string,
+    { page: Promise<DownloadPage>; name: string }
+  >();
+  session.on(
+    "Browser.downloadWillBegin",
+    ({ guid, frameId, suggestedFilename }) => {
+      const page = pageOfFrame(frameId).then(
+        (rp): DownloadPage => ({ kind: rp ? "page" : "none", rp }),
+        (err: unknown): DownloadPage => ({
+          kind: "unread",
+          error: errorOf(err),
+        }),
+      );
+      started.set(guid, { page, name: suggestedFilename });
+    },
+  );
+  session.on("Browser.downloadProgress", ({ guid, state, filePath }) => {
+    if (state === "inProgress") return;
+    const download = started.get(guid);
+    started.delete(guid);
+    if (!download) {
+      console.error(`[browser-engine] download ${guid} ended, never begun`);
+      return;
+    }
+    if (state === "canceled") return;
+    const saved = filePath
+      ? saveDownload(filePath, download.name)
+      : Promise.reject(new Error("Chromium reported no file"));
+    void Promise.all([
+      download.page,
+      saved.then(
+        (path): HostEvent => ({
+          t: "download",
+          name: path.slice(path.lastIndexOf("/") + 1),
+          path,
+        }),
+        (err: unknown): HostEvent => ({
+          t: "error",
+          message: `Download failed: ${errorOf(err)}`,
+        }),
+      ),
+    ]).then(([page, event]) => {
+      if (event.t === "error")
+        console.error(`[browser-engine] ${event.message}`);
+      if (page.kind === "unread") {
+        console.error(
+          `[browser-engine] download ${guid}: its page could not be read (${page.error}); not announced`,
+        );
+        return;
+      }
+      // No page: it closed meanwhile, or the frame is no tab's — the file
+      // is in ~/Downloads, there is nobody to tell.
+      send(page.rp?.client ?? null, event);
+    });
   });
+  await session.send("Browser.setDownloadBehavior", {
+    behavior: "allowAndName",
+    downloadPath: staging,
+    eventsEnabled: true,
+  });
+}
+
+/** Which page a download started in, looked up when it begins. */
+type DownloadPage =
+  | { kind: "page" | "none"; rp: RemotePage | undefined }
+  | { kind: "unread"; error: string };
+
+/** The page `frameId` is a frame of (an iframe's included), read when a download begins. */
+async function pageOfFrame(frameId: string): Promise<RemotePage | undefined> {
+  for (const rp of pages.values()) if (mainFrameId(rp) === frameId) return rp;
+  type Tree = { frame: { id: string }; childFrames?: Tree[] };
+  const holds = (tree: Tree): boolean =>
+    tree.frame.id === frameId || (tree.childFrames ?? []).some(holds);
+  for (const rp of [...pages.values()]) {
+    if (rp.page.isClosed()) continue;
+    const { frameTree } = await rp.cdp
+      .send("Page.getFrameTree")
+      .catch(ignoreGone(rp.page))
+      .then((r) => r ?? { frameTree: null });
+    if (frameTree && holds(frameTree)) return rp;
+  }
+  return undefined;
+}
+
+async function saveDownload(staged: string, name: string): Promise<string> {
+  const path = downloadPath(name);
+  try {
+    await rename(staged, path);
+  } catch (err) {
+    // The staging dir is on another volume than ~/Downloads.
+    if (!(err instanceof Error && "code" in err && err.code === "EXDEV")) {
+      throw err;
+    }
+    await copyFile(staged, path);
+    await rm(staged);
+  }
+  return path;
 }
 
 // ── Screencast ───────────────────────────────────────────────────────────
@@ -815,7 +926,24 @@ async function applyViewport(rp: RemotePage, v: EngineViewport): Promise<void> {
   });
 }
 
-// ── Freezing / orphan close ──────────────────────────────────────────────
+// ── Visibility / freezing / orphan close ─────────────────────────────────
+
+/**
+ * A page is visible only while a socket views it. Focus emulation is what
+ * makes it so: Chromium counts the emulating session as a capturer of the
+ * page, which keeps it visible — painting, compositing and screencasting at
+ * full rate — though it is a background tab of a minimized window. Unviewed,
+ * it is `hidden` like any background tab: no frames, no compositor work
+ * (measured 2026-11-29: four animated background tabs, GPU process 45% → 0,
+ * their renderers 52% → 0.1). Its JavaScript still runs until `setFrozen`.
+ * Viewed, it also believes it has focus (caret, :focus, focus events),
+ * whichever tab the user looks at.
+ */
+async function setViewed(rp: RemotePage, viewed: boolean): Promise<void> {
+  if (rp.viewed === viewed || rp.page.isClosed()) return;
+  rp.viewed = viewed;
+  await rp.cdp.send("Emulation.setFocusEmulationEnabled", { enabled: viewed });
+}
 
 function clearPageTimers(rp: RemotePage): void {
   if (rp.orphanTimer) clearTimeout(rp.orphanTimer);
@@ -889,6 +1017,7 @@ export function onClose(ws: ClientSocket): void {
     rp.held = null;
     if (!rp.page.isClosed()) {
       void rp.cdp.send("Page.stopScreencast").catch(ignoreGone(rp.page));
+      void setViewed(rp, false).catch(ignoreGone(rp.page));
       armOrphan(rp);
     }
   }
@@ -951,12 +1080,16 @@ async function attach(
   rp.client = ws;
   rp.held = null;
   clearPageTimers(rp);
+  // Visible from the moment it has a client, so a socket closing mid-attach
+  // (its `onClose` hides it again) never leaves an orphan visible.
+  const shown = setViewed(rp, true);
   await setFrozen(rp, false);
   // Never bring the page to the front (`bringToFront`, `Target.activateTarget`):
   // that restores its minimized window onto the screen. Every tab of a
   // minimized window paints, so there is no need. Re-hide in case something
   // else restored it (a page's `window.focus()`).
   if (HEADED) await hideWindow(rp.cdp);
+  await shown;
   await applyViewport(rp, msg.viewport);
   // A fresh page is about to load `msg.url`: its first state already says so
   // (never the initial about:blank — "" means the start page to the app).
