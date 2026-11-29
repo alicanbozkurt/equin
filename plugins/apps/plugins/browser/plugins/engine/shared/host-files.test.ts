@@ -5,7 +5,7 @@ const identity = {
   protocol: 2,
   codeId: "a858c75d65ac7378",
   pid: 98992,
-  launchedBy: "singularity",
+  launchedBy: "att-1795992102-tz0g0d",
   startedAt: "2026-11-29T22:15:56.261Z",
   state: "ready",
   exitReason: null,

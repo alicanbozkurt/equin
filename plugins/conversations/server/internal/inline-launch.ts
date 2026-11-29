@@ -1,6 +1,6 @@
 /**
  * The launches running INLINE in this backend — a fork into an existing
- * attempt (`finishConversation`), a resume or rewind (`respawnResume`), a
+ * attempt (`finishConversation`), a resume or rewind (`beginRespawnResume`), a
  * hibernation resume (`ensureResumed`): every launch whose `runtime.create` is
  * awaited in a request or a job body rather than in the durable spawn job.
  *

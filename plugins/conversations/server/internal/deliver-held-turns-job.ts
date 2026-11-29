@@ -23,7 +23,7 @@ export const deliverHeldTurnsJob = defineJob({
     "A held turn leaves `held` only as its delivery starts, so a run killed " +
     "by a restart re-runs and types only what was still held.",
   input: z.object({ conversationId: z.string() }),
-  // Direct-enqueue only (the status reconciler and respawnResume).
+  // Direct-enqueue only (the status reconciler and beginRespawnResume).
   event: z.never(),
   // jobKey "conversations.deliver-held-turns:<conversationId>" — a second flip
   // while one is queued folds into it; one enqueued while a run is in flight

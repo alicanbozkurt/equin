@@ -36,7 +36,7 @@ import type {
 import type { PluginId } from "@plugins/framework/plugins/plugin-id/core";
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
 import { withInlineLaunch } from "./inline-launch";
-import { Runtime } from "./runtime";
+import { Runtime, type ConversationRuntime } from "./runtime";
 import {
   DEFAULT_CONVERSATION_RUNTIME,
   type ConversationRuntimeId,
@@ -67,6 +67,7 @@ import {
   runTracked,
 } from "@plugins/infra/plugins/runtime-profiler/core";
 import { recordNotification } from "@plugins/shell/plugins/notifications/server";
+import type { NotificationAction } from "@plugins/shell/plugins/notifications/core";
 import { conversationRoute } from "@plugins/conversations/core";
 import { agentManagerApp } from "@plugins/apps/plugins/agent-manager/plugins/shell/core";
 import {
@@ -806,35 +807,29 @@ async function preflightResume(
   return { kind: "ok" };
 }
 
-// Shared resume mechanics: clear the stale (dead) pane, reset the row to
-// "starting" so the status reconciler tracks the new session, and spawn a fresh
-// `claude --resume` pane. A spawn that throws puts the status back before the
-// error propagates: nothing else would — the status sweep re-hibernates a
-// resumable row without touching its status, so a row left `starting` read as
-// "Starting…" forever and held every turn sent to it (conv-1792870576-sqefl8).
-// Does NOT touch task hold/drop or the hibernation flag — callers own those.
-//
-// Re-runs `preflightResume` as the invariant guard rather than trusting callers:
-// every statement below is destructive (kills the pane, rewrites status), so the
-// check must sit at the mutation, not one frame above it.
-async function respawnResume(row: Conversation): Promise<void> {
-  const { created } = await beginRespawnResume(row);
-  await created;
-}
-
 /** How a {@link beginRespawnResume}'s create came out — always held, never an unhandled rejection. */
 type CreateOutcome = { ok: true } | { ok: false; error: unknown };
 
 /**
- * {@link respawnResume} in two halves: resolves once the old agent is stopped
+ * Shared resume mechanics: clear the stale (dead) agent, mark the row coming
+ * up so the status reconciler tracks the new session, and start a fresh
+ * `--resume` agent. A start that throws puts the status back before the error
+ * propagates: nothing else would — the status sweep re-hibernates a resumable
+ * row without touching its status, so a row left `starting` read as
+ * "Starting…" forever and held every turn sent to it (conv-1792870576-sqefl8).
+ * Does NOT touch task hold/drop or the hibernation flag — callers own those.
+ * Runs `preflightResume` itself, at the mutation rather than trusting callers:
+ * every step after it is destructive (stops the agent, rewrites status).
+ *
+ * In two halves: resolves once the old agent is stopped
  * and the row marked coming up (`starting` / `resumingSince`, so every turn
  * sent from then on is held for the new agent), with `created` — the new
  * agent's start, still running — settling once it is up (or rejecting, the row
  * already put back). The inline-launch hold covers both halves.
  *
  * The split is what lets a click not wait for the agent's start (a process,
- * its Claude Code's initialize: 1–5 s, more under load): Rewind answers after
- * the first half. The old agent must be gone BEFORE the row reads coming up —
+ * its Claude Code's initialize: 1–5 s, more under load): Rewind, Resume and
+ * a hibernation resume answer after the first half. The old agent must be gone BEFORE the row reads coming up —
  * a coming-up row whose old agent still answers is taken live by the status
  * reconciler, and the held turns flushed into the agent the rewind abandons —
  * so only the create leaves the request.
@@ -858,7 +853,7 @@ async function beginRespawnResume(
 ): Promise<{ created: Promise<void> }> {
   let workspace!: WorkspaceAt;
   let keepStatus = false;
-  const runtime = Runtime.get(row.runtime);
+  let runtime!: ConversationRuntime;
 
   async function prepareRespawn(): Promise<void> {
     workspace = await workspaceOf(row);
@@ -866,6 +861,7 @@ async function beginRespawnResume(
     if (preflight.kind === "blocked") {
       throw new ResumeBlockedError(preflight.reason, preflight.message);
     }
+    runtime = Runtime.get(row.runtime);
 
     // The user is continuing this conversation, not closing it: a close
     // requested earlier (`exit_clean`) must be withdrawn before anything here
@@ -1003,8 +999,11 @@ async function beginBackgroundRespawn(
     dedupeKey,
     onStarted,
     onFailed,
+    action,
   }: {
     fresh?: boolean;
+    /** The failure notification's action (e.g. a Retry); none by default. */
+    action?: NotificationAction;
     /** The background entry's name; its settle handling runs as `<name>-settled`. */
     name: string;
     failureTitle: string;
@@ -1047,6 +1046,7 @@ async function beginBackgroundRespawn(
         variant: "error",
         linkTo: conversationRoute.link(agentManagerApp, { convId: row.id }),
         dedupeKey,
+        ...(action ? { action } : {}),
       });
       throw err;
     },
@@ -1100,19 +1100,31 @@ export async function resumeIfStopped(
   });
 }
 
+// Answers once the old agent is stopped and the row reads `starting` (every
+// turn sent meanwhile is held for the new agent); the agent's start — its
+// process and Claude Code's initialize, 0.8 s p50 / 5.4 s p90 of started →
+// ready alone on main — runs after the answer, so neither the Resume click nor
+// a sent turn waits for it (2026-11-27: 2.6 s of a 2.8 s resume,
+// report-1795566540-3e5rds). A refusal (preflight, inside the first half)
+// still throws before anything moved, so the button's 409 is unchanged; a
+// start that fails puts the status back and says so on the conversation, with
+// the Resume button's own Retry.
 async function resumeStopped(row: Conversation): Promise<void> {
-  // Refuse before `respawnResume` touches anything, so a blocked resume leaves
-  // the conversation exactly where the user left it. (`respawnResume` asserts
-  // the same invariant; this call is what turns it into a clean 409 with an
-  // actionable message rather than a generic failure.)
-  const preflight = await preflightResume(row, await workspaceOf(row));
-  if (preflight.kind === "blocked") {
-    throw new ResumeBlockedError(preflight.reason, preflight.message);
-  }
-
-  await respawnResume(row);
-
-  await updateTask(row.taskId, { drop: false, hold: false });
+  await beginBackgroundRespawn(row, {
+    name: "conversations.stopped-resume",
+    failureTitle: "Couldn't resume conversation",
+    dedupeKey: `conversation-stopped-resume-failed:${row.id}`,
+    action: {
+      kind: "resume",
+      payload: {
+        conversationId: row.id,
+        conversationName: conversationName(row),
+      },
+    },
+    onStarted: async () => {
+      await updateTask(row.taskId, { drop: false, hold: false });
+    },
+  });
 }
 
 /**
