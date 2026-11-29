@@ -11,7 +11,7 @@
  * it) without reloading the extension, and asserts:
  *
  * - the popup — the next build, under the loaded manifest — knows it is a
- *   stale load and has the page ask Chrome to reload the extension;
+ *   stale load and asks Chrome to reload the extension itself;
  * - a recording started then — the loaded worker, the next build's offscreen
  *   recorder — fails with the words that say to reload, never a parse error.
  *

@@ -6,7 +6,7 @@ import { useExtensionHost, type ExtensionHost } from "../host";
 import {
   PopupTraceLog,
   RecordOpen,
-  ShellUpdate,
+  ShellServedCheck,
 } from "../internal/shell-update";
 import { NeedsExtension } from "./needs-extension";
 
@@ -14,8 +14,8 @@ import { NeedsExtension } from "./needs-extension";
  * The extension's panel: the page its popup frames
  * (`/home/browser-extension?embed=1`), the WHOLE browser-extension app — the
  * companions' panel over `BrowserExtension.Section`, plus what only the
- * extension does: the popup following the content's height, recording each open, and reloading the
- * extension onto a newer shell. Opened in a plain tab, it says it runs inside
+ * extension does: the popup following the content's height, recording each
+ * open, and logging a served shell other than the popup's. Opened in a plain tab, it says it runs inside
  * the extension.
  */
 export function BrowserExtensionPanel() {
@@ -31,7 +31,7 @@ function PresentPanel({
 }: {
   host: Extract<ExtensionHost, { kind: "present" }>;
 }) {
-  const { setHeight, reload } = host;
+  const { setHeight } = host;
   const onContentHeight = useCallback(
     (px: number) => void setHeight(px),
     [setHeight],
@@ -41,7 +41,7 @@ function PresentPanel({
       sections={BrowserExtension.Section}
       onContentHeight={onContentHeight}
     >
-      <ShellUpdate shellDigest={host.info.shellDigest} reload={reload} />
+      <ShellServedCheck shellDigest={host.info.shellDigest} />
       <RecordOpen shellDigest={host.info.shellDigest} />
       {host.lastPopupTrace !== null && (
         <PopupTraceLog lastPopupTrace={host.lastPopupTrace} />

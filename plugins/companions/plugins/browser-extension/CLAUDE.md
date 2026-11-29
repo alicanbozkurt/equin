@@ -140,7 +140,9 @@ So after a build, parts of two builds can run side by side. The build stamps
 the shell with its digest (`cli/internal/stamp-shell.ts`): the manifest's
 `version_name` and every script's `SHELL_BUILD` (`chrome-api.ts`), so a change
 to ANY part is a new manifest. The popup compares its build with the loaded
-manifest's (a stale load asks the page to reload the extension); every
+manifest's: under a stale load the popup itself reloads the extension, once
+per (manifest, build) pair (`browser-extension/self-update.ts`) — never on a
+value read from elsewhere, since the popup always runs the build on disk; every
 message between parts goes through `sendToExtension` / `sendToTab`, which
 stamp it (Chrome's raw `sendMessage` is not in the typed API), and a receiver
 refuses another build's message in words before its schema reads it.
@@ -148,9 +150,8 @@ refuses another build's message in words before its schema reads it.
 `e2e/build-skew-probe.ts` loads one build and writes the next over it on disk.
 
 The backend serves `browser-extension.shell` (the digest) from a watch on the
-digest file, so the push reaches open popups without a poll; the panel asks
-the shell to `reload()` when its own `shellDigest` differs (once per pair —
-see `web/internal/shell-update.tsx`). Each open is recorded
+digest file, for Settings; the panel only logs a served digest other than its
+popup's (`web/internal/shell-update.tsx`), it never acts on one. Each open is recorded
 (`browser-extension.connection`) for the Settings → Accounts row
 (`plugins/accounts-row`).
 
@@ -161,7 +162,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
 
 ## Plugin reference
 
-- Description: The browser extension's panel: the browser-extension app (unlisted, colorMode system, in the companions' `companion` theme) mounted at /home/browser-extension, whose whole layout is the companions' panel over the BrowserExtension.Section slot (chromeless under ?embed=1) — the companions' header, the page actions, and the footer (opening equin in a new tab). useExtensionHost() reads the popup's bridge (a MessagePort accepted only from the extension's own origin): pending, absent (a plain tab — the route then says it runs inside the extension), or present with the shell's info, the tab the popup is about and its methods. BrowserExtension.PageAction is an action an app offers on the pages its site matches; the page-actions section groups the matching ones by site (one labelled section each), each a gradient tile, title and subtitle with its ⌘N, a spinner while it runs, then a check. The panel reports its height to the popup, records each open, and reloads the extension when the served shell's digest differs from its own.
+- Description: The browser extension's panel: the browser-extension app (unlisted, colorMode system, in the companions' `companion` theme) mounted at /home/browser-extension, whose whole layout is the companions' panel over the BrowserExtension.Section slot (chromeless under ?embed=1) — the companions' header, the page actions, and the footer (opening equin in a new tab). useExtensionHost() reads the popup's bridge (a MessagePort accepted only from the extension's own origin): pending, absent (a plain tab — the route then says it runs inside the extension), or present with the shell's info, the tab the popup is about and its methods. BrowserExtension.PageAction is an action an app offers on the pages its site matches; the page-actions section groups the matching ones by site (one labelled section each), each a gradient tile, title and subtitle with its ⌘N, a spinner while it runs, then a check. The panel reports its height to the popup, records each open, and logs (never acts on) a served shell digest other than its own; the popup reloads the extension itself when Chrome runs an older manifest.
 - Web:
   - Slots:
     - `BrowserExtension.Section`
@@ -176,7 +177,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `BrowserExtension.Section` "Header" → `CompanionHeader`
     - `BrowserExtension.Section` "Page actions" → `PageActionsSection`
     - `BrowserExtension.Section` "Footer" → `ExtensionFooter`
-  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `companions/panel` ×5
     - `primitives/slot-render` ×3
     - `apps-core.Apps`
@@ -191,7 +192,6 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/css/yield.yieldClass`
-    - `primitives/dom/web-storage.defineStore`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/link-gesture.linkGestureProps`
     - `primitives/loading.Loading`
@@ -338,7 +338,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `frame/no-raw-frame` — `browser-extension/offscreen.ts` (sanctioned)
     - `audio-context/no-raw-audio-context` — `browser-extension/offscreen.ts` (sanctioned)
     - `media-element/no-raw-media-play` — `browser-extension/offscreen.ts` (sanctioned)
-    - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts` (sanctioned)
+    - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts`, `browser-extension/self-update.ts` (sanctioned)
 - Cli:
   - Exports (types): `ShellWrite`
   - Exports (values): `writeExtensionShell`

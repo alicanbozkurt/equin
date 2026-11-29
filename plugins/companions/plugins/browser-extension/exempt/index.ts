@@ -31,9 +31,12 @@ export default [
   },
   {
     rule: "web-storage/no-raw-web-storage",
-    paths: ["browser-extension/popup-trace.ts"],
+    paths: [
+      "browser-extension/popup-trace.ts",
+      "browser-extension/self-update.ts",
+    ],
     kind: "sanctioned",
     reason:
-      "The popup's lifecycle trace, in the localStorage of the extension's own chrome-extension:// origin — no other plugin shares it, so the shared-origin quota the rule guards is not at stake — and the shell may import only core barrels, so defineStore is out of reach. Synchronous storage is the point: each event must land before Chrome closes the popup. Two keys, one capped trace each.",
+      "The popup's lifecycle trace, in the localStorage of the extension's own chrome-extension:// origin — no other plugin shares it, so the shared-origin quota the rule guards is not at stake — and the shell may import only core barrels, so defineStore is out of reach. Synchronous storage is the point: each trace event, and the self-update's attempted pair, must land before Chrome closes the popup. Three keys: two capped traces and one attempted pair.",
   },
 ] satisfies Exemptions;

@@ -17869,7 +17869,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`companions`** — Umbrella for equin's companions — the surfaces equin shows outside its own tab (the OS menu-bar tray and the Chrome extension): each a thin native or extension shell that loads an equin route and adds a versioned bridge, plus the panel primitive they share.
   - Plugins:
-    - **`browser-extension`** — The browser extension's panel: the browser-extension app (unlisted, colorMode system, in the companions' `companion` theme) mounted at /home/browser-extension, whose whole layout is the companions' panel over the BrowserExtension.Section slot (chromeless under ?embed=1) — the companions' header, the page actions, and the footer (opening equin in a new tab). useExtensionHost() reads the popup's bridge (a MessagePort accepted only from the extension's own origin): pending, absent (a plain tab — the route then says it runs inside the extension), or present with the shell's info, the tab the popup is about and its methods. BrowserExtension.PageAction is an action an app offers on the pages its site matches; the page-actions section groups the matching ones by site (one labelled section each), each a gradient tile, title and subtitle with its ⌘N, a spinner while it runs, then a check. The panel reports its height to the popup, records each open, and reloads the extension when the served shell's digest differs from its own.
+    - **`browser-extension`** — The browser extension's panel: the browser-extension app (unlisted, colorMode system, in the companions' `companion` theme) mounted at /home/browser-extension, whose whole layout is the companions' panel over the BrowserExtension.Section slot (chromeless under ?embed=1) — the companions' header, the page actions, and the footer (opening equin in a new tab). useExtensionHost() reads the popup's bridge (a MessagePort accepted only from the extension's own origin): pending, absent (a plain tab — the route then says it runs inside the extension), or present with the shell's info, the tab the popup is about and its methods. BrowserExtension.PageAction is an action an app offers on the pages its site matches; the page-actions section groups the matching ones by site (one labelled section each), each a gradient tile, title and subtitle with its ⌘N, a spinner while it runs, then a check. The panel reports its height to the popup, records each open, and logs (never acts on) a served shell digest other than its own; the popup reloads the extension itself when Chrome runs an older manifest.
       - Web:
         - Slots:
           - `BrowserExtension.Section`
@@ -17884,7 +17884,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `BrowserExtension.Section` "Header" → `CompanionHeader`
           - `BrowserExtension.Section` "Page actions" → `PageActionsSection`
           - `BrowserExtension.Section` "Footer" → `ExtensionFooter`
-        - Uses: 28 symbols — full list in [`plugins/companions/plugins/browser-extension/REFERENCE.md`](../plugins/companions/plugins/browser-extension/REFERENCE.md)
+        - Uses: 27 symbols — full list in [`plugins/companions/plugins/browser-extension/REFERENCE.md`](../plugins/companions/plugins/browser-extension/REFERENCE.md)
           - `companions/panel` ×5
           - `primitives/slot-render` ×3
           - `apps-core.Apps`
@@ -17899,7 +17899,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/surface.Surface`
           - `primitives/css/text.Text`
           - `primitives/css/yield.yieldClass`
-          - `primitives/dom/web-storage.defineStore`
           - `primitives/latest-ref.useLatestRef`
           - `primitives/link-gesture.linkGestureProps`
           - `primitives/loading.Loading`
@@ -18046,7 +18045,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `frame/no-raw-frame` — `browser-extension/offscreen.ts` (sanctioned)
           - `audio-context/no-raw-audio-context` — `browser-extension/offscreen.ts` (sanctioned)
           - `media-element/no-raw-media-play` — `browser-extension/offscreen.ts` (sanctioned)
-          - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts` (sanctioned)
+          - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts`, `browser-extension/self-update.ts` (sanctioned)
       - Cli:
         - Exports (types): `ShellWrite`
         - Exports (values): `writeExtensionShell`
@@ -58093,7 +58092,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SCOPE_PATTERN`
               - `SCOPE_SEPARATOR`
           - Cross-plugin:
-            - Imported by: 59 plugins — full list in [`plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md)
+            - Imported by: 58 plugins — full list in [`plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md)
               - `primitives` ×16
               - `apps` ×14
               - `conversations` ×6
@@ -58103,7 +58102,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks` ×2
               - `ui` ×2
               - `build`
-              - `companions/browser-extension`
               - `config_v2`
               - `framework/browser-server/demo/scope`
               - `hints/ask`

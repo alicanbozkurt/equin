@@ -63,7 +63,6 @@ export type ExtensionHost =
         | null;
       close: (() => Promise<void>) | null;
       setHeight: (px: number) => Promise<void>;
-      reload: () => Promise<void>;
       /** The previous popup's lifecycle trace, handed over once (`null`
        *  when there is none); `null` itself on a shell from before it. */
       lastPopupTrace: (() => Promise<PopupTrace | null>) | null;
@@ -151,7 +150,6 @@ async function presentHost(
       ? () => done(call({ method: "close", params: {} }))
       : null,
     setHeight: (px) => done(call({ method: "setHeight", params: { px } })),
-    reload: () => done(call({ method: "reload", params: {} })),
     lastPopupTrace:
       caps.trace === true
         ? () => call({ method: "lastPopupTrace", params: {} })

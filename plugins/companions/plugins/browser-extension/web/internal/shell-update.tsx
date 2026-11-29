@@ -1,8 +1,6 @@
 import { useEffect } from "react";
-import { z } from "zod";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { useFetchEndpoint } from "@plugins/infra/plugins/endpoints/web";
-import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
 import { clientLog } from "@plugins/primitives/plugins/log-channels/web";
 import {
   browserExtensionShell,
@@ -10,34 +8,16 @@ import {
   type PopupTrace,
 } from "../../core";
 
-/** The last update this page asked the extension for (`<own>→<served>`). */
-const reloadAttemptStore = defineStore({
-  owner: "browser-extension.reload-attempt",
-  pageWide: { reason: "the extension shell the popup page runs in" },
-  label: "Browser extension update attempt",
-  area: "local",
-  cap: "1 KB",
-  ttl: Infinity,
-  whenFull: "refuse",
-  schema: z.string(),
-});
-
 /**
- * Keeps the installed shell current, push-based: the served shell's digest is
- * a live value the build's rewrite notifies, and when it differs from the
- * shell's own the page asks the extension to reload — Chrome re-reads an
- * unpacked extension from disk and closes the popup, so the next open runs the
- * new shell. Asked once per (own, served) pair: a shell loaded from another
- * folder cannot be updated by reloading, and asking again would close the
- * popup on every open (Settings shows it as an update pending).
+ * Logs (never acts on) a served shell other than the popup's own build. The
+ * popup decides its own update (`browser-extension/self-update.ts`): it runs
+ * the build on disk, so a served digest that differs from it is not a reason
+ * to reload — on 2026-11-29 acting on one closed the popup at open with the
+ * shell current everywhere. Kept as a line on the `browser-extension` channel,
+ * which now survives (the popup stays open), so the next such mismatch is
+ * explained by its two digests.
  */
-export function ShellUpdate({
-  shellDigest,
-  reload,
-}: {
-  shellDigest: string;
-  reload: () => Promise<void>;
-}) {
+export function ShellServedCheck({ shellDigest }: { shellDigest: string }) {
   const shell = useLive(browserExtensionShell);
   const served =
     shell.status === "ready" && shell.data.kind === "built"
@@ -45,16 +25,11 @@ export function ShellUpdate({
       : null;
   useEffect(() => {
     if (served === null || served === shellDigest) return;
-    const attempt = `${shellDigest}→${served}`;
-    const last = reloadAttemptStore.read("");
-    if (last.kind === "value" && last.value === attempt) return;
-    reloadAttemptStore.write("", attempt);
     clientLog(
       "browser-extension",
-      `shell ${shellDigest.slice(0, 12)} is not the served ${served.slice(0, 12)}; reloading the extension`,
+      `popup shell ${shellDigest} is not the served ${served} (logged only: the popup updates itself)`,
     );
-    void reload();
-  }, [served, shellDigest, reload]);
+  }, [served, shellDigest]);
   return null;
 }
 
@@ -75,7 +50,11 @@ export function popupTraceLine(trace: PopupTrace): string {
     .map((e) => `${e.at} ${e.kind}${e.detail === "" ? "" : ` ${e.detail}`}`)
     .join(" · ");
   const last = trace.events.at(-1)?.at ?? 0;
-  return `previous popup opened ${new Date(trace.openedAt).toISOString()} on shell ${trace.shellDigest.slice(0, 12)}, last event at ${last} ms: ${events}${trace.dropped > 0 ? ` · (+${trace.dropped} more)` : ""}`;
+  const plus = trace.shellDigest.indexOf("+");
+  const shell =
+    trace.shellDigest.slice(0, 12) +
+    (plus === -1 ? "" : trace.shellDigest.slice(plus));
+  return `previous popup opened ${new Date(trace.openedAt).toISOString()} on shell ${shell}, last event at ${last} ms: ${events}${trace.dropped > 0 ? ` · (+${trace.dropped} more)` : ""}`;
 }
 
 /**

@@ -35,6 +35,7 @@ import {
   type ChromeTab,
 } from "./chrome-api";
 import { measureTab } from "./measure";
+import { reloadIfStale } from "./self-update";
 import {
   record,
   startPopupTrace,
@@ -70,8 +71,7 @@ function meta(name: string): string {
  * worker, the offscreen recorder) is a new manifest. Under an older one, not
  * this shell: an unpacked extension reads the popup's files from disk on
  * every open but the manifest and the worker only when (re)loaded, so the
- * page, seeing this digest differ from the served one, asks Chrome to reload
- * the extension (`web/internal/shell-update.tsx`), its usual self-update.
+ * popup reloads the extension itself (`self-update.ts`).
  */
 const shellDigest = runsThisBuild()
   ? SHELL_BUILD
@@ -89,8 +89,7 @@ frame.title = "equin";
 document.body.append(frame);
 
 // The bridge first, before anything else this script does: it is how the
-// page reaches the shell at all — and how it asks a stale shell to reload —
-// so nothing a newer build adds below may stand between the page and it.
+// page reaches the shell at all — so nothing a newer build adds below may stand between the page and it.
 // (2026-11-25: a top-level chrome.storage call threw under the older
 // manifest Chrome still held, before this listener, and the popover stayed
 // blank with no way to update itself.)
@@ -106,6 +105,10 @@ window.addEventListener("message", (event) => {
   channel.port1.onmessage = (m) => void serve(channel.port1, m.data);
   target.postMessage(BRIDGE_PORT, origin, [channel.port2]);
 });
+
+// After the bridge: a stale manifest reloads the extension (closing this
+// popup) — once per build, decided here alone.
+reloadIfStale();
 
 /**
  * The tab the popup is about. Opened from the toolbar the popup is no tab, so
@@ -225,7 +228,7 @@ async function answer(call: BridgeCall, port: MessagePort): Promise<unknown> {
       frame.style.height = `${Math.min(call.params.px, MAX_HEIGHT)}px`;
       return null;
     case "reload":
-      record("reload-call");
+      record("reload-call", "asked by the page");
       chrome.runtime.reload();
       return null;
     case "recorder":

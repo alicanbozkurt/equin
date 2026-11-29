@@ -22,7 +22,8 @@ import {
  */
 
 /** What the host can do. A capability a shell lacks is `false`, and the page
- *  hides what would use it. `setHeight` and `reload` are every shell's. */
+ *  hides what would use it. `setHeight` and `reload` are every shell's (the
+ *  page no longer calls `reload`: the popup updates itself). */
 export const ExtensionCapabilitiesSchema = z.object({
   /** Read the tab the popup is about (`activeTab`). */
   activeTab: z.boolean(),
@@ -43,8 +44,8 @@ export const ExtensionCapabilitiesSchema = z.object({
 });
 export type ExtensionCapabilities = z.infer<typeof ExtensionCapabilitiesSchema>;
 
-/** `hostInfo()`'s answer. `shellDigest` names the shell's own build: the page
- *  reloads the extension when the served shell's differs. */
+/** `hostInfo()`'s answer. `shellDigest` names the shell's own build (with
+ *  `+stale-manifest` under an older loaded manifest), recorded with each open. */
 export const ExtensionHostInfoSchema = z.object({
   version: z.literal(1),
   shellDigest: z.string().min(1),

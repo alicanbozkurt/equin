@@ -3,9 +3,9 @@
  * reads its popup's files from disk on every open, but its manifest — and so
  * its permissions — only when the extension is (re)loaded. After a build
  * writes a shell that asks for more permissions, the popup runs the NEW
- * scripts under the OLD manifest until the extension reloads; and only the
- * bridge can ask it to reload. So the bridge must come up whatever the
- * loaded manifest lacks.
+ * scripts under the OLD manifest until the extension reloads, which the popup
+ * asks for itself. The bridge must still come up whatever the loaded manifest
+ * lacks (a reload that does not land leaves the panel usable).
  *
  *   ./equin run plugins/companions/plugins/browser-extension/e2e/stale-manifest-probe.ts [--headed]
  *
@@ -123,7 +123,7 @@ try {
     undefined,
     { timeout: TIMEOUT_MS },
   );
-  r.ok("the page asked Chrome to reload onto the manifest on disk", true);
+  r.ok("the popup asked Chrome to reload onto the manifest on disk", true);
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });
