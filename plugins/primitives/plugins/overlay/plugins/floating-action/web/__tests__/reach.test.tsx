@@ -64,7 +64,9 @@ function settle() {
 
 // A preview frame beside the bar (the file viewer's HTML preview).
 function mountFrame() {
-  const { getByTitle } = render(<InlineFrame title="preview" html="" />);
+  const { getByTitle } = render(
+    <InlineFrame title="preview" html="" scheme="light" />,
+  );
   return getByTitle("preview");
 }
 

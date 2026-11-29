@@ -156,6 +156,16 @@ export type InlineFrameAllowance =
   "scripts" | "popups" | "popups-to-escape-sandbox" | "forms" | "modals";
 
 /**
+ * The colour scheme an {@link InlineFrame}'s document is drawn in — what its
+ * `prefers-color-scheme` answers. A frame's document otherwise inherits the
+ * app's (the `<iframe>` element's own used scheme), so a document drawn on the
+ * caller's light ground would, in a dark app, follow its own dark rules
+ * (near-white text) onto that light ground. The caller paints the ground, so
+ * the caller names the scheme that matches it.
+ */
+export type InlineFrameScheme = "light" | "dark";
+
+/**
  * An HTML STRING (a host file previewed, a mail body) in an opaque origin: a
  * `srcdoc` sandbox WITHOUT `allow-same-origin`, so whatever it runs can
  * neither read nor reach the app. Scripts and the rest only as `allow` grants
@@ -172,8 +182,10 @@ export type InlineFrameAllowance =
  * page but the caller's runs with the reporter's script allowance.
  */
 export function InlineFrame(
-  props: FrameBoxProps &
-    (
+  props: FrameBoxProps & {
+    /** The scheme the document is drawn in ({@link InlineFrameScheme}). */
+    scheme: InlineFrameScheme;
+  } & (
       | { html: string; allow?: readonly InlineFrameAllowance[]; fit?: false }
       | {
           html: string;
@@ -183,10 +195,11 @@ export function InlineFrame(
     ),
 ) {
   if (props.fit === true) return <FittedInlineFrame {...props} />;
-  const { html, allow = [], fit: _fit, ...box } = props;
+  const { html, allow = [], fit: _fit, scheme, style, ...box } = props;
   return (
     <iframe
       {...box}
+      style={{ ...style, colorScheme: scheme }}
       srcDoc={html}
       sandbox={allow.map((a) => `allow-${a}`).join(" ")}
     />
@@ -197,11 +210,13 @@ function FittedInlineFrame({
   html,
   allow = [],
   fit: _fit,
+  scheme,
   style,
   ref: outerRef,
   ...box
 }: FrameBoxProps & {
   html: string;
+  scheme: InlineFrameScheme;
   allow?: readonly Exclude<InlineFrameAllowance, "scripts">[];
   fit: true;
 }) {
@@ -250,7 +265,7 @@ function FittedInlineFrame({
         setGeneration((g) => g + 1);
       }}
       scrolling="no"
-      style={{ ...style, height: height ?? 0 }}
+      style={{ ...style, colorScheme: scheme, height: height ?? 0 }}
       sandbox={["scripts", ...allow].map((a) => `allow-${a}`).join(" ")}
     />
   );

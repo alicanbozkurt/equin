@@ -48,6 +48,7 @@ export function HtmlView({ file }: FileRendererProps) {
     <InlineFrame
       title={locationName(file)}
       html={isolateHtml(state.content)}
+      scheme="light"
       allow={["scripts", "popups", "forms", "modals"]}
       className="block h-full w-full border-0 bg-white"
     />

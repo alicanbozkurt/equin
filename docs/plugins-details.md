@@ -58284,6 +58284,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `FrameChannel`
               - `InlineFrameAllowance`
+              - `InlineFrameScheme`
             - Exports (values):
               - `AppFrame`
               - `ContentFrame`

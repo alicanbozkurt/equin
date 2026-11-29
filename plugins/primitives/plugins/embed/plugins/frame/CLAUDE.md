@@ -23,6 +23,12 @@ boundaries, Phase 3 — design: [`research/2026-10-29-global-content-isolation.m
 `allow-same-origin` is spelled only for a URL the frame built (content) or
 classified as another site (foreign).
 
+**`InlineFrame scheme`** (required) — the colour scheme the document is drawn
+in, set as the `<iframe>`'s `color-scheme`: a frame's `prefers-color-scheme`
+follows its element's, i.e. the app's. A document drawn on a light ground the
+caller paints (a mail body on white) would otherwise, in a dark app, follow
+its own dark rules onto it (near-white text on white).
+
 **`InlineFrame fit`** — a document laid out in the page's flow (a mail message
 among others) is as tall as it is: the frame never scrolls, its height is the
 document's root height, posted by a reporter script `fitDocument` (core)
@@ -115,6 +121,7 @@ must be the new one (`./equin start --force`).
   - Exports (types):
     - `FrameChannel`
     - `InlineFrameAllowance`
+    - `InlineFrameScheme`
   - Exports (values):
     - `AppFrame`
     - `ContentFrame`

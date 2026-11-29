@@ -421,6 +421,7 @@ function MessageBody({
           title={m.subject === "" ? "Message" : m.subject}
           html={doc}
           fit
+          scheme="light"
           allow={["popups", "popups-to-escape-sandbox"]}
           className="block w-full rounded-md border-0 bg-white"
         />

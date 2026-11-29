@@ -9,7 +9,10 @@ export {
   PdfFrame,
   useContentUrl,
 } from "./components/frames";
-export type { InlineFrameAllowance } from "./components/frames";
+export type {
+  InlineFrameAllowance,
+  InlineFrameScheme,
+} from "./components/frames";
 export { FrameChannelClosedError, FrameChannelError } from "./internal/channel";
 export type { FrameChannel } from "./internal/channel";
 
