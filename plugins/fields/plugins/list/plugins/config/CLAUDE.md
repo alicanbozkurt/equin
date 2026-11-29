@@ -65,6 +65,7 @@ external keys** (the DataView `views` list is the example — its ids key
     - `apps/sonata/rich/rhythm-controls`
     - `apps/sonata/sources/midi/folders`
     - `config_v2`
+    - `config_v2/auto-merge`
     - `conversations/conversation-category`
     - `conversations/conversation-view/launch-prompts`
     - `conversations/conversation-view/prompt-templates`

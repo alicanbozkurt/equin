@@ -22,3 +22,22 @@ export {
 } from "./internal/notification";
 export type { AutoMergePayload } from "./internal/notification";
 export { placementNotes, placementSummary } from "./internal/placement-text";
+export {
+  PAIR_COLUMNS,
+  prepareReviewDiff,
+  reviewDiffRows,
+  startsOpen,
+  THREE_COLUMNS,
+} from "./internal/review-diff";
+export type {
+  PreparedReview,
+  ReviewAttention,
+  ReviewCell,
+  ReviewColumn,
+  ReviewNode,
+  ReviewOpen,
+  ReviewRole,
+  ReviewRow,
+  ReviewSeg,
+  ReviewSide,
+} from "./internal/review-diff";

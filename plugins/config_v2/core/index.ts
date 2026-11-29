@@ -107,6 +107,7 @@ export type {
 export {
   mergeReviewFields,
   sameFieldValue,
+  withoutSeededIds,
 } from "./internal/merge/merge-review";
 export type {
   MergeFieldChoice,
@@ -127,6 +128,7 @@ export {
   placementRowKey,
   valueAtMergePath,
   withListOrder,
+  withValueAtMergePath,
 } from "./internal/merge/placement";
 export type { PlacementCheck } from "./internal/merge/placement";
 export {

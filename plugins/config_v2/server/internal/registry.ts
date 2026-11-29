@@ -25,10 +25,12 @@ import {
   sameFieldValue,
   valueAtMergePath,
   withListOrder,
+  withValueAtMergePath,
 } from "../../core";
 import type {
   ConfigMergeRecord,
   MergeFieldChoice,
+  MergePath,
   MergePlacement,
   MergePlacementResult,
   MergeRecordStatus,
@@ -1521,12 +1523,14 @@ export class AutoMergeResolveRefused extends Error {
 }
 
 /**
- * Review one top-level field of an automatic merge (`field`, of the record
- * `recordId` names):
+ * Review one value of an automatic merge (at `path`, of the record
+ * `recordId` names): a top-level field the merge touched, or a deeper value
+ * both sides changed (a `yours-won` decision's path — the review's "Use
+ * update's" / "Keep mine").
  *
  * - `keep` — the merge's decision is right: recorded, nothing rewritten.
- * - `mine` — the field becomes the user's pre-merge value.
- * - `new-default` — the field becomes the update's new default (absent when
+ * - `mine` — the value becomes the user's pre-merge one.
+ * - `new-default` — the value becomes the update's new default (absent when
  *   the update removed it).
  *
  * A rewrite goes through the schema like any write, lands in the override
@@ -1537,10 +1541,16 @@ export class AutoMergeResolveRefused extends Error {
  */
 export async function resolveAutoMergeFieldByPath(
   storePath: string,
-  input: { recordId: string; field: string; choice: MergeFieldChoice },
+  input: { recordId: string; path: MergePath; choice: MergeFieldChoice },
   opts: ConfigWriteOpts,
 ): Promise<void> {
-  const { recordId, field, choice } = input;
+  const { recordId, path, choice } = input;
+  const field = path[0];
+  if (field === undefined)
+    throw new AutoMergeResolveRefused(
+      `[config-v2] a review choice names no field of "${storePath}".`,
+    );
+  const spelled = path.join(".");
   const movedValues = await withWriteTarget(
     storePath,
     opts,
@@ -1562,19 +1572,42 @@ export async function resolveAutoMergeFieldByPath(
           `[config-v2] "${field}" of ${where} was changed since its automatic merge; reviewing it would discard that change.`,
         );
       }
-      const reviewed = mergeReviewFields(state.record).find(
-        (f) => f.key === field,
-      );
-      if (reviewed === undefined) {
-        throw new AutoMergeResolveRefused(
-          `[config-v2] the automatic merge of ${where} did not touch "${field}".`,
+      // The two values a choice picks between, and whether one is gone.
+      let choices: { yours: unknown; theirs: unknown; gone: boolean };
+      if (path.length === 1) {
+        const reviewed = mergeReviewFields(state.record).find(
+          (f) => f.key === field,
         );
+        if (reviewed === undefined) {
+          throw new AutoMergeResolveRefused(
+            `[config-v2] the automatic merge of ${where} did not touch "${field}".`,
+          );
+        }
+        choices = {
+          yours: reviewed.yours,
+          theirs: reviewed.theirs,
+          gone:
+            reviewed.outcome === "removed" || reviewed.outcome === "renamed",
+        };
+      } else {
+        const decided = state.record.decisions.find(
+          (d) =>
+            d.kind === "yours-won" &&
+            d.path.length === path.length &&
+            d.path.every((seg, i) => seg === path[i]),
+        );
+        if (decided?.kind !== "yours-won") {
+          throw new AutoMergeResolveRefused(
+            `[config-v2] the automatic merge of ${where} made no choice at "${spelled}".`,
+          );
+        }
+        choices = { yours: decided.yours, theirs: decided.theirs, gone: false };
       }
       const at = new Date().toISOString();
       const store = ConfigStore.get();
       const resolutions = [
         ...state.record.resolutions,
-        { path: [field], choice, at },
+        { path: [...path], choice, at },
       ];
       if (choice === "keep") {
         const next: ConfigMergeRecord = { ...state.record, resolutions };
@@ -1587,10 +1620,7 @@ export async function resolveAutoMergeFieldByPath(
         );
         return false;
       }
-      if (
-        choice === "mine" &&
-        (reviewed.outcome === "removed" || reviewed.outcome === "renamed")
-      ) {
+      if (choice === "mine" && choices.gone) {
         throw new AutoMergeResolveRefused(
           `[config-v2] "${field}" no longer exists in ${where}; your value cannot be put back.`,
         );
@@ -1601,11 +1631,10 @@ export async function resolveAutoMergeFieldByPath(
           `[config-v2] ${where} has no override to rewrite.`,
         );
       }
-      const value = (choice === "mine" ? reviewed.yours : reviewed.theirs) as
+      const value = (choice === "mine" ? choices.yours : choices.theirs) as
         JsonValue | undefined;
-      const patched: Record<string, JsonValue> = { ...override.content };
-      if (value === undefined) delete patched[field];
-      else patched[field] = value;
+      const patched = (withValueAtMergePath(override.content, path, value) ??
+        {}) as Record<string, JsonValue>;
       const document = normalizeCollectionItems(
         patched,
         descriptor.fields,
@@ -1619,8 +1648,8 @@ export async function resolveAutoMergeFieldByPath(
         // this choice's: say so rather than blame the value.
         throw new AutoMergeResolveRefused(
           own.length > 0
-            ? `[config-v2] ${choice === "mine" ? "your value" : "the new default"} of "${field}" does not fit ${where}: ${own.map(spell).join("; ")}`
-            : `[config-v2] ${where} does not pass its schema as it stands, so "${field}" cannot be rewritten: ${parsed.error.issues.map(spell).join("; ")}`,
+            ? `[config-v2] ${choice === "mine" ? "your value" : "the new default"} of "${spelled}" does not fit ${where}: ${own.map(spell).join("; ")}`
+            : `[config-v2] ${where} does not pass its schema as it stands, so "${spelled}" cannot be rewritten: ${parsed.error.issues.map(spell).join("; ")}`,
         );
       }
       // The record mirrors the override: a current merge stays current (Undo

@@ -10,16 +10,10 @@ import {
   AutoMergeNavNotice,
   AutoMergedNavField,
 } from "./components/auto-merge-nav";
-import {
-  KeepFieldAction,
-  ReviewItemActions,
-  UseMineFieldAction,
-  UseNewDefaultFieldAction,
-} from "./components/review-actions";
 
 export default {
   description:
-    "Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — every field the merge touched (old default, yours, new default, result, outcome and why) with Keep / Use mine / Use new default, Undo merge and Mark reviewed; the config nav's Auto-merged field (its authored view) and, for developers, a notice counting the merges not reviewed yet; and the Undo of the update notification announcing them (config-auto-merge).",
+    "Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — a JSON-aware side-by-side diff of your file before the update against the file after the merge (rows aligned by node and list-row key, every object and list folding, word and line diffs in changed text, Expand all, an optional column for the update's new default), a value both sides changed with Use update's / Keep mine, a dropped value with its reason, Undo merge and Looks good; the config nav's Auto-merged field (its authored view) and, for developers, a notice counting the merges not reviewed yet; and the Undo of the update notification announcing them (config-auto-merge).",
   contributions: [
     ConfigDetailSlots.Banner({ id: "auto-merge", component: AutoMergeBanner }),
     Notifications.Action(autoMergeUndoAction),
@@ -29,12 +23,5 @@ export default {
       component: AutoMergedNavField,
     }),
     ConfigNavSlots.Notice({ id: "auto-merged", component: AutoMergeNavNotice }),
-    ReviewItemActions({ id: "keep", component: KeepFieldAction }),
-    ReviewItemActions({ id: "use-mine", component: UseMineFieldAction }),
-    ReviewItemActions({
-      id: "use-new-default",
-      component: UseNewDefaultFieldAction,
-    }),
   ],
-  slots: { reviewActions: ReviewItemActions },
 } satisfies PluginDefinition;

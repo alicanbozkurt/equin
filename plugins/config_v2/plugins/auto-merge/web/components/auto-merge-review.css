@@ -1,0 +1,255 @@
+/*
+ * The automatic-merge review's side-by-side diff. Plugin-local CSS because it
+ * is a code-review grid (a gutter plus one column per side, rows indented by
+ * JSON depth, change tints and word marks) no primitive spells. Geometry is
+ * the mockup's (proto-1795548350-4fn5k4): 20px rows, a 22px gutter, 16px per
+ * level. Colours are theme tokens only; amber (`--warning`) is kept for the
+ * two attention states.
+ */
+.amr {
+  --amr-line: var(--border);
+  --amr-line-soft: color-mix(in oklab, var(--border) 55%, transparent);
+  --amr-faint: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+  --amr-del-row: color-mix(in oklab, var(--destructive) 6%, transparent);
+  --amr-del-hl: color-mix(in oklab, var(--destructive) 22%, transparent);
+  --amr-add-row: color-mix(in oklab, var(--success) 8%, transparent);
+  --amr-add-hl: color-mix(in oklab, var(--success) 26%, transparent);
+  --amr-info-row: color-mix(in oklab, var(--info) 6%, transparent);
+  --amr-info-hl: color-mix(in oklab, var(--info) 18%, transparent);
+  --amr-attn: var(--warning);
+  --amr-attn-row: color-mix(in oklab, var(--warning) 11%, transparent);
+  --amr-attn-hl: color-mix(in oklab, var(--warning) 30%, transparent);
+  --amr-attn-soft: color-mix(in oklab, var(--warning) 5%, transparent);
+  --amr-attn-sub-bar: color-mix(in oklab, var(--warning) 45%, transparent);
+  --amr-key: light-dark(#6f42c1, #c9a8ff);
+}
+
+.amr-sub code {
+  font-family: var(--font-mono);
+  color: var(--amr-faint);
+}
+.amr-attn-text {
+  color: var(--amr-attn);
+}
+
+.amr-diff {
+  background: var(--card);
+  border: 1px solid var(--amr-line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.amr-grid {
+  min-width: calc(22px + var(--amr-n, 2) * 240px);
+}
+
+.amr-row,
+.amr-colhead,
+.amr-subhead {
+  display: grid;
+  grid-template-columns: 22px repeat(var(--amr-n, 2), minmax(0, 1fr));
+}
+
+.amr-row {
+  font-family: var(--font-mono);
+  font-size: calc(12.5px * var(--font-scale, 1));
+  line-height: 20px;
+}
+
+.amr-colhead {
+  border-bottom: 1px solid var(--amr-line);
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+  position: sticky;
+  top: 0;
+}
+.amr-colhead > div {
+  padding: 7px 12px;
+  font-size: calc(12px * var(--font-scale, 1));
+  color: var(--muted-foreground);
+  font-weight: 500;
+  border-left: 1px solid var(--amr-line-soft);
+}
+.amr-colhead > div:first-child {
+  border-left: 0;
+}
+.amr-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-bottom: -4px;
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.amr-tool {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.amr-tool:hover {
+  color: var(--foreground);
+}
+
+.amr-c {
+  padding: 0 12px 0 calc(10px + var(--amr-d, 0) * 16px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 1px solid var(--amr-line-soft);
+  min-height: 20px;
+  min-width: 0;
+}
+
+.amr-g {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--amr-faint);
+  user-select: none;
+  position: relative;
+}
+.amr-g.is-tog {
+  cursor: pointer;
+}
+.amr-g.is-tog:hover {
+  color: var(--foreground);
+}
+.amr-g svg {
+  margin-top: 5px;
+  transition: transform 0.12s;
+}
+.amr-g.is-closed svg {
+  transform: rotate(-90deg);
+}
+.amr-row:hover > .amr-g.is-tog {
+  background: var(--hover-fill, color-mix(in oklab, var(--muted) 60%, transparent));
+}
+
+.amr-c.is-del {
+  background: var(--amr-del-row);
+}
+.amr-c.is-add {
+  background: var(--amr-add-row);
+}
+.amr-c.is-info {
+  background: var(--amr-info-row);
+}
+.amr-hl-del {
+  background: var(--amr-del-hl);
+  border-radius: 2px;
+}
+.amr-hl-add {
+  background: var(--amr-add-hl);
+  border-radius: 2px;
+}
+.amr-hl-info {
+  background: var(--amr-info-hl);
+  border-radius: 2px;
+}
+.amr-k {
+  color: var(--amr-key);
+}
+.amr-faint {
+  color: var(--amr-faint);
+}
+.amr-c.is-absent {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--muted) 30%, transparent) 0 5px,
+    color-mix(in oklab, var(--muted) 70%, transparent) 5px 6px
+  );
+}
+.amr-c.is-gap {
+  background: color-mix(in oklab, var(--muted) 25%, transparent);
+}
+.amr-c.is-note {
+  color: var(--amr-attn);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  background: var(--amr-attn-row);
+}
+.amr-moved {
+  color: var(--amr-faint);
+  margin-right: 4px;
+}
+
+/* The two attention states: an amber bar down the gutter, the row tinted. */
+.amr-row.is-attn > .amr-g::before,
+.amr-row.is-sub > .amr-g::before,
+.amr-subhead::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--amr-attn);
+}
+.amr-row.is-attn > .amr-c:not(.is-add):not(.is-info):not(.is-note):not(.is-absent),
+.amr-row.is-attn > .amr-c.is-del {
+  background: var(--amr-attn-row);
+}
+.amr-row.is-attn .amr-hl-del {
+  background: var(--amr-attn-hl);
+}
+.amr-row.is-sub > .amr-g::before,
+.amr-subhead::before {
+  background: var(--amr-attn-sub-bar);
+}
+.amr-row.is-sub > .amr-c:not(.is-del):not(.is-add):not(.is-absent):not(.is-gap) {
+  background: var(--amr-attn-soft);
+}
+.amr-row.is-subend {
+  border-bottom: 1px dashed var(--amr-attn-sub-bar);
+}
+
+.amr-subhead {
+  position: relative;
+  font-size: calc(12px * var(--font-scale, 1));
+  color: var(--amr-attn);
+  background: var(--amr-attn-soft);
+}
+.amr-subhead > div {
+  padding: 4px 12px 2px calc(10px + var(--amr-d, 0) * 16px);
+  border-left: 1px solid var(--amr-line-soft);
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.amr-subhead > div:first-child {
+  padding: 0;
+  border-left: 0;
+}
+
+/* "Use update's" / "Keep mine": a small amber outline button. */
+.amr-act,
+.amr-inline-act {
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--amr-attn-sub-bar);
+  background: var(--card);
+  color: var(--amr-attn);
+  border-radius: 6px;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: calc(12px * var(--font-scale, 1));
+  line-height: 18px;
+}
+.amr-act {
+  margin-left: auto;
+}
+.amr-inline-act {
+  float: right;
+}
+.amr-act:hover,
+.amr-inline-act:hover {
+  background: var(--amr-attn-row);
+  color: var(--amr-attn);
+}
+
+.amr-empty {
+  padding: 28px;
+  text-align: center;
+  color: var(--muted-foreground);
+}

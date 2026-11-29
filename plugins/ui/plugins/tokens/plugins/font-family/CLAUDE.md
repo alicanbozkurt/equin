@@ -18,7 +18,7 @@
   - Exports (types): `FontFamilyTokenValues`
   - Exports (values): `fontFamilyGroup`
 - Cross-plugin:
-  - Tokens used by: 164 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Tokens used by: 165 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations` ×39
     - `apps` ×25
     - `plugin-meta` ×23
@@ -34,7 +34,7 @@
     - `auth` ×2
     - `build` ×2
     - `code-explorer` ×2
-    - `config_v2/settings`
+    - `config_v2` ×2
     - `hints`
     - `music/chord-box`
     - `stats/cost`

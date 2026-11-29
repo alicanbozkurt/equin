@@ -18,6 +18,7 @@ import {
 import { useAnnounceRefused } from "./undo-refused";
 import { useAudience } from "@plugins/audience/web";
 import { reachesAudience } from "@plugins/audience/core";
+import { useConfigRegistrations } from "@plugins/config_v2/web";
 import { AutoMergeReview } from "./auto-merge-review";
 
 const mergeIcon = symbol("merge");
@@ -35,6 +36,9 @@ function shown(value: unknown): string {
  */
 export function AutoMergeBanner(props: ConfigDocumentBannerProps) {
   const audience = useAudience();
+  const registration = useConfigRegistrations().find(
+    (r) => r.storePath === props.storePath,
+  );
   const merge = useLive(configAutoMerge, {
     path: props.storePath,
     scopeId: props.scopeId,
@@ -57,14 +61,21 @@ export function AutoMergeBanner(props: ConfigDocumentBannerProps) {
     state.status === "undone"
   )
     return null;
-  if (reachesAudience("developer", audience.data))
+  if (reachesAudience("developer", audience.data)) {
+    // The banner is drawn inside the detail of a registered config only.
+    if (registration === undefined)
+      throw new Error(
+        `[auto-merge] no registered config at "${props.storePath}" to review`,
+      );
     return (
       <AutoMergeReview
         storePath={props.storePath}
         scopeId={props.scopeId}
         state={state}
+        fields={registration.descriptor.fields}
       />
     );
+  }
   if (state.record.acknowledgedAt !== undefined) return null;
   return <AutoMergeLine {...props} state={state} />;
 }

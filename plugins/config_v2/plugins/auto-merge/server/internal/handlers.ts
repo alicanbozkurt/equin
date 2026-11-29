@@ -67,7 +67,7 @@ export const handleResolveAutoMergeField = implement(
     try {
       await resolveAutoMergeFieldByPath(
         body.storePath,
-        { recordId: body.recordId, field: body.field, choice: body.choice },
+        { recordId: body.recordId, path: body.path, choice: body.choice },
         { writer: originOf(req), scopeId: body.scopeId },
       );
     } catch (err) {

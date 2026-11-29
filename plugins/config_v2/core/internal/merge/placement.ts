@@ -61,6 +61,50 @@ export function valueAtMergePath(
 }
 
 /**
+ * `doc` with `value` at a merge path (undefined removes the key or the row),
+ * copy-on-write. A row the list lacks is appended when it is the path's end
+ * (and left absent when `value` is undefined); a missing object on the way
+ * is created. Throws where the document holds a non-container on the way.
+ */
+export function withValueAtMergePath(
+  doc: JsonValue | undefined,
+  path: MergePath,
+  value: JsonValue | undefined,
+): JsonValue | undefined {
+  if (path.length === 0) return value;
+  const [segment, ...rest] = path as [string, ...string[]];
+  const key = rowSegment(segment);
+  if (key !== null) {
+    if (doc === undefined && value === undefined) return undefined;
+    if (doc !== undefined && !Array.isArray(doc))
+      throw new Error(`[config-v2] no list at ${segment}`);
+    const rows = doc ?? [];
+    const at = rows.findIndex((row) => placementRowKey(row) === key);
+    if (at < 0) {
+      if (value === undefined) return rows;
+      if (rest.length > 0)
+        throw new Error(
+          `[config-v2] no row ${key} to set ${rest.join(".")} in`,
+        );
+      return [...rows, value];
+    }
+    const next = withValueAtMergePath(rows[at], rest, value);
+    return next === undefined
+      ? rows.filter((_, i) => i !== at)
+      : rows.map((row, i) => (i === at ? next : row));
+  }
+  // Removing what is not there changes nothing (and invents no object).
+  if (value === undefined && (!isDoc(doc) || !(segment in doc))) return doc;
+  if (doc !== undefined && !isDoc(doc))
+    throw new Error(`[config-v2] no object to set ${segment} in`);
+  const out: Doc = { ...(doc ?? {}) };
+  const next = withValueAtMergePath(out[segment], rest, value);
+  if (next === undefined) delete out[segment];
+  else out[segment] = next;
+  return out;
+}
+
+/**
  * `doc` with the list at `path` in `order` (row keys), copy-on-write. Throws
  * when there is no list there or its rows are not exactly `order`'s — the
  * caller checked the list is the one the merge wrote.

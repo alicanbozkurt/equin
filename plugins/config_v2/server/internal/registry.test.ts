@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
 import { textField } from "@plugins/fields/plugins/text/plugins/config/core";
 import { stringListField } from "@plugins/fields/plugins/string-list/plugins/config/core";
+import { listField } from "@plugins/fields/plugins/list/plugins/config/core";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import {
   clearCollectedContributions,
@@ -88,11 +89,23 @@ const delta = defineConfig({
   },
 });
 
+const epsilon = defineConfig({
+  name: "epsilon",
+  fields: {
+    rows: listField({
+      label: "Rows",
+      default: [],
+      itemFields: { label: textField({ label: "Label", default: "" }) },
+    }),
+  },
+});
+
 const PLUGIN = "registry-test";
 const DELTA = `${PLUGIN}/delta.jsonc`;
 const ALPHA = `${PLUGIN}/alpha.jsonc`;
 const BETA = `${PLUGIN}/beta.jsonc`;
 const GAMMA = `${PLUGIN}/gamma.jsonc`;
+const EPSILON = `${PLUGIN}/epsilon.jsonc`;
 const writer = systemOrigin("registry-test");
 
 const memory = createMemoryConfigStore();
@@ -151,6 +164,7 @@ beforeAll(async () => {
   await seed(file(BETA, "origin"), { title: "b" });
   await seed(file(GAMMA, "origin"), { enabled: true, title: "g" });
   await seed(file(DELTA, "origin"), { items: [], title: "d" });
+  await seed(file(EPSILON, "origin"), { rows: [] });
   // A committed scope the build propagated before boot: rehydrated by init.
   await seed(file(BETA, "origin", "app:mail"), { title: "mail" });
   collectContributions([
@@ -161,6 +175,10 @@ beforeAll(async () => {
         ConfigV2.Register({ descriptor: beta, pluginId: asPluginId(PLUGIN) }),
         ConfigV2.Register({ descriptor: gamma, pluginId: asPluginId(PLUGIN) }),
         ConfigV2.Register({ descriptor: delta, pluginId: asPluginId(PLUGIN) }),
+        ConfigV2.Register({
+          descriptor: epsilon,
+          pluginId: asPluginId(PLUGIN),
+        }),
       ],
     },
   ]);
@@ -681,7 +699,11 @@ describe("reviewing an automatic merge per field", () => {
     field: string,
     choice: "keep" | "mine" | "new-default",
   ) =>
-    resolveAutoMergeFieldByPath(GAMMA, { recordId, field, choice }, { writer });
+    resolveAutoMergeFieldByPath(
+      GAMMA,
+      { recordId, path: [field], choice },
+      { writer },
+    );
 
   test("the review lists each field a side changed, with its outcome", () =>
     run(async () => {
@@ -745,6 +767,81 @@ describe("reviewing an automatic merge per field", () => {
       // A field the user did not edit can still be reviewed.
       await resolve(id, "enabled", "new-default");
       expect(getConfig(gamma)).toEqual({ enabled: true, title: "edited" });
+    }));
+});
+
+describe("reviewing a value both sides changed inside a list row", () => {
+  const ANCESTOR = {
+    rows: [
+      { id: "a", label: "old" },
+      { id: "b", label: "b" },
+    ],
+  };
+  const NEW_ORIGIN = {
+    rows: [
+      { id: "a", label: "new" },
+      { id: "b", label: "b" },
+    ],
+  };
+  const PRE_MERGE = {
+    rows: [
+      { id: "a", label: "mine" },
+      { id: "b", label: "b" },
+    ],
+  };
+
+  async function merged(): Promise<string> {
+    await deleteOverrideByPath(EPSILON, { writer });
+    await seed(file(EPSILON, "origin"), NEW_ORIGIN);
+    await seed(file(EPSILON, "ancestor"), ANCESTOR);
+    await seed(file(EPSILON, "override"), PRE_MERGE, computeHash(ANCESTOR));
+    shutdownRegistry();
+    await initRegistry(OWNER);
+    const state = (await readAutoMerge(EPSILON))!;
+    expect(state.status).toBe("current");
+    expect(state.record.decisions).toMatchObject([
+      { kind: "yours-won", path: ["rows", "[id:a]", "label"] },
+    ]);
+    return state.record.id;
+  }
+  const PATH = ["rows", "[id:a]", "label"];
+
+  test("Use update's rewrites only that value; Keep mine puts yours back; Undo still restores", () =>
+    run(async () => {
+      const id = await merged();
+      await resolveAutoMergeFieldByPath(
+        EPSILON,
+        { recordId: id, path: PATH, choice: "new-default" },
+        { writer },
+      );
+      expect(getConfig(epsilon).rows).toEqual(NEW_ORIGIN.rows);
+      const state = (await readAutoMerge(EPSILON))!;
+      expect(state.status).toBe("current");
+      expect(state.record.resolutions.map((r) => [r.path, r.choice])).toEqual([
+        [PATH, "new-default"],
+      ]);
+      await resolveAutoMergeFieldByPath(
+        EPSILON,
+        { recordId: id, path: PATH, choice: "mine" },
+        { writer },
+      );
+      expect(getConfig(epsilon).rows).toEqual(PRE_MERGE.rows);
+      await undoAutoMergeByPath(EPSILON, { writer });
+      expect((await read(file(EPSILON, "override")))?.content).toEqual(
+        PRE_MERGE,
+      );
+    }));
+
+  test("a deep path the merge made no choice at is refused", () =>
+    run(async () => {
+      const id = await merged();
+      expect(
+        resolveAutoMergeFieldByPath(
+          EPSILON,
+          { recordId: id, path: ["rows", "[id:b]", "label"], choice: "mine" },
+          { writer },
+        ),
+      ).rejects.toThrow("made no choice");
     }));
 });
 
@@ -881,7 +978,7 @@ describe("placing the rows an update added (the placement job's write)", () => {
       const id = await merged();
       await resolveAutoMergeFieldByPath(
         DELTA,
-        { recordId: id, field: "items", choice: "mine" },
+        { recordId: id, path: ["items"], choice: "mine" },
         { writer },
       );
       expect(await answer(id, [["s:c", "s:n", "s:a", "s:b"]])).toMatchObject({
@@ -893,7 +990,7 @@ describe("placing the rows an update added (the placement job's write)", () => {
       const id2 = await merged();
       await resolveAutoMergeFieldByPath(
         DELTA,
-        { recordId: id2, field: "items", choice: "new-default" },
+        { recordId: id2, path: ["items"], choice: "new-default" },
         { writer },
       );
       expect(await answer(id2, [["s:c", "s:n", "s:a", "s:b"]])).toMatchObject({

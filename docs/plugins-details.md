@@ -18712,7 +18712,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `valueAtMergePath`
       - `withConfigTextHash`
       - `withListOrder`
+      - `withoutSeededIds`
       - `withOverrideLegend`
+      - `withValueAtMergePath`
   - Cross-plugin:
     - Imported by: 169 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×45
@@ -18754,20 +18756,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `LEGEND_MARKER` — The build-owned `// @legend` block of a committed config override: a descriptor's `overrideLegend` lines, stamped directly under the `// @hash` header so whoever opens the file to hand-edit it sees how to write its values — for a reorder slot, that a spacer node exists and what it does.
       - `proxyFiles` — Config files held in a map, each behind a synchronous read / write / exists proxy — what `propagate` and `propagateGitLayerDocument` write through.
   - Plugins:
-    - **`auto-merge`** — Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — every field the merge touched (old default, yours, new default, result, outcome and why) with Keep / Use mine / Use new default, Undo merge and Mark reviewed; the config nav's Auto-merged field (its authored view) and, for developers, a notice counting the merges not reviewed yet; and the Undo of the update notification announcing them (config-auto-merge). Serves the automatic-merge records the config registry writes when an update's new defaults merge cleanly under a user override: config-v2.auto-merges (every document with one) and config-v2.auto-merge (one document's record and where it stands — current, superseded, edited since), moved with the registry's document fan-out; and POST /api/config-v2/auto-merge/undo (put the normal conflict back) /ack (dismiss the note — Mark reviewed) and /resolve-field (the developer review's Keep / Use mine / Use new default on one field); and the config-auto-merge.notify warm-up, which writes ONE user notification (category updates, action config-auto-merge — Undo) for every merge record no notification announced yet, each then stamped notified.
+    - **`auto-merge`** — Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — a JSON-aware side-by-side diff of your file before the update against the file after the merge (rows aligned by node and list-row key, every object and list folding, word and line diffs in changed text, Expand all, an optional column for the update's new default), a value both sides changed with Use update's / Keep mine, a dropped value with its reason, Undo merge and Looks good; the config nav's Auto-merged field (its authored view) and, for developers, a notice counting the merges not reviewed yet; and the Undo of the update notification announcing them (config-auto-merge). Serves the automatic-merge records the config registry writes when an update's new defaults merge cleanly under a user override: config-v2.auto-merges (every document with one) and config-v2.auto-merge (one document's record and where it stands — current, superseded, edited since), moved with the registry's document fan-out; and POST /api/config-v2/auto-merge/undo (put the normal conflict back) /ack (dismiss the note — Mark reviewed) and /resolve-field (the developer review's Keep / Use mine / Use new default on one field); and the config-auto-merge.notify warm-up, which writes ONE user notification (category updates, action config-auto-merge — Undo) for every merge record no notification announced yet, each then stamped notified.
       - Web:
-        - Slots: `review-actions`
-        - Slot contributors: `review-actions` ← `config_v2.auto-merge`
         - Contributes:
           - `ConfigDetailSlots.Banner` → `AutoMergeBanner`
           - `Notifications.Action` "config-auto-merge"
           - `ConfigNavSlots.Field` → `AutoMergedNavField`
           - `ConfigNavSlots.Notice` → `AutoMergeNavNotice`
-          - `review-actions` "keep" → `KeepFieldAction`
-          - `review-actions` "use-mine" → `UseMineFieldAction`
-          - `review-actions` "use-new-default" → `UseNewDefaultFieldAction`
-        - Uses: 30 symbols — full list in [`plugins/config_v2/plugins/auto-merge/REFERENCE.md`](../plugins/config_v2/plugins/auto-merge/REFERENCE.md)
-          - `primitives/data-view` ×5
+        - Uses: 26 symbols — full list in [`plugins/config_v2/plugins/auto-merge/REFERENCE.md`](../plugins/config_v2/plugins/auto-merge/REFERENCE.md)
           - `config_v2/settings` ×4
           - `infra/endpoints` ×3
           - `network/live/live-state` ×3
@@ -18775,6 +18771,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/notifications` ×2
           - `audience/developer-mark.DeveloperMark`
           - `audience.useAudience`
+          - `config_v2.useConfigRegistrations`
           - `network/live.useLive`
           - `primitives/css/fill.Fill`
           - `primitives/css/rigid.rigidClass`
@@ -18814,7 +18811,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `POST /api/config-v2/auto-merge/resolve-field`
       - Core:
         - Uses:
+          - `config_v2.ConfigMergeRecord`
           - `config_v2.configMergeRecordSchema`
+          - `config_v2.JsonValue`
+          - `config_v2.MergePath`
+          - `config_v2.placementRowKey`
+          - `config_v2.sameFieldValue`
+          - `config_v2.valueAtMergePath`
+          - `config_v2.withoutSeededIds`
+          - `config_v2.withValueAtMergePath`
+          - `fields/list/config.isListFieldDef`
+          - `fields/object/config.isObjectFieldDef`
           - `infra/endpoints.defineEndpoint`
           - `network/live.liveValue`
           - `packages/list-bound.wholeList`
@@ -18822,6 +18829,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AutoMergePayload`
           - `AutoMergeStateView`
           - `AutoMergeSummary`
+          - `PreparedReview`
+          - `ReviewAttention`
+          - `ReviewCell`
+          - `ReviewColumn`
+          - `ReviewNode`
+          - `ReviewOpen`
+          - `ReviewRole`
+          - `ReviewRow`
+          - `ReviewSeg`
+          - `ReviewSide`
         - Exports (values):
           - `acknowledgeAutoMerge`
           - `AUTO_MERGE_ACTION_KIND`
@@ -18833,17 +18850,33 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `configAutoMerge`
           - `configAutoMerges`
           - `configDisplayName`
+          - `PAIR_COLUMNS`
           - `placementNotes`
           - `placementSummary`
+          - `prepareReviewDiff`
           - `resolveAutoMergeField`
+          - `reviewDiffRows`
+          - `startsOpen`
+          - `THREE_COLUMNS`
           - `undoAutoMerge`
       - Cross-plugin:
         - Uses tokens:
+          - `ui/tokens/color-palette --border`
+          - `ui/tokens/color-palette --card`
+          - `ui/tokens/color-palette --destructive`
+          - `ui/tokens/color-palette --foreground`
           - `ui/tokens/color-palette --info`
+          - `ui/tokens/color-palette --muted`
+          - `ui/tokens/color-palette --muted-foreground`
+          - `ui/tokens/color-palette --success`
+          - `ui/tokens/color-palette --warning`
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
+          - `ui/tokens/font-family --font-mono`
+          - `ui/tokens/font-family --font-sans`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
+          - `ui/tokens/type-scale --font-scale`
       - Machine:
         - Register:
           - `defineJob('config-auto-merge.place')`
@@ -33125,6 +33158,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/rich/rhythm-controls`
               - `apps/sonata/sources/midi/folders`
               - `config_v2`
+              - `config_v2/auto-merge`
               - `conversations/conversation-category`
               - `conversations/conversation-view/launch-prompts`
               - `conversations/conversation-view/prompt-templates`
@@ -33515,6 +33549,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/desktop/wallpaper`
               - `config_v2`
+              - `config_v2/auto-merge`
     - **`ordinal`** — Ordinal field type: identity only, extends int — a position, rank or version number, drawn faint and tabular with no thousands grouping; sort, filter and grouping inherited from int → number.
       - Web:
         - Contributes: `Fields.Identity` "ordinal"
@@ -56283,8 +56318,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 120 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×110
+        - Contributes: 119 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×109
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -56575,8 +56610,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useViewRowCounts`
           - `wearsTimeInk`
       - Server:
-        - Contributes: 112 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×110
+        - Contributes: 111 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×109
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -56790,7 +56825,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×6
           - `ui/tokens/shadow` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 134 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Imported by: 133 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `fields` ×40
           - `apps` ×29
           - `debug` ×17
@@ -56798,12 +56833,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks` ×10
           - `conversations` ×9
           - `infra` ×4
-          - `config_v2` ×2
           - `apps-core/app-launcher`
           - `auth`
           - `build/build-logs`
           - `code-explorer/commit-detail`
           - `companions/menu-bar/app-grid`
+          - `config_v2/settings`
           - `history/dialog`
           - `integrations/google-maps/usage`
           - `page/links`
@@ -63479,8 +63514,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 318 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×318
+    - Contributes: 317 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×317
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -63504,8 +63539,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 317 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×317
+    - Contributes: 316 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×316
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
@@ -72663,7 +72698,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `FontFamilyTokenValues`
             - Exports (values): `fontFamilyGroup`
           - Cross-plugin:
-            - Tokens used by: 164 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
+            - Tokens used by: 165 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
               - `conversations` ×39
               - `apps` ×25
               - `plugin-meta` ×23
@@ -72679,7 +72714,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `auth` ×2
               - `build` ×2
               - `code-explorer` ×2
-              - `config_v2/settings`
+              - `config_v2` ×2
               - `hints`
               - `music/chord-box`
               - `stats/cost`
@@ -73232,7 +73267,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 249 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+            - Tokens used by: 250 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
               - `apps` ×67
               - `conversations` ×39
               - `primitives` ×39
@@ -73246,11 +73281,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `stats` ×4
               - `auth` ×3
               - `companions` ×3
+              - `config_v2` ×3
               - `reorder` ×3
               - `shell` ×3
               - `build` ×2
               - `code-explorer` ×2
-              - `config_v2` ×2
               - `infra` ×2
               - `search` ×2
               - `apps-core/app-launcher`

@@ -1,22 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   EndpointError,
   getEndpointErrorMessage,
   useEndpointMutation,
 } from "@plugins/infra/plugins/endpoints/web";
-import {
-  mergeReviewFields,
-  type MergeFieldChoice,
-  type MergeFieldOutcome,
-} from "@plugins/config_v2/core";
-import {
-  DataView,
-  defineDataView,
-  type FieldDef,
-} from "@plugins/primitives/plugins/data-view/web";
+import type { FieldsRecord } from "@plugins/fields/core";
+import type { MergePath } from "@plugins/config_v2/core";
 import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
-import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
@@ -24,160 +15,45 @@ import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { DeveloperMark } from "@plugins/audience/plugins/developer-mark/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
-import { symbol } from "@plugins/ui/plugins/icons/core";
-import { Icon } from "@plugins/ui/plugins/icons/web";
 import {
   acknowledgeAutoMerge,
-  placementNotes,
+  PAIR_COLUMNS,
   placementSummary,
+  prepareReviewDiff,
   resolveAutoMergeField,
+  reviewDiffRows,
+  THREE_COLUMNS,
   undoAutoMerge,
   type AutoMergeStateView,
+  type ReviewAttention,
+  type ReviewCell,
+  type ReviewRow,
 } from "../../core";
 import { useAnnounceRefused } from "./undo-refused";
-import {
-  ReviewActionContext,
-  ReviewItemActions,
-  type ReviewRow,
-} from "./review-actions";
+import "./auto-merge-review.css";
 
-const REVIEW_VIEW = defineDataView("config_v2.auto-merge.review");
-const mergeIcon = symbol("merge");
-const ACTION_CLASS = cn("bg-info/20 hover:bg-info/30");
+const COLUMN_LABELS = {
+  y: "Yours, before the update",
+  r: "After the merge",
+  t: "The update's new default",
+  b: "Old default",
+} as const;
 
-const OUTCOMES: { value: MergeFieldOutcome; label: string }[] = [
-  { value: "took-new", label: "Took new default" },
-  { value: "kept-yours", label: "Kept yours" },
-  { value: "same-change", label: "Same change" },
-  { value: "yours-won", label: "Yours won" },
-  { value: "combined", label: "Combined" },
-  { value: "removed", label: "Removed" },
-  { value: "renamed", label: "Renamed" },
-  { value: "carried", label: "Carried from old key" },
-];
+type BothAttention = Extract<ReviewAttention, { kind: "both" }>;
 
-/** Why the merge decided what it did, per outcome — the outcome cell's title. */
-const OUTCOME_REASON: Record<MergeFieldOutcome, string> = {
-  "took-new": "Only the update changed it, so the new default is taken.",
-  "kept-yours": "Only you changed it, so your value is kept.",
-  "same-change": "You and the update changed it the same way.",
-  "yours-won": "You and the update changed it differently; your value is kept.",
-  combined:
-    "You and the update both changed it; the merge combined the two below the field.",
-  removed:
-    "The update removed this field; your value no longer applies and was dropped.",
-  renamed: "The update renamed this field; your value moved to its new key.",
-  carried:
-    "The update renamed a field you changed to this key; your value was carried over.",
-};
-
-const NOTE_LABEL: Record<ReviewRow["notes"][number]["kind"], string> = {
-  "yours-won": "yours won at",
-  "removed-dropped": "dropped",
-  "removed-renamed": "moved",
-};
-
-type ReviewState = "none" | MergeFieldChoice | "edited";
-const REVIEW_STATES: { value: ReviewState; label: string }[] = [
-  { value: "none", label: "Not reviewed" },
-  { value: "keep", label: "Kept" },
-  { value: "mine", label: "Used mine" },
-  { value: "new-default", label: "Used new default" },
-  { value: "edited", label: "Edited since" },
-];
-
-function shown(value: unknown): string {
-  if (value === undefined) return "—";
-  const text = JSON.stringify(value);
-  return text.length > 80 ? `${text.slice(0, 77)}…` : text;
-}
-
-function valueCell(value: unknown) {
-  return (
-    <Text
-      variant="code"
-      title={value === undefined ? "absent" : JSON.stringify(value, null, 2)}
-    >
-      {shown(value)}
-    </Text>
-  );
-}
-
-const FIELDS: FieldDef<ReviewRow>[] = [
-  {
-    id: "key",
-    label: "Field",
-    primary: true,
-    value: (r) => r.key,
-    cell: (r) => (
-      <Stack gap="2xs">
-        <Text variant="code">{r.key}</Text>
-        {r.notes.map((n) => (
-          <Text key={`${n.kind}:${n.at}`} variant="caption" tone="muted">
-            {NOTE_LABEL[n.kind]} {n.at}
-          </Text>
-        ))}
-        {r.placement.map((text) => (
-          <Text key={text} variant="caption" tone="muted">
-            {text}
-          </Text>
-        ))}
-      </Stack>
-    ),
-  },
-  {
-    id: "base",
-    label: "Old default",
-    value: (r) => shown(r.base),
-    cell: (r) => valueCell(r.base),
-  },
-  {
-    id: "yours",
-    label: "Yours",
-    value: (r) => shown(r.yours),
-    cell: (r) => valueCell(r.yours),
-  },
-  {
-    id: "theirs",
-    label: "New default",
-    value: (r) => shown(r.theirs),
-    cell: (r) => valueCell(r.theirs),
-  },
-  {
-    id: "result",
-    label: "Result",
-    value: (r) => shown(r.result),
-    cell: (r) => valueCell(r.result),
-  },
-  {
-    id: "outcome",
-    label: "Outcome",
-    type: "enum",
-    options: OUTCOMES,
-    value: (r) => r.outcome,
-    cell: (r) => (
-      <Text title={OUTCOME_REASON[r.outcome]}>
-        {OUTCOMES.find((o) => o.value === r.outcome)?.label}
-      </Text>
-    ),
-  },
-  {
-    id: "review",
-    label: "Review",
-    type: "enum",
-    options: REVIEW_STATES,
-    value: (r): ReviewState =>
-      r.editedSince ? "edited" : (r.resolution?.choice ?? "none"),
-  },
-];
+const EDITED_SINCE =
+  "You changed this field since the merge; a review choice would discard that change.";
 
 /**
  * The developer's review of one config's automatic merge, above its fields in
- * Settings → Config: when it merged and where it stands, Undo merge (the
- * normal conflict back) and Mark reviewed, then every field the merge touched
- * as a table — the old default, your value, the new default and the result,
- * the outcome and why (its title), the review choice so far — each with Keep,
- * Use mine and Use new default.
+ * Settings → Config (proto-1795548350-4fn5k4): when it merged and what needs
+ * a look, Undo merge and Looks good, then a JSON-aware side-by-side diff of
+ * the user's file before the update against the file after the merge
+ * (`prepareReviewDiff` / `reviewDiffRows`, core). Every object and list
+ * folds; unchanged ones start folded. A value both sides changed carries the
+ * update's own change under it with Use update's / Keep mine; a value the
+ * update dropped says why. Optionally a third column, the update's new
+ * default.
  *
  * Shown for a current merge and one the user edited since (whose edited
  * fields refuse a choice); nothing once undone or superseded.
@@ -186,10 +62,13 @@ export function AutoMergeReview({
   storePath,
   scopeId,
   state,
+  fields,
 }: {
   storePath: string;
   scopeId: string | undefined;
   state: NonNullable<AutoMergeStateView>;
+  /** The descriptor's fields: labels, defaults and nesting of the diff. */
+  fields: FieldsRecord;
 }) {
   const { record, status, editedFields } = state;
   const target = { storePath, ...(scopeId ? { scopeId } : {}) };
@@ -199,127 +78,303 @@ export function AutoMergeReview({
     onSuccess: ({ refused }) => announceRefused(refused),
   });
   const ack = useEndpointMutation(acknowledgeAutoMerge);
-  const [pending, setPending] = useState<{
-    field: string;
-    choice: MergeFieldChoice;
-  } | null>(null);
-  // Refusals are answered here, naming the field (the global toast cannot).
+  // Refusals are answered here, naming the value (the global toast cannot).
   const resolve = useEndpointMutation(resolveAutoMergeField, {
     meta: { suppressError: true },
   });
-  const resolveMutateAsync = resolve.mutateAsync;
+  const [three, setThree] = useState(false);
+  const [mode, setMode] = useState<"auto" | "all" | "none">("auto");
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
 
-  const rows = useMemo<ReviewRow[]>(() => {
-    const placed = placementNotes(record.placement);
-    return mergeReviewFields(record).map((f) => ({
-      ...f,
-      editedSince: editedFields.includes(f.key),
-      placement: placed.filter((p) => p.field === f.key).map((p) => p.text),
-    }));
-  }, [record, editedFields]);
-  const placement = placementSummary(record.placement);
-  const actions = useMemo<ReviewActionContext>(
-    () => ({
-      pending,
-      resolve: (field, choice) => {
-        setPending({ field, choice });
-        void resolveMutateAsync({
-          body: {
-            storePath,
-            ...(scopeId ? { scopeId } : {}),
-            recordId: record.id,
-            field,
-            choice,
-          },
-        })
-          .catch((err: unknown) => {
-            if (!(err instanceof EndpointError)) throw err;
-            toast({
-              type: "config-auto-merge-review",
-              category: "other",
-              title: `Review choice on "${field}" refused`,
-              description: getEndpointErrorMessage(err),
-              variant: "error",
-            });
-          })
-          .finally(() => setPending(null));
-      },
-    }),
-    [pending, resolveMutateAsync, toast, storePath, scopeId, record.id],
+  const prepared = useMemo(
+    () => prepareReviewDiff(record, fields),
+    [record, fields],
   );
+  const cols = three ? THREE_COLUMNS : PAIR_COLUMNS;
+  const rows = useMemo(
+    () =>
+      reviewDiffRows(
+        prepared,
+        cols,
+        (id, auto) =>
+          opened[id] ??
+          (mode === "all" ? true : mode === "none" ? false : auto),
+      ),
+    [prepared, cols, opened, mode],
+  );
+  const toggle = (id: string, open: boolean) =>
+    setOpened((o) => ({ ...o, [id]: open }));
+
+  const choose = (attn: BothAttention): Promise<void> => {
+    const path: MergePath = attn.path;
+    return resolve
+      .mutateAsync({
+        body: {
+          ...target,
+          recordId: record.id,
+          path: [...path],
+          choice: attn.adopted ? "mine" : "new-default",
+        },
+      })
+      .then(
+        () => undefined,
+        (err: unknown) => {
+          if (!(err instanceof EndpointError)) throw err;
+          toast({
+            type: "config-auto-merge-review",
+            category: "other",
+            title: `Review choice on "${path.join(".")}" refused`,
+            description: getEndpointErrorMessage(err),
+            variant: "error",
+          });
+        },
+      );
+  };
+  const choiceButton = (attn: BothAttention, className: string) => {
+    const edited = editedFields.includes(attn.path[0]!);
+    return (
+      <Button
+        variant="ghost"
+        className={className}
+        disabled={edited}
+        tooltip={edited ? EDITED_SINCE : undefined}
+        onClick={() => choose(attn)}
+      >
+        {attn.adopted ? "Keep mine" : "Use update's"}
+      </Button>
+    );
+  };
+
   const reviewed = record.acknowledgedAt !== undefined;
+  const { both, adopted, dropped } = prepared.counts;
+  const kept = both - adopted;
+  const attnLine = [
+    kept > 0 &&
+      `${kept} ${kept === 1 ? "value" : "values"} you both changed — yours kept`,
+    adopted > 0 && `${adopted} took the update's`,
+    dropped > 0 && `${dropped} of yours dropped`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const placement = placementSummary(record.placement);
 
   return (
-    <Stack
-      gap="sm"
-      // Gives below the table's content width: the table scrolls inside it
-      // instead of pushing the detail pane wider.
+    <Stack gap="sm" className={cn("amr", yieldClass("x"))}>
+      <Stack direction="row" gap="md" align="start" wrap>
+        <Fill>
+          <Text as="div" variant="caption" tone="muted" className="amr-sub">
+            <code>{storePath}</code> · merged{" "}
+            <RelativeTime date={new Date(record.mergedAt)} />
+            {status === "edited" && " · edited since"}
+            {attnLine && (
+              <>
+                {" · "}
+                <span className="amr-attn-text">{attnLine}</span>
+              </>
+            )}{" "}
+            <DeveloperMark />
+          </Text>
+          {placement !== null && (
+            <Text as="div" variant="caption" tone="muted">
+              {placement}
+            </Text>
+          )}
+        </Fill>
+        <Stack direction="row" gap="sm" align="center">
+          {reviewed && (
+            <Text variant="body" tone="muted">
+              Reviewed
+            </Text>
+          )}
+          <Button
+            variant="outline"
+            loading={undo.isPending}
+            disabled={status !== "current"}
+            tooltip={
+              status === "current"
+                ? "Put the pre-merge override back: the config is a conflict again."
+                : "You changed this config since the merge; Undo would discard that change."
+            }
+            onClick={() => undo.mutate({ body: { targets: [target] } })}
+          >
+            Undo merge
+          </Button>
+          {!reviewed && (
+            <Button
+              loading={ack.isPending}
+              onClick={() =>
+                ack.mutate({ body: { ...target, recordId: record.id } })
+              }
+            >
+              Looks good
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+      <div className="amr-tools">
+        <button
+          type="button"
+          className="amr-tool"
+          onClick={() => setThree((v) => !v)}
+        >
+          {three ? "Hide new default" : "Show new default"}
+        </button>
+        <button
+          type="button"
+          className="amr-tool"
+          onClick={() => {
+            setMode(mode === "all" ? "none" : "all");
+            setOpened({});
+          }}
+        >
+          {mode === "all" ? "Collapse all" : "Expand all"}
+        </button>
+      </div>
+      <div className="amr-diff">
+        <Scroll axis="x">
+          <div
+            className="amr-grid"
+            style={{ "--amr-n": cols.length } as React.CSSProperties}
+          >
+            <div className="amr-colhead">
+              <div />
+              {cols.map((c) => (
+                <div key={c.side}>{COLUMN_LABELS[c.side]}</div>
+              ))}
+            </div>
+            {rows.length === 0 && (
+              <div className="amr-empty">Nothing in your file changed.</div>
+            )}
+            {rows.map((r) => (
+              <DiffRow
+                key={r.key}
+                row={r}
+                columns={cols.length}
+                toggle={toggle}
+                choice={choiceButton}
+              />
+            ))}
+          </div>
+        </Scroll>
+      </div>
+    </Stack>
+  );
+}
+
+const Chevron = () => (
+  <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+    <path
+      d="M2 3.5 5 6.5 8 3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+function DiffRow({
+  row,
+  columns,
+  toggle,
+  choice,
+}: {
+  row: ReviewRow;
+  columns: number;
+  toggle: (id: string, open: boolean) => void;
+  choice: (attn: BothAttention, className: string) => ReactNode;
+}) {
+  const depth = { "--amr-d": row.depth } as React.CSSProperties;
+  if (row.kind === "subhead")
+    return (
+      <div className="amr-subhead" style={depth}>
+        <div />
+        <div>Old default</div>
+        <div>
+          The update changed it too
+          {choice(row.attn, "amr-act")}
+        </div>
+      </div>
+    );
+  // Three columns: the attention row carries its own choice, on the update's cell.
+  const inline =
+    columns === 3 && row.attn?.kind === "both" ? row.attn : undefined;
+  const t = row.toggle;
+  return (
+    <div
       className={cn(
-        "rounded-md border border-info/30 bg-info/5 px-md py-sm",
-        yieldClass("x"),
+        "amr-row",
+        row.text && "is-text",
+        row.attn && "is-attn",
+        row.sub && "is-sub",
+        row.subEnd && "is-subend",
       )}
     >
-      <Stack direction="row" gap="sm" align="center" wrap>
-        <Icon
-          icon={mergeIcon}
-          className={cn("size-4 text-info", rigidClass())}
+      <div
+        className={cn("amr-g", t && "is-tog", t && !t.open && "is-closed")}
+        onClick={t ? () => toggle(t.id, !t.open) : undefined}
+        role={t ? "button" : undefined}
+        aria-expanded={t ? t.open : undefined}
+        aria-label={t ? (t.open ? "Collapse" : "Expand") : undefined}
+      >
+        {t && <Chevron />}
+      </div>
+      {row.cells.map((c, ci) => (
+        <Cell
+          key={ci}
+          cell={c}
+          style={depth}
+          label={row.label}
+          action={inline && ci === 2 ? choice(inline, "amr-inline-act") : null}
         />
-        <Fill as="span">
-          <Text variant="body">
-            Auto-merged <RelativeTime date={new Date(record.mergedAt)} /> ·{" "}
-            {rows.length} field{rows.length === 1 ? "" : "s"} touched
-            {status === "edited" && " · edited since"}
-            {reviewed && " · reviewed"}
-          </Text>{" "}
-          <DeveloperMark />
-        </Fill>
-        <Button
-          variant="ghost"
-          className={ACTION_CLASS}
-          loading={undo.isPending}
-          disabled={status !== "current"}
-          tooltip={
-            status === "current"
-              ? "Put the pre-merge override back: the config is a conflict again."
-              : "You changed this config since the merge; Undo would discard that change."
-          }
-          onClick={() => undo.mutate({ body: { targets: [target] } })}
-        >
-          Undo merge
-        </Button>
-        {!reviewed && (
-          <Button
-            variant="ghost"
-            className={ACTION_CLASS}
-            loading={ack.isPending}
-            onClick={() =>
-              ack.mutate({ body: { ...target, recordId: record.id } })
-            }
-          >
-            Mark reviewed
-          </Button>
-        )}
-      </Stack>
-      {placement !== null && (
-        <Text variant="caption" tone="muted">
-          {placement}
-        </Text>
+      ))}
+    </div>
+  );
+}
+
+function Cell({
+  cell,
+  style,
+  label,
+  action,
+}: {
+  cell: ReviewCell;
+  style: React.CSSProperties;
+  label: string | undefined;
+  action: ReactNode;
+}) {
+  if (cell.kind === "absent")
+    return <div className="amr-c is-absent" style={style} />;
+  if (cell.kind === "gap")
+    return <div className="amr-c is-gap" style={style} />;
+  if (cell.kind === "note")
+    return (
+      <div className="amr-c is-note" style={style}>
+        {cell.text}
+      </div>
+    );
+  return (
+    <div className={cn("amr-c", cell.tint && `is-${cell.tint}`)} style={style}>
+      {action}
+      {cell.moved && (
+        <span className="amr-moved" title="Moved">
+          ⇅
+        </span>
       )}
-      <ReviewActionContext.Provider value={actions}>
-        <Scroll axis="x">
-          <DataView<ReviewRow>
-            storageKey={REVIEW_VIEW}
-            rows={rows}
-            fields={FIELDS}
-            rowKey={(r) => r.key}
-            views={["table"]}
-            density="compact"
-            searchAccessor={(r) => r.key}
-            itemActions={ReviewItemActions}
-            emptyState="The merge changed no field."
-          />
-        </Scroll>
-      </ReviewActionContext.Provider>
-    </Stack>
+      {cell.segs.map((s, i) => (
+        <span
+          key={i}
+          title={s.key ? label : undefined}
+          className={cn(
+            s.key && "amr-k",
+            s.hl && `amr-hl-${s.hl}`,
+            s.faint && "amr-faint",
+          )}
+        >
+          {s.t}
+        </span>
+      ))}
+    </div>
   );
 }

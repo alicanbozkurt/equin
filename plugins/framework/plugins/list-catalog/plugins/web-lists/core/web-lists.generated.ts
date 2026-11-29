@@ -217,7 +217,6 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"companions.menu-bar.mount","plugin":"companions.menu-bar","key":"mount","meta":{"kind":"mount","reorderable":false},"inMain":true},
   {"id":"companions.menu-bar.section","plugin":"companions.menu-bar","key":"section","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"companions.panel.status","plugin":"companions.panel","key":"status","meta":{"kind":"render","reorderable":true},"inMain":true},
-  {"id":"config_v2.auto-merge.review-actions","plugin":"config_v2.auto-merge","key":"review-actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"config_v2.fields.field-renderer-slot","plugin":"config_v2.fields","key":"field-renderer-slot","meta":{"kind":"dispatch","reorderable":false},"inMain":true},
   {"id":"config_v2.fields.field-sample-slot","plugin":"config_v2.fields","key":"field-sample-slot","meta":{"kind":"slot","reorderable":false},"inMain":true},
   {"id":"config_v2.settings.config-v2-detail.actions","plugin":"config_v2.settings","key":"config-v2-detail.actions","meta":{"kind":"render","reorderable":true},"inMain":true},

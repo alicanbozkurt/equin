@@ -24,13 +24,15 @@ developer review; the placement job).
   tombstone so the next boot does not merge the same update again; a target
   it refuses — `AutoMergeUndoRefused` only — is answered in `refused`, the
   rest undo), `/ack` (`stampAutoMergeByPath(…, "acknowledgedAt")`, only
-  for the record it names — Dismiss / Mark reviewed) and `/resolve-field`
-  (`resolveAutoMergeFieldByPath`: Keep records the choice; Use mine / Use new
-  default rewrite one top-level field through the schema and mirror it into
-  the record's `result`, so the merge stays current and Undo still restores
-  the pre-merge state; refused — 400, `AutoMergeResolveRefused` — for a field
-  edited since, a record replaced, undone or superseded, a removed field's
-  Use mine, or a result the schema refuses).
+  for the record it names — Dismiss / Looks good) and `/resolve-field`
+  (`resolveAutoMergeFieldByPath`, a merge `path`: a top-level field the merge
+  touched, or a deeper value a `yours-won` decision names. Keep records the
+  choice; mine / new-default rewrite that value through the schema and
+  mirror it into the record's `result`, so the merge stays current and Undo
+  still restores the pre-merge state; refused — 400,
+  `AutoMergeResolveRefused` — for a field edited since, a record replaced,
+  undone or superseded, a deep path the merge made no choice at, a removed
+  field's mine, or a result the schema refuses).
 - **Notification** (`server/`, the `config-auto-merge.notify` warm-up): one
   user notification per batch (category `updates`) for every current record
   no notification announced yet, each record then stamped `notifiedAt`; the
@@ -41,14 +43,27 @@ developer review; the placement job).
   Settings → Config, by audience (`useAudience`):
   - a user: "Updated with the new defaults; your changes kept · N notes",
     each field the update removed, Undo (off once edited since), Dismiss;
-  - a developer (marked): the review — when it merged and where it stands,
-    Undo merge and Mark reviewed, and a DataView
-    (`config_v2.auto-merge.review`) of every top-level field a side changed
-    (`mergeReviewFields`, config_v2 core): old default, yours, new default,
-    result, the outcome (its title says why), the review choice so far, and
-    per-field Keep / Use mine / Use new default (`ReviewItemActions`, off with
-    the reason when the choice would change nothing or the field was edited
-    since). Shown after Mark reviewed too (a developer may revisit it).
+  - a developer (marked): the review (`auto-merge-review.tsx`, the approved
+    proto-1795548350-4fn5k4) — where the file is, when it merged, the
+    attention count, Undo merge and Looks good (the ack; "Reviewed" after),
+    then a side-by-side diff of the user's file before the update (left)
+    against the file after the merge (right). The model is pure, in core
+    (`review-diff.ts`: `prepareReviewDiff` → node tree, `reviewDiffRows` →
+    rows): rows align by JSON node — object keys, list rows by the merge's
+    own key (`placementRowKey`), a moved row once with ⇅, a renamed field one
+    row whose key changes; seeded row ids are dropped and an absent key reads
+    as the field's default (labels, defaults and nesting from the
+    descriptor's fields). Every object, list and multi-line string folds:
+    unchanged ones start folded with a preview, changed ones open, and the
+    column header's Expand all / Collapse all overrides both (no "N
+    unchanged" placeholders: every node stays a row). Short strings get a
+    word diff; multi-line ones a line diff (lines paired by likeness) with
+    word marks inside. Amber only for the two attention states: a value both
+    sides changed, with the update's own change (old default → new default)
+    under it and Use update's / Keep mine (`/resolve-field` at its path),
+    and a value of the user's the update dropped, with its reason. "Show new
+    default" adds the update's new default as a third column, diffed
+    against the result.
 - **Nav** (`ConfigNavSlots`): the `autoMerged` field (configs whose merge is
   in force — current or edited) that the authored `auto-merged` nav view
   filters on, and, for a developer, a notice counting merges in force nobody
@@ -56,8 +71,7 @@ developer review; the placement job).
 
 Retired fields (phase 4): the banner names each field the update removed
 (with the descriptor's reason) and each it renamed (your value moved with it);
-the review lists a renamed field's old key as `renamed` (no Use mine) and its
-new key as `carried`.
+the review shows a renamed field as one row, its old key on the left.
 
 **Placement job** (`machine/`, `config-auto-merge.place`, phase 6). The merge
 puts a row the update added after its neighbour, which matched what authors
@@ -78,8 +92,7 @@ stands. Skipped quietly (recorded on the merge, nothing asked, no retry): no
 Claude account that can run (`checkLaunchReadiness`), a usage limit (not held
 for the reset — the merge already stands), a failed call, or a merge undone,
 superseded or edited since. The developer review's header says what the
-placement did (`placementSummary`) and each field lists its lists' outcome
-(`placementNotes`). Tested with the model stubbed (`place.test.ts`) and the
+placement did (`placementSummary`). Tested with the model stubbed (`place.test.ts`) and the
 write in `registry.test.ts`. Why the model may only re-place: given the whole
 document, Sonnet placed new rows better 34 times in the replay but undid
 deletions, dropped additions or resurrected removed rows in 18 cases the
@@ -92,20 +105,14 @@ instead of at boot (5).
 
 ## Plugin reference
 
-- Description: Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — every field the merge touched (old default, yours, new default, result, outcome and why) with Keep / Use mine / Use new default, Undo merge and Mark reviewed; the config nav's Auto-merged field (its authored view) and, for developers, a notice counting the merges not reviewed yet; and the Undo of the update notification announcing them (config-auto-merge). Serves the automatic-merge records the config registry writes when an update's new defaults merge cleanly under a user override: config-v2.auto-merges (every document with one) and config-v2.auto-merge (one document's record and where it stands — current, superseded, edited since), moved with the registry's document fan-out; and POST /api/config-v2/auto-merge/undo (put the normal conflict back) /ack (dismiss the note — Mark reviewed) and /resolve-field (the developer review's Keep / Use mine / Use new default on one field); and the config-auto-merge.notify warm-up, which writes ONE user notification (category updates, action config-auto-merge — Undo) for every merge record no notification announced yet, each then stamped notified.
+- Description: Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — a JSON-aware side-by-side diff of your file before the update against the file after the merge (rows aligned by node and list-row key, every object and list folding, word and line diffs in changed text, Expand all, an optional column for the update's new default), a value both sides changed with Use update's / Keep mine, a dropped value with its reason, Undo merge and Looks good; the config nav's Auto-merged field (its authored view) and, for developers, a notice counting the merges not reviewed yet; and the Undo of the update notification announcing them (config-auto-merge). Serves the automatic-merge records the config registry writes when an update's new defaults merge cleanly under a user override: config-v2.auto-merges (every document with one) and config-v2.auto-merge (one document's record and where it stands — current, superseded, edited since), moved with the registry's document fan-out; and POST /api/config-v2/auto-merge/undo (put the normal conflict back) /ack (dismiss the note — Mark reviewed) and /resolve-field (the developer review's Keep / Use mine / Use new default on one field); and the config-auto-merge.notify warm-up, which writes ONE user notification (category updates, action config-auto-merge — Undo) for every merge record no notification announced yet, each then stamped notified.
 - Web:
-  - Slots: `review-actions`
-  - Slot contributors: `review-actions` ← `config_v2.auto-merge`
   - Contributes:
     - `ConfigDetailSlots.Banner` → `AutoMergeBanner`
     - `Notifications.Action` "config-auto-merge"
     - `ConfigNavSlots.Field` → `AutoMergedNavField`
     - `ConfigNavSlots.Notice` → `AutoMergeNavNotice`
-    - `review-actions` "keep" → `KeepFieldAction`
-    - `review-actions` "use-mine" → `UseMineFieldAction`
-    - `review-actions` "use-new-default" → `UseNewDefaultFieldAction`
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×5
+  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `config_v2/settings` ×4
     - `infra/endpoints` ×3
     - `network/live/live-state` ×3
@@ -113,6 +120,7 @@ instead of at boot (5).
     - `shell/notifications` ×2
     - `audience/developer-mark.DeveloperMark`
     - `audience.useAudience`
+    - `config_v2.useConfigRegistrations`
     - `network/live.useLive`
     - `primitives/css/fill.Fill`
     - `primitives/css/rigid.rigidClass`
@@ -152,7 +160,17 @@ instead of at boot (5).
     - `POST /api/config-v2/auto-merge/resolve-field`
 - Core:
   - Uses:
+    - `config_v2.ConfigMergeRecord`
     - `config_v2.configMergeRecordSchema`
+    - `config_v2.JsonValue`
+    - `config_v2.MergePath`
+    - `config_v2.placementRowKey`
+    - `config_v2.sameFieldValue`
+    - `config_v2.valueAtMergePath`
+    - `config_v2.withoutSeededIds`
+    - `config_v2.withValueAtMergePath`
+    - `fields/list/config.isListFieldDef`
+    - `fields/object/config.isObjectFieldDef`
     - `infra/endpoints.defineEndpoint`
     - `network/live.liveValue`
     - `packages/list-bound.wholeList`
@@ -160,6 +178,16 @@ instead of at boot (5).
     - `AutoMergePayload`
     - `AutoMergeStateView`
     - `AutoMergeSummary`
+    - `PreparedReview`
+    - `ReviewAttention`
+    - `ReviewCell`
+    - `ReviewColumn`
+    - `ReviewNode`
+    - `ReviewOpen`
+    - `ReviewRole`
+    - `ReviewRow`
+    - `ReviewSeg`
+    - `ReviewSide`
   - Exports (values):
     - `acknowledgeAutoMerge`
     - `AUTO_MERGE_ACTION_KIND`
@@ -171,17 +199,33 @@ instead of at boot (5).
     - `configAutoMerge`
     - `configAutoMerges`
     - `configDisplayName`
+    - `PAIR_COLUMNS`
     - `placementNotes`
     - `placementSummary`
+    - `prepareReviewDiff`
     - `resolveAutoMergeField`
+    - `reviewDiffRows`
+    - `startsOpen`
+    - `THREE_COLUMNS`
     - `undoAutoMerge`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --border`
+    - `ui/tokens/color-palette --card`
+    - `ui/tokens/color-palette --destructive`
+    - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --info`
+    - `ui/tokens/color-palette --muted`
+    - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --success`
+    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-sm`
+    - `ui/tokens/font-family --font-mono`
+    - `ui/tokens/font-family --font-sans`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
+    - `ui/tokens/type-scale --font-scale`
 - Machine:
   - Register:
     - `defineJob('config-auto-merge.place')`

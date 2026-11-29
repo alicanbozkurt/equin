@@ -37,18 +37,20 @@ export const acknowledgeAutoMerge = defineEndpoint({
 });
 
 /**
- * Review one top-level field of an automatic merge (the developer review):
- * `keep` the merge's decision, or rewrite the field to the user's pre-merge
- * value (`mine`) or the update's new default (`new-default`). Refused (400,
- * the registry's reason) when the record moved on, the field was edited since,
- * or the result would not fit the schema.
+ * Review one value of an automatic merge (the developer review): a top-level
+ * field the merge touched, or a deeper value both sides changed (`path`, a
+ * merge path — `[row key]` segments for list rows). `keep` the merge's
+ * decision, or rewrite the value to the user's pre-merge one (`mine`, "Keep
+ * mine") or the update's new default (`new-default`, "Use update's").
+ * Refused (400, the registry's reason) when the record moved on, the field
+ * was edited since, or the result would not fit the schema.
  */
 export const resolveAutoMergeField = defineEndpoint({
   route: "POST /api/config-v2/auto-merge/resolve-field",
   agentReverted: true,
   body: targetSchema.extend({
     recordId: z.string(),
-    field: z.string(),
+    path: z.array(z.string()).min(1).max(64),
     choice: z.enum(["keep", "mine", "new-default"]),
   }),
 });
