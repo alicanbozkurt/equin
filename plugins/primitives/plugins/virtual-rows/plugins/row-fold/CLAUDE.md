@@ -48,6 +48,23 @@ folds a change that inserts rows straight after an awaited line or in a
 stand-in's place — the placeholder folds out as the children fold in. Rows
 inserted anywhere else are live data as ever.
 
+## Departures: a row leaving folds out too (`query`)
+
+A row that LEAVES the list — a mail thread archived, a task deleted, here or
+by live data — folds out like a hidden row instead of vanishing. Nothing
+announces it: `detectDeparture` (core) reads it from the change, when rows
+vanished, the survivors kept their order and every inserted row sits after
+the last survivor (a paged window refilling its tail). A list emptied of
+every row is not one (a source swap, a reload).
+
+Only the owner can tell a row leaving from a filter narrowing the list, so it
+passes `query` — what its rows are a window of, as one string (a DataView's
+`rowsQueryOf(state)`: filter, sort, search, grouping, filter scope). While it
+holds, departures fold; a change that comes with a new `query` lands as it
+is. No `query`: departures land as they are. A disclosure flip in the same
+commit takes the toggle path. DataView's list (windowed and plain sections)
+and table layouts pass it; the gallery (a grid) does not fold.
+
 ## Presence and motion
 
 - **Hidden rows stay drawn** (`withFoldingRows`): put back after the surviving
@@ -82,7 +99,7 @@ a 60 fps display paints). It passes on the tween clock.
 
 ## Plugin reference
 
-- Description: Disclosure motion for flat lists: useRowFold — given the rows and the open keys they were flattened under, rows a disclosure reveals grow in, rows it hides fold out (kept drawn until gone) and the rows below slide; any other change (scroll, search, live data, paging) lands as is. Owned by the flat renderers (VirtualRows, DataTable). Core: the pure disclosure diff; the fold timing is collapsible's (foldTiming), one clock for every fold.
+- Description: Disclosure motion for flat lists: useRowFold — given the rows and the open keys they were flattened under, rows a disclosure reveals grow in, rows it hides fold out (kept drawn until gone) and the rows below slide; given a query (what the rows are a window of), rows that only leave the list fold out too; any other change (scroll, search, live inserts, paging) lands as is. Owned by the flat renderers (VirtualRows, DataTable). Core: the pure disclosure diff; the fold timing is collapsible's (foldTiming), one clock for every fold.
 - Web:
   - Uses:
     - `primitives/collapsible.startFold`
@@ -97,6 +114,7 @@ a 60 fps display paints). It passes on the tween clock.
   - Imported by:
     - `debug/trace/spans`
     - `primitives/data-table`
+    - `primitives/data-view/list`
     - `primitives/virtual-rows`
 - Core:
   - Exports (types):
@@ -108,6 +126,7 @@ a 60 fps display paints). It passes on the tween clock.
   - Exports (values):
     - `awaitedReveal`
     - `detectContinuation`
+    - `detectDeparture`
     - `detectDisclosure`
     - `NOTHING_AWAITED`
     - `withFoldingRows`

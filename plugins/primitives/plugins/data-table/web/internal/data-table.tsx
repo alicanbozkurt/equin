@@ -424,6 +424,7 @@ export function DataTable<TRow>({
   useRowDecoration,
   keepMountedRowKeys,
   openKeys: hostOpenKeys,
+  query,
   controlSize = "xs",
   stickyHeaderOffset: pageHeaderOffset = "0px",
   columnHeader = "row",
@@ -576,6 +577,7 @@ export function DataTable<TRow>({
     items: lines,
     getKey: lineKeyOf,
     openKeys,
+    query,
     isStandIn: (line) =>
       line.kind === "footer" ||
       (line.kind === "row" && fullSpan?.(line.row) != null),

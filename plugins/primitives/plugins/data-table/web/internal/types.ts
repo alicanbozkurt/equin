@@ -313,6 +313,12 @@ export interface DataTableProps<TRow> {
    * group collapse folds.
    */
   openKeys?: ReadonlySet<string>;
+  /**
+   * What the rows are a window of (a view's filter, sort, search): while it
+   * holds, rows that only leave the table fold out (`useRowFold`'s `query`).
+   * Absent: they vanish at once.
+   */
+  query?: string;
   /** Control density for the table's controls/badges; defaults to compact (`xs`). */
   controlSize?: ControlSize;
   /** Where the column labels sit — see {@link DataTableColumnHeader}. Default `"row"`. */

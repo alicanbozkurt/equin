@@ -81,15 +81,21 @@ function nextFrame() {
 function List({
   items,
   openKeys,
+  query,
+  listedElsewhere,
 }: {
   items: string[];
   openKeys: ReadonlySet<string> | undefined;
+  query?: string;
+  listedElsewhere?: ReadonlySet<string>;
 }) {
   const fold = useRowFold({
     items,
     getKey: (s) => s,
     openKeys,
     isStandIn: (s) => s.endsWith(":loading"),
+    query,
+    listedElsewhere,
   });
   return (
     <div {...fold.hostProps}>
@@ -294,5 +300,54 @@ describe("useRowFold", () => {
     rerender(<List items={collapsed} openKeys={new Set()} />);
     expect(drawn()).toEqual(collapsed);
     expect(frames.size).toBe(0);
+  });
+
+  describe("departures", () => {
+    it("a row leaving under the same query folds out, then drops", () => {
+      const { rerender } = render(
+        <List items={["a", "b", "c"]} openKeys={undefined} query="q" />,
+      );
+      rerender(<List items={["a", "c"]} openKeys={undefined} query="q" />);
+      // Still drawn in its place, inert, while it folds away.
+      expect(drawn()).toEqual(["a", "b", "c"]);
+      expect(row("b")!.hasAttribute("inert")).toBe(true);
+      nextFrame();
+      expect(rowAnimations().map((a) => a.el)).toEqual([row("b"), row("c")]);
+      act(() => clock().onfinish!());
+      expect(drawn()).toEqual(["a", "c"]);
+    });
+
+    it("a change of query lands as is", () => {
+      const { rerender } = render(
+        <List items={["a", "b", "c"]} openKeys={undefined} query="q" />,
+      );
+      rerender(<List items={["a", "c"]} openKeys={undefined} query="q2" />);
+      expect(drawn()).toEqual(["a", "c"]);
+      expect(frames.size).toBe(0);
+    });
+
+    it("a row moving to another of the owner's lists lands as is", () => {
+      const { rerender } = render(
+        <List items={["a", "b", "c"]} openKeys={undefined} query="q" />,
+      );
+      rerender(
+        <List
+          items={["a", "c"]}
+          openKeys={undefined}
+          query="q"
+          listedElsewhere={new Set(["b"])}
+        />,
+      );
+      expect(drawn()).toEqual(["a", "c"]);
+      expect(frames.size).toBe(0);
+    });
+
+    it("without a query, a row leaving lands as is", () => {
+      const { rerender } = render(
+        <List items={["a", "b", "c"]} openKeys={new Set()} />,
+      );
+      rerender(<List items={["a", "c"]} openKeys={new Set()} />);
+      expect(drawn()).toEqual(["a", "c"]);
+    });
   });
 });

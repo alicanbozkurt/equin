@@ -3141,6 +3141,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `PARENT_FIELD_ID`
     - `presetIdKind`
     - `RECIPES`
+    - `rowsQueryOf`
     - `scopeFilterRows`
     - `SHARED_FIELD_SECTION`
     - `SLOT_RANK`

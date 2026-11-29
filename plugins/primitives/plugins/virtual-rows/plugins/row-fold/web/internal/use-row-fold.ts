@@ -5,6 +5,7 @@ import { prefersReducedMotion } from "@plugins/primitives/plugins/css/plugins/mo
 import {
   awaitedReveal,
   detectContinuation,
+  detectDeparture,
   detectDisclosure,
   withFoldingRows,
   NOTHING_AWAITED,
@@ -33,6 +34,21 @@ export interface UseRowFoldOptions<T> {
    * none.
    */
   isStandIn?: IsStandIn<T>;
+  /**
+   * What `items` is a window of, as one string: a view's filter, sort,
+   * search and grouping. While it holds, rows that only LEAVE the list (a
+   * thread archived, a task deleted — here or by live data) fold out like
+   * hidden rows (`detectDeparture`); a change that comes with a new `query`
+   * (a filter narrowing the list) lands as it is. `undefined`: rows leaving
+   * land as they are.
+   */
+  query?: string;
+  /**
+   * Keys the owner still lists somewhere else (another section of the same
+   * view): a row moving there is not leaving, so it does not fold out of
+   * this list. Default: none.
+   */
+  listedElsewhere?: ReadonlySet<string>;
 }
 
 export interface RowFoldHostProps {
@@ -85,26 +101,37 @@ export function useRowFold<T>({
   getKey,
   openKeys,
   isStandIn = NO_STAND_INS,
+  query,
+  listedElsewhere,
 }: UseRowFoldOptions<T>): RowFold<T> {
   const hostId = useId();
   // The last toggle's reveal, while it may still be arriving (`awaitedReveal`).
   const [seen, setSeen] = useState({
     items,
     openKeys,
+    query,
     awaited: NOTHING_AWAITED,
   });
   const [disclosure, setDisclosure] = useState<RowDisclosure<T> | null>(null);
-  if (seen.items !== items || seen.openKeys !== openKeys) {
+  if (
+    seen.items !== items ||
+    seen.openKeys !== openKeys ||
+    seen.query !== query
+  ) {
     const step = foldStep({
       prevItems: seen.items,
       nextItems: items,
       prevOpen: seen.openKeys,
       nextOpen: openKeys,
+      // A departure is read only while the list is a window of the same
+      // thing: the owner's `query` unchanged.
+      departures: query !== undefined && seen.query === query,
+      listedElsewhere,
       awaited: seen.awaited,
       getKey,
       isStandIn,
     });
-    setSeen({ items, openKeys, awaited: step.awaited });
+    setSeen({ items, openKeys, query, awaited: step.awaited });
     if (step.disclosure !== null) setDisclosure(step.disclosure);
   }
 
@@ -196,6 +223,8 @@ function foldStep<T>({
   nextItems,
   prevOpen,
   nextOpen,
+  departures,
+  listedElsewhere,
   awaited,
   getKey,
   isStandIn,
@@ -204,24 +233,38 @@ function foldStep<T>({
   nextItems: readonly T[];
   prevOpen: ReadonlySet<string> | undefined;
   nextOpen: ReadonlySet<string> | undefined;
+  /** Whether rows only leaving fold out (`UseRowFoldOptions.query`). */
+  departures: boolean;
+  listedElsewhere: ReadonlySet<string> | undefined;
   awaited: AwaitedReveal;
   getKey: (item: T, index: number) => string;
   isStandIn: IsStandIn<T>;
 }): { disclosure: RowDisclosure<T> | null; awaited: AwaitedReveal } {
-  if (
-    prevOpen === undefined ||
-    nextOpen === undefined ||
-    prefersReducedMotion()
-  )
+  if (prefersReducedMotion())
     return { disclosure: null, awaited: NOTHING_AWAITED };
-  if (sameKeys(prevOpen, nextOpen))
-    return detectContinuation({
+  // No disclosure moved: the change is rows leaving, or it lands as is.
+  const departure = (): RowDisclosure<T> | null => {
+    if (!departures) return null;
+    const left = detectDeparture({ prevItems, nextItems, getKey });
+    if (left === null || listedElsewhere === undefined) return left;
+    // A row moved to another of the owner's lists lands there, as it is.
+    const hidden = left.hidden.filter((row) => !listedElsewhere.has(row.key));
+    return hidden.length === 0 ? null : { ...left, hidden };
+  };
+  if (prevOpen === undefined || nextOpen === undefined)
+    return { disclosure: departure(), awaited: NOTHING_AWAITED };
+  if (sameKeys(prevOpen, nextOpen)) {
+    const continued = detectContinuation({
       prevItems,
       nextItems,
       awaited,
       getKey,
       isStandIn,
     });
+    return continued.disclosure === null
+      ? { disclosure: departure(), awaited: continued.awaited }
+      : continued;
+  }
   const read = detectDisclosure({
     prevItems,
     nextItems,

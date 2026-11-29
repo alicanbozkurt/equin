@@ -125,12 +125,15 @@ describe("data-view list lead field", () => {
   });
 
   it("with no lead field visible, markup matches a schema without one", () => {
-    const html = renderList([name, note]).container.innerHTML;
+    // The row-fold host's id is per mount (`useId`), not markup.
+    const markup = (el: HTMLElement) =>
+      el.innerHTML.replace(/data-row-fold-host="[^"]*"/g, "");
+    const html = markup(renderList([name, note]).container);
     cleanup();
     const hidden = renderList([avatar, name, note], {
       properties: ["name", "note"],
     });
-    expect(hidden.container.innerHTML).toBe(html);
+    expect(markup(hidden.container)).toBe(html);
   });
 
   it("takes the leading slot from a cover field: no thumbnail", () => {

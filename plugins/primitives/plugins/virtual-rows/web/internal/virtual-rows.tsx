@@ -85,6 +85,12 @@ export interface VirtualRowsProps<T> {
   /** Lines drawn in place of rows not listed yet (a lazy node's placeholder):
    *  rows that later land in their place fold in (`useRowFold`). */
   isStandIn?: (item: T) => boolean;
+  /** What `items` is a window of (a view's filter, sort, search): while it
+   *  holds, rows that only leave the list fold out (`useRowFold`). */
+  query?: string;
+  /** Keys the owner lists elsewhere (another section): a row moving there
+   *  does not fold out of this list. */
+  listedElsewhere?: ReadonlySet<string>;
   children: (item: T, index: number) => ReactNode;
 }
 
@@ -462,9 +468,18 @@ export function VirtualRows<T>({
   raisedKey,
   openKeys,
   isStandIn,
+  query,
+  listedElsewhere,
   children,
 }: VirtualRowsProps<T>): ReactNode {
-  const fold = useRowFold({ items, getKey, openKeys, isStandIn });
+  const fold = useRowFold({
+    items,
+    getKey,
+    openKeys,
+    isStandIn,
+    query,
+    listedElsewhere,
+  });
   const drawn = fold.items;
   const {
     measureRef,

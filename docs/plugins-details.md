@@ -56772,6 +56772,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PARENT_FIELD_ID`
           - `presetIdKind`
           - `RECIPES`
+          - `rowsQueryOf`
           - `scopeFilterRows`
           - `SHARED_FIELD_SECTION`
           - `SLOT_RANK`
@@ -57049,7 +57050,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 97 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+            - Uses: 98 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
               - `primitives/data-view` ×50
               - `primitives/rank-reorder` ×9
               - `primitives/multi-select` ×5
@@ -57076,6 +57077,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/scroll-reveal.revealElement`
               - `primitives/icon-button.IconButton`
               - `primitives/link-gesture.activationProps`
+              - `primitives/virtual-rows/row-fold.useRowFold`
               - `primitives/virtual-rows.VirtualRows`
               - `ui/icons.Icon`
             - Exports (types):
@@ -63208,7 +63210,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `react-compiler:no-silent-skips` — `web/internal/virtual-rows.tsx` (sanctioned)
       - Plugins:
-        - **`row-fold`** — Disclosure motion for flat lists: useRowFold — given the rows and the open keys they were flattened under, rows a disclosure reveals grow in, rows it hides fold out (kept drawn until gone) and the rows below slide; any other change (scroll, search, live data, paging) lands as is. Owned by the flat renderers (VirtualRows, DataTable). Core: the pure disclosure diff; the fold timing is collapsible's (foldTiming), one clock for every fold.
+        - **`row-fold`** — Disclosure motion for flat lists: useRowFold — given the rows and the open keys they were flattened under, rows a disclosure reveals grow in, rows it hides fold out (kept drawn until gone) and the rows below slide; given a query (what the rows are a window of), rows that only leave the list fold out too; any other change (scroll, search, live inserts, paging) lands as is. Owned by the flat renderers (VirtualRows, DataTable). Core: the pure disclosure diff; the fold timing is collapsible's (foldTiming), one clock for every fold.
           - Web:
             - Uses:
               - `primitives/collapsible.startFold`
@@ -63223,6 +63225,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `debug/trace/spans`
               - `primitives/data-table`
+              - `primitives/data-view/list`
               - `primitives/virtual-rows`
           - Core:
             - Exports (types):
@@ -63234,6 +63237,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `awaitedReveal`
               - `detectContinuation`
+              - `detectDeparture`
               - `detectDisclosure`
               - `NOTHING_AWAITED`
               - `withFoldingRows`

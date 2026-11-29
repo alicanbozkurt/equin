@@ -39,6 +39,7 @@ import {
   useRankSortableItem,
 } from "@plugins/primitives/plugins/rank-reorder/web";
 import {
+  rowsQueryOf,
   visibleSections,
   type Slot,
   type ViewSlots,
@@ -382,6 +383,8 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
     stickyHeaderOffset: `var(${DATA_VIEW_HEADER_OFFSET_VAR}, 0px)`,
     // Opening a fold line folds in the rows it set aside.
     openKeys: props.foldLines?.open,
+    // A row leaving under the same filter / sort / search folds out.
+    query: rowsQueryOf(props.state),
     // Manual order: per-row drag affordances. Composes with DataTable's
     // windowing. Sort is already hidden by the host while manual order is on.
     ...(manualOrder ? MANUAL_ORDER_DECORATION : undefined),

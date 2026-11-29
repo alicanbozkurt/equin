@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test";
 import {
   awaitedReveal,
   detectContinuation,
+  detectDeparture,
   detectDisclosure,
   withFoldingRows,
 } from "./disclosure";
@@ -309,5 +310,38 @@ describe("detectContinuation", () => {
     expect([...step.disclosure!.revealed]).toEqual(["g:footer"]);
     expect([...step.awaited.after]).toEqual(["g"]);
     expect([...step.awaited.standIns]).toEqual(["g:footer"]);
+  });
+});
+
+describe("detectDeparture", () => {
+  const departed = (prevItems: string[], nextItems: string[]) =>
+    detectDeparture({ prevItems, nextItems, getKey: key });
+
+  test("a row leaving is hidden after the survivor it followed", () => {
+    const d = departed(["a", "b", "c"], ["a", "c"]);
+    expect(d!.hidden).toEqual([{ key: "b", item: "b", after: "a" }]);
+    expect([...d!.revealed]).toEqual([]);
+  });
+
+  test("the first row leaving is anchored before every survivor", () => {
+    expect(departed(["a", "b"], ["b"])!.hidden).toEqual([
+      { key: "a", item: "a", after: null },
+    ]);
+  });
+
+  test("a paged window refilling its tail is still a departure", () => {
+    expect(departed(["a", "b", "c"], ["a", "c", "d"])!.hidden).toEqual([
+      { key: "b", item: "b", after: "a" },
+    ]);
+  });
+
+  test("rows inserted above, or a row moved, land as they are", () => {
+    expect(departed(["a", "b", "c"], ["x", "a", "c"])).toBeNull();
+    expect(departed(["a", "b", "c"], ["c", "a"])).toBeNull();
+  });
+
+  test("nothing left, or nothing gone, is no departure", () => {
+    expect(departed(["a", "b"], [])).toBeNull();
+    expect(departed(["a", "b"], ["a", "b", "c"])).toBeNull();
   });
 });

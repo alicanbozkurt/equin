@@ -1,6 +1,7 @@
 export {
   awaitedReveal,
   detectContinuation,
+  detectDeparture,
   detectDisclosure,
   NOTHING_AWAITED,
   withFoldingRows,

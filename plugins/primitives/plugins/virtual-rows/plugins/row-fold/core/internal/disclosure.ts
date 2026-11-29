@@ -112,6 +112,56 @@ export function detectDisclosure<T>({
 }
 
 /**
+ * Whether `prev → next` is a DEPARTURE — rows leaving the list and nothing
+ * else (a thread archived, a task deleted, here or by live data) — and the
+ * rows that left, as a disclosure that hides them.
+ *
+ * Its shape: at least one row vanished, the rows both lists draw keep their
+ * order, and every row the change inserts sits after the last of them — a
+ * paged window refilling its tail as a row leaves above. A row moved, a row
+ * inserted anywhere else, a list emptied of every row (nothing left to fold
+ * from: a source swap or a reload, not a row leaving) is not a departure.
+ *
+ * Only the owner can tell a row leaving from a filter narrowing the list, so
+ * the caller asks only while what the list is a window of stays the same
+ * (`useRowFold`'s `query`).
+ */
+export function detectDeparture<T>({
+  prevItems,
+  nextItems,
+  getKey,
+}: {
+  prevItems: readonly T[];
+  nextItems: readonly T[];
+  getKey: GetKey<T>;
+}): RowDisclosure<T> | null {
+  if (prevItems === nextItems) return null;
+  const nextKeys = nextItems.map(getKey);
+  const nextSet = new Set(nextKeys);
+  const prevKeys = prevItems.map(getKey);
+  const prevSet = new Set(prevKeys);
+  const hidden: FoldingRow<T>[] = [];
+  const survivors: string[] = [];
+  let after: string | null = null;
+  prevKeys.forEach((key, i) => {
+    if (nextSet.has(key)) {
+      after = key;
+      survivors.push(key);
+    } else hidden.push({ key, item: prevItems[i]!, after });
+  });
+  if (hidden.length === 0 || survivors.length === 0) return null;
+  // The survivors, in order, then only inserted rows.
+  let seen = 0;
+  for (const key of nextKeys) {
+    if (seen < survivors.length) {
+      if (key !== survivors[seen]) return null;
+      seen++;
+    } else if (prevSet.has(key)) return null;
+  }
+  return { revealed: new Set(), hidden };
+}
+
+/**
  * A toggle's reveal still on its way: the lines it opened that show no rows
  * yet — nothing after them, or only STAND-INS (a lazy node's "Loading…"
  * placeholder, a live section's footer: lines the owner draws in place of rows

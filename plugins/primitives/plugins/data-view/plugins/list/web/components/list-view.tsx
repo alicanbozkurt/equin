@@ -107,6 +107,7 @@ import {
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import type { Rank } from "@plugins/primitives/plugins/rank/core";
 import { VirtualRows } from "@plugins/primitives/plugins/virtual-rows/web";
+import { useRowFold } from "@plugins/primitives/plugins/virtual-rows/plugins/row-fold/web";
 import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
 import { useIsHovered } from "@plugins/primitives/plugins/data-view/web";
 import {
@@ -124,7 +125,10 @@ import {
   runActivation,
 } from "@plugins/primitives/plugins/link-gesture/core";
 import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
-import type { ViewSlots } from "@plugins/primitives/plugins/data-view/core";
+import {
+  rowsQueryOf,
+  type ViewSlots,
+} from "@plugins/primitives/plugins/data-view/core";
 import type { ListDetailControls, ListViewOptions } from "../../core";
 import { slotWidthVar, useSlotWidths, type SlotRef } from "./use-slot-widths";
 import { stepOrder, useStepKeys } from "./use-step-keys";
@@ -468,6 +472,8 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   const itemActions = props.itemActions as
     ItemActionsDescriptor<unknown> | undefined;
   const { properties } = props.state;
+  // While what the rows are a window of holds, a row leaving folds out.
+  const foldQuery = rowsQueryOf(props.state);
   const { fields, rowActivation, rowTone, cover } = props;
   const {
     rowChrome,
@@ -962,6 +968,9 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   const renderSection = (
     section: DataViewSection<unknown>,
     activeId: string | null,
+    // Every row the body lists, across sections: a row moving to another
+    // section is not leaving the view.
+    listed: ReadonlySet<string>,
   ): ReactNode => {
     const { entries, key: group } = section;
     const windowed = entries.length > VIRTUALIZE_THRESHOLD;
@@ -1013,15 +1022,18 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
                   raisedKey={activeId ?? undefined}
                   // A j / k step onto a row the window has not mounted.
                   revealKey={stepRevealKey ?? detailRevealKey}
+                  query={foldQuery}
+                  listedElsewhere={listed}
                 >
                   {(entry) => framedEntry(entry, group, entries[0]!.key)}
                 </VirtualRows>
               ) : (
-                <Stack gap="none">
-                  {entries.map((entry) =>
-                    framedEntry(entry, group, entries[0]!.key),
-                  )}
-                </Stack>
+                <PlainRows
+                  entries={entries}
+                  query={foldQuery}
+                  listedElsewhere={listed}
+                  render={(entry) => framedEntry(entry, group, entries[0]!.key)}
+                />
               ),
             )
           )}
@@ -1048,9 +1060,12 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
                 : { targetId: preview.targetId, zone: preview.zone }),
             },
           });
+    const listed = new Set(
+      shown.flatMap((section) => section.entries.map((entry) => entry.key)),
+    );
     // Ungrouped: the single implicit section renders headerless.
     return shown.length === 1 && shown[0]!.key === null ? (
-      renderSection(shown[0]!, activeId)
+      renderSection(shown[0]!, activeId, listed)
     ) : (
       // Grouped: the shared pinned/stacking group-header chrome. GroupedSections
       // follows the ambient rail too, so header and body sit on one rail.
@@ -1071,7 +1086,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
               )?.key ?? null)
         }
       >
-        {(section) => renderSection(section, activeId)}
+        {(section) => renderSection(section, activeId, listed)}
       </GroupedSections>
     );
   };
@@ -1654,6 +1669,43 @@ function renderTreeChromeRow(
 function wrapWhileOpen(open: boolean, title: ReactNode): ReactNode {
   return open ? <Stack gap="none">{title}</Stack> : title;
 }
+
+/**
+ * A section's rows below the windowing threshold: a plain column, folding as
+ * the windowed one does (`VirtualRows` runs the same `useRowFold`) — a row
+ * that leaves the list under the same `query` folds out and the rows below
+ * slide up, instead of jumping.
+ */
+function PlainRows({
+  entries,
+  query,
+  listedElsewhere,
+  render,
+}: {
+  entries: readonly DataViewRowEntry<unknown>[];
+  query: string;
+  listedElsewhere: ReadonlySet<string>;
+  render: (entry: DataViewRowEntry<unknown>) => ReactNode;
+}): ReactNode {
+  const fold = useRowFold({
+    items: entries,
+    getKey: entryKey,
+    openKeys: undefined,
+    query,
+    listedElsewhere,
+  });
+  return (
+    <Stack gap="none" {...fold.hostProps}>
+      {fold.items.map((entry) => (
+        <div key={entry.key} {...fold.rowProps(entry.key)}>
+          {render(entry)}
+        </div>
+      ))}
+    </Stack>
+  );
+}
+
+const entryKey = (entry: DataViewRowEntry<unknown>): string => entry.key;
 
 // Single source of row markup — shared verbatim by the plain and virtualized
 // branches so the two render identically.
