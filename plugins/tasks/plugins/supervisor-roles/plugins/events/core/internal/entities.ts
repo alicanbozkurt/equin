@@ -8,6 +8,7 @@ import {
   enumTextField,
   textField,
 } from "@plugins/fields/plugins/text/plugins/config/core";
+import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
 import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
 import { dateField } from "@plugins/fields/plugins/date/plugins/config/core";
 import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
@@ -99,6 +100,8 @@ export const eventPendingFields = {
   kind: textField({ label: "Kind" }),
   title: textField({ label: "Event" }),
   ref: nullable(textField()),
+  /** A person waited on it (its latest occurrence): ranked first, never folded. */
+  waited: boolField({ label: "A person waited", default: false }),
   count: intField({ label: "Events", min: 1, default: 1 }),
   firstAt: dateField({ label: "First" }),
   lastAt: dateField({ label: "Last" }),
@@ -108,13 +111,17 @@ export const eventPendingEntityRef = entityRef(
   eventPendingFields,
 );
 
-/** One summarized line of a message: `×count kind · title`. */
+/**
+ * One summarized line of a message: `×count kind · title`. `waited`: a person
+ * waited on the event (false on lines stored before the mark).
+ */
 export const EventLineSchema = z.object({
   streamId: z.string(),
   kind: z.string(),
   title: z.string(),
   ref: z.string().nullable(),
   count: z.number().int().min(1),
+  waited: z.boolean().default(false),
 });
 export type EventLine = z.infer<typeof EventLineSchema>;
 
@@ -137,9 +144,10 @@ export const MESSAGE_OUTCOMES = [
 export type MessageOutcome = (typeof MESSAGE_OUTCOMES)[number];
 
 /**
- * The most event lines a message's text shows; the rest are summed in one
- * `+N more` line (their events by kind), and read whole with the
- * `read_event_message` tool (every line is kept on the message row).
+ * The most event lines a message's text shows in full, besides every line a
+ * person waited on (always shown); the rest are named by title, one line per
+ * kind, and read whole with the `read_event_message` tool (every line is kept
+ * on the message row).
  */
 export const MESSAGE_LINES_SHOWN = 20;
 

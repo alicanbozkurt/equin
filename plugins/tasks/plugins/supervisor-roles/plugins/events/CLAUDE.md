@@ -69,6 +69,7 @@
     - `fields.FieldsRecord`
     - `fields.fieldsToZodObject`
     - `fields.nullable`
+    - `fields/bool/config.boolField`
     - `fields/date/config.dateField`
     - `fields/int/config.intField`
     - `fields/json/config.jsonField`

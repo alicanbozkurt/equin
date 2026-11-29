@@ -83,8 +83,11 @@ hands the role to a fresh one:
     - `tasks/task-track.getTaskTrack`
     - `tasks.armTaskAutoStart`
   - DB schema: `plugins/tasks/plugins/supervisor-roles/plugins/sessions/server/internal/tables.ts`
-  - Exports (types): `SessionHandoffCarryEntry`
+  - Exports (types):
+    - `BacklogSectionSpec`
+    - `SessionHandoffCarryEntry`
   - Exports (values):
+    - `BacklogSection`
     - `openRoleSession`
     - `recordHandoff`
     - `SessionHandoff`
@@ -121,6 +124,7 @@ hands the role to a fresh one:
   - Imported by:
     - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
     - `tasks/supervisor-roles/events`
+    - `tasks/supervisor-roles/events/report-streams`
     - `tasks/supervisor-roles/pane`
     - `tasks/supervisor-roles/sessions/handoff`
 - Sub-plugins:

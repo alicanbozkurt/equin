@@ -12,6 +12,8 @@ import { handoffLaunchJob } from "./internal/handoff";
 export { openRoleSession } from "./internal/launch";
 export { recordHandoff } from "./internal/handoff";
 export { SessionHandoff } from "./internal/carry";
+export { BacklogSection } from "./internal/backlog-section";
+export type { BacklogSectionSpec } from "./internal/backlog-section";
 export type { SessionHandoffCarryEntry } from "./internal/carry";
 
 export default {

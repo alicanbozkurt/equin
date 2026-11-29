@@ -26,18 +26,30 @@ export function formatBacklogLine(line: BacklogLine): string {
   return `- ${line.taskId} [${line.track}]${held} ${line.title}${from}`;
 }
 
-/** The whole answer: the header (with the cut, when `limit` lines were read),
- *  then one line per task — or the empty sentence. */
+/** How the tasks were read: the read's cap, whether it was reached (older
+ *  tasks unread), and the query that narrowed the lines, if any. */
+export interface BacklogRead {
+  limit: number;
+  cut: boolean;
+  query: string | null;
+}
+
+/** The task list's answer: the header (with the query, and the cut when the
+ *  read reached its limit), then one line per task — or the empty sentence.
+ *  Sections the tool appends after it are separated by a blank line. */
 export function formatBacklog(
   lines: readonly BacklogLine[],
-  limit: number,
+  read: BacklogRead,
 ): string {
-  if (lines.length === 0) return EMPTY;
-  const more =
-    lines.length === limit
-      ? ` — the oldest ${limit}; adopt, route or drop some to see the rest`
-      : "";
-  return `Backlog (${lines.length}${more}):\n${lines.map(formatBacklogLine).join("\n")}`;
+  if (lines.length === 0)
+    return read.query === null
+      ? EMPTY
+      : `No backlog task matches "${read.query}".`;
+  const matching = read.query === null ? "" : ` matching "${read.query}"`;
+  const more = read.cut
+    ? ` — of the oldest ${read.limit}; adopt, route or drop some to see the rest`
+    : "";
+  return `Backlog (${lines.length}${matching}${more}):\n${lines.map(formatBacklogLine).join("\n")}`;
 }
 
 export type ReadBacklogLine =
@@ -52,19 +64,33 @@ export interface ReadBacklog {
   lines: ReadBacklogLine[];
 }
 
-const HEADER = /^Backlog \((\d+)( — [^)]*)?\):$/;
+const HEADER = /^Backlog \((\d+)(?: matching "[^"]*")?( — [^)]*)?\):$/;
+const NO_MATCH = /^No backlog task matches ".*"\.$/;
 const LINE =
   /^- (\S+) \[([^\]\s]+)\](?: \[([^\]\s]+)\])? (.+?)(?: \(filed from (\S+)\))?$/;
 
 export function readBacklog(text: string): ReadBacklog {
-  if (text.trim() === EMPTY) return { count: 0, truncated: false, lines: [] };
-  const [first = "", ...rest] = text.split("\n");
-  const header = HEADER.exec(first);
-  const body = header ? rest : [first, ...rest];
+  // The task list is the first block; what follows a blank line (a section
+  // the tool appended: delivered reports with no task) stays text.
+  const [taskBlock = "", ...after] = text.split("\n\n");
+  const tail = after
+    .join("\n")
+    .split("\n")
+    .filter((l) => l.trim() !== "")
+    .map((l): ReadBacklogLine => ({ kind: "text", text: l.trim() }));
+  const first = taskBlock.trim();
+  if (first === EMPTY || NO_MATCH.test(first))
+    return { count: 0, truncated: false, lines: tail };
+  const [head = "", ...rest] = taskBlock.split("\n");
+  const header = HEADER.exec(head);
+  const body = header ? rest : [head, ...rest];
   return {
     count: header ? Number(header[1]) : null,
     truncated: header?.[2] !== undefined,
-    lines: body.filter((l) => l.trim() !== "").map(readBacklogLine),
+    lines: [
+      ...body.filter((l) => l.trim() !== "").map(readBacklogLine),
+      ...tail,
+    ],
   };
 }
 

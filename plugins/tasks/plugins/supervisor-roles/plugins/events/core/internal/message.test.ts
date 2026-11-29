@@ -5,7 +5,7 @@ import {
   nextMessageAt,
   renderEventLine,
   renderEventMessage,
-  renderMoreLine,
+  renderHiddenLines,
 } from "./message";
 
 const MIN = 60_000;
@@ -78,6 +78,7 @@ describe("renderEventMessage", () => {
       title: "deadline exceeded",
       ref: "report-1",
       count: 16,
+      waited: false,
     },
     {
       streamId: "errors",
@@ -85,6 +86,7 @@ describe("renderEventMessage", () => {
       title: "Worker exited 134",
       ref: null,
       count: 2,
+      waited: false,
     },
   ];
 
@@ -109,13 +111,14 @@ describe("renderEventMessage", () => {
     ]);
   });
 
-  test("past the shown lines, one +N more line sums the rest by kind and names where to read them", () => {
+  test("past the shown lines, the rest are named by title, one line per kind, and where to read them", () => {
     const many = Array.from({ length: MESSAGE_LINES_SHOWN + 3 }, (_, i) => ({
       streamId: "errors",
       kind: i % 2 === 0 ? "crash" : "endpoint-errors",
       title: `e${i}`,
       ref: null,
       count: 100 - i,
+      waited: false,
     }));
     const text = renderEventMessage(
       many,
@@ -124,26 +127,87 @@ describe("renderEventMessage", () => {
       "sevmsg-9",
     );
     const out = text.split("\n");
-    expect(out).toHaveLength(1 + MESSAGE_LINES_SHOWN + 3);
+    expect(out).toHaveLength(1 + MESSAGE_LINES_SHOWN + 2 + 2);
     // Lines 20, 21, 22: counts 80 (crash), 79 (endpoint-errors), 78 (crash).
-    expect(out.at(-3)).toBe(
-      "- +3 more · 237 events (158 crash, 79 endpoint-errors)",
+    expect(out.slice(-4, -2)).toEqual([
+      "- +2 crash not shown (158 events): e20 ×80; e22 ×78",
+      "- +1 endpoint-errors not shown (79 events): e21 ×79",
+    ]);
+    expect(out.at(-1)).toBe(
+      "Every line, with its ref: `read_event_message` sevmsg-9",
     );
-    expect(out.at(-1)).toBe("Every line: `read_event_message` sevmsg-9");
+  });
+
+  test("a one-off a person waited on outranks repeated background lines and is never hidden", () => {
+    const burst = Array.from({ length: MESSAGE_LINES_SHOWN + 5 }, (_, i) => ({
+      streamId: "slow",
+      kind: "boot-budget",
+      title: `hook ${i}`,
+      ref: `report-b${i}`,
+      count: 50 - i,
+      waited: false,
+    }));
+    const click = {
+      streamId: "slow",
+      kind: "slow-op",
+      title: "http POST /api/conversations/:id/drop-and-exit took 2244ms",
+      ref: "report-click",
+      count: 1,
+      waited: true,
+    };
+    const out = renderEventMessage(
+      [...burst, click],
+      () => "Slow-op reports",
+      null,
+      "sevmsg-2",
+    ).split("\n");
+    expect(out[1]).toBe(
+      "- ×1 slow-op · http POST /api/conversations/:id/drop-and-exit took 2244ms (report-click) · a person waited",
+    );
+    expect(
+      out.filter((l) => l.includes("hook ") && l.startsWith("- ×")),
+    ).toHaveLength(MESSAGE_LINES_SHOWN - 1);
+  });
+
+  test("every waited-on line is shown even past the cap", () => {
+    const waited = Array.from({ length: MESSAGE_LINES_SHOWN + 2 }, (_, i) => ({
+      streamId: "slow",
+      kind: "slow-op",
+      title: `click ${i}`,
+      ref: null,
+      count: 1,
+      waited: true,
+    }));
+    const text = renderEventMessage(waited, () => "S", null, "sevmsg-3");
+    expect(text.split("\n")).toHaveLength(1 + MESSAGE_LINES_SHOWN + 2);
   });
 });
 
-describe("renderMoreLine", () => {
-  test("names the most frequent kinds, then how many others", () => {
-    const hidden = Array.from({ length: 8 }, (_, i) => ({
-      streamId: "s",
-      kind: `k${i}`,
-      title: "t",
-      ref: null,
-      count: 8 - i,
-    }));
-    expect(renderMoreLine(hidden)).toBe(
-      "+8 more · 36 events (8 k0, 7 k1, 6 k2, 5 k3, 4 k4, 3 k5, +2 kinds)",
-    );
+describe("renderHiddenLines", () => {
+  test("cuts a long title and orders kinds by events", () => {
+    const long = "x".repeat(80);
+    expect(
+      renderHiddenLines([
+        {
+          streamId: "s",
+          kind: "a",
+          title: "t",
+          ref: null,
+          count: 1,
+          waited: false,
+        },
+        {
+          streamId: "s",
+          kind: "b",
+          title: long,
+          ref: null,
+          count: 5,
+          waited: false,
+        },
+      ]),
+    ).toEqual([
+      `+1 b not shown (5 events): ${"x".repeat(59)}… ×5`,
+      "+1 a not shown (1 event): t ×1",
+    ]);
   });
 });

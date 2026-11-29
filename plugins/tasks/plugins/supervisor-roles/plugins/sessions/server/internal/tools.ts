@@ -24,6 +24,7 @@ import {
   unknownRoleMessage,
 } from "@plugins/tasks/plugins/supervisor-roles/server";
 import { formatBacklog, type BacklogLine } from "../../core";
+import { BacklogSection } from "./backlog-section";
 import {
   adoptIntoSession,
   adoptRefusalMessage,
@@ -46,10 +47,18 @@ async function callerRole(conversationId: string) {
 export const backlogTool = Mcp.tool({
   name: "backlog",
   when: granted(supervisorRole),
-  description: `List your supervisor role's backlog: the tasks filed to the role (by agents, or routed to it) that no session has adopted yet, oldest first — id, track, title, and the task whose agent filed it. Adopt one into your session with \`adopt_task\`, hand it to another role with \`route_task\`, or drop it with \`drop_task\`.`,
-  inputSchema: {},
-  async handler(_input, { conversationId }) {
+  description: `List your supervisor role's backlog: the tasks filed to the role (by agents, or routed to it) that no session has adopted yet, oldest first — id, track, title, and the task whose agent filed it — then what the role was handed that no task has taken yet (reports its event streams delivered, still without a task). Pass \`query\` to narrow both to what mentions it (an op, a route, a report id): the read to answer "is this already tracked?". Adopt a task into your session with \`adopt_task\`, hand it to another role with \`route_task\`, or drop it with \`drop_task\`.`,
+  inputSchema: {
+    query: z
+      .string()
+      .optional()
+      .describe(
+        "Only the tasks and delivered items whose text holds this (case-insensitive).",
+      ),
+  },
+  async handler(input, { conversationId }) {
     const { roleId } = await callerRole(conversationId);
+    const query = input.query?.trim() || null;
     const rows = await roleBacklog(roleId);
     const lines = await Promise.all(
       rows.map(async (r): Promise<BacklogLine> => ({
@@ -60,9 +69,29 @@ export const backlogTool = Mcp.tool({
         filedFrom: r.filedFromTaskId ?? null,
       })),
     );
-    return text(formatBacklog(lines, BACKLOG_READ_LIMIT));
+    const sections = await Promise.all(
+      BacklogSection.getContributions().map((s) => s.read(roleId, query)),
+    );
+    return text(
+      [
+        formatBacklog(
+          query === null ? lines : lines.filter((l) => lineMatches(l, query)),
+          {
+            limit: BACKLOG_READ_LIMIT,
+            cut: rows.length === BACKLOG_READ_LIMIT,
+            query,
+          },
+        ),
+        ...sections.filter((s): s is string => s !== null),
+      ].join("\n\n"),
+    );
   },
 });
+
+function lineMatches(l: BacklogLine, query: string): boolean {
+  const q = query.toLowerCase();
+  return `${l.taskId} ${l.title}`.toLowerCase().includes(q);
+}
 
 export const adoptTaskTool = Mcp.tool({
   name: "adopt_task",

@@ -14,7 +14,7 @@ import { SupervisorEventStream } from "@plugins/tasks/plugins/supervisor-roles/p
 import { publishSupervisorEvent } from "@plugins/tasks/plugins/supervisor-roles/plugins/events/machine";
 
 /** The stream each report category feeds. */
-const STREAM_OF: Record<ReportCategory, string> = {
+export const STREAM_OF: Record<ReportCategory, string> = {
   error: "error-reports",
   "slow-op": "slow-op-reports",
   test: "broken-tests",
@@ -68,6 +68,7 @@ export const reportEventJob = defineJob({
         id: _reports.id,
         kind: _reports.kind,
         message: _reports.message,
+        data: _reports.data,
         taskId: _reports.taskId,
       })
       .from(_reports)
@@ -85,6 +86,10 @@ export const reportEventJob = defineJob({
       kind: row.kind,
       title: row.message,
       ref: row.id,
+      // The kind says whether a person waited on its latest occurrence (a
+      // click's request, not a restart burst); a kind that cannot tell is
+      // background.
+      waited: spec.waitedOn?.(spec.schema.parse(row.data)) ?? false,
     });
   },
 });

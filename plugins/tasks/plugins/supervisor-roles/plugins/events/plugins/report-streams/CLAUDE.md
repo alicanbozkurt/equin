@@ -16,13 +16,14 @@ The report event streams, one per report category (`reports/core`'s
 
 ## Plugin reference
 
-- Description: The report event streams: Error reports, Slow-op reports and Broken tests (the kinds whose `category` is error / slow-op / test), each fed every recorded report of its category — one event per occurrence, keyed by the report so its occurrences fold into one line of the supervisor's next message. A broken test is announced like any other report: the role decides what to do, no task is filed for it.
+- Description: The report event streams: Error reports, Slow-op reports and Broken tests (the kinds whose `category` is error / slow-op / test), each fed every recorded report of its category — one event per occurrence, keyed by the report so its occurrences fold into one line of the supervisor's next message. A broken test is announced like any other report: the role decides what to do, no task is filed for it. Each role's `backlog` read also lists the reports its kept messages delivered that still need someone (open or regressed, not noise, no live task) — waited-on first — so a report the role was told about but never filed is found by the same read as a filed task.
 - Server:
   - Contributes:
     - `supervisor-event-stream` "broken-tests"
     - `supervisor-event-stream` "error-reports"
     - `supervisor-event-stream` "slow-op-reports"
     - `report-recorded` "tasks.supervisor-roles.events.report-streams"
+    - `supervisor-backlog-section` "delivered-reports"
 - Machine:
   - Uses: `tasks/supervisor-roles/events.publishSupervisorEvent`
   - Register: `defineJob('supervisor-events.report')`

@@ -49,6 +49,7 @@ export const eventPendingEntity = defineEntity(eventPendingEntityRef, {
   columns: {
     roleId: roleRef,
     count: { default: 1 },
+    waited: { default: false },
     firstAt: { default: defaultNow() },
     lastAt: { default: defaultNow() },
   },

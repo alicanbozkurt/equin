@@ -72,6 +72,13 @@ export interface SupervisorEvent {
   title: string;
   /** Where to read the whole event (a report id), if anywhere. */
   ref: string | null;
+  /**
+   * A person waited on it (a request their click made, a page they had
+   * open), as opposed to background work nobody waits on. Such a line is
+   * ranked first in its message and always shown, however rare it is beside
+   * repeated background events.
+   */
+  waited: boolean;
 }
 
 /** Serialize a role's gathering and sending. */
@@ -182,6 +189,7 @@ async function gather(
       count: sql`${p.count} + 1`,
       title: event.title,
       ref: event.ref,
+      waited: sql`${p.waited} OR ${event.waited}`,
       lastAt: new Date(),
     })
     .where(
@@ -197,11 +205,24 @@ async function gather(
     .select({ n: count() })
     .from(p)
     .where(eq(p.roleId, roleId));
-  // Past the cap, a new distinct event folds into one line per stream.
-  const folded = n >= PENDING_PER_ROLE_MAX;
+  // Past the cap, a new distinct event folds into one line per stream —
+  // unless a person waited on it: that one keeps its own line.
+  const folded = n >= PENDING_PER_ROLE_MAX && !event.waited;
   const row = folded
-    ? { key: OTHER_KEY, kind: "other", title: "other events", ref: null }
-    : { key: event.key, kind: event.kind, title: event.title, ref: event.ref };
+    ? {
+        key: OTHER_KEY,
+        kind: "other",
+        title: "other events",
+        ref: null,
+        waited: false,
+      }
+    : {
+        key: event.key,
+        kind: event.kind,
+        title: event.title,
+        ref: event.ref,
+        waited: event.waited,
+      };
   await tx
     .insert(p)
     .values({
@@ -241,7 +262,7 @@ async function sessionConversation(
 }
 
 /**
- * A message's lines, most frequent first, at most {@link PENDING_PER_ROLE_MAX}
+ * A message's lines, ranked (waited on first, then most frequent), at most {@link PENDING_PER_ROLE_MAX}
  * + 1: past the cap (events put back by a failed delivery, or one "other"
  * line per stream) the tail folds into one "other" line.
  */
@@ -256,6 +277,7 @@ function capLines(lines: EventLine[]): EventLine[] {
       title: "other events",
       ref: null,
       count: rest.reduce((n, l) => n + l.count, 0),
+      waited: false,
     },
   ];
 }
@@ -298,6 +320,7 @@ async function claimMessage(
       .from(_supervisorEventPending)
       .where(eq(_supervisorEventPending.roleId, roleId))
       .orderBy(
+        desc(_supervisorEventPending.waited),
         desc(_supervisorEventPending.count),
         desc(_supervisorEventPending.lastAt),
       );
@@ -315,6 +338,7 @@ async function claimMessage(
         title: r.title,
         ref: r.ref,
         count: r.count,
+        waited: r.waited,
       })),
     );
     const since = pending.reduce<Date | null>(
@@ -368,6 +392,7 @@ async function unclaimMessage(roleId: string, claimed: Claimed): Promise<void> {
         target: [p.roleId, p.streamId, p.key],
         set: {
           count: sql`${p.count} + excluded.count`,
+          waited: sql`${p.waited} OR excluded.waited`,
           firstAt: sql`least(${p.firstAt}, excluded.first_at)`,
         },
       });

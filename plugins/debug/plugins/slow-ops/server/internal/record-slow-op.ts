@@ -26,7 +26,7 @@ import {
 import type { SlowOpMarker } from "../../core";
 import { attend, type UnattendedClock } from "./attend";
 import { foldSlowOpBatch, type FoldedBatch, type FoldItem } from "./fold-batch";
-import type { RecordSlowOpInput } from "./input";
+import { isBackgroundInput, type RecordSlowOpInput } from "./input";
 import { buildCallerUpsert, buildOpUpsert } from "./merge-sql";
 import { incidentsFor } from "./report-groups";
 import { findingsBook, judge, type Finding } from "./evidence";
@@ -212,18 +212,10 @@ export async function recordSlowOpBatch(
   void runInBackgroundLane(() => reportBatch(admitted));
 }
 
-/** Span kinds that are background work by their own kind: nobody waits on them. */
-const BACKGROUND_KINDS: ReadonlySet<string> = new Set(["bg", "job"]);
-
 /** A per-op item as a finding (./findings.ts): its wall window ends where it was recorded. */
 function findingOf(input: RecordSlowOpInput, occurredAt: Date): Finding {
   const endMs = occurredAt.getTime();
-  // A server op that is, or was issued by, a `bg` / `job` span (its caller is
-  // its enclosing span) is background work, whenever it ran.
-  const background =
-    input.source !== "client-slow-op" &&
-    (BACKGROUND_KINDS.has(input.operationKind) ||
-      (input.caller != null && BACKGROUND_KINDS.has(input.caller.kind)));
+  const background = isBackgroundInput(input);
   return {
     source: "slow-op",
     what:

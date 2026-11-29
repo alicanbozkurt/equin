@@ -1,6 +1,6 @@
 {
-  "id": "84f597cf-f0ad-4976-bd90-ac31496cc636",
-  "prevId": "c59a159f-fbe5-4337-b818-3dea0d35fb68",
+  "id": "3bbbbd77-a65d-4af3-bd27-9611843db0f3",
+  "prevId": "84f597cf-f0ad-4976-bd90-ac31496cc636",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18384,6 +18384,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "waited": {
+          "name": "waited",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "count": {
           "name": "count",

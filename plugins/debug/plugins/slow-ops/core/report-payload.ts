@@ -79,6 +79,11 @@ export const SlowOpReportPayloadSchema = z.object({
   // The duration is a lower bound: the op had not finished when filed (a page
   // still not ready at its budget).
   censored: z.literal(true).optional(),
+  // Nobody waited on this op: a server `bg` pass or `job` run, or an op one of
+  // them issued. Absent: a request, a read or a tab's signal — something a
+  // person (or a page they had open) waited on — or a report filed before the
+  // mark. The kind's `waitedOn` reads it.
+  background: z.literal(true).optional(),
   // Present when this op tripped beside others of its kind in one batch — one
   // incident, which rang the bell once while each op kept its own report:
   // `count` is every distinct op of the batch, `operations` its slowest few

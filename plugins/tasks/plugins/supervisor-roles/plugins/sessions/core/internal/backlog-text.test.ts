@@ -20,20 +20,26 @@ const lines: BacklogLine[] = [
 
 describe("backlog text", () => {
   test("round-trips every line", () => {
-    const read = readBacklog(formatBacklog(lines, 200));
+    const read = readBacklog(
+      formatBacklog(lines, { limit: 200, cut: false, query: null }),
+    );
     expect(read.count).toBe(2);
     expect(read.truncated).toBe(false);
     expect(read.lines).toEqual(lines.map((l) => ({ kind: "task", ...l })));
   });
 
   test("a list cut at the limit says so", () => {
-    const read = readBacklog(formatBacklog(lines, 2));
+    const read = readBacklog(
+      formatBacklog(lines, { limit: 2, cut: true, query: null }),
+    );
     expect(read.count).toBe(2);
     expect(read.truncated).toBe(true);
   });
 
   test("the empty sentence reads as zero tasks", () => {
-    expect(readBacklog(formatBacklog([], 200))).toEqual({
+    expect(
+      readBacklog(formatBacklog([], { limit: 200, cut: false, query: null })),
+    ).toEqual({
       count: 0,
       truncated: false,
       lines: [],
@@ -55,6 +61,33 @@ describe("backlog text", () => {
         filedFrom: "task-1794374645-ja69ab",
       },
     ]);
+  });
+
+  test("a query names itself, and an appended section stays text", () => {
+    const text = [
+      formatBacklog(lines, { limit: 200, cut: false, query: "map" }),
+      "Reports delivered to you that no task has taken (1):\n- report-1 ×1 slow-op · http POST /x took 2244ms",
+    ].join("\n\n");
+    expect(text.split("\n")[0]).toBe('Backlog (2 matching "map"):');
+    const read = readBacklog(text);
+    expect(read.count).toBe(2);
+    expect(read.truncated).toBe(false);
+    expect(read.lines.slice(2)).toEqual([
+      {
+        kind: "text",
+        text: "Reports delivered to you that no task has taken (1):",
+      },
+      {
+        kind: "text",
+        text: "- report-1 ×1 slow-op · http POST /x took 2244ms",
+      },
+    ]);
+  });
+
+  test("no match reads as zero tasks", () => {
+    expect(
+      readBacklog(formatBacklog([], { limit: 200, cut: false, query: "x" })),
+    ).toEqual({ count: 0, truncated: false, lines: [] });
   });
 
   test("text it cannot read stays text", () => {

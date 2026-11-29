@@ -25,6 +25,8 @@ export const slowOpKind = ReportKind({
   schema: SlowOpReportPayloadSchema,
   fingerprint: (d: SlowOpReportPayload) =>
     `slow-op:${d.operationKind}:${d.operation}`,
+  // A person waited on every slow op but background work (`background`).
+  waitedOn: (d: SlowOpReportPayload) => d.background !== true,
   meta: {
     tag: "[slow-op]",
     notif: "Slow operation detected",

@@ -123,6 +123,7 @@ export const serverContributors: Readonly<Record<string, readonly string[]>> = {
   "site-mirror-sink": ["apps/plugins/deploy/plugins/site-reports/plugins/import"],
   "song-videos.source": ["apps/plugins/chord/plugins/song-index","integrations/plugins/youtube/plugins/song-videos/plugins/youtube-search"],
   "supervised-job.code-currency": ["infra/plugins/jobs/plugins/supervised-job#machine"],
+  "supervisor-backlog-section": ["tasks/plugins/supervisor-roles/plugins/events/plugins/report-streams#machine"],
   "supervisor-event-stream": ["tasks/plugins/supervisor-roles/plugins/events/plugins/report-streams#machine"],
   "supervisorSessionHandoffCarry": ["tasks/plugins/supervisor-roles/plugins/sessions/plugins/handoff"],
   "table-mirror-never": ["apps/plugins/deploy/plugins/analytics/plugins/collect","apps/plugins/deploy/plugins/site-messages/plugins/intake"],

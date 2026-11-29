@@ -51,6 +51,13 @@ export interface ReportKindSpec<TData = unknown> {
   // record. Never set this to keep a noisy kind's alerts flowing — the ceiling
   // refills every window, so a persistent problem already mints its own row.
   fanOutExempt?: boolean;
+  // Whether a person waited on this report's latest occurrence — a request
+  // their click made, a page they had open — as opposed to background work
+  // nobody waits on. Read by consumers that rank reports for attention without
+  // naming kinds (supervisor event streams put such a report first and never
+  // fold it into a message's overflow). Omitted: the kind does not know, and
+  // its reports are ranked as background.
+  waitedOn?(data: TData): boolean;
   meta: {
     tag: string;
     notif: string;

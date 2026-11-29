@@ -158,6 +158,7 @@ export function EventsSection({
           title: p.title,
           ref: p.ref,
           count: p.count,
+          waited: p.waited,
         }))}
         messages={d.messages.map((m) => ({
           id: m.id,

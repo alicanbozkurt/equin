@@ -31825,12 +31825,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 93 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+            - Imported by: 94 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
               - `apps` ×31
               - `debug` ×14
               - `backup` ×11
+              - `tasks` ×8
               - `conversations` ×7
-              - `tasks` ×7
               - `infra` ×3
               - `shell` ×3
               - `integrations` ×2
@@ -68792,6 +68792,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `fields.FieldsRecord`
               - `fields.fieldsToZodObject`
               - `fields.nullable`
+              - `fields/bool/config.boolField`
               - `fields/date/config.dateField`
               - `fields/int/config.intField`
               - `fields/json/config.jsonField`
@@ -68857,13 +68858,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/supervisor-roles/events/report-streams`
               - `tasks/supervisor-roles/pane`
           - Plugins:
-            - **`report-streams`** — The report event streams: Error reports, Slow-op reports and Broken tests (the kinds whose `category` is error / slow-op / test), each fed every recorded report of its category — one event per occurrence, keyed by the report so its occurrences fold into one line of the supervisor's next message. A broken test is announced like any other report: the role decides what to do, no task is filed for it.
+            - **`report-streams`** — The report event streams: Error reports, Slow-op reports and Broken tests (the kinds whose `category` is error / slow-op / test), each fed every recorded report of its category — one event per occurrence, keyed by the report so its occurrences fold into one line of the supervisor's next message. A broken test is announced like any other report: the role decides what to do, no task is filed for it. Each role's `backlog` read also lists the reports its kept messages delivered that still need someone (open or regressed, not noise, no live task) — waited-on first — so a report the role was told about but never filed is found by the same read as a filed task.
               - Server:
                 - Contributes:
                   - `supervisor-event-stream` "broken-tests"
                   - `supervisor-event-stream` "error-reports"
                   - `supervisor-event-stream` "slow-op-reports"
                   - `report-recorded` "tasks.supervisor-roles.events.report-streams"
+                  - `supervisor-backlog-section` "delivered-reports"
               - Machine:
                 - Uses: `tasks/supervisor-roles/events.publishSupervisorEvent`
                 - Register: `defineJob('supervisor-events.report')`
@@ -68980,8 +68982,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/task-track.getTaskTrack`
               - `tasks.armTaskAutoStart`
             - DB schema: `plugins/tasks/plugins/supervisor-roles/plugins/sessions/server/internal/tables.ts`
-            - Exports (types): `SessionHandoffCarryEntry`
+            - Exports (types):
+              - `BacklogSectionSpec`
+              - `SessionHandoffCarryEntry`
             - Exports (values):
+              - `BacklogSection`
               - `openRoleSession`
               - `recordHandoff`
               - `SessionHandoff`
@@ -69018,6 +69023,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
               - `tasks/supervisor-roles/events`
+              - `tasks/supervisor-roles/events/report-streams`
               - `tasks/supervisor-roles/pane`
               - `tasks/supervisor-roles/sessions/handoff`
           - Plugins:

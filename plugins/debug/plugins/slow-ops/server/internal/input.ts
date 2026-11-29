@@ -114,3 +114,19 @@ export interface RecordSlowOpInput {
   // wait's report, never a report of its own (see ./findings.ts).
   during?: string;
 }
+
+/** Span kinds that are background work by their own kind: nobody waits on them. */
+const BACKGROUND_KINDS: ReadonlySet<string> = new Set(["bg", "job"]);
+
+/**
+ * Nobody waited on this op: a server op that is, or was issued by, a `bg` /
+ * `job` span (its caller is its enclosing span) — background work, whenever
+ * it ran. A client signal always had a tab, so a person, on it.
+ */
+export function isBackgroundInput(input: RecordSlowOpInput): boolean {
+  return (
+    input.source !== "client-slow-op" &&
+    (BACKGROUND_KINDS.has(input.operationKind) ||
+      (input.caller != null && BACKGROUND_KINDS.has(input.caller.kind)))
+  );
+}

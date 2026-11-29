@@ -62,6 +62,7 @@ export const eventPending = liveCollection("supervisor-events.pending", {
       "kind",
       "title",
       "ref",
+      "waited",
       "count",
       "firstAt",
       "lastAt",

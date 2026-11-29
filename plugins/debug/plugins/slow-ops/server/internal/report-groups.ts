@@ -1,5 +1,9 @@
 import type { SlowOpReportPayload } from "../../core";
-import type { RecordSlowOpInput, SlowOpSource } from "./input";
+import {
+  isBackgroundInput,
+  type RecordSlowOpInput,
+  type SlowOpSource,
+} from "./input";
 
 /** How many of a burst's ops each member's report names (slowest first). */
 export const BURST_NAMED_CAP = 10;
@@ -101,6 +105,9 @@ function payloadOf(input: RecordSlowOpInput): SlowOpReportPayload {
     ...(input.evidence !== undefined && { evidence: input.evidence }),
     ...(input.waitingFor !== undefined && { waitingFor: input.waitingFor }),
     ...(input.censored === true && { censored: true as const }),
+    // Nobody waited on it (a `bg` pass, a job run, or an op one of them
+    // issued): what the kind's `waitedOn` answers from.
+    ...(isBackgroundInput(input) && { background: true as const }),
   };
 }
 
