@@ -6,7 +6,15 @@ import {
   useActionForm,
   type ShrinkLadder,
 } from "@plugins/primitives/plugins/action-presentation/web";
+import { linkPlacement } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/core";
 import "./website-nav.css";
+
+/**
+ * Where a header entry sits, for the analytics' link clicks: the header row,
+ * or the ☰ menu (a popover, outside the header's own box).
+ */
+const IN_HEADER = linkPlacement("header");
+const IN_MENU = linkPlacement("menu");
 
 /**
  * Everything in the header a reader navigates BY — the pages, the Learn menu,
@@ -91,6 +99,7 @@ function QuietNavLink({ label, icon, ...rest }: NavLinkProps) {
     <Button
       variant="ghost"
       className="text-muted-foreground hover:text-foreground hover:bg-transparent"
+      {...IN_HEADER}
       {...rest}
     >
       {icon}
@@ -105,6 +114,7 @@ function StrongNavLink({ label, icon, ...rest }: NavLinkProps) {
       variant="secondary"
       shape="pill"
       className="font-semibold aria-expanded:bg-primary aria-expanded:text-primary-foreground"
+      {...IN_HEADER}
       {...rest}
     >
       {icon}
@@ -127,6 +137,7 @@ function OutlineNavLink({ label, icon, ...rest }: NavLinkProps) {
         variant="frame"
         shape="pill"
         className="text-foreground border-foreground/22 font-semibold"
+        {...IN_HEADER}
         {...rest}
       >
         {icon}
@@ -160,6 +171,7 @@ export function WebsiteMenuRow({
 } & Omit<ComponentProps<typeof Row>, "children" | "icon">) {
   return (
     <Row
+      {...IN_MENU}
       {...rest}
       className={
         tone === "muted"

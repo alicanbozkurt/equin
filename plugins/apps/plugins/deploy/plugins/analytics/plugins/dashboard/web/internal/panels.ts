@@ -2,6 +2,7 @@ import {
   averageTimeOnPageMs,
   bounceRate,
   conversionRate,
+  NAV_CLICK_EVENT,
   OUTBOUND_CLICK_EVENT,
   OUTBOUND_PROPS,
   parseEventPropValue,
@@ -101,11 +102,13 @@ function eventPropBreakdown(
 }
 
 /**
- * One `outbound_click` prop as a tab: its `event_prop` rows (each a filter
- * like any row, so a click on "discord" narrows the whole dashboard to the
- * visits that went there), named by the prop's value.
+ * One prop of a link-click event (`outbound_click`, `nav_click` — the same
+ * keys) as a tab: its `event_prop` rows (each a filter like any row, so a
+ * click on "discord" narrows the whole dashboard to the visits that went
+ * there), named by the prop's value.
  */
-function outboundTab(
+function linkClickTab(
+  event: typeof OUTBOUND_CLICK_EVENT | typeof NAV_CLICK_EVENT,
   id: string,
   label: string,
   key: (typeof OUTBOUND_PROPS)[keyof typeof OUTBOUND_PROPS],
@@ -118,7 +121,7 @@ function outboundTab(
     rows: (report) =>
       report.rows.event_prop.filter((row) => {
         const prop = parseEventPropValue(row.value);
-        return prop.event === OUTBOUND_CLICK_EVENT && prop.key === key;
+        return prop.event === event && prop.key === key;
       }),
     rowLabel: (value) => parseEventPropValue(value).value,
     primary: { label: "Clicks", value: (r) => r.events },
@@ -284,23 +287,54 @@ export const PANELS: readonly PanelDef[] = [
     title: "Outbound links",
     wide: true,
     tabs: [
-      outboundTab(
+      linkClickTab(
+        OUTBOUND_CLICK_EVENT,
         "destination",
         "Destination",
         OUTBOUND_PROPS.to,
         "Clicks on links that leave the site. Conversion is the share of unique visitors who clicked at least once. Filter by Device for the mobile / desktop split.",
       ),
-      outboundTab(
+      linkClickTab(
+        OUTBOUND_CLICK_EVENT,
         "page",
         "Page",
         OUTBOUND_PROPS.page,
         "The page each outbound click was made on.",
       ),
-      outboundTab(
+      linkClickTab(
+        OUTBOUND_CLICK_EVENT,
         "link",
         "Link",
         OUTBOUND_PROPS.link,
         "Which link was clicked: its placement, else the page section it sits in.",
+      ),
+    ],
+  },
+  {
+    id: "internal",
+    title: "Internal links",
+    wide: true,
+    tabs: [
+      linkClickTab(
+        NAV_CLICK_EVENT,
+        "destination",
+        "Destination",
+        OUTBOUND_PROPS.to,
+        "Clicks that moved a visitor to another page of the site — any link, button or card. Conversion is the share of unique visitors who made one at least once.",
+      ),
+      linkClickTab(
+        NAV_CLICK_EVENT,
+        "page",
+        "Page",
+        OUTBOUND_PROPS.page,
+        "The page each of those clicks was made on.",
+      ),
+      linkClickTab(
+        NAV_CLICK_EVENT,
+        "link",
+        "Link",
+        OUTBOUND_PROPS.link,
+        "Which control was clicked: its placement, else the page section it sits in.",
       ),
     ],
   },

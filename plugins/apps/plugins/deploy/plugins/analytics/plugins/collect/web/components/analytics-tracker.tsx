@@ -5,7 +5,7 @@ import {
   usePathname,
 } from "@plugins/primitives/plugins/pane/web";
 import type { OutboundDestinationOf } from "../../core";
-import { getTracker, watchOutboundLinksUnder } from "../internal/instance";
+import { getTracker, watchClicksUnder } from "../internal/instance";
 import { isWithinApp } from "../internal/scope";
 
 /**
@@ -24,6 +24,9 @@ import { isWithinApp } from "../internal/scope";
  * Every click on a link leaving the site, under the app, records
  * `outbound_click` (`outbound.ts`) — no link opts in. `destinationOf` names
  * the site's own destinations (`github_repo`); any other is named by its host.
+ * Every move to another page of the app that a click caused records
+ * `nav_click` (`nav-click.ts`) — the control's placement and where it led —
+ * whatever the control is (a link, a button, a card).
  */
 export function AnalyticsTracker({
   app,
@@ -38,7 +41,7 @@ export function AnalyticsTracker({
   }, [path, app.basePath]);
   useEffect(
     () =>
-      watchOutboundLinksUnder({
+      watchClicksUnder({
         inScope: () => isWithinApp(currentRoutePath(), app.basePath),
         destinationOf,
       }),

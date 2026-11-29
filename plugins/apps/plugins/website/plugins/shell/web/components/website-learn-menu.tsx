@@ -12,6 +12,7 @@ import {
 } from "@plugins/primitives/plugins/overlay/plugins/hover-popover/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import { linkPlacement } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/core";
 import { Website } from "../slots";
 import { WEBSITE_NAV_LADDER, WebsiteMenuRow } from "./website-nav-link";
 
@@ -111,6 +112,8 @@ export function WebsiteLearnLink({
   return (
     <button
       type="button"
+      // The hover panel is a popover, outside the header's box: it says so.
+      {...linkPlacement("header")}
       {...link}
       className="website-learn-entry"
       onClick={(e) => {

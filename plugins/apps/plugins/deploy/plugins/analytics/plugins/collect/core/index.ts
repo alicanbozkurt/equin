@@ -214,6 +214,13 @@ export type {
   OutboundDestinationOf,
 } from "./internal/outbound";
 export {
+  NAV_CLICK_EVENT,
+  NAV_CLICK_PROPS,
+  NAV_CLICK_WINDOW_MS,
+  navClickProps,
+} from "./internal/nav-click";
+export type { NavClickCause, NavClickProps } from "./internal/nav-click";
+export {
   PULSE_MINUTES,
   VISITORS_NOW_WINDOW_MS,
   VisitorPulseSchema,

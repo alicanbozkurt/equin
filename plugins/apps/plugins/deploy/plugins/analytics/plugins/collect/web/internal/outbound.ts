@@ -37,8 +37,12 @@ function linkOf(event: Event): HTMLAnchorElement | HTMLAreaElement | null {
   return null;
 }
 
-/** The link's placement: the nearest `data-link-placement`, else its page section. */
-function placementOf(
+/**
+ * A clicked element's placement: the nearest `data-link-placement`, else its
+ * page section, else `(unplaced)`. Shared with the in-site click
+ * (`nav-click.ts`), so a control is named the same way whichever way it leads.
+ */
+export function placementOf(
   link: Element,
   path: string,
   sectionOf: OutboundDeps["sectionOf"],

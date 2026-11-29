@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import type { EmbedPlaceBinding } from "@plugins/apps-core/plugins/app-embed/web";
+import { linkPlacement } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/core";
 import {
   DEMO_FRAME_ATTR,
   DemoBootScreen,
@@ -28,6 +29,9 @@ import {
  * kept in memory) or `page` (the demo page, whose place is its URL: `place`).
  * Until the resident fills it (a static render: the crawlable snapshot) it
  * shows the boot screen's first state.
+ *
+ * A click inside it is a click in the demo (`linkPlacement("demo")`): a move
+ * the demo page makes from it is charged to the demo, not to the site's page.
  */
 export function DemoTarget({
   kind,
@@ -56,6 +60,7 @@ export function DemoTarget({
     <div
       ref={setElement}
       {...{ [DEMO_FRAME_ATTR]: "" }}
+      {...DEMO_PLACEMENT}
       // Which page's box it is, for a reader outside (an e2e script).
       data-demo-target={kind}
       className={className}
@@ -65,6 +70,8 @@ export function DemoTarget({
     </div>
   );
 }
+
+const DEMO_PLACEMENT = linkPlacement("demo");
 
 /** Where the framed demo's controls (Maximize, Reset demo) land once it runs. */
 export function DemoControls({ className }: { className?: string }): ReactNode {

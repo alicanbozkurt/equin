@@ -1,7 +1,9 @@
 import {
   IDLE_AFTER_MS,
   MAX_ENGAGED_MS,
+  NAV_CLICK_EVENT,
   appendGap,
+  navClickProps,
   firstByteOf,
   loadMs,
   pagePathOf,
@@ -11,6 +13,7 @@ import {
   type Gap,
   type GapKind,
   type LoadTiming,
+  type NavClickCause,
   type Viewport,
 } from "../../core";
 import type { FirstByteSplit } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/core";
@@ -89,6 +92,12 @@ export interface TrackerDeps {
   pageSections: (path: string) => readonly string[];
   /** The page's viewport in CSS pixels right now, sent with each pageview. */
   viewport: () => Viewport;
+  /**
+   * The latest click inside the site since the last path change, handed out
+   * once (`nav-click.ts`): asked on every path change, so a click that
+   * navigated nothing never outlives the next one.
+   */
+  takeNavClick: () => NavClickCause | null;
 }
 
 /** When the page load reached each phase of {@link LoadTiming}, on the `now()` clock. */
@@ -176,6 +185,8 @@ export interface Tracker {
  * any while visible and no media plays. The page load's first pageview — the
  * hard load — carries how long the load took on its first beacon. A beacon
  * carries the page's full section list whenever it grew since the last one.
+ * A path change a click caused records `nav_click` on the page left, naming
+ * the clicked control's placement and where it led.
  *
  * One instance per page load (see instance.ts), so remounting the React
  * component — or mounting it in two tabs of the same document — can never count
@@ -318,6 +329,33 @@ export function createTracker(deps: TrackerDeps): Tracker {
     deps.beacon(body);
   };
 
+  const sendEvent = (
+    path: string,
+    name: string,
+    props: Record<string, string> | undefined,
+  ) => {
+    // The page's visible time so far rides along: a visit whose beacons are
+    // all lost still has what its events saw.
+    const engagement =
+      current && current.recorded !== "dropped"
+        ? {
+            engagement: {
+              pageviewId: current.pageviewId,
+              engagedMs: engaged(current),
+            },
+          }
+        : {};
+    void deps.send({
+      kind: "event",
+      host: deps.host,
+      path,
+      name,
+      ...(props !== undefined ? { props } : {}),
+      ...identity(),
+      ...engagement,
+    });
+  };
+
   const pause = (page: CurrentPage) => {
     if (page.visibleSince === null) return;
     page.engagedMs += deps.now() - page.visibleSince;
@@ -330,7 +368,16 @@ export function createTracker(deps: TrackerDeps): Tracker {
       if (current?.path === path) return;
       const now = deps.now();
       const wall = deps.wallNow();
+      const cause = deps.takeNavClick();
       if (current) {
+        // Recorded on the page left, before the next page's pageview.
+        const props = navClickProps({
+          cause,
+          from: current.path,
+          to: path,
+          now: wall,
+        });
+        if (props) sendEvent(current.path, NAV_CLICK_EVENT, props);
         endAway(current, wall);
         pause(current);
         sendEngagement(current);
@@ -410,26 +457,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
       armDeadline();
     },
     track(name, props, fallbackPath) {
-      // The page's visible time so far rides along: a visit whose beacons are
-      // all lost still has what its events saw.
-      const engagement =
-        current && current.recorded !== "dropped"
-          ? {
-              engagement: {
-                pageviewId: current.pageviewId,
-                engagedMs: engaged(current),
-              },
-            }
-          : {};
-      void deps.send({
-        kind: "event",
-        host: deps.host,
-        path: current?.path ?? pagePathOf(fallbackPath),
-        name,
-        ...(props !== undefined ? { props } : {}),
-        ...identity(),
-        ...engagement,
-      });
+      sendEvent(current?.path ?? pagePathOf(fallbackPath), name, props);
     },
     currentPath: () => current?.path ?? null,
   };

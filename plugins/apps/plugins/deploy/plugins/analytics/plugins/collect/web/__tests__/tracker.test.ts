@@ -4,6 +4,7 @@ import {
   MAX_COLLECT_BODY_BYTES,
   type CollectBody,
   type CollectResponse,
+  type NavClickCause,
 } from "../../core";
 import { MAX_GAPS } from "../../core/internal/gaps";
 import { landingSource } from "../internal/landing";
@@ -52,6 +53,7 @@ function harness(
   const beacons: number[] = [];
   let minted = 0;
   const sections = new Map<string, string[]>();
+  let navClick: NavClickCause | null = null;
   let milestones: LoadMilestones = {
     firstByteAt: null,
     firstByte: null,
@@ -105,12 +107,21 @@ function harness(
     loadMilestones: () => milestones,
     pageSections: (path) => sections.get(path) ?? [],
     viewport: () => viewport,
+    takeNavClick: () => {
+      const cause = navClick;
+      navClick = null;
+      return cause;
+    },
   });
   return {
     tracker,
     sent,
     raw,
     beacons,
+    /** A click on `page` from placement `link`, now (wall clock). */
+    click: (page: string, link: string) => {
+      navClick = { page, link, at: clock + slept };
+    },
     setViewport: (v: { w: number; h: number }) => {
       viewport = v;
     },
@@ -174,6 +185,60 @@ describe("viewport", () => {
         .filter((b) => b.kind !== "engagement")
         .map((b) => (b.kind === "pageview" ? b.viewport : b.kind)),
     ).toEqual([{ w: 1280, h: 800 }, "event", { w: 390, h: 844 }]);
+  });
+});
+
+describe("nav_click", () => {
+  const events = (sent: CollectBody[]) =>
+    sent.filter((b) => b.kind === "event");
+
+  it("a path change a click caused records the click on the page left, before the next pageview", () => {
+    const h = harness();
+    h.tracker.pathChanged("/website");
+    h.click("/website", "header");
+    h.advance(200);
+    h.tracker.pathChanged("/website/vision");
+    expect(h.sent.filter((b) => b.kind !== "engagement")).toEqual([
+      { kind: "pageview", host: "equin.dev", path: "/website" },
+      {
+        kind: "event",
+        host: "equin.dev",
+        path: "/website",
+        name: "nav_click",
+        props: { to: "/website/vision", page: "/website", link: "header" },
+        // Like every event, it carries the page's visible time so far.
+        engagement: { pageviewId: PV_A, engagedMs: 200 },
+      },
+      { kind: "pageview", host: "equin.dev", path: "/website/vision" },
+    ]);
+  });
+
+  it("a path change with no click, or long after it, records nothing", () => {
+    const h = harness();
+    h.tracker.pathChanged("/website");
+    h.tracker.pathChanged("/website/apps");
+    h.click("/website/apps", "apps/gallery");
+    h.advance(5_000);
+    h.tracker.pathChanged("/website/story");
+    expect(events(h.sent)).toEqual([]);
+  });
+
+  it("a click on another page than the one left, or the first page, records nothing", () => {
+    const h = harness();
+    h.click("/website", "header");
+    h.tracker.pathChanged("/website");
+    h.click("/elsewhere", "header");
+    h.tracker.pathChanged("/website/vision");
+    expect(events(h.sent)).toEqual([]);
+  });
+
+  it("a click is handed out once: the path change after the next does not reuse it", () => {
+    const h = harness();
+    h.tracker.pathChanged("/website");
+    h.click("/website", "landing/layers");
+    h.tracker.pathChanged("/website/vision");
+    h.tracker.pathChanged("/website");
+    expect(events(h.sent)).toHaveLength(1);
   });
 });
 

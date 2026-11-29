@@ -4,6 +4,7 @@ import {
   Text,
   type TextVariant,
 } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { linkPlacement } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/core";
 import { landingPane } from "../panes";
 
 /**
@@ -33,6 +34,7 @@ export function WebsiteWordmark() {
       variant="ghost"
       aspect="inline"
       className="hover:bg-transparent hover:opacity-70"
+      {...linkPlacement("header")}
       {...openPane.link(landingPane, {}, { mode: "root" })}
     >
       <WordmarkText />

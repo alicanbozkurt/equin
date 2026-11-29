@@ -32,6 +32,7 @@ import { navigate } from "@plugins/apps-core/plugins/tabs/web";
 import { createPageSectionRegistry } from "./page-sections";
 import { followReplay } from "./replay-follow";
 import { watchOutboundLinks, type OutboundScope } from "./outbound";
+import { createNavClickCauses, watchNavClicks } from "./nav-click";
 import {
   createTracker,
   type CollectSent,
@@ -90,20 +91,37 @@ function beacon(body: EngagementBody): void {
 
 let instance: Tracker | null = null;
 
+/** The latest click inside the site, for the path change it may cause; module scope, like the tracker. */
+const navClicks = createNavClickCauses();
+
 /**
- * Records every outbound link click under `scope` (`outbound.ts`) until the
- * returned uninstall — called by `<AnalyticsTracker />` in an effect, so the
- * listener lives exactly as long as the tracker that knows the app.
+ * Records every click under `scope` until the returned uninstall: an outbound
+ * link's at once (`outbound.ts`), and every other one as the cause of the path
+ * change it may lead to (`nav-click.ts`). Called by `<AnalyticsTracker />` in
+ * an effect, so the listeners live exactly as long as the tracker that knows
+ * the app.
  */
-export function watchOutboundLinksUnder(scope: OutboundScope): () => void {
+export function watchClicksUnder(scope: OutboundScope): () => void {
   const tracker = getTracker();
-  return watchOutboundLinks(document, {
+  const path = () => tracker.currentPath() ?? pagePathOf(currentRoutePath());
+  const sectionOf = (p: string, el: Element) => pageSections.sectionOf(p, el);
+  const stopOutbound = watchOutboundLinks(document, {
     scope,
     pageUrl: () => window.location.href,
-    path: () => tracker.currentPath() ?? pagePathOf(currentRoutePath()),
-    sectionOf: (path, el) => pageSections.sectionOf(path, el),
+    path,
+    sectionOf,
     track: (name, props) => track(name, props),
   });
+  const stopNav = watchNavClicks(document, navClicks, {
+    inScope: scope.inScope,
+    path,
+    sectionOf,
+    wallNow: () => Date.now(),
+  });
+  return () => {
+    stopOutbound();
+    stopNav();
+  };
 }
 
 /** The page load's sections per path; module scope, like the tracker. */
@@ -214,7 +232,10 @@ export function getTracker(): Tracker {
       w: Math.max(1, Math.round(window.innerWidth)),
       h: Math.max(1, Math.round(window.innerHeight)),
     }),
+    takeNavClick: () => navClicks.take(),
   });
+  // Back / Forward is the browser's move, not the last click's.
+  window.addEventListener("popstate", () => navClicks.forget());
   const activity = () => tracker.activity();
   for (const type of [...INPUT_EVENTS, ...MEDIA_EVENTS])
     document.addEventListener(type, activity, { capture: true, passive: true });
