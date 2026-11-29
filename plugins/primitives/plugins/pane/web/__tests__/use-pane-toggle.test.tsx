@@ -16,6 +16,7 @@ import {
   usePaneToggle,
   useSyncPaneRegistry,
   type PaneStore,
+  type PaneTarget,
 } from "@plugins/primitives/plugins/pane/web";
 import { defineApp } from "@plugins/primitives/plugins/pane/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -44,6 +45,25 @@ const itemPane = Pane.define({
   component: () => null,
 });
 
+// A pane whose route needs an ancestor's param: no URL of its own.
+const nestedPane = Pane.define({
+  route: defineRoute({
+    id: "tog-nested",
+    segment: "sub/:subId",
+    parent: defineRoute({ id: "tog-parent", segment: "p/:parentId" }),
+  }),
+  app,
+  useResolve: false,
+  component: () => null,
+});
+const unpromotablePane = Pane.define({
+  route: defineRoute({ id: "tog-side", segment: "side/:sideId" }),
+  app,
+  useResolve: false,
+  chrome: { promote: false },
+  component: () => null,
+});
+
 const plugins = [
   {
     id: "use-pane-toggle-test-plugin",
@@ -51,6 +71,8 @@ const plugins = [
     contributions: [
       Pane.Register({ pane: hostPane }),
       Pane.Register({ pane: itemPane }),
+      Pane.Register({ pane: nestedPane }),
+      Pane.Register({ pane: unpromotablePane }),
     ],
   } as unknown as LoadedPlugin,
 ];
@@ -82,13 +104,17 @@ afterEach(cleanup);
 
 /** The toggle's link for `itemId`, as the host pane's chip would build it. */
 function linkFor(itemId: string): LinkTarget {
+  return linkTo(paneTarget(itemPane, { itemId }), itemId);
+}
+
+function linkTo(target: PaneTarget, label: string): LinkTarget {
   const seen: { link?: LinkTarget } = {};
   function Chip() {
-    const link = usePaneToggle()(paneTarget(itemPane, { itemId }));
+    const link = usePaneToggle()(target);
     useEffect(() => {
       seen.link = link;
     });
-    return <output>{itemId}</output>;
+    return <output>{label}</output>;
   }
   render(
     <TestSurface store={store} plugins={plugins} basePath="/tog">
@@ -131,8 +157,27 @@ describe("usePaneToggle", () => {
     expect(items()).toEqual(["b"]);
   });
 
-  it("links to the opened route, never the close", () => {
+  it("links to the pane expanded, never the column or the close", () => {
+    expect(linkFor("a").href()).toBe("/tog/item/a");
     click(linkFor("a"));
-    expect(linkFor("a").href()).toContain("/item/a");
+    expect(linkFor("a").href()).toBe("/tog/item/a");
+  });
+
+  it("links to the column when the pane has no URL of its own", () => {
+    const href = linkTo(
+      paneTarget(nestedPane, { subId: "s" } as never),
+      "nested",
+    ).href();
+    expect(href).toContain("/host");
+    expect(href).toContain("/sub/s");
+  });
+
+  it("links to the column when the pane never stands on its own", () => {
+    const href = linkTo(
+      paneTarget(unpromotablePane, { sideId: "x" }),
+      "side",
+    ).href();
+    expect(href).toContain("/host");
+    expect(href).toContain("/side/x");
   });
 });

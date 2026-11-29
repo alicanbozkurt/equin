@@ -15,8 +15,8 @@ import type { IdChipQualifier } from "../internal/id-chip";
 /**
  * The chip a presenter renders by default: the referent's title, led by the
  * kind's icon, opening its pane on click (a column beside the surface holding
- * the text; a second click closes it) — a link, so ⌘/middle-click opens it in
- * a new browser tab.
+ * the text; a second click closes it) — a link, so ⌘/middle-click opens the
+ * pane expanded (on its own, in its home app) in a new browser tab.
  *
  * Every arm that is not a found referent — loading, failed, missing — renders
  * the id exactly as written, unstyled: it is spliced into a sentence, so a

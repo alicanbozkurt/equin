@@ -1,5 +1,6 @@
 import { useContext, useMemo } from "react";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
+import { MissingRouteParamError } from "../core";
 import {
   PaneInstanceContext,
   PaneMatchContext,
@@ -35,12 +36,42 @@ export function paneTarget<Params>(
  * The toggle for pane targets, bound to the caller's place: for each target,
  * the link that opens it as a column beside the surface holding the caller
  * (`push`) — or closes it, when this surface already has that exact pane and
- * params open. Its `href` is always the opened route's URL: a ⌘/middle-click
- * opens it in a new browser tab, never closes.
+ * params open.
+ *
+ * Its `href` — what a ⌘/middle-click opens in a new browser tab, never a
+ * close — is the pane EXPANDED, not the column: the new tab has nothing to sit
+ * beside, so a copy of the caller's surface with the column added is not what
+ * it asked for. See {@link expandedHref} for the destination.
  *
  * Legal outside every surface (global chrome), like `useOpenPane`: there it
  * has opened nothing, so it always opens.
  */
+/**
+ * The new-tab address of a pane target: what the pane header's Expand would
+ * open had the target been opened here, derived from the pane alone — the
+ * pane on its own in its home app (`pane.link(home, params)`), the default
+ * promote's destination (a cross-app hand-off, or the re-root when the caller
+ * already is in that app). `undefined` keeps the column's URL, for a pane:
+ *
+ * - declaring `chrome.promote: false` — it never stands on its own;
+ * - declaring `expand` — its fuller view is another app's, answered by a hook
+ *   bound to an OPEN instance (`expand.useTarget` reads what that instance has
+ *   open beside it), which a target nobody opened yet cannot run;
+ * - whose route needs a param its ancestors carry (the target names only the
+ *   pane's own params), so it has no URL of its own.
+ */
+function expandedHref(target: PaneTarget): string | undefined {
+  const internal = target.pane._internal;
+  if (!internal.chrome.promote || internal.expand !== undefined)
+    return undefined;
+  try {
+    return target.pane.link(internal.app, target.params);
+  } catch (err) {
+    if (err instanceof MissingRouteParamError) return undefined;
+    throw err;
+  }
+}
+
 export function usePaneToggle(): (target: PaneTarget) => LinkTarget {
   const openPane = useOpenPane();
   // The store is resolved per click, like `useOpenPane`'s: the surface's own
@@ -68,7 +99,7 @@ export function usePaneToggle(): (target: PaneTarget) => LinkTarget {
             push.open(gesture);
           }
         },
-        href: push.href,
+        href: () => expandedHref(target) ?? push.href(),
       };
     },
     [openPane, resolveStore, match, selfInstanceId],

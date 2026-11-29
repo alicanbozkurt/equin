@@ -26,8 +26,9 @@ export interface ConversationOpener {
    * The link that opens this conversation beside the surface — or closes it,
    * when it is the one already open. Opening a conversation is a toggle
    * everywhere, so a row that lights up when you open it also puts itself out
-   * when you click it again. Its `href` is always the opened route's URL: a
-   * ⌘/middle-click opens the conversation in a new browser tab, never closes.
+   * when you click it again. Its `href` is the conversation on its own (the
+   * pane expanded, `usePaneToggle`): a ⌘/middle-click opens it in a new
+   * browser tab, never closes.
    */
   toggle(convId: string): LinkTarget;
   /** The link that opens this conversation as its own page (a fresh route). */
