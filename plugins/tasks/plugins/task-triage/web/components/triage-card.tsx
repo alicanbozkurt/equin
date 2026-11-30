@@ -27,7 +27,6 @@ import {
   useRunTriage,
   useTriageRead,
 } from "../internal/use-triage";
-import { ApproveFooter } from "./approve-footer";
 import { OptionBadge } from "./option-badge";
 import { ConversationButton } from "./triage-header";
 import { TriageNote } from "./triage-note";
@@ -37,16 +36,14 @@ const rerunIcon = symbol("replay");
 const warningIcon = symbol("warning");
 
 /**
- * The Triage card's body: the read in whatever state it is in, the person's
- * note for it, and the Approve footer — which stands on its own, so a task is
- * approvable whether or not triage ever ran.
+ * The Triage card's body: the read in whatever state it is in, and the
+ * person's note for it.
  */
 export function TriageCard({ taskId }: { taskId: string }): ReactElement {
   return (
     <Stack gap="md">
       <TriageBody taskId={taskId} />
       <TriageNote taskId={taskId} />
-      <ApproveFooter taskId={taskId} />
     </Stack>
   );
 }

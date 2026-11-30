@@ -83,7 +83,6 @@
     - `conversations`
     - `tasks`
     - `tasks/auto-start/launch-option`
-    - `tasks/automations`
     - `tasks/orchestration/watch`
 - Exemptions:
   - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)

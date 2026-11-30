@@ -1,8 +1,4 @@
-import {
-  defineConfig,
-  type ConfigDescriptor,
-  type ConfigValues,
-} from "@plugins/config_v2/core";
+import { defineConfig, type ConfigValues } from "@plugins/config_v2/core";
 import type { DefaultedFields, FieldsRecord } from "@plugins/fields/core";
 import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
 import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
@@ -144,55 +140,15 @@ function automationFields(d: AutomationConfigDefaults) {
     prompt: multilineTextField({
       label: "Prompt",
       description:
-        "What the agent is told: the filed task's description, or the first prompt of an agent it launches on an existing task. {{variable}} placeholders are filled per task; {{pushPolicy}} says what the Push setting allows.",
+        "What the agent is told: the filed task's description. {{variable}} placeholders are filled per task; {{pushPolicy}} says what the Push setting allows.",
       default: d.prompt,
       rows: 16,
     }),
   };
 }
 
-/** What a launch-kind automation's config starts as, beyond the common fields. */
-export interface LaunchAutomationConfigDefaults extends AutomationConfigDefaults {
-  /** How many of its agents may run at once. */
-  concurrency: number;
-  /** How many it launches in total once turned on, before it turns itself off. */
-  maxLaunches: number;
-}
-
-/** The highest `maxLaunches` a launch-kind automation may be set to. */
-export const MAX_LAUNCHES = 50;
-
-/** The highest `concurrency` a launch-kind automation may be set to. */
-export const MAX_LAUNCH_CONCURRENCY = 8;
-
-function launchFields(d: LaunchAutomationConfigDefaults) {
-  return {
-    concurrency: intField({
-      label: "At once",
-      description:
-        "How many of its agents may run at the same time. The next one starts when one finishes or reports.",
-      min: 1,
-      max: MAX_LAUNCH_CONCURRENCY,
-      default: d.concurrency,
-    }),
-    maxLaunches: intField({
-      label: "In total",
-      description:
-        "How many approved tasks it launches once turned on; then it turns itself off. Turning it back on starts a new count.",
-      min: 1,
-      max: MAX_LAUNCHES,
-      default: d.maxLaunches,
-    }),
-  };
-}
-
 /** The fields every automation config has. */
 export type AutomationConfigFields = ReturnType<typeof automationFields>;
-
-/** The fields every launch-kind automation config has: the common ones,
- * `concurrency` and `maxLaunches`. */
-export type LaunchAutomationConfigFields = AutomationConfigFields &
-  ReturnType<typeof launchFields>;
 
 /**
  * Declare an automation's config document: the common fields (`enabled`,
@@ -217,42 +173,6 @@ export function defineAutomationConfig<
     name: id,
     fields: fields as typeof fields & DefaultedFields<typeof fields>,
   });
-}
-
-/**
- * Declare a launch-kind automation's config document: everything
- * `defineAutomationConfig` declares, plus `concurrency` — how many of its
- * agents run at once — and `maxLaunches` — how many it launches before it
- * turns itself off. Registered and stored exactly like a file-kind one.
- */
-export function defineLaunchAutomationConfig<
-  const X extends FieldsRecord = Record<never, never>,
->(
-  id: string,
-  defaults: LaunchAutomationConfigDefaults,
-  extra?: X & DefaultedFields<X>,
-) {
-  const fields = {
-    ...automationFields(defaults),
-    ...launchFields(defaults),
-    ...(extra ?? ({} as X)),
-  };
-  // As in defineAutomationConfig: `extra`'s defaults are checked above.
-  return defineConfig<typeof fields>({
-    name: id,
-    fields: fields as typeof fields & DefaultedFields<typeof fields>,
-  });
-}
-
-/**
- * Whether an automation config document is a launch-kind one — the web pane
- * holds every document at the common shape and reaches `concurrency` through
- * this.
- */
-export function isLaunchAutomationConfig(
-  descriptor: ConfigDescriptor<AutomationConfigFields>,
-): descriptor is ConfigDescriptor<LaunchAutomationConfigFields> {
-  return "concurrency" in descriptor.fields;
 }
 
 /**

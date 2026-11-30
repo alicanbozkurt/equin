@@ -6,11 +6,7 @@ import {
   type LiveFieldOptionsRead,
 } from "@plugins/network/plugins/live/web";
 import { mapResource } from "@plugins/network/plugins/live/plugins/live-state/web";
-import {
-  launchDecisionShape,
-  taskOriginShape,
-  type AutomationEntry,
-} from "../../core";
+import { taskOriginShape, type AutomationEntry } from "../../core";
 import { useAutomations } from "./use-automations";
 
 /** A task no automation filed reads NULL: the option spelled "null". */
@@ -62,46 +58,10 @@ export function useOriginOptions(): LiveFieldOptionsRead {
 const BY_HAND_ONLY: readonly LiveFieldOption[] = [BY_HAND];
 
 /**
- * The exposed `origin` field (the automation that filed or launched a task)
+ * The exposed `origin` field (the automation that filed a task)
  * of every list whose rows reach a task — the task list.
  */
 export const originPresentation = FieldPresentation.Register({
   owner: taskOriginShape.exposure,
   fields: { automationId: { useOptions: useOriginOptions } },
-});
-
-/** A task no one decided on reads NULL: the option spelled "null". */
-const APPROVAL_OPTIONS: readonly LiveFieldOption[] = [
-  {
-    value: "approved",
-    label: "Approved",
-    variant: "success",
-    hint: "A launch automation may start it",
-  },
-  {
-    value: "excluded",
-    label: "Excluded",
-    variant: "muted",
-    hint: "Not proposed for launch again",
-  },
-  {
-    value: NULL_OPTION_KEY,
-    label: "Not approved",
-    hint: "No automation launches it",
-    quiet: true,
-  },
-];
-
-function useApprovalOptions(): LiveFieldOptionsRead {
-  return APPROVAL_OPTIONS;
-}
-
-/**
- * The exposed `approval` field (a person's launch decision on a task) of every
- * list whose rows reach a task — the task list. A task with no row is "Not
- * approved": quiet (no chip on every row), a filter option and a group section.
- */
-export const approvalPresentation = FieldPresentation.Register({
-  owner: launchDecisionShape.exposure,
-  fields: { decision: { useOptions: useApprovalOptions } },
 });

@@ -66,11 +66,9 @@ Run triage on its card).
 - `TaskDetailSlots.Section` `triage`: the header carries the state chip and
   when (Ran · Started · N ahead), Conversation (whenever a run exists) and
   Re-run (on a current read); the body renders the parsed `TriageRead` per
-  state, then the note (autosaved, registered with `useRegisterFlush`) and the
-  Approve footer (`automations`' `useTaskApproval` / `useSetTaskApproval`) —
-  approvable whether or not triage ran.
-- Not known yet renders loading everywhere (the read, the note, the approval):
-  never a "Not triaged" or "Approve" stand-in.
+  state, then the note (autosaved, registered with `useRegisterFlush`).
+- Not known yet renders loading everywhere (the read, the note): never a "Not
+  triaged" stand-in.
 - Chips come from the vocabulary's option meta (`OptionBadge`), the same meta
   the exposed list fields present (`FieldPresentation.Register`).
 
@@ -84,7 +82,7 @@ Run triage on its card).
 
 ## Plugin reference
 
-- Description: The Triage card in the task detail: the state chip and when it ran (or its place in the queue) in the header, with Conversation (the run's, for follow-up questions) and Re-run; the body per state — Run triage when none, a placeholder while queued or running, the read (Verdict · Priority · Type · Risk, the summary, one question with one-click answers), greyed under a Re-run notice when stale, the error with Re-run when failed — then the person's autosaved note and the Approve / ✓ Approved toggle, which needs no triage. Presents the exposed Triage, Priority, Type and Last triaged fields in every task list, and registers the triage config (automatic triage of new sidequests, its model picked from the live model catalog). Owns task triage: the tasks_ext_triage side-table (one read per task — run state queued / running / done / stale / failed, verdict, MoSCoW priority, type, risk, context, one one-click question) and tasks_ext_triage_note (the person's note, fed to every run). A run is a read-only `system` conversation in a `tasks.triage` scratch workspace (Edit / Write / NotebookEdit / Bash denied) under the triaged task's own `Triage: …` run task (System category, subject `task-triage`), reporting through its task_submit_triage MCP tool; a dispatcher job launches queued runs `concurrency` at a time. While `triageSidequests` is on (default, main only) it queues a read of each ready sidequest that has none — when a task becomes a sidequest or a sidequest becomes ready, backfilled at boot and when the setting turns on. A read goes stale when the task's text changes or after `staleAfterDays`; a run whose conversation closes without a read, or that has not submitted after 30 min, fails. Exposes Triage, Priority, Type and Last triaged to every list of tasks; requestTriage is the API other plugins queue a read with.
+- Description: The Triage card in the task detail: the state chip and when it ran (or its place in the queue) in the header, with Conversation (the run's, for follow-up questions) and Re-run; the body per state — Run triage when none, a placeholder while queued or running, the read (Verdict · Priority · Type · Risk, the summary, one question with one-click answers), greyed under a Re-run notice when stale, the error with Re-run when failed — then the person's autosaved note. Presents the exposed Triage, Priority, Type and Last triaged fields in every task list, and registers the triage config (automatic triage of new sidequests, its model picked from the live model catalog). Owns task triage: the tasks_ext_triage side-table (one read per task — run state queued / running / done / stale / failed, verdict, MoSCoW priority, type, risk, context, one one-click question) and tasks_ext_triage_note (the person's note, fed to every run). A run is a read-only `system` conversation in a `tasks.triage` scratch workspace (Edit / Write / NotebookEdit / Bash denied) under the triaged task's own `Triage: …` run task (System category, subject `task-triage`), reporting through its task_submit_triage MCP tool; a dispatcher job launches queued runs `concurrency` at a time. While `triageSidequests` is on (default, main only) it queues a read of each ready sidequest that has none — when a task becomes a sidequest or a sidequest becomes ready, backfilled at boot and when the setting turns on. A read goes stale when the task's text changes or after `staleAfterDays`; a run whose conversation closes without a read, or that has not submitted after 30 min, fails. Exposes Triage, Priority, Type and Last triaged to every list of tasks; requestTriage is the API other plugins queue a read with.
 - Web:
   - Contributes:
     - `TaskDetailSlots.Section` "Triage" → `TriageCard`
@@ -92,12 +90,11 @@ Run triage on its card).
     - `DataViewSlots.CollectionItemAction` "task-triage.reads:investigate" → `CollectionInvestigate`
     - `ConfigV2.WebRegister` "config"
     - `DynamicEnum.Options` "Model"
-  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra/endpoints` ×3
     - `network/live/live-state` ×3
     - `network/live` ×3
     - `primitives/css/ui-kit` ×3
-    - `tasks/automations` ×2
     - `tasks/task-detail` ×2
     - `config_v2.ConfigV2`
     - `conversations/conversation-view.useConversationOpener`

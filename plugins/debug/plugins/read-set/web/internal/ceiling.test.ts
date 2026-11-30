@@ -94,8 +94,8 @@ describe("computeCeiling", () => {
         freshness: { kind: "notified" },
         routes: [
           {
-            id: "automation_launch_batches",
-            table: "automation_launch_batches",
+            id: "tasks_ext_origin",
+            table: "tasks_ext_origin",
             map: "full",
             reason: "filters on the derived status",
           },
@@ -113,8 +113,8 @@ describe("computeCeiling", () => {
       {
         key: "automations.catalog",
         policy: "external",
-        route: "automation_launch_batches",
-        table: "automation_launch_batches",
+        route: "tasks_ext_origin",
+        table: "tasks_ext_origin",
         reason: "filters on the derived status",
       },
     ]);

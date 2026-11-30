@@ -785,7 +785,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `SPAN_MEASURES`
     - `waitSplit`
 - Cross-plugin:
-  - Imported by: 86 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 85 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×25
     - `debug` ×23
     - `apps` ×10
@@ -795,7 +795,6 @@ remaining allocations are one flat band array per completed entry span, and what
     - `build` ×2
     - `integrations` ×2
     - `reports` ×2
-    - `tasks` ×2
     - `auth`
     - `companions/browser-extension`
     - `config_v2`
@@ -803,6 +802,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `network/live/change-feed`
     - `plugin-meta/plugin-tree`
     - `primitives/log-channels`
+    - `tasks/tasks-core`
 - Exemptions:
   - Exempts itself from:
     - `boundaries/no-platform-api` — `server/internal/install.ts` (debt)

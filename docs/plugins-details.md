@@ -43692,11 +43692,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `systemOrigin`
           - `UNREVERTED_WRITE_HEADER`
       - Cross-plugin:
-        - Imported by: 22 plugins — full list in [`plugins/infra/plugins/request-origin/REFERENCE.md`](../plugins/infra/plugins/request-origin/REFERENCE.md)
+        - Imported by: 21 plugins — full list in [`plugins/infra/plugins/request-origin/REFERENCE.md`](../plugins/infra/plugins/request-origin/REFERENCE.md)
           - `apps` ×6
           - `infra` ×4
-          - `tasks` ×4
           - `config_v2` ×3
+          - `tasks` ×3
           - `apps-core/app-usage`
           - `auth/apple-signing`
           - `debug/config-orphans`
@@ -43891,7 +43891,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SPAN_MEASURES`
           - `waitSplit`
       - Cross-plugin:
-        - Imported by: 86 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
+        - Imported by: 85 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
           - `infra` ×25
           - `debug` ×23
           - `apps` ×10
@@ -43901,7 +43901,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `build` ×2
           - `integrations` ×2
           - `reports` ×2
-          - `tasks` ×2
           - `auth`
           - `companions/browser-extension`
           - `config_v2`
@@ -43909,6 +43908,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `network/live/change-feed`
           - `plugin-meta/plugin-tree`
           - `primitives/log-channels`
+          - `tasks/tasks-core`
       - Exemptions:
         - Exempts itself from:
           - `boundaries/no-platform-api` — `server/internal/install.ts` (debt)
@@ -67413,7 +67413,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations`
           - `tasks`
           - `tasks/auto-start/launch-option`
-          - `tasks/automations`
           - `tasks/orchestration/watch`
       - Exemptions:
         - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
@@ -67466,7 +67465,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `draftDefaultToValue`
           - Cross-plugin:
             - Imported by: `conversations/agent-thread`
-    - **`automations`** — Automations in the agent manager: the Automations sidebar entry and list (a DataView over the catalog — trigger in words, next run, on/off, open task), the detail pane (Run now through Background activity; Behavior — enabled, model, push policy; Trigger — schedule presets or custom cron, or the event and its settle wait; the sections an automation contributes through Automations.Section; its sources; the Prompt template with Customized / Reset to default — PromptTemplateBlock, the same editor for any template field an automation declares; and the History of the tasks it filed or started — each row opening its task), the presentation of the exposed `origin` Automation field (its options the live catalog) and `approval` Approval field (Approved / Excluded / Not approved) in every list whose rows reach a task, useTaskApproval / useSetTaskApproval — one task's launch decision, read and written from the task, and automationConfigContributions — how a declaring plugin registers its automation's config document (Automations.Config). Automations registry: defineAutomation declares something that files a task and launches its agent on its own (file kind) or launches agents on existing tasks a few at a time (launch kind: candidates, launched ONLY when a person approved them — the tasks_ext_launch_decision side-table, one decision per task whatever automation launches it, written by the decide-launch and task-approval endpoints alone — concurrency slots held until a task settles or its agent reports — the automations.slot code watcher on every launched task, fed its agent's hand-back (reported / asking) and the task's settled / stopped / held facts through the watch plugin —, and a maxLaunches batch per turn-on after which it turns itself off), and owns its job (automation.<id>) — its config document (defineAutomationConfig: enabled, push policy, model, excluded sources, trigger — a schedule re-installed live on change, or an event whose bursts settle into one run — and the prompt template), the one-open-task dedupe (and, for a file automation whose `watch` is refire, the automations.refire code watcher on each filed task, running it again as soon as that task settles), the filled prompt, the filing (task + category + tasks_ext_origin row in one transaction) and the armed launch. Serves the automations.launch-decisions.all set, exposes the filing automation and the launch decision to every list whose rows reach a task (the `origin` and `approval` fields), and notifies the bell when an automated task needs its person. The automations.catalog value and the automations.tasks collection (the origin side-table, an automation's history) are the machine half's.
+    - **`automations`** — Automations in the agent manager: the Automations sidebar entry and list (a DataView over the catalog — trigger in words, next run, on/off, open task), the detail pane (Run now through Background activity; Behavior — enabled, model, push policy; Trigger — schedule presets or custom cron, or the event and its settle wait; the sections an automation contributes through Automations.Section; its sources; the Prompt template with Customized / Reset to default — PromptTemplateBlock, the same editor for any template field an automation declares; and the History of the tasks it filed or started — each row opening its task), the presentation of the exposed `origin` Automation field (its options the live catalog) in every list whose rows reach a task, and automationConfigContributions — how a declaring plugin registers its automation's config document (Automations.Config). Automations registry: defineAutomation declares something that files a task and launches its agent on its own, and owns its job (automation.<id>) — its config document (defineAutomationConfig: enabled, push policy, model, excluded sources, trigger — a schedule re-installed live on change, or an event whose bursts settle into one run — and the prompt template), the one-open-task dedupe (and, for an automation whose `watch` is refire, the automations.refire code watcher on each filed task, running it again as soon as that task settles), the filled prompt, the filing (task + category + tasks_ext_origin row in one transaction) and the armed launch. Exposes the filing automation to every list whose rows reach a task (the `origin` field), and notifies the bell when an automated task needs its person. The automations.catalog value and the automations.tasks collection (the origin side-table, an automation's history) are the machine half's.
       - Web:
         - Slots:
           - `Automations.Config`
@@ -67483,19 +67482,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Pane.Register` "automation-detail"
           - `Pane.Register` "automations"
           - `Shell.Sidebar` "Automations"
-          - `FieldPresentation.Register` "exposure:tasks_ext_launch_decision"
           - `FieldPresentation.Register` "exposure:tasks_ext_origin"
           - `Notifications.Action` "review-automation"
-        - Uses: 59 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
+        - Uses: 57 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
           - `primitives/css/ui-kit` ×8
           - `network/live/live-state` ×6
           - `primitives/pane` ×6
-          - `network/live` ×5
+          - `network/live` ×4
           - `primitives/data-view` ×4
           - `config_v2` ×3
-          - `infra/endpoints` ×3
           - `conversations/model-provider` ×2
           - `infra/background/catalog` ×2
+          - `infra/endpoints` ×2
           - `primitives/css/control-panel` ×2
           - `apps-core/tabs.useAppLink`
           - `fields/dynamic-enum/config.DynamicEnum`
@@ -67519,79 +67517,57 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `automationConfigContributions`
           - `Automations`
           - `PromptTemplateBlock`
-          - `useSetTaskApproval`
-          - `useTaskApproval`
       - Server:
         - Contributes:
-          - `live.columns.expose` "tasks ← tasks_ext_launch_decision"
           - `live.columns.expose` "tasks ← tasks_ext_origin"
+          - `watchHandler` "automations.refire"
+          - `mandateDefinitionSource` "automations"
+          - `trigger` "automations.task-status"
           - `resource.declare` "automations.catalog"
-          - `resource.declare` "automations.launch-decisions.all"
-          - `resource.declare` "automations.launch-decisions.all:rows"
           - `resource.declare` "automations.tasks"
           - `resource.declare` "automations.tasks:groups"
           - `resource.declare` "automations.tasks:rows"
-          - `watchHandler` "automations.refire"
-          - `watchHandler` "automations.slot"
-          - `mandateDefinitionSource` "automations"
-          - `trigger` "automations.task-status"
-        - Uses: 30 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
-          - `tasks/tasks-core` ×6
-          - `config_v2` ×4
+        - Uses: 24 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
+          - `tasks/tasks-core` ×5
+          - `config_v2` ×3
           - `tasks/orchestration/watch` ×3
           - `database` ×2
-          - `infra/endpoints` ×2
           - `infra/jobs` ×2
-          - `network/live` ×2
           - `infra/entity-extensions.defineExtension`
           - `infra/events.Trigger`
           - `infra/warmup.defineWarmup`
+          - `network/live.LiveColumns`
           - `primitives/log-channels.Log`
           - `shell/notifications.recordNotification`
-          - `tasks/auto-start.listArmedTaskIds`
           - `tasks/orchestration/mandate/definitions.MandateDefinitions`
           - `tasks/task-category.setTaskCategory`
           - `tasks.armTaskAutoStart`
         - DB schema: `plugins/tasks/plugins/automations/server/internal/tables.ts`
-        - Entity extension of:
-          - `tasks/tasks-core` (table `tasks_ext_launch_decision`)
-          - `tasks/tasks-core` (table `tasks_ext_origin`)
+        - Entity extension of: `tasks/tasks-core` (table `tasks_ext_origin`)
         - Exports (types):
           - `Automation`
           - `AutomationDetectCtx`
           - `AutomationFiling`
-          - `AutomationLaunchCtx`
           - `AutomationSpec`
-          - `FileAutomationSpec`
-          - `LaunchAutomationSpec`
-          - `LaunchCandidate`
         - Exports (values):
           - `automationConfigRegistration`
           - `defineAutomation`
           - `tasksOrigin`
-        - Register:
-          - `defineJob('automations.task-status')`
-          - `defineWarmup('automations.launch-sync')`
+        - Register: `defineJob('automations.task-status')`
         - Resources:
-          - `automations.catalog` (push, notified, whole: every registered automation — declared in code, bounded by the composition, whole: the tasks one launch-kind automation holds a slot for — at most its concurrency, whole: what one automation watches — e.g. one per dependency updater, declared in code, whole: one automation's prompt variables — a handful, declared in code, capped: TRIGGER_KINDS.length)
-          - `automations.launch-decisions.all` (keyed)
-          - `automations.launch-decisions.all:rows` (keyed, point)
+          - `automations.catalog` (push, notified, whole: every registered automation — declared in code, bounded by the composition, whole: what one automation watches — e.g. one per dependency updater, declared in code, whole: one automation's prompt variables — a handful, declared in code, capped: TRIGGER_KINDS.length)
           - `automations.tasks` (keyed, window)
           - `automations.tasks:groups` (push)
           - `automations.tasks:rows` (keyed, point)
-        - Routes:
-          - `POST /api/automations/:automationId/launch-decisions`
-          - `PUT /api/tasks/:taskId/approval`
       - Machine:
         - Uses:
           - `network/live.serveCollection`
           - `network/live.serveValue`
       - Core:
-        - Uses: 29 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
-          - `config_v2` ×3
+        - Uses: 25 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
           - `conversations/conversation-view/push-and-exit/capabilities` ×3
           - `conversations/model-provider` ×3
-          - `fields/text/config` ×2
+          - `config_v2` ×2
           - `network/live` ×2
           - `packages/list-bound` ×2
           - `fields/bool/config.boolField`
@@ -67602,9 +67578,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/json/config.jsonField`
           - `fields/multiline-text/config.multilineTextField`
           - `fields/string-list/config.stringListField`
-          - `fields.nullable`
+          - `fields/text/config.textField`
           - `framework/plugin-id.asPluginId`
-          - `infra/endpoints.defineEndpoint`
           - `infra/entity-extensions.defineExtensionShape`
           - `primitives/pane.defineRoute`
           - `tasks/tasks-core.tasksEntityRef`
@@ -67612,23 +67587,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AutomationConfigDefaults`
           - `AutomationConfigFields`
           - `AutomationEntry`
-          - `AutomationKind`
           - `AutomationSettings`
           - `AutomationSource`
           - `AutomationTaskRow`
           - `AutomationTrigger`
           - `Cadence`
           - `CadenceCron`
-          - `LaunchAutomationConfigDefaults`
-          - `LaunchAutomationConfigFields`
-          - `LaunchDecision`
-          - `LaunchDecisionRow`
-          - `OriginRole`
           - `ScheduleSettings`
           - `TriggerKind`
           - `Weekday`
         - Exports (values):
-          - `AUTOMATION_KINDS`
           - `automationDetailRoute`
           - `AutomationEntrySchema`
           - `automationModelField`
@@ -67644,26 +67612,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `cadenceCron`
           - `CADENCES`
           - `cadenceWords`
-          - `decideLaunchEndpoint`
           - `defineAutomationConfig`
-          - `defineLaunchAutomationConfig`
-          - `isLaunchAutomationConfig`
           - `labeledOptions`
-          - `LAUNCH_DECISIONS`
-          - `LaunchDecisionRowSchema`
-          - `launchDecisions`
-          - `launchDecisionShape`
-          - `MAX_DECIDED_TASKS`
-          - `MAX_LAUNCH_CONCURRENCY`
-          - `MAX_LAUNCHES`
-          - `ORIGIN_ROLES`
           - `PromptVariableSchema`
           - `PUSH_POLICY_VARIABLE`
           - `readAutomationSettings`
           - `ScheduleSettingsSchema`
           - `SETTLE_MAX_WAIT_FACTOR`
-          - `SLOT_SETTLED_STATUSES`
-          - `taskApprovalEndpoint`
           - `taskOriginShape`
           - `TRIGGER_KIND_LABELS`
           - `TRIGGER_KINDS`
@@ -67686,7 +67641,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `infra/deps/updates`
           - `tasks/supervisor-roles/spend`
-          - `tasks/task-triage`
           - `upstream`
     - **`decisions`** — Agent decisions, web half: registers the dec and dex id kinds, and the pieces every decision surface shares — DecisionCard (one decision in full: label, state pill, new mark, lineage, question, outcome or Split into, markdown body, one-sentence options with a muted Recommended, the latest exchange with earlier ones folded), decisionPresentation (the pill a state wears) and useMarkDecisionSeen; answering — the drafted answers (decisionDrafts: one browser-only kept work entry keyed by decision, shared by every surface; useDecisionDrafts' part(id) and submit), each agent's section sent on its own the moment all its open decisions are answered (useSendAnsweredSection: a pick, Enter in the note, Got it), DecisionCard answered in place given a draft (options pick, a note or a question, Got it on an FYI, Close on a finished agent's decision, which says its answer will be kept, not sent), SubmitBar — the one sticky Submit (⌘↵) sending every drafted answer, N of M answered, how many go to agents and how many are only kept — and TaskDecisionsPanel, one task's decisions as the conversation tray and the page block draw them (a header folding it, open rows expanding inline into their card, a collapsed N closed row, the Submit scoped to the task; given a side pane's toggle, an icon opening the decisions beside, the panel folding to its header while they are) and TaskDecisions, the same decisions unframed for a pane; the row fields every decision list shares (the state dot, the drafted answer). The surfaces (the inbox, the conversation tray, the page block) are its sub-plugins. Agent decisions, the record: the decisions table (one per question an agent asks the user, owned by its task, labelled D<n>, in state decision / action / fyi / other / closed with an outcome) and its append-only thread (decision_exchanges: answers, questions and the agent's replies, notes); each decision's thread facts materialized per decision (decision_exchange_facts), from which the decisions.list window derives the inbox tab (needs / sent / fyi / closed) and the new mark; decisions.exchanges, one decision's thread; the decision history source (every edit a version, the closed version pinned before a reopen); and the open_decision / update_decision / list_decisions MCP tools, granted by decisions.open — a supervisor's root only (update_decision edits a decision's question, body and option texts with Edit-style old_string/new_string edits, or rewrites a field whole; a closed decision accepts only notes and replies unless the call reopens it), and read_decision (any agent: one decision of any task in full — body, options, thread — by its id, or a label of the caller's task; what a page's <task-decisions> excerpt points to and what an agent reads before editing); POST /api/decisions/:decisionId/seen stamps seen_at when the user opens one.
       - Web:
@@ -70520,7 +70474,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cli:
         - Exports (types): `CheckoutTrack`
         - Exports (values): `checkoutTrack`
-    - **`task-triage`** — The Triage card in the task detail: the state chip and when it ran (or its place in the queue) in the header, with Conversation (the run's, for follow-up questions) and Re-run; the body per state — Run triage when none, a placeholder while queued or running, the read (Verdict · Priority · Type · Risk, the summary, one question with one-click answers), greyed under a Re-run notice when stale, the error with Re-run when failed — then the person's autosaved note and the Approve / ✓ Approved toggle, which needs no triage. Presents the exposed Triage, Priority, Type and Last triaged fields in every task list, and registers the triage config (automatic triage of new sidequests, its model picked from the live model catalog). Owns task triage: the tasks_ext_triage side-table (one read per task — run state queued / running / done / stale / failed, verdict, MoSCoW priority, type, risk, context, one one-click question) and tasks_ext_triage_note (the person's note, fed to every run). A run is a read-only `system` conversation in a `tasks.triage` scratch workspace (Edit / Write / NotebookEdit / Bash denied) under the triaged task's own `Triage: …` run task (System category, subject `task-triage`), reporting through its task_submit_triage MCP tool; a dispatcher job launches queued runs `concurrency` at a time. While `triageSidequests` is on (default, main only) it queues a read of each ready sidequest that has none — when a task becomes a sidequest or a sidequest becomes ready, backfilled at boot and when the setting turns on. A read goes stale when the task's text changes or after `staleAfterDays`; a run whose conversation closes without a read, or that has not submitted after 30 min, fails. Exposes Triage, Priority, Type and Last triaged to every list of tasks; requestTriage is the API other plugins queue a read with.
+    - **`task-triage`** — The Triage card in the task detail: the state chip and when it ran (or its place in the queue) in the header, with Conversation (the run's, for follow-up questions) and Re-run; the body per state — Run triage when none, a placeholder while queued or running, the read (Verdict · Priority · Type · Risk, the summary, one question with one-click answers), greyed under a Re-run notice when stale, the error with Re-run when failed — then the person's autosaved note. Presents the exposed Triage, Priority, Type and Last triaged fields in every task list, and registers the triage config (automatic triage of new sidequests, its model picked from the live model catalog). Owns task triage: the tasks_ext_triage side-table (one read per task — run state queued / running / done / stale / failed, verdict, MoSCoW priority, type, risk, context, one one-click question) and tasks_ext_triage_note (the person's note, fed to every run). A run is a read-only `system` conversation in a `tasks.triage` scratch workspace (Edit / Write / NotebookEdit / Bash denied) under the triaged task's own `Triage: …` run task (System category, subject `task-triage`), reporting through its task_submit_triage MCP tool; a dispatcher job launches queued runs `concurrency` at a time. While `triageSidequests` is on (default, main only) it queues a read of each ready sidequest that has none — when a task becomes a sidequest or a sidequest becomes ready, backfilled at boot and when the setting turns on. A read goes stale when the task's text changes or after `staleAfterDays`; a run whose conversation closes without a read, or that has not submitted after 30 min, fails. Exposes Triage, Priority, Type and Last triaged to every list of tasks; requestTriage is the API other plugins queue a read with.
       - Web:
         - Contributes:
           - `TaskDetailSlots.Section` "Triage" → `TriageCard`
@@ -70528,12 +70482,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.CollectionItemAction` "task-triage.reads:investigate" → `CollectionInvestigate`
           - `ConfigV2.WebRegister` "config"
           - `DynamicEnum.Options` "Model"
-        - Uses: 36 symbols — full list in [`plugins/tasks/plugins/task-triage/REFERENCE.md`](../plugins/tasks/plugins/task-triage/REFERENCE.md)
+        - Uses: 34 symbols — full list in [`plugins/tasks/plugins/task-triage/REFERENCE.md`](../plugins/tasks/plugins/task-triage/REFERENCE.md)
           - `infra/endpoints` ×3
           - `network/live/live-state` ×3
           - `network/live` ×3
           - `primitives/css/ui-kit` ×3
-          - `tasks/automations` ×2
           - `tasks/task-detail` ×2
           - `config_v2.ConfigV2`
           - `conversations/conversation-view.useConversationOpener`
@@ -71121,7 +71074,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/auto-start` (table `tasks_ext_auto_start`)
           - `tasks/task-category` (table `tasks_ext_category`)
           - `tasks/task-effort` (table `tasks_ext_effort`)
-          - `tasks/automations` (table `tasks_ext_launch_decision`)
           - `tasks/task-mandate/manage-grant` (table `tasks_ext_manage_grant`)
           - `tasks/orchestration/watch` (table `tasks_ext_manager`)
           - `tasks/automations` (table `tasks_ext_origin`)

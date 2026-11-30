@@ -856,7 +856,6 @@ serves them.
     - `tasks/auto-start` (table `tasks_ext_auto_start`)
     - `tasks/task-category` (table `tasks_ext_category`)
     - `tasks/task-effort` (table `tasks_ext_effort`)
-    - `tasks/automations` (table `tasks_ext_launch_decision`)
     - `tasks/task-mandate/manage-grant` (table `tasks_ext_manage_grant`)
     - `tasks/orchestration/watch` (table `tasks_ext_manager`)
     - `tasks/automations` (table `tasks_ext_origin`)

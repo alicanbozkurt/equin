@@ -45,7 +45,6 @@
           { "id": "taskType" },
           { "id": "category" },
           { "id": "origin" },
-          { "id": "approval" },
           { "id": "updatedAt" },
           { "id": "triagedAt", "hidden": true }
         ]

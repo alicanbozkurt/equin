@@ -1,9 +1,8 @@
 /**
  * The Triage card, driven through its real components with the live reads,
- * the endpoints, the approval and the conversation opener stubbed: it renders
- * every state of a triage row (none, queued, running, done, stale, failed),
- * stays loading — never "Not triaged" — while the row is unknown, and Approve
- * works whether or not triage ever ran.
+ * the endpoints and the conversation opener stubbed: it renders every state of
+ * a triage row (none, queued, running, done, stale, failed) and stays loading
+ * — never "Not triaged" — while the row is unknown.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,9 +28,7 @@ type RowRead =
 const state = vi.hoisted(() => ({
   rows: {} as Record<string, unknown>,
   queued: [] as unknown[],
-  approval: undefined as unknown,
   calls: [] as { route: string; args: unknown }[],
-  approvals: [] as { taskId: string; approved: boolean }[],
   toggled: [] as string[],
 }));
 
@@ -82,15 +79,6 @@ vi.mock("@plugins/infra/plugins/endpoints/web", async (importOriginal) => {
       },
   };
 });
-
-vi.mock("@plugins/tasks/plugins/automations/web", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useTaskApproval: () => state.approval,
-  useSetTaskApproval: () => (taskId: string, approved: boolean) => {
-    state.approvals.push({ taskId, approved });
-    return Promise.resolve();
-  },
-}));
 
 vi.mock(
   "@plugins/conversations/plugins/conversation-view/web",
@@ -187,9 +175,7 @@ beforeEach(() => {
     "task-triage.notes": { status: "ready", found: false, refetch },
   };
   state.queued = [];
-  state.approval = { status: "ready", data: null, refetch };
   state.calls = [];
-  state.approvals = [];
   state.toggled = [];
 });
 
@@ -309,35 +295,5 @@ describe("TriageCard", () => {
     ).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Re-run/ }));
     expect(state.calls.at(-1)?.route).toBe("POST /api/tasks/:taskId/triage");
-  });
-});
-
-describe("Approve", () => {
-  it("approves a task that was never triaged", () => {
-    triage(null);
-    renderCard();
-    expect(screen.getByText("Approval doesn't require a triage.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-    expect(state.approvals).toEqual([{ taskId: TASK, approved: true }]);
-  });
-
-  it("takes an approval back", () => {
-    triage(null);
-    state.approval = { status: "ready", data: "approved", refetch };
-    renderCard();
-    const button = screen.getByRole("button", { name: /Approved/ });
-    expect(button.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(button);
-    expect(state.approvals).toEqual([{ taskId: TASK, approved: false }]);
-  });
-
-  it("pends while the decision is unknown — never a stand-in Approve", () => {
-    triage(null);
-    state.approval = { status: "loading", refetch };
-    renderCard();
-    const button = screen.getByRole("button", { name: /Approve/ });
-    expect(button).toHaveProperty("disabled", true);
-    fireEvent.click(button);
-    expect(state.approvals).toEqual([]);
   });
 });

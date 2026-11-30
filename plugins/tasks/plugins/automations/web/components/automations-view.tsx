@@ -31,20 +31,12 @@ type OpenState = "open" | "none";
 const stateOf = (r: AutomationEntry): AutomationState =>
   r.enabled ? "on" : "off";
 
-/** The tasks it has under way: a file-kind automation's open filing, or the
- * tasks a launch-kind one started that still hold a slot. */
-const busyTaskIds = (r: AutomationEntry): readonly string[] =>
-  r.kind === "launch"
-    ? r.runningTaskIds
-    : r.openTaskId === null
-      ? []
-      : [r.openTaskId];
 const openOf = (r: AutomationEntry): OpenState =>
-  busyTaskIds(r).length === 0 ? "none" : "open";
+  r.openTaskId === null ? "none" : "open";
 
 /**
- * Every automation — what files a task and launches its agent, or launches
- * agents on existing tasks, with nobody clicking anything — one row each: what
+ * Every automation — what files a task and launches its agent with nobody
+ * clicking anything — one row each: what
  * it is, when it runs, whether it is on, and what it has under way. The set is declared in code, so
  * the catalog is loaded whole.
  */
@@ -93,11 +85,11 @@ export function AutomationsView({
         type: "enum",
         value: openOf,
         options: [
-          { value: "open", label: "Has tasks under way" },
+          { value: "open", label: "Has a task open" },
           { value: "none", label: "Nothing under way" },
         ],
         filterable: true,
-        // What it has under way, as the badge (a count for a launch kind).
+        // Its open task, as the badge.
         cell: (r) => <BusyBadge entry={r} />,
       },
       {
@@ -158,14 +150,8 @@ function ScheduleWords({ entry }: { entry: AutomationEntry }): ReactElement {
   );
 }
 
-/** What it has under way: a file-kind automation's open task, or how many of
- * a launch-kind one's agents are running. */
+/** Its open task: the one it filed that is neither done nor dropped. */
 function BusyBadge({ entry }: { entry: AutomationEntry }): ReactElement | null {
-  if (entry.kind === "launch") {
-    return entry.runningTaskIds.length === 0 ? null : (
-      <Badge variant="info">{`${entry.runningTaskIds.length} running`}</Badge>
-    );
-  }
   return entry.openTaskId === null ? null : (
     <Badge variant="info">Task open</Badge>
   );

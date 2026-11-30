@@ -60,7 +60,7 @@ const SymbolRefSchema: z.ZodType<SymbolRef> = z.custom<SymbolRef>(
   "expected a symbol icon ref",
 );
 
-const AutomationEntryBaseSchema = z.object({
+const AutomationEntryFieldsSchema = z.object({
   id: z.string(),
   label: z.string(),
   icon: SymbolRefSchema,
@@ -83,35 +83,12 @@ const AutomationEntryBaseSchema = z.object({
  * with the config hooks; `enabled` and the trigger are repeated here, as the
  * server resolves them, for the list.
  *
- * By kind (`AUTOMATION_KINDS`):
- * - `file` — `categoryId` is the category its filed tasks get; `openTaskId` is
- *   the task it filed that is neither done nor dropped — at most one, since it
- *   never files beside an open task.
- * - `launch` — `concurrency` is how many of its agents may run at once;
- *   `runningTaskIds` the tasks it launched that still hold a slot (not
- *   released, not settled), newest first; `maxLaunches` how many it launches
- *   once turned on before it turns itself off, `launchedInBatch` how many it
- *   has launched since it was last turned on (0 while off), and
- *   `approvedCount` how many tasks a person approved that are still `new` and
- *   no automation launched yet (an approval is the task's, so every launch
- *   automation reads the same count).
+ * `categoryId` is the category its filed tasks get; `openTaskId` is the task
+ * it filed that is neither done nor dropped — at most one, since it never
+ * files beside an open task.
  */
-export const AutomationEntrySchema = z.discriminatedUnion("kind", [
-  AutomationEntryBaseSchema.extend({
-    kind: z.literal("file"),
-    categoryId: z.string(),
-    openTaskId: z.string().nullable(),
-  }),
-  AutomationEntryBaseSchema.extend({
-    kind: z.literal("launch"),
-    concurrency: z.number().int(),
-    runningTaskIds: wholeList(z.string(), {
-      reason:
-        "the tasks one launch-kind automation holds a slot for — at most its concurrency",
-    }),
-    maxLaunches: z.number().int(),
-    launchedInBatch: z.number().int(),
-    approvedCount: z.number().int(),
-  }),
-]);
+export const AutomationEntrySchema = AutomationEntryFieldsSchema.extend({
+  categoryId: z.string(),
+  openTaskId: z.string().nullable(),
+});
 export type AutomationEntry = z.infer<typeof AutomationEntrySchema>;
