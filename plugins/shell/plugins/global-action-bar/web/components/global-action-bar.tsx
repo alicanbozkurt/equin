@@ -130,9 +130,11 @@ function FloatingTrigger({
 const EDGE_GAP_PX = 8;
 /**
  * How close (px) the dragged bar's centre must come to its home slot's centre
- * to snap back into it on drop.
+ * to snap back into it on drop. Under the collapsed dot's 36px width, so the
+ * dot must sit mostly over the slot: a wider radius pulled the bar into the
+ * corner when it was dropped merely near it.
  */
-const SNAP_RADIUS_PX = 72;
+const SNAP_RADIUS_PX = 24;
 
 interface Point {
   x: number;
