@@ -7,6 +7,7 @@
 
 import noScalingTransform from "./no-scaling-transform";
 import noRawDndKit from "./no-raw-dnd-kit";
+import noRawDragSensor from "./no-raw-drag-sensor";
 import { createRuleTester } from "@plugins/framework/plugins/tooling/plugins/lint/core/testing";
 
 const ruleTester = createRuleTester();
@@ -47,6 +48,27 @@ ruleTester.run("no-raw-dnd-kit", noRawDndKit, {
     {
       code: `const m = import("@dnd-kit/core");`,
       errors: [{ messageId: "rawDndKit" }],
+    },
+  ],
+});
+
+ruleTester.run("no-raw-drag-sensor", noRawDragSensor, {
+  valid: [
+    { code: `import { DndContext, useDroppable } from "@dnd-kit/core";` },
+    { code: `import { useSensors } from "./elsewhere";` },
+  ],
+  invalid: [
+    {
+      code: `import { PointerSensor, useSensors } from "@dnd-kit/core";`,
+      errors: [{ messageId: "rawSensor" }, { messageId: "rawSensor" }],
+    },
+    {
+      code: `import { TouchSensor as T } from "@dnd-kit/core";`,
+      errors: [{ messageId: "rawSensor" }],
+    },
+    {
+      code: `import * as dnd from "@dnd-kit/core";`,
+      errors: [{ messageId: "rawSensor" }],
     },
   ],
 });

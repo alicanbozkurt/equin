@@ -1,0 +1,130 @@
+import { useEffect, type RefObject } from "react";
+import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import {
+  createSwipeTracker,
+  type SwipeDirection,
+  type SwipeEdge,
+  type SwipePoint,
+} from "../../core";
+
+export interface UseSwipeOptions {
+  /** The axis the swipe runs along; omit for an edge swipe (the edge says). */
+  axis?: "x" | "y";
+  /** An edge swipe: only a touch starting at this edge of the element, and
+   *  only travel into it — a stack's Back. */
+  edge?: SwipeEdge;
+  /** How close to the edge (px) an edge swipe must start. Default 24. */
+  edgeWidth?: number;
+  /** Off: no listeners at all. Default on. */
+  enabled?: boolean;
+  /** The finger moved the swipe to `offset` px along its axis — draw it. */
+  onMove?(offset: number): void;
+  /** Released far or fast enough: do the thing. */
+  onSwipe(direction: SwipeDirection): void;
+  /** Released short and slow, or a second finger joined: spring back. */
+  onCancel?(): void;
+}
+
+function sample(t: Touch, time: number): SwipePoint {
+  return { x: t.clientX, y: t.clientY, t: time };
+}
+
+/**
+ * A one-finger swipe on `ref`'s element, by touch: the edge swipe a stack
+ * goes Back with, a sheet's swipe to dismiss, swiping between previews.
+ *
+ * Touch events, not pointer events, so the element keeps its `touch-action`
+ * and scrolls as before across the swipe. Moves that head along the swipe
+ * are cancelled from the first one (inside the slop too: once a browser lets
+ * one through and starts scrolling, it makes the rest uncancellable), and
+ * once the swipe locks onto its axis every move is cancelled, so the page
+ * does not scroll or bounce under it. A finger that moves across the axis
+ * first is a scroll, and the swipe lets it go. So a swipe's own axis does
+ * not scroll inside the element (a horizontal swipe over a sideways
+ * scroller takes its touches); and Safari's own left-edge Back cannot be
+ * cancelled — an edge swipe there competes with it.
+ *
+ * A mouse never swipes: a pointer that can hover drags, and a stack's Back is
+ * its button.
+ */
+export function useSwipe(
+  ref: RefObject<HTMLElement | null>,
+  options: UseSwipeOptions,
+): void {
+  const { axis, edge, edgeWidth, enabled = true } = options;
+  const latest = useLatestRef(options);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return;
+    const tracker = createSwipeTracker({ axis, edge, edgeWidth });
+    let id: number | null = null;
+    let swiping = false;
+
+    /** The finger lifted at `point`, or (null) the touch was taken away — a
+     *  cancelled touch or a second finger never commits. */
+    const finish = (point: SwipePoint | null) => {
+      const was = swiping;
+      id = null;
+      swiping = false;
+      const end = tracker.end(point);
+      if (point !== null && end.kind === "commit")
+        latest.current.onSwipe(end.direction);
+      else if (was) latest.current.onCancel?.();
+    };
+
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        if (id !== null) finish(null);
+        return;
+      }
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const box = el.getBoundingClientRect();
+      id = tracker.start(sample(t, e.timeStamp), box) ? t.identifier : null;
+    };
+
+    const own = (list: TouchList): Touch | null => {
+      for (const t of Array.from(list)) if (t.identifier === id) return t;
+      return null;
+    };
+
+    const onMove = (e: TouchEvent) => {
+      if (id === null) return;
+      const t = own(e.changedTouches);
+      if (!t) return;
+      const move = tracker.move(sample(t, e.timeStamp));
+      if (move.kind === "rejected") {
+        id = null;
+        return;
+      }
+      if (move.kind === "pending") {
+        if (move.leaning && e.cancelable) e.preventDefault();
+        return;
+      }
+      swiping = true;
+      // Ours now: the page must not scroll (or bounce) under the swipe.
+      if (e.cancelable) e.preventDefault();
+      latest.current.onMove?.(move.offset);
+    };
+
+    const onEnd = (e: TouchEvent) => {
+      if (id === null) return;
+      const t = own(e.changedTouches);
+      if (!t) return;
+      finish(e.type === "touchend" ? sample(t, e.timeStamp) : null);
+    };
+
+    // touchmove must be non-passive, or its preventDefault is ignored.
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, [ref, enabled, axis, edge, edgeWidth, latest]);
+}

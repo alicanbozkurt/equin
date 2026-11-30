@@ -196,7 +196,7 @@ It must NOT import `tree` or `data-view` — the dependency graph stays a DAG
 - Web:
   - Uses:
     - `primitives/css/text.Text`
-    - `primitives/sortable-list.useChromePointerSensor`
+    - `primitives/sortable-list.useDragSensors`
   - Exports (types):
     - `RankDragPreview`
     - `RankReorderDndContextProps`

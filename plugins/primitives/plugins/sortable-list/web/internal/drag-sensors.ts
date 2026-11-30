@@ -1,0 +1,111 @@
+import type { PointerEvent, TouchEvent } from "react";
+import {
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type KeyboardSensorOptions,
+  type PointerSensorOptions,
+  type SensorDescriptor,
+  type SensorOptions,
+  type TouchSensorOptions,
+} from "@dnd-kit/core";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { isChromeGesture } from "@plugins/primitives/plugins/dom/plugins/gesture-origin/web";
+import { claimTouchPress } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
+import { DRAG_ACTIVATION } from "@plugins/primitives/plugins/dom/plugins/gestures/core";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+
+/** A mouse or a pen drags after 4px, so a click still clicks. */
+const POINTER_OPTIONS: PointerSensorOptions = {
+  activationConstraint: DRAG_ACTIVATION.pointer,
+};
+
+/**
+ * A finger drags after a 250ms hold, so a finger that moves at once scrolls
+ * the list. dnd-kit calls `onActivation` from the activator — on the press's
+ * `touchstart`, before the hold — so a press on something draggable never
+ * opens the long-press menu: a hold there is a drag (it would win at 250ms
+ * anyway, before the 450ms menu).
+ */
+const TOUCH_OPTIONS: TouchSensorOptions = {
+  activationConstraint: DRAG_ACTIVATION.touch,
+  onActivation: ({ event }) => claimTouchPress(event),
+};
+
+const KEYBOARD_OPTIONS: KeyboardSensorOptions = {
+  coordinateGetter: sortableKeyboardCoordinates,
+};
+
+/**
+ * The one drag-sensor set every dnd-kit context mounts (sortable-list,
+ * rank-reorder, the page editor): no caller writes an activation constraint,
+ * so every drag in the app answers a mouse, a pen and a finger the same way.
+ *
+ * - **Mouse and pen** — pointer events, after `DRAG_ACTIVATION.pointer`.
+ * - **Finger** — touch events, after `DRAG_ACTIVATION.touch`'s hold. dnd-kit's
+ *   TouchSensor cancels the touch's moves once it activates, so the page does
+ *   not scroll under the drag, while a finger that moves before the hold
+ *   ends is left to scroll. (The pointer sensor ignores touch pointers, so
+ *   the two never both start.) Mounted only where the user points by touch
+ *   (`useIsTouch`): the sensor keeps a non-passive `touchmove` listener on the
+ *   window while it is mounted — iOS needs one in place before the touch for
+ *   the drag's `preventDefault` to hold — which makes the browser wait for
+ *   the page before it starts any touch scroll. A mouse device never pays
+ *   for that; a touch laptop whose mouse hovers drags by mouse only.
+ * - **Keyboard** — with `keyboard`, Space/Enter on the handle picks the item
+ *   up and the arrows move it among sortable neighbours.
+ *
+ * Every activator fires only on a press that is the handle's own
+ * (`isChromeGesture`): not one bubbled through React from a portaled popover
+ * opened inside the handle, and not one in text entry. Without it, a
+ * press-and-drag selecting text in a pane header's popover or its path
+ * editor picked the whole column up instead.
+ */
+export function useDragSensors({
+  keyboard = false,
+}: { keyboard?: boolean } = {}): SensorDescriptor<SensorOptions>[] {
+  const pointer = useSensor(chromePointerSensor(), POINTER_OPTIONS);
+  const touch = useSensor(chromeTouchSensor(), TOUCH_OPTIONS);
+  const keys = useSensor(KeyboardSensor, KEYBOARD_OPTIONS);
+  return useSensors(
+    pointer,
+    useIsTouch() ? touch : null,
+    keyboard ? keys : null,
+  );
+}
+
+let pointerClass: typeof PointerSensor | undefined;
+let touchClass: typeof TouchSensor | undefined;
+
+// Defined on first use, not at module load: build-time barrel imports load
+// this module against stubbed dnd-kit, whose sensors are no classes.
+function chromePointerSensor(): typeof PointerSensor {
+  pointerClass ??= class ChromePointerSensor extends PointerSensor {
+    static override activators = [
+      {
+        eventName: "onPointerDown" as const,
+        handler: (event: PointerEvent, opts: PointerSensorOptions): boolean =>
+          event.pointerType !== "touch" &&
+          isChromeGesture(event) &&
+          PointerSensor.activators.every((a) => a.handler(event, opts)),
+      },
+    ];
+  };
+  return pointerClass;
+}
+
+function chromeTouchSensor(): typeof TouchSensor {
+  touchClass ??= class ChromeTouchSensor extends TouchSensor {
+    static override activators = [
+      {
+        eventName: "onTouchStart" as const,
+        handler: (event: TouchEvent, opts: TouchSensorOptions): boolean =>
+          isChromeGesture(event) &&
+          TouchSensor.activators.every((a) => a.handler(event, opts)),
+      },
+    ];
+  };
+  return touchClass;
+}

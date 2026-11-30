@@ -37921,8 +37921,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `Core.Root`
           - `Core.Boot`
-        - Slot contributors: 49 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `Core.Root` ×47
+        - Slot contributors: 50 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `Core.Root` ×48
           - `Core.Boot` ×2
       - Core:
         - Uses:
@@ -38012,8 +38012,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 127 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `primitives` ×29
+        - Imported by: 128 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `primitives` ×30
           - `apps` ×23
           - `ui` ×11
           - `reports` ×9
@@ -50118,7 +50118,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/scope/dom-scope.defineDomScope`
           - `primitives/scope/scoped-store.defineScopedStore`
           - `primitives/select-scope.ContentScope`
-          - `primitives/sortable-list.useChromePointerSensor`
+          - `primitives/sortable-list.useDragSensors`
           - `primitives/sync-status.useReportSync`
           - `primitives/text-editor/decorator-nav.DecoratorNavPlugin`
           - `shell/notifications.useToast`
@@ -58425,6 +58425,44 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/sortable-list`
           - Web:
             - Exports (values): `isChromeGesture`
+        - **`gestures`** — The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimTouchPress(touchStart) stands it down on a press a touch drag takes). useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
+          - Web:
+            - Contributes: `Core.Root` → `LongPressMenuRoot`
+            - Uses: `primitives/latest-ref.useLatestRef`
+            - Exports (types): `UseSwipeOptions`
+            - Exports (values):
+              - `claimTouchPress`
+              - `useSwipe`
+          - Cross-plugin:
+            - Imported by:
+              - `primitives/overlay/image-viewer`
+              - `primitives/sortable-list`
+          - Core:
+            - Exports (types):
+              - `ClientPoint`
+              - `PanZoom`
+              - `PanZoomHandlers`
+              - `PanZoomPointer`
+              - `PressPhase`
+              - `SwipeBox`
+              - `SwipeDirection`
+              - `SwipeEdge`
+              - `SwipeEnd`
+              - `SwipeMove`
+              - `SwipeOptions`
+              - `SwipePoint`
+              - `SwipeTracker`
+            - Exports (values):
+              - `createPanZoom`
+              - `createSwipeTracker`
+              - `DRAG_ACTIVATION`
+              - `driftedPastSlop`
+              - `LONG_PRESS_MS`
+              - `nativeMenuAction`
+              - `PAN_THRESHOLD`
+              - `PRESS_SLOP`
+              - `SWIPE_COMMIT_FRACTION`
+              - `SWIPE_COMMIT_VELOCITY`
         - **`in-view`** — The one sanctioned home for new IntersectionObserver: createInViewWatcher(onChange, options) is the DOM layer, owning the WeakSet enrollment rule so a re-enrollment pass costs nothing, and useInView(target, onChange, {deps}) is the React layer — observes one element, hands the most recent entry of each batch to a stabilised callback, and rebuilds the observer only when deps change (the rebuild is what re-delivers against a still-intersecting element). <MountWhenNear fallback scrollRoot?> mounts a heavy section only once its box nears the visible part of its scroller, then keeps it (a dashboard pays for what is on screen, not for every section below the fold). useNear(boxRef, {rootMargin?, scrollRoot?}) is the non-latching read: whether the box is near the visible part of its scroller now, following it both ways (false in a hidden subtree) — for what a list row holds only while it can be seen, such as its live reads.
           - Web:
             - Uses: `primitives/latest-ref.useEventCallback`
@@ -58485,6 +58523,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `phone-window`
               - `primitives/css/ui-kit`
               - `primitives/dom/input-mode/view-option`
+              - `primitives/sortable-list`
           - Exemptions:
             - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
             - Exempted by:
@@ -59762,8 +59801,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `seekPredicate`
     - **`latest-ref`** — Latest-value ref idiom as a primitive: useLatestRef(value) mirrors the latest value into a ref written in render (read only in callbacks/effects), useEventCallback(fn) is the stable-identity callback built on it, and useLatestStore(value) / useLatestSelector(store, select) hand a per-render value down to many memoized readers, each re-rendering only when its own selected answer changes. The single sanctioned home + exemption for the idiom, so react-hooks/refs can be enforced at error.
       - Cross-plugin:
-        - Imported by: 97 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
-          - `primitives` ×36
+        - Imported by: 98 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
+          - `primitives` ×37
           - `apps` ×26
           - `page` ×6
           - `conversations` ×3
@@ -62045,7 +62084,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Uses:
           - `primitives/css/text.Text`
-          - `primitives/sortable-list.useChromePointerSensor`
+          - `primitives/sortable-list.useDragSensors`
         - Exports (types):
           - `RankDragPreview`
           - `RankReorderDndContextProps`
@@ -62688,10 +62727,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wish`
       - Exemptions:
         - Exempts itself from: `react-compiler:no-silent-skips` — `web/internal/slot-order.ts` (debt)
-    - **`sortable-list`** — Generic sortable list primitive with smooth displacement animations. Wraps @dnd-kit/sortable into SortableList + SortableItem components, its pointer sensor useChromePointerSensor (activates only on a press that is the handle's own — not one bubbled from a portaled popover, not one in text entry — and is the one every drag primitive mounts), plus DeferredSortableList / DeferredSortableHost for a list draggable only in a mode (no drag machinery mounted while disabled, items never remounted by the toggle; its items are deferred-item's DeferredSortableItem, which imports no dnd-kit).
+    - **`sortable-list`** — Generic sortable list primitive with smooth displacement animations. Wraps @dnd-kit/sortable into SortableList + SortableItem components, useDragSensors — the one drag-sensor set every dnd-kit context mounts (mouse and pen after 4px, a finger after a 250ms hold so a moving finger still scrolls, keyboard on request; each activating only on a press that is the handle's own — not one bubbled from a portaled popover, not one in text entry), plus DeferredSortableList / DeferredSortableHost for a list draggable only in a mode (no drag machinery mounted while disabled, items never remounted by the toggle; its items are deferred-item's DeferredSortableItem, which imports no dnd-kit).
       - Web:
         - Uses:
           - `primitives/dom/gesture-origin.isChromeGesture`
+          - `primitives/dom/gestures.claimTouchPress`
+          - `primitives/dom/input-mode.useIsTouch`
           - `primitives/sortable-list/deferred-item.ItemBindingProvider`
           - `primitives/sortable-list/deferred-item.ItemBindingStore`
           - `primitives/sortable-list/deferred-item.useItemBindingStore`
@@ -62709,7 +62750,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `rectSortingStrategy`
           - `SortableItem`
           - `SortableList`
-          - `useChromePointerSensor`
+          - `useDragSensors`
       - Cross-plugin:
         - Imported by:
           - `apps-core/tab-bar`
@@ -62726,7 +62767,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reorder/editor`
           - `tasks/task-draft-form`
       - Exemptions:
-        - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
+        - Exempts itself from:
+          - `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
+          - `sortable-list/no-raw-drag-sensor` — `web/internal/drag-sensors.ts` (sanctioned)
         - Exempted by:
           - `page/editor` (0 debt)
           - `primitives/rank-reorder` (0 debt)

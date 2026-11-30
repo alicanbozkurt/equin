@@ -2,22 +2,18 @@ import { createContext, useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
   closestCenter,
-  useSensor,
-  useSensors,
   type CollisionDetection,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
-  sortableKeyboardCoordinates,
   verticalListSortingStrategy,
   horizontalListSortingStrategy,
   type SortingStrategy,
 } from "@dnd-kit/sortable";
-import { useChromePointerSensor } from "./chrome-pointer-sensor";
+import { useDragSensors } from "./drag-sensors";
 
 export interface SortableListProps {
   items: string[];
@@ -56,9 +52,6 @@ export interface SortableListProps {
 /** Whether the enclosing `SortableList` mounts the keyboard sensor. */
 export const SortableKeyboardContext = createContext(false);
 
-/** 4px before a press becomes a drag, so a click on an item still clicks. */
-const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
-
 /** Cross-axis margin (px) a release must clear past the strip to count as a tear-off. */
 const TEAR_OFF_MARGIN = 24;
 
@@ -80,11 +73,7 @@ export function SortableList({
     (orientation === "horizontal"
       ? horizontalListSortingStrategy
       : verticalListSortingStrategy);
-  const pointerSensor = useChromePointerSensor(POINTER_SENSOR_OPTIONS);
-  const keyboardSensor = useSensor(KeyboardSensor, {
-    coordinateGetter: sortableKeyboardCoordinates,
-  });
-  const sensors = useSensors(pointerSensor, keyboard ? keyboardSensor : null);
+  const sensors = useDragSensors({ keyboard: keyboard === true });
   const [activeId, setActiveIdState] = useState<string | null>(null);
   const setActiveId = (id: string | null) => {
     setActiveIdState(id);

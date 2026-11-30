@@ -4,16 +4,14 @@ import {
   MeasuringStrategy,
   closestCenter,
   getClientRect,
-  useSensors,
   type ClientRect,
   type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
   type MeasuringConfiguration,
-  type PointerSensorOptions,
 } from "@dnd-kit/core";
-import { useChromePointerSensor } from "@plugins/primitives/plugins/sortable-list/web";
+import { useDragSensors } from "@plugins/primitives/plugins/sortable-list/web";
 import {
   SortableContext,
   rectSortingStrategy,
@@ -153,10 +151,7 @@ export function RankReorderProvider({
   measuringAlways,
   children,
 }: RankReorderProviderProps) {
-  // Module-level sensor options: `useSensor` memoizes on the options object, so
-  // an inline literal would mint new sensors — and so new activator listeners
-  // on every sortable row — on every render.
-  const sensors = useSensors(useChromePointerSensor(POINTER_SENSOR_OPTIONS));
+  const sensors = useDragSensors();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeKind, setActiveKind] = useState<"row" | "group" | null>(null);
   const [preview, setPreview] = useState<RankDragPreview | null>(null);
@@ -513,11 +508,6 @@ function unite(a: ClientRect, b: ClientRect): ClientRect {
     height: bottom - top,
   };
 }
-
-/** 4px before a press becomes a drag, so a click on a row still activates it. */
-const POINTER_SENSOR_OPTIONS: PointerSensorOptions = {
-  activationConstraint: { distance: 4 },
-};
 
 /**
  * The targets laid over the rows (the new-group card, group headers, empty

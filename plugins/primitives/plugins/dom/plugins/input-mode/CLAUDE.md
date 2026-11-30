@@ -107,6 +107,7 @@ So the meta tag and the inset variables land together, with the one
     - `phone-window`
     - `primitives/css/ui-kit`
     - `primitives/dom/input-mode/view-option`
+    - `primitives/sortable-list`
 - Exemptions:
   - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
   - Exempted by:

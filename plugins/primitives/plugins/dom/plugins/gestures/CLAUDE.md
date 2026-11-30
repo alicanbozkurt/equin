@@ -1,0 +1,142 @@
+# gestures
+
+The touch gestures every app shares, so no app writes its own: long-press,
+touch drag, swipe, pinch. Built on `input-mode` (P1) in spirit, but none of it
+reads the mode: each gesture answers the pointer that made it (a touch laptop
+keeps its mouse behaviour and still long-presses by finger).
+
+| You want | Use |
+|---|---|
+| A context menu that also opens by long-press | nothing — write `onContextMenu` (below) |
+| A list a finger can reorder | nothing — every dnd-kit context mounts `sortable-list`'s `useDragSensors()` |
+| A swipe, or the edge swipe a stack goes Back with | `useSwipe(ref, { axis \| edge, onMove, onSwipe, onCancel })` |
+| Pinch-zoom and pan on a surface | `createPanZoom(handlers)` (core) |
+
+## Long-press is a `contextmenu`
+
+There is one context-menu path: the `contextmenu` event. A mouse fires it on
+right-click; Android fires it on a long-press; iOS never does. So
+`LongPressMenuRoot` (a `Core.Root`, installed once) watches touch presses on
+the window, and a press held `LONG_PRESS_MS` (450) within
+`PRESS_SLOP` (8px) dispatches a `contextmenu` `PointerEvent` at its target —
+at the finger's point, `pointerType: "touch"`. Every `onContextMenu` in the
+app, today's and tomorrow's, opens by touch with nothing to wire, and there
+is no second spelling to forget.
+
+Exactly one `contextmenu` reaches the handlers per press:
+
+- **The browser's comes first** (Android): it is the menu; the timer stands down.
+- **Ours comes first and a handler took it** (`preventDefault`): the
+  browser's, if it follows, is swallowed before any handler sees it, as is
+  the click of that release (matched by pointer where the click names one;
+  any new press forgets it). Until the release the pressed element neither
+  selects text nor shows the OS callout (iOS would otherwise select the word
+  over the menu) — an inline style on that element, never on `<html>`. A haptic tick where the device has one.
+- **Ours comes and nobody took it**: the browser's own long-press (text
+  selection, a link preview) is left alone.
+
+Not watched: a pen (Windows and Android open the menu on a pen hold
+themselves, and dnd-kit cancels every `contextmenu` while a pen press on a
+draggable is pending, which would read as a menu opened), a press in text
+entry (a field, or an editable region unless its nearest `contenteditable` is
+"false" — the long-press there selects), a second finger (it ends the press),
+a finger that drifts past the slop (a scroll), and a press another gesture
+took: `claimTouchPress(touchStart)` marks the press's `touchstart`, and the
+installer stands down when it reaches the window. The touch drag sensor
+claims every press on something draggable (dnd-kit runs its activation hook
+on the `touchstart`, before the hold): a hold there is a drag, never a menu,
+and Android's own menu is swallowed for the length of it. This relies on the
+browser dispatching a touch's `pointerdown` before its `touchstart`, as
+Chrome and Safari do.
+
+"Claimed" means a handler called `preventDefault` — including one that only
+blocks the browser's menu (Keyboard Party's stage, the browser app's remote
+tab): there, a long-press also eats its release's click. Neither acts on a
+click.
+
+The pure decisions (the timings, the slop, which native event to swallow) are
+in `core/long-press.ts`; the installer is `web/internal/long-press-menu.ts`.
+
+## Touch drag
+
+The activation timings are `DRAG_ACTIVATION` here; the sensors are
+`sortable-list`'s `useDragSensors()` (dnd-kit stays inside the drag
+primitives): a mouse or pen after 4px, a finger after a 250ms hold — a finger
+that moves at once scrolls. The touch sensor is mounted only where
+`useIsTouch()` holds: it keeps a non-passive window `touchmove` listener
+(iOS needs one in place for the drag to stop the scroll), which makes the
+browser wait for the page before starting any touch scroll — a cost a mouse
+device never pays.
+
+## Swipe
+
+`useSwipe(ref, options)` — one finger, touch events, so the element keeps its
+`touch-action` and scrolls as before across the swipe. Moves heading along
+the swipe are cancelled from the first one (inside the slop too: once a
+browser lets one through and starts scrolling, the rest are uncancellable);
+the swipe locks once the finger passes the slop along its axis, and then
+cancels every move (no scroll, no bounce under it); across the axis it lets
+go for good. So the swipe's own axis does not scroll inside the element.
+Safari's left-edge Back cannot be cancelled: in a Safari tab an edge swipe
+competes with it (P8 decides where to enable one). `edge` makes it an edge swipe: only a touch starting within `edgeWidth`
+(24px) of that edge, and only travel into the element (a stack's Back, P8).
+A release commits past 30% of the element's extent or on a 0.4px/ms flick in
+the direction travelled; a flick back cancels however far it went; a
+`touchcancel` or a second finger cancels. The recogniser is pure
+(`core/swipe.ts`, `createSwipeTracker`) and unit-tested.
+
+## Pinch and pan
+
+`createPanZoom(handlers)` turns a surface's pointer events into `onTap`,
+`onPan*` and `onPinch*` (the fingers' distance ratio around their midpoint).
+It says which gesture is happening; the view math stays the caller's. Lifted
+from the image viewer, which now drives its zoom and pan through it. The
+surface claims its touches (`touch-action: none`) and captures each pointer
+on down. Not built yet: double-tap to zoom (the viewer's tap already closes
+it, so a double-tap would delay every close) — add it here when a surface
+wants it.
+
+<!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->
+
+## Plugin reference
+
+- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimTouchPress(touchStart) stands it down on a press a touch drag takes). useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
+- Web:
+  - Contributes: `Core.Root` → `LongPressMenuRoot`
+  - Uses: `primitives/latest-ref.useLatestRef`
+  - Exports (types): `UseSwipeOptions`
+  - Exports (values):
+    - `claimTouchPress`
+    - `useSwipe`
+- Cross-plugin:
+  - Imported by:
+    - `primitives/overlay/image-viewer`
+    - `primitives/sortable-list`
+- Core:
+  - Exports (types):
+    - `ClientPoint`
+    - `PanZoom`
+    - `PanZoomHandlers`
+    - `PanZoomPointer`
+    - `PressPhase`
+    - `SwipeBox`
+    - `SwipeDirection`
+    - `SwipeEdge`
+    - `SwipeEnd`
+    - `SwipeMove`
+    - `SwipeOptions`
+    - `SwipePoint`
+    - `SwipeTracker`
+  - Exports (values):
+    - `createPanZoom`
+    - `createSwipeTracker`
+    - `DRAG_ACTIVATION`
+    - `driftedPastSlop`
+    - `LONG_PRESS_MS`
+    - `nativeMenuAction`
+    - `PAN_THRESHOLD`
+    - `PRESS_SLOP`
+    - `SWIPE_COMMIT_FRACTION`
+    - `SWIPE_COMMIT_VELOCITY`
+
+<!-- AUTOGENERATED:END -->

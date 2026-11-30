@@ -2404,7 +2404,7 @@ mint a dangling one.
     - `primitives/scope/dom-scope.defineDomScope`
     - `primitives/scope/scoped-store.defineScopedStore`
     - `primitives/select-scope.ContentScope`
-    - `primitives/sortable-list.useChromePointerSensor`
+    - `primitives/sortable-list.useDragSensors`
     - `primitives/sync-status.useReportSync`
     - `primitives/text-editor/decorator-nav.DecoratorNavPlugin`
     - `shell/notifications.useToast`

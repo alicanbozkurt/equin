@@ -1,7 +1,7 @@
 # sortable-list
 
 The one way into `@dnd-kit` for a sortable list: `SortableList` owns the
-context, sensors (pointer; keyboard with `keyboard`) and optimistic order;
+context, sensors and optimistic order;
 `SortableItem` owns the node, the activator (`handle` → `handleProps`, ref
 included) and the transform.
 
@@ -14,6 +14,28 @@ it kept coming back. Two lint rules (`lint/`) close it:
 `sortable-list/no-raw-dnd-kit` bans importing `@dnd-kit/*` outside the drag
 primitives (this one, rank-reorder, tree, the page editor) — extend this
 primitive rather than wiring `useSortable` by hand.
+
+## The sensors: one set, for a mouse and a finger
+
+`useDragSensors({ keyboard? })` is the sensor set every dnd-kit context mounts
+— `SortableList`, rank-reorder's two contexts and the page editor. Nobody else
+writes an activation constraint (`sortable-list/no-raw-drag-sensor` refuses
+importing dnd-kit's sensors anywhere else), so every drag answers each kind of
+pointer the same way, with the timings from `primitives/dom/gestures`'
+`DRAG_ACTIVATION`:
+
+- **Mouse and pen** — dnd-kit's pointer sensor after 4px, so a click still
+  clicks. It ignores touch pointers.
+- **Finger** — dnd-kit's touch sensor after a 250ms hold (8px drift allowed).
+  A finger that moves at once is scrolling, and the list scrolls; once the
+  hold activates, the sensor cancels the touch's moves so the page stays put
+  under the drag, and it tells the long-press menu to stand down
+  (`claimTouchPress`): a held drag never opens a context menu.
+- **Keyboard** — with `keyboard`, on a handle (below).
+
+Each activator fires only on a press that is the handle's own
+(`gesture-origin`'s `isChromeGesture`): not one bubbled through React from a
+portaled popover, not one in text entry.
 
 ## The activator: a handle, or a pointer-only whole item
 
@@ -65,10 +87,12 @@ items. Importing this barrel for an item would pull dnd-kit into that bundle.
 
 ## Plugin reference
 
-- Description: Generic sortable list primitive with smooth displacement animations. Wraps @dnd-kit/sortable into SortableList + SortableItem components, its pointer sensor useChromePointerSensor (activates only on a press that is the handle's own — not one bubbled from a portaled popover, not one in text entry — and is the one every drag primitive mounts), plus DeferredSortableList / DeferredSortableHost for a list draggable only in a mode (no drag machinery mounted while disabled, items never remounted by the toggle; its items are deferred-item's DeferredSortableItem, which imports no dnd-kit).
+- Description: Generic sortable list primitive with smooth displacement animations. Wraps @dnd-kit/sortable into SortableList + SortableItem components, useDragSensors — the one drag-sensor set every dnd-kit context mounts (mouse and pen after 4px, a finger after a 250ms hold so a moving finger still scrolls, keyboard on request; each activating only on a press that is the handle's own — not one bubbled from a portaled popover, not one in text entry), plus DeferredSortableList / DeferredSortableHost for a list draggable only in a mode (no drag machinery mounted while disabled, items never remounted by the toggle; its items are deferred-item's DeferredSortableItem, which imports no dnd-kit).
 - Web:
   - Uses:
     - `primitives/dom/gesture-origin.isChromeGesture`
+    - `primitives/dom/gestures.claimTouchPress`
+    - `primitives/dom/input-mode.useIsTouch`
     - `primitives/sortable-list/deferred-item.ItemBindingProvider`
     - `primitives/sortable-list/deferred-item.ItemBindingStore`
     - `primitives/sortable-list/deferred-item.useItemBindingStore`
@@ -86,7 +110,7 @@ items. Importing this barrel for an item would pull dnd-kit into that bundle.
     - `rectSortingStrategy`
     - `SortableItem`
     - `SortableList`
-    - `useChromePointerSensor`
+    - `useDragSensors`
 - Cross-plugin:
   - Imported by:
     - `apps-core/tab-bar`
@@ -103,7 +127,9 @@ items. Importing this barrel for an item would pull dnd-kit into that bundle.
     - `reorder/editor`
     - `tasks/task-draft-form`
 - Exemptions:
-  - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
+  - Exempts itself from:
+    - `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
+    - `sortable-list/no-raw-drag-sensor` — `web/internal/drag-sensors.ts` (sanctioned)
   - Exempted by:
     - `page/editor` (0 debt)
     - `primitives/rank-reorder` (0 debt)

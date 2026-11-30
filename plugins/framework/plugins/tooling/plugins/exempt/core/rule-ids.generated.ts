@@ -215,6 +215,7 @@ export type ExemptableRuleId =
   | "sink-safety/no-adhoc-file-sink"
   | "sink-safety/no-adhoc-profiler-seam"
   | "sortable-list/no-raw-dnd-kit"
+  | "sortable-list/no-raw-drag-sensor"
   | "sortable-list/no-scaling-transform"
   | "source-read-safety/no-text-source-read"
   | "space-ramp/no-dead-spacing"

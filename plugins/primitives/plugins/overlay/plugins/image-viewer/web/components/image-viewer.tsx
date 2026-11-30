@@ -883,7 +883,7 @@ function ViewerFrame({
               );
           }}
           onPointerMove={(e) => {
-            if (!video) gestures.pointerMove(e.nativeEvent, e.currentTarget);
+            if (!video) gestures.pointerMove(e.nativeEvent);
           }}
           onPointerUp={(e) => {
             if (!video) gestures.pointerUp(e.nativeEvent);

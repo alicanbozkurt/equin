@@ -132,6 +132,8 @@ handler, the `?` sheet and the button tooltips all read.
 
 ## Internals worth knowing
 
+- Tap, pan and pinch are recognised by `primitives/dom/gestures`' `createPanZoom`;
+  `web/internal/stage-gestures.ts` only maps them onto the view controller.
 - A drag or wheel zoom renders no React: the view lives in a scoped store that a
   subscription writes straight onto the `<img>`; readouts subscribe to their slice
   with `useSelector`. The geometry is pure, in `core/internal/view-model.ts`.
