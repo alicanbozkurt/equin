@@ -29,7 +29,12 @@ import {
  * `Record<Status, StatusDotPaint>`), spread straight onto `<StatusDot>`.
  */
 export type StatusDotPaint =
-  | { tone: StatusTone; hollow?: boolean; colorClass?: never; ringClass?: never }
+  | {
+      tone: StatusTone;
+      hollow?: boolean;
+      colorClass?: never;
+      ringClass?: never;
+    }
   | { colorClass: string; ringClass?: never; tone?: never }
   | { ringClass: string; colorClass?: never; tone?: never };
 

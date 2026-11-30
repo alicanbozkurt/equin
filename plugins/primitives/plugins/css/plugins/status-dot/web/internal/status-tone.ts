@@ -16,12 +16,7 @@ import type { BadgeVariant } from "@plugins/primitives/plugins/css/plugins/badge
  * - `faint` — not started, or over and out of the way (new, closed, dropped).
  */
 export type StatusTone =
-  | "live"
-  | "attention"
-  | "success"
-  | "failed"
-  | "neutral"
-  | "faint";
+  "live" | "attention" | "success" | "failed" | "neutral" | "faint";
 
 /** A tone's paint on a dot-shaped element: filled, or a hollow ring. */
 export const STATUS_TONE_FILL: Record<StatusTone, string> = {

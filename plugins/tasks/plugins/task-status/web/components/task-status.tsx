@@ -72,7 +72,9 @@ export const STATUS_META: Record<
           ? STATUS_TONE_BADGE[tone]
           : "muted",
         badgeClassName:
-          status === "dropped" ? cn("text-muted-foreground/60 italic") : undefined,
+          status === "dropped"
+            ? cn("text-muted-foreground/60 italic")
+            : undefined,
       },
     ];
   }),
