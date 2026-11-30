@@ -82,6 +82,12 @@ const BINARY_EXTENSIONS = new Set([
   "psd",
   "sketch",
   "fig",
+  // signatures and certificates (DER: a mail's smime.p7s)
+  "p7s",
+  "p7m",
+  "p7c",
+  "der",
+  "cer",
 ]);
 
 /** Whether the path's extension names a binary format (by name, not bytes). */

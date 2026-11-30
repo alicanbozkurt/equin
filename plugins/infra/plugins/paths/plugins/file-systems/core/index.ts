@@ -1,11 +1,18 @@
 export {
   FileLocationSchema,
+  contentTrust,
   locationKey,
   locationName,
   opensNatively,
   sameLocation,
 } from "./internal/location";
-export type { FileLocation, FileSystemKind } from "./internal/location";
+export type {
+  AssetFile,
+  ContentTrust,
+  FileLocation,
+  FileSource,
+  FileSystemKind,
+} from "./internal/location";
 export { contentTypeOf } from "./internal/content-type";
 export {
   FILE_BYTES_MAX,

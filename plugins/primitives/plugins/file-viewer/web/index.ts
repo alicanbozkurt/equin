@@ -22,6 +22,7 @@ export {
 } from "./components/no-preview";
 export {
   useFileRenderers,
+  useHasPreview,
   type FileRendererExpand,
   type FileRenderersHandle,
 } from "./components/use-file-renderers";

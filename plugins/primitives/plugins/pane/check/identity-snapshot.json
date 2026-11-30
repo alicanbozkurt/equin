@@ -553,6 +553,12 @@
       "parent": "logs"
     },
     {
+      "paneId": "mail-attachment",
+      "segment": "attachment/:threadId/:messageId/:partId",
+      "appIndex": false,
+      "parent": null
+    },
+    {
       "paneId": "mail-thread",
       "segment": "thread/:threadId",
       "appIndex": false,

@@ -7,9 +7,11 @@ import {
   browserFileBytes,
   checkoutFileBytes,
   computerFileBytes,
-  type FileLocation,
+  type FileSource,
 } from "../../core";
+import { useAssetBytes } from "@plugins/infra/plugins/endpoints/web";
 import { checkoutQuery } from "./queries";
+import { assetBytesState } from "./asset-reads";
 
 /**
  * Why a file has no bytes to hand over — a determinate answer about the file,
@@ -78,7 +80,7 @@ function bytesState(
  * the file changes. A refusal that is an answer about the file is
  * `unavailable`, never retried; anything else is an `error`.
  */
-export function useFileBytes(location: FileLocation): FileBytesState {
+export function useFileBytes(location: FileSource): FileBytesState {
   const computer = useLive(
     computerFileBytes,
     location.fs === "computer" ? { path: location.path } : null,
@@ -91,7 +93,10 @@ export function useFileBytes(location: FileLocation): FileBytesState {
     checkoutFileBytes,
     location.fs === "checkout" ? checkoutQuery(location) : null,
   );
+  const asset = useAssetBytes(location.fs === "asset" ? location.asset : null);
   switch (location.fs) {
+    case "asset":
+      return assetBytesState(asset);
     case "computer":
       return bytesState(computer);
     case "browser":

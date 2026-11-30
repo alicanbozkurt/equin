@@ -15,7 +15,7 @@ import {
   locationName,
   type BrowsableFileSystem,
   type FileEntry,
-  type FileLocation,
+  type FileSource,
   type FolderImageSize,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { useFolderListing } from "@plugins/infra/plugins/paths/plugins/file-systems/web";
@@ -35,18 +35,14 @@ import { supportsImage } from "./supports";
  * browsable system's paths are absolute or `~`-rooted, a checkout's relative
  * to its root (`""` at the root).
  */
-function parentDir(file: FileLocation): string {
+function parentDir(file: FileSource): string {
   const slash = file.path.lastIndexOf("/");
   if (file.fs !== "checkout")
     return slash <= 0 ? "/" : file.path.slice(0, slash);
   return slash < 0 ? "" : file.path.slice(0, slash);
 }
 
-function siblingRef(
-  file: FileLocation,
-  dir: string,
-  name: string,
-): FileLocation {
+function siblingRef(file: FileSource, dir: string, name: string): FileSource {
   const path =
     file.fs !== "checkout"
       ? `${dir === "/" ? "" : dir}/${name}`
@@ -65,7 +61,7 @@ interface ImageFacts {
 }
 
 function viewerImage(
-  file: FileLocation,
+  file: FileSource,
   src: string,
   facts: ImageFacts | null,
   transport: Transport,
@@ -108,21 +104,22 @@ const WORKSPACE_READ = { limit: 10_000 };
  * (`pending` says which); a failed read throws. A browsable system's folder
  * is its live listing (`useFolderListing`); a checkout folder is code-api's
  * live `code.dir` (on disk now, or as of the file's ref) — both pushed while
- * read.
+ * read. An endpoint-served file has no folder: the set is the file alone.
  *
  * A folder of a system with image copies (`capabilities.images`: the
  * computer's disk) gives its raster images resized copies (thumbnails, and a
  * screen-sized stage) and, once their headers are read, their pixel sizes.
  */
-export function useFolderImages(file: FileLocation): {
+export function useFolderImages(file: FileSource): {
   images: readonly ViewerImage[];
   /** A folder's listing or sizes are still on their way: the images will
    *  gain their siblings, copies and sizes when they land. */
   pending: boolean;
 } {
   const dir = parentDir(file);
+  // An endpoint-served file has no folder: its set is the file alone.
   const browsable: BrowsableFileSystem | null =
-    file.fs === "checkout" ? null : file.fs;
+    file.fs === "computer" || file.fs === "browser" ? file.fs : null;
   // The listing hook reads a system every render; a checkout reads none.
   const listing = useFolderListing(
     browsable ?? "computer",
@@ -174,13 +171,18 @@ export function useFolderImages(file: FileLocation): {
       break;
   }
   const names = useMemo((): readonly string[] | null => {
-    const entries = browsable !== null ? listedEntries : workspaceEntries;
+    const entries =
+      browsable !== null
+        ? listedEntries
+        : file.fs === "checkout"
+          ? workspaceEntries
+          : null;
     if (entries === null) return null;
     return entries
       .filter((e) => e.kind === "file" && supportsImage(e.name) !== false)
       .map((e) => e.name)
       .sort(byName);
-  }, [browsable, listedEntries, workspaceEntries]);
+  }, [browsable, file.fs, listedEntries, workspaceEntries]);
 
   // The sizes measured so far; none while they are on their way (`pending`),
   // refused or unreadable here — the images then carry no size.
@@ -213,7 +215,7 @@ export function useFolderImages(file: FileLocation): {
 
   // Memoized by the React Compiler (a manual useMemo here cannot be kept).
   const self = locationName(file);
-  const members: readonly { ref: FileLocation; name: string }[] =
+  const members: readonly { ref: FileSource; name: string }[] =
     names === null || !names.includes(self)
       ? [{ ref: file, name: self }]
       : names.map((name) => ({ ref: siblingRef(file, dir, name), name }));

@@ -1,6 +1,6 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
-import type { FileLocation } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import type { FileSource } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import type { FileViewerGit } from "../../core";
 import { FileViewer, resolveRenderers, type ResolvedRenderer } from "../slots";
 import { useStableLocation } from "../internal/use-stable-location";
@@ -42,7 +42,7 @@ export function useFileRenderers({
   file,
   git,
 }: {
-  file: FileLocation;
+  file: FileSource;
   git?: FileViewerGit;
 }): FileRenderersHandle {
   const contributions = FileViewer.Renderer.useContributions();
@@ -74,4 +74,16 @@ export function useFileRenderers({
     () => ({ resolved, active, activeId, setActiveId, expand, setExpand }),
     [resolved, active, activeId, expand],
   );
+}
+
+/**
+ * Whether the viewer has a preview of `file` — a renderer short of the last
+ * resort ("No preview") offers to show it. Decided by the registry alone
+ * (each renderer's `supports()`), so a host can choose between opening the
+ * viewer and handing the file over (a download) before reading a byte.
+ */
+export function useHasPreview(file: FileSource): boolean {
+  const contributions = FileViewer.Renderer.useContributions();
+  const [best] = resolveRenderers(contributions, { file });
+  return best !== undefined && best.tier !== "last-resort";
 }

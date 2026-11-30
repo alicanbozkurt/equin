@@ -1,5 +1,5 @@
 import { fileExtension } from "@plugins/primitives/plugins/file-viewer/core";
-import type { FileLocation } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import type { FileSource } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 
 export type MediaKind = "video" | "audio";
 
@@ -15,7 +15,7 @@ const EXTS: Record<MediaKind, ReadonlySet<string>> = {
 /** By extension, in any file system: every one serves the bytes (`fileUrl`). */
 export function supportsMedia(
   kind: MediaKind,
-  file: FileLocation,
+  file: FileSource,
 ): "native" | false {
   return EXTS[kind].has(fileExtension(file.path)) ? "native" : false;
 }

@@ -2,7 +2,7 @@ import { useLive } from "@plugins/network/plugins/live/web";
 import {
   browserFileStat,
   computerFileStat,
-  type FileLocation,
+  type FileSource,
   type FileStat,
 } from "../../core";
 
@@ -14,7 +14,8 @@ import {
  * - `missing` — nothing is there;
  * - `failed` — refused otherwise, or the read failed (`message` its words);
  * - `undescribed` — nothing to say: a file system this host cannot run, or
- *   one that describes no path (a checkout — its reads say what is there).
+ *   one that describes no path (a checkout, an endpoint-served file — its
+ *   reads say what is there).
  */
 export type FileStatState =
   | { kind: "loading" }
@@ -27,7 +28,7 @@ export type FileStatState =
  * A path's stat, whichever file system holds it — pushed while read, so a
  * file that appears or goes swaps the answer.
  */
-export function useFileStat(location: FileLocation): FileStatState {
+export function useFileStat(location: FileSource): FileStatState {
   const computer = useLive(
     computerFileStat,
     location.fs === "computer" ? { path: location.path } : null,
@@ -45,6 +46,7 @@ export function useFileStat(location: FileLocation): FileStatState {
       read = browser;
       break;
     case "checkout":
+    case "asset":
       return { kind: "undescribed" };
   }
   switch (read.status) {

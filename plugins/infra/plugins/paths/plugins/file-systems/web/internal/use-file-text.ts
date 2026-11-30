@@ -7,10 +7,12 @@ import {
   browserFileText,
   checkoutFileText,
   computerFileText,
-  type FileLocation,
+  type FileSource,
   type FileText,
 } from "../../core";
+import { useAssetBytes } from "@plugins/infra/plugins/endpoints/web";
 import { checkoutQuery } from "./queries";
+import { assetTextState } from "./asset-reads";
 
 /**
  * Why a file has no text to show — a determinate answer about the file, not a
@@ -83,7 +85,7 @@ function textState(
  * on screen kept until the new one lands). Every system's read is declared
  * every render (hooks cannot be conditional); the others read nothing.
  */
-export function useFileText(location: FileLocation): FileTextState {
+export function useFileText(location: FileSource): FileTextState {
   const computer = useLive(
     computerFileText,
     location.fs === "computer" ? { path: location.path } : null,
@@ -96,7 +98,10 @@ export function useFileText(location: FileLocation): FileTextState {
     checkoutFileText,
     location.fs === "checkout" ? checkoutQuery(location) : null,
   );
+  const asset = useAssetBytes(location.fs === "asset" ? location.asset : null);
   switch (location.fs) {
+    case "asset":
+      return assetTextState(asset);
     case "computer":
       return textState(computer);
     case "browser":

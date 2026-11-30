@@ -37,6 +37,33 @@ host's to answer — never the page's server's (no-leak rule 1). Adding a file
 system (Google Drive) is a new row: its declarations here, its server serving
 them, and the web hooks' dispatch.
 
+## Files no file system holds (`AssetFile`)
+
+A reader takes a `FileSource` — a `FileLocation`, or an `AssetFile`: the bytes
+one GET endpoint serves (a mail attachment; any plugin's own byte source),
+named by its `path` (its file name) and its `trust`.
+
+```ts
+const file: AssetFile = {
+  fs: "asset",
+  asset: assetPath(mailAttachment, { threadId, messageId, partId }, {}),
+  path: "invoice.pdf",
+  trust: "untrusted",   // a stranger's bytes: nothing in them runs
+};
+```
+
+- `fileUrl` is the asset itself; `useFileBytes` / `useFileText` read it with
+  endpoints' `useAssetBytes` over the subtree's transport (so an in-browser
+  host serves it too), the text under the same rules as every system's `text`
+  (2 MiB cap, a NUL in the first 8 KB is `binary`); `useFileStat` is
+  `undescribed`; `opensNatively` is false.
+- No folder, no move, no live change signal: what the endpoint serves is the
+  file. What needs a file system (`useFolderListing`, `useFileMove`, a drag)
+  keeps taking a `FileLocation`.
+- `contentTrust(source)` — `own` for every file-system file, the asset's
+  declared `trust` otherwise. A reader that could run what a file holds (the
+  file viewer's HTML page) runs nothing of an `untrusted` one.
+
 ## The reads
 
 - **Refusals**, the same codes on every system: `invalid-path`, `missing`,
@@ -126,6 +153,7 @@ file viewer all name a file system and read through here.
   - Resources: `files.systems` (push, fixed, whole: the closed set of file systems, at most one entry each)
 - Web:
   - Uses:
+    - `infra/endpoints.useAssetBytes`
     - `infra/endpoints.useEndpointMutation`
     - `network/live.useLive`
   - Exports (types):
@@ -149,6 +177,7 @@ file viewer all name a file system and read through here.
 - Core:
   - Uses:
     - `framework/product-name.LEGACY_IDS`
+    - `infra/endpoints.assetKey`
     - `infra/endpoints.assetPath`
     - `infra/endpoints.AssetPath`
     - `infra/endpoints.blob`
@@ -158,7 +187,9 @@ file viewer all name a file system and read through here.
     - `packages/list-bound.cappedList`
     - `packages/list-bound.wholeList`
   - Exports (types):
+    - `AssetFile`
     - `BrowsableFileSystem`
+    - `ContentTrust`
     - `DirPeekValue`
     - `DraggedFile`
     - `DraggedFiles`
@@ -181,6 +212,7 @@ file viewer all name a file system and read through here.
     - `FileRemoveOutcome`
     - `FileRemoveResult`
     - `FileRenameResult`
+    - `FileSource`
     - `FileStat`
     - `FileStatValue`
     - `FileSystemCapabilities`
@@ -235,6 +267,7 @@ file viewer all name a file system and read through here.
     - `computerImageSizes`
     - `computerResizedAsset`
     - `computerVolume`
+    - `contentTrust`
     - `contentTypeOf`
     - `dirPeekOf`
     - `FILE_ADD_MAX_BYTES`
@@ -296,9 +329,9 @@ file viewer all name a file system and read through here.
     - `snapEdge`
     - `writeFileLocations`
 - Cross-plugin:
-  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 28 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×10
-    - `apps` ×6
+    - `apps` ×7
     - `conversations` ×4
     - `infra` ×3
     - `active-data/folder-link`

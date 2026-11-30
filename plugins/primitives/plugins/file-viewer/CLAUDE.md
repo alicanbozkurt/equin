@@ -6,7 +6,19 @@ the browser's storage, or a checkout (on disk now, or as of a git `version`).
 Renderers read it through file-systems' `useFileText` / `useFileBytes` /
 `fileUrl` — a renderer never branches on the file system. Every system serves
 every file's bytes, so PDF, media and images preview wherever the file lives
-(the in-browser demo's storage included).
+(the in-browser demo's storage included). The viewer takes a `FileSource`:
+a file no file system holds — the bytes one GET endpoint serves, an
+`AssetFile` (a mail attachment) — renders with the same renderers, read
+through the same hooks (`infra/paths/file-systems`, "Files no file system
+holds"); it has no folder (the image renderer's set is the file alone), and a
+stranger's (`trust: "untrusted"`) file loads nothing it names: its HTML page
+runs no script and fetches nothing, its markdown's images show as their alt
+text (`<Markdown untrusted>`).
+- `useHasPreview(file)` says whether a renderer short of the last resort
+  offers to show the file — a host's choice between opening the viewer and
+  handing the file over (a download), made before reading a byte.
+- A file with no default app to open it (any but the computer's disk) gets a
+  Download of its bytes in the "No preview" body.
 
 - `locationForPath(checkout, path, { root? })` (core) turns a path as a
   conversation spells it into a location: relative (or absolute inside `root`)
@@ -56,9 +68,10 @@ every file's bytes, so PDF, media and images preview wherever the file lives
     - `FileViewer.Renderer` ← `primitives.file-viewer.markdown`
     - `FileViewer.Renderer` ← `primitives.file-viewer.media`
     - `FileViewer.Renderer` ← `primitives.file-viewer.pdf`
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra/endpoints` ×2
+    - `primitives/css/ui-kit` ×2
     - `primitives/pane` ×2
-    - `infra/endpoints.useEndpointMutation`
     - `infra/paths/file-systems.useFileStat`
     - `primitives/css/center.Center`
     - `primitives/css/column.Column`
@@ -70,7 +83,6 @@ every file's bytes, so PDF, media and images preview wherever the file lives
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/toggle-chip.ToggleChip`
-    - `primitives/css/ui-kit.Button`
     - `primitives/file-type.FileTypeIcon`
     - `primitives/filepath-breadcrumb.FilepathBreadcrumb`
     - `primitives/icon-button.IconButton`
@@ -101,6 +113,7 @@ every file's bytes, so PDF, media and images preview wherever the file lives
     - `UnloadedFile`
     - `useArchiveMembership`
     - `useFileRenderers`
+    - `useHasPreview`
     - `useOpenHostFile`
 - Cross-plugin:
   - Uses tokens:
@@ -113,6 +126,7 @@ every file's bytes, so PDF, media and images preview wherever the file lives
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `apps/file-explorer/browser`
+    - `apps/mail/reader`
     - `apps/sonata/sources/midi/file-preview`
     - `conversations/conversation-view/artifacts/screenshot`
     - `conversations/conversation-view/code/file-pane`

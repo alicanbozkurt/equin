@@ -6,7 +6,7 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
   MACOS_FILES_AND_FOLDERS_SETTINGS,
-  type FileLocation,
+  type FileSource,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { useFileStat } from "@plugins/infra/plugins/paths/plugins/file-systems/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -29,7 +29,7 @@ export function ReadGate({
   file,
   children,
 }: {
-  file: FileLocation;
+  file: FileSource;
   children: ReactNode;
 }) {
   const stat = useFileStat(file);

@@ -74,6 +74,16 @@ export function assetPath<TParams, TQuery>(
 }
 
 /**
+ * One string that identifies the asset — for React keys and for resetting
+ * per-asset state when it changes (two assets of the same path and query are
+ * the same asset). An identity, never an address: it is prefixed so no
+ * element can load it.
+ */
+export function assetKey(asset: AssetPath): string {
+  return `asset:${asset[ASSET_PATH]}`;
+}
+
+/**
  * The address of a SET of server assets a library fetches on its own, by
  * appending the rest of the path to it (`<base>/<locale>/data.json`,
  * `<base>/<sample>.ogg`): an emoji picker's data, a sampler's samples. Opaque

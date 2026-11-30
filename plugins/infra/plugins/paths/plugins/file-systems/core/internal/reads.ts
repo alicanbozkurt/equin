@@ -6,7 +6,7 @@ import {
   defineEndpoint,
   type AssetPath,
 } from "@plugins/infra/plugins/endpoints/core";
-import type { FileLocation } from "./location";
+import type { FileSource } from "./location";
 
 // The reads every file system answers, declared once per system (the set is
 // closed: `FileSystemKind`). Each system's half serves its own declarations —
@@ -278,10 +278,13 @@ export const checkoutFileRaw = defineEndpoint({
  * `<iframe>`, a `<video>`, a download — resolved to a `src` by `useAssetSrc`
  * (`endpoints/web`) over the subtree's transport, so a file in the browser's
  * storage is served by the in-browser host and never by the page's server.
- * Every system serves every file through it: a reader never asks which.
+ * Every system serves every file through it, and an endpoint-served file is
+ * its own asset: a reader never asks which.
  */
-export function fileUrl(location: FileLocation): AssetPath {
+export function fileUrl(location: FileSource): AssetPath {
   switch (location.fs) {
+    case "asset":
+      return location.asset;
     case "computer":
       return assetPath(computerFileRaw, {}, { path: location.path });
     case "browser":

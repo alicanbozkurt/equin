@@ -20,3 +20,4 @@ export {
   mailImageProxy,
   mailInlinePart,
 } from "./internal/endpoints";
+export { attachmentType } from "./internal/attachment-type";

@@ -3,7 +3,7 @@ import { renderIsolated } from "@plugins/primitives/plugins/slot-render/web";
 import { ContentScope } from "@plugins/primitives/plugins/select-scope/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
-import type { FileLocation } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import type { FileSource } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { FileViewer } from "../slots";
 import { FileExpandContext } from "./file-expand";
 import type { FileRenderersHandle } from "./use-file-renderers";
@@ -19,7 +19,7 @@ export function FileContent({
   line,
   renderers,
 }: {
-  file: FileLocation;
+  file: FileSource;
   line?: number;
   renderers: FileRenderersHandle;
 }) {

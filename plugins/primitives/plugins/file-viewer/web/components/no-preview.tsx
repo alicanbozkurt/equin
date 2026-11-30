@@ -1,20 +1,30 @@
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
+import {
+  useAssetSrc,
+  useEndpointMutation,
+} from "@plugins/infra/plugins/endpoints/web";
+import {
+  Button,
+  buttonVariants,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
-import { navIcons } from "@plugins/ui/plugins/icons/core";
+import { navIcons, symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { fileTypeOf } from "@plugins/primitives/plugins/file-type/core";
 import { FileTypeIcon } from "@plugins/primitives/plugins/file-type/web";
 import {
   computerFileOpen,
+  fileUrl,
   locationName,
   opensNatively,
   type FileLocation,
+  type FileSource,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { useFileStat } from "@plugins/infra/plugins/paths/plugins/file-systems/web";
+
+const downloadIcon = symbol("download");
 
 /**
  * The file's kind as "No preview for … files" names it: file-type's label
@@ -43,7 +53,8 @@ export interface PreviewFailure {
  * preview for <kind> files" — or, given a `failure`, what went wrong with this
  * file — and, for a file on the computer's disk, which has a default app, an Open with
  * default app button (not for a file inside an archive, which has no file of
- * its own to hand an app), after a Retry button when `onRetry` is given. The fallback
+ * its own to hand an app) — for any other file, which has none, a Download
+ * of its bytes — after a Retry button when `onRetry` is given. The fallback
  * renderer shows it when no other renderer is offered; the code renderer
  * shows it when a read finds the file binary; the media renderer, with a
  * failure, when the player cannot open the file.
@@ -53,7 +64,7 @@ export function NoPreview({
   failure,
   onRetry,
 }: {
-  file: FileLocation;
+  file: FileSource;
   failure?: PreviewFailure;
   onRetry?: () => void;
 }) {
@@ -92,7 +103,11 @@ export function NoPreview({
               Retry
             </Button>
           )}
-          {opensNatively(file) && <OpenWithDefaultApp file={file} />}
+          {opensNatively(file) ? (
+            <OpenWithDefaultApp file={file} />
+          ) : (
+            <DownloadFile file={file} />
+          )}
         </Stack>
       </Stack>
     </Center>
@@ -167,7 +182,7 @@ export type ArchiveMembership =
   | { kind: "unknown"; message: string };
 
 /** {@link ArchiveMembership} of `file`. */
-export function useArchiveMembership(file: FileLocation): ArchiveMembership {
+export function useArchiveMembership(file: FileSource): ArchiveMembership {
   const stat = useFileStat(file);
   switch (stat.kind) {
     case "loading":
@@ -200,5 +215,26 @@ function OpenWithDefaultApp({ file }: { file: FileLocation }) {
       <Icon icon={navIcons.hostApp} />
       Open with default app
     </Button>
+  );
+}
+
+/**
+ * Save the file's bytes (`fileUrl`, over the subtree's transport) — what a
+ * file with no default app to open it (an endpoint-served file, a file in the
+ * browser's storage or a checkout) offers instead. Nothing while its bytes
+ * are not loadable here.
+ */
+function DownloadFile({ file }: { file: FileSource }) {
+  const src = useAssetSrc(fileUrl(file));
+  if (src.kind !== "ready") return null;
+  return (
+    <a
+      href={src.src}
+      download={locationName(file)}
+      className={buttonVariants({ variant: "outline" })}
+    >
+      <Icon icon={downloadIcon} />
+      Download
+    </a>
   );
 }

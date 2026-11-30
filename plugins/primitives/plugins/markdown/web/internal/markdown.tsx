@@ -27,7 +27,11 @@ export const MarkdownEnhancerSlot: Slot<{
 // `fallback: null` for a render before then — markdown is inline, a spinner per
 // paragraph would be jarring. A surface that must not open on part of its
 // content holds its own loading state until `useMarkdownLoaded()`.
-const MarkdownRenderer = lazyComponent<{ children: string; inline?: boolean }>(
+const MarkdownRenderer = lazyComponent<{
+  children: string;
+  inline?: boolean;
+  untrusted?: boolean;
+}>(
   () =>
     import("./markdown-renderer").then((m) => ({
       default: m.MarkdownRenderer,
@@ -49,6 +53,7 @@ export function Markdown({
   children,
   className,
   inline,
+  untrusted,
 }: {
   children: string;
   className?: string;
@@ -58,6 +63,11 @@ export function Markdown({
    * row) instead of opening a block with its own margins.
    */
   inline?: boolean;
+  /**
+   * A stranger's text (a mail attachment): it loads nothing it names — an
+   * image renders as its alt text, whatever an enhancer would make of it.
+   */
+  untrusted?: boolean;
 }) {
   const enhancers = MarkdownEnhancerSlot.useContributions();
 
@@ -67,7 +77,9 @@ export function Markdown({
   );
 
   let content: ReactNode = (
-    <MarkdownRenderer inline={inline}>{children}</MarkdownRenderer>
+    <MarkdownRenderer inline={inline} untrusted={untrusted}>
+      {children}
+    </MarkdownRenderer>
   );
 
   for (let i = sorted.length - 1; i >= 0; i--) {

@@ -34,6 +34,12 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import { useHasPreview } from "@plugins/primitives/plugins/file-viewer/web";
+import {
+  AssetThumbnail,
+  ImageGallery,
+} from "@plugins/primitives/plugins/overlay/plugins/image-viewer/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { MailProviderConnect } from "@plugins/apps/plugins/mail/plugins/provider/web";
@@ -58,6 +64,12 @@ import {
 } from "../internal/inline-images";
 import { mailFrameDocument } from "../internal/mail-frame";
 import { formatFileSize } from "./file-chip";
+import {
+  attachmentFile,
+  attachmentName,
+  opensInImageViewer,
+} from "../internal/attachment-file";
+import { mailAttachmentPane } from "../panes";
 
 const closeIcon = symbol("close");
 const attachIcon = symbol("attach-file");
@@ -186,6 +198,8 @@ function ThreadBody({
     });
   return (
     // The thread fills the pane, so the reply box sits at its foot.
+    // The thread's image files are one gallery: ← / → steps between them.
+    <ImageGallery>
     <Scroll fill data-mail-thread={thread.id}>
       <Inset x="xl" t="lg" b="xl">
         <Stack gap="lg">
@@ -227,6 +241,7 @@ function ThreadBody({
         </Stack>
       </Inset>
     </Scroll>
+    </ImageGallery>
   );
 }
 
@@ -451,7 +466,13 @@ function MessageBody({
   );
 }
 
-/** A file of a message: opens in a tab (a type the browser shows), with a download beside it. */
+/**
+ * A file of a message, opened in the app: an image as a thumbnail chip (the
+ * image viewer, the thread's images one gallery), a file the file viewer
+ * previews (PDF, media, text, markdown, HTML…) as a chip opening it in the
+ * attachment pane beside the thread, anything else as a download — each with
+ * a Download beside it.
+ */
 function AttachmentChip({
   threadId,
   messageId,
@@ -461,48 +482,77 @@ function AttachmentChip({
   messageId: string;
   attachment: ReaderAttachment;
 }): ReactNode {
-  const params = { threadId, messageId, partId: a.partId };
+  const name = attachmentName(a);
+  const file = attachmentFile(threadId, messageId, a);
+  const previews = useHasPreview(file);
   // An element's own load: the path on the page's server, a blob URL of the
   // bytes on an in-browser one (which no URL reaches).
-  const open = useAssetSrc(assetPath(mailAttachment, params, {}));
   const save = useAssetSrc(
-    assetPath(mailAttachment, params, { download: "1" }),
+    assetPath(
+      mailAttachment,
+      { threadId, messageId, partId: a.partId },
+      { download: "1" },
+    ),
   );
-  if (open.kind === "loading" || save.kind === "loading") {
+  const openPane = useOpenPane();
+  if (save.kind === "loading") {
     return (
       <Text variant="caption" tone="faint">
-        {a.filename}…
-      </Text>
-    );
-  }
-  if (open.kind !== "ready") {
-    return (
-      <Text variant="caption" tone="faint">
-        {a.filename} ({open.message})
+        {name}…
       </Text>
     );
   }
   if (save.kind !== "ready") {
     return (
       <Text variant="caption" tone="faint">
-        {a.filename} ({save.message})
+        {name} ({save.message})
       </Text>
     );
   }
-  const name = a.filename === "" ? "Attachment" : a.filename;
+  const title = `${name} · ${formatFileSize(a.size)}`;
+  const label = (
+    <>
+      <Icon icon={attachIcon} className="size-3.5" />
+      <span className="max-w-56 truncate">{name}</span>
+      <span className="text-faint-foreground">{formatFileSize(a.size)}</span>
+    </>
+  );
+  const chipClass = cn(buttonVariants({ variant: "outline" }), "gap-xsm");
+  let open: ReactNode;
+  if (opensInImageViewer(a)) {
+    open = (
+      <AssetThumbnail
+        asset={file.asset}
+        size="chip"
+        image={{ name, sourceLabel: "Attached" }}
+      />
+    );
+  } else if (previews) {
+    open = (
+      <button
+        type="button"
+        className={chipClass}
+        title={title}
+        {...openPane.link(
+          mailAttachmentPane,
+          { threadId, messageId, partId: a.partId },
+          { mode: "push" },
+        )}
+      >
+        {label}
+      </button>
+    );
+  } else {
+    // Nothing here shows it: the chip itself saves it.
+    open = (
+      <a href={save.src} download={name} className={chipClass} title={title}>
+        {label}
+      </a>
+    );
+  }
   return (
     <Line className="gap-2xs">
-      <a
-        href={open.src}
-        target="_blank"
-        rel="noopener"
-        className={cn(buttonVariants({ variant: "outline" }), "gap-xsm")}
-        title={`${name} · ${formatFileSize(a.size)}`}
-      >
-        <Icon icon={attachIcon} className="size-3.5" />
-        <span className="max-w-56 truncate">{name}</span>
-        <span className="text-faint-foreground">{formatFileSize(a.size)}</span>
-      </a>
+      {open}
       <a
         href={save.src}
         download={name}

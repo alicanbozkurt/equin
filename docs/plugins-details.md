@@ -7824,7 +7824,46 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `localMail`
               - Cross-plugin:
                 - Imported by: `apps/mail/fixtures`
-        - **`reader`** — The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files opened in a tab or downloaded. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened in a tab. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
+        - **`reader`** — The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files: an image as a thumbnail chip opening the image viewer (the thread's images one gallery), a file the file viewer previews (PDF, media, text, markdown, HTML…) opening the attachment pane beside the thread (/mail/attachment/<thread>/<message>/<part>: the file viewer over the attachment route's bytes as an untrusted endpoint-served file, its renderer tabs in the header), anything else downloaded — each with a Download beside it. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened in a tab. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
+          - Web:
+            - Slots: `mail-attachment.actions`
+            - Slot contributors:
+              - `mail-attachment.actions` ← `apps.mail.reader`
+              - `mail-attachment.actions` ← `primitives.pane`
+            - Contributes:
+              - `Pane.Register` "mail-attachment"
+              - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
+            - Uses: 44 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+              - `primitives/file-viewer` ×6
+              - `primitives/pane` ×5
+              - `network/live/live-state` ×3
+              - `infra/endpoints` ×2
+              - `primitives/css/fill` ×2
+              - `primitives/css/rigid` ×2
+              - `primitives/css/spacing` ×2
+              - `primitives/css/ui-kit` ×2
+              - `primitives/overlay/image-viewer` ×2
+              - `apps/mail/cache.MailProviderChoice`
+              - `apps/mail/provider.MailProviderConnect`
+              - `fields/date/format.useDateFormatter`
+              - `network/live.useLive`
+              - `primitives/bar.Bar`
+              - `primitives/css/center.Center`
+              - `primitives/css/cluster.Cluster`
+              - `primitives/css/line.Line`
+              - `primitives/css/overlay.OverlayInteractive`
+              - `primitives/css/placeholder.Placeholder`
+              - `primitives/css/scroll.Scroll`
+              - `primitives/css/text.Text`
+              - `primitives/embed/frame.InlineFrame`
+              - `primitives/icon-button.IconButton`
+              - `primitives/link-gesture.gestureOf`
+              - `primitives/loading.Loading`
+              - `primitives/networking.useTransport`
+              - `ui/icons.Icon`
+            - Exports (values):
+              - `MailFileChip`
+              - `ThreadReader`
           - Server:
             - Contributes:
               - `resource.declare` "mail.inline-images"
@@ -7852,35 +7891,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Routes:
               - `GET /api/mail/inline/:sig`
               - `GET /api/mail/attachment/:threadId/:messageId/:partId`
-          - Web:
-            - Uses: 29 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
-              - `infra/endpoints` ×2
-              - `primitives/css/fill` ×2
-              - `primitives/css/rigid` ×2
-              - `primitives/css/spacing` ×2
-              - `primitives/css/ui-kit` ×2
-              - `apps/mail/cache.MailProviderChoice`
-              - `apps/mail/provider.MailProviderConnect`
-              - `fields/date/format.useDateFormatter`
-              - `network/live/live-state.ResourceError`
-              - `network/live.useLive`
-              - `primitives/bar.Bar`
-              - `primitives/css/center.Center`
-              - `primitives/css/cluster.Cluster`
-              - `primitives/css/line.Line`
-              - `primitives/css/overlay.OverlayInteractive`
-              - `primitives/css/placeholder.Placeholder`
-              - `primitives/css/scroll.Scroll`
-              - `primitives/css/text.Text`
-              - `primitives/embed/frame.InlineFrame`
-              - `primitives/icon-button.IconButton`
-              - `primitives/link-gesture.gestureOf`
-              - `primitives/loading.Loading`
-              - `primitives/networking.useTransport`
-              - `ui/icons.Icon`
-            - Exports (values):
-              - `MailFileChip`
-              - `ThreadReader`
           - Machine:
             - Uses: `infra/endpoints.machineHandler`
             - Routes: `GET /api/mail/image/:sig`
@@ -7888,6 +7898,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `infra/endpoints.blob`
               - `infra/endpoints.defineEndpoint`
+              - `infra/paths/file-systems.contentTypeOf`
               - `network/live.liveValue`
               - `packages/list-bound.cappedList`
               - `packages/list-bound.wholeList`
@@ -7898,6 +7909,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ReaderMessage`
               - `ReaderThread`
             - Exports (values):
+              - `attachmentType`
               - `inlineImageToken`
               - `MAIL_INLINE_IMAGES_MAX`
               - `MAIL_THREAD_REFUSALS`
@@ -39915,7 +39927,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `toolchain`
           - Cli:
             - Exports (values): `upgradeThisWorktree`
-    - **`endpoints`** — Typed endpoint contract primitive. useFetchEndpoint (a FetchEndpoint bound to the subtree's transport; fetchEndpointOver(t) for sanctioned page-level code) and useEndpointMutation send writes only; beaconEndpointOver(t) hands a write to the browser to deliver after the page is gone (sendBeacon over the transport's beacon: no headers, no answer — queued or refused) — a GET def is a tsc error (the derived read marker; & WriteEndpoint) and throws if cast through (every server read is a live resource, read with useLive, or useLiveReader in an event handler); useWriteAvailability says whether this subtree may send a write (needsMachine on a transport without the computer, or an owner-only route from a page its server took for a deployed site's visitor); useAssetSrc turns an AssetPath (a GET endpoint's asset) into what an element loads over the subtree's transport (the path, a blob URL, or unavailable); useAssetUrl / assetUrlOver hand a sink that loads by URL on its own (a library's fetch, an HTML string) an AssetPath's or AssetBase's URL, unavailable, or fetch-only (served, but no URL reaches it); assetFetchOver hands a library that takes a fetch hook the asset's base and a fetch over the transport; contentUrlOver hands a content frame a ContentPath's URL on the transport's content serving (the content host, off every app origin, for the page's own server; an in-browser server's frame Service Worker, declared safe), unavailable, or unsupported. Typed endpoint contract primitive. defineEndpoint declares the contract; implement() creates the server handler; callEndpoint() calls one from off the page (a backend, the CLI) through its contract; useFetchEndpoint / useEndpointMutation consume it on the client. Typed endpoint contract primitive, central half: implementCentral() creates central's handler of an endpoint declared needsMachine — central runs only on the computer, so it serves what a host without one answers not available.
+    - **`endpoints`** — Typed endpoint contract primitive. useFetchEndpoint (a FetchEndpoint bound to the subtree's transport; fetchEndpointOver(t) for sanctioned page-level code) and useEndpointMutation send writes only; beaconEndpointOver(t) hands a write to the browser to deliver after the page is gone (sendBeacon over the transport's beacon: no headers, no answer — queued or refused) — a GET def is a tsc error (the derived read marker; & WriteEndpoint) and throws if cast through (every server read is a live resource, read with useLive, or useLiveReader in an event handler); useWriteAvailability says whether this subtree may send a write (needsMachine on a transport without the computer, or an owner-only route from a page its server took for a deployed site's visitor); useAssetSrc turns an AssetPath (a GET endpoint's asset) into what an element loads over the subtree's transport (the path, a blob URL, or unavailable); useAssetBytes reads an asset's bytes over the same transport, shared while held, for a reader that decodes them itself (the file viewer over an endpoint-served file); useAssetUrl / assetUrlOver hand a sink that loads by URL on its own (a library's fetch, an HTML string) an AssetPath's or AssetBase's URL, unavailable, or fetch-only (served, but no URL reaches it); assetFetchOver hands a library that takes a fetch hook the asset's base and a fetch over the transport; contentUrlOver hands a content frame a ContentPath's URL on the transport's content serving (the content host, off every app origin, for the page's own server; an in-browser server's frame Service Worker, declared safe), unavailable, or unsupported. Typed endpoint contract primitive. defineEndpoint declares the contract; implement() creates the server handler; callEndpoint() calls one from off the page (a backend, the CLI) through its contract; useFetchEndpoint / useEndpointMutation consume it on the client. Typed endpoint contract primitive, central half: implementCentral() creates central's handler of an endpoint declared needsMachine — central runs only on the computer, so it serves what a host without one answers not available.
       - Web:
         - Uses:
           - `framework/principal.pagePrincipal`
@@ -39929,6 +39941,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/networking.useTransportScoped`
           - `primitives/networking/request-guard.allowAssetRoute`
         - Exports (types):
+          - `AssetBytes`
           - `AssetFetch`
           - `AssetSrc`
           - `AssetUrl`
@@ -39949,6 +39962,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fetchEndpointOver`
           - `getEndpointErrorMessage`
           - `tapRequestTiming`
+          - `useAssetBytes`
           - `useAssetSrc`
           - `useAssetSrcs`
           - `useAssetUrl`
@@ -40000,6 +40014,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `agentWriteRefusedMessage`
           - `ASSET_PATH`
           - `assetBase`
+          - `assetKey`
           - `assetPath`
           - `blob`
           - `byteStream`
@@ -40063,7 +40078,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from:
           - `endpoints/no-raw-web-fetch` — `web` (sanctioned)
-          - `networking/no-request-guard-capability` — `web/internal/asset-url.ts`, `web/internal/asset-src.ts` (sanctioned)
+          - `networking/no-request-guard-capability` — `web/internal/asset-url.ts`, `web/internal/asset-src.ts`, `web/internal/asset-bytes.ts` (sanctioned)
           - `endpoints/no-raw-content-disposition` — `core/content-disposition.ts`, `lint/no-raw-content-disposition.ts` (sanctioned)
         - Exempted by:
           - `apps/mail/providers/gmail` (0 debt)
@@ -43461,6 +43476,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Resources: `files.systems` (push, fixed, whole: the closed set of file systems, at most one entry each)
           - Web:
             - Uses:
+              - `infra/endpoints.useAssetBytes`
               - `infra/endpoints.useEndpointMutation`
               - `network/live.useLive`
             - Exports (types):
@@ -43484,6 +43500,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Uses:
               - `framework/product-name.LEGACY_IDS`
+              - `infra/endpoints.assetKey`
               - `infra/endpoints.assetPath`
               - `infra/endpoints.AssetPath`
               - `infra/endpoints.blob`
@@ -43493,7 +43510,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packages/list-bound.cappedList`
               - `packages/list-bound.wholeList`
             - Exports (types):
+              - `AssetFile`
               - `BrowsableFileSystem`
+              - `ContentTrust`
               - `DirPeekValue`
               - `DraggedFile`
               - `DraggedFiles`
@@ -43516,6 +43535,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FileRemoveOutcome`
               - `FileRemoveResult`
               - `FileRenameResult`
+              - `FileSource`
               - `FileStat`
               - `FileStatValue`
               - `FileSystemCapabilities`
@@ -43570,6 +43590,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `computerImageSizes`
               - `computerResizedAsset`
               - `computerVolume`
+              - `contentTrust`
               - `contentTypeOf`
               - `dirPeekOf`
               - `FILE_ADD_MAX_BYTES`
@@ -43631,9 +43652,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `snapEdge`
               - `writeFileLocations`
           - Cross-plugin:
-            - Imported by: 27 plugins — full list in [`plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md)
+            - Imported by: 28 plugins — full list in [`plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md)
               - `primitives` ×10
-              - `apps` ×6
+              - `apps` ×7
               - `conversations` ×4
               - `infra` ×3
               - `active-data/folder-link`
@@ -58778,9 +58799,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FileViewer.Renderer` ← `primitives.file-viewer.markdown`
           - `FileViewer.Renderer` ← `primitives.file-viewer.media`
           - `FileViewer.Renderer` ← `primitives.file-viewer.pdf`
-        - Uses: 24 symbols — full list in [`plugins/primitives/plugins/file-viewer/REFERENCE.md`](../plugins/primitives/plugins/file-viewer/REFERENCE.md)
+        - Uses: 26 symbols — full list in [`plugins/primitives/plugins/file-viewer/REFERENCE.md`](../plugins/primitives/plugins/file-viewer/REFERENCE.md)
+          - `infra/endpoints` ×2
+          - `primitives/css/ui-kit` ×2
           - `primitives/pane` ×2
-          - `infra/endpoints.useEndpointMutation`
           - `infra/paths/file-systems.useFileStat`
           - `primitives/css/center.Center`
           - `primitives/css/column.Column`
@@ -58792,7 +58814,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
           - `primitives/css/toggle-chip.ToggleChip`
-          - `primitives/css/ui-kit.Button`
           - `primitives/file-type.FileTypeIcon`
           - `primitives/filepath-breadcrumb.FilepathBreadcrumb`
           - `primitives/icon-button.IconButton`
@@ -58823,6 +58844,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `UnloadedFile`
           - `useArchiveMembership`
           - `useFileRenderers`
+          - `useHasPreview`
           - `useOpenHostFile`
       - Cross-plugin:
         - Uses tokens:
@@ -58835,6 +58857,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --spacing`
         - Imported by:
           - `apps/file-explorer/browser`
+          - `apps/mail/reader`
           - `apps/sonata/sources/midi/file-preview`
           - `conversations/conversation-view/artifacts/screenshot`
           - `conversations/conversation-view/code/file-pane`
@@ -60640,10 +60663,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shadow` ×2
               - `ui/tokens/shape` ×2
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md)
+            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md)
               - `conversations` ×7
+              - `apps` ×5
               - `primitives` ×5
-              - `apps` ×4
               - `page` ×3
               - `fields` ×2
               - `debug/browser-recordings`
@@ -60889,9 +60912,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`pane`** — Unified pane primitive: Pane.define and chrome components.
       - Web:
         - Slots: `Pane.Register`
-        - Slot contributors: 106 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `Pane.Register` ×106
-        - Contributes: 136 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Slot contributors: 107 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `Pane.Register` ×107
+        - Contributes: 137 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `FileBrowserHeader` "title" → `PaneTitleItem`
           - `FilePreviewHeader` "title" → `PaneTitleItem`
           - `SlotRender.ListMiddleware`
@@ -60967,6 +60990,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `liveStateHealthPane.Actions` "title" → `PaneTitleItem`
           - `logChannelPane.Actions` "title" → `PaneTitleItem`
           - `logsPane.Actions` "title" → `PaneTitleItem`
+          - `mail-attachment.actions` "title" → `PaneTitleItem`
           - `mail-thread.actions` "title" → `PaneTitleItem`
           - `mail.actions` "title" → `PaneTitleItem`
           - `mcp-tool.actions` "title" → `PaneTitleItem`
@@ -61203,8 +61227,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 221 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `apps` ×79
+        - Imported by: 222 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `apps` ×80
           - `conversations` ×33
           - `debug` ×29
           - `active-data` ×14
@@ -63764,8 +63788,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 317 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×317
+    - Contributes: 318 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×318
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -63789,8 +63813,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 316 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×316
+    - Contributes: 317 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×317
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:

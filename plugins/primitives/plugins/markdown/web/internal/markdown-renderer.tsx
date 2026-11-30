@@ -1,4 +1,5 @@
 import { useContext, useMemo, type ReactNode } from "react";
+import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import ReactMarkdownLib from "react-markdown";
 import remarkGfm from "remark-gfm";
 // Its types declare the processor data the micromark extensions ride on.
@@ -55,12 +56,32 @@ function remarkInlineOnly(this: RemarkProcessor) {
   });
 }
 
+/**
+ * An image of a stranger's markdown, unloaded: its alt text (or its address)
+ * in its place. Loading it would tell its sender the text was read, and from
+ * where — and an address on this machine would be a request from the app.
+ */
+function UntrustedImg({ src, alt }: { src?: string | Blob; alt?: string }) {
+  return (
+    <Text
+      as="span"
+      variant="caption"
+      tone="muted"
+      title={typeof src === "string" ? src : undefined}
+    >
+      [{alt || "Image"}]
+    </Text>
+  );
+}
+
 export function MarkdownRenderer({
   children,
   inline,
+  untrusted,
 }: {
   children: string;
   inline?: boolean;
+  untrusted?: boolean;
 }) {
   const enhancement = useContext(MarkdownEnhancementContext);
   const { components: overrides, remarkPlugins: extraRemarkPlugins } =
@@ -100,8 +121,11 @@ export function MarkdownRenderer({
       ...base,
       ...(inline ? { p: inlineP } : {}),
       ...strippedOverrides,
+      // A stranger's text loads nothing it names — last, so no enhancer's
+      // `img` can bring a load back.
+      ...(untrusted ? { img: UntrustedImg } : {}),
     }),
-    [base, inline, inlineP, strippedOverrides],
+    [base, inline, inlineP, strippedOverrides, untrusted],
   );
 
   const remarkPlugins = useMemo(

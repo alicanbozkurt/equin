@@ -4,6 +4,7 @@ import {
   useFileText,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { contentTrust } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
@@ -58,7 +59,9 @@ export function MarkdownView({ file }: FileRendererProps) {
     <Text as="div" variant="body" style={DOCUMENT_INSET}>
       {split && <FrontmatterCard fields={split.fields} />}
       {(split ? split.body : state.content).trim() && (
-        <Markdown>{split ? split.body : state.content}</Markdown>
+        <Markdown untrusted={contentTrust(file) === "untrusted"}>
+          {split ? split.body : state.content}
+        </Markdown>
       )}
     </Text>
   );

@@ -6,7 +6,7 @@ import {
 import {
   locationKey,
   locationName,
-  type FileLocation,
+  type FileSource,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import {
   fileBytesUnavailableMessage,
@@ -76,7 +76,7 @@ function ParsedPreview({
   file,
   bytes,
 }: {
-  file: FileLocation;
+  file: FileSource;
   bytes: ArrayBuffer;
 }) {
   const name = locationName(file);
@@ -125,7 +125,7 @@ function OpenInSonata({
   file,
   bytes,
 }: {
-  file: FileLocation;
+  file: FileSource;
   bytes: ArrayBuffer;
 }) {
   const appLink = useAppLink();

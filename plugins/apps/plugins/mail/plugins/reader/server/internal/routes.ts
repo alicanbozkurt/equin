@@ -11,6 +11,7 @@ import {
   mailCache,
   MailThreadUnavailableError,
 } from "@plugins/apps/plugins/mail/plugins/cache/server";
+import { attachmentType } from "../../core";
 import { verifyMail } from "./sign";
 import { refused, UNTRUSTED_HEADERS } from "./untrusted";
 
@@ -20,9 +21,13 @@ import { refused, UNTRUSTED_HEADERS } from "./untrusted";
 // would render as a page (HTML, SVG, XML, anything not on the inline list)
 // is served as a download or under a `sandbox` policy.
 
-/** Types opened in a tab as themselves; anything else is downloaded. */
+/**
+ * Types served as themselves; anything else is downloaded. An SVG is among
+ * them for an `<img>` (the reader's viewer); opened as a document it is under
+ * the `sandbox` policy every non-PDF answer carries, so nothing in it runs.
+ */
 const INLINE_TYPES =
-  /^(image\/(png|jpe?g|gif|webp|avif|bmp)|application\/pdf|text\/plain|audio\/[\w.+-]+|video\/[\w.+-]+)$/i;
+  /^(image\/(png|jpe?g|gif|webp|avif|bmp|svg\+xml)|application\/pdf|text\/plain|audio\/[\w.+-]+|video\/[\w.+-]+)$/i;
 
 // ── parts and attachments, kept in infra/attachments ─────────────────────
 
@@ -133,18 +138,21 @@ export async function handleAttachment(
   }
   const got = await partBytes(threadId, messageId, partId);
   if (got instanceof Response) return got;
+  // What the reader opens it as (a generic type read from its name), so a
+  // PDF sent as bytes still opens in the reader's PDF view.
+  const mime = attachmentType({ mimeType: got.mime, filename: got.filename });
   const download =
     new URL(req.url).searchParams.get("download") === "1" ||
-    !INLINE_TYPES.test(got.mime);
+    !INLINE_TYPES.test(mime);
   // The browser's PDF viewer does not run in a sandboxed document; a PDF is
   // no page of the app's origin either way.
-  const pdf = /^application\/pdf$/i.test(got.mime) && !download;
+  const pdf = /^application\/pdf$/i.test(mime) && !download;
   return rangedBlobResponse(
     new Blob([new Uint8Array(got.bytes)]),
     req.headers,
     {
       ...(pdf ? { "x-content-type-options": "nosniff" } : UNTRUSTED_HEADERS),
-      "content-type": download ? "application/octet-stream" : got.mime,
+      "content-type": download ? "application/octet-stream" : mime,
       ...contentDisposition(download ? "attachment" : "inline", got.filename),
       "cache-control": "private, max-age=3600",
     },

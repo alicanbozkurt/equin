@@ -58,9 +58,31 @@ in the bar (`ThreadReader`'s `tools`).
 
 ## Attachments
 
-`GET /api/mail/attachment/:threadId/:messageId/:partId` (owner): opened in a
-tab (images, PDF, text, audio, video) or downloaded (`?download=1`, and every
-other type). Parts are kept in `infra/attachments` under a name-derived UUID
+`GET /api/mail/attachment/:threadId/:messageId/:partId` (owner): served as
+itself (images, SVG under the sandbox policy, PDF, text, audio, video) or as a
+download (`?download=1`, and every other type). The type is
+`attachmentType` (core): the declared one, or — when the sender declared none
+or a generic one (`application/octet-stream`, as many clients send a PDF) —
+the one its file name says. The route serves by it and the chip chooses by
+it, so a PDF sent as bytes still opens in the PDF view.
+
+The reader opens a file in the app, never in a browser tab
+(`AttachmentChip`, `web/internal/attachment-file.ts`):
+
+- an image type the route serves as itself → an `AssetThumbnail` chip: the
+  image viewer, the thread's images one gallery (`ImageGallery` around the
+  thread);
+- a file the file viewer previews (`useHasPreview`: PDF, media, text, CSV,
+  JSON, markdown, HTML, …) → the attachment pane beside the thread,
+  `/mail/attachment/<thread>/<message>/<part>` (`web/panes.tsx`): the file viewer
+  over the route's bytes as an `AssetFile` with `trust: "untrusted"` (an HTML
+  file runs no script, fetches nothing and opens its links in a tab; a
+  markdown file's images show as their alt text), its renderer tabs in the
+  header;
+- anything else → the chip downloads it.
+
+Each chip has a Download beside it. Read through the subtree's transport, so
+the in-browser host serves all three. Parts are kept in `infra/attachments` under a name-derived UUID
 (v5 of thread, message and part): the next open reads them from there. Unlinked,
 the attachments sweep reclaims them after an hour; the open after that fetches
 them again.
@@ -84,7 +106,46 @@ the painted body, prefetched vs cold.
 
 ## Plugin reference
 
-- Description: The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files opened in a tab or downloaded. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened in a tab. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
+- Description: The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files: an image as a thumbnail chip opening the image viewer (the thread's images one gallery), a file the file viewer previews (PDF, media, text, markdown, HTML…) opening the attachment pane beside the thread (/mail/attachment/<thread>/<message>/<part>: the file viewer over the attachment route's bytes as an untrusted endpoint-served file, its renderer tabs in the header), anything else downloaded — each with a Download beside it. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened in a tab. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
+- Web:
+  - Slots: `mail-attachment.actions`
+  - Slot contributors:
+    - `mail-attachment.actions` ← `apps.mail.reader`
+    - `mail-attachment.actions` ← `primitives.pane`
+  - Contributes:
+    - `Pane.Register` "mail-attachment"
+    - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
+  - Uses: 44 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/file-viewer` ×6
+    - `primitives/pane` ×5
+    - `network/live/live-state` ×3
+    - `infra/endpoints` ×2
+    - `primitives/css/fill` ×2
+    - `primitives/css/rigid` ×2
+    - `primitives/css/spacing` ×2
+    - `primitives/css/ui-kit` ×2
+    - `primitives/overlay/image-viewer` ×2
+    - `apps/mail/cache.MailProviderChoice`
+    - `apps/mail/provider.MailProviderConnect`
+    - `fields/date/format.useDateFormatter`
+    - `network/live.useLive`
+    - `primitives/bar.Bar`
+    - `primitives/css/center.Center`
+    - `primitives/css/cluster.Cluster`
+    - `primitives/css/line.Line`
+    - `primitives/css/overlay.OverlayInteractive`
+    - `primitives/css/placeholder.Placeholder`
+    - `primitives/css/scroll.Scroll`
+    - `primitives/css/text.Text`
+    - `primitives/embed/frame.InlineFrame`
+    - `primitives/icon-button.IconButton`
+    - `primitives/link-gesture.gestureOf`
+    - `primitives/loading.Loading`
+    - `primitives/networking.useTransport`
+    - `ui/icons.Icon`
+  - Exports (values):
+    - `MailFileChip`
+    - `ThreadReader`
 - Server:
   - Contributes:
     - `resource.declare` "mail.inline-images"
@@ -112,35 +173,6 @@ the painted body, prefetched vs cold.
   - Routes:
     - `GET /api/mail/inline/:sig`
     - `GET /api/mail/attachment/:threadId/:messageId/:partId`
-- Web:
-  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra/endpoints` ×2
-    - `primitives/css/fill` ×2
-    - `primitives/css/rigid` ×2
-    - `primitives/css/spacing` ×2
-    - `primitives/css/ui-kit` ×2
-    - `apps/mail/cache.MailProviderChoice`
-    - `apps/mail/provider.MailProviderConnect`
-    - `fields/date/format.useDateFormatter`
-    - `network/live/live-state.ResourceError`
-    - `network/live.useLive`
-    - `primitives/bar.Bar`
-    - `primitives/css/center.Center`
-    - `primitives/css/cluster.Cluster`
-    - `primitives/css/line.Line`
-    - `primitives/css/overlay.OverlayInteractive`
-    - `primitives/css/placeholder.Placeholder`
-    - `primitives/css/scroll.Scroll`
-    - `primitives/css/text.Text`
-    - `primitives/embed/frame.InlineFrame`
-    - `primitives/icon-button.IconButton`
-    - `primitives/link-gesture.gestureOf`
-    - `primitives/loading.Loading`
-    - `primitives/networking.useTransport`
-    - `ui/icons.Icon`
-  - Exports (values):
-    - `MailFileChip`
-    - `ThreadReader`
 - Machine:
   - Uses: `infra/endpoints.machineHandler`
   - Routes: `GET /api/mail/image/:sig`
@@ -148,6 +180,7 @@ the painted body, prefetched vs cold.
   - Uses:
     - `infra/endpoints.blob`
     - `infra/endpoints.defineEndpoint`
+    - `infra/paths/file-systems.contentTypeOf`
     - `network/live.liveValue`
     - `packages/list-bound.cappedList`
     - `packages/list-bound.wholeList`
@@ -158,6 +191,7 @@ the painted body, prefetched vs cold.
     - `ReaderMessage`
     - `ReaderThread`
   - Exports (values):
+    - `attachmentType`
     - `inlineImageToken`
     - `MAIL_INLINE_IMAGES_MAX`
     - `MAIL_THREAD_REFUSALS`

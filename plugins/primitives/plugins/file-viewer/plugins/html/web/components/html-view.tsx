@@ -1,5 +1,8 @@
 import { type FileRendererProps } from "@plugins/primitives/plugins/file-viewer/web";
-import { locationName } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import {
+  contentTrust,
+  locationName,
+} from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import {
   fileTextUnavailableMessage,
   useFileText,
@@ -8,12 +11,14 @@ import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { InlineFrame } from "@plugins/primitives/plugins/embed/plugins/frame/web";
-import { isolateHtml } from "../internal/isolate";
+import { frameAllowances, isolateHtml } from "../internal/isolate";
 
 /**
  * The page as a browser draws it: the file's markup in a sandboxed `srcdoc`
- * frame — scripts allowed, but in an opaque origin and under the preview CSP
- * (`isolateHtml`), so it can neither read nor reach the app.
+ * frame, an opaque origin under the preview CSP (`isolateHtml`), so it can
+ * neither read nor reach the app. The user's own page runs its scripts; a
+ * stranger's (`contentTrust`: a mail attachment) runs none and fetches
+ * nothing.
  */
 export function HtmlView({ file }: FileRendererProps) {
   const state = useFileText(file);
@@ -44,12 +49,13 @@ export function HtmlView({ file }: FileRendererProps) {
     );
   }
 
+  const trust = contentTrust(file);
   return (
     <InlineFrame
       title={locationName(file)}
-      html={isolateHtml(state.content)}
+      html={isolateHtml(state.content, trust)}
       scheme="light"
-      allow={["scripts", "popups", "forms", "modals"]}
+      allow={frameAllowances(trust)}
       className="block h-full w-full border-0 bg-white"
     />
   );

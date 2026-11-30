@@ -1,5 +1,11 @@
 export { defineEndpoint } from "./define-endpoint";
-export { ASSET_PATH, assetBase, assetPath, contentPath } from "./asset-path";
+export {
+  ASSET_PATH,
+  assetBase,
+  assetKey,
+  assetPath,
+  contentPath,
+} from "./asset-path";
 export type { AssetBase, AssetPath, ContentPath } from "./asset-path";
 export type {
   AnyEndpointDef,
