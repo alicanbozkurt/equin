@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ResolvedExemption } from "@plugins/framework/plugins/tooling/plugins/exempt/core";
 import { addedExemptions, heldExemptions } from "./debt";
+import { manifestsAbove } from "./debt-only-shrinks";
 
 const RULE = "surface-parts/no-spacing-in-feature";
 
@@ -55,5 +56,16 @@ describe("the spacing rules' ratchet", () => {
     expect(
       addedExemptions([debt("a")], [{ ...debt("a"), rule: "x/y" }]),
     ).toEqual([debt("a")]);
+  });
+});
+
+describe("manifestsAbove", () => {
+  test("names the manifest of every plugin a path is in or under", () => {
+    const child = debt("a/plugins/b", "web/x.tsx");
+    expect(manifestsAbove(child.target)).toEqual([
+      debt("a").manifest,
+      child.manifest,
+    ]);
+    expect(manifestsAbove(debt("a").target)).toEqual([debt("a").manifest]);
   });
 });

@@ -7,6 +7,7 @@ import type {
   CheckResult,
 } from "@plugins/framework/plugins/tooling/core";
 import { spacingDeclarations } from "./css-spacing";
+import { debtOnlyShrinks } from "./debt-only-shrinks";
 import { padderCount, paddersWithoutReset } from "./padders";
 import { CSS_RULE } from "./rules";
 
@@ -100,4 +101,4 @@ const noSpacingInFeatureCss: Check = {
   },
 };
 
-export default [paddersReset, noSpacingInFeatureCss];
+export default [paddersReset, noSpacingInFeatureCss, debtOnlyShrinks];

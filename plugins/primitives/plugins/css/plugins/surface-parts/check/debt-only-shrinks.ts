@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import {
   describeExemption,
-  exemptManifestPaths,
   loadExemptions,
   resolveManifest,
   type ResolvedExemption,
@@ -40,23 +39,40 @@ function pluginOf(manifest: string): string {
 }
 
 /**
- * Every exemption the ratchet holds, as the manifests declared them at commit
- * `base`. Each manifest is evaluated, not text-scanned: it is plain data whose
- * only imports are types. A manifest the base lacks contributes nothing; any
- * other failure to read one throws.
+ * The manifests that could cover `target` (a repo-relative path): the one of
+ * every plugin the path is in or under. A base entry covers a target only
+ * from a manifest of such a plugin, since a manifest exempts its own files.
+ */
+export function manifestsAbove(target: string): string[] {
+  const segments = target.split("/");
+  const out: string[] = [];
+  // `plugins/a`, `plugins/a/plugins/b`, …: every prefix ending on a plugin.
+  for (let i = 2; i <= segments.length; i += 2) {
+    if (segments[i - 2] !== "plugins") break;
+    out.push(`${segments.slice(0, i).join("/")}/exempt/index.ts`);
+  }
+  return out;
+}
+
+/**
+ * The exemptions the ratchet holds that could cover one of `targets`, as the
+ * manifests declared them at commit `base`. Each manifest is evaluated, not
+ * text-scanned: it is plain data whose only imports are types. A manifest the
+ * base lacks contributes nothing; any other failure to read one throws.
  */
 async function heldAtBase(
   root: string,
   base: string,
   dir: string,
+  targets: readonly string[],
 ): Promise<ResolvedExemption[]> {
-  // One listing of the base tree: which manifests exist there.
-  const listed = (
-    await git(root, ["ls-tree", "-r", "--name-only", base, "--", "plugins"])
-  ).split("\n");
-  const manifests = exemptManifestPaths({
-    glob: () => listed.filter((p) => p.endsWith("/exempt/index.ts")),
-  });
+  const candidates = [...new Set(targets.flatMap(manifestsAbove))].sort();
+  // One listing: which of the candidates exist at the base.
+  const manifests = (
+    await git(root, ["ls-tree", "-r", "--name-only", base, "--", ...candidates])
+  )
+    .split("\n")
+    .filter((line) => line.length > 0);
   const out: ResolvedExemption[] = [];
   for (const manifest of manifests) {
     const text = await git(root, ["show", `${base}:${manifest}`]);
@@ -130,7 +146,15 @@ export const debtOnlyShrinks: Check = {
 
     const dir = await mkdtemp(join(tmpdir(), "surface-parts-debt-"));
     try {
-      const added = addedExemptions(now, await heldAtBase(root, base, dir));
+      const added = addedExemptions(
+        now,
+        await heldAtBase(
+          root,
+          base,
+          dir,
+          now.map((e) => e.target),
+        ),
+      );
       if (added.length === 0) return { ok: true };
       return {
         ok: false,
