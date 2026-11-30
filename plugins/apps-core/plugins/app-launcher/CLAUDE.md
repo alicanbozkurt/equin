@@ -91,12 +91,12 @@ never draw their own header (the shell places it; see
     - `primitives/data-view` ×4
     - `hints` ×3
     - `network/live/live-state` ×3
-    - `primitives/css/ui-kit` ×3
     - `apps-core/app-icon` ×2
     - `audience/developer-mark` ×2
     - `primitives/app-shell` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/theme-boundary` ×2
+    - `primitives/css/ui-kit` ×2
     - `primitives/link-gesture` ×2
     - `apps-core/chrome-theme.chromeThemeScope`
     - `apps-core/phone-actions.PhoneActions`
@@ -106,6 +106,7 @@ never draw their own header (the shell places it; see
     - `primitives/css/line.Line`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
+    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/embed.isChromelessDocument`
     - `primitives/overlay/hover-popover.HoverPopover`
     - `primitives/pane.usePaneStore`

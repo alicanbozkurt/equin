@@ -58,8 +58,6 @@ export function previewSize(
 
 // ── Touch (`proto-1794361798-f9dak8`) ───────────────────────────────────
 
-/** The media query a touch-first screen answers: no hover, a coarse pointer. */
-export const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
 /**
  * How long the touch controls stay up after the last tap, while playing.
  * Shorter than YouTube's ~3 s on purpose: the picture is the point on a small

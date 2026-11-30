@@ -698,6 +698,7 @@ export const browserHost = {
     "primitives.dom.element-size.resize-loop-trace",
     "primitives.dom.gesture-origin",
     "primitives.dom.in-view",
+    "primitives.dom.input-mode",
     "primitives.dom.layout-host",
     "primitives.dom.media-element",
     "primitives.dom.movable",

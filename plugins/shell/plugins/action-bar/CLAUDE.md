@@ -23,27 +23,12 @@ inherit whichever the host chose, so every item in a host shares one height.
     - `ActionBar.Lead`
     - `ActionBar.Activity`
     - `ActionBar.Glance`
-  - Slot contributors:
-    - `ActionBar.Item` ← `build`
-    - `ActionBar.Item` ← `config_v2.git-defaults-preview`
-    - `ActionBar.Item` ← `hints.help-menu`
-    - `ActionBar.Item` ← `music.background`
-    - `ActionBar.Item` ← `screenshot`
-    - `ActionBar.Item` ← `screenshot.draw-on-app`
-    - `ActionBar.Item` ← `shell.global-action-bar`
-    - `ActionBar.Item` ← `shell.notifications`
-    - `ActionBar.Item` ← `ui.theme-engine.quick-theme`
-    - `ActionBar.Item` ← `wish`
-    - `ActionBar.ViewOption` ← `apps-core.surface`
-    - `ActionBar.ViewOption` ← `audience.view-option`
-    - `ActionBar.ViewOption` ← `companions.menu-bar.open-in-window`
-    - `ActionBar.ViewOption` ← `config_v2.git-defaults-preview`
-    - `ActionBar.ViewOption` ← `framework.cli.build.experimental-marks`
-    - `ActionBar.ViewOption` ← `fullscreen`
-    - `ActionBar.ViewOption` ← `phone-window`
-    - `ActionBar.Lead` ← `shell.health-report`
+  - Slot contributors: 21 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ActionBar.Item` ×10
+    - `ActionBar.ViewOption` ×8
     - `ActionBar.Activity` ← `build`
     - `ActionBar.Glance` ← `build`
+    - `ActionBar.Lead` ← `shell.health-report`
   - Uses: `primitives/slot-render.defineRenderSlot`
   - Exports (types):
     - `ActionBarContribution`
@@ -61,6 +46,7 @@ inherit whichever the host chose, so every item in a host shares one height.
     - `hints/help-menu`
     - `music/background`
     - `phone-window`
+    - `primitives/dom/input-mode/view-option`
     - `screenshot`
     - `screenshot/draw-on-app`
     - `shell/global-action-bar`

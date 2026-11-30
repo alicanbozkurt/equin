@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { WithShortcuts } from "@plugins/primitives/plugins/shortcuts/web/testing";
 import { MediaPlayer } from "../components/media-player";
-import { DOUBLE_TAP_MS, TOUCH_QUERY } from "../internal/geometry";
+import { TOUCH_QUERY } from "@plugins/primitives/plugins/dom/plugins/input-mode/core";
+import { DOUBLE_TAP_MS } from "../internal/geometry";
 import { installMediaStub, stubRect } from "./media-stub";
 
 let media: ReturnType<typeof installMediaStub>;

@@ -1,6 +1,6 @@
 # phone-actions
 
-The phone action button: on a phone (`useIsMobile()`, below 768px) the one
+The phone action button: on a phone (`useIsPhone()` from `primitives/dom/input-mode`, below 768px) the one
 thumb-reachable way to switch apps and file a wish. Spec: prototype
 `proto-1794375712-lso8wv` (switcher `fab`, fab-menu `stack`, fab-icon `dots`).
 
@@ -51,7 +51,7 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
     - `Apps.Overlay` "Overlay" → `PhoneActionButton`
     - `ThemeEngine.FixedTheme` "Phone action button"
   - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×5
+    - `primitives/css/ui-kit` ×4
     - `primitives/slot-render` ×4
     - `primitives/css/coords` ×2
     - `primitives/css/spacing` ×2
@@ -65,6 +65,7 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
     - `primitives/css/text.Text`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/viewport-overlay.ViewportOverlay`
+    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/embed.isChromelessDocument`
     - `ui/icons.Icon`

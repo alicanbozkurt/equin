@@ -9,10 +9,8 @@ import {
 import { useTabs } from "@plugins/apps-core/plugins/tabs/web";
 import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
-import {
-  cn,
-  useIsMobile,
-} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   renderAsContribution,
@@ -84,9 +82,9 @@ const NO_ACTIONS: readonly Action[] = [];
  * demo) draws it.
  */
 export function PhoneActionButton() {
-  const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const { id, depth } = useTabs();
-  const candidate = isMobile && !isChromelessDocument();
+  const candidate = isPhone && !isChromelessDocument();
   const owns = usePhoneButtonOwner(candidate ? id : null, depth);
   if (!owns) return null;
   return <PhoneActionHost />;

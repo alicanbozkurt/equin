@@ -1,4 +1,4 @@
-// @hash ecf157a76c1f
+// @hash c15756a9ccea
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -11,7 +11,7 @@
   // who the user is (Developer mode) first, then how the tab is laid out, the
   // whole-window toggle, this page in its app's own window (macOS browser
   // tabs; with Developer mode, the only rows a regular user sees), this page
-  // in a phone-sized pop-up window (developer), the experimental-build marks (shown on an experimental build only), and the
+  // in a phone-sized pop-up window and Touch mode beside it (developer), the experimental-build marks (shown on an experimental build only), and the
   // developer's preview of the app as a new user sees it (git defaults).
   "items": [
     "audience.view-option:developer-mode",
@@ -19,6 +19,7 @@
     "fullscreen:fullscreen-toggle",
     "companions.menu-bar.open-in-window:open-in-window",
     "phone-window:open-phone-window",
+    "primitives.dom.input-mode.view-option:touch-mode",
     "framework.cli.build.experimental-marks:experimental-marks",
     "config_v2.git-defaults-preview:git-defaults-preview"
   ]

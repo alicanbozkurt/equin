@@ -1,4 +1,4 @@
-// @hash ecf157a76c1f
+// @hash c15756a9ccea
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -13,6 +13,7 @@
     "config_v2.git-defaults-preview:git-defaults-preview",
     "framework.cli.build.experimental-marks:experimental-marks",
     "fullscreen:fullscreen-toggle",
-    "phone-window:open-phone-window"
+    "phone-window:open-phone-window",
+    "primitives.dom.input-mode.view-option:touch-mode"
   ]
 }

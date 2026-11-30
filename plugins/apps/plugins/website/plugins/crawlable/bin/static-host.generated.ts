@@ -245,6 +245,7 @@ export const staticHosts: Record<string, StaticHost> = {
       "primitives/plugins/dom/plugins/element-size/plugins/resize-loop-trace",
       "primitives/plugins/dom/plugins/gesture-origin",
       "primitives/plugins/dom/plugins/in-view",
+      "primitives/plugins/dom/plugins/input-mode",
       "primitives/plugins/dom/plugins/layout-host",
       "primitives/plugins/dom/plugins/media-element",
       "primitives/plugins/dom/plugins/movable",

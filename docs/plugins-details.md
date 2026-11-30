@@ -6312,7 +6312,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `urlSourceConfigFields`
     - **`file-explorer`** — File explorer app.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `input-mode/no-raw-input-query` — `plugins/browser/web/internal/use-viewport-at-most.ts` (debt)
       - Plugins:
         - **`attachment-preview`** — An attachment previewed as a side pane through the Files preview (every file-viewer tab, Open with default app, size and age): the attachment/:id pane, homed in Files and opened beside any surface, and the file chip's opener, so clicking an attached file in a prompt opens it there.
           - Web:
@@ -14927,6 +14929,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/color-palette --primary`
                   - `ui/tokens/density --space-2xl`
                   - `ui/tokens/font-family --font-sans`
+              - Exemptions:
+                - Exempts itself from: `input-mode/no-raw-input-query` — `web/internal/scroll.ts` (sanctioned)
             - **`privacy`** — The privacy page of the equin website and the consent prompt that links to it: the /about/privacy pane (this browser's choice, what a visit records, the two ways a return is recognised — a random key kept in the browser when the visitor accepts, else the daily hash — and how long it is kept), its Privacy link in the footer, and the prompt floating over every page (Website.Layer) until the browser answers Reject or Accept. The privacy page of the equin website on the server: its sitemap entry (WebsitePages.Page).
               - Web:
                 - Contributes:
@@ -15724,12 +15728,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/data-view` ×4
           - `hints` ×3
           - `network/live/live-state` ×3
-          - `primitives/css/ui-kit` ×3
           - `apps-core/app-icon` ×2
           - `audience/developer-mark` ×2
           - `primitives/app-shell` ×2
           - `primitives/css/fill` ×2
           - `primitives/css/theme-boundary` ×2
+          - `primitives/css/ui-kit` ×2
           - `primitives/link-gesture` ×2
           - `apps-core/chrome-theme.chromeThemeScope`
           - `apps-core/phone-actions.PhoneActions`
@@ -15739,6 +15743,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/line.Line`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
+          - `primitives/dom/input-mode.useIsPhone`
           - `primitives/embed.isChromelessDocument`
           - `primitives/overlay/hover-popover.HoverPopover`
           - `primitives/pane.usePaneStore`
@@ -16029,7 +16034,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Apps.Overlay` "Overlay" → `PhoneActionButton`
           - `ThemeEngine.FixedTheme` "Phone action button"
         - Uses: 27 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
-          - `primitives/css/ui-kit` ×5
+          - `primitives/css/ui-kit` ×4
           - `primitives/slot-render` ×4
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
@@ -16043,6 +16048,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text.Text`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/viewport-overlay.ViewportOverlay`
+          - `primitives/dom/input-mode.useIsPhone`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`
           - `ui/icons.Icon`
@@ -37886,8 +37892,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `Core.Root`
           - `Core.Boot`
-        - Slot contributors: 48 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `Core.Root` ×46
+        - Slot contributors: 49 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `Core.Root` ×47
           - `Core.Boot` ×2
       - Core:
         - Uses:
@@ -37977,8 +37983,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 126 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `primitives` ×28
+        - Imported by: 127 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `primitives` ×29
           - `apps` ×23
           - `ui` ×11
           - `reports` ×9
@@ -46281,7 +46287,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/theme-boundary.Theme`
           - `primitives/dom/element-fullscreen.fullscreenSupport`
           - `primitives/dom/in-view.useInView`
-          - `primitives/dom/render-mode.useMediaQuery`
+          - `primitives/dom/input-mode.useIsTouch`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/icon-button.IconButton`
           - `primitives/overlay/portal-host.PortalHost`
@@ -52195,12 +52201,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --spacing`
 
-- **`phone-window`** — Open phone window: a row in the action bar's view-options popover that opens this page (the same URL, the same browser session) in a pop-up window sized like a phone (the Phone device size), with no address bar — a real narrow window, so the app takes its phone layout. Developer-only; never shown inside the phone window itself.
+- **`phone-window`** — Open phone window: a row in the action bar's view-options popover that opens this page (the same URL, the same browser session) in a pop-up window sized like a phone (the Phone device size), with no address bar — a real narrow window, so the app takes its phone layout, and drawn as for a finger (input-mode's Touch mode is on there unless set Off). Developer-only; never shown inside the phone window itself.
   - Web:
     - Contributes: `ActionBar.ViewOption` → `OpenPhoneWindowRow`
     - Uses:
       - `primitives/css/control-panel.ControlPanel`
-      - `primitives/dom/render-mode.useBrowserValue`
+      - `primitives/dom/input-mode.useIsPhoneWindow`
       - `shell/action-bar.ActionBar`
       - `ui/icons.Icon`
 
@@ -55038,11 +55044,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×10
               - `ui/tokens/type-scale` ×8
               - `ui/tokens/shape` ×3
-            - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
+            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
               - `apps` ×14
               - `fields` ×6
               - `page` ×6
-              - `primitives` ×4
+              - `primitives` ×5
               - `config_v2` ×3
               - `audience` ×2
               - `conversations` ×2
@@ -56325,9 +56331,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×12
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×4
-            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+            - Imported by: 57 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
               - `apps` ×21
-              - `primitives` ×7
+              - `primitives` ×8
               - `debug` ×5
               - `stats` ×5
               - `page` ×4
@@ -56343,7 +56349,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives, the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 21 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses: 22 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `primitives/overlay/popup-open` ×4
               - `primitives/latest-ref` ×2
               - `primitives/select-scope` ×2
@@ -56354,6 +56360,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/after-layout.afterLayout`
               - `primitives/dom/box-presence.generatesBox`
               - `primitives/dom/element-size.useResizeObserver`
+              - `primitives/dom/input-mode.useIsPhone`
               - `primitives/kept-state.useTransient`
               - `primitives/link-gesture.activationProps`
               - `primitives/overlay/overlay-boundary.OverlayBoundary`
@@ -56490,7 +56497,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useControlSize`
               - `useHoldPopoverOpen`
               - `useInSidebarPanel`
-              - `useIsMobile`
               - `useMenuSurface`
               - `usePinOnClick`
               - `usePortalForward`
@@ -58427,6 +58433,56 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `idbFailureOf`
               - `isSuspensionAbort`
+        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forced on, or Auto inside the phone window) and useIsPhone() (the whole window under 768px), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
+          - Web:
+            - Contributes: `Core.Root` → `TouchModeAttribute`
+            - Uses:
+              - `primitives/dom/render-mode.useBrowserValue`
+              - `primitives/dom/render-mode.useMediaQuery`
+              - `primitives/dom/web-storage.defineStore`
+            - Exports (values):
+              - `setTouchMode`
+              - `useIsPhone`
+              - `useIsPhoneWindow`
+              - `useIsTouch`
+              - `useTouchMode`
+          - Cross-plugin:
+            - Imported by:
+              - `apps-core/app-launcher`
+              - `apps-core/phone-actions`
+              - `media/player`
+              - `phone-window`
+              - `primitives/css/ui-kit`
+              - `primitives/dom/input-mode/view-option`
+          - Exemptions:
+            - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
+            - Exempted by:
+              - `apps/file-explorer` (1 debt)
+              - `apps/website/pages/plugin-system` (0 debt)
+              - `primitives/dom/input-mode` (0 debt)
+          - Core:
+            - Exports (types): `TouchMode`
+            - Exports (values):
+              - `forcedTouchMode`
+              - `PHONE_QUERY`
+              - `PHONE_WIDTH`
+              - `PHONE_WINDOW_NAME`
+              - `resolveTouch`
+              - `TOUCH_MODE_ATTRIBUTE`
+              - `TOUCH_MODES`
+              - `TOUCH_QUERY`
+          - Plugins:
+            - **`view-option`** — Touch mode in the action bar's view-options popover (developer-only): Auto / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone, in every window of this browser, the phone window included.
+              - Web:
+                - Contributes: `ActionBar.ViewOption` → `TouchModeSetting`
+                - Uses:
+                  - `primitives/css/control-panel.ControlPanel`
+                  - `primitives/css/toggle-chip.SegmentedControl`
+                  - `primitives/css/toggle-chip.SegmentedOption`
+                  - `primitives/dom/input-mode.setTouchMode`
+                  - `primitives/dom/input-mode.useTouchMode`
+                  - `shell/action-bar.ActionBar`
+                  - `ui/icons.Icon`
         - **`layout-host`** — Which way the box laying a node out flows its children: useHostFlowAxis(sentinelRef, { followResize? }) reads it in the frame's after-layout phase (no forced style recalc on the commit path) — the host being the nearest ancestor that draws a box (skipping display: contents wrappers, whose width is 0 and which never resize), and row only for a row flex container (computed flex-direction alone says row for every element). Shared by the slot renderer and the reorder middleware so neither misreads a wrapped host.
           - Web:
             - Uses:
@@ -58532,7 +58588,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`render-mode`** — Reading the browser while rendering, safely in both modes: useBrowserValue({ name, read, subscribe?, staticValue? }) (live: useSyncExternalStore, re-read on every change; static: staticValue, or a loud NoStaticValueError), useMediaQuery(query, staticValue), useViewportSize(staticValue), and useOwnedElement(name, create) — a DOM node a component mints once, which has no static form. The one place a render-time read of window / document / navigator / matchMedia happens (dom-access-safety/no-render-time-dom).
           - Cross-plugin:
             - Imported by: 28 plugins — full list in [`plugins/primitives/plugins/dom/plugins/render-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/render-mode/REFERENCE.md)
-              - `primitives` ×12
+              - `primitives` ×13
               - `apps` ×4
               - `companions/panel`
               - `conversations/conversation-view/jsonl-viewer/steady-reveal`
@@ -58541,7 +58597,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/launcher/gateway-port`
               - `map/google`
               - `media/player`
-              - `phone-window`
               - `screenshot/draw-on-app`
               - `tasks/worktree-identity`
               - `ui/theme-engine`
@@ -58713,8 +58768,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SCOPE_PATTERN`
               - `SCOPE_SEPARATOR`
           - Cross-plugin:
-            - Imported by: 58 plugins — full list in [`plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md)
-              - `primitives` ×16
+            - Imported by: 59 plugins — full list in [`plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md)
+              - `primitives` ×17
               - `apps` ×14
               - `conversations` ×6
               - `apps-core` ×3
@@ -66194,27 +66249,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Lead`
           - `ActionBar.Activity`
           - `ActionBar.Glance`
-        - Slot contributors:
-          - `ActionBar.Item` ← `build`
-          - `ActionBar.Item` ← `config_v2.git-defaults-preview`
-          - `ActionBar.Item` ← `hints.help-menu`
-          - `ActionBar.Item` ← `music.background`
-          - `ActionBar.Item` ← `screenshot`
-          - `ActionBar.Item` ← `screenshot.draw-on-app`
-          - `ActionBar.Item` ← `shell.global-action-bar`
-          - `ActionBar.Item` ← `shell.notifications`
-          - `ActionBar.Item` ← `ui.theme-engine.quick-theme`
-          - `ActionBar.Item` ← `wish`
-          - `ActionBar.ViewOption` ← `apps-core.surface`
-          - `ActionBar.ViewOption` ← `audience.view-option`
-          - `ActionBar.ViewOption` ← `companions.menu-bar.open-in-window`
-          - `ActionBar.ViewOption` ← `config_v2.git-defaults-preview`
-          - `ActionBar.ViewOption` ← `framework.cli.build.experimental-marks`
-          - `ActionBar.ViewOption` ← `fullscreen`
-          - `ActionBar.ViewOption` ← `phone-window`
-          - `ActionBar.Lead` ← `shell.health-report`
+        - Slot contributors: 21 contributors — full list in [`plugins/shell/plugins/action-bar/REFERENCE.md`](../plugins/shell/plugins/action-bar/REFERENCE.md)
+          - `ActionBar.Item` ×10
+          - `ActionBar.ViewOption` ×8
           - `ActionBar.Activity` ← `build`
           - `ActionBar.Glance` ← `build`
+          - `ActionBar.Lead` ← `shell.health-report`
         - Uses: `primitives/slot-render.defineRenderSlot`
         - Exports (types):
           - `ActionBarContribution`
@@ -66232,6 +66272,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `hints/help-menu`
           - `music/background`
           - `phone-window`
+          - `primitives/dom/input-mode/view-option`
           - `screenshot`
           - `screenshot/draw-on-app`
           - `shell/global-action-bar`
@@ -71584,10 +71625,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 628 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 629 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×161
           - `conversations` ×123
-          - `primitives` ×59
+          - `primitives` ×60
           - `page` ×51
           - `fields` ×45
           - `debug` ×30

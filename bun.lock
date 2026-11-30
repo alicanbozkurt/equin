@@ -6880,6 +6880,14 @@
       "name": "@equin/plugin-primitives-dom-indexed-db-failure",
       "version": "0.0.1",
     },
+    "plugins/primitives/plugins/dom/plugins/input-mode": {
+      "name": "@equin/plugin-primitives-dom-input-mode",
+      "version": "0.0.1",
+    },
+    "plugins/primitives/plugins/dom/plugins/input-mode/plugins/view-option": {
+      "name": "@equin/plugin-primitives-dom-input-mode-view-option",
+      "version": "0.0.1",
+    },
     "plugins/primitives/plugins/dom/plugins/layout-host": {
       "name": "@equin/plugin-primitives-dom-layout-host",
       "version": "0.0.1",
@@ -11950,6 +11958,10 @@
     "@equin/plugin-primitives-dom-in-view": ["@equin/plugin-primitives-dom-in-view@workspace:plugins/primitives/plugins/dom/plugins/in-view"],
 
     "@equin/plugin-primitives-dom-indexed-db-failure": ["@equin/plugin-primitives-dom-indexed-db-failure@workspace:plugins/primitives/plugins/dom/plugins/indexed-db-failure"],
+
+    "@equin/plugin-primitives-dom-input-mode": ["@equin/plugin-primitives-dom-input-mode@workspace:plugins/primitives/plugins/dom/plugins/input-mode"],
+
+    "@equin/plugin-primitives-dom-input-mode-view-option": ["@equin/plugin-primitives-dom-input-mode-view-option@workspace:plugins/primitives/plugins/dom/plugins/input-mode/plugins/view-option"],
 
     "@equin/plugin-primitives-dom-layout-host": ["@equin/plugin-primitives-dom-layout-host@workspace:plugins/primitives/plugins/dom/plugins/layout-host"],
 

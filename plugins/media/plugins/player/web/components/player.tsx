@@ -35,12 +35,7 @@ import {
 } from "@plugins/primitives/plugins/shortcuts/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
-import {
-  SLIM,
-  TOUCH_HIDE_MS,
-  TOUCH_QUERY,
-  VOLUME_CLOSE_MS,
-} from "../internal/geometry";
+import { SLIM, TOUCH_HIDE_MS, VOLUME_CLOSE_MS } from "../internal/geometry";
 import {
   PLAYER_KEYS,
   keyApplies,
@@ -80,7 +75,7 @@ import { VolumeCapsule } from "./volume-capsule";
 import type { SetRate } from "./speed-dial";
 import "../internal/media-player.css";
 import { focusElement } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
-import { useMediaQuery } from "@plugins/primitives/plugins/dom/plugins/render-mode/web";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { fullscreenSupport } from "@plugins/primitives/plugins/dom/plugins/element-fullscreen/web";
 import { playMedia } from "@plugins/primitives/plugins/dom/plugins/media-element/web";
 import { TouchControls } from "./touch-controls";
@@ -263,9 +258,9 @@ export function Player({
   const [filling, setFilling] = useState(false);
   const fullscreen = nativeFullscreen || filling;
   const surface = useSurfaceTabId();
-  // A touch screen gets the touch controls (`TouchControls`): a tap shows
+  // A finger gets the touch controls (`TouchControls`): a tap shows
   // them rather than playing. Audio keeps its bar — it has no picture to tap.
-  const touch = useMediaQuery(TOUCH_QUERY, false) && kind === "video";
+  const touch = useIsTouch() && kind === "video";
 
   // Moving between the page and the picture-in-picture window closes the
   // panels: each was placed, and listens, in the document it opened in.
@@ -682,58 +677,58 @@ export function Player({
         ) : (
           <>
             {kind === "video" && <BigPlay onPlay={toggle} />}
-        <ControlPill
-          ref={pillRef}
-          kind={kind}
-          el={el}
-          paused={media.paused && !seeking}
-          duration={media.duration}
-          volume={volume}
+            <ControlPill
+              ref={pillRef}
+              kind={kind}
+              el={el}
+              paused={media.paused && !seeking}
+              duration={media.duration}
+              volume={volume}
               silent={silent}
-          rate={rate}
-          remaining={remaining}
-          settingsOpen={settingsOpen}
-          volumeOpen={volumeOpen}
-          fullscreen={fullscreen}
-          onPlay={toggle}
-          onMute={() => run({ kind: "mute" })}
-          onSeek={(t) => {
-            if (el) seekMedia(el, t);
-          }}
+              rate={rate}
+              remaining={remaining}
+              settingsOpen={settingsOpen}
+              volumeOpen={volumeOpen}
+              fullscreen={fullscreen}
+              onPlay={toggle}
+              onMute={() => run({ kind: "mute" })}
+              onSeek={(t) => {
+                if (el) seekMedia(el, t);
+              }}
               onSeekDrag={onSeekDrag}
-          onToggleRemaining={() => setRemaining((r) => !r)}
-          onSettings={() => openSettings(!settingsOpen)}
-          onFullscreen={toggleFullscreen}
-          speakerRef={speakerRef}
-          onSpeakerEnter={() => openVolume(true)}
-          onSpeakerLeave={() => openVolume(false)}
-          onSpeakerFocus={() => openVolume(true)}
-          onSpeakerBlur={onVolumeBlur}
-          onSpeakerKeyDown={(e) => {
-            if (e.key !== "Tab" || e.shiftKey || !volumeOpen) return;
-            e.preventDefault();
-            focusElement(volumeSliderRef.current, { reveal: false });
-          }}
-          gearRef={gearRef}
-        />
+              onToggleRemaining={() => setRemaining((r) => !r)}
+              onSettings={() => openSettings(!settingsOpen)}
+              onFullscreen={toggleFullscreen}
+              speakerRef={speakerRef}
+              onSpeakerEnter={() => openVolume(true)}
+              onSpeakerLeave={() => openVolume(false)}
+              onSpeakerFocus={() => openVolume(true)}
+              onSpeakerBlur={onVolumeBlur}
+              onSpeakerKeyDown={(e) => {
+                if (e.key !== "Tab" || e.shiftKey || !volumeOpen) return;
+                e.preventDefault();
+                focusElement(volumeSliderRef.current, { reveal: false });
+              }}
+              gearRef={gearRef}
+            />
             {!silent && (
-        <VolumeCapsule
-          ref={volumeRef}
-          open={volumeOpen}
-          place={volumeAt ?? {}}
-          volume={volume}
-          onVolume={setVolume}
-          onPointerEnter={() => openVolume(true)}
-          onPointerLeave={() => openVolume(false)}
-          onBlur={onVolumeBlur}
-          onTab={tabFromCapsule}
-          sliderRef={volumeSliderRef}
-          onDragChange={(dragging) => {
-            setVolumeDragging(dragging);
-            if (!dragging && !volumeRef.current?.matches(":hover"))
-              openVolume(false);
-          }}
-        />
+              <VolumeCapsule
+                ref={volumeRef}
+                open={volumeOpen}
+                place={volumeAt ?? {}}
+                volume={volume}
+                onVolume={setVolume}
+                onPointerEnter={() => openVolume(true)}
+                onPointerLeave={() => openVolume(false)}
+                onBlur={onVolumeBlur}
+                onTab={tabFromCapsule}
+                sliderRef={volumeSliderRef}
+                onDragChange={(dragging) => {
+                  setVolumeDragging(dragging);
+                  if (!dragging && !volumeRef.current?.matches(":hover"))
+                    openVolume(false);
+                }}
+              />
             )}
           </>
         )}

@@ -81,8 +81,8 @@ muted; no speaker, volume capsule, touch mute button, or ↑ ↓ / M keys
 
 ## Touch
 
-On a touch-first screen (`(hover: none) and (pointer: coarse)`, read live
-through `dom/render-mode`'s `useMediaQuery`) a video draws the touch
+On a touch screen (`useIsTouch()` from `dom/input-mode`: a coarse pointer
+that cannot hover, or Touch mode forced on) a video draws the touch
 controls instead of the pill — the prototype `proto-1794361798-f9dak8`,
 YouTube's model (`components/touch-controls.tsx`):
 
@@ -199,7 +199,7 @@ so a size or glass option later is one set switched as a whole.
     - `primitives/css/theme-boundary.Theme`
     - `primitives/dom/element-fullscreen.fullscreenSupport`
     - `primitives/dom/in-view.useInView`
-    - `primitives/dom/render-mode.useMediaQuery`
+    - `primitives/dom/input-mode.useIsTouch`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/icon-button.IconButton`
     - `primitives/overlay/portal-host.PortalHost`

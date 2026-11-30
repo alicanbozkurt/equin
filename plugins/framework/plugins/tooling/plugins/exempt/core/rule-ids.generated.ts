@@ -94,6 +94,7 @@ export type ExemptableRuleId =
   | "imperative-create-table-allowlisted"
   | "import-scan-safety/no-adhoc-import-scan"
   | "import-scan-safety/no-hand-import-resolution"
+  | "input-mode/no-raw-input-query"
   | "install-sink/no-adhoc-install-sink"
   | "install-sink/no-laundered-peek"
   | "install-sink/no-render-phase-peek"
