@@ -55672,13 +55672,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hints/ask`
               - `infra/claude-cli/sign-in`
               - `page/place`
-        - **`status-dot`** — Status-indicator dot primitive: a rounded inline-block span painted from a status tone (live / attention / success / failed / neutral / faint — the one status colour vocabulary, also as badge variant and text colour) or a raw class, either FILLED (colorClass) or as a HOLLOW 1px ring (ringClass), so an empty dot keeps its size in running text as well as in a flex row. Its diameter follows the ambient ControlSize through the density group's status-dot tokens (defaults: xs 4px, sm 6px, md 8px, lg 10px).
+        - **`status-dot`** — Status-indicator dot primitive: a rounded inline-block span painted from a status tone (live / attention / success / failed / neutral / faint — the one status colour vocabulary, also as badge variant and text colour) or a raw class, either FILLED (colorClass) or as a HOLLOW 1px ring (ringClass), so an empty dot keeps its size in running text as well as in a flex row. A moving tone (a state in motion, e.g. an agent working) draws the spinning working glyph instead, and pulses where a surface paints its own dot (statusDotPaintClass). Its diameter follows the ambient ControlSize through the density group's status-dot tokens (defaults: xs 4px, sm 6px, md 8px, lg 10px).
           - Web:
             - Uses:
               - `primitives/css/ui-kit.cn`
               - `primitives/css/ui-kit.ControlSize`
               - `primitives/css/ui-kit.DensityControlled`
               - `primitives/css/ui-kit.useControlSize`
+              - `ui/icons.Icon`
             - Exports (types):
               - `StatusDotPaint`
               - `StatusDotProps`
@@ -55702,6 +55703,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-md`
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
+              - `ui/tokens/shape --spacing`
             - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
               - `apps` ×13
               - `conversations` ×9
@@ -71326,10 +71328,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 624 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 625 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×159
           - `conversations` ×123
-          - `primitives` ×57
+          - `primitives` ×58
           - `page` ×51
           - `fields` ×45
           - `debug` ×30
@@ -73299,10 +73301,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 433 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 434 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
               - `apps` ×84
-              - `primitives` ×65
+              - `primitives` ×66
               - `page` ×36
               - `debug` ×28
               - `ui` ×25

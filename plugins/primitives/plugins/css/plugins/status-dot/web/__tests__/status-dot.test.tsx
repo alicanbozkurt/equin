@@ -69,3 +69,18 @@ describe("StatusDot tone", () => {
     dot(<StatusDot tone="live" colorClass="bg-success" />);
   });
 });
+
+describe("StatusDot moving", () => {
+  it("draws the spinning working glyph in the tone's colour", () => {
+    const el = dot(<StatusDot tone="live" moving />);
+    expect(el.tagName.toLowerCase()).toBe("svg");
+    expect(el.classList.contains("text-info")).toBe(true);
+    expect(el.classList.contains("animate-spin")).toBe(true);
+  });
+
+  it("pulses a dot a surface paints itself", () => {
+    expect(statusDotPaintClass({ tone: "live", moving: true })).toBe(
+      "bg-info animate-pulse motion-reduce:animate-none",
+    );
+  });
+});

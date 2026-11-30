@@ -6,8 +6,9 @@ import type { ConversationStatus } from "@plugins/tasks/plugins/tasks-core/core"
  * that shows a conversation's status reads, so a sidebar row, a chip and an
  * avatar's presence overlay cannot disagree.
  *
- * Live states are FILLED — `working` live (blue: the same colour every running
- * thing wears; green is reserved for finished-well), `waiting` (on you)
+ * Live states are FILLED — `working` live and moving (blue: the same colour
+ * every running thing wears; green is reserved for finished-well; it spins
+ * like a task in progress, or pulses on an avatar), `waiting` (on you)
  * attention. The others are HOLLOW rings: `starting` (not live yet) neutral,
  * `gone` (its process vanished) attention, `done` faint. Colours come from the
  * status tones (`status-dot`), never a class written here. Spread onto `<StatusDot>`; a surface drawing
@@ -18,7 +19,7 @@ import type { ConversationStatus } from "@plugins/tasks/plugins/tasks-core/core"
  */
 const CONV_STATUS_DOT: Record<ConversationStatus, StatusDotPaint> = {
   starting: { tone: "neutral", hollow: true },
-  working: { tone: "live" },
+  working: { tone: "live", moving: true },
   waiting: { tone: "attention" },
   gone: { tone: "attention", hollow: true },
   done: { tone: "faint", hollow: true },

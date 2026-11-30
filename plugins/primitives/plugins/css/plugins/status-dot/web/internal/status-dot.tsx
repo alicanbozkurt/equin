@@ -4,9 +4,12 @@ import {
   type ControlSize,
   type DensityControlled,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { stateIcons } from "@plugins/ui/plugins/icons/core";
+import { Icon } from "@plugins/ui/plugins/icons/web";
 import {
   STATUS_TONE_FILL,
   STATUS_TONE_RING,
+  STATUS_TONE_TEXT,
   type StatusTone,
 } from "./status-tone";
 
@@ -17,6 +20,12 @@ import {
  * - **`{ tone, hollow? }`** — a status: what it means (`live`, `success`, …),
  *   coloured by `status-tone`. Every status vocabulary paints this way, so one
  *   meaning has one colour across the app. `hollow` draws the tone as a ring.
+ *   `moving` says the state is in motion (an agent working): the status
+ *   carries its motion, so no call site animates a dot by hand —
+ *   `<StatusDot>` draws it as the spinning working glyph (`stateIcons.working`,
+ *   the same one a task in progress wears), and a surface too small for the
+ *   glyph (an avatar's presence overlay, via `statusDotPaintClass`) pulses
+ *   the dot instead.
  * - **`{ colorClass }`** — a FILLED dot: the class paints its background
  *   (`bg-success`, `bg-warning/40`, …).
  * - **`{ ringClass }`** — a HOLLOW dot: a 1px ring with a transparent centre;
@@ -32,6 +41,7 @@ export type StatusDotPaint =
   | {
       tone: StatusTone;
       hollow?: boolean;
+      moving?: boolean;
       colorClass?: never;
       ringClass?: never;
     }
@@ -52,16 +62,32 @@ const SIZE_MAP: Record<ControlSize, string> = {
 };
 
 /**
+ * The working glyph's size per density tier: a `moving` dot's stand-in, a
+ * notch larger than the dot so its arc reads (md: the size a task row's status
+ * icon wears).
+ */
+const SPIN_SIZE_MAP: Record<ControlSize, string> = {
+  xs: "size-3",
+  sm: "size-3.5",
+  md: "size-4",
+  lg: "size-5",
+};
+
+/**
  * The classes that paint `paint` onto a dot-shaped element: the fill, or a 1px
- * transparent-centred ring. For a surface that draws its own dot element (an
- * avatar's presence overlay) and must read the same status vocabulary as
- * `StatusDot`.
+ * transparent-centred ring — pulsing when the state is `moving` (no room for
+ * the spinning glyph on a dot someone else draws). For a surface that draws its
+ * own dot element (an avatar's presence overlay) and must read the same status
+ * vocabulary as `StatusDot`.
  */
 export function statusDotPaintClass(paint: StatusDotPaint): string {
   if (paint.tone != null)
-    return paint.hollow === true
-      ? cn("border bg-transparent", STATUS_TONE_RING[paint.tone])
-      : STATUS_TONE_FILL[paint.tone];
+    return cn(
+      paint.hollow === true
+        ? cn("border bg-transparent", STATUS_TONE_RING[paint.tone])
+        : STATUS_TONE_FILL[paint.tone],
+      paint.moving === true && "animate-pulse motion-reduce:animate-none",
+    );
   return paint.ringClass != null
     ? cn("border bg-transparent", paint.ringClass)
     : paint.colorClass;
@@ -69,7 +95,8 @@ export function statusDotPaintClass(paint: StatusDotPaint): string {
 
 /** The paint half of the props (the union, without `className`). */
 function paintOf(props: StatusDotProps): StatusDotPaint {
-  if (props.tone != null) return { tone: props.tone, hollow: props.hollow };
+  if (props.tone != null)
+    return { tone: props.tone, hollow: props.hollow, moving: props.moving };
   if (props.ringClass != null) return { ringClass: props.ringClass };
   return { colorClass: props.colorClass };
 }
@@ -90,9 +117,24 @@ function paintOf(props: StatusDotProps): StatusDotPaint {
  *
  * A hollow dot's ring is drawn INSIDE its diameter (border-box), so a ring and
  * a filled dot at one density are the same size.
+ *
+ * A `moving` tone draws the spinning working glyph in the tone's colour
+ * instead of a dot (see {@link StatusDotPaint}).
  */
 export function StatusDot(props: StatusDotProps) {
   const size = useControlSize();
+  if (props.tone != null && props.moving === true)
+    return (
+      <Icon
+        icon={stateIcons.working}
+        className={cn(
+          "inline-block shrink-0 align-middle",
+          SPIN_SIZE_MAP[size],
+          STATUS_TONE_TEXT[props.tone],
+          props.className,
+        )}
+      />
+    );
   return (
     <span
       className={cn(
