@@ -5,7 +5,11 @@ import {
   handlePutTaskPreprompt,
   handleDeleteTaskPreprompt,
 } from "./internal/routes";
-import { setTaskPreprompt, inheritTaskPreprompt } from "./internal/mutations";
+import {
+  setTaskPreprompt,
+  inheritTaskPreprompt,
+  carryTaskPreprompt,
+} from "./internal/mutations";
 import { putTaskPreprompt, deleteTaskPreprompt } from "../shared/endpoints";
 import { prepromptLaunchOption } from "../core";
 
@@ -24,6 +28,7 @@ export default {
       def: prepromptLaunchOption,
       apply: ({ taskId }, prepromptId) => setTaskPreprompt(taskId, prepromptId),
       inherit: inheritTaskPreprompt,
+      carry: carryTaskPreprompt,
     }),
   ],
   httpRoutes: {

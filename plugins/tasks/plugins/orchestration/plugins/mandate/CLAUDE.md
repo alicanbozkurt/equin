@@ -132,6 +132,7 @@ automations define theirs through `defineAutomation({ mandate })`.
     - `conversations/self-compact`
     - `tasks`
     - `tasks/decisions`
+    - `tasks/orchestration/handoff`
     - `tasks/orchestration/mandate/change-notice`
     - `tasks/orchestration/message`
     - `tasks/orchestration/tree-digest`

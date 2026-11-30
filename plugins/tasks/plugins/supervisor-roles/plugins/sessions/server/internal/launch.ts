@@ -20,12 +20,17 @@ import {
   getSupervisorRole,
   liveSessionOf,
   lockRoleSessions,
+  newestEndedSessionOf,
   setTaskSupervisorRole,
 } from "@plugins/tasks/plugins/supervisor-roles/server";
 import { adoptBacklogTask, launchRoleSession } from "../../core";
 import { adoptIntoSession, adoptRefusalMessage } from "./adopt";
-import { consumeHandoff, handoffBrief, pendingHandoffOf } from "./handoff-take";
-import { handoffCarries } from "./carry";
+import {
+  consumeHandoff,
+  handoffBrief,
+  handoffCarries,
+  pendingHandoffOf,
+} from "@plugins/tasks/plugins/orchestration/plugins/handoff/server";
 
 async function roleOr404(id: string): Promise<SupervisorRole> {
   const role = await getSupervisorRole(id);
@@ -36,9 +41,9 @@ async function roleOr404(id: string): Promise<SupervisorRole> {
 /**
  * Open `role`'s live session, launching one when none is live: a root task
  * stating the supervisor-role mandate, owned by the role, its brief the
- * role's prompt, then the role's pending hand-off (`handoff`: the previous
- * session's note, its open tasks moved under the new root — taken by
- * whichever launch comes first), then `brief`, when given (what the launch is
+ * role's prompt, then the role's pending hand-off (`handoff`: the last ended
+ * session's note, its carries run, its open tasks moved under the new root
+ * when it asked — taken by whichever launch comes first), then `brief`, when given (what the launch is
  * for, e.g. the events that woke it); armed with `model`. A live session found
  * instead is left as it is: `brief` only briefs a session this call launches,
  * and a pending hand-off waits for the next launch.
@@ -59,7 +64,10 @@ export async function openRoleSession(
     // role's one session slot forever.
     if (live)
       return { taskId: live.id, started: false, arm: live.status === "new" };
-    const handoff = await pendingHandoffOf(role.id, tx);
+    // The note the session that ended last left for this one, if any (a
+    // hand-off is launched once its session ended, so it is the newest).
+    const ended = await newestEndedSessionOf(role.id, tx);
+    const handoff = ended ? await pendingHandoffOf(ended.id, tx) : null;
     const promptOf = (handoffPart: string) => {
       const p = [role.prompt.trim(), handoffPart, brief?.trim() ?? ""]
         .filter((part) => part !== "")

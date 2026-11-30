@@ -1,6 +1,6 @@
 {
-  "id": "43715129-c2b9-4cbf-b884-65eff97389fc",
-  "prevId": "14c9c992-cad0-4c85-8502-f2b00bd4bfa0",
+  "id": "47404380-ca17-4b81-a234-599377b87df1",
+  "prevId": "43715129-c2b9-4cbf-b884-65eff97389fc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17755,6 +17755,113 @@
       },
       "isRLSEnabled": false
     },
+    "public.task_handoffs": {
+      "name": "task_handoffs",
+      "schema": "",
+      "columns": {
+        "from_task_id": {
+          "name": "from_task_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "from_conversation_id": {
+          "name": "from_conversation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handoff": {
+          "name": "handoff",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "move_open_tasks": {
+          "name": "move_open_tasks",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_task_id": {
+          "name": "to_task_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "task_handoffs_to_task_idx": {
+          "name": "task_handoffs_to_task_idx",
+          "columns": [
+            {
+              "expression": "to_task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"task_handoffs\".\"to_task_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_handoffs_from_task_id_tasks_id_fk": {
+          "name": "task_handoffs_from_task_id_tasks_id_fk",
+          "tableFrom": "task_handoffs",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "from_task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "task_handoffs_to_task_id_tasks_id_fk": {
+          "name": "task_handoffs_to_task_id_tasks_id_fk",
+          "tableFrom": "task_handoffs",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "to_task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.digest_cursors": {
       "name": "digest_cursors",
       "schema": "",
@@ -18775,126 +18882,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.supervisor_session_handoffs": {
-      "name": "supervisor_session_handoffs",
-      "schema": "",
-      "columns": {
-        "from_task_id": {
-          "name": "from_task_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "role_id": {
-          "name": "role_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "handoff": {
-          "name": "handoff",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "move_open_tasks": {
-          "name": "move_open_tasks",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "consumed_at": {
-          "name": "consumed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_task_id": {
-          "name": "to_task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "supervisor_session_handoffs_pending_idx": {
-          "name": "supervisor_session_handoffs_pending_idx",
-          "columns": [
-            {
-              "expression": "role_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"supervisor_session_handoffs\".\"consumed_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "supervisor_session_handoffs_from_task_id_tasks_id_fk": {
-          "name": "supervisor_session_handoffs_from_task_id_tasks_id_fk",
-          "tableFrom": "supervisor_session_handoffs",
-          "tableTo": "tasks",
-          "columnsFrom": [
-            "from_task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "supervisor_session_handoffs_role_id_supervisor_roles_id_fk": {
-          "name": "supervisor_session_handoffs_role_id_supervisor_roles_id_fk",
-          "tableFrom": "supervisor_session_handoffs",
-          "tableTo": "supervisor_roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "supervisor_session_handoffs_to_task_id_tasks_id_fk": {
-          "name": "supervisor_session_handoffs_to_task_id_tasks_id_fk",
-          "tableFrom": "supervisor_session_handoffs",
-          "tableTo": "tasks",
-          "columnsFrom": [
-            "to_task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},

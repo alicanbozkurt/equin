@@ -27,40 +27,22 @@ imports the parent.
 
 ## Handoff
 
-A long-lived session's context fills with finished work. The `handoff`
-tool is push-and-exit's (`push-and-exit/plugins/handoff`, granted to every
-supervisor's root): by default it continues on the same task in a fresh
-conversation. A role session goes to the role's NEXT session instead — the
-`handoff` child contributes the `Handoff.Successor` that claims a role
-session's root conversation:
+A long-lived session's context fills with finished work. The `handoff` tool
+is push-and-exit's (granted to every supervisor's root): it records a note
+in `task_handoffs` and closes the conversation; once the task ended,
+`tasks/orchestration/handoff` launches a new task that continues the work. The `handoff` child contributes the `Handoff.Successor` that claims
+a role session's root, so that new task is the role's NEXT session:
 
-- The tool goes through push-and-exit's `requestCleanExit` — `exit_clean`'s own
-  path, as a hand-over (`handedOver: true`): every exit precondition is
-  checked first (refused → nothing written) — the decisions one stands
-  aside, since the open decisions move — then the successor records the note (`recordHandoff`) in `supervisor_session_handoffs`
-  (keyed by the ending session's root, pending while `consumedAt` is null,
-  one pending per role) and the conversation closes once its turn ends.
 - The note is taken by the role's **next launch, whichever path launches
   it** (`openRoleSession`: the pane, the Adopt button, an event's launch, or
-  the handoff job) — on the launch's transaction, after the one-live-session
-  check: the brief is the role's prompt, then `## Handoff from the previous
-  session` (the note, and which open tasks moved), then the launcher's own
-  brief. The ended session's tasks stay in its tree by default; only with
-  `move_open_tasks: true` (the tool says: only at the user's request) do its
-  open direct children (not done / dropped) move under the new root, so its
-  tree watch covers them. A launch while the old
-  session is still live answers the live one and leaves the note pending.
-- **Carries** — `SessionHandoff.Carry({ id, carry(from, to, tx) })`: what
-  else the new session takes over, run by the take on its transaction (passed
-  in explicitly — `handoffCarries()` at launch), each returning a line for
-  the brief. The `handoff` child contributes the decisions carry: every open
-  (not closed) decision of the ended root moves to the new root with its
-  label (decisions' `handOverDecisions`), so the user's answers go to the
-  new session; closed ones stay.
-- `supervisor-roles.handoff-launch` (on `tasks.statusChanged`) launches the
-  next session once the ending root settles (`attempted` / `done` /
-  `dropped`), with the note's `model` (default otherwise). When another path
-  launched first the note is already taken and the job does nothing.
+  `handoff.launch`) — on the launch's transaction, after the
+  one-live-session check, from the role's newest ended session
+  (`newestEndedSessionOf`): the brief is the role's prompt, then
+  `## Handoff from the previous task` (the note, the carries' lines — the
+  open decisions moved — and which open tasks moved), then the launcher's own
+  brief. The ended session's tasks stay in its tree unless the hand-off asked
+  for `move_open_tasks`. A launch while the old session is still live answers
+  the live one and leaves the note pending.
 - The shared supervisor prompt reaches the new session as it does every
   session (system prompt); the note is context only.
 
@@ -68,37 +50,28 @@ session's root conversation:
 
 ## Plugin reference
 
-- Description: Supervisor role sessions: POST /api/supervisor-roles/:id/sessions opens the role's live session or launches one (one live session per role — a root task stating the supervisor-role mandate, owned by the role, its brief the role's prompt, armed at once), POST …/:id/backlog/:taskId/adopt (the Supervisors pane's Adopt: into the live session, launching one when none is live), and the role powers' MCP tools, gated on the role capability: backlog (list the role's backlog), adopt_task (move a backlog task under the live session's root, wired after any `after` tasks in the same transaction, then armed unless start is manual) and route_task (hand a task the role owns to another role). Hand-offs (push-and-exit's handoff tool; the handoff child's successor claims a role session): supervisor_session_handoffs holds a session's note for the next one (recordHandoff), taken by the role's next launch whichever path launches it — the role's prompt then the note as its brief, the ended session's open tasks moved under the new root only when the hand-off asked for it — and the supervisor-roles.handoff-launch job launches that session once the ending root settles.
+- Description: Supervisor role sessions: POST /api/supervisor-roles/:id/sessions opens the role's live session or launches one (one live session per role — a root task stating the supervisor-role mandate, owned by the role, its brief the role's prompt, armed at once), POST …/:id/backlog/:taskId/adopt (the Supervisors pane's Adopt: into the live session, launching one when none is live), and the role powers' MCP tools, gated on the role capability: backlog (list the role's backlog), adopt_task (move a backlog task under the live session's root, wired after any `after` tasks in the same transaction, then armed unless start is manual) and route_task (hand a task the role owns to another role). Hand-offs (tasks/orchestration/handoff's task_handoffs; the handoff child's successor claims a role session's root, so handoff.launch opens the role's next session): the role's next launch, whichever path launches it, takes the newest ended session's pending note (pendingHandoffOf + consumeHandoff on its transaction) — the role's prompt then the note as its brief, the carries (the open decisions) run, the ended session's open tasks moved under the new root only when the hand-off asked for it.
 - Server:
-  - Contributes: `trigger` "supervisor-roles.handoff-launch"
   - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/supervisor-roles` ×13
-    - `tasks/tasks-core` ×11
+    - `tasks/tasks-core` ×10
+    - `tasks/orchestration/handoff` ×4
     - `infra/endpoints` ×2
     - `tasks/orchestration/mandate` ×2
     - `conversations/model-provider/catalog.getModelCatalog`
-    - `database/sql-column.parsedText`
     - `database.db`
-    - `infra/events.Trigger`
-    - `infra/jobs.defineJob`
     - `infra/mcp.Mcp`
     - `tasks/orchestration/watch.watchTask`
     - `tasks/task-track.getTaskTrack`
     - `tasks.armTaskAutoStart`
-  - DB schema: `plugins/tasks/plugins/supervisor-roles/plugins/sessions/server/internal/tables.ts`
-  - Exports (types):
-    - `BacklogSectionSpec`
-    - `SessionHandoffCarryEntry`
+  - Exports (types): `BacklogSectionSpec`
   - Exports (values):
     - `BacklogSection`
     - `openRoleSession`
-    - `recordHandoff`
-    - `SessionHandoff`
   - Register:
     - `mcpTool('backlog')`
     - `mcpTool('adopt_task')`
     - `mcpTool('route_task')`
-    - `defineJob('supervisor-roles.handoff-launch')`
   - Routes:
     - `POST /api/supervisor-roles/:id/sessions`
     - `POST /api/supervisor-roles/:id/backlog/:taskId/adopt`
@@ -131,6 +104,6 @@ session's root conversation:
     - `tasks/supervisor-roles/pane`
     - `tasks/supervisor-roles/sessions/handoff`
 - Sub-plugins:
-  - **`handoff`** — A supervisor role session's hand-off (push-and-exit's handoff tool): its Handoff.Successor claims the role session's root conversation and records the note for the role's next session — a new task…
+  - **`handoff`** — A supervisor role session's hand-off (push-and-exit's handoff tool): its Handoff.Successor claims a role session's root, so once it ends handoff's launch job opens the role's next session…
 
 <!-- AUTOGENERATED:END -->

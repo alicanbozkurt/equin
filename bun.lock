@@ -7983,6 +7983,14 @@
       "name": "@equin/plugin-tasks-orchestration",
       "version": "0.0.1",
     },
+    "plugins/tasks/plugins/orchestration/plugins/handoff": {
+      "name": "@equin/plugin-tasks-orchestration-handoff",
+      "version": "0.0.1",
+    },
+    "plugins/tasks/plugins/orchestration/plugins/handoff/plugins/decisions": {
+      "name": "@equin/plugin-tasks-orchestration-handoff-decisions",
+      "version": "0.0.1",
+    },
     "plugins/tasks/plugins/orchestration/plugins/mandate": {
       "name": "@equin/plugin-tasks-orchestration-mandate",
       "version": "0.0.1",
@@ -12490,6 +12498,10 @@
     "@equin/plugin-tasks-mandate-presets": ["@equin/plugin-tasks-mandate-presets@workspace:plugins/tasks/plugins/mandate-presets"],
 
     "@equin/plugin-tasks-orchestration": ["@equin/plugin-tasks-orchestration@workspace:plugins/tasks/plugins/orchestration"],
+
+    "@equin/plugin-tasks-orchestration-handoff": ["@equin/plugin-tasks-orchestration-handoff@workspace:plugins/tasks/plugins/orchestration/plugins/handoff"],
+
+    "@equin/plugin-tasks-orchestration-handoff-decisions": ["@equin/plugin-tasks-orchestration-handoff-decisions@workspace:plugins/tasks/plugins/orchestration/plugins/handoff/plugins/decisions"],
 
     "@equin/plugin-tasks-orchestration-mandate": ["@equin/plugin-tasks-orchestration-mandate@workspace:plugins/tasks/plugins/orchestration/plugins/mandate"],
 

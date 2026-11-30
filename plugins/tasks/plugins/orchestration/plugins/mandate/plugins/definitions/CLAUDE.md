@@ -33,6 +33,7 @@
     - `tasks`
     - `tasks/automations`
     - `tasks/mandate-presets`
+    - `tasks/orchestration/handoff`
     - `tasks/orchestration/mandate`
     - `tasks/orchestration/mandate/change-notice`
     - `tasks/supervisor-roles`

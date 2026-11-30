@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "answers": [
+    {
+      "key": "table:task_handoffs",
+      "entityType": "table",
+      "entityName": "task_handoffs",
+      "action": "rename",
+      "from": "supervisor_session_handoffs"
+    },
+    {
+      "key": "column:task_handoffs.from_conversation_id",
+      "entityType": "column",
+      "entityName": "from_conversation_id",
+      "action": "create"
+    }
+  ]
+}

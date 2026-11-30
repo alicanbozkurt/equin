@@ -1,5 +1,7 @@
 # `handoff` for every supervisor
 
+> Superseded the same day by [`2026-11-30-tasks-unified-handoff-new-task.md`](2026-11-30-tasks-unified-handoff-new-task.md): a hand-off always continues in a new task.
+
 ## Context
 
 `handoff` (1a12773f8b, 1db72539f7) lets a supervisor hand its work to a fresh

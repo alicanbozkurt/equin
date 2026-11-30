@@ -305,6 +305,23 @@ export async function liveSessionOf(
   return live ?? null;
 }
 
+/** Role `roleId`'s most recently created ended session, or `null` — the one
+ * whose pending hand-off its next launch takes. */
+export async function newestEndedSessionOf(
+  roleId: string,
+  exec: DbExecutor = db,
+): Promise<RoleTaskRow | null> {
+  const [ended] = await roleRootRows(
+    roleId,
+    true,
+    { in: ENDED_SESSION_STATUSES },
+    "newest",
+    1,
+    exec,
+  );
+  return ended ?? null;
+}
+
 export interface BacklogFiling {
   title: string;
   description: string | null;

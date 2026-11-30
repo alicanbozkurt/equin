@@ -453,7 +453,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `tasks/decisions/notes`
     - `tasks/decisions/page-block`
     - `tasks/decisions/tray`
-    - `tasks/supervisor-roles/sessions/handoff`
+    - `tasks/orchestration/handoff/decisions`
   - Extended by: `tasks/decisions/notes` (table `decisions_ext_notes`)
 - Sub-plugins:
   - **`ask`** — A decision's side chat, web half: a chat icon on the right of the answer's editor, beside the note's (a dot while the decision has a thread and the chat is closed), opening the chat above the answer…

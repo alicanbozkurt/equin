@@ -33,3 +33,14 @@ export async function inheritTaskPreprompt(
   if (!resolvePrepromptItem(source.prepromptId)?.inherit) return;
   await setTaskPreprompt(toTaskId, source.prepromptId);
 }
+
+// Copy a task's preprompt, whatever its `inherit` toggle, onto the task a
+// hand-off continues its work in: the same run in a fresh context, not a
+// subtask. No-op when the source has none.
+export async function carryTaskPreprompt(
+  fromTaskId: string,
+  toTaskId: string,
+): Promise<void> {
+  const source = await getTaskPreprompt(fromTaskId);
+  if (source) await setTaskPreprompt(toTaskId, source.prepromptId);
+}

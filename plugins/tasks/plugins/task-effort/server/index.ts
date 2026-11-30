@@ -21,6 +21,8 @@ export default {
       def: effortLaunchOption,
       apply: ({ taskId }, level) => setTaskEffort(taskId, level),
       inherit: inheritTaskEffort,
+      // A hand-off copies it the same way: the thinking mode, whole.
+      carry: inheritTaskEffort,
     }),
   ],
   httpRoutes: {

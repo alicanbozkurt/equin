@@ -39,7 +39,7 @@ Ordering for both surfaces lives in
 
 ## Plugin reference
 
-- Description: Registry of task launch options — the controls that configure HOW an agent launches. Owns the tasks.launch-option slot rendered by BOTH the task detail's Prompt card and the task-draft popover, so an option is one plugin folder and appears on both surfaces. Server half of the task launch-option registry: each option contributes how its value is written onto a task — applied from a draft, and whether it is inherited by a spawned subtask — so the chain endpoint and the task-filing MCP tools stay generic.
+- Description: Registry of task launch options — the controls that configure HOW an agent launches. Owns the tasks.launch-option slot rendered by BOTH the task detail's Prompt card and the task-draft popover, so an option is one plugin folder and appears on both surfaces. Server half of the task launch-option registry: each option contributes how its value is written onto a task — applied from a draft, whether it is inherited by a spawned subtask, and whether it carries to the task a hand-off continues the work in (carryLaunchOptions) — so the chain endpoint and the task-filing MCP tools stay generic.
 - Web:
   - Slots: `TaskLaunch.Option`
   - Slot contributors:
@@ -82,6 +82,7 @@ Ordering for both surfaces lives in
     - `TaskLaunchContext`
     - `TaskLaunchServerEntry`
   - Exports (values):
+    - `carryLaunchOptions`
     - `inheritLaunchOptions`
     - `resolveLaunchOptions`
     - `TaskLaunchServer`
@@ -94,6 +95,7 @@ Ordering for both surfaces lives in
     - `primitives/launch`
     - `tasks`
     - `tasks/auto-start/launch-option`
+    - `tasks/orchestration/handoff`
     - `tasks/supervisor-run`
     - `tasks/task-description`
     - `tasks/task-draft-form`

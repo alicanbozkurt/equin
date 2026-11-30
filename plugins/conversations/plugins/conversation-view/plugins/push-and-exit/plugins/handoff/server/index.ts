@@ -2,16 +2,9 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 import { sessionHandoffCapability } from "./internal/capability";
 import { handoffTool } from "./internal/tool";
 
-export { Handoff } from "./internal/successor";
-export type {
-  HandoffClaim,
-  HandoffInput,
-  HandoffSuccessorEntry,
-} from "./internal/successor";
-
 export default {
   description:
-    "The handoff MCP tool, granted by session.handoff (every supervisor's root): closes the conversation through exit_clean's path (push-and-exit's requestCleanExit — refused while an exit precondition fails; open decisions carry over) and hands its work to a fresh conversation with the caller's note. Where the next conversation runs is a successor's (Handoff.Successor — at most one claims a conversation: a supervisor role launches its next session as a new task); with none, it continues in place — a fresh conversation on the same task and attempt, the task's prompt then the note as its first turn, the task never settled in between, so its tree, decisions and workers stay where they are.",
+    "The handoff MCP tool, granted by session.handoff (every supervisor's root): closes the conversation through exit_clean's path (push-and-exit's requestCleanExit — refused while an exit precondition fails; open decisions carry over), settling its task, after recording the caller's note for the task that continues the work (tasks/orchestration/handoff's recordHandoff, which launches that successor once the task has ended). Refused before closing when nothing can continue the task (an owned mandate no successor claims).",
   contributions: [sessionHandoffCapability],
   register: [handoffTool],
 } satisfies ServerPluginDefinition;

@@ -217,6 +217,7 @@ tools — are `plugins/sessions`.
     - `isSessionRoot`
     - `liveSessionOf`
     - `lockRoleSessions`
+    - `newestEndedSessionOf`
     - `roleBacklog`
     - `roleBacklogSql`
     - `roleOfConversation`

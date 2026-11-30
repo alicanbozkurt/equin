@@ -1,9 +1,6 @@
 import { updateConversation } from "@plugins/tasks/plugins/tasks-core/server";
 import { exitCleanRefusals } from "@plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/exit-precondition/server";
-import {
-  exitCleanFinalizeJob,
-  type ContinueInPlace,
-} from "./exit-clean-finalize-job";
+import { exitCleanFinalizeJob } from "./exit-clean-finalize-job";
 
 /**
  * Close `conversationId` cleanly — `exit_clean`'s whole path, for it and for
@@ -12,8 +9,6 @@ import {
  * and its messages are returned. Otherwise `beforeClose` runs (the caller's
  * own write, which must exist only if the close goes ahead), then the
  * conversation is marked close-requested and closed once its turn ends.
- * With `continueInPlace`, the task is not settled: a fresh conversation takes
- * its run over on the same attempt (a hand-off that stays on its task).
  * Returns the refusals, empty when the close is under way.
  */
 export async function requestCleanExit(
@@ -23,10 +18,7 @@ export async function requestCleanExit(
     /** The task's work goes on in a successor that takes over what this
      * conversation holds (`CleanExitKind`). */
     handedOver?: boolean;
-  } & (
-    | { handedOver?: boolean; continueInPlace?: never }
-    | { handedOver: true; continueInPlace: ContinueInPlace }
-  ) = {},
+  } = {},
 ): Promise<string[]> {
   const refusals = await exitCleanRefusals(conversationId, {
     handedOver: opts.handedOver ?? false,
@@ -34,9 +26,6 @@ export async function requestCleanExit(
   if (refusals.length > 0) return refusals;
   await opts.beforeClose?.();
   await updateConversation(conversationId, { closeRequested: true });
-  await exitCleanFinalizeJob.enqueue({
-    conversationId,
-    continueInPlace: opts.continueInPlace,
-  });
+  await exitCleanFinalizeJob.enqueue({ conversationId });
   return [];
 }

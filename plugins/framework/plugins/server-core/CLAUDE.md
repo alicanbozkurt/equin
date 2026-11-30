@@ -831,9 +831,9 @@ The server itself is spawned and supervised by the gateway; never start it manua
   - Imported by: 136 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×28
     - `apps` ×17
-    - `conversations` ×15
     - `debug` ×15
-    - `tasks` ×14
+    - `tasks` ×15
+    - `conversations` ×14
     - `database` ×10
     - `network` ×5
     - `reports` ×5

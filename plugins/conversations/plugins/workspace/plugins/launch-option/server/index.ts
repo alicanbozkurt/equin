@@ -5,7 +5,11 @@ import {
   handlePutTaskWorkspace,
   handleDeleteTaskWorkspace,
 } from "./internal/routes";
-import { parseTaskWorkspace, setTaskWorkspace } from "./internal/mutations";
+import {
+  carryTaskWorkspace,
+  parseTaskWorkspace,
+  setTaskWorkspace,
+} from "./internal/mutations";
 import { putTaskWorkspace, deleteTaskWorkspace } from "../shared/endpoints";
 import { workspaceLaunchOption } from "../core";
 
@@ -27,6 +31,8 @@ export default {
       apply: ({ taskId }, spec) => setTaskWorkspace(taskId, spec),
       // NO `inherit`: a task an agent files from a scratch task is not
       // implicitly scratch — the omission is the declaration.
+      // A hand-off's successor is the same run continued: it carries.
+      carry: carryTaskWorkspace,
     }),
   ],
   httpRoutes: {

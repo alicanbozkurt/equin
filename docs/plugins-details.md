@@ -24387,19 +24387,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mandateCapability` "push.policy"
               - `watchSource` "flag"
               - `trigger` "watch.ingest"
-            - Uses: 26 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/push-and-exit/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/push-and-exit/REFERENCE.md)
+            - Uses: 24 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/push-and-exit/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/push-and-exit/REFERENCE.md)
               - `tasks/tasks-core` ×5
-              - `conversations` ×4
+              - `conversations` ×3
               - `config_v2` ×2
               - `ids` ×2
               - `infra/endpoints` ×2
-              - `infra/jobs` ×2
               - `tasks/orchestration/mandate` ×2
               - `conversations/conversation-view/drop-and-exit.settleTaskOnExit`
               - `conversations/conversation-view/push-and-exit/exit-precondition.exitCleanRefusals`
               - `database/sql-column.parsedJson`
               - `database.db`
               - `infra/events.defineTriggerEvent`
+              - `infra/jobs.defineJob`
               - `infra/mcp.Mcp`
               - `shell/notifications.recordNotification`
             - DB schema:
@@ -24518,25 +24518,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (values):
                   - `FLAG_CATEGORIES`
                   - `FlagCategorySchema`
-            - **`handoff`** — The handoff MCP tool, granted by session.handoff (every supervisor's root): closes the conversation through exit_clean's path (push-and-exit's requestCleanExit — refused while an exit precondition fails; open decisions carry over) and hands its work to a fresh conversation with the caller's note. Where the next conversation runs is a successor's (Handoff.Successor — at most one claims a conversation: a supervisor role launches its next session as a new task); with none, it continues in place — a fresh conversation on the same task and attempt, the task's prompt then the note as its first turn, the task never settled in between, so its tree, decisions and workers stay where they are.
+            - **`handoff`** — The handoff MCP tool, granted by session.handoff (every supervisor's root): closes the conversation through exit_clean's path (push-and-exit's requestCleanExit — refused while an exit precondition fails; open decisions carry over), settling its task, after recording the caller's note for the task that continues the work (tasks/orchestration/handoff's recordHandoff, which launches that successor once the task has ended). Refused before closing when nothing can continue the task (an owned mandate no successor claims).
               - Server:
                 - Contributes: `mandateCapability` "session.handoff"
                 - Uses:
                   - `conversations/conversation-view/push-and-exit.requestCleanExit`
                   - `conversations/model-provider/catalog.getModelCatalog`
                   - `infra/mcp.Mcp`
+                  - `tasks/orchestration/handoff.claimOf`
+                  - `tasks/orchestration/handoff.continuedMandateOf`
+                  - `tasks/orchestration/handoff.recordHandoff`
+                  - `tasks/orchestration/mandate.conversationMandate`
                   - `tasks/orchestration/mandate.granted`
                   - `tasks/orchestration/mandate.Mandate`
-                  - `tasks/tasks-core.getConversation`
-                  - `tasks/tasks-core.getTask`
-                - Exports (types):
-                  - `HandoffClaim`
-                  - `HandoffInput`
-                  - `HandoffSuccessorEntry`
-                - Exports (values): `Handoff`
                 - Register: `mcpTool('handoff')`
-              - Cross-plugin:
-                - Imported by: `tasks/supervisor-roles/sessions/handoff`
         - **`push-counter`**
         - **`push-profiling`** — Toolbar button showing the op Gantt scoped to the conversation's worktree.
           - Web:
@@ -25420,8 +25415,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/shape --spacing`
         - Imported by: 36 plugins — full list in [`plugins/conversations/plugins/model-provider/REFERENCE.md`](../plugins/conversations/plugins/model-provider/REFERENCE.md)
-          - `conversations` ×17
-          - `tasks` ×10
+          - `conversations` ×16
+          - `tasks` ×11
           - `apps` ×3
           - `debug` ×2
           - `hints/ask`
@@ -26946,9 +26941,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 196 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+    - Imported by: 197 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×54
-      - `tasks` ×25
+      - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
       - `page` ×14
@@ -35658,12 +35653,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `UNDOCUMENTED_RUNTIME_FOLDERS`
           - `VERIFYING_FOLDERS`
       - Cross-plugin:
-        - Imported by: 108 plugins — full list in [`plugins/framework/plugins/plugin-id/REFERENCE.md`](../plugins/framework/plugins/plugin-id/REFERENCE.md)
+        - Imported by: 107 plugins — full list in [`plugins/framework/plugins/plugin-id/REFERENCE.md`](../plugins/framework/plugins/plugin-id/REFERENCE.md)
           - `plugin-meta` ×21
           - `apps` ×19
-          - `tasks` ×13
+          - `tasks` ×14
           - `framework` ×11
-          - `conversations` ×9
+          - `conversations` ×7
           - `debug` ×5
           - `infra` ×5
           - `build` ×3
@@ -35989,9 +35984,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by: 136 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
           - `apps` ×17
-          - `conversations` ×15
           - `debug` ×15
-          - `tasks` ×14
+          - `tasks` ×15
+          - `conversations` ×14
           - `database` ×10
           - `network` ×5
           - `reports` ×5
@@ -67701,8 +67696,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `updateTask`
       - `UpdateTaskBodySchema`
   - Cross-plugin:
-    - Imported by: 24 plugins — full list in [`plugins/tasks/REFERENCE.md`](../plugins/tasks/REFERENCE.md)
-      - `tasks` ×15
+    - Imported by: 25 plugins — full list in [`plugins/tasks/REFERENCE.md`](../plugins/tasks/REFERENCE.md)
+      - `tasks` ×16
       - `conversations` ×6
       - `active-data/task`
       - `hints/ask`
@@ -68383,7 +68378,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/decisions/notes`
           - `tasks/decisions/page-block`
           - `tasks/decisions/tray`
-          - `tasks/supervisor-roles/sessions/handoff`
+          - `tasks/orchestration/handoff/decisions`
         - Extended by: `tasks/decisions/notes` (table `decisions_ext_notes`)
       - Plugins:
         - **`ask`** — A decision's side chat, web half: a chat icon on the right of the answer's editor, beside the note's (a dot while the decision has a thread and the chat is closed), opening the chat above the answer box — the first question's box, then the agent's thread (AgentThread, its own reply box last, the answer field still below it) — on every surface a decision is answered in (the inbox, the conversation tray, the page block). One thread per decision: its task is filed about the decision (tasks/task-subject) under Decision questions, so it is found again after a reload. Nothing in it reaches the agent that asked. Registers the decision chat config with its model picker. A decision's side chat, server half: the decision chat config (the answering model, the agent's whole prompt as an editable template) and the Decision questions task category every side chat's task is filed under — its own, so a chat never lands in the asking agent's tree.
@@ -68638,7 +68633,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/decisions.TaskDecisions`
               - `tasks/decisions.TaskDecisionsPanel`
               - `tasks/decisions/inbox.decisionsPane`
-    - **`launch-options`** — Registry of task launch options — the controls that configure HOW an agent launches. Owns the tasks.launch-option slot rendered by BOTH the task detail's Prompt card and the task-draft popover, so an option is one plugin folder and appears on both surfaces. Server half of the task launch-option registry: each option contributes how its value is written onto a task — applied from a draft, and whether it is inherited by a spawned subtask — so the chain endpoint and the task-filing MCP tools stay generic.
+    - **`launch-options`** — Registry of task launch options — the controls that configure HOW an agent launches. Owns the tasks.launch-option slot rendered by BOTH the task detail's Prompt card and the task-draft popover, so an option is one plugin folder and appears on both surfaces. Server half of the task launch-option registry: each option contributes how its value is written onto a task — applied from a draft, whether it is inherited by a spawned subtask, and whether it carries to the task a hand-off continues the work in (carryLaunchOptions) — so the chain endpoint and the task-filing MCP tools stay generic.
       - Web:
         - Slots: `TaskLaunch.Option`
         - Slot contributors:
@@ -68681,6 +68676,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TaskLaunchContext`
           - `TaskLaunchServerEntry`
         - Exports (values):
+          - `carryLaunchOptions`
           - `inheritLaunchOptions`
           - `resolveLaunchOptions`
           - `TaskLaunchServer`
@@ -68693,6 +68689,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/launch`
           - `tasks`
           - `tasks/auto-start/launch-option`
+          - `tasks/orchestration/handoff`
           - `tasks/supervisor-run`
           - `tasks/task-description`
           - `tasks/task-draft-form`
@@ -68737,6 +68734,55 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/task-triage`
     - **`orchestration`** — Umbrella for the workflow-agnostic building blocks agents are orchestrated by inside a task subtree: the mandate (what an agent may do, resolved nearest-wins up the folder tree), the tree digest and watchers. Names no workflow, automation or track.
       - Plugins:
+        - **`handoff`** — A task's hand-off to the task that continues its work in a fresh context: task_handoffs holds the ending conversation's note (recordHandoff — written by push-and-exit's handoff tool), and once that task has ended the handoff.launch job launches its successor — the claiming Handoff.Successor's (a supervisor role's next session), else the default continuation: a new task beside the old one with its title and mandate (an owned mandate needs its owner's successor), briefed with its hand-off chain's first task's description then the note, its tree empty unless the hand-off moved the open tasks, its carried launch options copied (carryLaunchOptions), then armed. The take (pendingHandoffOf + consumeHandoff, on the launch's transaction) runs every Handoff.Carry — what else a successor takes over (the open decisions).
+          - Server:
+            - Contributes: `trigger` "handoff.launch"
+            - Uses:
+              - `database.db`
+              - `database/sql-column.parsedText`
+              - `infra/events.Trigger`
+              - `infra/jobs.defineJob`
+              - `tasks.armTaskAutoStart`
+              - `tasks/launch-options.carryLaunchOptions`
+              - `tasks/orchestration/mandate.mandateOf`
+              - `tasks/orchestration/mandate/definitions.mandateDefinitionEntries`
+              - `tasks/tasks-core._tasks`
+              - `tasks/tasks-core.createTask`
+              - `tasks/tasks-core.DbExecutor`
+              - `tasks/tasks-core.getTask`
+              - `tasks/tasks-core.setMandate`
+              - `tasks/tasks-core.taskStatusChanged`
+              - `tasks/tasks-core.tasksView`
+              - `tasks/tasks-core.updateTask`
+            - DB schema: `plugins/tasks/plugins/orchestration/plugins/handoff/server/internal/tables.ts`
+            - Exports (types):
+              - `HandoffCarryEntry`
+              - `HandoffSuccessor`
+              - `HandoffSuccessorEntry`
+              - `TakenHandoff`
+            - Exports (values):
+              - `claimOf`
+              - `consumeHandoff`
+              - `continuedMandateOf`
+              - `Handoff`
+              - `handoffBrief`
+              - `handoffCarries`
+              - `pendingHandoffOf`
+              - `recordHandoff`
+            - Register: `defineJob('handoff.launch')`
+          - Cross-plugin:
+            - Imported by:
+              - `conversations/conversation-view/push-and-exit/handoff`
+              - `tasks/orchestration/handoff/decisions`
+              - `tasks/supervisor-roles/sessions`
+              - `tasks/supervisor-roles/sessions/handoff`
+          - Plugins:
+            - **`decisions`** — A hand-off's decisions carry (Handoff.Carry): every open decision of the task that handed off moves to its successor (decisions' handOverDecisions), so the user's answers reach the agent now doing the work; closed ones stay.
+              - Server:
+                - Contributes: `handoffCarry` "decisions"
+                - Uses:
+                  - `tasks/decisions.handOverDecisions`
+                  - `tasks/orchestration/handoff.Handoff`
         - **`mandate`** — The mandate's server half: the Mandate.Capability registry (each owner contributes how its granted value reads), mandateOf (the named mandate nearest-wins up the folder tree, resolved to its definition's current policy through mandate/definitions) and grantOf (per conversation, collapsed per request burst), granted(cap) for Mcp.tool.when, the `## Mandate` system-prompt section (only the lines no tool already says), the mandate.capabilities catalog value, and TaskOwnerClaim (a plugin's claim on who owns a task — a supervisor role its backlog and session trees — read first by the tasks plugin's ownership rule through claimedOwnerOf), and MandateOverlay (grants a plugin adds to ONE task's own conversation on top of its mandate — never a side chat, a worker or a subtask).
           - Server:
             - Contributes:
@@ -68782,6 +68828,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/self-compact`
               - `tasks`
               - `tasks/decisions`
+              - `tasks/orchestration/handoff`
               - `tasks/orchestration/mandate/change-notice`
               - `tasks/orchestration/message`
               - `tasks/orchestration/tree-digest`
@@ -68846,6 +68893,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `tasks`
                   - `tasks/automations`
                   - `tasks/mandate-presets`
+                  - `tasks/orchestration/handoff`
                   - `tasks/orchestration/mandate`
                   - `tasks/orchestration/mandate/change-notice`
                   - `tasks/supervisor-roles`
@@ -69377,6 +69425,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `isSessionRoot`
           - `liveSessionOf`
           - `lockRoleSessions`
+          - `newestEndedSessionOf`
           - `roleBacklog`
           - `roleBacklogSql`
           - `roleOfConversation`
@@ -69710,37 +69759,28 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/jsonl-viewer/tool-call/add-task`
               - `tasks/supervisor-roles/spend`
               - `tasks/task-header`
-        - **`sessions`** — Supervisor role sessions: POST /api/supervisor-roles/:id/sessions opens the role's live session or launches one (one live session per role — a root task stating the supervisor-role mandate, owned by the role, its brief the role's prompt, armed at once), POST …/:id/backlog/:taskId/adopt (the Supervisors pane's Adopt: into the live session, launching one when none is live), and the role powers' MCP tools, gated on the role capability: backlog (list the role's backlog), adopt_task (move a backlog task under the live session's root, wired after any `after` tasks in the same transaction, then armed unless start is manual) and route_task (hand a task the role owns to another role). Hand-offs (push-and-exit's handoff tool; the handoff child's successor claims a role session): supervisor_session_handoffs holds a session's note for the next one (recordHandoff), taken by the role's next launch whichever path launches it — the role's prompt then the note as its brief, the ended session's open tasks moved under the new root only when the hand-off asked for it — and the supervisor-roles.handoff-launch job launches that session once the ending root settles.
+        - **`sessions`** — Supervisor role sessions: POST /api/supervisor-roles/:id/sessions opens the role's live session or launches one (one live session per role — a root task stating the supervisor-role mandate, owned by the role, its brief the role's prompt, armed at once), POST …/:id/backlog/:taskId/adopt (the Supervisors pane's Adopt: into the live session, launching one when none is live), and the role powers' MCP tools, gated on the role capability: backlog (list the role's backlog), adopt_task (move a backlog task under the live session's root, wired after any `after` tasks in the same transaction, then armed unless start is manual) and route_task (hand a task the role owns to another role). Hand-offs (tasks/orchestration/handoff's task_handoffs; the handoff child's successor claims a role session's root, so handoff.launch opens the role's next session): the role's next launch, whichever path launches it, takes the newest ended session's pending note (pendingHandoffOf + consumeHandoff on its transaction) — the role's prompt then the note as its brief, the carries (the open decisions) run, the ended session's open tasks moved under the new root only when the hand-off asked for it.
           - Server:
-            - Contributes: `trigger` "supervisor-roles.handoff-launch"
             - Uses: 37 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/plugins/sessions/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/plugins/sessions/REFERENCE.md)
               - `tasks/supervisor-roles` ×13
-              - `tasks/tasks-core` ×11
+              - `tasks/tasks-core` ×10
+              - `tasks/orchestration/handoff` ×4
               - `infra/endpoints` ×2
               - `tasks/orchestration/mandate` ×2
               - `conversations/model-provider/catalog.getModelCatalog`
-              - `database/sql-column.parsedText`
               - `database.db`
-              - `infra/events.Trigger`
-              - `infra/jobs.defineJob`
               - `infra/mcp.Mcp`
               - `tasks/orchestration/watch.watchTask`
               - `tasks/task-track.getTaskTrack`
               - `tasks.armTaskAutoStart`
-            - DB schema: `plugins/tasks/plugins/supervisor-roles/plugins/sessions/server/internal/tables.ts`
-            - Exports (types):
-              - `BacklogSectionSpec`
-              - `SessionHandoffCarryEntry`
+            - Exports (types): `BacklogSectionSpec`
             - Exports (values):
               - `BacklogSection`
               - `openRoleSession`
-              - `recordHandoff`
-              - `SessionHandoff`
             - Register:
               - `mcpTool('backlog')`
               - `mcpTool('adopt_task')`
               - `mcpTool('route_task')`
-              - `defineJob('supervisor-roles.handoff-launch')`
             - Routes:
               - `POST /api/supervisor-roles/:id/sessions`
               - `POST /api/supervisor-roles/:id/backlog/:taskId/adopt`
@@ -69773,18 +69813,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/supervisor-roles/pane`
               - `tasks/supervisor-roles/sessions/handoff`
           - Plugins:
-            - **`handoff`** — A supervisor role session's hand-off (push-and-exit's handoff tool): its Handoff.Successor claims the role session's root conversation and records the note for the role's next session — a new task, which sessions' launch takes the note into, after the role's prompt — instead of a fresh conversation on the same task; and the decisions carry (SessionHandoff.Carry): the ending session's open decisions move to the new session's root.
+            - **`handoff`** — A supervisor role session's hand-off (push-and-exit's handoff tool): its Handoff.Successor claims a role session's root, so once it ends handoff's launch job opens the role's next session (openRoleSession — a new task with the role's prompt, which takes the note and runs the carries) instead of the default continuation.
               - Server:
-                - Contributes:
-                  - `orchestrationHandoffSuccessor` "supervisor-role"
-                  - `supervisorSessionHandoffCarry` "decisions"
+                - Contributes: `handoffSuccessor` "supervisor-role"
                 - Uses:
-                  - `conversations/conversation-view/push-and-exit/handoff.Handoff`
-                  - `tasks/decisions.handOverDecisions`
-                  - `tasks/supervisor-roles.roleOfConversation`
-                  - `tasks/supervisor-roles/sessions.recordHandoff`
-                  - `tasks/supervisor-roles/sessions.SessionHandoff`
-                  - `tasks/tasks-core.getConversation`
+                  - `tasks/orchestration/handoff.Handoff`
+                  - `tasks/supervisor-roles.getSupervisorRole`
+                  - `tasks/supervisor-roles.isSessionRoot`
+                  - `tasks/supervisor-roles.supervisorOfTask`
+                  - `tasks/supervisor-roles/sessions.openRoleSession`
         - **`spend`** — The supervisors spend breakdown, web half: the Spent this week glance atop the Supervisors list (the total, the categories as a thin bar and a legend; a segment or an entry opens its category) and the breakdown pane (/agents/supervisors/spend/<path>): one level at a time, the title its path, the total counting to each level's, the bar zooming into the picked part, the rows (a DataView) cross-fading, Esc going up; a conversation's row opens it in a new pane. Each account counts from its own weekly reset (an API-key account, or one with no usage reading, over the last 7 days); usage counted under no account, from the earliest of them. The supervisors spend breakdown, server half: serves supervisors.spend — this week's Claude spend (each account over its own window, the browser's) as one drill tree: Supervisors (a role's sessions and workers), Ad hoc, Background (automations, background calls and system conversations such as triage), You (Claude Code sessions outside equin included) and Unknown (usage counted under no account, from the earliest window), each level its five biggest parts and a rest. One aggregate over the spend ledger joined to the conversation → attempt → task → mandate root → role / automation, recomputed on every ledger write.
           - Web:
             - Slots:
@@ -70434,8 +70471,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/decisions/item-count`
           - `tasks/decisions/page-block`
           - `tasks/decisions/tray`
+          - `tasks/orchestration/handoff/decisions`
           - `tasks/proposals`
-          - `tasks/supervisor-roles/sessions/handoff`
           - `tasks/tasks-core`
     - **`task-list`** — Tree view of all tasks rendered in the Tasks pane. Defines Tasks.List/TaskActions slots and ships the row actions (delete, child-count, launch-agent).
       - Web:
@@ -71537,8 +71574,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 135 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
-          - `conversations` ×53
+        - Imported by: 134 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+          - `conversations` ×52
           - `tasks` ×47
           - `debug` ×6
           - `active-data` ×5

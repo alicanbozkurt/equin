@@ -1,14 +1,14 @@
 import { handOverDecisions } from "@plugins/tasks/plugins/decisions/server";
 import { taskIdKind } from "@plugins/tasks/plugins/task-ids/core";
-import { SessionHandoff } from "@plugins/tasks/plugins/supervisor-roles/plugins/sessions/server";
+import { Handoff } from "@plugins/tasks/plugins/orchestration/plugins/handoff/server";
 
 /**
- * A hand-off takes the ending session's open decisions along: they move to
- * the new session's root, so the user's answers reach the agent that now runs
- * the role. Why the decisions exit precondition may stand aside for a
- * hand-over (`handedOver`).
+ * A hand-off takes the ending task's open decisions along: they move to the
+ * successor, so the user's answers reach the agent that now does the work.
+ * Why the decisions exit precondition may stand aside for a hand-over
+ * (`handedOver`).
  */
-export const decisionsCarry = SessionHandoff.Carry({
+export const decisionsCarry = Handoff.Carry({
   id: "decisions",
   async carry(fromTaskId, toTaskId, tx) {
     const labels = await handOverDecisions(

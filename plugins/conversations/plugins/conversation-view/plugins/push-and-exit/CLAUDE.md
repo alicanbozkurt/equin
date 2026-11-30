@@ -43,19 +43,19 @@
     - `mandateCapability` "push.policy"
     - `watchSource` "flag"
     - `trigger` "watch.ingest"
-  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/tasks-core` ×5
-    - `conversations` ×4
+    - `conversations` ×3
     - `config_v2` ×2
     - `ids` ×2
     - `infra/endpoints` ×2
-    - `infra/jobs` ×2
     - `tasks/orchestration/mandate` ×2
     - `conversations/conversation-view/drop-and-exit.settleTaskOnExit`
     - `conversations/conversation-view/push-and-exit/exit-precondition.exitCleanRefusals`
     - `database/sql-column.parsedJson`
     - `database.db`
     - `infra/events.defineTriggerEvent`
+    - `infra/jobs.defineJob`
     - `infra/mcp.Mcp`
     - `shell/notifications.recordNotification`
   - DB schema:

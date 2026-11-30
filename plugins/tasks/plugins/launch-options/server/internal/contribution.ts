@@ -63,6 +63,18 @@ export interface TaskLaunchServerEntry<V> {
    * into what an apply enqueues, and an inheritable option enqueues nothing.
    */
   inherit?: (fromTaskId: string, toTaskId: string) => Promise<void>;
+  /**
+   * Copies this option from a task onto the task that takes its work over
+   * (a supervisor's `handoff`: a new task, the same work in a fresh context).
+   * Unlike `inherit`, the target is not a smaller piece of the work but the
+   * same run continued, so an option that decides how the run goes (its
+   * preprompt, its thinking mode, its workspace) carries whole.
+   *
+   * OMITTING THIS IS THE DECLARATION that the option does not carry: one that
+   * arms a launch (auto-start — the hand-off arms its own) or that the
+   * successor states by itself (the mandate).
+   */
+  carry?: (fromTaskId: string, toTaskId: string) => Promise<void>;
 }
 
 const ServerToken = defineServerContribution<TaskLaunchServerEntry<unknown>>(

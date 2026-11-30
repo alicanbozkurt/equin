@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { claimOf, type HandoffSuccessorEntry } from "./successor";
 
-const record = async () => {};
+const open = async () => {};
 const claiming = (id: string): HandoffSuccessorEntry => ({
   id,
-  claim: async () => ({ record }),
+  claim: async () => ({ open }),
 });
 const declining = (id: string): HandoffSuccessorEntry => ({
   id,
@@ -12,18 +12,18 @@ const declining = (id: string): HandoffSuccessorEntry => ({
 });
 
 describe("claimOf", () => {
-  test("no successor claims: the hand-off continues in place", async () => {
-    expect(await claimOf("conv-1", [declining("a")])).toBeNull();
-    expect(await claimOf("conv-1", [])).toBeNull();
+  test("no successor claims: the default continuation takes it", async () => {
+    expect(await claimOf("task-1", [declining("a")])).toBeNull();
+    expect(await claimOf("task-1", [])).toBeNull();
   });
 
   test("the one claiming successor takes it", async () => {
-    const claim = await claimOf("conv-1", [declining("a"), claiming("b")]);
-    expect(claim?.record).toBe(record);
+    const successor = await claimOf("task-1", [declining("a"), claiming("b")]);
+    expect(successor?.open).toBe(open);
   });
 
   test("two claims throw, naming both", () => {
-    expect(claimOf("conv-1", [claiming("a"), claiming("b")])).rejects.toThrow(
+    expect(claimOf("task-1", [claiming("a"), claiming("b")])).rejects.toThrow(
       /"a", "b"/,
     );
   });

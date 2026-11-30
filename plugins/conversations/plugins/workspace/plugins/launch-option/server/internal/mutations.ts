@@ -39,3 +39,12 @@ export async function setTaskWorkspace(
     await tasksWorkspace.delete(taskId);
   }
 }
+
+// Copy a task's workspace onto the task a hand-off continues its work in: a
+// scratch run stays scratch. The default (the worktree) writes no row.
+export async function carryTaskWorkspace(
+  fromTaskId: string,
+  toTaskId: string,
+): Promise<void> {
+  await setTaskWorkspace(toTaskId, await getTaskWorkspace(fromTaskId));
+}

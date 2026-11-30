@@ -47,6 +47,7 @@ export {
   isSessionRoot,
   liveSessionOf,
   lockRoleSessions,
+  newestEndedSessionOf,
   roleBacklog,
   roleBacklogSql,
   roleOfConversation,
