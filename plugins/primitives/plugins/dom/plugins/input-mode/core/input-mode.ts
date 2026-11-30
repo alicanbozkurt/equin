@@ -73,3 +73,19 @@ export function forcedTouchMode(input: {
   if (input.mode !== "auto") return input.mode;
   return input.phoneWindow ? "on" : undefined;
 }
+
+/**
+ * A CSS rule that applies `declarations` to the elements `selector` matches
+ * only while the page is touch — the device's {@link TOUCH_QUERY} unless Touch
+ * mode is `off`, or Touch mode `on` — the same condition as ui-kit's `touch:`
+ * variant, for CSS written as text (the theme engine's touch token values).
+ * The element itself counts as well as its descendants, so a `:root` selector
+ * matches `<html>`. Adds no specificity to `selector`'s.
+ */
+export function touchRule(selector: string, declarations: string): string {
+  const notOff = `:root:not([${TOUCH_MODE_ATTRIBUTE}="off"])`;
+  const on = `[${TOUCH_MODE_ATTRIBUTE}="on"]`;
+  const body = (condition: string) =>
+    `:where(${selector}):where(${condition}, ${condition} *) {\n${declarations}\n}`;
+  return `@media ${TOUCH_QUERY} {\n${body(notOff)}\n}\n${body(on)}`;
+}

@@ -58506,6 +58506,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit`
               - `primitives/dom/input-mode/view-option`
               - `primitives/sortable-list`
+              - `ui/theme-engine`
           - Exemptions:
             - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
             - Exempted by:
@@ -58523,6 +58524,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TOUCH_MODE_ATTRIBUTE`
               - `TOUCH_MODES`
               - `TOUCH_QUERY`
+              - `touchRule`
           - Plugins:
             - **`view-option`** — Touch mode in the action bar's view-options popover (developer-only): Auto / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone, in every window of this browser, the phone window included.
               - Web:
@@ -72555,6 +72557,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/ui-kit.SchemeSelectors`
           - `primitives/css/ui-kit.subThemeScope`
           - `primitives/css/ui-kit.themeScopeSelectors`
+          - `primitives/dom/input-mode.touchRule`
           - `primitives/pane.APP_COLOR_MODES`
           - `primitives/pane.AppColorMode`
           - `ui/theme-engine/token-var-name.tokenVarName`

@@ -58,7 +58,9 @@
   font-weight: var(--font-weight-medium);
 }
 .doc-text-caption {
-  font-size: 0.875rem; /* 14px */
+  /* 14px, floored like every role utility (`--text-floor`, ui-kit app.css):
+     an editing host on touch keeps 16px, or iOS zooms the page into it. */
+  font-size: max(var(--text-floor, 0px), 0.875rem);
   line-height: var(--doc-lh-caption);
   font-weight: var(--font-weight-normal);
 }

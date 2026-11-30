@@ -125,8 +125,11 @@ function rungDecls(
       // What its `@theme inline` bridge inlines into `text-<n>` (a bridge
       // var is never emitted, so it cannot be read here).
       const decls: Decls = {
-        "font-size": typeVar(`font-size-${rung as TypeSubscale}`),
-        "line-height": typeVar(`line-height-${rung as TypeSubscale}`),
+        // The bridge's own floor (`--text-floor`: 16px inside a text field
+        // on touch, its line 1.25 times that; see app.css), as every role
+        // utility writes it.
+        "font-size": `max(var(--text-floor, 0px), ${typeVar(`font-size-${rung as TypeSubscale}`)})`,
+        "line-height": `max(calc(var(--text-floor, 0px) * 1.25), ${typeVar(`line-height-${rung as TypeSubscale}`)})`,
       };
       out[rung] = { base: decls, compact: decls };
       continue;

@@ -18,6 +18,16 @@ export interface TokenGroupField {
    * missing `darkDefault` would paint the light colour on a dark page.
    */
   darkDefault?: string;
+  /**
+   * The token's value on a touch device (input-mode's `touch`: a finger, or
+   * Touch mode on), in both modes. It wins over EVERY theme — the selected
+   * one, an app's, a sub-theme, a fixed theme — so a preset or a saved theme
+   * cannot opt a phone out of finger-sized targets. A token without one keeps
+   * its theme value on touch. For the sizes a finger needs (control and row
+   * heights), never a look: write an absolute length, or a `var()` of another
+   * token (resolved where it is painted, so it reads that token's touch value).
+   */
+  touch?: string;
   label?: string;
   /**
    * The closed set of values the token may take — an enumerated token (a role

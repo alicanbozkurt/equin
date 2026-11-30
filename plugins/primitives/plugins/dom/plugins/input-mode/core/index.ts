@@ -7,5 +7,6 @@ export {
   TOUCH_MODE_ATTRIBUTE,
   TOUCH_MODES,
   TOUCH_QUERY,
+  touchRule,
   type TouchMode,
 } from "./input-mode";

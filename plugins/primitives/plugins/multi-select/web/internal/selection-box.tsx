@@ -44,7 +44,7 @@ export function SelectionBox({
       onClick={toggle}
       onPointerDown={(e) => e.stopPropagation()}
       className={cn(
-        "block size-4 rounded-checkbox border transition-[opacity,background-color,border-color]",
+        "hit-area block size-4 rounded-checkbox border transition-[opacity,background-color,border-color]",
         isSelected
           ? "border-primary bg-primary text-primary-foreground"
           : "border-muted-foreground/60 bg-background hover:border-foreground",

@@ -25,6 +25,21 @@ The variants are declared in ui-kit's `app.css`, next to `dark:` and `rail:`.
 CSS cannot import the queries, so they are written out there.
 `ui-kit/web/__tests__/input-mode-variants.test.ts` fails if the two differ.
 
+## Touch sizes
+
+What `touch` changes in sizes is not written per component:
+
+- **Token heights**: the density group's control and row heights carry a
+  `touch` value the theme engine paints over every theme (`touchRule` here
+  spells the condition for CSS written as text).
+- **Hit area**: on touch every `control-*` / `control-icon-*` element and every
+  element marked `hit-area` (ui-kit app.css) takes a 44px tap (`--hit-min`)
+  through an invisible `::after`, its look unchanged. The slider grows its
+  input instead (only the input takes the touch).
+- **Text fields**: text inside an `input`, `textarea`, `select` or
+  contenteditable is at least 16px on touch (`--text-floor`, read by every
+  role utility), or iOS zooms the page on focus.
+
 ## Touch mode
 
 Auto / On / Off, per browser (a page-wide `web-storage` store in
@@ -108,6 +123,7 @@ So the meta tag and the inset variables land together, with the one
     - `primitives/css/ui-kit`
     - `primitives/dom/input-mode/view-option`
     - `primitives/sortable-list`
+    - `ui/theme-engine`
 - Exemptions:
   - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
   - Exempted by:
@@ -125,6 +141,7 @@ So the meta tag and the inset variables land together, with the one
     - `TOUCH_MODE_ATTRIBUTE`
     - `TOUCH_MODES`
     - `TOUCH_QUERY`
+    - `touchRule`
 - Sub-plugins:
   - **`view-option`** — Touch mode in the action bar's view-options popover (developer-only): Auto / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone, in every window of this browser…
 

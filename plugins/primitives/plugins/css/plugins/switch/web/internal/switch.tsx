@@ -102,7 +102,7 @@ export function Switch({
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "focus-ring inline-flex rounded-full disabled:pointer-events-none",
+        "focus-ring hit-area inline-flex rounded-full disabled:pointer-events-none",
         className,
       )}
     >

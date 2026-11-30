@@ -111,6 +111,18 @@ still paints it, and the load failure is reported on its own. Only a stored
 theme can name a group no code defines; that is what `unregistered-group`
 reports.
 
+## Touch values: what a finger needs wins over every theme
+
+A token may declare `touch` beside `default` / `darkDefault`
+(`defineTokenGroup`): its value while the page is touch (input-mode's
+`touch` — a finger, or Touch mode on). Every painted block that declares the
+token re-declares it `!important` under that condition (`touchRule`, input-mode
+core), so it wins over the selected theme, an app's, a sub-theme and a fixed
+theme alike: a preset or a saved theme cannot opt a phone out. A scope that
+leaves the token out inherits the touch value. The density group uses it for
+its control and row heights (32–44px controls, 44px rows); a token without
+one keeps its theme value on touch. Nothing changes for a mouse.
+
 ## Editing makes a copy
 
 Code themes and tweakcn imports are read-only. The first edit a scope makes on
@@ -423,6 +435,7 @@ the `""` entry.
     - `primitives/css/ui-kit.SchemeSelectors`
     - `primitives/css/ui-kit.subThemeScope`
     - `primitives/css/ui-kit.themeScopeSelectors`
+    - `primitives/dom/input-mode.touchRule`
     - `primitives/pane.APP_COLOR_MODES`
     - `primitives/pane.AppColorMode`
     - `ui/theme-engine/token-var-name.tokenVarName`

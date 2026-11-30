@@ -1,5 +1,15 @@
 # density
 
+## Touch sizes
+
+On touch the theme engine paints each token's `touch` value over every theme
+(theme-engine's *Touch values*): controls `xs`–`lg` grow to 32 / 36 / 40 /
+44px (`controlHeight*`), a one-line row to 44px (`padRowY`), tree rows and
+menu rows to 44px (`treeRowH`, `panelRowH`), the pane header to 44px
+(`chromePaneH`). Controls stay compact; the rest of a finger's 44px is the
+invisible hit area `control-*` / `hit-area` draw in app.css. A new size token
+a finger taps (a row height, a control's box) declares its `touch` value too.
+
 ## Gallery, cover and sticky-fade geometry
 
 - `galleryCardMin` / `galleryCardMinCompact` (`--gallery-card-min`,

@@ -110,6 +110,9 @@ export function Badge({
           // below decides WHICH baseline the chip offers the sentence.
           "inline-flex region-line max-w-full gap-xs align-baseline tabular-nums [&_svg:not([class*='size-'])]:icon-auto",
           sizeClass,
+          // A chip drawn as a button or a link is a target: a finger's 44px
+          // on touch (app.css's touch hit area), its look unchanged.
+          As !== "span" && "hit-area",
           shape === "rect" && (compact ? "rounded-chip-compact" : "rounded-md"),
           // `pill-ends`: a chip on the control scale (ToggleChip's `px-control-*`)
           // takes the shape group's pill extra on both ends, like a pill Button.

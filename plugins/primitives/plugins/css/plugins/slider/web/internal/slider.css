@@ -229,3 +229,31 @@
   height: 2px;
   transform: translate(-50%, 50%);
 }
+
+/*
+ * Touch (input-mode's `touch`, written out: a plain stylesheet has no `touch:`
+ * variant): the input — the element a finger must land on — grows across the
+ * track to `--hit-min` (44px), and a negative margin takes the growth back, so
+ * the slider keeps its box and its look. Only the input's own box takes a
+ * touch, so it is the input that grows, not the wrapper. The vertical input
+ * runs in vertical-lr, where the BLOCK axis is horizontal: its across-the-track
+ * margin is `margin-block`.
+ */
+@media (hover: none) and (pointer: coarse) {
+  :root:not([data-touch-mode="off"]) .slider[data-orientation="horizontal"] .slider-input {
+    height: var(--hit-min);
+    margin-block: calc((1rem - var(--hit-min)) / 2);
+  }
+  :root:not([data-touch-mode="off"]) .slider[data-orientation="vertical"] .slider-input {
+    width: var(--hit-min);
+    margin-block: calc((var(--slider-thumb) - var(--hit-min)) / 2);
+  }
+}
+[data-touch-mode="on"] .slider[data-orientation="horizontal"] .slider-input {
+  height: var(--hit-min);
+  margin-block: calc((1rem - var(--hit-min)) / 2);
+}
+[data-touch-mode="on"] .slider[data-orientation="vertical"] .slider-input {
+  width: var(--hit-min);
+  margin-block: calc((var(--slider-thumb) - var(--hit-min)) / 2);
+}
