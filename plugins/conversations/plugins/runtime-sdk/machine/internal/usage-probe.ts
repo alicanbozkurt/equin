@@ -80,19 +80,21 @@ export function refreshClaudeUsageNow(
 ): Promise<ClaudeUsageRefresh> {
   return inflight.run(accountId, async () => {
     // The computer's login, read before the session that signs in with it:
-    // the reading is stamped as that login's (`ClaudeUsageFile`).
+    // the reading is kept as that login's (`claudeUsageFileName`).
     const login =
       accountId === SYSTEM_ACCOUNT_ID ? await readSystemLogin() : null;
+    const path = claudeUsagePath(
+      accountId,
+      login?.kind === "signed-in" ? login.accountUuid : null,
+    );
     const observedAt = Date.now();
     const result = claudeUsageOfReply(
       await readUsageReply(accountId),
       observedAt,
     );
-    if (result.kind === "read")
-      await writeClaudeUsageFile(claudeUsagePath(accountId), {
-        ...result.usage,
-        ...(login?.kind === "signed-in" ? { login: login.accountUuid } : {}),
-      });
+    // No path: the computer has no login now, so the reading is no one's to keep.
+    if (result.kind === "read" && path !== null)
+      await writeClaudeUsageFile(path, result.usage);
     return result;
   });
 }

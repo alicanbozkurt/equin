@@ -34,16 +34,14 @@ export {
   claudeUsageFileName,
   claudeUsageOf,
   claudeUsageOfReply,
-  ClaudeUsageFileSchema,
   ClaudeUsageReadSchema,
   ClaudeUsageRefreshSchema,
   ClaudeUsageSchema,
   refreshClaudeUsage,
-  usageOfCurrentLogin,
+  usageAccountOfFileName,
 } from "./claude-usage";
 export type {
   ClaudeUsage,
-  ClaudeUsageFile,
   ClaudeUsageRead,
   ClaudeUsageRefresh,
   ClaudeUsageWindow,

@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   claudeUsageOf,
   claudeUsageOfReply,
-  usageOfCurrentLogin,
+  claudeUsageFileName,
+  usageAccountOfFileName,
 } from "./claude-usage";
 
 // The shape the CLI sends (recorded from a real agent's events.jsonl).
@@ -122,32 +123,36 @@ describe("claudeUsageOfReply", () => {
   });
 });
 
-describe("usageOfCurrentLogin", () => {
-  const usage = {
-    observedAt: 1,
-    session: null,
-    week: { utilization: 1, resetsAt: 2 },
-  };
-
-  test("the system account's reading is served only for the login that took it", () => {
-    expect(
-      usageOfCurrentLogin("system", { ...usage, login: "uuid-a" }, "uuid-a"),
-    ).toEqual(usage);
+describe("claudeUsageFileName / usageAccountOfFileName", () => {
+  test("the system account's reading is kept per login and served only for the current one", () => {
+    const name = claudeUsageFileName("system", "uuid-a");
+    expect(name).toBe("system@uuid-a.json");
+    expect(usageAccountOfFileName(name!, "uuid-a")).toBe("system");
     // The computer signed in to another login: the spent one's limits are not its.
-    expect(
-      usageOfCurrentLogin("system", { ...usage, login: "uuid-a" }, "uuid-b"),
-    ).toBeNull();
-    expect(
-      usageOfCurrentLogin("system", { ...usage, login: "uuid-a" }, null),
-    ).toBeNull();
+    expect(usageAccountOfFileName(name!, "uuid-b")).toBeNull();
+    expect(usageAccountOfFileName(name!, null)).toBeNull();
   });
 
-  test("an unstamped system reading is no login's", () => {
-    expect(usageOfCurrentLogin("system", usage, "uuid-a")).toBeNull();
+  test("no login: no system file to write", () => {
+    expect(claudeUsageFileName("system", null)).toBeNull();
+  });
+
+  test("the unkeyed system.json older agents write is no login's", () => {
+    expect(usageAccountOfFileName("system.json", "uuid-a")).toBeNull();
+    expect(usageAccountOfFileName("system.json", null)).toBeNull();
   });
 
   test("an added account's reading is its own credential's", () => {
-    expect(usageOfCurrentLogin("acct-1", usage, "uuid-a")).toEqual(usage);
-    expect(usageOfCurrentLogin("acct-1", usage, null)).toEqual(usage);
+    const name = claudeUsageFileName("acct-1", "uuid-a");
+    expect(name).toBe("acct-1.json");
+    expect(usageAccountOfFileName(name!, "uuid-a")).toBe("acct-1");
+    expect(usageAccountOfFileName(name!, null)).toBe("acct-1");
+  });
+
+  test("a rename's temp file is not a reading", () => {
+    expect(
+      usageAccountOfFileName("system@uuid-a.json.123.tmp", "uuid-a"),
+    ).toBeNull();
+    expect(usageAccountOfFileName("acct-1.json.123.tmp", null)).toBeNull();
   });
 });

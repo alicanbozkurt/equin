@@ -15,8 +15,7 @@ import {
 //   partial   ← --socket, `subscribe` (the message being streamed, never on disk)
 //   pid       → --pid-file          (pid and account, written at start, removed on exit)
 //   account   ← --account           (the Claude account it signs in as)
-//   usage     → --usage-file        (that account's limits, last reported)
-//   login     ← --login             (the computer's claude.ai login, on its own account: stamps the limits)
+//   usage     → --usage-file        (that account's limits, last reported; the system account's per login, absent while signed out)
 //   stdout    → a human-readable log (the backend points it at `agent.log`)
 //
 // A dumb relay: it never interprets Claude's messages beyond what it needs for
@@ -83,7 +82,6 @@ import {
   type AgentCommand,
   type AgentEvent,
   type AgentLifecycle,
-  type ClaudeUsageFile,
   type CommandReply,
   type HelloReply,
   type OpenRequest,
@@ -103,18 +101,11 @@ const { values: args } = parseArgs({
     "pid-file": { type: "string" },
     account: { type: "string" },
     "usage-file": { type: "string" },
-    login: { type: "string" },
   },
 });
-if (
-  !args.dir ||
-  !args.socket ||
-  !args["pid-file"] ||
-  !args.account ||
-  !args["usage-file"]
-)
+if (!args.dir || !args.socket || !args["pid-file"] || !args.account)
   throw new Error(
-    "agent: --dir, --socket, --pid-file, --account and --usage-file are required",
+    "agent: --dir, --socket, --pid-file and --account are required",
   );
 
 // ── scheduling tier ─────────────────────────────────────────────────────────
@@ -133,8 +124,9 @@ const eventsPath = joinAppPath(dir, AGENT_EVENTS_FILE);
 const socketPath = args.socket;
 mkdirSync(dirname(socketPath), { recursive: true });
 const pidPath = args["pid-file"];
+// Absent when the limits are no one's to keep (the computer's account, signed
+// out at the start — `claudeUsageFileName`).
 const usagePath = args["usage-file"];
-const usageLogin = args.login;
 const options = AgentLaunchOptionsSchema.parse(
   JSON.parse(readFileSync(join(dir, AGENT_OPTIONS_FILE), "utf8")),
 );
@@ -232,12 +224,10 @@ function recordUsage(msg: SDKMessage, t: number): void {
     log(`rate_limit_event did not parse: ${err.message}`);
     return;
   }
-  if (!usage) return;
+  if (!usage || usagePath === undefined) return;
   mkdirSync(dirname(usagePath), { recursive: true });
   const tmp = `${usagePath}.${process.pid}.tmp`;
-  const file: ClaudeUsageFile =
-    usageLogin === undefined ? usage : { ...usage, login: usageLogin };
-  writeFileSync(tmp, JSON.stringify(file));
+  writeFileSync(tmp, JSON.stringify(usage));
   renameSync(tmp, usagePath);
 }
 

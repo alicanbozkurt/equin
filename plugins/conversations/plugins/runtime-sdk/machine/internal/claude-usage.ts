@@ -11,20 +11,16 @@ import { readSystemLogin } from "@plugins/infra/plugins/claude-cli/plugins/accou
 import { onClaudeCodeProbed } from "@plugins/infra/plugins/claude-cli/plugins/availability/server";
 import {
   claudeUsage,
-  ClaudeUsageFileSchema,
-  usageOfCurrentLogin,
+  ClaudeUsageSchema,
+  usageAccountOfFileName,
   type ClaudeUsage,
-  type ClaudeUsageFile,
   type ClaudeUsageRead,
 } from "../../core";
 import { claudeUsageDir } from "../../data-dirs";
 
-const USAGE_FILE = /^(.+)\.json$/;
-
 /**
- * Every account's last report: one `<accountId>.json` per account — the
- * system account's only while it is the computer's current login's
- * ({@link usageOfCurrentLogin}).
+ * Every account's last report: one file per account — the system account's
+ * the one of the computer's current login ({@link usageAccountOfFileName}).
  */
 export async function readClaudeUsage(): Promise<ClaudeUsageRead> {
   const dir = await claudeUsageDir.ensure();
@@ -32,9 +28,9 @@ export async function readClaudeUsage(): Promise<ClaudeUsageRead> {
   const currentLogin = login.kind === "signed-in" ? login.accountUuid : null;
   const byAccount: Record<string, ClaudeUsage> = {};
   for (const name of await readdir(dir)) {
-    // The rename's temp file is `<file>.<pid>.tmp`.
-    const id = USAGE_FILE.exec(name)?.[1];
-    if (!id) continue;
+    // The rename's temp file is `<file>.<pid>.tmp`: not a usage file.
+    const id = usageAccountOfFileName(name, currentLogin);
+    if (id === null) continue;
     let text: string;
     try {
       text = await readFile(joinAppPath(dir, name), "utf8");
@@ -43,12 +39,7 @@ export async function readClaudeUsage(): Promise<ClaudeUsageRead> {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") continue;
       throw err;
     }
-    const usage = usageOfCurrentLogin(
-      id,
-      ClaudeUsageFileSchema.parse(JSON.parse(text)),
-      currentLogin,
-    );
-    if (usage) byAccount[id] = usage;
+    byAccount[id] = ClaudeUsageSchema.parse(JSON.parse(text));
   }
   return { byAccount };
 }
@@ -60,7 +51,7 @@ export async function readClaudeUsage(): Promise<ClaudeUsageRead> {
  */
 export async function writeClaudeUsageFile(
   path: AppPath,
-  usage: ClaudeUsageFile,
+  usage: ClaudeUsage,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   // One write per account at a time (usage-probe's in-flight dedupe), so the

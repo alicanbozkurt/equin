@@ -234,10 +234,14 @@ export async function startAgentProcess(
   await writeFile(staging, JSON.stringify(options, null, 2));
   await rename(staging, optionsPath);
   const account = await nextLaunchAccount();
-  // On the computer's own account, the login it starts under: the agent
-  // stamps the limits it reports with it, so they are never read as another
-  // login's after the computer signs in to someone else (`ClaudeUsageFile`).
+  // On the computer's own account, the login it starts under: the limits it
+  // reports are kept as that login's, so they are never read as another
+  // login's after the computer signs in to someone else (`claudeUsageFileName`).
   const login = account === SYSTEM_ACCOUNT_ID ? await readSystemLogin() : null;
+  const usagePath = claudeUsagePath(
+    account,
+    login?.kind === "signed-in" ? login.accountUuid : null,
+  );
   // Not demoted: the agent leaves darwinbg itself and demotes only what its
   // CLI launches (bin/agent.ts, scheduling tier).
   const command = [
@@ -251,9 +255,7 @@ export async function startAgentProcess(
     agentPidPath(id),
     "--account",
     account,
-    "--usage-file",
-    claudeUsagePath(account),
-    ...(login?.kind === "signed-in" ? ["--login", login.accountUuid] : []),
+    ...(usagePath === null ? [] : ["--usage-file", usagePath]),
   ]
     .map(shellWord)
     .join(" ");

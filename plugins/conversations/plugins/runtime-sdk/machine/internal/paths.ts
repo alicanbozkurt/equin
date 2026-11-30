@@ -96,11 +96,17 @@ export function agentPidPath(conversationId: string): AppPath {
 }
 
 /**
- * The usage every agent on `accountId`, of every namespace, overwrites — the
- * limits are the Claude account's, so the path is machine-wide on purpose.
+ * The usage every agent on `accountId` (the system account: signed in to
+ * `login`), of every namespace, overwrites — the limits are the Claude
+ * account's, so the path is machine-wide on purpose. `null` when there is none
+ * to write ({@link claudeUsageFileName}).
  */
-export function claudeUsagePath(accountId: string): AppPath {
-  return claudeUsageDir.file(claudeUsageFileName(accountId));
+export function claudeUsagePath(
+  accountId: string,
+  login: string | null,
+): AppPath | null {
+  const name = claudeUsageFileName(accountId, login);
+  return name === null ? null : claudeUsageDir.file(name);
 }
 
 export function agentSocketPath(conversationId: string): AppPath {

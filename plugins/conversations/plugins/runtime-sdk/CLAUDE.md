@@ -359,26 +359,30 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   `rate_limit_info.unifiedWindows` (`five_hour`, `seven_day`: utilization and
   reset) — not in the SDK's types, so `core/claude-usage.ts` parses it. The
   agent overwrites its account's machine-wide file
-  (`state/claude-usage/<accountId>.json`, `--usage-file`; the limits are the
+  (`state/claude-usage/<accountId>.json`, `--usage-file`, the system account's
+  per login — below; the limits are the
   account's), which `machine/` watches and serves, every account's at once, as
   `runtime-sdk.claude-usage`. `core/usage-limits.ts` reads a report against
   now (limit reached, weekly room, the roomiest account). A window reset since
   the last report shows as such, never as empty.
-- **The system account's reading is stamped with its login.** "This computer"
-  is whatever claude.ai login the computer's Claude Code has now, so its file
-  can hold another login's limits after a sign-in elsewhere (2026-11-30: a
-  spent login's 100% held "Resume all" disabled after the user signed in to
-  one with room). Every writer stamps the login it read
-  (`readSystemLogin`, `~/.claude.json`'s `oauthAccount.accountUuid`): the
-  agent from `--login` (passed at its start, on the system account only), the
-  on-demand read before its session. The served value — and the limit hold
-  and auto-resume, which read the same loader — keeps a system reading only
-  when its stamp is the login now (`usageOfCurrentLogin`); another login's,
-  or an unstamped one (an agent started before the stamp), is no reading
-  (unknown, never a reached limit). The value is re-read after every Claude
-  Code probe, the moment a new login is seen. Not watched: a login changed in
-  a terminal with no probe since — `~/.claude.json` is rewritten by every
-  agent (claude-cli/availability).
+- **The system account's readings are kept per login, by file name.**
+  "This computer" is whatever claude.ai login the computer's Claude Code has
+  now, so one shared file can hold another login's limits after a sign-in
+  elsewhere (2026-11-30: a spent login's 100% held "Resume all" disabled after
+  the user signed in to one with room). Every writer names the file by the
+  login it read (`claudeUsageFileName`: `system@<login>.json`; `readSystemLogin`,
+  `~/.claude.json`'s `oauthAccount.accountUuid`): the agent's `--usage-file`
+  chosen at its start (none while the computer is signed out), the on-demand
+  read before its session. The served value — and the limit hold and
+  auto-resume, which read the same loader — reads only the current login's
+  file (`usageAccountOfFileName`); another login's, or the unkeyed
+  `system.json` agents started before wrote, is no reading (unknown, never a
+  reached limit). A name, not a stamp inside one shared file: with the stamp,
+  agents started before it kept rewriting the file unstamped, and the sidebar
+  foot flickered between the quota and "No usage reading yet" (2026-12-01).
+  The value is re-read after every Claude Code probe, the moment a new login
+  is seen. Not watched: a login changed in a terminal with no probe since —
+  `~/.claude.json` is rewritten by every agent (claude-cli/availability).
 - **Every watchdog here counts awake time** (`packages/sleep-clock` § Judging
   an age): socket replies, the stop's exit wait, the disclaim install wait,
   the agent's 5 s hard exit (`armAwakeDeadline`), the unresponsive stretch and
@@ -605,7 +609,6 @@ Gotchas the spike hit:
     - `AgentProcesses`
     - `AutoResumePlan`
     - `ClaudeUsage`
-    - `ClaudeUsageFile`
     - `ClaudeUsageRead`
     - `ClaudeUsageRefresh`
     - `ClaudeUsageWindow`
@@ -642,7 +645,6 @@ Gotchas the spike hit:
     - `autoResumeConfig`
     - `claudeUsage`
     - `claudeUsageFileName`
-    - `ClaudeUsageFileSchema`
     - `claudeUsageOf`
     - `claudeUsageOfReply`
     - `ClaudeUsageReadSchema`
@@ -675,8 +677,8 @@ Gotchas the spike hit:
     - `SubscribeReplySchema`
     - `TurnReplySchema`
     - `USAGE_LIMIT_ERROR`
+    - `usageAccountOfFileName`
     - `usageLevel`
-    - `usageOfCurrentLogin`
     - `viewUsageWindow`
     - `weekRoom`
 - Cross-plugin:

@@ -15,10 +15,44 @@ import { SYSTEM_ACCOUNT_ID } from "@plugins/infra/plugins/claude-cli/plugins/acc
 
 /**
  * The file in `claudeUsageDir` (data-dirs) every agent on `accountId`
- * overwrites (`infra/claude-cli/accounts` names the accounts).
+ * overwrites (`infra/claude-cli/accounts` names the accounts), or `null` when
+ * there is none to write. Whose limits a file holds is its name: an added
+ * account is bound to its own credential (`<accountId>.json`), while the
+ * computer's own account is whatever claude.ai login its Claude Code has now,
+ * so its readings are kept per login (`system@<login>.json`) and `null` while
+ * it has none. Keyed by name, one login's reading can never overwrite
+ * another's — when the login was a stamp inside one shared `system.json`,
+ * agents started before the stamp kept rewriting it unstamped, and the
+ * sidebar foot flickered between the quota and "No usage reading yet"
+ * (2026-12-01, 33 such agents beside 5 stamped ones).
  */
-export function claudeUsageFileName(accountId: string): string {
-  return `${accountId}.json`;
+export function claudeUsageFileName(
+  accountId: string,
+  login: string | null,
+): string | null {
+  if (accountId !== SYSTEM_ACCOUNT_ID) return `${accountId}.json`;
+  return login === null ? null : `${SYSTEM_ACCOUNT_ID}@${login}.json`;
+}
+
+const USAGE_FILE_NAME = /^([^@]+)(?:@(.+))?\.json$/;
+
+/**
+ * The account whose reading `fileName` holds for the computer as signed in
+ * now (`currentLogin`, its login uuid or `null`), or `null` when it holds
+ * none: another login's, the unkeyed `system.json` older agents write (no
+ * login's), a temp file, or a name {@link claudeUsageFileName} never writes.
+ */
+export function usageAccountOfFileName(
+  fileName: string,
+  currentLogin: string | null,
+): string | null {
+  const match = USAGE_FILE_NAME.exec(fileName);
+  if (!match) return null;
+  const [, accountId, login] = match;
+  if (accountId === undefined) return null;
+  if (accountId !== SYSTEM_ACCOUNT_ID)
+    return login === undefined ? accountId : null;
+  return login !== undefined && login === currentLogin ? accountId : null;
 }
 
 const WindowSchema = z.object({
@@ -40,42 +74,9 @@ export const ClaudeUsageSchema = z.object({
 export type ClaudeUsage = z.infer<typeof ClaudeUsageSchema>;
 
 /**
- * An account's usage file: a reading, and for the computer's own account the
- * claude.ai login it was taken under. The system account is whatever login
- * the computer's Claude Code has now, so the same account id names another
- * person's limits after a sign-in elsewhere: `login` says whose these are.
- * An added account (an API key) is bound to its own credential and carries
- * none; neither does a file written before readings were stamped.
- */
-export const ClaudeUsageFileSchema = ClaudeUsageSchema.extend({
-  /** The claude.ai account uuid (`~/.claude.json`'s `oauthAccount.accountUuid`). */
-  login: z.string().min(1).optional(),
-});
-export type ClaudeUsageFile = z.infer<typeof ClaudeUsageFileSchema>;
-
-/**
- * The reading an account's usage file holds for the computer as it is signed
- * in now, or `null` when it holds none: a system-account reading is the
- * current login's only when it was stamped with it — one from another login,
- * or unstamped, says nothing about the limits agents now launch under (a
- * reading of a spent login once held "Resume all" disabled after the user
- * signed in to one with room). `currentLogin` is the computer's login uuid,
- * `null` when it has none.
- */
-export function usageOfCurrentLogin(
-  accountId: string,
-  file: ClaudeUsageFile,
-  currentLogin: string | null,
-): ClaudeUsage | null {
-  const { login, ...usage } = file;
-  if (accountId !== SYSTEM_ACCOUNT_ID) return usage;
-  return login !== undefined && login === currentLogin ? usage : null;
-}
-
-/**
  * What the backend serves: each Claude account's last report, by account id.
  * An account no agent has reported for yet has no entry, nor has the system
- * account while its last report is another login's ({@link usageOfCurrentLogin}).
+ * account while no reading of its current login is kept ({@link claudeUsageFileName}).
  */
 export const ClaudeUsageReadSchema = z.object({
   byAccount: wholeRecord(ClaudeUsageSchema, {

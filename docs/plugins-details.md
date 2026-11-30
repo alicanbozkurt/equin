@@ -25874,7 +25874,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AgentProcesses`
           - `AutoResumePlan`
           - `ClaudeUsage`
-          - `ClaudeUsageFile`
           - `ClaudeUsageRead`
           - `ClaudeUsageRefresh`
           - `ClaudeUsageWindow`
@@ -25911,7 +25910,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `autoResumeConfig`
           - `claudeUsage`
           - `claudeUsageFileName`
-          - `ClaudeUsageFileSchema`
           - `claudeUsageOf`
           - `claudeUsageOfReply`
           - `ClaudeUsageReadSchema`
@@ -25944,8 +25942,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SubscribeReplySchema`
           - `TurnReplySchema`
           - `USAGE_LIMIT_ERROR`
+          - `usageAccountOfFileName`
           - `usageLevel`
-          - `usageOfCurrentLogin`
           - `viewUsageWindow`
           - `weekRoom`
       - Cross-plugin:
