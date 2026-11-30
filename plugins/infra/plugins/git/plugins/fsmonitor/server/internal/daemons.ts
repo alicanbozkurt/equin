@@ -23,9 +23,10 @@ export interface FsmonitorDaemon {
   gitDir: string | null;
 }
 
-// `git fsmonitor--daemon run --detach …` — the daemon itself. `start`, `stop`
-// and `status` are the short-lived clients and do not match.
-const DAEMON_COMMAND = /(?:^|\/)git fsmonitor--daemon run(?:\s|$)/;
+// `<exec path>/git fsmonitor--daemon run --detach …` — the daemon itself,
+// group 1 its executable. `start`, `stop` and `status` are the short-lived
+// clients and do not match.
+const DAEMON_COMMAND = /^(\S*?(?:^|\/)git) fsmonitor--daemon run(?:\s|$)/;
 
 /**
  * macOS's scheduling priority of a darwinbg (`taskpolicy -b`) process, as `ps
@@ -44,6 +45,12 @@ export interface RunningDaemon {
    * a background-tier process (an agent's own git, after a reboot) makes one.
    */
   throttled: boolean;
+  /**
+   * The git binary it runs (`<exec path>/git`, as `ps` shows it): a daemon
+   * not run by the pinned `fsmonitor-git` (one a system git auto-started)
+   * has an unbounded cookie wait — see `deps/internal/fsmonitor-git.ts`.
+   */
+  executable: string;
 }
 
 /** The daemons among `ps -axo pid=,pri=,command=` lines, by pid. */
@@ -53,8 +60,12 @@ export function parseRunningDaemons(
   const out = new Map<number, RunningDaemon>();
   for (const line of psOutput.split("\n")) {
     const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
-    if (m && DAEMON_COMMAND.test(m[3]!)) {
-      out.set(Number(m[1]), { throttled: Number(m[2]) <= THROTTLED_PRI });
+    const daemon = m ? DAEMON_COMMAND.exec(m[3]!) : null;
+    if (m && daemon) {
+      out.set(Number(m[1]), {
+        throttled: Number(m[2]) <= THROTTLED_PRI,
+        executable: daemon[1]!,
+      });
     }
   }
   return out;

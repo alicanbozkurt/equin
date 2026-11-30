@@ -10,7 +10,10 @@ import {
 import { join } from "node:path";
 import { GIT } from "@plugins/infra/plugins/paths/server";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
+import { isProcessAlive } from "@plugins/packages/plugins/process-alive/core";
 import { readIndexFsmonitorToken } from "@plugins/infra/plugins/git/plugins/index-refresh/core";
+import { ensureDepViaCli } from "@plugins/infra/plugins/deps/deps";
+import { fsmonitorGit, fsmonitorGitBinary } from "../../deps";
 import {
   listFsmonitorDaemons,
   listRunningDaemons,
@@ -72,11 +75,49 @@ async function waitGone(pid: number): Promise<void> {
   throw new Error(`daemon ${pid} still running`);
 }
 
+// The pinned git the daemons run: installed once per machine (a ~1 min
+// build the first time), then found in the host-wide store.
+let pinnedGit: string;
+
+/** The file naming the test process that owns a `fsmt-` root. */
+const OWNER_FILE = "owner.pid";
+
+/**
+ * Stop the daemons an earlier run of this file left behind: a run killed
+ * before `afterAll` (a timeout, a SIGKILL) never stops its checkouts'
+ * daemons, and they outlive it (4 found 2026-11-30, from a run 1 h before).
+ * Only a root whose owner is gone — a concurrent run's are its own. A root
+ * from before owners were written (no file) counts as gone.
+ */
+async function stopLeftoverDaemons(): Promise<void> {
+  for (const d of await listFsmonitorDaemons()) {
+    const m = d.gitDir === null ? null : /^(\/.*\/fsmt-[^/]+)\//.exec(d.gitDir);
+    if (m === null) continue;
+    let owner: number | null = null;
+    try {
+      owner = Number(readFileSync(join(m[1]!, OWNER_FILE), "utf8"));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    }
+    if (owner !== null && isProcessAlive(owner)) continue;
+    try {
+      process.kill(d.pid, "SIGTERM");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ESRCH") throw err;
+    }
+  }
+}
+
 beforeAll(async () => {
+  await stopLeftoverDaemons();
+  pinnedGit = fsmonitorGitBinary(
+    await ensureDepViaCli(fsmonitorGit, { stdio: "capture", grant: null }),
+  );
   // Under /tmp, not the test tmpdir: a daemon's socket path past 104 bytes
   // is bound by a relative name, which `lsof` cannot map back to its git dir
   // (the orphan sweep's only way to find it). realpath: /tmp is /private/tmp.
   root = realpathSync(mkdtempSync("/tmp/fsmt-"));
+  writeFileSync(join(root, OWNER_FILE), String(process.pid));
   repo = join(root, "repo");
   await spawnCaptured([GIT, "init", "-q", repo], { timeoutMs: 60_000 });
   writeFileSync(join(repo, "a.txt"), "a");
@@ -92,7 +133,7 @@ beforeAll(async () => {
     "c",
   );
   await git(repo, "config", "extensions.worktreeConfig", "true");
-});
+}, 20 * 60_000);
 
 afterAll(async () => {
   for (const path of [repo, ...Object.values(worktrees).map((w) => w.path)]) {
@@ -115,6 +156,35 @@ test("start turns the checkout's own fsmonitor on and starts its daemon; again f
   );
   expect(await daemonOf(wt.gitDir)).not.toBeNull();
   expect(await startCheckoutFsmonitor(wt.path)).toBe("running");
+});
+
+test("the daemon runs the pinned git; one a system git auto-started is restarted on it", async () => {
+  const wt = await addWorktree("wt-pinned");
+  await startCheckoutFsmonitor(wt.path);
+  const pinned = await daemonOf(wt.gitDir);
+  expect((await listRunningDaemons()).get(pinned!)?.executable).toBe(
+    join(pinnedGit, "..", "..", "libexec", "git-core", "git"),
+  );
+
+  // What an agent's git does when no daemon listens: start one itself, from
+  // the system git — whose cookie wait has no bound.
+  await git(wt.path, "fsmonitor--daemon", "stop");
+  await waitGone(pinned!);
+  await git(wt.path, "fsmonitor--daemon", "start");
+  const system = await daemonOf(wt.gitDir);
+  expect((await listRunningDaemons()).get(system!)?.executable).not.toBe(
+    join(pinnedGit, "..", "..", "libexec", "git-core", "git"),
+  );
+  // The index's token is the pinned daemon's that stopped: start finds
+  // `system` running, the renewal records it, and that daemon is restarted.
+  const again = await ensureCheckoutFsmonitor(wt.path, "background");
+  expect(again.daemon).toBe("restarted");
+  const now = await daemonOf(wt.gitDir);
+  expect(now).not.toBe(system);
+  expect((await listRunningDaemons()).get(now!)?.executable).toBe(
+    join(pinnedGit, "..", "..", "libexec", "git-core", "git"),
+  );
+  expect(indexTokenPid(wt.gitDir)).toBe(now);
 });
 
 test("ensure renews an index token no running daemon issued, then finds it current", async () => {

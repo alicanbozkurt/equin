@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { rm } from "node:fs/promises";
 import { readFile, stat } from "@plugins/packages/plugins/timed-fs/core";
 import { GIT } from "@plugins/infra/plugins/paths/server";
@@ -13,6 +13,8 @@ import {
   type CheckoutTier,
 } from "@plugins/infra/plugins/git/plugins/index-refresh/server";
 import type { IndexPublish } from "@plugins/infra/plugins/git/plugins/private-index/core";
+import { readyNow } from "@plugins/infra/plugins/deps/deps";
+import { fsmonitorGit, fsmonitorGitBinary } from "../../deps";
 import {
   DAEMON_SOCKET,
   listFsmonitorDaemons,
@@ -150,6 +152,45 @@ async function ensureMainInclude(
   if (add.exitCode !== 0) throw failed(wtPath, addArgs, add);
 }
 
+/**
+ * The git a checkout's daemon is started with: the pinned `fsmonitor-git`
+ * (its cookie wait bounded at 1 s — `deps/internal/fsmonitor-git.ts`), and
+ * `executable`, what `ps` shows a daemon it started run (`RunningDaemon`):
+ * a daemon running anything else is restarted, like a throttled one.
+ *
+ * macOS only: there the system git (Apple's) runs the daemon with an
+ * unbounded wait. Elsewhere, and until the install lands (main's reconcile
+ * job asks for it — ~1 min of `make`) or while it is failed (that job
+ * reports it), the system git with `executable` null: no daemon is restarted
+ * for its binary, and the first pass after the install restarts every one.
+ * Never a throw — a missing pinned git costs the old unbounded wait, not the
+ * reconcile (its stops, renewals and orphan sweep).
+ */
+interface DaemonGit {
+  git: string;
+  executable: string | null;
+}
+
+async function daemonGit(): Promise<DaemonGit> {
+  if (process.platform !== "darwin") return { git: GIT, executable: null };
+  const now = await readyNow(fsmonitorGit);
+  if (now.kind !== "ready") return { git: GIT, executable: null };
+  const git = fsmonitorGitBinary(now.ready);
+  // RUNTIME_PREFIX: `<prefix>/bin/git` runs `<prefix>/libexec/git-core/git`.
+  return {
+    git,
+    executable: join(dirname(dirname(git)), "libexec", "git-core", "git"),
+  };
+}
+
+/** Whether a running daemon must be restarted to serve reads well. */
+function mustRestart(d: RunningDaemon, want: DaemonGit): boolean {
+  return (
+    d.throttled ||
+    (want.executable !== null && d.executable !== want.executable)
+  );
+}
+
 /** What starting a checkout's fsmonitor found. */
 export type FsmonitorStart = "started" | "running";
 
@@ -170,15 +211,32 @@ export async function startCheckoutFsmonitor(
   wtPath: string,
   signal?: AbortSignal,
 ): Promise<FsmonitorStart> {
+  // The pinned git, never the system one: the daemon runs the binary that
+  // started it (see daemonGit).
+  const { git: daemonBinary } = await daemonGit();
   const scope = await fsmonitorConfigScope(wtPath, "set", signal);
   const setArgs = ["config", ...scope, "core.fsmonitor", "true"];
   const set = await git(wtPath, setArgs, "background", signal);
   if (set.exitCode !== 0) throw failed(wtPath, setArgs, set);
   const startArgs = ["fsmonitor--daemon", "start"];
-  const start = await git(wtPath, startArgs, "foreground", signal);
+  const start = await spawnCaptured(
+    [daemonBinary, "-C", wtPath, ...startArgs],
+    {
+      timeoutMs: GIT_TIMEOUT_MS,
+      tier: "foreground",
+      ...(signal ? { signal } : {}),
+    },
+  );
+  if (start.timedOut) {
+    throw new Error(
+      `[fsmonitor] ${daemonBinary} -C ${wtPath} ${startArgs.join(" ")} did not finish within ${GIT_TIMEOUT_MS} ms`,
+    );
+  }
   if (start.exitCode === 0) return "started";
   if (/already running/.test(start.stderr)) return "running";
-  throw failed(wtPath, startArgs, start);
+  throw new Error(
+    `[fsmonitor] ${daemonBinary} -C ${wtPath} ${startArgs.join(" ")} failed (${start.ended}): ${start.stderr.trim() || "<no stderr>"}`,
+  );
 }
 
 /** What stopping a checkout's fsmonitor found. */
@@ -268,8 +326,9 @@ async function stopDaemon(wtPath: string, signal?: AbortSignal): Promise<void> {
  * it issued, a full scan for every read). Asked the way every read asks: one
  * `git diff-files --quiet`, read-only, whose trace2 says
  * `query/trivial-response:1` when it got the trivial answer (measured, git
- * 2.50.1). With a current token it costs the paths that changed, not the
- * checkout.
+ * 2.50.1) — a stale token, unless the answer was the pinned daemon's cookie
+ * timeout ({@link isStaleTokenAnswer}). With a current token it
+ * costs the paths that changed, not the checkout.
  */
 async function daemonAnswersToken(
   wtPath: string,
@@ -304,7 +363,40 @@ async function daemonAnswersToken(
       `[fsmonitor] ${argv.join(" ")} did not ask its fsmonitor (no fsm_client query in its trace) — is core.fsmonitor on?`,
     );
   }
-  return !/query\/trivial-response:1/.test(r.stderr);
+  return !isStaleTokenAnswer(r.stderr);
+}
+
+/**
+ * The pinned daemon's cookie wait ends after 1 s (git ≥ 2.55), and it runs
+ * before the daemon even compares the token: a query whose trivial answer
+ * took at least that long was a cookie timeout — FSEvents is behind — whose
+ * token may be current or stale, which the client's trace cannot tell (it
+ * does not trace the answer's token).
+ */
+const COOKIE_TIMEOUT_S = 1;
+
+/**
+ * Whether a client's `GIT_TRACE2_PERF` output shows its index token stale: a
+ * trivial answer given at once (a resync, a token the daemon did not issue).
+ * A trivial answer after the cookie wait ({@link COOKIE_TIMEOUT_S}) is
+ * UNKNOWN and reads false here — ask again next pass: renewing then would
+ * rescan the checkout for a token the next read may answer in full anyway,
+ * once FSEvents catches up (and while it is behind every read is a full scan
+ * whatever the token).
+ */
+export function isStaleTokenAnswer(trace: string): boolean {
+  if (!/query\/trivial-response:1/.test(trace)) return false;
+  // `… | region_leave | | <t_abs> | <t_rel> | fsm_client | label:query`
+  const m =
+    /region_leave\s*\|[^|]*\|\s*[\d.]+\s*\|\s*([\d.]+)\s*\|\s*fsm_client\s*\|\s*label:query/.exec(
+      trace,
+    );
+  if (m === null) {
+    throw new Error(
+      `[fsmonitor] a trivial fsmonitor answer with no fsm_client query region in its trace: ${trace.slice(0, 2000)}`,
+    );
+  }
+  return Number(m[1]) < COOKIE_TIMEOUT_S;
 }
 
 /** The running daemon that issued the index's token, if one does. */
@@ -320,12 +412,14 @@ async function tokenDaemon(
  * Where a checkout that should run an fsmonitor stands — read-only, so any
  * number of checkouts can be asked at once:
  *
- * - `current`: configured, its index's token names a running, unthrottled
- *   daemon, and that daemon answers it with what changed (nothing to do);
+ * - `current`: configured, its index's token names a running daemon that
+ *   needs no restart (not throttled, and run by the pinned git),
+ *   and that daemon answers it with what changed (nothing to do);
  * - `resynced`: its daemon runs but answered "everything" — it resynced
  *   (FSEvents dropped events) and issued a new token under the same pid, so
  *   the token needs renewing;
- * - `down`: no running daemon issued its token, or that daemon is throttled,
+ * - `down`: no running daemon issued its token, or that daemon must be
+ *   restarted (throttled, or run by another git than the pinned one),
  *   or it is not configured — start (or restart) it, then renew.
  */
 type OnState = "current" | "resynced" | "down";
@@ -334,12 +428,13 @@ async function onState(
   wtPath: string,
   gitDir: string,
   live: ReadonlyMap<number, RunningDaemon>,
+  want: DaemonGit,
   signal?: AbortSignal,
 ): Promise<OnState> {
   const before = await tokenDaemon(gitDir, live);
   if (
     before === undefined ||
-    before.throttled ||
+    mustRestart(before, want) ||
     !(await mayHaveFsmonitorConfig(gitDir))
   ) {
     return "down";
@@ -351,8 +446,9 @@ async function onState(
 export interface FsmonitorEnsure {
   /**
    * `restarted`: the daemon ran throttled (started from a background-tier
-   * process — see `RunningDaemon.throttled`) and was started again at
-   * foreground.
+   * process — see `RunningDaemon.throttled`) or on another git than the
+   * pinned `fsmonitor-git` (one a system git auto-started: its cookie wait is
+   * unbounded), and was started again, pinned, at foreground.
    */
   daemon: FsmonitorStart | "restarted";
   token: FsmonitorToken;
@@ -372,10 +468,12 @@ export interface FsmonitorEnsure {
  *   whose `git status` runs with the checkout's fsmonitor on and so records
  *   the running daemon's token, published by compare-and-swap — safe beside
  *   an agent working in the checkout.
- * - a THROTTLED daemon (one git auto-started from a background-tier process)
- *   is restarted at foreground, then the token renewed. The token names the
+ * - a THROTTLED daemon (one git auto-started from a background-tier process),
+ *   or one run by another git than the pinned `fsmonitor-git` (a system git
+ *   auto-starts its own when none listens), is restarted, pinned and at
+ *   foreground, then the token renewed. The token names the
  *   daemon's pid, so once renewed it says which process this checkout's
- *   daemon is; one found throttled only then (its token was stale) is
+ *   daemon is; one found so only then (its token was stale) is
  *   restarted once more — the restart is ours, at foreground, so it ends
  *   there.
  */
@@ -383,12 +481,13 @@ async function convergeOn(
   wtPath: string,
   gitDir: string,
   live: ReadonlyMap<number, RunningDaemon>,
+  want: DaemonGit,
   tier: CheckoutTier,
   signal?: AbortSignal,
   /** Its {@link onState}, when the caller already probed it. */
   probed?: OnState,
 ): Promise<FsmonitorEnsure | null> {
-  const state = probed ?? (await onState(wtPath, gitDir, live, signal));
+  const state = probed ?? (await onState(wtPath, gitDir, live, want, signal));
   if (state === "current") return null;
   if (state === "resynced") {
     const was = await indexTokenPid(gitDir);
@@ -403,7 +502,7 @@ async function convergeOn(
   }
   const before = await tokenDaemon(gitDir, live);
   let daemon: FsmonitorEnsure["daemon"];
-  if (before?.throttled) {
+  if (before !== undefined && mustRestart(before, want)) {
     await stopDaemon(wtPath, signal);
     await startCheckoutFsmonitor(wtPath, signal);
     daemon = "restarted";
@@ -412,9 +511,8 @@ async function convergeOn(
   }
   const was = await indexTokenPid(gitDir);
   let publish = await refreshCheckoutIndex(wtPath, tier, signal);
-  if (
-    (await tokenDaemon(gitDir, await listRunningDaemons(signal)))?.throttled
-  ) {
+  const after = await tokenDaemon(gitDir, await listRunningDaemons(signal));
+  if (after !== undefined && mustRestart(after, want)) {
     await stopDaemon(wtPath, signal);
     await startCheckoutFsmonitor(wtPath, signal);
     daemon = "restarted";
@@ -440,6 +538,7 @@ export async function ensureCheckoutFsmonitor(
       wtPath,
       gitDir,
       await listRunningDaemons(signal),
+      await daemonGit(),
       tier,
       signal,
     )) ?? { daemon: "running", token: { kind: "current" } }
@@ -554,6 +653,10 @@ export async function reconcileCheckoutFsmonitors(
 ): Promise<FsmonitorReconcile> {
   const { orphanRoot, tier, stillOff, signal } = opts;
   let live = await listRunningDaemons(signal);
+  // Resolved once per pass.
+  const want = checkouts.some((c) => c.want === "on")
+    ? await daemonGit()
+    : { git: GIT, executable: null };
   // Every `on` checkout is asked where it stands first, several at once: the
   // ask is read-only (one `git diff-files` per checkout, ~0.2 s for an
   // index of ~26k entries), and nearly every pass finds every checkout
@@ -568,7 +671,9 @@ export async function reconcileCheckoutFsmonitors(
       if (c.want !== "on") return null;
       signal?.throwIfAborted();
       try {
-        return { state: await onState(c.path, c.gitDir, live, signal) };
+        return {
+          state: await onState(c.path, c.gitDir, live, want, signal),
+        };
       } catch (err) {
         if (signal?.aborted) throw err;
         return { error: err instanceof Error ? err.message : String(err) };
@@ -597,6 +702,7 @@ export async function reconcileCheckoutFsmonitors(
           c.path,
           c.gitDir,
           live,
+          want,
           tier,
           signal,
           probe.state,

@@ -15,8 +15,15 @@ test("only the daemon itself is a daemon, not its start / stop / status clients;
     "",
   ].join("\n");
   expect([...parseRunningDaemons(ps)]).toEqual([
-    [101, { throttled: false }],
-    [104, { throttled: true }],
+    [
+      101,
+      {
+        throttled: false,
+        executable:
+          "/Library/Developer/CommandLineTools/usr/libexec/git-core/git",
+      },
+    ],
+    [104, { throttled: true, executable: "git" }],
   ]);
 });
 

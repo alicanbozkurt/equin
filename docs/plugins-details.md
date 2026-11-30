@@ -26841,7 +26841,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`worktree`** — The worktree workspace: a conversation runs in its attempt's git checkout of this repo (`.claude/worktrees/<id>`), with a forked DB and config dir — checked out by the supervised worktree.prepare job (a detached child a restart does not kill) that the spawn job requests and waits on, resumable while the checkout exists. Keeps git's fsmonitor daemon running for main's own checkout and for exactly the checkouts in use — whose attempt is still retained, or that someone reads now (a checkout watch open in main's backend: a tab showing a closed conversation's edited files, a file explorer over it) — main only: worktree.fsmonitor-reconcile at start and every 10 minutes, one pass at a time; worktree.fsmonitor-on-read for a checkout whose first reader came; worktree.fsmonitor-release for the one checkout whose conversation closed.
           - Server:
             - Contributes: `trigger` "worktree.fsmonitor-on-conversation-ended"
-            - Uses: 41 symbols — full list in [`plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md`](../plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md)
+            - Uses: 42 symbols — full list in [`plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md`](../plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md)
               - `infra/worktree` ×12
               - `infra/jobs/supervised-job` ×6
               - `infra/jobs` ×4
@@ -26854,6 +26854,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/workspace.Workspace`
               - `database/admin.databaseExists`
               - `database/fork.databaseForkJob`
+              - `infra/deps.requestDep`
               - `infra/warmup.defineWarmup`
               - `infra/worktree/spare-pool.spareRefillJob`
               - `primitives/log-channels.defineLogSink`
@@ -39673,17 +39674,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 42 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
-          - `infra` ×16
+        - Imported by: 44 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
+          - `infra` ×17
           - `framework` ×6
           - `apps` ×5
           - `companions` ×3
+          - `conversations` ×2
           - `database` ×2
           - `installer` ×2
           - `integrations` ×2
           - `media` ×2
           - `packages` ×2
-          - `conversations/runtime-sdk`
           - `debug/profiling/tab-memory`
       - Deps:
         - Exports (types):
@@ -39829,6 +39830,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/tooling/web-artifacts/blocker-scan`
               - `infra/codesign`
               - `infra/deps/download/github-release-updater`
+              - `infra/git/fsmonitor`
               - `installer`
               - `media/ffmpeg`
               - `media/film`
@@ -40991,6 +40993,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reconcileCheckoutFsmonitors`
               - `startCheckoutFsmonitor`
               - `stopCheckoutFsmonitor`
+          - Deps:
+            - Uses:
+              - `infra/deps.defineDep`
+              - `infra/deps.Ready`
+              - `infra/deps/download.download`
+              - `infra/deps/download.downloadedFile`
+            - Exports (values):
+              - `FSMONITOR_GIT_VERSION`
+              - `fsmonitorGit`
+              - `fsmonitorGitBinary`
           - Cross-plugin:
             - Imported by:
               - `conversations/workspace/worktree`

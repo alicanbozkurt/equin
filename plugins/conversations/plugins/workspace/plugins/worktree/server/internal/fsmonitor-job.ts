@@ -6,6 +6,9 @@ import {
 } from "@plugins/infra/plugins/jobs/server";
 import { openSupervisedRuns } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
 import { defineWarmup } from "@plugins/infra/plugins/warmup/server";
+import { readyNow } from "@plugins/infra/plugins/deps/deps";
+import { requestDep } from "@plugins/infra/plugins/deps/server";
+import { fsmonitorGit } from "@plugins/infra/plugins/git/plugins/fsmonitor/deps";
 import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
@@ -125,6 +128,15 @@ export const fsmonitorReconcileJob = defineJob({
   schedule: { cron: "*/10 * * * *" },
   serial: DAEMONS_LANE,
   async run({ ctx: { signal } }) {
+    // The git the daemons run on macOS (its cookie wait bounded —
+    // infra/git/fsmonitor's CLAUDE.md): asked for here, once per machine;
+    // until it lands, daemons start on the system git, and the first pass
+    // after restarts them on it. A failed install is not retried every pass
+    // (a ~1 min build each): the pass runs on the system git, then fails
+    // loudly below, naming the retry.
+    const pinned =
+      process.platform === "darwin" ? await readyNow(fsmonitorGit) : null;
+    if (pinned?.kind === "absent") await requestDep(fsmonitorGit);
     const { main, attempts } = await listCheckouts(signal);
     const { checkouts, notReady } = await decideCheckouts(attempts);
     // Main's own checkout (the repo root): always on (D12) — a git there (the
@@ -146,6 +158,11 @@ export const fsmonitorReconcileJob = defineJob({
       signal,
       { tier: "background", orphans: true },
     );
+    if (pinned?.kind === "failed") {
+      throw new Error(
+        `[worktree.fsmonitor-reconcile] the fsmonitor-git dependency failed to install, so every checkout's fsmonitor daemon still runs the system git, whose wait for FSEvents has no bound (a backlogged fseventsd blocks every git read there): ${pinned.message} — retry in main's checkout with \`./equin deps remove fsmonitor-git && ./equin deps install fsmonitor-git\``,
+      );
+    }
   },
 });
 

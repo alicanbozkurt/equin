@@ -26,7 +26,8 @@ not the checkout or the cache.
   on. Then the daemon, at `foreground`. Every git in the
   checkout — the agent's, our reads, a build's scans — then uses it.
 - `ensureCheckoutFsmonitor(path, tier)` — make it current: started, restarted
-  if throttled, its index token renewed if the daemon does not answer it.
+  if throttled or not on the pinned git (below), its index token renewed if
+  the daemon does not answer it.
 - `stopCheckoutFsmonitor(path)` — unset the config FIRST (while set, any git
   there restarts the daemon), then stop the daemon.
 - `reconcileCheckoutFsmonitors(checkouts, { orphanRoot, tier, stillOff })` —
@@ -77,6 +78,43 @@ the tree write had not made yet, and (the one that could fail a launch) held
 `git switch` needed it. A resume's prepare that starts just after the pass read
 the open runs can still overlap it on a finished checkout; there every write
 the setup makes to the fsmonitor is inside its non-fatal `fsmonitor` step.
+
+## The daemon runs a pinned git ≥ 2.55 (`deps/`: `fsmonitor-git`)
+
+A daemon answers a read only once it has seen, through FSEvents, a cookie
+file it wrote for that read, so the read never misses a change still queued
+in the OS. Up to git 2.54 (Apple Git 2.50.1, the system git, included) that
+wait has **no bound**: when fseventsd falls behind, every read of the
+checkout waits as long as it does. 2026-11-30, fseventsd at 59–107 % CPU:
+a build crashed on a `git status` killed after 60 s awake with 0.03 s of CPU,
+main's git reads waited 9–29 s with no CPU, and a status here sat 109 s in its
+fsmonitor query (the daemon's client thread in `pthread_cond_wait`; the same
+status without fsmonitor: 0.15 s). git 2.55 bounds the wait at 1 s, then
+answers "everything" — a full scan, correct — and the same daemon on 2.56.1,
+same afternoon, never held a query past 1.2 s.
+
+So the daemon runs `fsmonitor-git`: git 2.56.1 built from its pinned
+kernel.org tarball (`RUNTIME_PREFIX`, no Rust / gettext / Perl / curl; ~45 s
+of `make`, ≈20 MB, once per machine), while every client git stays the
+system's (the IPC protocol and index token are the same). `start` runs the
+pinned binary; a daemon running anything else — one a system git auto-started
+because none listened (a reboot, a crash) — is restarted by the next pass or
+ensure, like a throttled one (`RunningDaemon.executable`). Until the install
+lands (main's `worktree.fsmonitor-reconcile` asks for it, each pass, through
+`requestDep`), daemons start on
+the system git and none is restarted for its binary. A FAILED install is not
+retried each pass: the pass runs on the system git, then the job fails naming
+the retry (`./equin deps remove fsmonitor-git && ./equin deps install
+fsmonitor-git`). macOS only — elsewhere the system git is used as before.
+Between a daemon's death and the next pass (≤ 10 min), a system-git daemon
+that an agent's git auto-started can still wait unbounded; a restart can race
+such a git too (it then survives until the next pass).
+
+The cookie wait runs before the daemon compares the token, so a trivial
+answer that took ≥ 1 s is a cookie timeout whose token may be current or
+stale (the client does not trace the answer's token): the pass reads it as
+unknown and asks again next time, rather than renewing — a full rescan —
+while FSEvents is behind (`isStaleTokenAnswer`).
 
 ## The token is the whole trick — and our reads never write it
 
@@ -207,6 +245,16 @@ besides the probe's own.
     - `reconcileCheckoutFsmonitors`
     - `startCheckoutFsmonitor`
     - `stopCheckoutFsmonitor`
+- Deps:
+  - Uses:
+    - `infra/deps.defineDep`
+    - `infra/deps.Ready`
+    - `infra/deps/download.download`
+    - `infra/deps/download.downloadedFile`
+  - Exports (values):
+    - `FSMONITOR_GIT_VERSION`
+    - `fsmonitorGit`
+    - `fsmonitorGitBinary`
 - Cross-plugin:
   - Imported by:
     - `conversations/workspace/worktree`
