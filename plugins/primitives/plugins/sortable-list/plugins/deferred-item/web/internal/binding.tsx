@@ -10,7 +10,8 @@ import {
 
 /**
  * What a bound item's wrapper box wears while a drag host is mounted beside it:
- * the drag listeners + a11y attributes dnd-kit hands a draggable, its
+ * the pointer listeners dnd-kit hands a draggable (never its role="button" /
+ * tabIndex attributes — the item is no keyboard activator), its
  * displacement transform, and whether it is the one being dragged.
  */
 export interface ItemDrag {

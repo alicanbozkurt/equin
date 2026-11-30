@@ -13,9 +13,11 @@ import {
 } from "@plugins/primitives/plugins/sortable-list/plugins/deferred-item/web";
 import { SortableList, type SortableListProps } from "./sortable-list";
 
+/** No `keyboard`: a deferred item is a whole-item, pointer-only drag source
+ *  (it has no handle to be the keyboard activator — see `SortableItem`). */
 export type DeferredSortableHostProps = Omit<
   SortableListProps,
-  "disabled" | "children"
+  "disabled" | "children" | "keyboard"
 >;
 
 /**
@@ -41,7 +43,7 @@ export function DeferredSortableHost({
 
 export interface DeferredSortableListProps extends Omit<
   SortableListProps,
-  "disabled"
+  "disabled" | "keyboard"
 > {
   /**
    * Whether the list can be dragged right now. While `false` NO drag machinery
@@ -98,14 +100,8 @@ function SortableRegistrar({
   id: string;
   store: ItemBindingStore;
 }): null {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id });
+  const { listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id });
   const readNode = (): HTMLElement | null => store.node(id);
   const node = useSyncExternalStore(
     useCallback((cb: () => void) => store.subscribe(id, cb), [store, id]),
@@ -117,7 +113,10 @@ function SortableRegistrar({
   }, [node, setNodeRef]);
   useLayoutEffect(() => {
     store.setDrag(id, {
-      wrapperProps: listeners ? { ...attributes, ...listeners } : {},
+      // The pointer listeners alone, never dnd-kit's `attributes`
+      // (role="button", tabIndex=0): the item is no keyboard activator, and
+      // they would wrap its own controls in a focusable fake button.
+      wrapperProps: listeners ? { ...listeners } : {},
       style: { transform: CSS.Translate.toString(transform), transition },
       isDragging,
     });

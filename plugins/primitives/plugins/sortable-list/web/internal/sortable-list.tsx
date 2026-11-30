@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { createContext, useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -41,17 +41,20 @@ export interface SortableListProps {
    */
   onDragOut?: (id: string, point: { x: number; y: number }) => void;
   /**
-   * Opt-in keyboard reordering: a focused activator (the handle, or the item
-   * itself) picks up with Space/Enter, moves with the arrow keys, drops with
-   * Space/Enter. Off by default because without a `handle` the item wrapper is
-   * the activator, and it would swallow Space/Enter bubbling up from buttons
-   * inside the item.
+   * Opt-in keyboard reordering: a focused handle picks up with Space/Enter,
+   * moves with the arrow keys, drops with Space/Enter. Every item must then
+   * drag by a `handle` (a `SortableItem` without one throws): a whole-item
+   * drag source is pointer-only — its wrapper is no focusable control, so
+   * it has no keyboard activator.
    */
   keyboard?: boolean;
   /** Fires with the dragged id when a drag starts, and `null` when it ends or is cancelled. */
   onActiveChange?: (activeId: string | null) => void;
   children: ReactNode;
 }
+
+/** Whether the enclosing `SortableList` mounts the keyboard sensor. */
+export const SortableKeyboardContext = createContext(false);
 
 /** 4px before a press becomes a drag, so a click on an item still clicks. */
 const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
@@ -148,7 +151,9 @@ export function SortableList({
       onDragCancel={() => setActiveId(null)}
     >
       <SortableContext items={effectiveItems} strategy={resolvedStrategy}>
-        {children}
+        <SortableKeyboardContext.Provider value={keyboard === true}>
+          {children}
+        </SortableKeyboardContext.Provider>
       </SortableContext>
       {overlay && <DragOverlayWrapper activeId={activeId} overlay={overlay} />}
     </DndContext>

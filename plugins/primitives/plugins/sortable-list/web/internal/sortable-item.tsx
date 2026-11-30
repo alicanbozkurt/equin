@@ -1,6 +1,7 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useContext, type CSSProperties, type ReactNode } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { SortableKeyboardContext } from "./sortable-list";
 
 export interface SortableItemState {
   isDragging: boolean;
@@ -13,6 +14,14 @@ export interface SortableItemState {
 
 export interface SortableItemProps {
   id: string;
+  /**
+   * The item drags by a handle (`handleProps`), which wears dnd-kit's a11y
+   * attributes and is the keyboard activator. Without it the whole item is a
+   * POINTER-only drag source: its wrapper takes the pointer listeners and
+   * nothing else — no `role="button"`, no `tabIndex` — so the item's own
+   * control (a row's link or button) stays its one tab stop and is never
+   * nested inside a fake button.
+   */
   handle?: boolean;
   disabled?: boolean;
   className?: string | ((state: SortableItemState) => string);
@@ -38,6 +47,16 @@ export function SortableItem({
     transition,
     isDragging,
   } = useSortable({ id, disabled });
+  const keyboard = useContext(SortableKeyboardContext);
+  if (keyboard && !handle) {
+    // No flaw: a keyboard drag needs a focusable activator of its own. The
+    // wrapper would have to be a focusable role="button" around the item's
+    // own control (nested interactive content, two tab stops), or catch the
+    // Space/Enter bubbling up from that control. A handle is the activator.
+    throw new Error(
+      `SortableItem "${id}": a keyboard SortableList needs a handle on every item (handle + handleProps) — the whole item cannot be a keyboard activator`,
+    );
+  }
 
   const style: CSSProperties = {
     // Translate, NEVER `CSS.Transform`: without a DragOverlay, dnd-kit scales the
@@ -49,8 +68,10 @@ export function SortableItem({
     transition,
   };
 
-  const wrapperProps =
-    handle || !listeners ? {} : { ...attributes, ...listeners };
+  // Whole-item drag: the pointer listeners alone. dnd-kit's `attributes`
+  // (role="button", tabIndex=0, aria-roledescription="sortable") would make
+  // the wrapper a focusable fake button around the item's own control.
+  const wrapperProps = handle || !listeners ? {} : { ...listeners };
 
   const state: SortableItemState = {
     isDragging,

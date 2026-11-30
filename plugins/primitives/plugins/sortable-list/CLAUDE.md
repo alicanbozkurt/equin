@@ -15,6 +15,23 @@ it kept coming back. Two lint rules (`lint/`) close it:
 primitives (this one, rank-reorder, tree, the page editor) — extend this
 primitive rather than wiring `useSortable` by hand.
 
+## The activator: a handle, or a pointer-only whole item
+
+dnd-kit hands a draggable two things: pointer/keyboard `listeners` and a11y
+`attributes` (`role="button"`, `tabIndex=0`, `aria-roledescription="sortable"`).
+Where they go is the primitive's call, not the caller's:
+
+- **`handle`** — the handle wears both (`handleProps`, its activator `ref`
+  included). It is the only keyboard activator: `SortableList keyboard` picks
+  it up with Space/Enter, moves with the arrows, drops with Space/Enter.
+- **No handle (the whole item)** — the wrapper takes the pointer listeners
+  ONLY. It is never a focusable `role="button"`: an item holding its own
+  control (a sidebar row's `<button>`, a tab chip) would otherwise be a button
+  nested in a button, two tab stops per row. A whole item is therefore
+  pointer-only: a `SortableItem` without `handle` under a `keyboard` list
+  throws, and the deferred list's props have no `keyboard`. Same rule as
+  rank-reorder's `useRankSortableItem`.
+
 ## `DeferredSortableList` — draggable only in a mode
 
 For a list that is sortable only in a mode (reorder's edit mode) and plain the
@@ -28,7 +45,7 @@ So the drag host is a **sibling** of the items, not their parent:
 while `enabled`, mounts a plain `SortableList` whose children are one invisible
 registrar per id. Each `DeferredSortableItem` publishes its wrapper `div` by id;
 the registrar runs `useSortable` against that node and publishes the drag props
-(listeners, a11y attributes, `CSS.Translate` transform, `isDragging`) back for
+(pointer listeners, `CSS.Translate` transform, `isDragging`) back for
 the item to wear. Disabled, nothing is mounted and the item is a plain box;
 flipping never remounts an item. A `DeferredSortableItem` outside a deferred
 list throws — no host could ever bind it.

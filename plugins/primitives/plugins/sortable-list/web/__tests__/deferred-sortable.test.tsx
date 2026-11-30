@@ -6,7 +6,29 @@ import { DeferredSortableList } from "../internal/deferred-sortable";
 
 afterEach(cleanup);
 
-const SORTABLE = '[aria-roledescription="sortable"]';
+/** The item wrappers (each `DeferredSortableItem`'s one box). */
+function wrappers(container: HTMLElement): HTMLElement[] {
+  return [
+    ...container.querySelectorAll<HTMLElement>("[data-testid^=count-]"),
+  ].map((b) => b.parentElement!);
+}
+
+/** Press on an item's wrapper and move past the 4px activation distance:
+ *  starts a drag only while a host is bound beside the item. */
+function pointerDrag(el: HTMLElement) {
+  fireEvent.pointerDown(el, {
+    isPrimary: true,
+    button: 0,
+    clientX: 0,
+    clientY: 0,
+  });
+  fireEvent.pointerMove(document, { isPrimary: true, clientX: 0, clientY: 20 });
+  fireEvent.pointerUp(document, { isPrimary: true, clientX: 0, clientY: 20 });
+}
+
+// After a drag, dnd-kit swallows clicks for 50 ms (the click a
+// real release fires); let it pass so the next click is a click.
+afterEach(() => new Promise((r) => setTimeout(r, 60)));
 
 /** A child with state of its own: if the item remounts, `n` resets. */
 function Counter({ id }: { id: string }) {
@@ -18,10 +40,21 @@ function Counter({ id }: { id: string }) {
   );
 }
 
-function List({ enabled }: { enabled: boolean }) {
+function List({
+  enabled,
+  onActiveChange,
+}: {
+  enabled: boolean;
+  onActiveChange?: (id: string | null) => void;
+}) {
   const ids = ["a", "b"];
   return (
-    <DeferredSortableList enabled={enabled} items={ids} onMove={() => {}}>
+    <DeferredSortableList
+      enabled={enabled}
+      items={ids}
+      onMove={() => {}}
+      onActiveChange={onActiveChange}
+    >
       {ids.map((id) => (
         <DeferredSortableItem key={id} id={id}>
           {() => <Counter id={id} />}
@@ -33,16 +66,31 @@ function List({ enabled }: { enabled: boolean }) {
 
 describe("DeferredSortableList", () => {
   it("binds no drag machinery while disabled", () => {
-    const { container } = render(<List enabled={false} />);
-    expect(container.querySelectorAll(SORTABLE)).toHaveLength(0);
+    const onActive = vi.fn();
+    const { container } = render(
+      <List enabled={false} onActiveChange={onActive} />,
+    );
+    pointerDrag(wrappers(container)[0]!);
+    expect(onActive).not.toHaveBeenCalled();
   });
 
-  it("makes every item a sortable while enabled", () => {
+  it("makes every item a pointer drag source while enabled", () => {
+    const onActive = vi.fn();
+    const { container } = render(<List enabled onActiveChange={onActive} />);
+    pointerDrag(wrappers(container)[1]!);
+    expect(onActive).toHaveBeenCalledWith("b");
+  });
+
+  it("never makes the wrapper a focusable fake button around the item", () => {
     const { container } = render(<List enabled />);
-    expect(container.querySelectorAll(SORTABLE)).toHaveLength(2);
+    for (const w of wrappers(container)) {
+      expect(w.getAttribute("role")).toBeNull();
+      expect(w.hasAttribute("tabindex")).toBe(false);
+      expect(w.hasAttribute("aria-roledescription")).toBe(false);
+    }
   });
 
-  it("never remounts an item when it flips", () => {
+  it("never remounts an item when it flips", async () => {
     const { container, getByTestId, rerender } = render(
       <List enabled={false} />,
     );
@@ -50,15 +98,17 @@ describe("DeferredSortableList", () => {
     fireEvent.click(button);
     expect(button.textContent).toBe("1");
 
-    rerender(<List enabled />);
+    const onActive = vi.fn();
+    rerender(<List enabled onActiveChange={onActive} />);
     // The same node, with its state: the host bound beside the item.
     expect(getByTestId("count-a")).toBe(button);
     expect(button.textContent).toBe("1");
-    expect(container.querySelectorAll(SORTABLE)).toHaveLength(2);
+    pointerDrag(wrappers(container)[0]!);
+    expect(onActive).toHaveBeenCalledWith("a");
+    await new Promise((r) => setTimeout(r, 60));
 
     rerender(<List enabled={false} />);
     expect(getByTestId("count-a")).toBe(button);
-    expect(container.querySelectorAll(SORTABLE)).toHaveLength(0);
   });
 
   it("throws for an item outside a deferred list", () => {
