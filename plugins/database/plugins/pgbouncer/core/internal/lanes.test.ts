@@ -18,6 +18,7 @@ const INPUTS: PgbouncerConfigInputs = {
   listenPort: 6432,
   userlistFile: "/tmp/userlist.txt",
   pidFile: "/tmp/pgbouncer.pid",
+  logFile: "/tmp/logs/pgbouncer.log",
   maxConnections: 500,
 };
 
@@ -26,6 +27,12 @@ describe("PgBouncer lanes", () => {
     const users = LANES.map((lane) => laneUser("equin", lane));
     expect(new Set(users).size).toBe(LANES.length);
     expect(laneUser("equin", "interactive")).toBe("equin");
+  });
+
+  it("names the log file PgBouncer writes itself", () => {
+    expect(renderPgbouncerConfig(INPUTS).ini).toContain(
+      "\nlogfile = /tmp/logs/pgbouncer.log\n",
+    );
   });
 
   it("renders each lane's pool size and cluster cap, and lets only lane users log in", () => {

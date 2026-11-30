@@ -105,6 +105,13 @@ export interface PgbouncerConfigInputs {
   readonly listenPort: number;
   readonly userlistFile: string;
   readonly pidFile: string;
+  /**
+   * The file PgBouncer appends its log to (`logfile`), itself — never through
+   * a pipe another process must read (`PGBOUNCER_LOG_FILE`). Its bound is the
+   * gateway's: past it the file is moved aside and PgBouncer is SIGHUPed,
+   * which reopens it (`gateway/service_log.go`).
+   */
+  readonly logFile: string;
   /** The cluster's `max_connections`, which the lanes are budgeted against. */
   readonly maxConnections: number;
 }
@@ -158,6 +165,7 @@ max_client_conn = 200
 auth_type = trust
 auth_file = ${inputs.userlistFile}
 pidfile = ${inputs.pidFile}
+logfile = ${inputs.logFile}
 tcp_socket_buffer = ${LOCAL_SOCKET_BUFFER_BYTES}
 `;
   const userlist = LANES.map(

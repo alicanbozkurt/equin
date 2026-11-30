@@ -5,6 +5,7 @@ import {
 } from "@plugins/database/plugins/embedded/server";
 import { renderPgbouncerConfig, type PgbouncerConfigFiles } from "../../core";
 import {
+  PGBOUNCER_LOG_FILE,
   PGBOUNCER_PID_FILE,
   PGBOUNCER_PORT,
   PGBOUNCER_SOCKET_DIR,
@@ -25,6 +26,7 @@ export function pgbouncerConfigFiles(): PgbouncerConfigFiles {
     listenPort: PGBOUNCER_PORT,
     userlistFile: PGBOUNCER_USERLIST_FILE,
     pidFile: PGBOUNCER_PID_FILE,
+    logFile: PGBOUNCER_LOG_FILE,
     maxConnections: MAX_CONNECTIONS,
   });
 }

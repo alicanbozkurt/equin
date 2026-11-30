@@ -4,12 +4,12 @@ import {
   readEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import {
+  isReopenLogRun,
   serviceLogTarget,
-  type ServiceLogTarget,
 } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/core";
 import { adoptLegacyLogSync } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/data-dirs";
-import { adoptFd, type OwnedFd } from "@plugins/packages/plugins/owned-fd/core";
-import { writeFileSync, rmSync } from "node:fs";
+import { adoptFd } from "@plugins/packages/plugins/owned-fd/core";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import {
   existsSync,
   readFileSync,
@@ -22,8 +22,8 @@ import {
   type PidFileHolder,
   type PidFileRead,
 } from "@plugins/packages/plugins/pid-file-holder/core";
-import { join } from "node:path";
-import { spawn, spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { connect } from "node:net";
 import {
   PGBOUNCER_PORT,
@@ -102,22 +102,10 @@ function pingSocket(timeoutMs: number): Promise<boolean> {
 // ─── launch ─────────────────────────────────────────────────
 
 /**
- * Where a launched PgBouncer's output goes, adopted ONCE per run of this
- * script, so a fallback launch (after a failed start) writes to the same relay.
- *
- * `absent` is a gateway older than the relay running this script (its binary is
- * only rebuilt by `./equin start`): PgBouncer daemonizes as before, with no log
- * at all — said out loud, never by quietly reviving the unbounded file.
+ * Before a fresh launch: the pre-relay log file moved into the channel's
+ * rotation, and the channel's directory made.
  */
-type LaunchOutput = { kind: "relay"; relay: OwnedFd } | { kind: "absent" };
-
-function launchOutput(target: ServiceLogTarget): LaunchOutput {
-  if (target.kind !== "relay") {
-    console.log(
-      "pgbouncer: this gateway predates the service log relay; running without a log — restart the gateway (./equin start --force) and then pgbouncer",
-    );
-    return { kind: "absent" };
-  }
+function prepareLog(): void {
   const adopted = adoptLegacyLogSync(
     PGBOUNCER_LEGACY_LOG_FILE,
     PGBOUNCER_LOG_FILE,
@@ -130,40 +118,28 @@ function launchOutput(target: ServiceLogTarget): LaunchOutput {
     console.log(
       `pgbouncer: left ${PGBOUNCER_LEGACY_LOG_FILE} in place: every backup slot of ${PGBOUNCER_LOG_FILE} is taken`,
     );
-  // The relay fd is this script's to close once PgBouncer holds its copies.
-  return { kind: "relay", relay: adoptFd(target.fd) };
+  mkdirSync(dirname(PGBOUNCER_LOG_FILE), { recursive: true });
 }
 
 /**
- * Start the daemon. With the gateway's log relay, PgBouncer runs in the
- * FOREGROUND (it logs to stderr only when not daemonized), detached into its
- * own session with stdout/stderr on the relay fd, and this script lets go of it
- * — so its log is the relay's bounded channel, and the config names no
- * `logfile`. It still writes its pidfile, which every stop and reattach reads.
+ * Start the daemon, daemonized (`-d`): it writes its own log
+ * (`logfile = PGBOUNCER_LOG_FILE` in the rendered config) and has no stdio, so
+ * no pipe — and no process reading one — stands between PgBouncer and its
+ * log, and no write of its can block on a reader. It writes its pidfile,
+ * which every stop, reattach and reopen reads.
  */
-function launch(binary: string, output: LaunchOutput): Launched {
-  if (output.kind === "relay") {
-    const child = spawn(binary, [PGBOUNCER_CONFIG_FILE], {
-      detached: true,
-      stdio: ["ignore", output.relay.fd, output.relay.fd],
-    });
-    // A foreground daemon that dies at once (a config it refuses) says why on
-    // the relay, not here: the readiness wait stops at its exit, naming the log.
-    const launched: Launched = { exit: null };
-    child.on("exit", (code, signal) => {
-      launched.exit = signal ?? `code ${code}`;
-    });
-    child.unref();
-    return launched;
-  }
+function launch(binary: string): Launched {
   const result = spawnSync(binary, [PGBOUNCER_CONFIG_FILE, "-d"], {
     stdio: "pipe",
   });
   if (result.status !== 0) {
     const out = result.stderr?.toString() || result.stdout?.toString() || "";
-    throw new Error(`pgbouncer start failed: ${out}`);
+    throw new Error(
+      `pgbouncer start failed: ${out} (see ${PGBOUNCER_LOG_FILE})`,
+    );
   }
-  // Daemonized: the -d parent's own exit is the success above.
+  // Daemonized: the -d parent's own exit is the success above; a daemon that
+  // dies after it says why in its log, and the readiness wait names it.
   return { exit: null };
 }
 
@@ -249,7 +225,35 @@ async function waitReady(exited: () => string | null): Promise<void> {
 
 // ─── main lifecycle ─────────────────────────────────────────
 
+/**
+ * `--reopen-log`: the gateway moved `PGBOUNCER_LOG_FILE` into its backups;
+ * SIGHUP makes PgBouncer reopen its `logfile` (and reload its config, which is
+ * the rendered one). Only a live PgBouncer of this install is signalled.
+ */
+function reopenLog(): void {
+  const holder = pgbouncerHolder(readPidFile());
+  if (holder.kind !== "live") {
+    throw new Error(
+      `pgbouncer: no running PgBouncer to reopen ${PGBOUNCER_LOG_FILE} (${holder.kind})`,
+    );
+  }
+  process.kill(holder.pid, "SIGHUP");
+  console.log(
+    `pgbouncer: asked pid ${holder.pid} to reopen ${PGBOUNCER_LOG_FILE}`,
+  );
+}
+
 async function main(): Promise<void> {
+  // The gateway's log relay is not used: PgBouncer writes its own log. An
+  // older gateway still hands one: let it go, so the relay reads EOF.
+  const relay = serviceLogTarget(process.argv);
+  if (relay.kind === "relay") adoptFd(relay.fd).close();
+
+  if (isReopenLogRun(process.argv)) {
+    reopenLog();
+    return;
+  }
+
   const judged = readPidFile();
   const holder = pgbouncerHolder(judged);
   switch (holder.kind) {
@@ -298,23 +302,19 @@ async function main(): Promise<void> {
   // never depends on what main declares to keep a running daemon. Main's
   // binary is tried first; a start that fails on it runs again on the last
   // binary that started.
-  const output = launchOutput(serviceLogTarget(process.argv));
-  try {
-    await runOnBinary(async (binary) => {
-      console.log(
-        `pgbouncer: starting (socket=${PGBOUNCER_SOCKET_DIR}, port=${PGBOUNCER_PORT})`,
-      );
-      const launched = launch(binary, output);
-      try {
-        await waitReady(() => launched.exit);
-      } catch (err) {
-        await stopLeftoverPgbouncer();
-        throw err;
-      }
-    });
-  } finally {
-    if (output.kind === "relay") output.relay.close();
-  }
+  prepareLog();
+  await runOnBinary(async (binary) => {
+    console.log(
+      `pgbouncer: starting (socket=${PGBOUNCER_SOCKET_DIR}, port=${PGBOUNCER_PORT})`,
+    );
+    const launched = launch(binary);
+    try {
+      await waitReady(() => launched.exit);
+    } catch (err) {
+      await stopLeftoverPgbouncer();
+      throw err;
+    }
+  });
   console.log("pgbouncer: ready");
 }
 

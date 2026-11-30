@@ -14,7 +14,7 @@ in this precedence when two share an id):
 |---|---|---|
 | `worktree` | each `defineLogSink` channel — listed even before it has written | `getFileSinks()` (sinks are declared at import) |
 | `backend` | the backend process's own stdout / stderr | the gateway's capture, `logs/gateway/<worktree>.log` |
-| `service` | each daemon the gateway supervises (Postgres, PgBouncer): its log | written by the daemon itself (Postgres) or the gateway's log relay (PgBouncer), `logs/gateway/services/<service>.log` (listed from the folder) |
+| `service` | each daemon the gateway supervises (Postgres, PgBouncer): its log | written by the daemon itself (both, today) or, for a `"log": "pipe"` service, the gateway's log relay, `logs/gateway/services/<service>.log` (listed from the folder) |
 | `host` | each `defineFileSink` outside the logs folder (the op log, …) | `getFileSinks()` |
 | `undeclared` | a file in the logs folder no sink declares — a browser `clientLog` channel, or a writer that bypassed `defineLogSink` | `readdir` |
 

@@ -194,13 +194,11 @@ async function probe(binary: string): Promise<void> {
       listenPort: LISTEN_PORT,
       userlistFile: join(dir, "userlist.txt"),
       pidFile: join(dir, "pgbouncer.pid"),
+      logFile: join(dir, "pgbouncer.log"),
       maxConnections: 1000,
     });
     writeFileSync(join(dir, "userlist.txt"), userlist);
-    writeFileSync(
-      join(dir, "pgbouncer.ini"),
-      `${ini}logfile = ${join(dir, "pgbouncer.log")}\n`,
-    );
+    writeFileSync(join(dir, "pgbouncer.ini"), ini);
     const bouncer = spawn(binary, [join(dir, "pgbouncer.ini")], {
       stdio: "ignore",
     });

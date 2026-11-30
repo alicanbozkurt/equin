@@ -27404,6 +27404,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CLIENT_CONNECTION_CHECK_INTERVAL_MS`
           - `CLUSTER_SESSION_SETTINGS`
           - `clusterDir`
+          - `clusterLogSettings`
           - `clusterMajor`
           - `clusterServerSettings`
           - `dataDirName`
@@ -42867,7 +42868,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Exports (types): `ServiceLogTarget`
             - Exports (values):
+              - `isReopenLogRun`
               - `SERVICE_LOG_FD_FLAG`
+              - `SERVICE_REOPEN_LOG_FLAG`
               - `serviceLogTarget`
         - **`gateway-port`** — This account's gateway port — the first free one of 8700…8709, chosen once and kept (8700 by default; 9000 before), recorded in state/gateway-port/port.json once a gateway answers on it. Web half: usePagePort() — the page's own port (it is always served by the gateway it talks to), read while rendering through render-mode. Every runtime reads its own authority: servedGatewayPort (core, a process a gateway started), gatewayPortSync (data-dirs, the CLI), resolveGatewayPort (machine), `./equin url` (shell).
           - Web:

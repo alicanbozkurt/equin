@@ -30,8 +30,10 @@ export const PGBOUNCER_USERLIST_FILE = join(PG_DIR, "userlist.txt");
 export const PGBOUNCER_SERVICE_NAME = "pgbouncer";
 
 /**
- * PgBouncer's log: its stderr, on the gateway's log relay pipe (the start
- * script runs it in the foreground) — the gateway's bounded service channel.
+ * PgBouncer's log, the gateway's service channel: written by PgBouncer itself
+ * (`logfile`, run daemonized with no stdio), bounded by the gateway, whose
+ * watchdog moves it into the channel's backups past the bound and has the
+ * start script reopen it (`--reopen-log`: SIGHUP).
  */
 export const PGBOUNCER_LOG_FILE = serviceLogFile(PGBOUNCER_SERVICE_NAME);
 
