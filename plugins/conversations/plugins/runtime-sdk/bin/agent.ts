@@ -16,6 +16,7 @@ import {
 //   pid       → --pid-file          (pid and account, written at start, removed on exit)
 //   account   ← --account           (the Claude account it signs in as)
 //   usage     → --usage-file        (that account's limits, last reported)
+//   login     ← --login             (the computer's claude.ai login, on its own account: stamps the limits)
 //   stdout    → a human-readable log (the backend points it at `agent.log`)
 //
 // A dumb relay: it never interprets Claude's messages beyond what it needs for
@@ -82,6 +83,7 @@ import {
   type AgentCommand,
   type AgentEvent,
   type AgentLifecycle,
+  type ClaudeUsageFile,
   type CommandReply,
   type HelloReply,
   type OpenRequest,
@@ -101,6 +103,7 @@ const { values: args } = parseArgs({
     "pid-file": { type: "string" },
     account: { type: "string" },
     "usage-file": { type: "string" },
+    login: { type: "string" },
   },
 });
 if (
@@ -131,6 +134,7 @@ const socketPath = args.socket;
 mkdirSync(dirname(socketPath), { recursive: true });
 const pidPath = args["pid-file"];
 const usagePath = args["usage-file"];
+const usageLogin = args.login;
 const options = AgentLaunchOptionsSchema.parse(
   JSON.parse(readFileSync(join(dir, AGENT_OPTIONS_FILE), "utf8")),
 );
@@ -231,7 +235,9 @@ function recordUsage(msg: SDKMessage, t: number): void {
   if (!usage) return;
   mkdirSync(dirname(usagePath), { recursive: true });
   const tmp = `${usagePath}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(usage));
+  const file: ClaudeUsageFile =
+    usageLogin === undefined ? usage : { ...usage, login: usageLogin };
+  writeFileSync(tmp, JSON.stringify(file));
   renameSync(tmp, usagePath);
 }
 

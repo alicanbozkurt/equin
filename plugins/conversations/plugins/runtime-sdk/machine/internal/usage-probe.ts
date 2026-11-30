@@ -5,6 +5,8 @@ import {
 } from "@plugins/infra/plugins/claude-cli/plugins/sdk/server";
 import { onClaudeCodeProbed } from "@plugins/infra/plugins/claude-cli/plugins/availability/server";
 import { activeClaudeAccountId } from "@plugins/infra/plugins/claude-cli/plugins/accounts/server";
+import { readSystemLogin } from "@plugins/infra/plugins/claude-cli/plugins/accounts/machine";
+import { SYSTEM_ACCOUNT_ID } from "@plugins/infra/plugins/claude-cli/plugins/accounts/core";
 import { implementMachine } from "@plugins/infra/plugins/endpoints/machine";
 import { createInflight } from "@plugins/packages/plugins/inflight/core";
 import { armAwakeDeadline } from "@plugins/packages/plugins/deadline/core";
@@ -77,13 +79,20 @@ export function refreshClaudeUsageNow(
   accountId: string,
 ): Promise<ClaudeUsageRefresh> {
   return inflight.run(accountId, async () => {
+    // The computer's login, read before the session that signs in with it:
+    // the reading is stamped as that login's (`ClaudeUsageFile`).
+    const login =
+      accountId === SYSTEM_ACCOUNT_ID ? await readSystemLogin() : null;
     const observedAt = Date.now();
     const result = claudeUsageOfReply(
       await readUsageReply(accountId),
       observedAt,
     );
     if (result.kind === "read")
-      await writeClaudeUsageFile(claudeUsagePath(accountId), result.usage);
+      await writeClaudeUsageFile(claudeUsagePath(accountId), {
+        ...result.usage,
+        ...(login?.kind === "signed-in" ? { login: login.accountUuid } : {}),
+      });
     return result;
   });
 }

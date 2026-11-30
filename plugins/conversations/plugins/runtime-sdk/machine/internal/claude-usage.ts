@@ -7,19 +7,29 @@ import { readdir, readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { dirname } from "node:path";
 import { acquireDirWatch } from "@plugins/infra/plugins/file-watcher/server";
 import { serveValue } from "@plugins/network/plugins/live/machine";
+import { readSystemLogin } from "@plugins/infra/plugins/claude-cli/plugins/accounts/machine";
+import { onClaudeCodeProbed } from "@plugins/infra/plugins/claude-cli/plugins/availability/server";
 import {
   claudeUsage,
-  ClaudeUsageSchema,
+  ClaudeUsageFileSchema,
+  usageOfCurrentLogin,
   type ClaudeUsage,
+  type ClaudeUsageFile,
   type ClaudeUsageRead,
 } from "../../core";
 import { claudeUsageDir } from "../../data-dirs";
 
 const USAGE_FILE = /^(.+)\.json$/;
 
-/** Every account's last report: one `<accountId>.json` per account. */
+/**
+ * Every account's last report: one `<accountId>.json` per account — the
+ * system account's only while it is the computer's current login's
+ * ({@link usageOfCurrentLogin}).
+ */
 export async function readClaudeUsage(): Promise<ClaudeUsageRead> {
   const dir = await claudeUsageDir.ensure();
+  const login = await readSystemLogin();
+  const currentLogin = login.kind === "signed-in" ? login.accountUuid : null;
   const byAccount: Record<string, ClaudeUsage> = {};
   for (const name of await readdir(dir)) {
     // The rename's temp file is `<file>.<pid>.tmp`.
@@ -33,7 +43,12 @@ export async function readClaudeUsage(): Promise<ClaudeUsageRead> {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") continue;
       throw err;
     }
-    byAccount[id] = ClaudeUsageSchema.parse(JSON.parse(text));
+    const usage = usageOfCurrentLogin(
+      id,
+      ClaudeUsageFileSchema.parse(JSON.parse(text)),
+      currentLogin,
+    );
+    if (usage) byAccount[id] = usage;
   }
   return { byAccount };
 }
@@ -45,7 +60,7 @@ export async function readClaudeUsage(): Promise<ClaudeUsageRead> {
  */
 export async function writeClaudeUsageFile(
   path: AppPath,
-  usage: ClaudeUsage,
+  usage: ClaudeUsageFile,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   // One write per account at a time (usage-probe's in-flight dedupe), so the
@@ -58,7 +73,9 @@ export async function writeClaudeUsageFile(
 /**
  * `runtime-sdk.claude-usage`: re-read whenever an agent of any namespace
  * rewrites an account's usage file (the directory holds nothing else but the
- * renames' temp files).
+ * renames' temp files), and after every Claude Code probe — the moment a new
+ * login of the computer is seen, whose limits no file may hold yet (the
+ * probe's own usage read writes them when it can).
  */
 export const claudeUsageServed = serveValue(claudeUsage, {
   source: "external",
@@ -71,8 +88,12 @@ export const claudeUsageServed = serveValue(claudeUsage, {
       scope: "subtree",
       onChange: () => notify(),
     });
+    const unprobed = onClaudeCodeProbed(() => notify());
     // A write between the first read and the watch opening produced no event.
     notify();
-    return release;
+    return () => {
+      unprobed();
+      release();
+    };
   },
 });

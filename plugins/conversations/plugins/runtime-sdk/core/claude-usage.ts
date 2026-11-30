@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { liveValue } from "@plugins/network/plugins/live/core";
 import { wholeRecord } from "@plugins/packages/plugins/list-bound/core";
+import { SYSTEM_ACCOUNT_ID } from "@plugins/infra/plugins/claude-cli/plugins/accounts/core";
 
 // The claude.ai subscription's usage limits, as last read: by an agent's turn,
 // or on demand (`refreshClaudeUsage`, below).
@@ -39,8 +40,42 @@ export const ClaudeUsageSchema = z.object({
 export type ClaudeUsage = z.infer<typeof ClaudeUsageSchema>;
 
 /**
+ * An account's usage file: a reading, and for the computer's own account the
+ * claude.ai login it was taken under. The system account is whatever login
+ * the computer's Claude Code has now, so the same account id names another
+ * person's limits after a sign-in elsewhere: `login` says whose these are.
+ * An added account (an API key) is bound to its own credential and carries
+ * none; neither does a file written before readings were stamped.
+ */
+export const ClaudeUsageFileSchema = ClaudeUsageSchema.extend({
+  /** The claude.ai account uuid (`~/.claude.json`'s `oauthAccount.accountUuid`). */
+  login: z.string().min(1).optional(),
+});
+export type ClaudeUsageFile = z.infer<typeof ClaudeUsageFileSchema>;
+
+/**
+ * The reading an account's usage file holds for the computer as it is signed
+ * in now, or `null` when it holds none: a system-account reading is the
+ * current login's only when it was stamped with it — one from another login,
+ * or unstamped, says nothing about the limits agents now launch under (a
+ * reading of a spent login once held "Resume all" disabled after the user
+ * signed in to one with room). `currentLogin` is the computer's login uuid,
+ * `null` when it has none.
+ */
+export function usageOfCurrentLogin(
+  accountId: string,
+  file: ClaudeUsageFile,
+  currentLogin: string | null,
+): ClaudeUsage | null {
+  const { login, ...usage } = file;
+  if (accountId !== SYSTEM_ACCOUNT_ID) return usage;
+  return login !== undefined && login === currentLogin ? usage : null;
+}
+
+/**
  * What the backend serves: each Claude account's last report, by account id.
- * An account no agent has reported for yet has no entry.
+ * An account no agent has reported for yet has no entry, nor has the system
+ * account while its last report is another login's ({@link usageOfCurrentLogin}).
  */
 export const ClaudeUsageReadSchema = z.object({
   byAccount: wholeRecord(ClaudeUsageSchema, {

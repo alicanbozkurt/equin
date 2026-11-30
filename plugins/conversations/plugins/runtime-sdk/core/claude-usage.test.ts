@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { claudeUsageOf, claudeUsageOfReply } from "./claude-usage";
+import {
+  claudeUsageOf,
+  claudeUsageOfReply,
+  usageOfCurrentLogin,
+} from "./claude-usage";
 
 // The shape the CLI sends (recorded from a real agent's events.jsonl).
 const event = (unifiedWindows?: unknown) => ({
@@ -115,5 +119,35 @@ describe("claudeUsageOfReply", () => {
     expect(() =>
       claudeUsageOfReply(reply({ seven_day: { utilization: "81%" } }), 1),
     ).toThrow();
+  });
+});
+
+describe("usageOfCurrentLogin", () => {
+  const usage = {
+    observedAt: 1,
+    session: null,
+    week: { utilization: 1, resetsAt: 2 },
+  };
+
+  test("the system account's reading is served only for the login that took it", () => {
+    expect(
+      usageOfCurrentLogin("system", { ...usage, login: "uuid-a" }, "uuid-a"),
+    ).toEqual(usage);
+    // The computer signed in to another login: the spent one's limits are not its.
+    expect(
+      usageOfCurrentLogin("system", { ...usage, login: "uuid-a" }, "uuid-b"),
+    ).toBeNull();
+    expect(
+      usageOfCurrentLogin("system", { ...usage, login: "uuid-a" }, null),
+    ).toBeNull();
+  });
+
+  test("an unstamped system reading is no login's", () => {
+    expect(usageOfCurrentLogin("system", usage, "uuid-a")).toBeNull();
+  });
+
+  test("an added account's reading is its own credential's", () => {
+    expect(usageOfCurrentLogin("acct-1", usage, "uuid-a")).toEqual(usage);
+    expect(usageOfCurrentLogin("acct-1", usage, null)).toEqual(usage);
   });
 });

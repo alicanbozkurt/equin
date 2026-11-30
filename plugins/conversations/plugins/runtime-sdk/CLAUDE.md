@@ -364,6 +364,21 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   `runtime-sdk.claude-usage`. `core/usage-limits.ts` reads a report against
   now (limit reached, weekly room, the roomiest account). A window reset since
   the last report shows as such, never as empty.
+- **The system account's reading is stamped with its login.** "This computer"
+  is whatever claude.ai login the computer's Claude Code has now, so its file
+  can hold another login's limits after a sign-in elsewhere (2026-11-30: a
+  spent login's 100% held "Resume all" disabled after the user signed in to
+  one with room). Every writer stamps the login it read
+  (`readSystemLogin`, `~/.claude.json`'s `oauthAccount.accountUuid`): the
+  agent from `--login` (passed at its start, on the system account only), the
+  on-demand read before its session. The served value — and the limit hold
+  and auto-resume, which read the same loader — keeps a system reading only
+  when its stamp is the login now (`usageOfCurrentLogin`); another login's,
+  or an unstamped one (an agent started before the stamp), is no reading
+  (unknown, never a reached limit). The value is re-read after every Claude
+  Code probe, the moment a new login is seen. Not watched: a login changed in
+  a terminal with no probe since — `~/.claude.json` is rewritten by every
+  agent (claude-cli/availability).
 - **Every watchdog here counts awake time** (`packages/sleep-clock` § Judging
   an age): socket replies, the stop's exit wait, the disclaim install wait,
   the agent's 5 s hard exit (`armAwakeDeadline`), the unresponsive stretch and
@@ -541,6 +556,7 @@ Gotchas the spike hit:
     - `conversations/question-relay.retireQuestion`
     - `conversations/stop-gate.stopGateHookEntry`
     - `infra/claude-cli/accounts.readClaudeAccounts`
+    - `infra/claude-cli/accounts.readSystemLogin`
     - `infra/claude-cli/sdk.bundledClaudeBin`
     - `infra/endpoints.implementMachine`
     - `network/live.serveValue`
@@ -569,6 +585,7 @@ Gotchas the spike hit:
     - `fields/date/config.dateField`
     - `fields/int/config.intField`
     - `fields/text/config.textField`
+    - `infra/claude-cli/accounts.SYSTEM_ACCOUNT_ID`
     - `infra/endpoints.defineEndpoint`
     - `network/live.liveCollection`
     - `network/live.LiveRowsCollection`
@@ -588,6 +605,7 @@ Gotchas the spike hit:
     - `AgentProcesses`
     - `AutoResumePlan`
     - `ClaudeUsage`
+    - `ClaudeUsageFile`
     - `ClaudeUsageRead`
     - `ClaudeUsageRefresh`
     - `ClaudeUsageWindow`
@@ -624,6 +642,7 @@ Gotchas the spike hit:
     - `autoResumeConfig`
     - `claudeUsage`
     - `claudeUsageFileName`
+    - `ClaudeUsageFileSchema`
     - `claudeUsageOf`
     - `claudeUsageOfReply`
     - `ClaudeUsageReadSchema`
@@ -657,6 +676,7 @@ Gotchas the spike hit:
     - `TurnReplySchema`
     - `USAGE_LIMIT_ERROR`
     - `usageLevel`
+    - `usageOfCurrentLogin`
     - `viewUsageWindow`
     - `weekRoom`
 - Cross-plugin:

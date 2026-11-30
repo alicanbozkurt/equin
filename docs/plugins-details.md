@@ -25828,6 +25828,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/question-relay.retireQuestion`
           - `conversations/stop-gate.stopGateHookEntry`
           - `infra/claude-cli/accounts.readClaudeAccounts`
+          - `infra/claude-cli/accounts.readSystemLogin`
           - `infra/claude-cli/sdk.bundledClaudeBin`
           - `infra/endpoints.implementMachine`
           - `network/live.serveValue`
@@ -25856,6 +25857,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/date/config.dateField`
           - `fields/int/config.intField`
           - `fields/text/config.textField`
+          - `infra/claude-cli/accounts.SYSTEM_ACCOUNT_ID`
           - `infra/endpoints.defineEndpoint`
           - `network/live.liveCollection`
           - `network/live.LiveRowsCollection`
@@ -25875,6 +25877,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AgentProcesses`
           - `AutoResumePlan`
           - `ClaudeUsage`
+          - `ClaudeUsageFile`
           - `ClaudeUsageRead`
           - `ClaudeUsageRefresh`
           - `ClaudeUsageWindow`
@@ -25911,6 +25914,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `autoResumeConfig`
           - `claudeUsage`
           - `claudeUsageFileName`
+          - `ClaudeUsageFileSchema`
           - `claudeUsageOf`
           - `claudeUsageOfReply`
           - `ClaudeUsageReadSchema`
@@ -25944,6 +25948,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TurnReplySchema`
           - `USAGE_LIMIT_ERROR`
           - `usageLevel`
+          - `usageOfCurrentLogin`
           - `viewUsageWindow`
           - `weekRoom`
       - Cross-plugin:

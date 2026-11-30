@@ -19,7 +19,11 @@ import {
   type DaemonInstance,
 } from "@plugins/infra/plugins/spawn/plugins/daemon/server";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
-import { readClaudeAccounts } from "@plugins/infra/plugins/claude-cli/plugins/accounts/machine";
+import {
+  readClaudeAccounts,
+  readSystemLogin,
+} from "@plugins/infra/plugins/claude-cli/plugins/accounts/machine";
+import { SYSTEM_ACCOUNT_ID } from "@plugins/infra/plugins/claude-cli/plugins/accounts/core";
 import { acquireDirWatch } from "@plugins/infra/plugins/file-watcher/server";
 import { PGREP, PS } from "@plugins/infra/plugins/paths/server";
 import { recordReport } from "@plugins/reports/plugins/engine/server";
@@ -230,6 +234,10 @@ export async function startAgentProcess(
   await writeFile(staging, JSON.stringify(options, null, 2));
   await rename(staging, optionsPath);
   const account = await nextLaunchAccount();
+  // On the computer's own account, the login it starts under: the agent
+  // stamps the limits it reports with it, so they are never read as another
+  // login's after the computer signs in to someone else (`ClaudeUsageFile`).
+  const login = account === SYSTEM_ACCOUNT_ID ? await readSystemLogin() : null;
   // Not demoted: the agent leaves darwinbg itself and demotes only what its
   // CLI launches (bin/agent.ts, scheduling tier).
   const command = [
@@ -245,6 +253,7 @@ export async function startAgentProcess(
     account,
     "--usage-file",
     claudeUsagePath(account),
+    ...(login?.kind === "signed-in" ? ["--login", login.accountUuid] : []),
   ]
     .map(shellWord)
     .join(" ");
