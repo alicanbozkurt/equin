@@ -37670,6 +37670,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `hasFirstPaintHolds`
           - `hasLoadErrorUnder`
           - `holdFirstPaint`
+          - `isCancelledByNavigation`
           - `isDeferredPluginPath`
           - `loadAcrossReachLoss`
           - `loadPlugins`
@@ -37703,10 +37704,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 125 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+        - Imported by: 126 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
           - `primitives` ×28
           - `apps` ×23
-          - `ui` ×10
+          - `ui` ×11
           - `reports` ×9
           - `apps-core` ×7
           - `debug` ×6

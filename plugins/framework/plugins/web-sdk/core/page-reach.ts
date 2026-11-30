@@ -9,7 +9,8 @@ import { moduleLoadFailureOf } from "./module-load-failure";
 //
 // A browser drops a page's module downloads when the page loses its reach:
 // the tab is hidden (a phone freezes a backgrounded browser's network), the
-// device goes offline or to sleep, or the page is leaving. The import then rejects
+// device goes offline or to sleep, or the page starts a navigation (from
+// `beforeunload` on, before it is hidden). The import then rejects
 // ("Failed to fetch dynamically imported module", WebKit's "Importing a module
 // script failed") exactly as it would for a file the server failed to serve.
 // equin.ai's edge access log showed it is the former: every such failure lined
@@ -63,6 +64,11 @@ const SLEEP_MIN_MS = 2_000;
 let reachLosses = 0;
 let reachRetries = 0;
 let watching = false;
+/**
+ * A navigation started (`beforeunload`) and the page has not shown it stayed
+ * since — see {@link isCancelledByNavigation}.
+ */
+let navigating = false;
 
 function onPage(): boolean {
   return typeof document !== "undefined" && typeof window !== "undefined";
@@ -98,8 +104,68 @@ function watch(): void {
   });
   // Page Lifecycle (Chromium): a frozen page's loads are cancelled.
   document.addEventListener("freeze", lost);
-  window.addEventListener("pagehide", lost);
+  // A navigation cancels the page's loads as it STARTS, before `pagehide`:
+  // Firefox rejects every import in flight right after `beforeunload`, the
+  // page still visible ("error loading dynamically imported module",
+  // measured in Playwright Firefox: +1–17 ms after `beforeunload`, `pagehide`
+  // later — at once for a fast next page, seconds later for a slow one). It
+  // does so for a navigation that never leaves too (a download link). So the
+  // loss is counted here: a page that leaves never settles the retry, and one
+  // that stays (a download, a slow next page) loads it again at once — it is
+  // still visible. equin.ai/foundations, Windows Firefox: a visitor leaving
+  // 3 s into the load reported the idle body preload the navigation cancelled
+  // (report-1794609421-fk1a49, 2026-11-30).
+  // A `beforeunload` listener keeps the page eligible for the back/forward
+  // cache (measured in Playwright Firefox with it on: `pageshow` persisted).
+  const leaving = () => {
+    lost();
+    navigating = true;
+  };
+  window.addEventListener("beforeunload", leaving);
+  // Again at `pagehide`: a click while a slow next page loads clears the flag
+  // (`stayed`), and the page leaving after it must still set it.
+  window.addEventListener("pagehide", leaving);
+  // What shows a navigation did not take the page away (a download link, a
+  // `mailto:`, a "Leave page?" answered Stay): the visitor pointing at it
+  // again, or the page shown again from the back/forward cache. Not a key: a
+  // page-wide keydown listener hears every surface's keystrokes
+  // (shortcuts/no-window-key-listener), and a keyboard-only visitor is only
+  // spared the report of a bare import that fails before their next click.
+  const stayed = () => {
+    navigating = false;
+  };
+  window.addEventListener("pointerdown", stayed, { capture: true });
+  window.addEventListener("pageshow", stayed);
 }
+
+/**
+ * Whether `err` is a module load a navigation of this page cancelled: a FETCH
+ * failure (`moduleLoadFailureOf`) while a navigation is under way — from
+ * `beforeunload` until the visitor points at the page again (`pointerdown`) or
+ * it is shown again from the back/forward cache.
+ *
+ * For the imports nothing asks again: a bare `import()` whose rejection no
+ * code handles reaches the crash collector, which files no report for this
+ * (reports/crash). Firefox rejects every import in flight as a navigation
+ * starts, and a bare import of a module a wrapped load is fetching rejects
+ * with it, so a visitor leaving mid-load was reported as a crash
+ * (equin.ai/foundations, report-1794609421-fk1a49). A load that can be asked
+ * again goes through {@link loadAcrossReachLoss} instead.
+ *
+ * Compensates for: `import()` has 190+ bare call sites in page code (and in
+ * the packages it bundles), so no single call site can say a cancelled one is
+ * not a crash (task-1796017489-x1ctl3: route every page import through one
+ * loader).
+ */
+export function isCancelledByNavigation(err: unknown): boolean {
+  if (!onPage()) return false;
+  watch();
+  return navigating && moduleLoadFailureOf(err) === "fetch";
+}
+
+// Watched from the moment this module evaluates in a page: a navigation that
+// starts before any load took a mark is still seen.
+if (onPage()) watch();
 
 /** How many loads this realm asked again after losing its reach. */
 export function pageReachRetries(): number {

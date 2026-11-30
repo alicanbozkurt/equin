@@ -3,6 +3,7 @@ import { report } from "@plugins/reports/web";
 import { claimsResizeLoopError } from "@plugins/primitives/plugins/dom/plugins/element-size/plugins/resize-loop-trace/web";
 import { EndpointAgentWriteRefusedError } from "@plugins/infra/plugins/endpoints/web";
 import { reachHost } from "@plugins/infra/plugins/health/web";
+import { isCancelledByNavigation } from "@plugins/framework/plugins/web-sdk/core";
 import { RawApiRequestError } from "@plugins/primitives/plugins/networking/plugins/request-guard/web";
 import {
   describeErrorEvent,
@@ -66,6 +67,15 @@ export function CrashCollector() {
       if (isContextTeardown(e.reason)) {
         console.warn(
           `[reports] not filed — the browser rejected a promise because this page is going away: ${String(e.reason)}`,
+        );
+        return;
+      }
+      // A module load this page's own navigation cancelled (Firefox rejects
+      // every import in flight once `beforeunload` has run, the page still
+      // visible): the visitor leaving, not a bug (web-sdk's page-reach).
+      if (isCancelledByNavigation(e.reason)) {
+        console.warn(
+          `[reports] not filed — a module load was cancelled by this page's navigation: ${String(e.reason)}`,
         );
         return;
       }

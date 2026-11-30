@@ -1,3 +1,5 @@
+import { loadAcrossReachLoss } from "@plugins/framework/plugins/web-sdk/core";
+
 /**
  * The set of families Google Fonts can actually serve.
  *
@@ -31,9 +33,13 @@ let familiesPromise: Promise<ReadonlySet<string>> | undefined;
 
 export function loadGoogleFontFamilies(): Promise<ReadonlySet<string>> {
   if (familiesPromise === undefined) {
-    familiesPromise = import("./google-fonts-catalog.json").then(
-      (mod) => new Set((mod.default as Catalog).families),
-    );
+    // Through `loadAcrossReachLoss`, like every chunk the page loads: a
+    // navigation cancels the import in flight (Firefox, right after
+    // `beforeunload`), and the bare import's rejection was reported as a
+    // visitor crash (equin.ai/foundations, report-1794609421-fk1a49).
+    familiesPromise = loadAcrossReachLoss(
+      () => import("./google-fonts-catalog.json"),
+    ).then((mod) => new Set((mod.default as Catalog).families));
   }
   return familiesPromise;
 }

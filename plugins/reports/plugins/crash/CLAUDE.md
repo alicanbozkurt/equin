@@ -57,6 +57,17 @@ unhandled, stackless rejection. The collector recognises that exact,
 browser-owned DOMException and warns instead of filing; any other AbortError is
 filed. `web/internal/context-teardown.ts`.
 
+Firefox does its own version for module loads: once `beforeunload` has run,
+every `import()` in flight rejects with "error loading dynamically imported
+module", the page still visible and before `pagehide` — a navigation that
+stays (a download link) included. A load that can be asked again does so
+(web-sdk's `loadAcrossReachLoss`); a bare `import()` whose rejection reaches
+the collector while that navigation is under way is warned, not filed
+(web-sdk's `isCancelledByNavigation`: from `beforeunload` until the visitor
+points at the page again or it is shown from the back/forward cache). A stopgap
+for the ~190 bare import sites (task-1796017489-x1ctl3);
+report-1794609421-fk1a49.
+
 ## A browser extension's error says so
 
 A browser extension's page-world script throws into the page's window error

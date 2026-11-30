@@ -52,6 +52,7 @@ export { loadPlugins } from "./loader";
 export type { PluginEntry, PluginLoadError } from "./loader";
 export {
   createWorkerRelaunch,
+  isCancelledByNavigation,
   loadAcrossReachLoss,
   markPageReach,
   pageReachLostSince,
