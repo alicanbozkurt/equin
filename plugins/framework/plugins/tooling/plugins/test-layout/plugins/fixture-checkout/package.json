@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-framework-tooling-test-layout-fixture-checkout",
+  "description": "A whole checkout of the repo for tests that need one: leaseFixtureCheckout() hands a test a persistent clone at a stable path, reset to the caller's HEAD on every lease (git rewrites only the files that differ), leased exclusively through a small host-wide pool of flock'd slots — instead of a fresh clone of the whole tree per run, which flooded fseventsd.",
+  "private": true,
+  "version": "0.0.1"
+}

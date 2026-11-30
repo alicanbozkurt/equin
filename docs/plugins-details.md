@@ -37680,6 +37680,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Test helpers:
             - Core: `@plugins/framework/plugins/tooling/plugins/test-layout/core/testing`
               - `partialFake` — A fake of contract `T` that implements only the members a test reaches — the one sanctioned spelling of a partial fake (`test-layout/no-registered-partial-fake` rejects `{ … } as unknown as T` handed to a registry).
+          - Plugins:
+            - **`fixture-checkout`** — A whole checkout of the repo for tests that need one: leaseFixtureCheckout() hands a test a persistent clone at a stable path, reset to the caller's HEAD on every lease (git rewrites only the files that differ), leased exclusively through a small host-wide pool of flock'd slots — instead of a fresh clone of the whole tree per run, which flooded fseventsd.
+              - Core:
+                - Exports (values): `FIXTURE_CHECKOUT_SLOTS`
+              - Test helpers:
+                - Core: `@plugins/framework/plugins/tooling/plugins/test-layout/plugins/fixture-checkout/core/testing`
+                  - `leaseFixtureCheckout` — Lease a whole checkout of the calling checkout's HEAD.
+                  - Types: `FixtureCheckout`
         - **`web-artifacts`** — Per-plugin web build artifacts: content-addressed vite lib-mode builds composed via an import map
           - Core:
             - Uses: 58 symbols — full list in [`plugins/framework/plugins/tooling/plugins/web-artifacts/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/web-artifacts/REFERENCE.md)
@@ -43470,9 +43478,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 156 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+        - Imported by: 157 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
           - `infra` ×39
-          - `framework` ×27
+          - `framework` ×28
           - `apps` ×23
           - `debug` ×15
           - `build` ×8

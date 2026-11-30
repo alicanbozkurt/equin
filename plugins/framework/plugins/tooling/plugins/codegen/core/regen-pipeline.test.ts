@@ -11,9 +11,10 @@
  * facts a record from an earlier pass), and the pass that rewrites the
  * registry could never get past it.
  *
- * Fixture: a `git clone --shared` of this checkout's HEAD in a temp dir (the
- * code under test is this checkout's; the clone is only data, its
- * `node_modules` a link to this checkout's). A plugin with a
+ * Fixture: a leased whole checkout of this checkout's HEAD
+ * (`leaseFixtureCheckout`: the code under test is this checkout's; the
+ * clone is only data, its `node_modules` linked to this checkout's). A
+ * plugin with a
  * machine barrel is added and the registries regenerated; a check-style
  * derivation then reads them (as a check pass does after a build, leaving the
  * records of the registry's blob behind); the plugin is deleted and the
@@ -23,24 +24,13 @@
  */
 
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "fs";
-import { tmpdir } from "os";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
+import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import {
-  asAppPath,
-  type AppPath,
-} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import {
-  getWorktreeRoot,
-  spawnCaptured,
-} from "@plugins/infra/plugins/spawn/core";
+  leaseFixtureCheckout,
+  type FixtureCheckout,
+} from "@plugins/framework/plugins/tooling/plugins/test-layout/plugins/fixture-checkout/core/testing";
 import { loadRepoSnapshot } from "@plugins/framework/plugins/tooling/core";
 import { codegenPassOver, openWritingCodegenPass } from "./codegen-pass";
 import { regenerateRegistryCodegen } from "./regen-pipeline";
@@ -57,16 +47,8 @@ const PLUGIN_DIR = `plugins/${PLUGIN}`;
 const MACHINE_REGISTRY =
   "plugins/framework/plugins/server-core/core/machine.generated.ts";
 
-let dir: string;
+let checkout: FixtureCheckout | undefined;
 let root: AppPath;
-
-async function git(args: string[], cwd: string): Promise<string> {
-  const r = await spawnCaptured(["git", ...args], { cwd, timeoutMs: 120_000 });
-  if (r.exitCode !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${r.stderr.trim()}`);
-  }
-  return r.stdout;
-}
 
 async function regenerate(): Promise<void> {
   const { pass, finish } = await openWritingCodegenPass(root);
@@ -75,38 +57,12 @@ async function regenerate(): Promise<void> {
 }
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "regen-deleted-plugin-"));
-  const source = await getWorktreeRoot();
-  await git(["clone", "--shared", "--quiet", source, "repo"], dir);
-  root = asAppPath(join(dir, "repo"));
-  // The generators resolve npm specifiers (a stylesheet's `@import`) the
-  // way the checkout does: through its dependencies — every `node_modules`
-  // dir of the isolated install (the root's and each workspace member's),
-  // linked, and excluded from the clone's file set like the dirs they stand
-  // for (`.gitignore`'s `node_modules/` matches no symlink).
-  const installed = (
-    await git(
-      [
-        "ls-files",
-        "--others",
-        "--ignored",
-        "--exclude-standard",
-        "--directory",
-      ],
-      source,
-    )
-  )
-    .split("\n")
-    .filter((p) => p === "node_modules/" || p.endsWith("/node_modules/"));
-  for (const p of installed) {
-    mkdirSync(join(root, p, ".."), { recursive: true });
-    symlinkSync(join(source, p), join(root, p.slice(0, -1)));
-  }
-  writeFileSync(join(root, ".git", "info", "exclude"), "node_modules\n");
+  checkout = await leaseFixtureCheckout();
+  root = checkout.root;
 });
 
-afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+afterAll(async () => {
+  await checkout?.release();
 });
 
 test("a deleted plugin's registry entries regenerate away", async () => {

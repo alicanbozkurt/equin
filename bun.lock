@@ -4675,6 +4675,10 @@
       "name": "@equin/plugin-framework-tooling-test-layout",
       "version": "0.0.1",
     },
+    "plugins/framework/plugins/tooling/plugins/test-layout/plugins/fixture-checkout": {
+      "name": "@equin/plugin-framework-tooling-test-layout-fixture-checkout",
+      "version": "0.0.1",
+    },
     "plugins/framework/plugins/tooling/plugins/web-artifacts": {
       "name": "@equin/plugin-framework-tooling-web-artifacts",
       "version": "0.0.1",
@@ -10970,6 +10974,8 @@
     "@equin/plugin-framework-tooling-react-compiler-skips": ["@equin/plugin-framework-tooling-react-compiler-skips@workspace:plugins/framework/plugins/tooling/plugins/react-compiler/plugins/skips"],
 
     "@equin/plugin-framework-tooling-test-layout": ["@equin/plugin-framework-tooling-test-layout@workspace:plugins/framework/plugins/tooling/plugins/test-layout"],
+
+    "@equin/plugin-framework-tooling-test-layout-fixture-checkout": ["@equin/plugin-framework-tooling-test-layout-fixture-checkout@workspace:plugins/framework/plugins/tooling/plugins/test-layout/plugins/fixture-checkout"],
 
     "@equin/plugin-framework-tooling-web-artifacts": ["@equin/plugin-framework-tooling-web-artifacts@workspace:plugins/framework/plugins/tooling/plugins/web-artifacts"],
 
