@@ -6,7 +6,7 @@ import {
 } from "@plugins/primitives/plugins/dom/plugins/in-view/web";
 import { useReportPopupOpen } from "@plugins/primitives/plugins/overlay/plugins/popup-open/web";
 import { usePluginScopeId } from "@plugins/framework/plugins/web-sdk/core";
-import { targetKey, type HintTarget } from "../../core";
+import { HINT_ANCHOR_ATTR, targetKey, type HintTarget } from "../../core";
 import { inScope } from "./scope-key";
 import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
 
@@ -91,15 +91,40 @@ function watchOnScreen(el: HTMLElement): void {
   screenWatcher.observe(el);
 }
 
-function registerAnchor(key: string, el: HTMLElement): () => void {
+/**
+ * The anchor ids each element is registered under (a family's id, not one
+ * row's key), written on the element as `data-hint-anchor` (a JSON array):
+ * the DOM's own record of what a tip or a tour step can point at, read by the
+ * phone audit (`debug/phone-audit`) to find an anchor that is on screen on a
+ * laptop and has nothing to point at on a phone. Written here, at
+ * registration, so no owner can register an anchor the audit cannot see.
+ */
+const idsOf = new WeakMap<HTMLElement, string[]>();
+
+function markIds(el: HTMLElement, ids: string[]): void {
+  idsOf.set(el, ids);
+  if (ids.length > 0) el.setAttribute(HINT_ANCHOR_ATTR, JSON.stringify(ids));
+  else el.removeAttribute(HINT_ANCHOR_ATTR);
+}
+
+function registerAnchor(
+  key: string,
+  anchorId: string,
+  el: HTMLElement,
+): () => void {
   watchOnScreen(el);
   elements.set(key, [...(elements.get(key) ?? []), el]);
+  markIds(el, [...(idsOf.get(el) ?? []), anchorId]);
   lastRendered.set(el, isRendered(el));
   notify();
   return () => {
     const rest = (elements.get(key) ?? []).filter((e) => e !== el);
     if (rest.length > 0) elements.set(key, rest);
     else elements.delete(key);
+    // Drops one occurrence: an element may hold one id under two keys.
+    const ids = [...(idsOf.get(el) ?? [])];
+    ids.splice(ids.indexOf(anchorId), 1);
+    markIds(el, ids);
     notify();
   };
 }
@@ -172,10 +197,14 @@ export function useHintAnchor(
 ): (el: HTMLElement | null) => void {
   const scope = usePluginScopeId();
   const key = target ? inScope(scope, targetKey(target)) : null;
+  const anchorId = target?.id ?? null;
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(
-    () => (el && key !== null ? registerAnchor(key, el) : undefined),
-    [key, el],
+    () =>
+      el && key !== null && anchorId !== null
+        ? registerAnchor(key, anchorId, el)
+        : undefined,
+    [key, anchorId, el],
   );
   // Shown / hidden in place (a kept-mounted popover opening): see `recheckRendered`.
   useResizeObserver(

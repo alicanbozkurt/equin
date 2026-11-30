@@ -10,6 +10,7 @@
     - `apps/prototypes/canvas`
     - `apps/prototypes/compare`
     - `apps/prototypes/files`
+    - `debug/phone-audit`
     - `phone-window`
 - Core:
   - Exports (types):

@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-debug-phone-audit",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Phone audit: an e2e that loads routes at the Phone size (390×844) with touch and no hover and counts what a finger cannot use — hit areas under 44 px, controls invisible at rest (hover-only), content running past the screen edge, controls off screen with no scroller, and hint anchors shown on a laptop with nothing to point at on a phone — with a pass/fail table, annotated screenshots and a JSON for before/after."
+}

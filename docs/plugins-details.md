@@ -29353,6 +29353,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `blocking-fs/no-sync-fs` — `server/internal/probe/entry.ts` (sanctioned)
           - `boundaries/no-platform-api` — `server/internal/probe-host.ts`, `server/internal/probe/entry.ts` (debt)
           - `user-path/no-unproven-claim` — `server/internal/probe/entry.ts` (sanctioned)
+    - **`phone-audit`** — Phone audit: an e2e that loads routes at the Phone size (390×844) with touch and no hover and counts what a finger cannot use — hit areas under 44 px, controls invisible at rest (hover-only), content running past the screen edge, controls off screen with no scroller, and hint anchors shown on a laptop with nothing to point at on a phone — with a pass/fail table, annotated screenshots and a JSON for before/after.
     - **`profiling`** — Gantt chart of build steps and server startup phases.
       - Web:
         - Slots:
@@ -36805,12 +36806,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 217 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 218 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×69
               - `primitives` ×30
               - `conversations` ×26
               - `page` ×26
-              - `debug` ×10
+              - `debug` ×11
               - `tasks` ×9
               - `apps-core` ×6
               - `framework` ×4
@@ -36861,13 +36862,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `waitForNotBusy`
                   - `waitForScreenReady`
               - Cross-plugin:
-                - Imported by: 73 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
+                - Imported by: 74 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
                   - `apps` ×26
                   - `conversations` ×11
                   - `primitives` ×11
                   - `page` ×8
                   - `tasks` ×7
-                  - `debug` ×2
+                  - `debug` ×3
                   - `apps-core/app-launcher`
                   - `build`
                   - `config_v2`
@@ -37912,6 +37913,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `defineHintAnchor`
       - `defineHintSignal`
       - `defineTour`
+      - `HINT_ANCHOR_ATTR`
       - `HINT_OUTCOMES`
       - `HintOutcomeSchema`
       - `hintSeenEntityRef`
@@ -37953,6 +37955,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `conversations/conversation-view/open-app`
       - `conversations/conversation-view/push-and-exit`
       - `conversations/conversations-view/data-view`
+      - `debug/phone-audit`
       - `hints/help-menu`
       - `primitives/css/rail`
       - `shell/global-action-bar`
@@ -58041,6 +58044,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/prototypes/canvas`
               - `apps/prototypes/compare`
               - `apps/prototypes/files`
+              - `debug/phone-audit`
               - `phone-window`
           - Core:
             - Exports (types):

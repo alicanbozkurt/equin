@@ -442,6 +442,7 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `defineHintAnchor`
     - `defineHintSignal`
     - `defineTour`
+    - `HINT_ANCHOR_ATTR`
     - `HINT_OUTCOMES`
     - `HintOutcomeSchema`
     - `hintSeenEntityRef`
@@ -483,6 +484,7 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `conversations/conversation-view/open-app`
     - `conversations/conversation-view/push-and-exit`
     - `conversations/conversations-view/data-view`
+    - `debug/phone-audit`
     - `hints/help-menu`
     - `primitives/css/rail`
     - `shell/global-action-bar`

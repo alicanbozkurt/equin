@@ -1,5 +1,6 @@
 export {
   defineHintAnchor,
+  HINT_ANCHOR_ATTR,
   hintsHelpAnchor,
   targetKey,
 } from "./internal/anchors";

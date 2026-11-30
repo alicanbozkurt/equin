@@ -3157,6 +3157,10 @@
       "name": "@equin/plugin-debug-paging-probe",
       "version": "0.0.1",
     },
+    "plugins/debug/plugins/phone-audit": {
+      "name": "@equin/plugin-debug-phone-audit",
+      "version": "0.0.1",
+    },
     "plugins/debug/plugins/profiling": {
       "name": "@equin/plugin-debug-profiling",
       "version": "0.0.1",
@@ -10164,6 +10168,8 @@
     "@equin/plugin-debug-op-rate": ["@equin/plugin-debug-op-rate@workspace:plugins/debug/plugins/op-rate"],
 
     "@equin/plugin-debug-paging-probe": ["@equin/plugin-debug-paging-probe@workspace:plugins/debug/plugins/paging-probe"],
+
+    "@equin/plugin-debug-phone-audit": ["@equin/plugin-debug-phone-audit@workspace:plugins/debug/plugins/phone-audit"],
 
     "@equin/plugin-debug-profiling": ["@equin/plugin-debug-profiling@workspace:plugins/debug/plugins/profiling"],
 

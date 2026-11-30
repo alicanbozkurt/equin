@@ -70,3 +70,11 @@ export function targetKey(target: HintTarget): string {
  * help menu registers it on its button.
  */
 export const hintsHelpAnchor = defineHintAnchor("hints.help");
+
+/**
+ * The attribute every registered anchor element carries: a JSON array of the
+ * anchor ids it is registered under (a family's id, not one row's key —
+ * `useHintAnchor` writes it). How a script reads what a tip or a tour step can
+ * point at on the page it drives.
+ */
+export const HINT_ANCHOR_ATTR = "data-hint-anchor";
