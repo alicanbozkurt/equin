@@ -165,6 +165,11 @@ depends on nothing (\`after\` arms it at once), and a \`relation\` needs an
 explicit \`after\`. A task already wired to wait on your task is freed with
 \`edit_task\`'s \`remove_after\`.
 
+A task you file works under YOUR mandate, whatever its description says: filed
+by a supervisor, it runs as a worker — it reports to you and cannot ask the
+user for decisions. Never file a task to take over your own work: hand it to a
+fresh conversation with \`handoff\` (when your mandate grants it).
+
 ## Examples
 
 **Next step of the feature:**
