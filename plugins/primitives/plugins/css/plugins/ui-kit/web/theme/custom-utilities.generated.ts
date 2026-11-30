@@ -130,7 +130,7 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["pill-ends"], standalone: true, reason: "Declares which sides are rounded ends; sets custom properties only, no built-in group to conflict with." },
   { classes: ["pill-start"], standalone: true, reason: "Declares the start side a rounded end; sets a custom property only, no built-in group to conflict with." },
   { classes: ["pill-end"], standalone: true, reason: "Declares the end side a rounded end; sets a custom property only, no built-in group to conflict with." },
-  { classes: ["gap-control-xs", "gap-control-sm", "gap-control-md", "gap-control-lg", "gap-inherit"], extend: "gap" },
+  { classes: ["gap-control-xs", "gap-control-sm", "gap-control-md", "gap-control-lg", "gap-controls-xs", "gap-controls-sm", "gap-controls-md", "gap-controls-lg", "gap-inherit"], extend: "gap" },
   { classes: ["h-chrome-bar", "h-chrome-pane", "h-chrome-pane-card"], extend: "h" },
   { classes: ["px-chrome"], extend: "px" },
   { classes: ["pl-chrome"], extend: "pl" },

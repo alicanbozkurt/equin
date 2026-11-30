@@ -86,6 +86,26 @@ export function textStepFor(density: ControlSize): 0 | 1 {
 }
 
 /**
+ * The gap of a row of controls whose height rung is `rung` (an icon-button
+ * cluster, a segmented control): the `xs` step, and on touch wide enough that
+ * neighbouring 44px hit areas do not overlap (`gap-controls-*` in app.css).
+ * Pass the rung the controls are DRAWN at — a Button's is its density, a
+ * ToggleChip's the notch under it.
+ */
+export function controlsGapClassFor(rung: ControlSize): string {
+  switch (rung) {
+    case "xs":
+      return "gap-controls-xs";
+    case "sm":
+      return "gap-controls-sm";
+    case "md":
+      return "gap-controls-md";
+    case "lg":
+      return "gap-controls-lg";
+  }
+}
+
+/**
  * `Button`'s own text rungs: the control role (`text-control`, the type-scale's
  * `--font-size-control`) and its compact rung, driven by the shared step. The
  * weight rides separately on the cva's `font-control`, so a caller that swaps

@@ -1,6 +1,7 @@
 import {
   ControlSizeProvider,
   cn,
+  controlsGapClassFor,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   Stack,
@@ -55,6 +56,9 @@ export type ComposerFieldProps = TextEditorText &
  *
  * Every other `TextEditor` prop is forwarded untouched.
  */
+/** The bar's one density: every control on it is drawn at this rung. */
+const BAR_SIZE = "sm";
+
 export function ComposerField({
   barStart,
   barEnd,
@@ -67,7 +71,7 @@ export function ComposerField({
         // One density for everything under the prose, declared once here rather
         // than per control, so a button, a chip and a pill on this bar are the
         // same height under any theme.
-        <ControlSizeProvider size="sm">
+        <ControlSizeProvider size={BAR_SIZE}>
           {/* The bar owns its icons' tone the way it owns their density:
                 every glyph on it — a pill's, an icon button's — sits dimmed
                 beside the labels, so one control cannot read brighter than
@@ -82,10 +86,12 @@ export function ComposerField({
             gap="xs"
             align="center"
             justify="end"
-              className={cn(
+            // On touch the gap keeps neighbouring 44px hit areas apart.
+            className={cn(
+              controlsGapClassFor(BAR_SIZE),
               "[&_svg]:opacity-70",
-                insetClass({ x: "xs", y: "xs" }),
-              )}
+              insetClass({ x: "xs", y: "xs" }),
+            )}
             >
               <AttachFilesButton
                 disabled={editor.disabled}
@@ -96,7 +102,7 @@ export function ComposerField({
                     right, in its own track rather than floating over the
                     leading half. */}
               <Fill />
-            <Line className="gap-xs">{barEnd}</Line>
+            <Line className={controlsGapClassFor(BAR_SIZE)}>{barEnd}</Line>
           </Stack>
         </ControlSizeProvider>
       }

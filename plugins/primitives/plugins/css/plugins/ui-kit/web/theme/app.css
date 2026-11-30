@@ -1329,6 +1329,21 @@
 @utility gap-control-sm { gap: var(--control-gap-sm); } /* twmerge: extend gap */
 @utility gap-control-md { gap: var(--control-gap-md); } /* twmerge: extend gap */
 @utility gap-control-lg { gap: var(--control-gap-lg); } /* twmerge: extend gap */
+/* The gap BETWEEN controls of one height rung in a row (an icon-button
+ * cluster, a segmented control): the `xs` step, and on touch at least what
+ * keeps two neighbours' 44px hit areas (`--hit-min`, the `control-*` ::after
+ * above) from overlapping — `--hit-min` less the rung's touch height (12px at
+ * `xs`, 8px at `sm`), never under the `xs` step. A smaller gap would hand the
+ * shared strip to the later control and leave the earlier one ~40px wide.
+ * Derived, so a theme that retunes a control height or the step moves it too.
+ * Both axes: a row that wraps keeps its lines' areas apart too.
+ * Desktop: the `xs` step as before. `controlsGapClassFor(rung)` (ui-kit) picks
+ * the class for a rung; a row of controls with a token gap of its own (the
+ * DataView pill's `pillGap`) gives that token the same touch value. */
+@utility gap-controls-xs { gap: var(--space-xs); @variant touch { gap: max(var(--space-xs), calc(var(--hit-min) - var(--control-height-xs))); } } /* twmerge: extend gap */
+@utility gap-controls-sm { gap: var(--space-xs); @variant touch { gap: max(var(--space-xs), calc(var(--hit-min) - var(--control-height-sm))); } } /* twmerge: extend gap */
+@utility gap-controls-md { gap: var(--space-xs); @variant touch { gap: max(var(--space-xs), calc(var(--hit-min) - var(--control-height-md))); } } /* twmerge: extend gap */
+@utility gap-controls-lg { gap: var(--space-xs); @variant touch { gap: max(var(--space-xs), calc(var(--hit-min) - var(--control-height-lg))); } } /* twmerge: extend gap */
 /* The gap a parent already set, taken by a box that groups its parent's children
  * (Badge's content line). It picks no value of its own — whichever ramp step or
  * control gap the caller set on the outer box is the one that applies — so the

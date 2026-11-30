@@ -43,9 +43,11 @@ consumer must account for that.
   `viewChipActiveFill` / `Ink` / `Ring` (accent / accent-foreground /
   transparent), `coverRing` (border 60%), `groupChipFill`, `softRowHoverFill`,
   `softRuleInk`, `softFrameFill`, `softFrameBorder`.
-- **Toolbar**: `toolbarPadY` / `toolbarGap` (`py-toolbar`, `gap-toolbar`; sm),
+- **Toolbar**: `toolbarControlH` (the pills' `sm` height; on touch always the
+  density's `sm`, whatever a theme set), `toolbarPadY` / `toolbarGap` (`py-toolbar`, `gap-toolbar`; sm),
   `toolbarSpaceBelow` (the fade tail's runway, read as a var), `pillPadX/Y`
-  (`p-pill`; 2xs), `pillGap` (`gap-pill`), `pillDividerH` / `PadX`
+  (`p-pill`; 2xs), `pillGap` (`gap-pill`; on touch at least `--hit-min` less
+  `toolbarControlH`, so neighbouring hit areas do not overlap), `pillDividerH` / `PadX`
   (`h-pill-divider`, `px-pill-divider`; 1.25rem / 2xs), `searchWidth` /
   `searchWidthNarrow` (`w-search` 12rem, `w-search-narrow` unset = 8rem).
 - **View chip policy** (enumerated, read by style queries): `viewChipIcon`
@@ -112,8 +114,8 @@ The pane's shared content inset is not here: it is density's `contentInset`
     - `DATA_VIEW_PICKS`
     - `dataViewGroup`
 - Cross-plugin:
-  - Uses tokens: 21 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/density` ×12
+  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/density` ×13
     - `ui/tokens/color-palette` ×6
     - `ui/tokens/shape` ×2
     - `ui/tokens/shadow --shadow`

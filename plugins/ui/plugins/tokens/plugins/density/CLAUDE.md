@@ -10,6 +10,13 @@ menu rows to 44px (`treeRowH`, `panelRowH`), the pane header to 44px
 invisible hit area `control-*` / `hit-area` draw in app.css. A new size token
 a finger taps (a row height, a control's box) declares its `touch` value too.
 
+Two controls side by side need room for both areas: a row of controls of one
+height rung spaces them with ui-kit's `gap-controls-<rung>`
+(`controlsGapClassFor(rung)`) — the `xs` step, on touch at least `--hit-min`
+less the rung's height (12px at `xs`, 8px at `sm`). A row whose gap is a token
+of its own (the DataView pill's `pillGap`) gives that token the same touch
+value.
+
 ## Gallery, cover and sticky-fade geometry
 
 - `galleryCardMin` / `galleryCardMinCompact` (`--gallery-card-min`,
@@ -59,9 +66,9 @@ a finger taps (a row height, a control's box) declares its `touch` value too.
   - Exports (values): `densityGroup`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/shape --radius`
-  - Tokens used by: 376 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Tokens used by: 375 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×77
-    - `primitives` ×76
+    - `primitives` ×75
     - `conversations` ×50
     - `debug` ×29
     - `ui` ×28

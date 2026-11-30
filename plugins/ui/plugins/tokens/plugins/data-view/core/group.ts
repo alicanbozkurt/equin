@@ -377,15 +377,25 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   // The height of the toolbar's `sm` controls (view chips, icon triggers,
   // search, Create) — the toolbar re-states `--control-height-sm` from it, so
   // a theme sizes its toolbar pills without resizing every `sm` control of
-  // the app. Unset = the density's own `sm`.
+  // the app. Unset = the density's own `sm`. On touch it is always the
+  // density's `sm` (36px), whatever a theme set: a finger's control.
   toolbarControlH: {
     default: "var(--control-height-sm)",
+    touch: "var(--control-height-sm)",
     label: "Toolbar control height",
   },
   // A pill's padding (`p-2xs`) and the gap between its items (`gap-2xs`).
   pillPadX: { default: "var(--space-2xs)", label: "Pill inline padding" },
   pillPadY: { default: "var(--space-2xs)", label: "Pill block padding" },
-  pillGap: { default: "var(--space-2xs)", label: "Pill gap" },
+  // On touch: wide enough that neighbouring items' 44px hit areas do not
+  // overlap (`--hit-min` less the toolbar control's height), as ui-kit's
+  // `gap-controls-*` — a narrower gap leaves each icon trigger ~38px wide.
+  pillGap: {
+    default: "var(--space-2xs)",
+    touch:
+      "max(var(--space-2xs), calc(var(--hit-min) - var(--toolbar-control-h)))",
+    label: "Pill gap",
+  },
   // The divider before Create (`h-5 px-2xs`).
   pillDividerH: { default: "1.25rem", label: "Pill divider height" },
   pillDividerPadX: {
@@ -406,8 +416,16 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   createPadEnd: { default: "initial", label: "Create padding end" },
   createRadius: { default: "initial", label: "Create radius" },
   // Both sides on a narrow band whose theme drops the words
-  // (`narrowCreateLabel: hide`); unset = `createPadStart`.
-  createPadNarrow: { default: "initial", label: "Create padding (narrow)" },
+  // (`narrowCreateLabel: hide`); unset = `createPadStart`. On touch the
+  // icon-only button is square at the toolbar's height (its 1px border each
+  // side included): a theme's desktop padding, sized for a shorter control,
+  // would leave it narrower than tall and its hit area over its neighbour's.
+  createPadNarrow: {
+    default: "initial",
+    touch:
+      "calc((var(--toolbar-control-h) - var(--control-icon-sm)) / 2 - 1px)",
+    label: "Create padding (narrow)",
+  },
 
   // ── View chip policy ───────────────────────────────────────────────────
   viewChipIcon: {

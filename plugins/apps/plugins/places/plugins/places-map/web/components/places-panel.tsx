@@ -20,7 +20,11 @@ import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { SegmentedControl } from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Button,
+  cn,
+  controlsGapClassFor,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { ResourceView } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -289,7 +293,9 @@ function PanelList(
       fill
       style={{ width: PANEL_WIDTH }}
       header={
-        <Line className="gap-xs border-b p-xs">
+        // A row of controls whose smallest are `sm` (the segments): on touch
+        // its gap keeps neighbouring 44px hit areas apart.
+        <Line className={cn(controlsGapClassFor("sm"), "border-b p-xs")}>
           <SegmentedControl<PanelScope>
             label="Which places"
             value={noMap ? "all" : scope}

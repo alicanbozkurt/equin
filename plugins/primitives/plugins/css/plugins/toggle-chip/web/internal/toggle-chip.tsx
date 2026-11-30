@@ -1,5 +1,6 @@
 import {
   cn,
+  controlsGapClassFor,
   type ControlSize,
   type DensityControlled,
   type Tooltipped,
@@ -309,6 +310,9 @@ export function SegmentedControl<T extends string>({
   label,
   wrap = false,
 }: SegmentedControlProps<T>) {
+  // The chip variants' segments are ToggleChips, drawn a notch under the
+  // ambient density; their gap keeps neighbouring touch hit areas apart.
+  const chipRung = chipSizeForDensity(useControlSize()) === "sm" ? "xs" : "sm";
   if (variant === "track") {
     return (
       <div
@@ -367,7 +371,8 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        "flex shrink-0 gap-xs",
+        "flex shrink-0",
+        controlsGapClassFor(chipRung),
         wrap ? "flex-wrap" : "flex-nowrap",
         className,
       )}

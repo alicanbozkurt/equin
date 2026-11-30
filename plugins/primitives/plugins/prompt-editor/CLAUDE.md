@@ -35,6 +35,8 @@ narrower form does.
     - `primitives/css/grow-relay.GrowRelay`
     - `primitives/css/spacing.Stack`
     - `primitives/css/ui-kit.cn`
+    - `primitives/css/ui-kit.controlsGapClassFor`
+    - `primitives/css/ui-kit.useControlSize`
     - `primitives/css/yield.yieldClass`
     - `primitives/slot-render.defineRenderSlot`
     - `primitives/text-editor.TextEditor`

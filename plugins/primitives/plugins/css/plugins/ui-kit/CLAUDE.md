@@ -496,6 +496,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `buttonVariants`
     - `closestOverlayPanel`
     - `cn`
+    - `controlsGapClassFor`
     - `ControlSizeProvider`
     - `Dialog`
     - `DialogClose`

@@ -45,6 +45,7 @@ filter rule reads as "custom").
     - `primitives/css/badge.Badge`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
+    - `primitives/css/ui-kit.controlsGapClassFor`
     - `primitives/css/ui-kit.ControlSize`
     - `primitives/css/ui-kit.DensityControlled`
     - `primitives/css/ui-kit.Tooltipped`
@@ -60,8 +61,8 @@ filter rule reads as "custom").
     - `SegmentedControl`
     - `ToggleChip`
 - Cross-plugin:
-  - Uses tokens: 37 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/density` ×14
+  - Uses tokens: 36 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/density` ×13
     - `ui/tokens/color-palette` ×12
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/shape` ×4

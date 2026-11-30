@@ -1,4 +1,8 @@
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  cn,
+  controlsGapClassFor,
+  useControlSize,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { GrowRelay } from "@plugins/primitives/plugins/css/plugins/grow-relay/web";
 import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
@@ -64,6 +68,8 @@ function ToolbarRow({
 }) {
   const [editor] = useLexicalComposerContext();
   const [editable, setEditable] = useState(() => editor.isEditable());
+  // The row's buttons are drawn at the ambient density.
+  const controlSize = useControlSize();
   const items = PromptEditorSlots.FloatingAction.useContributions().filter(
     (i) => workspaceAllows(workspace, i.requires),
   );
@@ -143,7 +149,13 @@ function ToolbarRow({
         // by default, the text box's own inset. A named container, so a
         // labelled action can drop its words when the row is narrow
         // (`ActionLabel`).
-        className={cn("p-composer-actions", ACTION_ROW_CONTAINER)}
+        // `controlsGapClassFor`: on touch the gap keeps the buttons' 44px hit
+        // areas from overlapping.
+        className={cn(
+          "p-composer-actions",
+          controlsGapClassFor(controlSize),
+          ACTION_ROW_CONTAINER,
+        )}
         onMouseDown={focusEditor}
       >
         {/* The editor's own "+": attach files, like a paste or a drop. */}

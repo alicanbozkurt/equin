@@ -9254,7 +9254,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
               - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
               - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-            - Uses: 149 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
+            - Uses: 150 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
               - `primitives/data-view` ×15
               - `apps/places/places-core` ×8
               - `conversations/agent-thread` ×8
@@ -9262,8 +9262,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state` ×7
               - `primitives/collapsible` ×6
               - `network/live` ×5
+              - `primitives/css/ui-kit` ×5
               - `primitives/kept-state` ×5
-              - `primitives/css/ui-kit` ×4
               - `primitives/overlay/image-viewer` ×4
               - `infra/endpoints` ×3
               - `primitives/css/motion` ×3
@@ -56351,6 +56351,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/badge.Badge`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.cn`
+              - `primitives/css/ui-kit.controlsGapClassFor`
               - `primitives/css/ui-kit.ControlSize`
               - `primitives/css/ui-kit.DensityControlled`
               - `primitives/css/ui-kit.Tooltipped`
@@ -56366,8 +56367,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SegmentedControl`
               - `ToggleChip`
           - Cross-plugin:
-            - Uses tokens: 37 vars — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
-              - `ui/tokens/density` ×14
+            - Uses tokens: 36 vars — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+              - `ui/tokens/density` ×13
               - `ui/tokens/color-palette` ×12
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×4
@@ -56431,6 +56432,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `buttonVariants`
               - `closestOverlayPanel`
               - `cn`
+              - `controlsGapClassFor`
               - `ControlSizeProvider`
               - `Dialog`
               - `DialogClose`
@@ -62072,6 +62074,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/grow-relay.GrowRelay`
           - `primitives/css/spacing.Stack`
           - `primitives/css/ui-kit.cn`
+          - `primitives/css/ui-kit.controlsGapClassFor`
+          - `primitives/css/ui-kit.useControlSize`
           - `primitives/css/yield.yieldClass`
           - `primitives/slot-render.defineRenderSlot`
           - `primitives/text-editor.TextEditor`
@@ -63227,6 +63231,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.Button`
               - `primitives/css/ui-kit.cn`
+              - `primitives/css/ui-kit.controlsGapClassFor`
               - `primitives/css/ui-kit.ControlSizeProvider`
               - `primitives/overlay/tooltip.TooltipDoc`
               - `primitives/text-editor.TextEditor`
@@ -63245,7 +63250,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --border`
-              - `ui/tokens/density --space-xs`
               - `ui/tokens/shape --spacing`
             - Imported by:
               - `apps/agent-manager/welcome`
@@ -73202,8 +73206,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DATA_VIEW_PICKS`
               - `dataViewGroup`
           - Cross-plugin:
-            - Uses tokens: 21 vars — full list in [`plugins/ui/plugins/tokens/plugins/data-view/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/data-view/REFERENCE.md)
-              - `ui/tokens/density` ×12
+            - Uses tokens: 22 vars — full list in [`plugins/ui/plugins/tokens/plugins/data-view/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/data-view/REFERENCE.md)
+              - `ui/tokens/density` ×13
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/shape` ×2
               - `ui/tokens/shadow --shadow`
@@ -73258,9 +73262,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 376 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+            - Tokens used by: 375 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
               - `apps` ×77
-              - `primitives` ×76
+              - `primitives` ×75
               - `conversations` ×50
               - `debug` ×29
               - `ui` ×28

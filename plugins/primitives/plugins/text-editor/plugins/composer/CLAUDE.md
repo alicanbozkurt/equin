@@ -61,6 +61,7 @@ should look different wears a sub-theme over them — see the
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`
     - `primitives/css/ui-kit.cn`
+    - `primitives/css/ui-kit.controlsGapClassFor`
     - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/overlay/tooltip.TooltipDoc`
     - `primitives/text-editor.TextEditor`
@@ -79,7 +80,6 @@ should look different wears a sub-theme over them — see the
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --border`
-    - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `apps/agent-manager/welcome`

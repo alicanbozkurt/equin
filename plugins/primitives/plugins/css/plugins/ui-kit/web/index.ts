@@ -24,6 +24,7 @@ export {
   textSizeFor,
   textStepFor,
   buttonTextClassFor,
+  controlsGapClassFor,
   type ControlSize,
   type ButtonIconSize,
   type DensityControlled,
