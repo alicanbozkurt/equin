@@ -350,6 +350,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `namespace:legacy-host` — `central/internal/oauth-flow.test.ts` (sanctioned)
     - `product-name:legacy-id` — `central/internal/oauth-flow.test.ts` (sanctioned)
     - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/scope-grant-notice.tsx` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`apple-signing`** [exempt] [1 sub-plugin] — Apple code-signing config registration (web). The Accounts provider row + setup wizard UI live in the setup-wizard sub-plugin. Apple code-signing credentials: config fields + certificate upload +…
   - **`cloudflare`** — Cloudflare Accounts row: create a Custom Token (zone read + cache purge) and paste it, inline in its Accounts pane; central accepts it only once Cloudflare reports it active. Cloudflare API-token…

@@ -2115,6 +2115,7 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `no-db-backed-notify` — `central/internal/serve-value.ts`, `server/internal/serve-collection.ts`, `server/internal/serve-value.ts` (sanctioned)
     - `no-raw-websocket` — `e2e/narrowing.ts` (sanctioned)
     - `react-compiler:no-silent-skips` — `web/internal/use-live.ts`, `web/internal/use-pages.ts` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Exempted by:
     - `framework/central-core` (0 debt)
     - `framework/server-core` (0 debt)

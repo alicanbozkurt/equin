@@ -229,6 +229,7 @@ The handle does expose `.table` — but only as a same-plugin escape for live-st
     - `no-db-backed-notify` — `server/internal/bytes.ts` (sanctioned)
     - `paths:no-hardcoded-paths` — `server/index.ts` (sanctioned)
     - `ids:pk-declared` — `server/internal/tables.ts` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Machine:
   - Exports (values): `importAttachmentFile`
 - Sub-plugins:

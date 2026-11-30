@@ -234,6 +234,8 @@ calls the controller makes; `@types/youtube` is not a dependency.
     - `integrations/youtube/audio-fetch`
     - `integrations/youtube/song-videos`
     - `integrations/youtube/song-videos/youtube-search`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Server:
   - Exports (types):
     - `OembedCheck`

@@ -114,6 +114,8 @@ whose app surface still stands).
     - `apps/website/promo-film/seed`
     - `backup/sources/prototypes`
     - `primitives/embed/frame`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Core:
   - Exports (values): `PROTOTYPES_CATEGORY_ID`
 - Sub-plugins:

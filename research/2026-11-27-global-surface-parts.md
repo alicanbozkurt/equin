@@ -1,6 +1,6 @@
 # Surface parts: feature code writes no spacing
 
-Status: design only (task-1795736652-ptqzei), plus one working family (`Panel`) with five measured exhibits. No app is migrated. An independent review of a first draft found five blockers; this version is the design after them ("Review findings" at the end). Open decisions close the doc.
+Status: step 1 is built and on main (task-1795993089-bc3gol): the parts, the reset, the measured proofs, the recipes and the lint exist; no app is migrated. "As implemented: step 1" below is the record of what was built and measured, and it corrects several claims of the design sections, which are kept as written. An independent review of a first draft found five blockers; this version is the design after them ("Review findings" at the end). Open decisions close the doc.
 
 **In short.** A closed list of surfaces and parts, none of which can state an inset, covers the app's screens well by archetype (94%, an upper bound) and a held-out quarter of the prototypes badly (43% for the frozen list). Two ways of producing the edges were built and measured; the one the brief describes loses, and the recommendation is the rail reduced to two variables and a reset. Nothing here asks for a visual decision yet.
 
@@ -329,6 +329,165 @@ Screenshots caught what the geometry check could not, twice: the first build dre
 | Review rounds per screen | Was 3-4; target 1 |
 | Screens neutral / improved / worse | The user's call, from before/after pairs |
 | Fidelity eval, arm A against B | Once that harness exists |
+
+## As implemented: step 1 (2026-11-30, task-1795993089-bc3gol)
+
+"Build the parts, change no app." What exists, what each proof measured, and what did not come out as designed. Where this section and the sections above disagree, this one is what is on main.
+
+### What was built
+
+| Piece | Where | Notes |
+|---|---|---|
+| The mechanism: pad and step out | `primitives/css/surface-parts/web/internal/parts.css` | The lines mechanism and its comparison exhibits are deleted; the measurements above are the record |
+| The reset | `ui-kit/web/theme/app.css`: the 111 `@utility` blocks that pad on the inline axis by more than zero (the ramp, the role paddings, every `rail-*`, `cp-*`, `menu-field`) declare `--part-out-fill: 0px; --part-out-edge: 0px`, in the block that pads. `part-reset` on scrollers and clips (`Scroll`, `Clip` x / both, `ScrollArea`'s viewport, `OverlayPanel`'s scrolling body, the sidebar's content) and on layout primitives whose cells do not span them (a row `Stack`, so `Cluster` and `Inline`; `Line`; `Grid`; `Center`) | The doc counted 80 utilities; a scan of declarations finds 115, four of them zero padders (`p-none`, …) that reset nothing. A one-sided padder resets both sides. The check `surface-parts:padders-reset` fails on a padding block without the reset |
+| Surfaces | `Part.Pane` (toolbar 0..n, footer 0..n, layout `flow` / `reading` / `fill`), `Part.Panel` (header, toolbar 0..n, footer 0..n), `Part.Card` (title, actions, collapsible, media, toolbar, footer) | v1.1's "same bars on every surface". `lead` and `search` are gone |
+| Content parts | `Part.Section`, `Rows` / `Row`, `Disclosure`, `Facts`, `Rule`, `Full`, `Strip`, `State`, `Callout`, `Option`, `Timeline` | v1.1's list. 15 exported members, 37 props beside `children`, none a spacing prop or `className` |
+| The `label` edge | `Rows lead`, `Disclosure`, `Timeline` publish it; `surface-parts/label-edge` measures it | Requirement 1 of "What I would require" |
+| Proof exhibits | 15 under `surface-parts/` (below) plus `exhibits/in-surface-parts` (in `plugin-meta/exhibits`) | |
+| Recipe exhibits | `surface-parts/recipe-detail`, `-canvas`, `-reading`, `-card-grid`, `-chat`, `-form`; `exhibits/recipe-record-list` | Chat and form are two exhibits. The record list needs the live app, so it lives with a real DataView: the list of exhibits |
+| Harness | A vertical invariant `topPack` (a pinned box is asserted against the bar above it); the measurer page now seeds `--document-pad-*`, `--pad-card`, `--measure-reading` | |
+| The lint | `surface-parts/no-spacing-in-feature`, its stylesheet half `surface-parts:no-spacing-in-feature-css`, the `local-part` exemption kind, 63 generated debt entries, `surface-parts:debt-only-shrinks` | "The lint" below |
+
+### Departures from the design above
+
+- **One namespace, `Part`.** `Row`, `Card`, `Section` and `Surface` already name other primitives; `Part.Row` cannot be auto-imported by mistake for `css/row`'s `Row`.
+- **Pane's slots live in `surface-parts`, not in `primitives/pane`.** `Part.Pane` is the child of a `PaneChrome` left at its default inset. `PaneChrome` is untouched; whether its `inset` prop goes and `Part.Pane` moves in is the Tasks pilot's call.
+- **A pane and a panel scroll their body, not themselves.** The first build pinned the bars as sticky children of the pane's scroller. A plain `<Sticky>` child of the body then pinned under the toolbar, at an offset only JavaScript could know. Now the bars are fixed around a `Scroll` and a sticky child pins directly under them. The cost: `Part.Pane`'s scroller is nested inside `PaneChrome`'s `PaneScroll`, which then never scrolls. Open question 1 below.
+- **Three registered lengths, two of them reset.** `--part-out-fill` and `--part-out-edge` are `@property` lengths (inherited, initial 0), so the reading layout can state its distance in container units once, on the region, and "no region" reads as 0 with no fallback. A third, `--part-owed`, carries what a follower still owes through a `fill` body and a Full; padders do not reset it.
+- **A Full does not publish "rail 0, owed = the text distance".** It sets every rail variable to `initial` and `--pane-inset` to the distance it stepped out by: the exact state of a pane body today, which the DataView is known to work in. Publishing rail 0 / owed X made `rail-band` and `rail-text-indent` inside a follower pay twice; publishing in the owe topology (rail X, owed X) made a direct `rail-bleed` child overhang the Full.
+- **Bars reserve the body's scrollbar gutter** (`scrollbar-gutter: stable` on both). This is the answer to "with a classic scrollbar the body's right edges move in and the bars' do not". A `fill` pane reserves none, in the body or the bars: a canvas never scrolls, and a pane today reserves none.
+- **The reset is wider than "padders and scrollers".** The claim above, that a part can only step out of the region that declared the distances, was false as first built: a part in a row's cell or a grid's cell stepped out over its neighbours. The row and grid primitives now reset too. What still does not reset is listed under "What does not hold".
+- **Actions go through `RowActions`** (`pin={null} alwaysVisible`): the existing `row-actions/no-raw-actions-slot` rule requires it of any `actions` prop.
+
+### What each proof measured
+
+All under `./equin check layout-geometry` unless said otherwise. Distances are px from the surface's edge at the default density: panel 4 / 12, pane 0 / 16, card 4 / 12.
+
+| Claim | Exhibit | Result |
+|---|---|---|
+| The rail's three traps | `traps` | Hold, start and end edges. Under an `Inset`, a Rule and a Row start and end at its content edges with no hand-added class |
+| Wrappers and padders between a region and a part | `wrappers` | All 19 assertions hold, no known misses: `display: contents`, a plain `Stack`, `Inset`, a start-only `pl-lg`, an old `rail-md` region, a `rail-follow` band, a row `Stack`'s cell, a `Grid`'s cell |
+| The `label` edge | `label-edge` | Rows with and without an icon share one label edge; a Disclosure's body and a Rule inside it start on its label; a Timeline item's body starts under its title |
+| A nested scroller that is not a region | `nested-scroller` | `Scroll` y, `Scroll` both and base-ui `ScrollArea`: a Row and a Rule start at the scroller's content edge and end at its end edge. No clipping, no sideways scroll |
+| Wide content in a Full | `wide-full` | The Full's box and the Rule after it end on the surface's edge, in a panel and in a pane. The wide content overflows the Full: the panel body scrolls sideways, the pane body cuts it |
+| A classic scrollbar | `classic-scrollbar` | With a 12px page-drawn scrollbar the body's edge is 12px in, and the bars' content ends where the body's text ends, in a scrolling panel and in a short one |
+| Sticky children | `sticky`, `sticky-text` | A plain `<Sticky>` pins directly under one toolbar (36px) and under two (72px) with the body scrolled to its end, on `text`. Edge to edge only through the old `rail-bleed` |
+| Virtualized rows | `virtual-rows`, `virtual-rows-scrolled` | 400 rows in `VirtualRows`: fill at 0, text at 16, row box to the far edge, at the top and scrolled to the end |
+| Rail compatibility, on `text` | `region-pane-flow`, `region-pane-reading`, `region-panel`, `region-card` | The harness's own child kit (bare input, button, text, a `display: contents` wrapper, a `rail-follow` follower, a `rail-bleed` row) lands on the published rail in each body; both of the harness's falsifications bite |
+| Rail compatibility, on `edge` | `rail-on-edge` | In a Full and in a `fill` body a follower's content is on `text` (16), a bleed cancels nothing, loose content is on `edge`. A Full under a padder owes nothing; a Full in a `fill` body keeps the pane's inset; a Full in a card puts a follower back on the card's text edge |
+| The real DataView and `Loading` | `exhibits/in-surface-parts`, measured by `plugin-meta/exhibits/e2e/surface-parts-compat.ts` on a build | List and table views: the row's text, the skeleton's label and the row's end are at the same distance from the pane's edge as in a bare pane body, in `fill`, on `text` and in a Full (within 0.5px) |
+| Recipes | six `recipe-*` exhibits | Each asserts its own edges (a Facts list on `text`, a canvas filling the pane's width and height, a Rule and a Full reaching the edge of a reading pane, a card's media / rule / row / text at +1 / +1 / +5 / +13px) |
+
+**The proofs have teeth.** With the utilities' reset, the stable gutter and the Full's owed distance disabled together, `traps` (4 assertions), `wrappers` (10), `nested-scroller` (24), `classic-scrollbar` (16) and `rail-on-edge` (12) fail. That run was by hand and predates the review fixes; the suite carries no such falsification of its own.
+
+**No app pixel changed.** The app.css edit adds two custom properties per utility and nothing reads them outside a part; `part-reset` declares the same two. Home, Settings and the Agent Manager were captured on main and on the final build at 1400x900 and are identical apart from live counts (ba-1795998714-xel5ni, ba-1795998721-kbdewc, ba-1795998731-352k3n).
+
+### What the proofs found
+
+- **A row that is a `<button>` shrank to its label** wherever its parent was not a stretching flex column (a plain block wrapper, a windowed row's positioned box). The row now states its width.
+- **A real DataView cannot run in the bare measurer page** (its view types are slot contributions, its views a config). The rail classes it is built from are measured there; the component itself is an app exhibit measured by an e2e script. That script runs on a build, not under `layout-geometry`. The exhibit reuses an existing DataView (Debug's list of exhibits): a DataView of its own would have added two entries to Settings → Config, a change to a main app.
+- **The measurer page lacked tokens** the parts read (`--document-pad-x`, `--pad-card`, every colour). A `border: 1px solid var(--border)` vanished with the missing colour and took its 1px along, so every hairline now states width and style apart from colour.
+- **A DataView on `text` has a toolbar band as wide as the text column.** Its sticky mask stops at `text`, so rows scrolling under it show in the gutter. A DataView belongs in a `fill` body or a Full; nothing refuses the other placement.
+
+### What does not hold, or is not closed
+
+1. **No part pins.** A sticky band that masks edge to edge is in no part. Three of the twenty panes below need one.
+2. **The reset has holes.** A part still steps out of the wrong box under padding written in raw CSS (a plugin's own `.css`, a `style` object, a primitive's internal class), under an inline margin, inside a `max-width` column, and beside a side border. The lint refuses the first, the second and margins in feature code; nothing measures a part overhanging a primitive's own box at runtime. This is the mechanism's real boundary: "every box whose content edge is not the region's must reset", held by a closed set of utilities and primitives, not by construction.
+3. **A Row under a padder has no inline padding**: its text stays level with the loose text beside it and its hover fill hugs the text.
+4. **A pane body cuts wide content in a Full** (`overflow-x: hidden`). A wide table has to go through `data-table`'s own sideways path.
+5. **`reading` makes the body's scroller an inline-size container**, which is also the containing block of an un-portaled `position: fixed` descendant.
+6. **Right-to-left is not measured.** The mechanism uses logical properties throughout; the exhibits are left-to-right only.
+7. **Vertical rhythm is a skin value per surface** (`--part-gap`: pane `md`, card `sm`, panel 0). In a panel a Timeline directly after a Rule has no space above it. This is the latent "rhythm between sections" question.
+
+### The lint
+
+Built as the "Enforcement" section describes, with these specifics.
+
+- **`surface-parts/no-spacing-in-feature`** (ESLint, a class rule): a padding class of any value, a margin class (`mx-auto` and the `my-flow-*` roles included), `space-x/y-*`, `rail-*`, `<Inset>`, `insetClass()` / `railClass()`, a `padding*` / `margin*` key in a `style` object. `gap` stays.
+- **`surface-parts:no-spacing-in-feature-css`** (a check): a plugin's own `.css` declares no padding or margin.
+- **Scope is inverted**: `plugins/primitives` and `plugins/ui` exempt themselves in their own `exempt/index.ts`. The rule names no consumer.
+- **`kind: "local-part"`** is a third exemption kind in `tooling/exempt`, carrying the part's name (`part`). `./equin exempt list --local-parts` is the census the promotion rule reads. None is declared yet.
+- **Debt is per app, not per file.** 452 `.tsx` files and 55 stylesheets violate today (the doc estimated about 420 files). One `kind: "debt"` entry per unit covers the unit's whole directory: 63 units (a top-level plugin, or a direct child of the `apps`, `infra`, `framework`, `network`, `integrations`, `media`, `music`, `companions`, `plugin-meta`, `fields` and `layouts` umbrellas), all naming task-1795999952-4462c1. Per-file entries would have blocked every new file in an unmigrated app while the parts are not yet piloted; per-app entries make the ban mean something exactly where an app has been migrated.
+- **`surface-parts:debt-only-shrinks`** evaluates every manifest as it was at the merge base with `main` and refuses a `debt` or `sanctioned` entry for these rules that covers something no entry covered there. So an entry may be narrowed (`"."` replaced by the children still unmigrated), moved into a child plugin's manifest, or deleted; never added or widened. A `local-part` is not held, and cannot be abused as a blanket: the manifest schema refuses one that names a directory, and a rule declared sanctioned-only refuses the kind.
+
+What the lint does not close (found by the review of this push):
+
+- **Spellings the rule does not see**: a class that pads without a padding name (the control panel's `cp-*`, `menu-field`, used in feature code today); a spacing prop of a primitive (`<Card padding>`, `<PopoverContent padding>`, `<PaneChrome inset>`); a `style` object not written inline; a class built from a template; `@apply` in a stylesheet. The first two are the real ones: they go when their primitives move onto parts.
+- **A per-site `eslint-disable`** of the rule is counted nowhere.
+- **A migrated app can keep its entry**: a directory exemption of a lint rule is never reported unused, so "a migration deletes its app's entry" is discipline for the lint half (the stylesheet half is enforced by the check runner).
+- **`./equin plugin move` of an app** changes its entry's target, which the ratchet reads as new.
+- **A fork merging upstream** is measured against the fork's own `main`, so the merge that brings these entries in is refused there until the fork's `main` has them.
+
+**The consequence to know:** a brand-new app or top-level plugin has no debt entry, so it is linted from its first file and must be built from parts or declare local parts, before the pilots have run.
+
+### Review of the implementation
+
+An independent agent reviewed the first push's diff. What it found and what changed:
+
+| Finding | Change |
+|---|---|
+| A part stepped out of a row cell, a grid cell, a margin, a `max-width` column: the reset covered padding only | Row `Stack`, `Line`, `Grid` and `Center` reset; two exhibit cases added; the remaining holes are stated, not hidden |
+| Zero padders (`p-none`) reset although they inset nothing | They no longer reset; the check ignores them and requires the reset in the block that pads |
+| `fill` gave its child an indefinite height, so a tall child grew the region instead of scrolling itself | The region is exactly the scroller's height; the canvas recipe asserts the bottom edge |
+| A folding Section clipped its stepped-out rows during the fold | The moving box spans edge to edge |
+| Row fills painted `--accent`; radii read `@theme` bridges; the panel skin ignored `--panel-pad` | `--hover-fill` / `--selected-fill`, `var(--radius)`, `--panel-pad` |
+| Descendant selectors leaked into nested surfaces | Child chains and a `data-surface` mark |
+| Every selectable Row announced as a toggle | Rows use `aria-current`; an Option is a radio |
+| Several proofs asserted less than their comments said | Trap 2 and 3 assert end edges; comments corrected where the assertion is weaker |
+| Two exhibit DataViews would have appeared in Settings → Config | Removed; the exhibit reuses Debug's list of exhibits |
+
+Not acted on, and still true: `scroll-area.tsx` and `sidebar.tsx` are shadcn-generated files edited by hand; every `Part.Pane` and `Part.Panel` shares one `Scroll` call site, so two in one keep scope stop keeping their scroll offset; a folding Card's toolbar disappears without motion; the reading column's centring is asserted only through the harness kit at 1100px; the "today" stage of the DataView exhibit is a box publishing `--pane-inset`, not a real `PaneChrome` (an `inset="content"` pane is not represented); no exhibit runs inside a real `PaneChrome`; the compat script measures one width after a fixed wait.
+
+### Open questions for the pilots
+
+1. Should `Part.Pane` replace `PaneScroll` rather than nest a scroller inside it (kept scroll offset, floating headers, `VirtualRows`' scroll parent)?
+2. Which part pins (a sticky band on `edge`)?
+3. The header, bar and Card cuts the twenty panes reject: a header with a second line, a bar that wraps, a footer holding a composer, a Card level and a Card body layout.
+4. Rhythm: one `--part-gap` per surface, or a token per part pair?
+5. A Row under a padder: no inline padding (today), or pad by the row pad and accept text out of line with its neighbours?
+6. Close the reset's holes (a dev-time guard that measures a part against its box, as `useRailGuard` does), or accept them once the lint has removed raw padding from feature code?
+7. Classic scrollbars: a permanently reserved gutter in every panel and non-`fill` pane is new behaviour for users who have them. Keep, or reserve only while scrolling?
+8. `Part.*` as the public spelling.
+
+### Twenty panes, read in full
+
+Requirement 3 of "What I would require". A separate agent listed every `Pane.define` call site outside Debug, primitives and ui (102), sorted them by path and took every fifth (20, no substitution). Each pane was read down to its leaves and scored against the frozen v1.1 list.
+
+| | Panes | Share |
+|---|---|---|
+| Fully expressible | 5 | **25%** |
+| Expressible only if a part gains a variant | 10 | 50% |
+| Needs a local part | 5 | 25% |
+
+**This replaces the 94%.** It fails the 80% kill number set above by a wide margin. The user has since decided there is no coverage bar and that local parts are a normal path, so the number does not stop the pilots; it does say the list is not close to describing the app.
+
+- Four of the five full panes are a header over one DataView. The fifth (Stats) is a dashboard whose 59 hand-written table cells are leaf work.
+- No detail, reading, chat or canvas pane was fully expressible.
+- One sampled pane (a backup run) belongs to the Debug app though it lives outside `plugins/debug`; without it the split is 5 / 9 / 5 of 19.
+- Home was counted as a card grid in the 94%; its body is a hero.
+
+Sample: deploy replay, deploy servers, events source run, file preview, home root, pages tree, plugin-studio compositions and explorer, sonata song peek, website guide and vision, backup run, config detail, all conversations, shell output, conversation, plugin view, stats, decision detail, supervisors spend.
+
+| Misfit | Panes | Reads as |
+|---|---|---|
+| A header that is not "title + actions": a subtitle or meta line, a page heading in the body, or no header | 7 | Wrong cut of `header`, on Pane and Card. The held-out test found it ("multi-line page header") and v1.1 did not act on it |
+| Vertical rhythm no part owns | 7 | Missing rhythm tokens (open above) |
+| A bar that wraps, has several lines, is sticky in the body, or is a footer holding cards and an editor | 6 | "Single-line bar" is too narrow; bars do not follow `reading` |
+| Floating chrome over the body that is not a Panel: jump button, toasts, scrim, capsule | 4 | Missing: a body overlay slot |
+| Card: nesting and level, a body with no inset and bounded scroll, a toned card holding a DataView, placement on `fill` | 4 | Wrong cut of Card; Card has no body layout |
+| Alignment on a label outside Rows: a Callout body past its icon, headed lists, guide-rule groups | 4 | `label` exists only inside Rows, Disclosure and Timeline |
+| Widths in `reading` that are neither `text` nor `edge`: a column-wide rule, a bleed past the column, a second measure | 4 | Missing edge: the reading column's own boundary |
+| A header floating over the body | 3 | `PaneChrome` has `floatingHeader`; the parts dropped it |
+| A sticky element against region padding | 3 | Measured here; no part pins |
+| One body with two regions, or a layout that changes with state | 2 | Missing: a split body, a layout per state |
+| One render slot spanning toolbar, body and footer | 1 | Missing placement for slot items (the app-shell sidebar has the same shape) |
+| Timeline items that expand; a Section hint; a body exposing its scroller to follow the bottom | 1 each | Variants and an API gap |
+| Hand-written tables and trees, a fake search field, a chart slot with no actions | 4 | Leaf work |
+| Device frame, canvas geometry, the website band, the vision scroll scene, a chart bleed | 5 | One-offs or local parts |
+
+Of the 209 places those twenty panes state spacing: a part owns 79 (38%) as the list stands and 15 more (7%) with a variant; a leaf owns 74 (35%, 59 of them the Stats table cells); nothing owns 39 (19%). Counts are by hand, ±10%.
+
+Requirement 2 (a blind score on prototypes made after 2026-11-27) was not run: there is no coverage bar for prototypes any more.
 
 ## Migration
 

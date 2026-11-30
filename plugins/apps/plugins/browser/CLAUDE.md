@@ -5,6 +5,10 @@
 ## Plugin reference
 
 - Description: Web browser app: each tab is a page in a real Chromium on the machine (persistent profile, so logins stick), streamed to a canvas with input sent back.
+- Exemptions:
+  - Exempts itself from:
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Sub-plugins:
   - **`bookmarks`** [exempt] — Browser bookmarks UI: a star toggle inside the address pill and a bookmarks bar of clickable chips below the omnibox. Browser bookmarks: the browser_bookmarks table, the browser-bookmarks live…
   - **`engine`** [exempt] — Registers the browser engine's settings (Keep the browser engine running), so they appear in Settings → Config. Registers the browser engine's settings (Keep the browser engine running) for Settings…

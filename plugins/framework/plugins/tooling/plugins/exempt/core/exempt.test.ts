@@ -58,6 +58,49 @@ describe("resolveManifest", () => {
     expect(out[0]!.manifest).toBe("plugins/infra/plugins/jobs/exempt/index.ts");
   });
 
+  it("a local part names its shape", () => {
+    const part = resolveManifest(P, [
+      {
+        rule: "x/y",
+        paths: ["web/block.tsx"],
+        kind: "local-part",
+        part: "Block",
+        reason: "r",
+      },
+    ]);
+    expect(part[0]).toMatchObject({ kind: "local-part", part: "Block" });
+    expect(() =>
+      resolveManifest(P, [
+        { rule: "x/y", paths: ["a.ts"], kind: "local-part", reason: "r" },
+      ]),
+    ).toThrow();
+    expect(() =>
+      resolveManifest(P, [
+        {
+          rule: "x/y",
+          paths: ["a.ts"],
+          kind: "local-part",
+          part: " ",
+          reason: "r",
+        },
+      ]),
+    ).toThrow("a local part names its shape");
+    // A local part is one file: a directory would exempt all beside it.
+    for (const path of [".", "web", "web/components"]) {
+      expect(() =>
+        resolveManifest(P, [
+          {
+            rule: "x/y",
+            paths: [path],
+            kind: "local-part",
+            part: "Block",
+            reason: "r",
+          },
+        ]),
+      ).toThrow("a local part names its file");
+    }
+  });
+
   it("requires a task on debt and a reason on both kinds", () => {
     const debt = resolveManifest(P, [
       {

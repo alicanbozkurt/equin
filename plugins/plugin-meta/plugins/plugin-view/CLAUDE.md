@@ -127,6 +127,8 @@ an empty titled card); a count goes in `summary`, via the shared `SectionCount`.
     - `apps` ×3
     - `active-data/plugin-link`
     - `debug/mcp-tools`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`dependencies`** — Deduped cargo-tree-style dependency trees in the plugin detail pane: 'Depends on' (recursive forward deps) and 'Used by' (recursive reverse dependents), each marking soft slot-contributions and…
   - **`file-tree`** — File tree explorer for the plugin's own files in the plugin detail pane.

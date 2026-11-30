@@ -339,6 +339,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `audio-context/no-raw-audio-context` — `browser-extension/offscreen.ts` (sanctioned)
     - `media-element/no-raw-media-play` — `browser-extension/offscreen.ts` (sanctioned)
     - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts`, `browser-extension/self-update.ts` (sanctioned)
+    - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Cli:
   - Exports (types): `ShellWrite`
   - Exports (values): `writeExtensionShell`

@@ -5,6 +5,8 @@
 ## Plugin reference
 
 - Description: Block-based page editor.
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`annotations`** [exempt] [10 sub-plugins] — The annotation family's server-side reading of its audience axis: humanAudienceTypes(), the block types withheld from agents, read off the Editor.BlockData registry at call time.
   - **`attachment-block`** — Shared web infra for attachment-owning page blocks: <AttachmentUpload>, the empty state — attachments' UploadDropzone wired to the block (Enter / Space open its picker through useBlockActivate…

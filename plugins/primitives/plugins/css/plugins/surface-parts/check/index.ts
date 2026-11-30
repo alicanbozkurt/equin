@@ -1,12 +1,14 @@
-import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
 import { join } from "node:path";
+import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
 import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
 import { APP_STYLESHEET_PATH } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import type {
   Check,
   CheckResult,
 } from "@plugins/framework/plugins/tooling/core";
+import { spacingDeclarations } from "./css-spacing";
 import { padderCount, paddersWithoutReset } from "./padders";
+import { CSS_RULE } from "./rules";
 
 /**
  * `surface-parts:padders-reset` — every `@utility` of the app stylesheet that
@@ -23,7 +25,7 @@ import { padderCount, paddersWithoutReset } from "./padders";
  * declarations by construction, so the invariant spans declarations and is
  * checked rather than designed away.
  */
-const check: Check = {
+const paddersReset: Check = {
   id: "surface-parts:padders-reset",
   description:
     "every inline-padding @utility in app.css resets the surface parts' step-out distances (--part-out-fill, --part-out-edge)",
@@ -42,9 +44,60 @@ const check: Check = {
     return {
       ok: false,
       message: `these @utility blocks pad on the inline axis without resetting the surface parts' step-out distances: ${missing.join(", ")}`,
-      hint: `Add \`--part-out-fill: 0px; --part-out-edge: 0px;\` to each in ${APP_STYLESHEET_PATH} (see "PART RESET" there). A padder that does not reset lets a Row, Rule or Full below it overhang it.`,
+      hint: `Add \`--part-out-fill: 0px; --part-out-edge: 0px;\` to each, in the block that pads, in ${APP_STYLESHEET_PATH} (see "PART RESET" there). A padder that does not reset lets a Row, Rule or Full below it overhang it.`,
     };
   },
 };
 
-export default check;
+/**
+ * `surface-parts:no-spacing-in-feature-css` — the stylesheet half of the lint
+ * rule `surface-parts/no-spacing-in-feature` (ESLint does not read CSS): a
+ * plugin's own `.css` file declares no padding and no margin. Raw CSS is also
+ * the one padder that cannot carry the step-out reset, so a part below such a
+ * box overhangs it.
+ *
+ * `plugins/primitives` and `plugins/ui` exempt themselves (they own spacing);
+ * an app not migrated yet carries one debt entry for its directory.
+ *
+ * No flaw: a stylesheet is free text; what feature code may not write in one
+ * is checked rather than designed away.
+ */
+const noSpacingInFeatureCss: Check = {
+  id: "surface-parts:no-spacing-in-feature-css",
+  // Like the lint rule: test and e2e files are not part of the app's composition.
+  outOfScope: ["test", "e2e"],
+  description:
+    "a plugin's own .css file declares no padding or margin (the stylesheet half of surface-parts/no-spacing-in-feature)",
+  exemptable: {
+    [CSS_RULE]:
+      "declares padding or margin in its own stylesheet — a primitive that owns spacing, a declared local part, or an app not migrated to surface parts yet",
+  },
+  async run(ctx): Promise<CheckResult> {
+    const repo = await ctx.repo();
+    const exempt = await ctx.exempt(CSS_RULE);
+    const offenders: string[] = [];
+    const sheets = repo.glob("plugins/**/*.css");
+    await Promise.all(
+      sheets.map(async (path) => {
+        const css = await repo.read(path);
+        if (css === null) return;
+        const found = spacingDeclarations(css);
+        if (found.length === 0) return;
+        if (exempt.skips(path)) return;
+        const first = found[0]!;
+        offenders.push(
+          `${path}:${first.line} ${first.property}` +
+            (found.length > 1 ? ` (+${found.length - 1} more)` : ""),
+        );
+      }),
+    );
+    if (offenders.length === 0) return { ok: true };
+    return {
+      ok: false,
+      message: `${offenders.length} stylesheet(s) declare padding or margin in feature code:\n    ${offenders.sort().join("\n    ")}`,
+      hint: 'Feature code states no inset: build the screen from surface parts (plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md). A shape the parts lack is a component of its own, declared a local part in the plugin\'s exempt/index.ts (`kind: "local-part"`) for this rule and for surface-parts/no-spacing-in-feature.',
+    };
+  },
+};
+
+export default [paddersReset, noSpacingInFeatureCss];

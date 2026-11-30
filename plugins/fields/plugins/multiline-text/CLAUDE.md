@@ -28,6 +28,8 @@ resolves to `text` and reuses `TextCell` / the text `FilterContribution`.
   - Imported by:
     - `fields/formatted-text`
     - `fields/multiline-text/config`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`config`** — Long-text field type: config-render capability (textarea for config-v2.fields.renderer) plus the multilineTextField factory.
 

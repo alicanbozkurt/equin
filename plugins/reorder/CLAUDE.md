@@ -174,7 +174,9 @@ Because the origin default is the materialized catalog, adding/removing a contri
     - `page/editor`
     - `reorder/slot-middleware`
 - Exemptions:
-  - Exempts itself from: `react-compiler:no-silent-skips` — `web/internal/area-writes.ts` (debt)
+  - Exempts itself from:
+    - `react-compiler:no-silent-skips` — `web/internal/area-writes.ts` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Shared:
   - Exports (types): `ReorderableSlot`
   - Exports (values):

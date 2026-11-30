@@ -19,6 +19,10 @@ the user explicitly approved that specific placement.
 ## Plugin reference
 
 - Description: Umbrella for cross-cutting client-side primitives used by feature plugins: pane router, tree, live state, networking, editable fields, syntax highlighting, launch buttons.
+- Exemptions:
+  - Exempts itself from:
+    - `surface-parts/no-spacing-in-feature` — `.` (sanctioned)
+    - `surface-parts:no-spacing-in-feature-css` — `.` (sanctioned)
 - Sub-plugins:
   - **`action-presentation`** — The shrink-ladder seam between a widget and the bar that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room to its neighbours) and reads…
   - **`adaptive-bar`** [test helpers] [exempt] — Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an…

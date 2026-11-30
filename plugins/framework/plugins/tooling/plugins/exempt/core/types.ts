@@ -9,7 +9,8 @@ import type { DebtableRuleId, ExemptableRuleId } from "./rule-ids.generated";
  * plugin. No globs, and no `..` or absolute path: a plugin can only exempt its
  * own files, which is what makes the exemption the exempted plugin's to own.
  */
-export type Exemption = SanctionedExemption | DebtExemption;
+export type Exemption =
+  SanctionedExemption | DebtExemption | LocalPartExemption;
 
 interface ExemptionBase {
   /** A contributed lint rule (`<ns>/<rule>`) or an id a check declares `exemptable`. */
@@ -33,6 +34,19 @@ export interface DebtExemption extends ExemptionBase {
   task: string;
 }
 
+/**
+ * A component this plugin wrote for a shape the shared vocabulary lacks: a
+ * permanent exemption like `sanctioned`, kept a kind of its own so the census
+ * of local parts is one filter (`./equin exempt list --local-parts`), not a
+ * reason prefix lost among the sanctioned entries. `part` names the shape, so
+ * the same shape declared in several apps can be seen (and promoted).
+ */
+export interface LocalPartExemption extends ExemptionBase {
+  kind: "local-part";
+  /** The part's name: the shape, in a word or two (`Block`, `DeviceFrame`). */
+  part: string;
+}
+
 export type ExemptionKind = Exemption["kind"];
 
 /** What an `exempt/index.ts` default-exports: `[...] satisfies Exemptions`. */
@@ -45,7 +59,8 @@ export type Exemptions = readonly Exemption[];
  */
 export type ResolvedExemption =
   | (ResolvedBase & { kind: "sanctioned" })
-  | (ResolvedBase & { kind: "debt"; task: string });
+  | (ResolvedBase & { kind: "debt"; task: string })
+  | (ResolvedBase & { kind: "local-part"; part: string });
 
 interface ResolvedBase {
   /** The rule id exactly as declared (validated against the live rule set by `exempt:manifests-valid`). */

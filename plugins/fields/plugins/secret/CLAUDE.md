@@ -42,6 +42,8 @@ four runtimes (core / web / server / central).
   - Imported by:
     - `apps/deploy/site-feeds/syndication`
     - `fields/secret/config`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`config`** — Secret field type: config-render capability (password input for config-v2.fields.renderer) plus the secretField factory; SecretFieldStatusContext lets a form whose owner stores its own secrets say…
 

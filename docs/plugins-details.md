@@ -105,6 +105,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `check-thread-safety/no-blocking-check-work` — `check/index.ts` (debt)
       - `react-compiler:no-silent-skips` — `web/internal/code-chain.tsx` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Test helpers:
     - Web: `@plugins/active-data/web/testing`
       - `activeDataPlugin`
@@ -651,6 +652,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`apps`** — Container for the installed apps (agent-manager, pages, settings, …). The switcher infrastructure lives in apps-core.
   - Plugins:
     - **`agent-manager`** — Agent manager app shell and layout.
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`icons`** — Contributes the agent icon family (agentIcons) to Icons.Family, so a scope whose iconFamily is agent — the Mist theme's — draws its glyphs.
           - Web:
@@ -751,6 +754,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --space-xl`
               - `ui/tokens/density --space-xs`
     - **`browser`** — Web browser app: each tab is a page in a real Chromium on the machine (persistent profile, so logins stick), streamed to a canvas with input sent back.
+      - Exemptions:
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`bookmarks`** — Browser bookmarks UI: a star toggle inside the address pill and a bookmarks bar of clickable chips below the omnibox. Browser bookmarks: the browser_bookmarks table, the browser-bookmarks live collection, and add/delete endpoints backing the star toggle and bookmarks bar.
           - Web:
@@ -1217,6 +1224,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`chord`** — Chord — a chord ear trainer that plays loops of real songs whose chords you have turned on, asks you to name each chord, and keeps track of how well you know each one.
       - Cross-plugin:
         - Imported by: `apps/chord/song-index`
+      - Exemptions:
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`curriculum`** — The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live chord.catalog), useCurriculumWrites (chords, blanks, extras; refusals as toasts), and <ChordsSection> — the trainer side panel's collapsible Chords section: Clear / Undo clear, the Blanks and Other-chords-per-loop pills, and every chord of the song index in tracks and sections, each chip cycling off → hear → practise, one chip per section's rare chords, and a footer giving the exact numbers of the chip under the pointer. The Chord trainer's curriculum, server side: the chord_curriculum row (each chord practised, heard or off; how much of a loop is blank; how many other chords a loop may hold), the live chord.curriculum resource and its three writes — chords, blanks, extras —, the live chord.catalog: every chord of the song index in tracks and sections, built once per loaded index, and the live chord.curriculum.loops: the trainer's loop find over the stored selection.
           - Server:
@@ -2021,6 +2032,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/deploy/site-feeds/editor`
           - `apps/deploy/site-feeds/syndication`
           - `apps/deploy/site-messages/inbox`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Core:
         - Exports (values): `DEPLOY_CATEGORY_ID`
       - Plugins:
@@ -4905,6 +4918,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`desktop`** — Desktop — the floating-window desktop mode as an app: windows over a wallpaper, one bottom shelf (launcher, pinned apps, running windows, tray), virtual desktops, overview and a window switcher.
       - Cross-plugin:
         - Imported by: `apps/desktop/wallpaper`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`fullscreen-budget`** — The desktop.fullscreen-budget job: after each of main's successful builds, measures the elements the desktop ↔ full screen switch restyles (enter and exit, one window and four, on the demo's seeded data) and files an interaction-budget report naming the commit range when a case is over budget.
           - Machine:
@@ -5358,6 +5373,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Exemptions:
             - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/floating-foreground.tsx`, `web/components/floating-tabs-bridge.tsx`, `web/components/window-snapshot.tsx`, `web/floating-placement.tsx` (debt)
     - **`events`** — Events — track events from pluggable sources in one database.
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`event-date`** — The event date format: a schema that states a recurrence once, its pure expander, its human label, its anchor-independent identity key, and the prompt fragment that documents it to the model — one folder so spec, parser and expander cannot drift.
           - Cross-plugin:
@@ -6128,6 +6145,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `URL_SOURCE_TYPE_ID`
                   - `urlSourceConfigFields`
     - **`file-explorer`** — File explorer app.
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`attachment-preview`** — An attachment previewed as a side pane through the Files preview (every file-viewer tab, Open with default app, size and age): the attachment/:id pane, homed in Files and opened beside any surface, and the file chip's opener, so clicking an attached file in a prompt opens it there.
           - Web:
@@ -6529,6 +6548,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses: `tasks/task-category.TaskCategory`
       - Cross-plugin:
         - Imported by: `apps/home/new-app`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Core:
         - Exports (values): `APPS_CATEGORY_ID`
       - Plugins:
@@ -6697,6 +6718,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.clientFields`
             - Exports (values): `appUsageFields`
     - **`isle`** — Isle — the island launcher: every installed app is a building on an illustrated archipelago you walk around; new apps get a generated building and are placed append-only, districts fill, then new islands appear.
+      - Exemptions:
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`buildings`** — Isle's building contract (BuildingSpec: a declared footprint, preferred setting, sign, night lights, paint/animate on any 2D context), the watercolour-and-ink painting kit bespoke buildings reuse, and kitBuilding — a generated building per app, seeded from its id and shaped by its style (one of a closed set, picked by hashing a key). Its testing barrel measures a painter's ink without a canvas. Isle.Building: the slot an app contributes its bespoke building to (keyed by its AppRef, from its own isle-building sub-plugin); useIsleBuildings reads them by app id, loading until the deferred tier has settled.
           - Web:
@@ -7112,6 +7137,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `moodOf`
               - `PHASE_MOOD`
     - **`keyboard-party`** — Keyboard Party — a keyboard toy for a small child: every key answers with its own animation and sound.
+      - Exemptions:
+        - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`isle-building`** — Keyboard Party's building on Isle: the party tent, a striped canvas big top with balloons at its sides and three giant keycaps (A, S, D) by the entrance — each goes down in turn with a puff of paper bits and a ring of the bell.
           - Web:
@@ -7203,6 +7230,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by: `apps/keyboard-party/isle-building`
     - **`mail`** — Mail (rebuild) — umbrella for the new Mail app: the provider-neutral mail contract, its providers (Gmail first), the cache, the shell and the threads list.
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`cache`** — The Mail cache, browser half: the health report's Mail row (absent until Mail has been opened with an account) — attention while the account needs reconnecting, the last sync step failed or push is set up but down, grey while offline (cached mail still shown), ok once synced, saying how changes arrive (instant updates by push, or the fallback tick and why).; registers the cache's budgets (message body budget, conversations kept in the list cache, bodies prefetched per run) and the Mail account's provider (automatic: the connected one; or a registered provider by name, offered from their connect surfaces) for Settings → Config; MailProviderChoice — the same choice drawn in place of a mail list or thread refused provider-not-chosen (several accounts connected). The Mail cache, server half: the mail_* tables (one account, its mailboxes, cached thread summaries, per-query coverage and members), mail.threads served external — a window answered from coverage, else filled from the provider's date-ordered message list (cut at the coverage floor widened by the provider's declared clock slack, summaries fetched only when not cached, stale or missing the listed message), one sync step per account (coalesced: a read's catch-up, every change the provider's push signals, a 30 s tick while any mail view is subscribed and push is not live — the documented no-polling exception — and a 10-min job on main) applying the provider's changes since the cursor, re-checking locally maintained queries per message and re-listing the others, notifying open windows and relisting the mailbox counts, a reset marking everything stale — mail.account-status (connection, change signal — push state and whether the fallback ticks — last sync and its failure), refused typed when not connected / offline and not cached / a filter rule the provider cannot run — mail.mailboxes with the provider's counts, the eviction sweeps and the summary cap (least recently used out, threads no query holds first, a held one's query coverage cut back above it) — and triage (POST /api/mail/threads/apply): an op (Done, read / unread, labels, trash, spam, move to Inbox) written into the cache first (each message as the op leaves it, the locally maintained queries re-checked, the windows notified), then to the provider by the durable mail.apply-op job (serial, retried; given up, the threads re-read from the provider) — and label create (a / path, missing levels made), rename and delete.
           - Web:
@@ -8003,6 +8032,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/sidebar-metrics --sidebar-row-pad-x`
               - `ui/tokens/sidebar-palette --sidebar-foreground`
     - **`pages`** — Notion-like pages app.
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`agent-origin`** — Agent-origin provenance for pages: presents the exposed `origin` field (Private / Scratch) of the Pages sidebar DataView, so pages written by an automated session land in their own Scratch section of the sidebar. Agent-origin provenance for pages (page_blocks_ext_origin): a create-hook contributor stamps every page written by an automated session (the origin header set to agent) with the script that minted it, the marker's presence is exposed as the `origin` field (agent | user) of every list whose rows are blocks — the Pages sidebar's Private / Scratch sections — and a 24h retention sweep trashes the marked pages.
           - Web:
@@ -8630,6 +8661,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/type-scale --font-weight-normal`
                   - `ui/tokens/type-scale --line-height-caption`
     - **`places`** — Places — the places you want to go and have been, on a map: saved Google places organised by one nested tag tree, coloured by their tags.
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`ask`** — Ask Sonnet in the Places search bar, server half (portable): the Places task category and the conversations_ext_places_ask side-table of the Google candidates each run has seen, served lookup-only as places.ask.candidates (what a pick's card is drawn from).
           - Server:
@@ -9136,6 +9169,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/places/page-overlay`
               - `apps/places/places-map`
     - **`plugin-studio`** — Plugin inspection and visualization; home for the plugin graph and contribution tables.
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`compositions`** — Compositions pane: list named compositions and open a composition's detail pane, whose sections (draft, closure, release) are contributed by sub-plugins.
           - Web:
@@ -9893,6 +9928,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/website/promo-film/seed`
           - `backup/sources/prototypes`
           - `primitives/embed/frame`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Core:
         - Exports (values): `PROTOTYPES_CATEGORY_ID`
       - Plugins:
@@ -10834,6 +10871,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`sonata`** — Sonata — extensible piano and music app.
       - Cross-plugin:
         - Imported by: `apps/sonata/sources/midi/folders`
+      - Exemptions:
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`audio`** — Audio playback umbrella for Sonata: engine + instruments.
           - Plugins:
@@ -13977,6 +14018,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/rich/rhythm-controls`
               - `apps/sonata/sources/chord-grid`
     - **`website`** — Website — the public-facing site of equin: the homepage's claim, a picture of it and the three layers of the project, a gallery of its apps, placeholder pages for the vision, the foundations and the story, and how to get in touch.
+      - Exemptions:
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`app-tiles`** — The website's app tile: <WebsiteAppTile symbol color />, an app's glyph on its vivid website colour as a diagonal gradient on a bounded squircle.
           - Web:
@@ -15249,6 +15294,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `shell/global-action-bar`
       - `tasks/task-draft-form`
   - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
     - Exempted by: `apps-core/layout` (0 debt)
   - Server:
     - Exports (types): `DeclaredAppOf`
@@ -16325,6 +16371,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `namespace:legacy-host` — `central/internal/oauth-flow.test.ts` (sanctioned)
       - `product-name:legacy-id` — `central/internal/oauth-flow.test.ts` (sanctioned)
       - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/scope-grant-notice.tsx` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`apple-signing`** — Apple code-signing config registration (web). The Accounts provider row + setup wizard UI live in the setup-wizard sub-plugin. Apple code-signing credentials: config fields + certificate upload + Tauri release env provider.
       - Web:
@@ -16666,6 +16713,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `ids:pk-declared` — `server/internal/tables.ts` (debt)
       - `boundaries/no-platform-api` — `server/internal/assemble-archive.ts`, `server/internal/reconcile-backups.ts` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Shared:
     - Exports (values): `runBackup`
   - Plugins:
@@ -17056,7 +17104,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `upstream`
     - Endpoint callers: `restart-skip`
   - Exemptions:
-    - Exempts itself from: `page-hosts-on-demand` — `web/index.ts` (sanctioned)
+    - Exempts itself from:
+      - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`build-commits`** — Commits included since the previous build, shown in the build detail pane.
       - Web:
@@ -17760,7 +17810,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `code-explorer/file-resolve`
       - `review/plugin-changes`
   - Exemptions:
-    - Exempts itself from: `boundaries/no-platform-api` — `server/internal/checkout-root.ts`, `server/internal/commit-values.ts`, `server/internal/contained-path.ts`, `server/internal/checkout-raw.ts`, `server/internal/resolve-worktree-path.ts` (debt)
+    - Exempts itself from:
+      - `boundaries/no-platform-api` — `server/internal/checkout-root.ts`, `server/internal/commit-values.ts`, `server/internal/contained-path.ts`, `server/internal/checkout-raw.ts`, `server/internal/resolve-worktree-path.ts` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`code-api`** — Typed contracts for the worktree code reads: the code.* live values (file, file-diff, dir, commit-info, commit-files, push-files). A leaf library so both code-explorer (routes, handlers, explorer UI) and the conversation file-pane/commits-graph/docs-button consumers import the contracts without forming a code-explorer ⇄ file-pane import cycle.
       - Core:
@@ -18080,6 +18132,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `audio-context/no-raw-audio-context` — `browser-extension/offscreen.ts` (sanctioned)
           - `media-element/no-raw-media-play` — `browser-extension/offscreen.ts` (sanctioned)
           - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts`, `browser-extension/self-update.ts` (sanctioned)
+          - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Cli:
         - Exports (types): `ShellWrite`
         - Exports (values): `writeExtensionShell`
@@ -18319,7 +18372,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `companions/menu-bar/wish`
           - `shell/notifications/native`
       - Exemptions:
-        - Exempts itself from: `gateway-port:no-port-literal` — `rust/src/gateway.rs` (sanctioned)
+        - Exempts itself from:
+          - `gateway-port:no-port-literal` — `rust/src/gateway.rs` (sanctioned)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`app-grid`** — The menu-bar panel's app grid (MenuBar.Section 'apps'): every Apps.App but the current app and the home app (the desktop included: its URL is its base path as a route prefix) — as the icons DataView over the installedApp row kind, laid out as a menu's grid (viewOptions.icons.menu: four cells sharing the panel's width) (the tile and name Home and the launcher draw), each tile wearing its app's badge. Scrolling past four rows; drag reorders it, persisted per view (defineDataView('menu-bar.apps')). A tile opens its app in its own OS window through the helper (launchApp) — every app has its shim, kept by the helper ahead of any click (useNativeApps, the helper's installed set); in the default browser (openUrl) only for an app with no shim (a helper that keeps no apps); in this tab when the panel is not inside the helper. On hover a tile offers a pin (AppGridActions 'pin'): keeps the app in the Dock / GNOME dash through the helper's bridge (pinApp — a device power, never the server's) — hidden once pinned (re-read on each panel open, so it follows the Dock itself) or where the helper cannot pin, a spinner while pending, an error mark when the pin failed.
           - Web:
@@ -18452,7 +18507,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/companion-status`
           - `shell/notifications/native`
       - Exemptions:
-        - Exempts itself from: `react-compiler:no-silent-skips` — `web/internal/status-line.tsx` (debt)
+        - Exempts itself from:
+          - `react-compiler:no-silent-skips` — `web/internal/status-line.tsx` (debt)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
 
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
@@ -18764,6 +18821,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `check-thread-safety/no-blocking-check-work` — `check/overrides-authored.ts` (debt)
       - `relocate:moved-plugins-unnamed` — `core/internal/merge/merge-corpus.json` (sanctioned)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
   - Test helpers:
     - Server: `@plugins/config_v2/server/testing`
       - `diskConfigGitLayer` — The committed config layer a browser host bundles (`config_v2/bundled-layer`, which reads it through vite's `import.meta.glob` — absent under `bun test`), provided from the same files read off disk: for a suite booting a portable graph without the computer.
@@ -19473,6 +19532,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `ids:pk-declared` — `server/internal/tables-turn-completed-event.ts` (debt)
       - `boundaries/no-platform-api` — `server/internal/lifecycle.ts`, `server/internal/locate-cut.ts`, `server/internal/status-reconciler.ts` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`agent-launch`** — What every app-launched agent starts with, whatever runtime hosts it: the agent process's allowlisted environment (the env -i wrapper, the values it delivers, its PATH and login shell — agentSessionLaunch), the fixed CLI settings, the policy every runtime launches with (the agent-policy guards and deny rules, the compaction hook) and the one merge of the launch's settings fragments.
       - Cross-plugin:
@@ -27864,6 +27924,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`debug`** — Debug tools umbrella plugin.
   - Cross-plugin:
     - Imported by: `infra/host/io-health`
+  - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`backend-crash`** — Backend death report renderers: one-line Debug → Reports summaries for backend-crash (worktree, signal, uptime, Bun's panic line), backend-exit (worktree, exit code, booting or how long after ready) and backend-crash-loop (worktree, deaths and span, causes, looping or ended). The backend death report kinds, filed by the gateway through the report outbox for every backend (central and main included) death it did not cause, drained by main: backend-crash (a signal it did not send — the signal, Bun's panic line and bun.report link, the macOS crash report's location), backend-exit (an exit code nobody asked for — the code, whether it died booting or serving) and backend-crash-loop (a worktree that keeps dying: the deaths, their causes, the last one's stderr), each with the dead process's last stderr lines. Main's own deaths are filed by the next main backend that lives long enough to drain the outbox.
       - Web:
@@ -32167,6 +32229,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/date/config`
           - `fields/date/storage`
           - `fields/date/text-cast`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`config`** — Date field factory (dateField) for building field records.
           - Core:
@@ -32808,6 +32872,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/deploy/site-feeds/syndication`
           - `apps/website/pages/tips`
           - `fields/formatted-text/config`
+      - Exemptions:
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`config`** — Formatted text field type: config-render capability (a textarea with the syntax and a live preview drawn by FormattedTextView) plus the formattedTextField factory.
           - Web:
@@ -33055,6 +33123,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps-core/app-launcher`
           - `fields/json/config`
           - `fields/json/storage`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`config`** — JSON field type: config-render capability (read-only formatted JSON for config-v2.fields.renderer) plus the jsonField factory.
           - Web:
@@ -33419,6 +33489,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `fields/formatted-text`
           - `fields/multiline-text/config`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`config`** — Long-text field type: config-render capability (textarea for config-v2.fields.renderer) plus the multilineTextField factory.
           - Web:
@@ -33738,6 +33810,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/reorder-tree/config/renderer`
           - `framework/tooling/codegen`
           - `reorder`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`config`** — Reorder-tree field type: the reorderTreeField factory, normalizeNode and the gallery sample's value. The Config pane's renderer is the renderer sub-plugin.
           - Core:
@@ -33795,6 +33869,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/deploy/site-feeds/syndication`
           - `fields/secret/config`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`config`** — Secret field type: config-render capability (password input for config-v2.fields.renderer) plus the secretField factory; SecretFieldStatusContext lets a form whose owner stores its own secrets say which are set. Central-side secret config reader for auth providers.
           - Web:
@@ -34370,6 +34446,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `integrations/google-maps/page-config`
           - `map/google`
           - `reports/crash`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Test helpers:
         - Core: `@plugins/framework/plugins/browser-server/core/testing`
           - `channelHost` — A host's `start`, as a scenario's `host.start` takes it, whose "worker" is one end of an in-realm `MessageChannel`: the other end runs `serveOverPort` over the server `boot` returns — or, when `boot` throws, reports the failure (`PortHostBootError` on the page side), as a real worker whose graph fails to boot does. `serviceWorkerUrl` is the host module's frame-serving script URL — only a test that stubs `navigator.serviceWorker` registers it.
@@ -36762,6 +36840,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ExemptionMatcher`
               - `Exemptions`
               - `FileCategory`
+              - `LocalPartExemption`
               - `ManifestSource`
               - `ResolvedExemption`
               - `SanctionedExemption`
@@ -36770,6 +36849,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `covers`
               - `createExemptionIndex`
               - `describeExemption`
+              - `describeKind`
               - `exemptManifestPaths`
               - `FILE_CATEGORIES`
               - `FILE_CATEGORY_GLOBS`
@@ -37511,6 +37591,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `networking/no-page-transport` — `web/App.tsx` (sanctioned)
           - `networking/no-request-guard-capability` — `web/install-request-guard.ts` (sanctioned)
           - `dom-access-safety/no-module-scope-dom` — `web/main.tsx` (sanctioned)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Structure:
         - Composition root: yes
     - **`web-sdk`** — Web plugin runtime: slots, contributions, loader
@@ -37823,6 +37904,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `shell/global-action-bar`
       - `tasks/task-draft-form`
       - `wish`
+  - Exemptions:
+    - Exempts itself from:
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
   - Plugins:
     - **`ask`** — Ask equin, web half: the ? menu's entry (Ask equin how to… / Back to your question) and the same entry as an icon in the Wish popover's header, and the AskHost at Core.Root — a draggable card in the chrome's theme (a developer-only Agent instructions header action opening the Ask equin config) holding one threaded conversation with the help agent (AgentThread; a filed task shows as its live status and title, opening in the Agent Manager), above every tab so it follows the user across apps: suggested questions and a first-question box when empty (the first send attaches the focused app, route, tab title and the page outline), minimized to a pill with the step it is on and an unseen dot, its position kept edge-anchored and snapped only near a corner — the card the browser tab's own (a reload keeps it, another tab never takes its run back). A reply sent from another page carries that page (a <page-context> token after the words, drawn as a chip naming the page). Registers the Ask equin config with both model pickers. Ask equin, server half: the help agent's reserved ask_file_task tool (a task with no folder or dependency edges, in the default worktree workspace, filed under Wishes and armed with the configured model so it launches at once), and the Ask equin config (the answering model, the filed tasks' model, the help agent's whole prompt as an editable template).
       - Web:
@@ -37984,6 +38069,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values): `HELP_CATEGORY_ID`
 
 - **`history`** — Umbrella for the reusable version-history primitive: the domain-agnostic versioning engine substrate (more sub-plugins to follow).
+  - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`dialog`** — Reusable version-history UI: the <VersionHistoryDialog> dialog — the timeline as a live DataView with a Restore row action, the active version's preview injected via renderPreview, navigation owned by the host.
       - Web:
@@ -38339,6 +38426,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `no-db-backed-notify` — `server/internal/bytes.ts` (sanctioned)
           - `paths:no-hardcoded-paths` — `server/index.ts` (sanctioned)
           - `ids:pk-declared` — `server/internal/tables.ts` (debt)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Machine:
         - Exports (values): `importAttachmentFile`
       - Plugins:
@@ -38442,6 +38530,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by: `apps/sonata/sources/ultimate-guitar/alignment`
     - **`background`** — Umbrella for what the app runs on its own: the catalog every background mechanism reports into, and the page that lists it.
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`catalog`** — Background activity catalog, browser half: the live read of one entry across both halves of the catalog, the countdown to its next run, and the catalog list (a DataView grouped by kind, with status, trigger in words, next and last run) and entry detail (scope, declaring plugin, recent runs with a row-action slot the mounting app fills, Run now) components — mounted as panes by Debug → Background activity. Background activity catalog: defineBackgroundKind registers a provider (a mechanism that runs things on its own: jobs, warm-ups, timers) that lists its entries with trigger, scope and latest run, its recent runs and an optional Run now; the catalog merges every provider into the pushed background.catalog value (throttled), serves background.recent-runs per entry and POST /api/background/run-now, fills event-triggered entries' event names from contributed BackgroundTriggerSource annotations, and names no provider. Background activity catalog, central half: defineBackgroundKind registers a provider for what the machine-wide central runtime runs on its own, merged into the pushed background.central-catalog value (every entry scope central) with background.central-recent-runs per entry.
           - Web:
@@ -38733,6 +38823,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `ids:pk-declared` — `server/internal/tables.ts` (debt)
           - `investigate:failures-registered` — `core/resources.ts` (sanctioned)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`accounts`** — The Claude accounts' credentials, every host's half: each added account's API key in the secrets store — saved, deleted, and read by the agent at its start (claudeAccountCredential: null for the computer's own Claude Code login, a loud error when an added account's secret is gone).
           - Server:
@@ -40322,6 +40413,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sql-writes:fit:schema` — `machine/internal/crash-recovery.ts`, `machine/internal/queue-lock-no-steal.ts`, `machine/internal/superseded.ts` (sanctioned)
           - `sql-writes:fit:hand-written` — `machine/internal/crash-recovery.ts`, `machine/internal/queue-lock-no-steal.ts`, `machine/internal/superseded.ts` (sanctioned)
           - `react-compiler:no-silent-skips` — `web/components/events-test-view.tsx` (debt)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Shared:
         - Exports (types):
           - `DeleteTargetingBody`
@@ -45413,6 +45505,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `integrations/youtube/audio-fetch`
           - `integrations/youtube/song-videos`
           - `integrations/youtube/song-videos/youtube-search`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Server:
         - Exports (types):
           - `OembedCheck`
@@ -45574,6 +45668,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/plugin-studio/shell`
           - `apps/settings/shell`
           - `layouts/host`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
     - **`route-fallback`** — Loading placeholder for an unmatched pane route while the deferred plugin tier is still loading; renders null once loading settles so a genuinely-invalid URL falls through to not-found.
       - Web:
         - Uses:
@@ -45725,7 +45821,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `page/place/map-layer`
       - `primitives/data-view/map`
   - Exemptions:
-    - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/map-view.tsx` (debt)
+    - Exempts itself from:
+      - `react-compiler:no-silent-skips` — `web/components/map-view.tsx` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`google`** — Google Maps JavaScript API as the map renderer: draws GeoMap overlays (pins as overlays holding each pin's contributed content, Google's own places hidden, paths as polylines, areas as polygons, strokes in resolved theme tones), frames them once and then only from its Fit control, zooms the vector map on the wheel at the user's Scroll zoom speed setting, shows the live-map set-up action until a browser key is set, and replaces Google's silent grey map with an error card when the key is refused. Draws the Live map setup's Map ID preview map. Lazily loaded off the boot wave. Stores the Google map's settings (Scroll zoom speed) so Settings can edit them.
       - Web:
@@ -45923,7 +46021,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/file-viewer/media`
           - `primitives/overlay/image-viewer`
       - Exemptions:
-        - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/media-player.tsx` (debt)
+        - Exempts itself from:
+          - `react-compiler:no-silent-skips` — `web/components/media-player.tsx` (debt)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 
 - **`music`** — Umbrella for music shared across apps: the chord box (a chord's degree colour, numeral and tile), the ambient engine (generative WebAudio music and sound effects), and the background music service (the music apps offer, played from the page root so it outlives the app, one at a time across the browser's tabs, with the action bar's music button).
   - Plugins:
@@ -46055,6 +46156,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/sonata/rich/readout-keyboard`
           - `apps/sonata/sources/chord-grid`
           - `apps/sonata/theory`
+      - Exemptions:
+        - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Core:
         - Exports (types):
           - `Accidental`
@@ -46516,6 +46619,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `no-db-backed-notify` — `central/internal/serve-value.ts`, `server/internal/serve-collection.ts`, `server/internal/serve-value.ts` (sanctioned)
           - `no-raw-websocket` — `e2e/narrowing.ts` (sanctioned)
           - `react-compiler:no-silent-skips` — `web/internal/use-live.ts`, `web/internal/use-pages.ts` (debt)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
         - Exempted by:
           - `framework/central-core` (0 debt)
           - `framework/server-core` (0 debt)
@@ -48734,6 +48838,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wireTransparent`
 
 - **`page`** — Block-based page editor.
+  - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`annotations`** — The annotation family's server-side reading of its audience axis: humanAudienceTypes(), the block types withheld from agents, read off the Editor.BlockData registry at call time.
       - Server:
@@ -52169,6 +52275,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/prototypes/compare/exhibit`
           - `primitives/css/layout-harness`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
     - **`facets`** — Facet-based plugin metadata extraction and docgen pipeline
       - Cross-plugin:
         - Imported by:
@@ -52187,6 +52295,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `plugin-meta/facets/slots`
           - `plugin-meta/facets/structure`
           - `plugin-meta/plugin-tree/faceted`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Core:
         - Exports (types):
           - `DocFact`
@@ -53443,6 +53553,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps` ×3
           - `active-data/plugin-link`
           - `debug/mcp-tools`
+      - Exemptions:
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`dependencies`** — Deduped cargo-tree-style dependency trees in the plugin detail pane: 'Depends on' (recursive forward deps) and 'Used by' (recursive reverse dependents), each marking soft slot-contributions and collapsing DAG diamonds via first-occurrence dedup.
           - Web:
@@ -53636,6 +53748,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `blocking-fs/sync-named` — `core/token-usage.ts` (sanctioned)
 
 - **`primitives`** — Umbrella for cross-cutting client-side primitives used by feature plugins: pane router, tree, live state, networking, editable fields, syntax highlighting, launch buttons.
+  - Exemptions:
+    - Exempts itself from:
+      - `surface-parts/no-spacing-in-feature` — `.` (sanctioned)
+      - `surface-parts:no-spacing-in-feature-css` — `.` (sanctioned)
   - Plugins:
     - **`action-presentation`** — The shrink-ladder seam between a widget and the bar that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room to its neighbours) and reads back the form the region assigned — one hook, both directions. A region can only hand a widget a form that widget declared, so a rich control can never be transformed into something it is not; PanelActionRow renders the 'row' rung, the one IconButton declares — a labelled row that stands alone in the always-mounted overflow panel, never a menu item.
       - Web:
@@ -55639,6 +55755,70 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×11
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
+          - Exemptions:
+            - Exempted by:
+              - `active-data` (1 debt)
+              - `apps-core` (1 debt)
+              - `apps/agent-manager` (1 debt)
+              - `apps/browser` (1 debt)
+              - `apps/chord` (1 debt)
+              - `apps/deploy` (1 debt)
+              - `apps/desktop` (1 debt)
+              - `apps/events` (1 debt)
+              - `apps/file-explorer` (1 debt)
+              - `apps/home` (1 debt)
+              - `apps/isle` (1 debt)
+              - `apps/mail` (1 debt)
+              - `apps/pages` (1 debt)
+              - `apps/places` (1 debt)
+              - `apps/plugin-studio` (1 debt)
+              - `apps/prototypes` (1 debt)
+              - `apps/sonata` (1 debt)
+              - `apps/website` (1 debt)
+              - `auth` (1 debt)
+              - `backup` (1 debt)
+              - `build` (1 debt)
+              - `code-explorer` (1 debt)
+              - `companions/menu-bar` (1 debt)
+              - `companions/panel` (1 debt)
+              - `config_v2` (1 debt)
+              - `conversations` (1 debt)
+              - `debug` (1 debt)
+              - `fields/date` (1 debt)
+              - `fields/formatted-text` (1 debt)
+              - `fields/json` (1 debt)
+              - `fields/multiline-text` (1 debt)
+              - `fields/reorder-tree` (1 debt)
+              - `fields/secret` (1 debt)
+              - `framework/browser-server` (1 debt)
+              - `framework/web-core` (1 debt)
+              - `hints` (1 debt)
+              - `history` (1 debt)
+              - `infra/attachments` (1 debt)
+              - `infra/background` (1 debt)
+              - `infra/claude-cli` (1 debt)
+              - `infra/events-test` (1 debt)
+              - `integrations/youtube` (1 debt)
+              - `layouts/miller` (1 debt)
+              - `map` (1 debt)
+              - `media/player` (1 debt)
+              - `network/live` (1 debt)
+              - `page` (1 debt)
+              - `plugin-meta/exhibits` (1 debt)
+              - `plugin-meta/facets` (1 debt)
+              - `plugin-meta/plugin-view` (1 debt)
+              - `primitives` (0 debt)
+              - `reorder` (1 debt)
+              - `reports` (1 debt)
+              - `review` (1 debt)
+              - `screenshot` (1 debt)
+              - `search` (1 debt)
+              - `shell` (1 debt)
+              - `stats` (1 debt)
+              - `tag-tree` (1 debt)
+              - `tasks` (1 debt)
+              - `ui` (0 debt)
+              - `wish` (1 debt)
         - **`switch`** — On/off switch primitive: SwitchIndicator is the presentational track+knob (a span with no role or handler, safe inside something that is already the click target), and Switch wraps it in its own role=switch button for standalone use.
           - Web:
             - Uses: `primitives/css/ui-kit.cn`
@@ -63582,7 +63762,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `page/editor`
       - `reorder/slot-middleware`
   - Exemptions:
-    - Exempts itself from: `react-compiler:no-silent-skips` — `web/internal/area-writes.ts` (debt)
+    - Exempts itself from:
+      - `react-compiler:no-silent-skips` — `web/internal/area-writes.ts` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Shared:
     - Exports (types): `ReorderableSlot`
     - Exports (values):
@@ -63975,6 +64157,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `networking/no-page-transport` — `web/report.ts` (sanctioned)
       - `investigate:failures-registered` — `core/resources.ts` (sanctioned)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`adaptive-bar`** — Adaptive-bar collector: drains the adaptive-bar primitive's adaptiveBarReportSink into a deduped report whenever a bar's layout contract is violated (it was given no slack, it was written inside another bar, its fit disagrees with the layout engine, its placement never converged, it refused to relocate an iframe, or one of its widgets declared a form it does not render), plus the Debug → Reports summary view. Adaptive-bar report kind: validates the adaptive-bar primitive's layout-contract fault payloads (no-slack = the bar was given no room to give, nested-bar = a measuring bar was written inside another bar's occupant so both claim the same row's slack, row-overflow = on a converged pass the fit blessed the row as fitting and the occupants still stick out of the bar's own content box, no-convergence = the placement never settled, iframe-relocation = a frame the browser cannot move without reloading, empty-rung = a widget declared a smaller form and rendered nothing as it), fingerprints by fault + origin (the innermost UI-context node above the bar's root, falling back to the label that several unrelated bars share) + overflow mode + the offending occupant's id, excluding the per-occurrence lineage path, round evidence and message so one broken bar = one row, and renders a per-fault task — what the bar did instead, the consumer-side fix, and for no-convergence the recorded rounds naming which occupant resized itself. Re-arms periodically (6h) since a broken host re-produces the fault on every mount.
       - Web:
@@ -65026,6 +65209,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Imported by:
       - `review/code-review`
       - `review/plugin-changes`
+  - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`code-review`** — File-by-file code review section for the review pane.
       - Web:
@@ -65410,7 +65595,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/type-scale --line-height-3xs`
     - Imported by: `screenshot/draw-on-app`
   - Exemptions:
-    - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/prompt-form.tsx`, `web/components/screenshot-button.tsx` (debt)
+    - Exempts itself from:
+      - `react-compiler:no-silent-skips` — `web/components/prompt-form.tsx`, `web/components/screenshot-button.tsx` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Shared:
     - Exports (values): `saveScreenshotFile`
   - Plugins:
@@ -65467,6 +65654,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/draw-on-app-button.tsx` (debt)
 
 - **`search`** — Umbrella for the reusable full-text search primitive: the indexed search engine substrate and the reusable quick-find UI.
+  - Exemptions:
+    - Exempts itself from:
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
   - Plugins:
     - **`engine`** — Domain-agnostic indexed full-text search substrate: search_documents table (tsvector GIN), generic index API, the live search.results typed-query value, and the GET /api/search endpoint.
       - Server:
@@ -65634,6 +65825,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `tasks/decisions/inbox`
       - `tasks/supervisor-roles/pane`
       - `tasks/task-detail`
+  - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`action-bar`** — Shared cross-app action set. Defines the ActionBar.Item slot that plugins contribute their toolbar actions to, and the ActionBar.ViewOption slot for view options (surface mode, fullscreen, layout editing) folded behind the bar's gear popover; the global-action-bar plugin renders both, gating each contribution by the audience it declares (a developer-audience one shows only in Developer mode). ActionBar.Activity (background work as a ring around the collapsed bar's health dot) and ActionBar.Glance (compact chips beside it) keep that work visible while the floating bar is collapsed.
       - Web:
@@ -66245,6 +66438,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `stats/responsiveness`
       - `stats/scoreboard`
       - `stats/tasks`
+  - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`commits`** — Commit-based stats: commits and lines of change over time.
       - Web:
@@ -66630,6 +66825,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `velocitySeries`
 
 - **`tag-tree`** — Umbrella for nested tag trees: one per-plugin table of tags (name, parent, colour, icon, fractional rank) declared in three lines, served through one endpoint set, and picked, created, renamed, recoloured, nested and reordered in one shared picker.
+  - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`engine`** — Tag-tree engine (web): useTagTree reads a declared tree live (the whole tree, in rank order) and useTagTreeActions binds the engine's create / create-path / update / move / delete endpoints to it. Tag-tree engine (server): defineTagTreeTable builds a tree's table from its ref, serveTagTree + the TagTrees.Tree contribution register a tree with its carriers, and the ONE /api/tag-trees/:tree endpoint set writes any registered tree under a table lock — create (unique sibling names, appended rank), create path, update, move (positional intent, cycles refused) and delete (children lifted to the parent at the tag's position, carriers rewritten).
       - Web:
@@ -66970,6 +67167,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Endpoint callers:
       - `supervisor-roles`
       - `task-mandate`
+  - Exemptions:
+    - Exempts itself from:
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
   - Plugins:
     - **`attempt-status`** — Single source of truth for Attempt status display metadata — badge tint, dot tint and sentence-case label, so a chip and a badge for the same attempt cannot disagree.
       - Web:
@@ -71025,6 +71226,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `user-path/no-unproven-claim` — `core/internal/mise-bin.ts` (sanctioned)
 
 - **`ui`** — Umbrella for pluggable UI components with switchable visual variants.
+  - Exemptions:
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (sanctioned)
   - Plugins:
     - **`breadcrumb-separator`** — Breadcrumb-separator region (chevron / slash). Contributes its variant-region host into BreadcrumbSlots.Separator.
       - Web:
@@ -73792,7 +73995,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `wish/element-picker`
       - `wish/github-issue`
   - Exemptions:
-    - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/wish-field.tsx` (debt)
+    - Exempts itself from:
+      - `react-compiler:no-silent-skips` — `web/components/wish-field.tsx` (debt)
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
     - **`element-picker`** — The element picker wired into equin's Improve flow: a 'Pick UI element' segment of the Improve pill that opens the Improve popover with the picked element as a <ui-context/> chip, and an 'Attach UI element' button in the task-draft form. The picker, its overlay and the chip are primitives/ui-context/element-picker.
       - Web:

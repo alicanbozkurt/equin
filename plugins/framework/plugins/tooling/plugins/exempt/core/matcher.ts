@@ -76,8 +76,20 @@ export function createExemptionIndex(
   };
 }
 
+/** An exemption's kind with what the kind carries: `debt, task …`, `local part …`. */
+export function describeKind(e: ResolvedExemption): string {
+  switch (e.kind) {
+    case "debt":
+      return `debt, task ${e.task}`;
+    case "local-part":
+      return `local part ${e.part}`;
+    case "sanctioned":
+      return "sanctioned";
+  }
+}
+
 /** One line naming an exemption, for a report: `rule  manifest → path (kind: reason)`. */
 export function describeExemption(e: ResolvedExemption): string {
-  const kind = e.kind === "debt" ? `debt, task ${e.task}` : "sanctioned";
+  const kind = describeKind(e);
   return `${e.rule}  ${e.manifest} → "${e.path}" (${kind}: ${e.reason})`;
 }

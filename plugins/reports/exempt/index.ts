@@ -15,4 +15,12 @@ export default [
     reason:
       "A regressed report (`fixState`, tinted destructive) IS a failure to act on, and reports carry their own investigation: the Fix action on every report notification and the detail pane's Investigate (`investigateReport`), whose task is linked on the row (`reports.task_id`) and drives the worklist. The generic Investigate would file a second, unlinked task about the same report.",
   },
+  {
+    rule: "surface-parts/no-spacing-in-feature",
+    paths: ["."],
+    kind: "debt",
+    task: "task-1795999952-4462c1",
+    reason:
+      "Not migrated to surface parts yet: 1 file states its own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
+  },
 ] satisfies Exemptions;

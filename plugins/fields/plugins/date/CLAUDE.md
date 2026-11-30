@@ -35,6 +35,8 @@ sub-plugins under `plugins/`:
     - `fields/date/config`
     - `fields/date/storage`
     - `fields/date/text-cast`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`config`** — Date field factory (dateField) for building field records.
   - **`data-view-codec`** — Date field type: data-view custom-column value codec (native Date ↔ canonical ISO text).

@@ -120,6 +120,7 @@ export const lintEntries: CollectedEntry[] = [
   { pluginPath: "primitives/plugins/css/plugins/row", id: "primitives.css.row", loader: () => import("@plugins/primitives/plugins/css/plugins/row/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/css/plugins/space-ramp", id: "primitives.css.space-ramp", loader: () => import("@plugins/primitives/plugins/css/plugins/space-ramp/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/css/plugins/spacing", id: "primitives.css.spacing", loader: () => import("@plugins/primitives/plugins/css/plugins/spacing/lint"), dependsOn: [] },
+  { pluginPath: "primitives/plugins/css/plugins/surface-parts", id: "primitives.css.surface-parts", loader: () => import("@plugins/primitives/plugins/css/plugins/surface-parts/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/css/plugins/surface", id: "primitives.css.surface", loader: () => import("@plugins/primitives/plugins/css/plugins/surface/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/css/plugins/text", id: "primitives.css.text", loader: () => import("@plugins/primitives/plugins/css/plugins/text/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/css/plugins/theme-boundary", id: "primitives.css.theme-boundary", loader: () => import("@plugins/primitives/plugins/css/plugins/theme-boundary/lint"), dependsOn: [] },

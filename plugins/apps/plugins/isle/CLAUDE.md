@@ -40,6 +40,10 @@ Isle owns the world; each app owns its building (an `Isle.Building` contribution
 ## Plugin reference
 
 - Description: Isle — the island launcher: every installed app is a building on an illustrated archipelago you walk around; new apps get a generated building and are placed append-only, districts fill, then new islands appear.
+- Exemptions:
+  - Exempts itself from:
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Sub-plugins:
   - **`buildings`** [test helpers] — Isle's building contract (BuildingSpec: a declared footprint, preferred setting, sign, night lights, paint/animate on any 2D context), the watercolour-and-ink painting kit bespoke buildings reuse…
   - **`characters`** — Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle — characterFrame decides the pose (view, walk/idle frame, blink, turn cross-fade) from a character's…

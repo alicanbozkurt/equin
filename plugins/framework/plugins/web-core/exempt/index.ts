@@ -36,4 +36,12 @@ export default [
     reason:
       'The Vite entry point: loaded by index.html\'s <script type="module"> and never imported, so no module graph (bun test, the docgen barrel walk) evaluates it. Mounting React on #root at evaluation is its whole job.',
   },
+  {
+    rule: "surface-parts/no-spacing-in-feature",
+    paths: ["."],
+    kind: "debt",
+    task: "task-1795999952-4462c1",
+    reason:
+      "Not migrated to surface parts yet: 2 files state their own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
+  },
 ] satisfies Exemptions;

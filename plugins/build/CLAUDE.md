@@ -531,7 +531,9 @@ the common case.
     - `upstream`
   - Endpoint callers: `restart-skip`
 - Exemptions:
-  - Exempts itself from: `page-hosts-on-demand` — `web/index.ts` (sanctioned)
+  - Exempts itself from:
+    - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`build-commits`** — Commits included since the previous build, shown in the build detail pane.
   - **`build-fix`** — Launch-agent button in the build detail pane for failed builds, and the same launch as a Build failed notification's Fix (the fix-build notification action).

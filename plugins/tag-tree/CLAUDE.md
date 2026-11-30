@@ -88,6 +88,8 @@ contributions: [
 ## Plugin reference
 
 - Description: Umbrella for nested tag trees: one per-plugin table of tags (name, parent, colour, icon, fractional rank) declared in three lines, served through one endpoint set, and picked, created, renamed, recoloured, nested and reordered in one shared picker.
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`engine`** — Tag-tree engine (web): useTagTree reads a declared tree live (the whole tree, in rank order) and useTagTreeActions binds the engine's create / create-path / update / move / delete endpoints to it.…
   - **`picker`** — The shared tag picker: TagPickerPanel (pure — search or create a typed path, the foldable tree with rolled-up counts, inline create and rename, a ⋯ menu to recolour, nest out and delete, whole-row…

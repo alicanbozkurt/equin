@@ -49,6 +49,8 @@ Entry-point app: a phone-home-screen launcher of every installed app, shown at
   - Uses: `tasks/task-category.TaskCategory`
 - Cross-plugin:
   - Imported by: `apps/home/new-app`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Core:
   - Exports (values): `APPS_CATEGORY_ID`
 - Sub-plugins:

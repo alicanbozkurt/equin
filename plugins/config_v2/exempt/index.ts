@@ -16,4 +16,20 @@ export default [
     reason:
       "The merge corpus is a verbatim record of config documents from git history: it names the plugin ids they held at the time, and rewriting them would no longer be what was merged.",
   },
+  {
+    rule: "surface-parts/no-spacing-in-feature",
+    paths: ["."],
+    kind: "debt",
+    task: "task-1795999952-4462c1",
+    reason:
+      "Not migrated to surface parts yet: 7 files state their own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
+  },
+  {
+    rule: "surface-parts:no-spacing-in-feature-css",
+    paths: ["."],
+    kind: "debt",
+    task: "task-1795999952-4462c1",
+    reason:
+      "Not migrated to surface parts yet: 1 stylesheet declares padding or margin. The entry goes when this app is built from parts.",
+  },
 ] satisfies Exemptions;

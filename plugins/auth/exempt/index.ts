@@ -37,4 +37,12 @@ export default [
     reason:
       "Left uncompiled by the React Compiler — account-detail.tsx: IntegrationAccount (calls a hook carried as a value), AccountControls (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); accounts-pane.tsx: AccountsPane (calls a hook inside a function expression), AccountSummary (calls a hook carried as a value), AccountStatus (calls a hook carried as a value); connect-button.tsx: ConnectButton (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); grant-access-button.tsx: GrantAccessButton (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); oauth-client-setup.tsx: OAuthClientSetup (unsupported syntax: Handle TryStatement without a catch clause); scope-grant-notice.tsx: GatedNotice (calls a hook carried as a value).",
   },
+  {
+    rule: "surface-parts/no-spacing-in-feature",
+    paths: ["."],
+    kind: "debt",
+    task: "task-1795999952-4462c1",
+    reason:
+      "Not migrated to surface parts yet: 2 files state their own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
+  },
 ] satisfies Exemptions;

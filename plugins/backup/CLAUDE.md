@@ -236,6 +236,7 @@ row with a rising count and a new source starting to fail mints its own.
   - Exempts itself from:
     - `ids:pk-declared` — `server/internal/tables.ts` (debt)
     - `boundaries/no-platform-api` — `server/internal/assemble-archive.ts`, `server/internal/reconcile-backups.ts` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Shared:
   - Exports (values): `runBackup`
 - Sub-plugins:

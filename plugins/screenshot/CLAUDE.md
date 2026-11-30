@@ -58,7 +58,9 @@
     - `ui/tokens/type-scale --line-height-3xs`
   - Imported by: `screenshot/draw-on-app`
 - Exemptions:
-  - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/prompt-form.tsx`, `web/components/screenshot-button.tsx` (debt)
+  - Exempts itself from:
+    - `react-compiler:no-silent-skips` — `web/components/prompt-form.tsx`, `web/components/screenshot-button.tsx` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Shared:
   - Exports (values): `saveScreenshotFile`
 - Sub-plugins:

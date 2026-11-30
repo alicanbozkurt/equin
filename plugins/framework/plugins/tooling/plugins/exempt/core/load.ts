@@ -90,8 +90,9 @@ export function isLintRuleId(rule: string): boolean {
 
 /**
  * The problems with exemptions' rule ids against a live rule set: an id no
- * live rule declares, one whose owner declared it `closed`, or a `debt` entry
- * for one whose owner declared it `noDebt` (sanctioned-only). One function, so
+ * live rule declares, one whose owner declared it `closed`, or a `debt` or
+ * `local-part` entry for one whose owner declared it `noDebt`
+ * (sanctioned-only). One function, so
  * the lint config build, the check runner and `exempt:manifests-valid` cannot
  * disagree about what a bad id is.
  */
@@ -113,9 +114,9 @@ export function ruleIdProblems(
       problems.push(
         `${e.manifest} exempts "${e.path}" from ${e.rule}, which no lint rule or check declares exemptable`,
       );
-    } else if (e.kind === "debt" && live.noDebt.has(e.rule)) {
+    } else if (e.kind !== "sanctioned" && live.noDebt.has(e.rule)) {
       problems.push(
-        `${e.manifest} exempts "${e.path}" from ${e.rule} as debt, but its owner declares it sanctioned-only (noDebt) — fix the violation, or, if this is a permanent home of the idiom, declare it kind: "sanctioned" with its reason`,
+        `${e.manifest} exempts "${e.path}" from ${e.rule} as ${e.kind === "debt" ? "debt" : "a local part"}, but its owner declares it sanctioned-only (noDebt) — fix the violation, or, if this is a permanent home of the idiom, declare it kind: "sanctioned" with its reason`,
       );
     }
   }

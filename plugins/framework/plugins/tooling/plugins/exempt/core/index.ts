@@ -4,6 +4,7 @@ export type {
   ExemptionKind,
   Exemptions,
   ResolvedExemption,
+  LocalPartExemption,
   SanctionedExemption,
 } from "./types";
 export type { ExemptableRuleId } from "./rule-ids.generated";
@@ -30,5 +31,9 @@ export {
   ruleIdProblems,
 } from "./load";
 export type { ManifestSource } from "./load";
-export { createExemptionIndex, describeExemption } from "./matcher";
+export {
+  createExemptionIndex,
+  describeExemption,
+  describeKind,
+} from "./matcher";
 export type { ExemptionIndex, ExemptionMatcher } from "./matcher";

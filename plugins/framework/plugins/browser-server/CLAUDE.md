@@ -384,6 +384,8 @@ reaching the server, detach on unmount).
     - `integrations/google-maps/page-config`
     - `map/google`
     - `reports/crash`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Test helpers:
   - Core: `@plugins/framework/plugins/browser-server/core/testing`
     - `channelHost` — A host's `start`, as a scenario's `host.start` takes it, whose "worker" is one end of an in-realm `MessageChannel`: the other end runs `serveOverPort` over the server `boot` returns — or, when `boot` throws, reports the failure (`PortHostBootError` on the page side), as a real worker whose graph fails to boot does. `serviceWorkerUrl` is the host module's frame-serving script URL — only a test that stubs `navigator.serviceWorker` registers it.

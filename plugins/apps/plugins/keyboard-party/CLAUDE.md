@@ -5,6 +5,8 @@
 ## Plugin reference
 
 - Description: Keyboard Party — a keyboard toy for a small child: every key answers with its own animation and sound.
+- Exemptions:
+  - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Sub-plugins:
   - **`isle-building`** — Keyboard Party's building on Isle: the party tent, a striped canvas big top with balloons at its sides and three giant keycaps (A, S, D) by the entrance — each goes down in turn with a puff of paper…
   - **`party`** [exempt] — Keyboard Party's stage: every key plays its own animation and sound (letters bring a picture, a word and speech; digits count; space, Enter, arrows, Backspace and modifiers each have their own…

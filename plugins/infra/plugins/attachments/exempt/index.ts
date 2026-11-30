@@ -23,4 +23,12 @@ export default [
     reason:
       "Phase-1 baseline of the unified prefixed ids: this table's `id` primary key names no id kind yet. Declare the kind (`defineIdKind`) and key the table with `idColumn` / `idKindField` (or `externalIdColumn` for an id minted elsewhere) in its migration phase, then delete this entry.",
   },
+  {
+    rule: "surface-parts/no-spacing-in-feature",
+    paths: ["."],
+    kind: "debt",
+    task: "task-1795999952-4462c1",
+    reason:
+      "Not migrated to surface parts yet: 1 file states its own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
+  },
 ] satisfies Exemptions;

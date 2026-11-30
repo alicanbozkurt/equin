@@ -51,6 +51,8 @@
     - `stats/responsiveness`
     - `stats/scoreboard`
     - `stats/tasks`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`commits`** — Commit-based stats: commits and lines of change over time.
   - **`cost`** [1 sub-plugin] — Token usage and dollar cost across Claude Code sessions, with per-conversation breakdown. Stats → Cost: token usage and dollar cost of every Claude Code session, conversation and one-shot call, read…

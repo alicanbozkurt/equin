@@ -7,6 +7,8 @@
 - Description: Debug tools umbrella plugin.
 - Cross-plugin:
   - Imported by: `infra/host/io-health`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`backend-crash`** — Backend death report renderers: one-line Debug → Reports summaries for backend-crash (worktree, signal, uptime, Bun's panic line), backend-exit (worktree, exit code, booting or how long after ready)…
   - **`backend-held`** — Backend-held report renderer: a one-line Debug → Reports summary for the backend-held kind (the rule — silent or kept-alive —, the connection, the backend it holds up and for how long). The…

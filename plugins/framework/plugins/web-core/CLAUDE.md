@@ -182,6 +182,7 @@ bun run test:dom plugins/framework/plugins/web-core/web/__tests__/plugin-render.
     - `networking/no-page-transport` — `web/App.tsx` (sanctioned)
     - `networking/no-request-guard-capability` — `web/install-request-guard.ts` (sanctioned)
     - `dom-access-safety/no-module-scope-dom` — `web/main.tsx` (sanctioned)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Structure:
   - Composition root: yes
 

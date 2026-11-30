@@ -153,6 +153,10 @@
   - Endpoint callers:
     - `supervisor-roles`
     - `task-mandate`
+- Exemptions:
+  - Exempts itself from:
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Sub-plugins:
   - **`attempt-status`** — Single source of truth for Attempt status display metadata — badge tint, dot tint and sentence-case label, so a chip and a badge for the same attempt cannot disagree.
   - **`attempt-view`** — Main pane at /a/:id showing an attempt's conversations on the left and the selected conversation on the right. Adds a toolbar button to the conversation view to switch into it.

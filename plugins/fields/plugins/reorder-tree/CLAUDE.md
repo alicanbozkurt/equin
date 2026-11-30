@@ -31,6 +31,8 @@ type means adding a line there (see `reorder/node-types`).
     - `fields/reorder-tree/config/renderer`
     - `framework/tooling/codegen`
     - `reorder`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`config`** [1 sub-plugin] — Reorder-tree field type: the reorderTreeField factory, normalizeNode and the gallery sample's value. The Config pane's renderer is the renderer sub-plugin.
 

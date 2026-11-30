@@ -55,6 +55,23 @@ const exemptionSchema = z.discriminatedUnion("kind", [
         .min(1, "a debt exemption names the task that removes it"),
     })
     .strict(),
+  z
+    .object({
+      ...base,
+      // A local part is a component in a file of its own: a directory entry
+      // would exempt everything beside it under the part's name.
+      paths: z
+        .array(
+          pathSchema.refine((p) => /\.[a-z0-9]+$/i.test(p), {
+            message:
+              "a local part names its file (a path with an extension), never a directory",
+          }),
+        )
+        .min(1),
+      kind: z.literal("local-part"),
+      part: z.string().trim().min(1, "a local part names its shape"),
+    })
+    .strict(),
 ]);
 
 const manifestSchema = z.array(exemptionSchema);
@@ -98,9 +115,14 @@ export function resolveManifest(
         target: resolveTarget(plugin, path),
         reason: e.reason,
       };
-      return e.kind === "debt"
-        ? { ...common, kind: "debt", task: e.task }
-        : { ...common, kind: "sanctioned" };
+      switch (e.kind) {
+        case "debt":
+          return { ...common, kind: "debt", task: e.task };
+        case "local-part":
+          return { ...common, kind: "local-part", part: e.part };
+        case "sanctioned":
+          return { ...common, kind: "sanctioned" };
+      }
     }),
   );
 }

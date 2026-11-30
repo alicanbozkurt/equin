@@ -72,6 +72,8 @@ contributions: [
   - Imported by:
     - `review/code-review`
     - `review/plugin-changes`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`code-review`** — File-by-file code review section for the review pane.
   - **`plugin-changes`** (excluded) — Shows which plugins were added/modified and their public API diff. Computes structured diffs of plugin public APIs between the worktree and main, and serves one push's (review.push-plugin-changes).

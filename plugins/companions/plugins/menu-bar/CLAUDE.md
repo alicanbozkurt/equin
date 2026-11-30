@@ -378,7 +378,9 @@ helper build and reloads the tray onto it
     - `companions/menu-bar/wish`
     - `shell/notifications/native`
 - Exemptions:
-  - Exempts itself from: `gateway-port:no-port-literal` — `rust/src/gateway.rs` (sanctioned)
+  - Exempts itself from:
+    - `gateway-port:no-port-literal` — `rust/src/gateway.rs` (sanctioned)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`app-grid`** — The menu-bar panel's app grid (MenuBar.Section 'apps'): every Apps.App but the current app and the home app (the desktop included: its URL is its base path as a route prefix) — as the icons DataView…
   - **`app-window`** — An installed app window's bridge to the native helper (window.equinWindow), read once per document: useNativeFileDrag() is the window's native file drag — drag host paths out as real files, the drag…

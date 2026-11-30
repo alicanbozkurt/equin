@@ -35,7 +35,10 @@ export default [
 - `paths` — a file, or a directory (its whole subtree, child plugins included),
   or `"."` for the whole plugin. No globs, no `..`, nothing absolute, canonical
   spelling only: a plugin can only exempt its own files.
-- `kind: "sanctioned"` — a permanent, legitimate use. `kind: "debt"` — a
+- `kind: "sanctioned"` — a permanent, legitimate use. `kind: "local-part"` —
+  also permanent: a component this plugin wrote for a shape the shared
+  vocabulary lacks; it names its `part` (`./equin exempt list --local-parts`
+  is the census). `kind: "debt"` — a
   violation tracked for removal; it names its `task`. A debt entry's `rule` is
   typed `DebtableRuleId` (the same generated file): every exemptable id but the
   ones declared `noDebt`.
@@ -113,7 +116,7 @@ owner is silent (the rule names no owner, so it fires there).
 
 ## Finding exemptions
 
-- `./equin exempt list [--rule <id>] [--plugin <path>] [--debt]` — every
+- `./equin exempt list [--rule <id>] [--plugin <path>] [--debt] [--local-parts]` — every
   declared exemption grouped by rule → plugin → path (kind, reason, task for
   debt), with counts per rule and a total. `--debt` is the burndown list.
 - Plugin docs: an exempting plugin lists "Exempts itself from", the owner of
@@ -143,6 +146,7 @@ owner is silent (the rule names no owner, so it fires there).
     - `ExemptionMatcher`
     - `Exemptions`
     - `FileCategory`
+    - `LocalPartExemption`
     - `ManifestSource`
     - `ResolvedExemption`
     - `SanctionedExemption`
@@ -151,6 +155,7 @@ owner is silent (the rule names no owner, so it fires there).
     - `covers`
     - `createExemptionIndex`
     - `describeExemption`
+    - `describeKind`
     - `exemptManifestPaths`
     - `FILE_CATEGORIES`
     - `FILE_CATEGORY_GLOBS`

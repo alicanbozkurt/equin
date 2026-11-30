@@ -15,6 +15,8 @@
     - `apps/deploy/site-feeds/editor`
     - `apps/deploy/site-feeds/syndication`
     - `apps/deploy/site-messages/inbox`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Core:
   - Exports (values): `DEPLOY_CATEGORY_ID`
 - Sub-plugins:

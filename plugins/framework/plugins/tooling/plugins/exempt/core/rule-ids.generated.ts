@@ -227,6 +227,8 @@ export type ExemptableRuleId =
   | "sql-writes:fit:hand-written"
   | "sql-writes:fit:schema"
   | "static-render/sync-external-store-server-snapshot"
+  | "surface-parts/no-spacing-in-feature"
+  | "surface-parts:no-spacing-in-feature-css"
   | "surface/no-adhoc-surface"
   | "test-layout/bun-sync-settle-matchers"
   | "test-layout/no-registered-partial-fake"

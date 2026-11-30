@@ -233,6 +233,7 @@ Behavior:
   - Exempts itself from:
     - `check-thread-safety/no-blocking-check-work` — `check/index.ts` (debt)
     - `react-compiler:no-silent-skips` — `web/internal/code-chain.tsx` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Test helpers:
   - Web: `@plugins/active-data/web/testing`
     - `activeDataPlugin`

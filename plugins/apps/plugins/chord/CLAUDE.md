@@ -49,6 +49,10 @@ What exists today:
 - Description: Chord — a chord ear trainer that plays loops of real songs whose chords you have turned on, asks you to name each chord, and keeps track of how well you know each one.
 - Cross-plugin:
   - Imported by: `apps/chord/song-index`
+- Exemptions:
+  - Exempts itself from:
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Sub-plugins:
   - **`curriculum`** [exempt] — The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live…
   - **`isle-building`** — Chord's building on Isle: the bandstand, a Belle-Époque park music kiosk — cast-iron columns, a swooping green copper roof with a gilt lyre vane, a stage set with piano, bass, guitar, accordion and…

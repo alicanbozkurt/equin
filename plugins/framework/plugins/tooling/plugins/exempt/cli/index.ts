@@ -9,7 +9,10 @@ export default defineCliCommand({
   name: "exempt",
   description: "Inspect the exemptions plugins declare in exempt/index.ts",
   subcommands: [
-    defineCliCommand<[], { rule?: string; plugin?: string; debt?: boolean }>({
+    defineCliCommand<
+      [],
+      { rule?: string; plugin?: string; debt?: boolean; localParts?: boolean }
+    >({
       name: "list",
       description:
         "List every declared exemption, grouped by rule: plugin, path, kind and " +
@@ -27,6 +30,11 @@ export default defineCliCommand({
         {
           flags: "--debt",
           description: "Only debt exemptions (the burndown list, with tasks)",
+        },
+        {
+          flags: "--local-parts",
+          description:
+            "Only local-part exemptions (the census of app-local parts, by name)",
         },
       ],
       run: () => import("./list"),

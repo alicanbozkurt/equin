@@ -327,6 +327,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
   - Exempts itself from:
     - `ids:pk-declared` — `server/internal/tables-turn-completed-event.ts` (debt)
     - `boundaries/no-platform-api` — `server/internal/lifecycle.ts`, `server/internal/locate-cut.ts`, `server/internal/status-reconciler.ts` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`agent-launch`** — What every app-launched agent starts with, whatever runtime hosts it: the agent process's allowlisted environment (the env -i wrapper, the values it delivers, its PATH and login shell…
   - **`agent-thread`** [exempt] — Agent thread: the embedded conversation view apps host for the background agents they start — <AgentThread> (user bubbles, the agent's tool calls as a live step list labelled through the…

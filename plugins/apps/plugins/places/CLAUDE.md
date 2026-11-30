@@ -5,6 +5,8 @@
 ## Plugin reference
 
 - Description: Places — the places you want to go and have been, on a map: saved Google places organised by one nested tag tree, coloured by their tags.
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`ask`** [exempt] — Ask Sonnet in the Places search bar, server half (portable): the Places task category and the conversations_ext_places_ask side-table of the Google candidates each run has seen, served lookup-only…
   - **`fixtures`** — Places fixtures, server half: writePlacesFixture writes a PlacesFixture through the app's real write paths — the starter tag tree a fresh install seeds, the fixture's tags through the tag tree's own…

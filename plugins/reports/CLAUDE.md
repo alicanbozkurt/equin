@@ -285,6 +285,7 @@ before it) beside the total, worded by `formatReportActivity`
   - Exempts itself from:
     - `networking/no-page-transport` — `web/report.ts` (sanctioned)
     - `investigate:failures-registered` — `core/resources.ts` (sanctioned)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`adaptive-bar`** — Adaptive-bar collector: drains the adaptive-bar primitive's adaptiveBarReportSink into a deduped report whenever a bar's layout contract is violated (it was given no slack, it was written inside…
   - **`caret-flight`** — Caret-flight collector: drains the page editor's caretFlightReportSink into a report whenever a claimed caret landing is abandoned and the keystrokes it was holding had to be replayed into the…

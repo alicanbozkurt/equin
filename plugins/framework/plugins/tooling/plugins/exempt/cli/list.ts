@@ -2,6 +2,7 @@ import type { CliAction } from "@plugins/framework/plugins/cli/core";
 import { loadRepoFiles } from "@plugins/framework/plugins/tooling/core";
 import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
 import {
+  describeKind,
   loadExemptions,
   type ResolvedExemption,
 } from "@plugins/framework/plugins/tooling/plugins/exempt/core";
@@ -25,7 +26,7 @@ const byText = (a: string, b: string): number => a.localeCompare(b);
 /** `./equin exempt list`: a pure read of the manifests, no op, no grant. */
 const run: CliAction<
   [],
-  { rule?: string; plugin?: string; debt?: boolean }
+  { rule?: string; plugin?: string; debt?: boolean; localParts?: boolean }
 > = async (opts) => {
   const all = await loadExemptions(
     await loadRepoFiles(await getWorktreeRoot()),
@@ -35,7 +36,8 @@ const run: CliAction<
     (e) =>
       (opts.rule === undefined || e.rule === opts.rule) &&
       (plugin === undefined || e.plugin === plugin) &&
-      (opts.debt !== true || e.kind === "debt"),
+      (opts.debt !== true || e.kind === "debt") &&
+      (opts.localParts !== true || e.kind === "local-part"),
   );
   if (selected.length === 0) {
     console.log("No exemptions match.");
@@ -57,17 +59,17 @@ const run: CliAction<
         a.path.localeCompare(b.path),
       );
       for (const e of sorted) {
-        const kind = e.kind === "debt" ? `debt, ${e.task}` : "sanctioned";
-        console.log(`    ${e.path} [${kind}]`);
+        console.log(`    ${e.path} [${describeKind(e)}]`);
         console.log(`      ${e.reason}`);
       }
     }
     console.log("");
   }
-  const totalDebt = selected.filter((e) => e.kind === "debt").length;
+  const count = (kind: ResolvedExemption["kind"]): number =>
+    selected.filter((e) => e.kind === kind).length;
   console.log(
     `${selected.length} exemption${selected.length === 1 ? "" : "s"} across ${rules.size} rule${rules.size === 1 ? "" : "s"}` +
-      ` (${totalDebt} debt, ${selected.length - totalDebt} sanctioned)`,
+      ` (${count("debt")} debt, ${count("local-part")} local parts, ${count("sanctioned")} sanctioned)`,
   );
 };
 

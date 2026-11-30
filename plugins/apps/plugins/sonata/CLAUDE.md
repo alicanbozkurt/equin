@@ -7,6 +7,10 @@
 - Description: Sonata — extensible piano and music app.
 - Cross-plugin:
   - Imported by: `apps/sonata/sources/midi/folders`
+- Exemptions:
+  - Exempts itself from:
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Sub-plugins:
   - **`audio`** [exempt] [7 sub-plugins] — Audio playback umbrella for Sonata: engine + instruments.
   - **`background-music`** — Sonata in the background music service (music/background): a song still playing when the Sonata page went away (Keep playing across apps on) is the service's Sonata source — listed only while there…

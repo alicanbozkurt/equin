@@ -5,7 +5,7 @@ import type { PluginId } from "@plugins/framework/plugins/plugin-id/core";
 export interface DeclaredExemption {
   rule: string;
   paths: string[];
-  kind: "sanctioned" | "debt";
+  kind: "sanctioned" | "debt" | "local-part";
 }
 
 /** A plugin that exempts itself from a rule this plugin owns. */

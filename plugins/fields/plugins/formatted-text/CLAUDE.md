@@ -102,6 +102,10 @@ Tests: `core/internal/parse.test.ts`.
     - `apps/deploy/site-feeds/syndication`
     - `apps/website/pages/tips`
     - `fields/formatted-text/config`
+- Exemptions:
+  - Exempts itself from:
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Sub-plugins:
   - **`config`** — Formatted text field type: config-render capability (a textarea with the syntax and a live preview drawn by FormattedTextView) plus the formattedTextField factory.
 

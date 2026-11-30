@@ -43,6 +43,8 @@
     - `apps/sonata/rich/readout-keyboard`
     - `apps/sonata/sources/chord-grid`
     - `apps/sonata/theory`
+- Exemptions:
+  - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Core:
   - Exports (types):
     - `Accidental`

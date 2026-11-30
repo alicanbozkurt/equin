@@ -135,6 +135,7 @@ curl -sX POST http://<ns>.localhost:<port>/api/events-test/queue-saturate \
     - `sql-writes:fit:schema` — `machine/internal/crash-recovery.ts`, `machine/internal/queue-lock-no-steal.ts`, `machine/internal/superseded.ts` (sanctioned)
     - `sql-writes:fit:hand-written` — `machine/internal/crash-recovery.ts`, `machine/internal/queue-lock-no-steal.ts`, `machine/internal/superseded.ts` (sanctioned)
     - `react-compiler:no-silent-skips` — `web/components/events-test-view.tsx` (debt)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Shared:
   - Exports (types):
     - `DeleteTargetingBody`

@@ -5,6 +5,8 @@
 ## Plugin reference
 
 - Description: Agent manager app shell and layout.
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`icons`** — Contributes the agent icon family (agentIcons) to Icons.Family, so a scope whose iconFamily is agent — the Mist theme's — draws its glyphs.
   - **`isle-building`** — The Agent Manager's building on Isle: the automaton works — a factory of riveted copper and brass plate under a sawtooth roof of north lights, a round furnace port in each gable, two iron stacks and…

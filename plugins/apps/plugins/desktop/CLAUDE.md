@@ -7,6 +7,8 @@
 - Description: Desktop — the floating-window desktop mode as an app: windows over a wallpaper, one bottom shelf (launcher, pinned apps, running windows, tray), virtual desktops, overview and a window switcher.
 - Cross-plugin:
   - Imported by: `apps/desktop/wallpaper`
+- Exemptions:
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Sub-plugins:
   - **`fullscreen-budget`** — The desktop.fullscreen-budget job: after each of main's successful builds, measures the elements the desktop ↔ full screen switch restyles (enter and exit, one window and four, on the demo's seeded…
   - **`isle-building`** — Desktop's building on Isle: the window gallery — a hall under a glasshouse roof beside a spired tower, glazed screens boxed out on iron tracks over a painted backdrop, a shelf of things kept to hand…
