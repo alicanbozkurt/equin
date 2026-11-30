@@ -7225,12 +7225,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell/health-report.HealthReport`
             - Exports (values): `MailProviderChoice`
           - Server:
-            - Contributes: 25 contributions — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
-              - `backup-data-exclusion` ×6
-              - `change-feed-exclusion` ×6
-              - `fork-data-exclusion` ×6
+            - Contributes: 29 contributions — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
+              - `backup-data-exclusion` ×7
+              - `change-feed-exclusion` ×7
+              - `fork-data-exclusion` ×7
               - `resource.declare` ×5
               - `ConfigV2.Register` ×2
+              - `mail.enricher` "Attachments"
             - Uses:
               - `apps/mail/provider.MailProviders`
               - `config_v2.ConfigV2`
@@ -7255,6 +7256,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `MailAttachmentRead`
               - `MailCache`
+              - `MailEnricher`
+              - `MailEnricherResult`
               - `MailSender`
               - `MailThreadRead`
             - Exports (values):
@@ -7263,10 +7266,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `_mailQueries`
               - `_mailQueryMembers`
               - `_mailThreadBodies`
+              - `_mailThreadEnrichments`
               - `_mailThreads`
               - `CACHE_TABLES`
+              - `defineMailEnricher`
               - `mailCache`
               - `mailCacheReads`
+              - `MailEnrichers`
               - `MailThreadUnavailableError`
               - `onMailThreadsChanged`
             - Register:
@@ -7310,6 +7316,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailOpUndo`
               - `MailPrimaryAction`
               - `MailPushStatus`
+              - `MailRowAttachment`
               - `MailThreadOp`
               - `MailThreadRow`
               - `MailThreadsRefusal`
@@ -7320,6 +7327,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `deleteMailLabel`
               - `inMailTrash`
               - `isMailRole`
+              - `MAIL_ROW_ATTACHMENTS_MAX`
               - `MAIL_THREADS_MAX_LIMIT`
               - `MAIL_THREADS_REFUSALS`
               - `mailAccountConfig`
@@ -7766,7 +7774,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `localMail`
               - Cross-plugin:
                 - Imported by: `apps/mail/fixtures`
-        - **`reader`** — The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files opened in a tab or downloaded. Opening marks nothing read. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
+        - **`reader`** — The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files opened in a tab or downloaded. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened in a tab. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
           - Server:
             - Contributes:
               - `resource.declare` "mail.inline-images"
@@ -7820,7 +7828,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/loading.Loading`
               - `primitives/networking.useTransport`
               - `ui/icons.Icon`
-            - Exports (values): `ThreadReader`
+            - Exports (values):
+              - `MailFileChip`
+              - `ThreadReader`
           - Machine:
             - Uses: `infra/endpoints.machineHandler`
             - Routes: `GET /api/mail/image/:sig`
@@ -7925,12 +7935,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-thread"
               - `Pane.Register` "mail-threads"
               - `thread-actions` "triage" → `RowTriage`
-            - Uses: 59 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 60 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×9
               - `network/live/live-state` ×5
               - `primitives/css/ui-kit` ×5
               - `primitives/pane` ×4
               - `apps/mail/compose` ×2
+              - `apps/mail/reader` ×2
               - `infra/endpoints` ×2
               - `network/live` ×2
               - `primitives/css/spacing` ×2
@@ -7938,7 +7949,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker` ×2
               - `apps/mail/cache.MailProviderChoice`
               - `apps/mail/provider.MailProviderConnect`
-              - `apps/mail/reader.ThreadReader`
               - `fields/date/format.useDateFormatter`
               - `network/live/optimistic-mutation.writeRows`
               - `primitives/app-shell.AppShellBrand`

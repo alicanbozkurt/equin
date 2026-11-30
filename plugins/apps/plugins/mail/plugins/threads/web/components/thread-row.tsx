@@ -11,6 +11,7 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import type { MailThreadRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import type { MailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { MailFileChip } from "@plugins/apps/plugins/mail/plugins/reader/web";
 import {
   avatarColor,
   fullName,
@@ -125,19 +126,56 @@ export function ThreadRow({
       ) : null}
     </Text>
   );
+  const file = thread.attachments[0];
+  const more = thread.attachmentCount - 1;
+  // The files, once the thread was read in full (its enrichment): the first
+  // one's name as the prototype's chip, and how many more. Before that the
+  // summary's paperclip alone, dimmed — its files are still being read (and
+  // it may turn out to have none: an inline image only).
+  const files =
+    file !== undefined ? (
+      <Line className="gap-xs">
+        <MailFileChip
+          threadId={thread.id}
+          messageId={file.messageId}
+          partId={file.partId}
+          filename={file.filename}
+          size={file.size}
+        />
+        {more > 0 ? (
+          <Text
+            variant="caption"
+            tone="faint"
+            className="tabular-nums"
+            title={thread.attachments
+              .slice(1)
+              .map((a) => a.filename)
+              .join(", ")}
+          >
+            +{more}
+          </Text>
+        ) : null}
+      </Line>
+    ) : thread.hasAttachment ? (
+      <Icon
+        icon={attachIcon}
+        className={cn(
+          "size-3.5 text-faint-foreground",
+          !thread.enriched && "opacity-60",
+        )}
+        aria-label="Has attachments"
+        // Pending: its files are read in the background when Gmail's minute
+        // has room, so it says what is still to come, not that it is running.
+        title={thread.enriched ? undefined : "Attachment names still to come"}
+      />
+    ) : null;
   const marks =
-    labels.length > 0 || thread.hasAttachment ? (
+    labels.length > 0 || files !== null ? (
       <Line className="gap-sm">
         {labels.map((l) => (
           <LabelChip key={l.id} name={l.name} color={l.color} />
         ))}
-        {thread.hasAttachment ? (
-          <Icon
-            icon={attachIcon}
-            className="size-3.5 text-faint-foreground"
-            aria-label="Has attachments"
-          />
-        ) : null}
+        {files}
       </Line>
     ) : null;
   const time = (

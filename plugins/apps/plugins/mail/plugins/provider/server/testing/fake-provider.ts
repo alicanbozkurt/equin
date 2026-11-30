@@ -115,6 +115,15 @@ export type FakeMailProviderOptions = {
   push?: MailPush;
   /** The send-as identity's name and signature (default: none set; its address is the account's). */
   identity?: Pick<SendIdentity, "displayName" | "signature">;
+  /**
+   * Answer `hasAttachments` and the `hasAttachment` query as Gmail does
+   * (a header hint and `has:attachment`): an inline `cid:` image counts.
+   * The content stays exact (the image is `inline`). `"query-only"`: only
+   * the query counts it, the summary is exact — Gmail's newsletter whose
+   * inline images sit under `multipart/related` (no paperclip hint, yet
+   * `has:attachment` lists it). Default false: exact.
+   */
+  inlineCountsAsAttachment?: boolean | "query-only";
 };
 
 const DEFAULT_ROLES = [
@@ -258,14 +267,22 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
   /** An inline `cid:` image is part of the body: the reader lists it as no file. */
   const isInline = (a: FakeAttachment) => a.contentId !== undefined;
   /** Whether the message carries a file the reader lists. */
-  const hasFiles = (m: FakeMessage) => m.attachments.some((a) => !isInline(a));
+  const hasFiles = (m: FakeMessage) =>
+    m.attachments.some(
+      (a) => opts.inlineCountsAsAttachment === true || !isInline(a),
+    );
+  /** What the `hasAttachment` query matches. */
+  const queryHasFiles = (m: FakeMessage) =>
+    opts.inlineCountsAsAttachment === "query-only"
+      ? m.attachments.length > 0
+      : hasFiles(m);
 
   function row(m: FakeMessage) {
     return {
       mailboxes: [...m.mailboxes],
       unread: m.unread,
       starred: m.starred,
-      hasAttachment: hasFiles(m),
+      hasAttachment: queryHasFiles(m),
       date: m.date,
       from: addr(m.from),
       to: m.to.map(addr).join(", "),

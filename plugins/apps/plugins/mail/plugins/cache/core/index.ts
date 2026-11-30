@@ -1,7 +1,9 @@
 export {
+  MAIL_ROW_ATTACHMENTS_MAX,
   MAIL_THREADS_MAX_LIMIT,
   MAIL_THREADS_REFUSALS,
   mailThreads,
+  type MailRowAttachment,
   type MailThreadRow,
   type MailThreadsRefusal,
 } from "./internal/threads";

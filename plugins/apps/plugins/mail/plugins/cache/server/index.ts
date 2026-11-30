@@ -38,11 +38,22 @@ import {
 
 export { CACHE_TABLES } from "./internal/declarations";
 export {
+  defineMailEnricher,
+  MailEnrichers,
+  type MailEnricher,
+  type MailEnricherResult,
+} from "./internal/enrichment";
+import {
+  attachmentsEnricher,
+  MailEnrichers as Enrichers,
+} from "./internal/enrichment";
+export {
   _mailAccounts,
   _mailMailboxes,
   _mailQueries,
   _mailQueryMembers,
   _mailThreadBodies,
+  _mailThreadEnrichments,
   _mailThreads,
 } from "./internal/tables";
 
@@ -71,6 +82,8 @@ export default {
     ...cacheTableExclusions,
     ConfigV2.Register({ descriptor: mailCacheConfig }),
     ConfigV2.Register({ descriptor: mailAccountConfig }),
+    // The cache's own enricher: the files a row names, and whether it has any.
+    Enrichers.Enricher(attachmentsEnricher),
   ],
   register: [
     mailQueriesRetention,

@@ -22,6 +22,7 @@ export const serverListEntries: Readonly<
     { node: "apps/plugins/mail/plugins/cache#machine", entry: {"reason":"Mail cache: a worktree reads its own from the provider on demand (a copy would share main's change cursor).","table":"mail_queries"} },
     { node: "apps/plugins/mail/plugins/cache#machine", entry: {"reason":"Mail cache: a worktree reads its own from the provider on demand (a copy would share main's change cursor).","table":"mail_query_members"} },
     { node: "apps/plugins/mail/plugins/cache#machine", entry: {"reason":"Mail cache: a worktree reads its own from the provider on demand (a copy would share main's change cursor).","table":"mail_thread_bodies"} },
+    { node: "apps/plugins/mail/plugins/cache#machine", entry: {"reason":"Mail cache: a worktree reads its own from the provider on demand (a copy would share main's change cursor).","table":"mail_thread_enrichments"} },
     { node: "apps/plugins/mail/plugins/compose#machine", entry: {"reason":"Mail drafts and the outbox: a worktree forked from main must never send main's queued mail or rewrite main's provider drafts.","table":"mail_drafts"} },
     { node: "apps/plugins/mail/plugins/compose#machine", entry: {"reason":"the links of mail_drafts, which forks leave out","table":"mail_drafts_attachments"} },
     { node: "apps/plugins/mail/plugins/providers/plugins/gmail", entry: {"reason":"Gmail push is per backend: a worktree consumes it only once set up from it (its own subscription), never through main's.","table":"mail_gmail_push"} },

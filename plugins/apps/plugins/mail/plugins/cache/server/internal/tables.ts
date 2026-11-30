@@ -15,6 +15,16 @@ import { externalIdColumn } from "@plugins/ids/server";
 import { StoredSummarySchema } from "./stored-summary";
 import { StoredContentSchema } from "./stored-content";
 
+/**
+ * The query columns an enricher's result settles for its thread: today only
+ * `hasAttachment`, the one column a summary approximates (Gmail's metadata
+ * has no MIME tree; its `has:attachment` matches inline images too).
+ */
+export const SettlesSchema = z.object({
+  hasAttachment: z.boolean().optional(),
+});
+export type MailSettles = z.infer<typeof SettlesSchema>;
+
 /** Why the account's last sync step failed: `offline` (the provider unreachable), `not-connected` (needs reconsent) or a `fault`. */
 export const SyncFailureSchema = z.object({
   at: z.string(),
@@ -188,5 +198,41 @@ export const _mailThreadBodies = pgTable(
       t.openedAt,
       t.fetchedAt,
     ),
+  ],
+);
+
+/**
+ * What an enricher (`MailEnricher`, `enrichment.ts`) derived from a thread's
+ * full content: one row per thread and enricher, good while the thread holds
+ * exactly `messageIds` (the summary's message ids, oldest first — the same
+ * test as a body's, so a flag or label change never re-derives it, a reply
+ * does). Small (a few hundred bytes), so it outlives the body it was derived
+ * from: a body evicted by the byte budget leaves the thread's derived facts.
+ * Deleted with its thread.
+ */
+export const _mailThreadEnrichments = pgTable(
+  "mail_thread_enrichments",
+  {
+    accountId: text("account_id").notNull(),
+    threadId: text("thread_id").notNull(),
+    /** The enricher's id (`MailEnricher.id`). */
+    enricher: text("enricher").notNull(),
+    /** The messages it was derived from, oldest first: a jsonb array, compared to the summary's in SQL. */
+    messageIds: parsedJson("message_ids", z.array(z.string())).notNull(),
+    /** The enricher's own result, parsed by its schema on read. */
+    data: parsedJson("data", z.unknown()).notNull(),
+    /**
+     * The query columns this result settles for the thread (`MailEnricherResult.settles`):
+     * what a provider-evaluated filter over them is corrected by.
+     */
+    settles: parsedJson("settles", SettlesSchema).notNull(),
+    enrichedAt: timestamp("enriched_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.threadId, t.enricher] }),
+    foreignKey({
+      columns: [t.accountId, t.threadId],
+      foreignColumns: [_mailThreads.accountId, _mailThreads.threadId],
+    }).onDelete("cascade"),
   ],
 );

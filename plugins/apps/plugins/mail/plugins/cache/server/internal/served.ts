@@ -23,6 +23,7 @@ import { mailChangeSignal, SYNC_IDLE_MS, SYNC_TICK_MS } from "./sync";
 import { createMailCache } from "./engine";
 import { mailCacheReads } from "./reads";
 import { _mailAccounts } from "./tables";
+import { MailEnrichers } from "./enrichment";
 
 /**
  * The registered provider kinds and the one chosen in Settings (empty:
@@ -76,6 +77,7 @@ export const mailCache = createMailCache({
   bodyBudgetBytes: () => getConfig(mailCacheConfig).bodyBudgetMb * 1024 * 1024,
   summaryCap: () => getConfig(mailCacheConfig).summaryCap,
   prefetch: { perRun: () => getConfig(mailCacheConfig).prefetchPerRun },
+  enrichers: () => MailEnrichers.Enricher.getContributions(),
   onBackgroundError,
   enqueueOp: async (job) => {
     await mailApplyOpJob.enqueue(job);

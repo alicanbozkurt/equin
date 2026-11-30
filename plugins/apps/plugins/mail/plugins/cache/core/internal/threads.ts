@@ -21,6 +21,19 @@ const ParticipantSchema = z.object({
   address: z.string(),
 });
 
+/** The files a row names at most (`attachments`); `attachmentCount` says how many there are. */
+export const MAIL_ROW_ATTACHMENTS_MAX = 10;
+
+const RowAttachmentSchema = z.object({
+  messageId: z.string(),
+  partId: z.string(),
+  filename: z.string(),
+  mimeType: z.string(),
+  size: z.number(),
+});
+/** One file of a thread, as a row names it (opened through the reader's `mailAttachment`). */
+export type MailRowAttachment = z.infer<typeof RowAttachmentSchema>;
+
 /**
  * The listed fields are exactly the provider contract's query columns
  * (`MAIL_QUERY_COLUMNS`), so a DataView filter over them is a `MailQuery`
@@ -45,7 +58,13 @@ const MAIL_THREAD_FIELDS = {
   mailboxes: stringListField({ label: "Labels" }),
   unread: boolField({ label: "Unread" }),
   starred: boolField({ label: "Starred" }),
-  /** A hint from headers (`multipart/mixed`); the filter is the provider's own test. */
+  /**
+   * Whether the thread has a file the reader lists. Until the thread is
+   * enriched (`enriched`), a hint from headers (Gmail: `multipart/mixed`);
+   * once it is, exact. The filter is the provider's own test, corrected by
+   * the cache once a thread is known to have none (it drops out of a view
+   * that requires one).
+   */
   hasAttachment: boolField({ label: "Attachment" }),
   /**
    * The search box: free text in the provider's search syntax, lowered by
@@ -68,6 +87,23 @@ const MAIL_THREAD_CARRIED = {
   lastMessageAt: dateField(),
   messageCount: intField(),
   hasDraft: boolField(),
+  /**
+   * The thread's files as the reader lists them, the first
+   * {@link MAIL_ROW_ATTACHMENTS_MAX} — known once the thread is enriched
+   * (empty before, and for a thread without any).
+   */
+  attachments: jsonField({
+    schema: cappedList(RowAttachmentSchema, { max: MAIL_ROW_ATTACHMENTS_MAX }),
+  }),
+  /** How many files the thread has in all (0 until enriched). */
+  attachmentCount: intField(),
+  /**
+   * Every enricher that wants this thread has a result for its current
+   * messages (the cache's thread enrichment). False: a full read of it is
+   * still to come, in the background — the row may still gain its files, or
+   * lose its paperclip.
+   */
+  enriched: boolField(),
 };
 
 /** How many threads one window of {@link mailThreads} holds at most. */

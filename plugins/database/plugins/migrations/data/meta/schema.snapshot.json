@@ -1,6 +1,6 @@
 {
-  "id": "3bbbbd77-a65d-4af3-bd27-9611843db0f3",
-  "prevId": "84f597cf-f0ad-4976-bd90-ac31496cc636",
+  "id": "84fdbcb0-08b8-4e4d-99a1-8de2650514a6",
+  "prevId": "3bbbbd77-a65d-4af3-bd27-9611843db0f3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4663,6 +4663,86 @@
           "columns": [
             "account_id",
             "thread_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mail_thread_enrichments": {
+      "name": "mail_thread_enrichments",
+      "schema": "",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enricher": {
+          "name": "enricher",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_ids": {
+          "name": "message_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settles": {
+          "name": "settles",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enriched_at": {
+          "name": "enriched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "mail_thread_enrichments_account_id_thread_id_mail_threads_account_id_thread_id_fk": {
+          "name": "mail_thread_enrichments_account_id_thread_id_mail_threads_account_id_thread_id_fk",
+          "tableFrom": "mail_thread_enrichments",
+          "tableTo": "mail_threads",
+          "columnsFrom": [
+            "account_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "account_id",
+            "thread_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "mail_thread_enrichments_account_id_thread_id_enricher_pk": {
+          "name": "mail_thread_enrichments_account_id_thread_id_enricher_pk",
+          "columns": [
+            "account_id",
+            "thread_id",
+            "enricher"
           ]
         }
       },

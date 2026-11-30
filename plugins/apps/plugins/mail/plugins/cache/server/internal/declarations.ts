@@ -6,6 +6,7 @@ import {
   _mailQueries,
   _mailQueryMembers,
   _mailThreadBodies,
+  _mailThreadEnrichments,
   _mailThreads,
 } from "./tables";
 
@@ -17,6 +18,8 @@ markCascadeBounded(_mailMailboxes, _mailAccounts);
 markCascadeBounded(_mailQueryMembers, _mailQueries);
 // Also held under the byte budget, evicted least recently opened first (engine).
 markCascadeBounded(_mailThreadBodies, _mailThreads);
+// One row per thread and registered enricher.
+markCascadeBounded(_mailThreadEnrichments, _mailThreads);
 
 export const CACHE_TABLES = [
   _mailAccounts,
@@ -25,6 +28,7 @@ export const CACHE_TABLES = [
   _mailQueries,
   _mailQueryMembers,
   _mailThreadBodies,
+  _mailThreadEnrichments,
 ];
 
 export const cacheTableExclusions = CACHE_TABLES.map((table) =>

@@ -5,6 +5,7 @@ import {
   _mailQueries,
   _mailQueryMembers,
   _mailThreadBodies,
+  _mailThreadEnrichments,
   _mailThreads,
 } from "./tables";
 
@@ -36,6 +37,7 @@ export const mailCacheReads = () => {
         _mailMailboxes,
         _mailThreads,
         _mailThreadBodies,
+        _mailThreadEnrichments,
         _mailQueries,
         _mailQueryMembers,
         ...own.flatMap((p) => p.reads.tables),

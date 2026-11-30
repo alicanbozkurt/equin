@@ -57,6 +57,7 @@ import {
   withInlineImages,
 } from "../internal/inline-images";
 import { mailFrameDocument } from "../internal/mail-frame";
+import { formatFileSize } from "./file-chip";
 
 const closeIcon = symbol("close");
 const attachIcon = symbol("attach-file");
@@ -450,12 +451,6 @@ function MessageBody({
   );
 }
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 /** A file of a message: opens in a tab (a type the browser shows), with a download beside it. */
 function AttachmentChip({
   threadId,
@@ -502,11 +497,11 @@ function AttachmentChip({
         target="_blank"
         rel="noopener"
         className={cn(buttonVariants({ variant: "outline" }), "gap-xsm")}
-        title={`${name} · ${formatSize(a.size)}`}
+        title={`${name} · ${formatFileSize(a.size)}`}
       >
         <Icon icon={attachIcon} className="size-3.5" />
         <span className="max-w-56 truncate">{name}</span>
-        <span className="text-faint-foreground">{formatSize(a.size)}</span>
+        <span className="text-faint-foreground">{formatFileSize(a.size)}</span>
       </a>
       <a
         href={save.src}

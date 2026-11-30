@@ -74,8 +74,18 @@ import {
   _mailQueries,
   _mailQueryMembers,
   _mailThreadBodies,
+  _mailThreadEnrichments,
   _mailThreads,
+  type MailSettles,
 } from "./tables";
+import {
+  ATTACHMENTS_ENRICHER_ID,
+  attachmentsEnricher,
+  enricherWants,
+  requiredSettles,
+  type MailAttachmentsData,
+  type MailEnricher,
+} from "./enrichment";
 import { loadSummary, storeSummary } from "./stored-summary";
 import { contentBytes, loadContent, storeContent } from "./stored-content";
 import {
@@ -150,6 +160,10 @@ const SUMMARY_EVICT_BATCH = 1_000;
 const PREFETCH_NEIGHBOURS = 3;
 /** The Inbox's first page, whose unread threads' bodies are prefetched. */
 const PREFETCH_INBOX_PAGE = 25;
+/** Threads shown and still to enrich, kept per account (most recently shown first). */
+const ENRICH_WANTED_MAX = 200;
+/** Thread versions an enrichment run read and could not enrich, remembered so they are not read again. */
+const ENRICH_TRIED_MAX = 2_000;
 
 /**
  * Why a thread cannot be read: `gone` (deleted at the provider, or no such
@@ -217,6 +231,14 @@ export type MailCacheDeps = {
    * prefetch (tests that count provider calls).
    */
   prefetch?: { perRun: () => number };
+  /**
+   * The registered thread enrichers (`MailEnrichers.Enricher`), read per
+   * use. Each shown thread one of them wants is read in full once (from the
+   * stored body, else fetched at speculative priority into the body store)
+   * and its results kept. Absent: no enrichment (tests that count provider
+   * calls) — every row reads as enriched.
+   */
+  enrichers?: () => readonly MailEnricher[];
   /**
    * Hands a triage op to the durable queue (`mail.apply-op`), which calls
    * `applyAtProvider` with it — after the cache already holds its prediction.
@@ -311,7 +333,33 @@ export function localMatchAt(
   return at === null ? null : new Date(at);
 }
 
-function rowOf(s: ThreadSummary, date: Date): MailThreadRow {
+/** What a row shows of its thread's enrichments. */
+type RowEnrichment = {
+  enriched: boolean;
+  settles: MailSettles;
+  attachments: MailAttachmentsData | null;
+};
+
+const NOT_ENRICHED: RowEnrichment = {
+  enriched: true,
+  settles: {},
+  attachments: null,
+};
+
+/** The summary's message ids, oldest first: what an enrichment (and a body) is current for. */
+function messageIdsOf(s: ThreadSummary): string[] {
+  return s.messages.map((m) => m.id as string);
+}
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+function rowOf(
+  s: ThreadSummary,
+  date: Date,
+  e: RowEnrichment = NOT_ENRICHED,
+): MailThreadRow {
   return {
     id: s.id,
     subject: s.subject,
@@ -321,7 +369,7 @@ function rowOf(s: ThreadSummary, date: Date): MailThreadRow {
     mailboxes: [...s.mailboxes],
     unread: s.unread,
     starred: s.starred,
-    hasAttachment: s.hasAttachments,
+    hasAttachment: e.settles.hasAttachment ?? s.hasAttachments,
     query: null,
     snippet: s.snippet,
     participants: s.participants,
@@ -329,6 +377,9 @@ function rowOf(s: ThreadSummary, date: Date): MailThreadRow {
     lastMessageAt: s.lastMessageAt,
     messageCount: s.messageCount,
     hasDraft: s.hasDraft,
+    attachments: e.attachments?.files ?? [],
+    attachmentCount: e.attachments?.count ?? 0,
+    enriched: e.enriched,
   } as MailThreadRow;
 }
 
@@ -691,10 +742,42 @@ export function createMailCache(deps: MailCacheDeps) {
     return row;
   }
 
-  /** The predicate of a window's range `(after, until]` over members, above coverage's floor. */
+  /**
+   * The predicate of a window's range `(after, until]` over members, above
+   * coverage's floor — less every member an enrichment settled against the
+   * filter (a "With attachments" view's thread found to have no file: the
+   * provider's `has:attachment` matched an inline image). Only an
+   * enrichment of the thread's current messages counts, so this never drops
+   * on a guess; and `missing` counts through it, so a fill reads on past the
+   * dropped members.
+   */
   function rangeWhere(qr: QueryRow, w: MailWindowQuery) {
     const m = _mailQueryMembers;
     const parts = [eq(m.queryId, qr.queryId)];
+    const required = requiredOf(qr);
+    for (const [column, value] of Object.entries(required)) {
+      const e = _mailThreadEnrichments;
+      const t = _mailThreads;
+      parts.push(
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(e)
+            .innerJoin(
+              t,
+              and(eq(t.accountId, e.accountId), eq(t.threadId, e.threadId)),
+            )
+            .where(
+              and(
+                eq(e.accountId, m.accountId),
+                eq(e.threadId, m.threadId),
+                sql`${e.settles}->>${column} = ${String(!value)}`,
+                sql`${e.messageIds} = jsonb_path_query_array(${t.summary}, '$.messages[*].id')`,
+              ),
+            ),
+        ),
+      );
+    }
     if (!qr.exhausted) {
       if (qr.floorAt === null) parts.push(sql`false`);
       else parts.push(gt(m.at, qr.floorAt));
@@ -780,8 +863,349 @@ export function createMailCache(deps: MailCacheDeps) {
         .set({ lastUsedAt: new Date(now) })
         .where(and(eq(t.accountId, a.id), inArray(t.threadId, used)));
     }
-    return rows.map((r) => rowOf(loadSummary(r.summary), r.at));
+    const summaries = rows.map((r) => loadSummary(r.summary));
+    const required = requiredOf(qr);
+    const enr = await enrichmentsOf(a.id, summaries, required);
+    if (touch) wantEnriched(a.id, summaries, enr, required);
+    return summaries.map((s, i) => rowOf(s, rows[i]!.at, enr.get(s.id)));
   }
+
+  // ── thread enrichment (enrichment.ts) ──────────────────────────────────
+
+  /** The settled columns a query's filter requires of every thread it holds. */
+  function requiredOf(qr: QueryRow): MailSettles {
+    return requiredSettles(
+      qr.filter === null
+        ? undefined
+        : (decodeFilter(qr.filter, MAIL_QUERY_COLUMNS) as Filter),
+    );
+  }
+
+  const enrichers = () => deps.enrichers?.() ?? [];
+
+  /**
+   * Each summary's enrichments as its row shows them: only results derived
+   * from its current messages, `enriched` once every enricher that wants it
+   * (shown in a view requiring `required`) has one.
+   */
+  async function enrichmentsOf(
+    accountId: string,
+    summaries: readonly ThreadSummary[],
+    required: MailSettles = {},
+  ): Promise<Map<string, RowEnrichment>> {
+    const out = new Map<string, RowEnrichment>();
+    const all = enrichers();
+    if (all.length === 0 || summaries.length === 0) return out;
+    const stored = await db
+      .select({
+        threadId: _mailThreadEnrichments.threadId,
+        enricher: _mailThreadEnrichments.enricher,
+        messageIds: _mailThreadEnrichments.messageIds,
+        data: _mailThreadEnrichments.data,
+        settles: _mailThreadEnrichments.settles,
+      })
+      .from(_mailThreadEnrichments)
+      .where(
+        and(
+          eq(_mailThreadEnrichments.accountId, accountId),
+          inArray(
+            _mailThreadEnrichments.threadId,
+            summaries.map((s) => s.id as string),
+          ),
+        ),
+      );
+    const byThread = new Map<string, typeof stored>();
+    for (const r of stored) {
+      const list = byThread.get(r.threadId) ?? [];
+      list.push(r);
+      byThread.set(r.threadId, list);
+    }
+    for (const s of summaries) {
+      const ids = messageIdsOf(s);
+      const current = (byThread.get(s.id) ?? []).filter((r) =>
+        sameIds(r.messageIds, ids),
+      );
+      const has = new Set(current.map((r) => r.enricher));
+      const settles: MailSettles = {};
+      for (const r of current) Object.assign(settles, r.settles);
+      const att = current.find((r) => r.enricher === ATTACHMENTS_ENRICHER_ID);
+      out.set(s.id, {
+        enriched: all.every(
+          (e) => !enricherWants(e, s, required) || has.has(e.id),
+        ),
+        settles,
+        attachments:
+          att === undefined ? null : attachmentsEnricher.schema.parse(att.data),
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Per account: the shown threads still to enrich, most recently shown
+   * first, each with what the view it was shown in requires.
+   */
+  const enrichWanted = new Map<
+    string,
+    { id: string; required: MailSettles }[]
+  >();
+
+  /**
+   * `account\0thread` → the summary version a run read in full and still
+   * could not enrich (its content never held the summary's messages, a
+   * derive that threw): not wanted again until the thread moves, so a
+   * thread that never agrees is not fetched over and over (each write
+   * re-reads the windows, which would want it again). Bounded, oldest out.
+   */
+  const enrichTried = new Map<string, string>();
+  const triedKey = (accountId: string, id: string) => `${accountId}\0${id}`;
+
+  /** Notes the shown threads not yet enriched, and starts a run for them. */
+  function wantEnriched(
+    accountId: string,
+    summaries: readonly ThreadSummary[],
+    enr: ReadonlyMap<string, RowEnrichment>,
+    required: MailSettles,
+  ) {
+    const pending = summaries
+      .filter(
+        (s) =>
+          enr.get(s.id)?.enriched === false &&
+          enrichTried.get(triedKey(accountId, s.id)) !== s.version,
+      )
+      .map((s) => ({ id: s.id as string, required }));
+    if (pending.length === 0) return;
+    const fresh = new Set(pending.map((p) => p.id));
+    const before = enrichWanted.get(accountId) ?? [];
+    enrichWanted.set(
+      accountId,
+      [...pending, ...before.filter((p) => !fresh.has(p.id))].slice(
+        0,
+        ENRICH_WANTED_MAX,
+      ),
+    );
+    enrichments.trigger(accountId);
+  }
+
+  /**
+   * Runs every enricher that wants the thread and has no result for its
+   * current messages over `content` (the thread's full content, holding
+   * exactly the summary's messages), and stores the results. Notifies the
+   * thread when one was written: its row gains its files, or loses its
+   * paperclip and its place in a view that required one.
+   */
+  async function enrich(
+    accountId: string,
+    summary: ThreadSummary,
+    content: ThreadContent,
+    required: MailSettles = {},
+  ): Promise<void> {
+    const all = enrichers().filter((e) => enricherWants(e, summary, required));
+    if (all.length === 0) return;
+    const ids = messageIdsOf(summary);
+    if (
+      !sameIds(
+        content.messages.map((m) => m.id as string),
+        ids,
+      )
+    )
+      return;
+    const done = await db
+      .select({
+        enricher: _mailThreadEnrichments.enricher,
+        messageIds: _mailThreadEnrichments.messageIds,
+      })
+      .from(_mailThreadEnrichments)
+      .where(
+        and(
+          eq(_mailThreadEnrichments.accountId, accountId),
+          eq(_mailThreadEnrichments.threadId, summary.id),
+        ),
+      );
+    const current = new Set(
+      done.filter((r) => sameIds(r.messageIds, ids)).map((r) => r.enricher),
+    );
+    const todo = all.filter((e) => !current.has(e.id));
+    if (todo.length === 0) return;
+    const now = new Date();
+    const values = [];
+    for (const e of todo) {
+      const r = await e.derive(content);
+      values.push({
+        accountId,
+        threadId: summary.id as string,
+        enricher: e.id,
+        messageIds: ids,
+        data: e.schema.parse(r.data),
+        settles: r.settles ?? {},
+        enrichedAt: now,
+      });
+    }
+    try {
+      await db
+        .insert(_mailThreadEnrichments)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [
+            _mailThreadEnrichments.accountId,
+            _mailThreadEnrichments.threadId,
+            _mailThreadEnrichments.enricher,
+          ],
+          set: {
+            messageIds: sql`excluded.message_ids`,
+            data: sql`excluded.data`,
+            settles: sql`excluded.settles`,
+            enrichedAt: now,
+          },
+          // A result already current (a later enrichment of the thread's
+          // present messages landed first) is never replaced by an older one.
+          setWhere: sql`${_mailThreadEnrichments.messageIds} is distinct from (
+            select jsonb_path_query_array(t.summary, '$.messages[*].id')
+            from ${_mailThreads} t
+            where t.account_id = ${_mailThreadEnrichments.accountId}
+              and t.thread_id = ${_mailThreadEnrichments.threadId})`,
+        });
+    } catch (err) {
+      // Its thread was deleted meanwhile: nothing to enrich.
+      if (isForeignKeyViolation(err)) return;
+      throw err;
+    }
+    deps.notifyThreads([summary.id]);
+  }
+
+  /**
+   * One enrichment run: the shown threads still pending, most recently shown
+   * first, each picked afresh. A thread whose stored body holds its current
+   * messages is enriched from it (no provider call); else its body is
+   * fetched at speculative priority — into the reader's body store, so
+   * opening it after is instant and it is never fetched twice — and
+   * enriched from that (`fetchBody` enriches every body it stores).
+   */
+  async function enrichRun(accountId: string) {
+    if (enrichers().length === 0) return;
+    const a = await account();
+    if (a.id !== accountId) return;
+    for (;;) {
+      const wanted = enrichWanted.get(accountId) ?? [];
+      const head = wanted[0];
+      if (head === undefined) return;
+      const { id: next, required } = head;
+      enrichWanted.set(accountId, wanted.slice(1));
+      await holding(a.id, async (hold) => {
+        await hold.add([next]);
+        const [r] = await db
+          .select({
+            summary: _mailThreads.summary,
+            stale: _mailThreads.stale,
+            messageIds: _mailThreadBodies.messageIds,
+            content: _mailThreadBodies.content,
+          })
+          .from(_mailThreads)
+          .leftJoin(
+            _mailThreadBodies,
+            and(
+              eq(_mailThreadBodies.accountId, _mailThreads.accountId),
+              eq(_mailThreadBodies.threadId, _mailThreads.threadId),
+            ),
+          )
+          .where(
+            and(
+              eq(_mailThreads.accountId, a.id),
+              eq(_mailThreads.threadId, next),
+            ),
+          );
+        // Gone, or not known current: re-read when it is next listed.
+        if (!r || r.stale) return;
+        const summary = loadSummary(r.summary);
+        const e = (await enrichmentsOf(a.id, [summary], required)).get(
+          summary.id,
+        );
+        if (e?.enriched !== false) return;
+        if (
+          r.messageIds !== null &&
+          r.content !== null &&
+          bodyAnswers(r.messageIds, summary)
+        ) {
+          await enrich(a.id, summary, loadContent(r.content), required);
+          return;
+        }
+      });
+      // Outside the hold: `fetchBody` holds the thread itself, and enriches
+      // what it stores for the view's requirement too.
+      if (await stillUnenriched(a, next, required)) {
+        const read = await fetchBody(a, next, speculative, required);
+        // It may have joined another flight of the same thread (a prefetch),
+        // which enriched for no view: enrich for this one (a no-op when done).
+        if (read !== null) {
+          await enrich(a.id, read.summary, read.content, required);
+        }
+        if (read !== null && !(await enrichedNow(a, next, required))) {
+          const key = triedKey(a.id, next);
+          enrichTried.delete(key);
+          enrichTried.set(key, read.summary.version);
+          if (enrichTried.size > ENRICH_TRIED_MAX) {
+            enrichTried.delete(enrichTried.keys().next().value!);
+          }
+        }
+      }
+    }
+  }
+
+  /** Whether every enricher `id` is wanted by (in a view requiring `required`) has a current result. */
+  async function enrichedNow(
+    a: Account,
+    id: string,
+    required: MailSettles,
+  ): Promise<boolean> {
+    const [r] = await db
+      .select({ summary: _mailThreads.summary })
+      .from(_mailThreads)
+      .where(
+        and(eq(_mailThreads.accountId, a.id), eq(_mailThreads.threadId, id)),
+      );
+    // Gone: nothing left to enrich.
+    if (!r) return true;
+    const summary = loadSummary(r.summary);
+    const e = (await enrichmentsOf(a.id, [summary], required)).get(summary.id);
+    return e?.enriched !== false;
+  }
+
+  /** Whether `id` is current, not stale, without a stored body and still wanted by an enricher. */
+  async function stillUnenriched(
+    a: Account,
+    id: string,
+    required: MailSettles,
+  ): Promise<boolean> {
+    const [r] = await db
+      .select({
+        summary: _mailThreads.summary,
+        stale: _mailThreads.stale,
+        messageIds: _mailThreadBodies.messageIds,
+      })
+      .from(_mailThreads)
+      .leftJoin(
+        _mailThreadBodies,
+        and(
+          eq(_mailThreadBodies.accountId, _mailThreads.accountId),
+          eq(_mailThreadBodies.threadId, _mailThreads.threadId),
+        ),
+      )
+      .where(
+        and(eq(_mailThreads.accountId, a.id), eq(_mailThreads.threadId, id)),
+      );
+    if (!r || r.stale) return false;
+    const summary = loadSummary(r.summary);
+    if (r.messageIds !== null && bodyAnswers(r.messageIds, summary)) {
+      return false;
+    }
+    const e = (await enrichmentsOf(a.id, [summary], required)).get(summary.id);
+    return e?.enriched === false;
+  }
+
+  const enrichments = createKeyedCoalescer<string>({
+    name: "mail-cache-enrich",
+    run: (accountId) => background("enrich", () => enrichRun(accountId))(),
+  });
 
   // ── summaries ───────────────────────────────────────────────────────────
 
@@ -1731,11 +2155,12 @@ export function createMailCache(deps: MailCacheDeps) {
     a: Account,
     id: string,
     o: MailCallOptions,
+    required: MailSettles = {},
   ): Promise<MailThreadRead | null> {
     // Keyed by priority too: an open never waits on a prefetch's
     // background-priority fetch of the same thread.
     return contentFlights.run(`${a.id}\0${id}\0${o.priority}`, () =>
-      holding(a.id, (hold) => fetchBodyHeld(a, id, o, hold)),
+      holding(a.id, (hold) => fetchBodyHeld(a, id, o, hold, required)),
     );
   }
 
@@ -1744,6 +2169,7 @@ export function createMailCache(deps: MailCacheDeps) {
     id: string,
     o: MailCallOptions,
     hold: SummaryHold,
+    required: MailSettles,
   ): Promise<MailThreadRead | null> {
     {
       let summary = await currentSummary(a, id, o, hold);
@@ -1792,6 +2218,7 @@ export function createMailCache(deps: MailCacheDeps) {
         throw err;
       }
       await evictBodies(a.id, id);
+      await enrich(a.id, summary, r.content, required);
       return { summary, content: r.content };
     }
   }
@@ -1896,6 +2323,9 @@ export function createMailCache(deps: MailCacheDeps) {
         b && bodyAnswers(b.messageIds, summary)
           ? { summary, content: loadContent(b.content) }
           : null;
+      // A body stored before its thread was enriched (or by an enricher
+      // registered since): derived now, no provider call.
+      if (read !== null) await enrich(a.id, summary, read.content);
       read ??= await fetchBody(a, id, fg);
       if (read === null) {
         throw new MailThreadUnavailableError(
@@ -2255,10 +2685,9 @@ export function createMailCache(deps: MailCacheDeps) {
           inArray(_mailThreads.threadId, [...ids]),
         ),
       );
-    return found.map((r) => {
-      const s = loadSummary(r.summary);
-      return rowOf(s, s.lastMessageAt);
-    });
+    const summaries = found.map((r) => loadSummary(r.summary));
+    const enr = await enrichmentsOf(a.id, summaries);
+    return summaries.map((s) => rowOf(s, s.lastMessageAt, enr.get(s.id)));
   }
 
   async function mailboxes(): Promise<MailMailboxRow[]> {
@@ -2823,6 +3252,11 @@ export function createMailCache(deps: MailCacheDeps) {
     prefetchSettled: async () => {
       const a = await account();
       await prefetches.settled(a.id);
+    },
+    /** Test seam: resolves once the account's enrichment run (and any trailing one) ended. */
+    enrichSettled: async () => {
+      const a = await account();
+      await enrichments.settled(a.id);
     },
   };
 }

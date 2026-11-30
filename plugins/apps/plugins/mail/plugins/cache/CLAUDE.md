@@ -87,7 +87,8 @@ demo mailbox beside Gmail: promo-film did, 2026-11-27, and every
   `floor_at` / `exhausted`, `verified_cursor`, `locally_maintained`,
   `is_search`), `mail_query_members` (`query`, `thread`, `at`),
   `mail_thread_bodies` (a thread's content, its message ids, its weight,
-  `fetched_at` / `opened_at`: below).
+  `fetched_at` / `opened_at`: below), `mail_thread_enrichments` (what an
+  enricher derived from a thread's content: *Thread enrichment*).
 - **Declared reads** (`mailCacheReads`, a thunk bound once contributions are
   collected): what `mail.threads`, `mail.mailboxes` and the reader's values
   read — the cache's tables plus each registered provider's
@@ -251,6 +252,58 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
   fetched in 7 minutes were opened, and it filled Gmail's background share,
   so a sync step waited up to 53 s (task-1795743099-v6pv5z).
 
+## Thread enrichment (`server/internal/enrichment.ts`)
+
+What the cache derives ONCE from a thread's full content and keeps beside
+its summary — the step a later AI stage plugs into (Parking: "Mail: every
+message processed once by an AI model").
+
+- **The seam**: `MailEnrichers.Enricher(defineMailEnricher({ id, label,
+  wants(summary), derive(content) → { data, settles? }, schema }))` in a
+  server plugin's `contributions` (the cache reads the registry per use,
+  `deps.enrichers`). `wants` decides from the summary alone whether the
+  thread is read in full for it; `derive` may be async; `schema` parses the
+  stored `data` on every read.
+- **Cost** (real account, 2026-11-30, a cold page then its enrichment): the
+  Inbox's first 25 rows 1,100 units, none with a paperclip, so 0 for
+  enrichment; "With attachments" 1,087 units, then 120 units per row read in
+  full (`threads.get` full), paced at speculative priority (≤ 6 a minute
+  while the minute is otherwise idle): 18 rows took ~3 minutes.
+- **Stored** in `mail_thread_enrichments` (account, thread, enricher): the
+  result, the query columns it `settles`, and the message ids it was derived
+  from. Current while the summary holds exactly those messages — the body's
+  test (`bodyAnswers`), so a flag or label change keeps it, a reply re-derives
+  it. Small, so it outlives a body evicted by the byte budget; deleted with
+  its thread.
+- **When**: a window read (not a boot preload) notes its rows some enricher
+  wants and has no current result for (`enriched: false`), most recently shown
+  first (≤ 200 per account), and starts one coalesced `mail-cache:enrich` run.
+  Each thread: from its stored body when that holds its messages (no provider
+  call), else its body fetched at **speculative** priority into the reader's
+  body store (`fetchBody`), so opening it after is instant and it is never
+  fetched twice. Every body stored or read for any reason (an open, a
+  prefetch) is enriched too. A written result notifies the thread.
+- **The row** (`mail.threads`): `enriched` (false: a full read is still to
+  come), `attachments` (the first 10 files, as the reader lists them) and
+  `attachmentCount`; `hasAttachment` is the settled value once known, else the
+  summary's hint.
+- **The built-in enricher, `attachments`**: wanted by a thread whose
+  summary says it has attachments (Gmail: a header hint, `multipart/mixed`);
+  derives the non-inline files and settles `hasAttachment`.
+- **A view that requires a settled column wants every row it shows**
+  (`settlesColumns`, `enricherWants`): in "With attachments" a row Gmail
+  matched without a paperclip hint is the likely inline-image newsletter (a
+  `multipart/related` body), so it is read too. Measured on the real account
+  (2026-11-30): of that view's first 25 rows, 7 had no hint.
+- **A settled column corrects a provider filter** (`rangeWhere`): a filter
+  that REQUIRES `hasAttachment` true (in a conjunction, or in every branch of
+  a disjunction: `requiredSettles`) drops a member whose current enrichment
+  settled it false — the "With attachments" view's inline-image newsletters
+  (Gmail's `has:attachment` matched 10 of 40). Never on a guess: only a result
+  of the thread's current messages counts, and `missing` counts through it,
+  so a fill reads on past the dropped members. `hasAttachment` false is not
+  corrected the other way (a thread Gmail does not list is never seen).
+
 ## Triage: the cache first, the provider after (design §6)
 
 - **The ops** (`core/internal/ops.ts`, `MailThreadOp`): `archive` (Done),
@@ -362,12 +415,13 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `shell/health-report.HealthReport`
   - Exports (values): `MailProviderChoice`
 - Server:
-  - Contributes: 25 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `backup-data-exclusion` ×6
-    - `change-feed-exclusion` ×6
-    - `fork-data-exclusion` ×6
+  - Contributes: 29 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `backup-data-exclusion` ×7
+    - `change-feed-exclusion` ×7
+    - `fork-data-exclusion` ×7
     - `resource.declare` ×5
     - `ConfigV2.Register` ×2
+    - `mail.enricher` "Attachments"
   - Uses:
     - `apps/mail/provider.MailProviders`
     - `config_v2.ConfigV2`
@@ -392,6 +446,8 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
   - Exports (types):
     - `MailAttachmentRead`
     - `MailCache`
+    - `MailEnricher`
+    - `MailEnricherResult`
     - `MailSender`
     - `MailThreadRead`
   - Exports (values):
@@ -400,10 +456,13 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `_mailQueries`
     - `_mailQueryMembers`
     - `_mailThreadBodies`
+    - `_mailThreadEnrichments`
     - `_mailThreads`
     - `CACHE_TABLES`
+    - `defineMailEnricher`
     - `mailCache`
     - `mailCacheReads`
+    - `MailEnrichers`
     - `MailThreadUnavailableError`
     - `onMailThreadsChanged`
   - Register:
@@ -447,6 +506,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailOpUndo`
     - `MailPrimaryAction`
     - `MailPushStatus`
+    - `MailRowAttachment`
     - `MailThreadOp`
     - `MailThreadRow`
     - `MailThreadsRefusal`
@@ -457,6 +517,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `deleteMailLabel`
     - `inMailTrash`
     - `isMailRole`
+    - `MAIL_ROW_ATTACHMENTS_MAX`
     - `MAIL_THREADS_MAX_LIMIT`
     - `MAIL_THREADS_REFUSALS`
     - `mailAccountConfig`
