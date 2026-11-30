@@ -198,6 +198,9 @@ describe("the public path", () => {
     lastAt: T,
     misses,
     failure: { kind: "edge", status: 522 },
+    probes: misses,
+    kinds: [{ kind: "edge", status: 522 }],
+    linkStates: ["live"],
   });
 
   it("is attention, transitioning, below the threshold", () => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { PublicPath } from "../core";
 import {
   classifyProbe,
+  endedOutage,
   publicPathChanged,
   publicPathDown,
   reducePublicPath,
@@ -92,9 +93,9 @@ describe("classifyProbe", () => {
 
 describe("reducePublicPath", () => {
   const T = 1_000_000;
-  const up: ProbeEnv = { linkLive: true, deployRunning: false };
-  const boxDown: ProbeEnv = { linkLive: false, deployRunning: false };
-  const deploying: ProbeEnv = { linkLive: true, deployRunning: true };
+  const up: ProbeEnv = { linkState: "live", deployRunning: false };
+  const boxDown: ProbeEnv = { linkState: "down", deployRunning: false };
+  const deploying: ProbeEnv = { linkState: "live", deployRunning: true };
   const ok: ProbeOutcome = { kind: "ok" };
   const e522: ProbeOutcome = {
     kind: "failed",
@@ -125,6 +126,9 @@ describe("reducePublicPath", () => {
       lastAt: T + 2,
       misses: 3,
       failure: { kind: "edge", status: 522 },
+      probes: 3,
+      kinds: [{ kind: "edge", status: 522 }],
+      linkStates: ["live"],
     });
     expect(publicPathDown(p)).toBe(true);
   });
@@ -178,5 +182,98 @@ describe("reducePublicPath", () => {
     const a = reducePublicPath({ kind: "pending" }, silent, boxDown, T);
     const b = reducePublicPath(a, silent, boxDown, T + 60_000);
     expect(b).toMatchObject({ misses: 0, since: T, lastAt: T + 60_000 });
+  });
+});
+
+describe("endedOutage", () => {
+  const T = 1_000_000;
+  const up: ProbeEnv = { linkState: "live", deployRunning: false };
+  const unlinked: ProbeEnv = { linkState: "unlinked", deployRunning: false };
+  const ok: ProbeOutcome = { kind: "ok" };
+  const e522: ProbeOutcome = {
+    kind: "failed",
+    failure: { kind: "edge", status: 522 },
+  };
+  const silent: ProbeOutcome = {
+    kind: "failed",
+    failure: { kind: "no-answer", error: "fetch failed" },
+  };
+
+  /** Run probes from `start`, returning every outage they ended. */
+  function run(
+    start: PublicPath,
+    probes: [ProbeOutcome, ProbeEnv, number][],
+  ): ReturnType<typeof endedOutage>[] {
+    let p = start;
+    const ended: ReturnType<typeof endedOutage>[] = [];
+    for (const [outcome, env, at] of probes) {
+      const next = reducePublicPath(p, outcome, env, at);
+      const e = endedOutage("dpl-1", p, next);
+      if (e !== null) ended.push(e);
+      p = next;
+    }
+    return ended;
+  }
+
+  test("failing → ok ends exactly one outage, a sub-threshold one included", () => {
+    const ended = run({ kind: "ok", since: 0 }, [
+      [silent, unlinked, T],
+      [e522, up, T + 60_000],
+      [ok, up, T + 120_000],
+      [ok, up, T + 180_000],
+    ]);
+    expect(ended).toEqual([
+      {
+        id: `dpl-1@${String(T)}`,
+        deploymentId: "dpl-1",
+        since: new Date(T),
+        lastMissAt: new Date(T + 60_000),
+        endedAt: new Date(T + 120_000),
+        misses: 1,
+        probes: 2,
+        kinds: [
+          { kind: "no-answer", status: null },
+          { kind: "edge", status: 522 },
+        ],
+        linkStates: ["unlinked", "live"],
+      },
+    ]);
+  });
+
+  test("ok → ok, pending → ok and failing → failing end nothing", () => {
+    expect(
+      run({ kind: "pending" }, [
+        [ok, up, T],
+        [ok, up, T + 60_000],
+        [e522, up, T + 120_000],
+        [e522, up, T + 180_000],
+      ]),
+    ).toEqual([]);
+  });
+
+  test("a gap ends the old outage unseen and starts a new one", () => {
+    const ended = run({ kind: "ok", since: 0 }, [
+      [e522, up, T],
+      [e522, up, T + 3_600_000],
+    ]);
+    expect(ended).toMatchObject([
+      { since: new Date(T), lastMissAt: new Date(T), endedAt: null, probes: 1 },
+    ]);
+  });
+
+  test("a record kept before the tally counts at least its misses", () => {
+    const old = {
+      kind: "failing",
+      since: T,
+      lastAt: T,
+      misses: 2,
+      failure: { kind: "edge", status: 522 },
+      probes: 0,
+      kinds: [],
+      linkStates: [],
+    } as const satisfies PublicPath;
+    expect(
+      endedOutage("dpl-1", old, { kind: "ok", since: T + 60_000 })?.probes,
+    ).toBe(2);
   });
 });

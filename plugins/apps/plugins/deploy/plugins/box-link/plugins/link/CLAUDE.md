@@ -118,8 +118,10 @@ Pure judgement in `shared/public-probe.ts` (table-tested):
 
 - `classifyProbe` — 200 + a health body → ok; 520–527 → `edge`; 502/503/504
   with `via: … Caddy` → `proxy`; another answer → `status`; none → `no-answer`.
-- `reducePublicPath(prev, outcome, { linkLive, deployRunning })` → `ok { since }`
-  or `failing { since, lastAt, misses, failure }`. A miss COUNTS only when it
+- `reducePublicPath(prev, outcome, { linkState, deployRunning })` → `ok { since }`
+  or `failing { since, lastAt, misses, failure, probes, kinds, linkStates }`
+  (`probes` every failed probe, counted or not; `kinds` / `linkStates` the
+  distinct miss kinds and link states seen, first 16). A miss COUNTS only when it
   says something about the site: never while a deploy run is active at either
   end of the probe; an HTTP answer always; no answer only while the link is
   live (otherwise it may be this computer's own network, or a probe right
@@ -131,6 +133,17 @@ Pure judgement in `shared/public-probe.ts` (table-tested):
   files ONE `site-public-path` report (`server-site-probe`, fingerprint per
   deployment: its count is the number of outages), naming where it broke and
   whether the box answered SSH.
+
+**Outage history.** The record keeps only the current state, so an ok
+overwrites the outage it ended. `endedOutage(id, prev, next)` turns a failing
+record that went ok (or that a gap replaced — `endedAt` null) into one row of
+`deploy_public_path_outages`: `since`, `lastMissAt`, `endedAt`, `misses`,
+`probes`, `kinds`, `linkStates` — every outage, a single uncounted miss below
+`PUBLIC_PATH_DOWN_MISSES` included (the 522 blips of 11-23 … 11-30 each failed
+one probe at most, and visitor reports no longer record a 522). Keyed
+`<deploymentId>@<since>`, inserted `on conflict do nothing`, so a probe step
+retried after a later write threw records it once. Kept a year
+(`defineRetention` on `since`). No alerting reads it.
 
 Records live in memory (`store`), persisted to `deploy_deployments_ext_public_path`
 on a change only (an ok record is written once; a failing one each probe, its
@@ -195,7 +208,7 @@ Tests: `./equin test plugins/apps/plugins/deploy/plugins/box-link/plugins/link`.
 
 ## Plugin reference
 
-- Description: The box link's portable half: onBoxSignal(source, fn) — a linked box's signals, the payload the source's own vocabulary — and onBoxHello(fn) — every (re)connect, the catch-up cue; the deploy_deployments_ext_box_link side-table (a link's record at its last state change, read back at boot: readKeptBoxLinks / writeBoxLinkState); and onLinkTargetsChanged(fn), a NOTIFY rung by a statement trigger on the deployments, servers, server-health (pinned host key) and stand-in tables; the deploy_deployments_ext_public_path side-table (the public-path probe's record, readKeptPublicPaths / writePublicPath) and the site-public-path report kind (one row per deployment, filed once per outage). The links themselves live in the machine half.
+- Description: The box link's portable half: onBoxSignal(source, fn) — a linked box's signals, the payload the source's own vocabulary — and onBoxHello(fn) — every (re)connect, the catch-up cue; the deploy_deployments_ext_box_link side-table (a link's record at its last state change, read back at boot: readKeptBoxLinks / writeBoxLinkState); and onLinkTargetsChanged(fn), a NOTIFY rung by a statement trigger on the deployments, servers, server-health (pinned host key) and stand-in tables; the deploy_deployments_ext_public_path side-table (the public-path probe's record, readKeptPublicPaths / writePublicPath), the deploy_public_path_outages table (every ended outage of a public path — sub-threshold blips included — from its first miss to the first ok probe, with its counted and uncounted misses, the kinds of miss and the link states seen: recordPublicPathOutage, kept a year) and the site-public-path report kind (one row per deployment, filed once per outage). The links themselves live in the machine half.
 - Server:
   - Contributes:
     - `db-trigger` "box-link.targets"
@@ -212,7 +225,9 @@ Tests: `./equin test plugins/apps/plugins/deploy/plugins/box-link/plugins/link`.
     - `database.ListenSession`
     - `database/db-triggers.DbTrigger`
     - `database/db-triggers.defineDbTriggers`
+    - `infra/entities.defineEntity`
     - `infra/entity-extensions.defineExtension`
+    - `infra/retention.defineRetention`
     - `reports.ReportKind`
   - DB schema: `plugins/apps/plugins/deploy/plugins/box-link/plugins/link/server/internal/tables.ts`
   - Entity extension of:
@@ -228,11 +243,13 @@ Tests: `./equin test plugins/apps/plugins/deploy/plugins/box-link/plugins/link`.
     - `onLinkTargetsChanged`
     - `readKeptBoxLinks`
     - `readKeptPublicPaths`
+    - `recordPublicPathOutage`
     - `writeBoxLinkState`
     - `writePublicPath`
+  - Register: `defineJob('retention.deploy_public_path_outages')`
   - Resources:
     - `deploy.box-links` (push, notified, whole: one entry per linked deployment — a handful)
-    - `deploy.site-health` (push, notified, whole: one entry per deployment row — a handful)
+    - `deploy.site-health` (push, notified, whole: one entry per deployment row — a handful, capped: PUBLIC_PATH_TALLY_MAX)
 - Machine:
   - Uses:
     - `apps/deploy/box-link/box.boxLinkStreamResponse`
@@ -248,13 +265,25 @@ Tests: `./equin test plugins/apps/plugins/deploy/plugins/box-link/plugins/link`.
     - `apps/deploy/box-link.BoxLinkSchema`
     - `apps/deploy/deployments.DeployRunSchema`
     - `apps/deploy/remote-deploy.RunningCommitSchema`
+    - `fields.FieldsRecord`
+    - `fields.fieldsToZodObject`
+    - `fields.nullable`
+    - `fields/date/config.dateField`
+    - `fields/int/config.intField`
+    - `fields/json/config.jsonField`
+    - `fields/text/config.textField`
+    - `ids.externalIdField`
     - `infra/endpoints.defineEndpoint`
+    - `infra/entities.entityRef`
     - `network/live.liveValue`
+    - `packages/list-bound.cappedList`
     - `packages/list-bound.wholeRecord`
   - Exports (types):
     - `ProbedPublicPath`
     - `PublicPath`
     - `PublicPathFailure`
+    - `PublicPathMissKind`
+    - `PublicPathOutage`
     - `SiteHealth`
     - `SiteLink`
     - `SiteRun`
@@ -264,7 +293,12 @@ Tests: `./equin test plugins/apps/plugins/deploy/plugins/box-link/plugins/link`.
     - `PUBLIC_PATH_DOWN_MISSES`
     - `PUBLIC_PATH_GAP_MS`
     - `PUBLIC_PATH_PROBE_PATH`
+    - `PUBLIC_PATH_TALLY_MAX`
     - `PublicPathFailureSchema`
+    - `PublicPathMissKindSchema`
+    - `publicPathOutageKey`
+    - `PublicPathOutageSchema`
+    - `publicPathOutagesEntityRef`
     - `PublicPathSchema`
     - `siteHealth`
     - `SiteHealthSchema`

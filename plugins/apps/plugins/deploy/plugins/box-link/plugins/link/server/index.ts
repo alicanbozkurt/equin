@@ -2,6 +2,7 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 import { DbTrigger } from "@plugins/database/plugins/db-triggers/server";
 import { boxLinkTargetTriggers } from "./internal/targets-notify";
 import { publicPathReportKind } from "./internal/report-kind";
+import { publicPathOutageRetention } from "./internal/retention";
 
 export {
   onBoxHello,
@@ -13,6 +14,7 @@ export { onLinkTargetsChanged } from "./internal/targets-notify";
 export {
   readKeptBoxLinks,
   readKeptPublicPaths,
+  recordPublicPathOutage,
   writeBoxLinkState,
   writePublicPath,
   type KeptBoxLink,
@@ -20,6 +22,7 @@ export {
 
 export default {
   description:
-    "The box link's portable half: onBoxSignal(source, fn) — a linked box's signals, the payload the source's own vocabulary — and onBoxHello(fn) — every (re)connect, the catch-up cue; the deploy_deployments_ext_box_link side-table (a link's record at its last state change, read back at boot: readKeptBoxLinks / writeBoxLinkState); and onLinkTargetsChanged(fn), a NOTIFY rung by a statement trigger on the deployments, servers, server-health (pinned host key) and stand-in tables; the deploy_deployments_ext_public_path side-table (the public-path probe's record, readKeptPublicPaths / writePublicPath) and the site-public-path report kind (one row per deployment, filed once per outage). The links themselves live in the machine half.",
+    "The box link's portable half: onBoxSignal(source, fn) — a linked box's signals, the payload the source's own vocabulary — and onBoxHello(fn) — every (re)connect, the catch-up cue; the deploy_deployments_ext_box_link side-table (a link's record at its last state change, read back at boot: readKeptBoxLinks / writeBoxLinkState); and onLinkTargetsChanged(fn), a NOTIFY rung by a statement trigger on the deployments, servers, server-health (pinned host key) and stand-in tables; the deploy_deployments_ext_public_path side-table (the public-path probe's record, readKeptPublicPaths / writePublicPath), the deploy_public_path_outages table (every ended outage of a public path — sub-threshold blips included — from its first miss to the first ok probe, with its counted and uncounted misses, the kinds of miss and the link states seen: recordPublicPathOutage, kept a year) and the site-public-path report kind (one row per deployment, filed once per outage). The links themselves live in the machine half.",
   contributions: [DbTrigger(boxLinkTargetTriggers), publicPathReportKind],
+  register: [publicPathOutageRetention],
 } satisfies ServerPluginDefinition;

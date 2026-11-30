@@ -1,7 +1,11 @@
 import { db } from "@plugins/database/server";
 import type { BoxLink } from "@plugins/apps/plugins/deploy/plugins/box-link/core";
-import type { ProbedPublicPath } from "../../core";
-import { deploymentBoxLink, deploymentPublicPath } from "./tables";
+import type { ProbedPublicPath, PublicPathOutage } from "../../core";
+import {
+  _deployPublicPathOutages,
+  deploymentBoxLink,
+  deploymentPublicPath,
+} from "./tables";
 
 /** What a link keeps across a restart of this computer (its state starts over). */
 export type KeptBoxLink = Pick<
@@ -51,4 +55,18 @@ export async function writePublicPath(
   path: ProbedPublicPath,
 ): Promise<void> {
   await deploymentPublicPath.upsert(deploymentId, { path });
+}
+
+/**
+ * Record an ended outage of a public path — once per outage: its key is the
+ * outage's own, so a probe step retried after a later write threw records
+ * nothing twice.
+ */
+export async function recordPublicPathOutage(
+  outage: PublicPathOutage,
+): Promise<void> {
+  await db
+    .insert(_deployPublicPathOutages)
+    .values(outage)
+    .onConflictDoNothing({ target: _deployPublicPathOutages.id });
 }

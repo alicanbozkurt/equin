@@ -177,6 +177,9 @@ export function siteIn(state: SiteExhibitState): SiteHealth {
           lastAt: now,
           misses: state === "public-down" ? 4 : 1,
           failure: { kind: "edge", status: 522 },
+          probes: state === "public-down" ? 4 : 1,
+          kinds: [{ kind: "edge", status: 522 }],
+          linkStates: ["live"],
         },
       });
   }

@@ -2677,7 +2677,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Server:
                 - Exports (types): `BoxSignalSpec`
                 - Exports (values): `BoxSignal`
-            - **`link`** — The box link's portable half: onBoxSignal(source, fn) — a linked box's signals, the payload the source's own vocabulary — and onBoxHello(fn) — every (re)connect, the catch-up cue; the deploy_deployments_ext_box_link side-table (a link's record at its last state change, read back at boot: readKeptBoxLinks / writeBoxLinkState); and onLinkTargetsChanged(fn), a NOTIFY rung by a statement trigger on the deployments, servers, server-health (pinned host key) and stand-in tables; the deploy_deployments_ext_public_path side-table (the public-path probe's record, readKeptPublicPaths / writePublicPath) and the site-public-path report kind (one row per deployment, filed once per outage). The links themselves live in the machine half.
+            - **`link`** — The box link's portable half: onBoxSignal(source, fn) — a linked box's signals, the payload the source's own vocabulary — and onBoxHello(fn) — every (re)connect, the catch-up cue; the deploy_deployments_ext_box_link side-table (a link's record at its last state change, read back at boot: readKeptBoxLinks / writeBoxLinkState); and onLinkTargetsChanged(fn), a NOTIFY rung by a statement trigger on the deployments, servers, server-health (pinned host key) and stand-in tables; the deploy_deployments_ext_public_path side-table (the public-path probe's record, readKeptPublicPaths / writePublicPath), the deploy_public_path_outages table (every ended outage of a public path — sub-threshold blips included — from its first miss to the first ok probe, with its counted and uncounted misses, the kinds of miss and the link states seen: recordPublicPathOutage, kept a year) and the site-public-path report kind (one row per deployment, filed once per outage). The links themselves live in the machine half.
               - Server:
                 - Contributes:
                   - `db-trigger` "box-link.targets"
@@ -2694,7 +2694,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `database.ListenSession`
                   - `database/db-triggers.DbTrigger`
                   - `database/db-triggers.defineDbTriggers`
+                  - `infra/entities.defineEntity`
                   - `infra/entity-extensions.defineExtension`
+                  - `infra/retention.defineRetention`
                   - `reports.ReportKind`
                 - DB schema: `plugins/apps/plugins/deploy/plugins/box-link/plugins/link/server/internal/tables.ts`
                 - Entity extension of:
@@ -2710,11 +2712,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `onLinkTargetsChanged`
                   - `readKeptBoxLinks`
                   - `readKeptPublicPaths`
+                  - `recordPublicPathOutage`
                   - `writeBoxLinkState`
                   - `writePublicPath`
+                - Register: `defineJob('retention.deploy_public_path_outages')`
                 - Resources:
                   - `deploy.box-links` (push, notified, whole: one entry per linked deployment — a handful)
-                  - `deploy.site-health` (push, notified, whole: one entry per deployment row — a handful)
+                  - `deploy.site-health` (push, notified, whole: one entry per deployment row — a handful, capped: PUBLIC_PATH_TALLY_MAX)
               - Machine:
                 - Uses:
                   - `apps/deploy/box-link/box.boxLinkStreamResponse`
@@ -2730,13 +2734,25 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/deploy/box-link.BoxLinkSchema`
                   - `apps/deploy/deployments.DeployRunSchema`
                   - `apps/deploy/remote-deploy.RunningCommitSchema`
+                  - `fields.FieldsRecord`
+                  - `fields.fieldsToZodObject`
+                  - `fields.nullable`
+                  - `fields/date/config.dateField`
+                  - `fields/int/config.intField`
+                  - `fields/json/config.jsonField`
+                  - `fields/text/config.textField`
+                  - `ids.externalIdField`
                   - `infra/endpoints.defineEndpoint`
+                  - `infra/entities.entityRef`
                   - `network/live.liveValue`
+                  - `packages/list-bound.cappedList`
                   - `packages/list-bound.wholeRecord`
                 - Exports (types):
                   - `ProbedPublicPath`
                   - `PublicPath`
                   - `PublicPathFailure`
+                  - `PublicPathMissKind`
+                  - `PublicPathOutage`
                   - `SiteHealth`
                   - `SiteLink`
                   - `SiteRun`
@@ -2746,7 +2762,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `PUBLIC_PATH_DOWN_MISSES`
                   - `PUBLIC_PATH_GAP_MS`
                   - `PUBLIC_PATH_PROBE_PATH`
+                  - `PUBLIC_PATH_TALLY_MAX`
                   - `PublicPathFailureSchema`
+                  - `PublicPathMissKindSchema`
+                  - `publicPathOutageKey`
+                  - `PublicPathOutageSchema`
+                  - `publicPathOutagesEntityRef`
                   - `PublicPathSchema`
                   - `siteHealth`
                   - `SiteHealthSchema`
@@ -33099,8 +33120,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `intField`
               - `intSample`
           - Cross-plugin:
-            - Imported by: 70 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
-              - `apps` ×21
+            - Imported by: 71 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
+              - `apps` ×22
               - `debug` ×14
               - `conversations` ×9
               - `tasks` ×7
@@ -38250,8 +38271,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `parseKindLabel`
       - `storedIdSchema`
   - Cross-plugin:
-    - Imported by: 64 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `apps` ×22
+    - Imported by: 65 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `apps` ×23
       - `conversations` ×8
       - `tasks` ×8
       - `infra` ×4
@@ -40120,8 +40141,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `entityRef`
           - `wireSchema`
       - Cross-plugin:
-        - Imported by: 62 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
-          - `apps` ×14
+        - Imported by: 63 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
+          - `apps` ×15
           - `conversations` ×9
           - `infra` ×7
           - `page` ×7
@@ -43736,8 +43757,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `getTableGrowthBounds`
           - `markCascadeBounded`
       - Cross-plugin:
-        - Imported by: 29 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
-          - `apps` ×8
+        - Imported by: 30 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
+          - `apps` ×9
           - `debug` ×6
           - `infra` ×4
           - `page` ×3

@@ -1,6 +1,6 @@
 {
-  "id": "84fdbcb0-08b8-4e4d-99a1-8de2650514a6",
-  "prevId": "3bbbbd77-a65d-4af3-bd27-9611843db0f3",
+  "id": "3aa18c62-20b3-45d9-81db-ef1313e10ed4",
+  "prevId": "84fdbcb0-08b8-4e4d-99a1-8de2650514a6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1970,6 +1970,124 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.deploy_public_path_outages": {
+      "name": "deploy_public_path_outages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "deployment_id": {
+          "name": "deployment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "since": {
+          "name": "since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_miss_at": {
+          "name": "last_miss_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "misses": {
+          "name": "misses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "probes": {
+          "name": "probes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kinds": {
+          "name": "kinds",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_states": {
+          "name": "link_states",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "deploy_public_path_outages_deployment_idx": {
+          "name": "deploy_public_path_outages_deployment_idx",
+          "columns": [
+            {
+              "expression": "deployment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "since",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "deploy_public_path_outages_since_idx": {
+          "name": "deploy_public_path_outages_since_idx",
+          "columns": [
+            {
+              "expression": "since",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "deploy_public_path_outages_deployment_id_deploy_deployments_id_fk": {
+          "name": "deploy_public_path_outages_deployment_id_deploy_deployments_id_fk",
+          "tableFrom": "deploy_public_path_outages",
+          "tableTo": "deploy_deployments",
+          "columnsFrom": [
+            "deployment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},

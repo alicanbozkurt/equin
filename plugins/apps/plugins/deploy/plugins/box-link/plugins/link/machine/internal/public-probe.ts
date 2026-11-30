@@ -7,10 +7,14 @@ import {
   _deployDeployments,
   latestDeployRun,
 } from "@plugins/apps/plugins/deploy/plugins/deployments/server";
-import { writePublicPath } from "@plugins/apps/plugins/deploy/plugins/box-link/plugins/link/server";
+import {
+  recordPublicPathOutage,
+  writePublicPath,
+} from "@plugins/apps/plugins/deploy/plugins/box-link/plugins/link/server";
 import { PUBLIC_PATH_PROBE_PATH, type PublicPath } from "../../core";
 import {
   classifyProbe,
+  endedOutage,
   publicPathChanged,
   reducePublicPath,
   turnedDown,
@@ -96,15 +100,17 @@ async function probeOne(
     prev,
     classifyProbe(answer),
     {
-      linkLive: link?.state.kind === "live",
+      linkState: link?.state.kind ?? "unlinked",
       deployRunning: deployingBefore || deployRunning(deploymentId),
     },
     at,
   );
   if (!publicPathChanged(prev, next)) return false;
-  // Report, then write, then remember: a report or a write that throws
-  // leaves the record as it was, so the next probe crosses the threshold
-  // again and retries the report — never an outage remembered as reported.
+  // Report, then the ended outage, then write, then remember: a report or a
+  // write that throws leaves the record as it was, so the next probe crosses
+  // the threshold again and retries the report — never an outage remembered
+  // as reported — or ends the same outage again (the same row: its key is
+  // the outage's own).
   if (turnedDown(prev, next) && next.kind === "failing") {
     const data: PublicPathReport = {
       deploymentId,
@@ -122,6 +128,8 @@ async function probeOne(
       url: `https://${hostname}${PUBLIC_PATH_PROBE_PATH}`,
     });
   }
+  const ended = endedOutage(deploymentId, prev, next);
+  if (ended !== null) await recordPublicPathOutage(ended);
   await writePublicPath(deploymentId, next);
   setPublicPath(deploymentId, next);
   return true;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cappedList } from "@plugins/packages/plugins/list-bound/core";
 
 /** What the public path is probed at: visitor-accessible, 114 B, no JS. */
 export const PUBLIC_PATH_PROBE_PATH = "/api/health";
@@ -44,6 +45,19 @@ export const PublicPathFailureSchema = z.discriminatedUnion("kind", [
 export type PublicPathFailure = z.infer<typeof PublicPathFailureSchema>;
 
 /**
+ * One kind of miss an outage saw — who answered and with what status (null
+ * for `no-answer`): the outage's distinct failures, without their free text.
+ */
+export const PublicPathMissKindSchema = z.object({
+  kind: z.enum(["edge", "proxy", "status", "no-answer"]),
+  status: z.number().nullable(),
+});
+export type PublicPathMissKind = z.infer<typeof PublicPathMissKindSchema>;
+
+/** The most distinct miss kinds / link states one outage keeps (the first seen). */
+export const PUBLIC_PATH_TALLY_MAX = 16;
+
+/**
  * A probed public path, as kept: `ok` since a moment, or `failing` since its
  * first miss, `misses` the consecutive misses COUNTED (a probe that says
  * nothing about the site — during a deploy, or no answer while this computer
@@ -58,6 +72,19 @@ export const ProbedPublicPathSchema = z.discriminatedUnion("kind", [
     lastAt: z.number(),
     misses: z.number().int().nonnegative(),
     failure: PublicPathFailureSchema,
+    /**
+     * Every failed probe of this outage, counted or not. The defaults read a
+     * record kept before these fields existed (its tally starts there).
+     */
+    probes: z.number().int().nonnegative().default(0),
+    /** The distinct kinds of miss seen, in the order first seen. */
+    kinds: cappedList(PublicPathMissKindSchema, {
+      max: PUBLIC_PATH_TALLY_MAX,
+    }).default([]),
+    /** The distinct SSH link states at its misses (`unlinked`: no link held). */
+    linkStates: cappedList(z.string(), { max: PUBLIC_PATH_TALLY_MAX }).default(
+      [],
+    ),
   }),
 ]);
 export type ProbedPublicPath = z.infer<typeof ProbedPublicPathSchema>;
