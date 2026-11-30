@@ -123,6 +123,80 @@ INTERPOSE(slow_fstatat, fstatat)
 INTERPOSE(slow_open, open)
 `;
 
+/**
+ * Runs `body` (an async function body: `addon`, `slow`, `writeFileSync`,
+ * `renameSync` and `join` in scope; returns an object) in a child whose libc is slowed by
+ * SLOW_FS_C, while a kqueue watcher of another folder hears a write every
+ * 10 ms. Resolves to what `body` returned, plus `maxLag`: the longest that
+ * watcher went without hearing a write made (ms).
+ */
+async function runSlowFs(slow: string, body: string): Promise<unknown> {
+  const ready = await ensureDep(parcelWatcherAddon, execContextForTests());
+  const build = tempDir("slow-fs-lib");
+  writeFileSync(join(build, "slowfs.c"), SLOW_FS_C);
+  execFileSync("cc", [
+    "-dynamiclib",
+    "-o",
+    join(build, "slowfs.dylib"),
+    join(build, "slowfs.c"),
+  ]);
+  const probed = tempDir("slow-fs-probed");
+  const script = `
+    const [wrapperPath, addonPath, probed, slow] = process.argv.slice(-4);
+    const { appendFileSync, renameSync, writeFileSync } = require("node:fs");
+    const { join } = require("node:path");
+    const addon = require(wrapperPath).createWrapper(require(addonPath));
+    let pending = [];
+    let maxLag = 0;
+    const probe = await addon.subscribe(probed, () => {
+      const now = performance.now();
+      for (const t of pending) maxLag = Math.max(maxLag, now - t);
+      pending = [];
+    }, { backend: "kqueue" });
+    let writing = true;
+    const writer = (async () => {
+      for (let i = 0; writing; i++) {
+        appendFileSync(join(probed, "probe.log"), i + "\\n");
+        pending.push(performance.now());
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    })();
+    const result = await (async () => {${body}
+    })();
+    writing = false;
+    await writer;
+    await probe.unsubscribe();
+    console.log(JSON.stringify({ ...result, maxLag }));
+    process.exit(0);`;
+  const child = spawn(
+    process.execPath,
+    [
+      "-e",
+      script,
+      createRequire(import.meta.url).resolve("@parcel/watcher/wrapper"),
+      builtFile(ready),
+      probed,
+      slow,
+    ],
+    {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        DYLD_INSERT_LIBRARIES: join(build, "slowfs.dylib"),
+      },
+    },
+  );
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+  child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
+  const code = await new Promise<number | null>((resolve) =>
+    child.on("exit", (c) => resolve(c)),
+  );
+  expect({ code, err }).toEqual({ code: 0, err: "" });
+  return JSON.parse(out);
+}
+
 describe.skipIf(process.platform !== "darwin")(
   "parcel-watcher-addon (kqueue)",
   () => {
@@ -545,78 +619,66 @@ describe.skipIf(process.platform !== "darwin")(
       // open of a path naming SLOWFS takes 1 s (an interposed libc): the
       // subscribe of a folder holding one takes ~3 s, and a watcher of
       // another folder written every 10 ms must keep hearing it.
-      const ready = await ensureDep(parcelWatcherAddon, execContextForTests());
-      const build = tempDir("slow-fs-lib");
-      writeFileSync(join(build, "slowfs.c"), SLOW_FS_C);
-      execFileSync("cc", [
-        "-dynamiclib",
-        "-o",
-        join(build, "slowfs.dylib"),
-        join(build, "slowfs.c"),
-      ]);
-      const probed = tempDir("slow-fs-probed");
       const slow = tempDir("slow-fs-slow");
       writeFileSync(join(slow, "SLOWFS"), "x");
-      const script = `
-        const [wrapperPath, addonPath, probed, slow] = process.argv.slice(-4);
-        const { appendFileSync } = require("node:fs");
-        const { join } = require("node:path");
-        const addon = require(wrapperPath).createWrapper(require(addonPath));
-        let pending = [];
-        let maxLag = 0;
-        const probe = await addon.subscribe(probed, () => {
-          const now = performance.now();
-          for (const t of pending) maxLag = Math.max(maxLag, now - t);
-          pending = [];
-        }, { backend: "kqueue" });
-        let writing = true;
-        const writer = (async () => {
-          for (let i = 0; writing; i++) {
-            appendFileSync(join(probed, "probe.log"), i + "\\n");
-            pending.push(performance.now());
-            await new Promise((r) => setTimeout(r, 10));
-          }
-        })();
+      const result = (await runSlowFs(
+        slow,
+        `
         const start = performance.now();
         const sub = await addon.subscribe(slow, () => {}, { backend: "kqueue" });
         const subscribeMs = performance.now() - start;
         await new Promise((r) => setTimeout(r, 200));
-        writing = false;
-        await writer;
         await sub.unsubscribe();
-        await probe.unsubscribe();
-        console.log(JSON.stringify({ subscribeMs, maxLag }));
-        process.exit(0);`;
-      const child = spawn(
-        process.execPath,
-        [
-          "-e",
-          script,
-          createRequire(import.meta.url).resolve("@parcel/watcher/wrapper"),
-          builtFile(ready),
-          probed,
-          slow,
-        ],
-        {
-          stdio: ["ignore", "pipe", "pipe"],
-          env: {
-            ...process.env,
-            DYLD_INSERT_LIBRARIES: join(build, "slowfs.dylib"),
-          },
-        },
-      );
-      let out = "";
-      let err = "";
-      child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
-      child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
-      const code = await new Promise<number | null>((resolve) =>
-        child.on("exit", (c) => resolve(c)),
-      );
-      expect({ code, err }).toEqual({ code: 0, err: "" });
-      const result = JSON.parse(out) as { subscribeMs: number; maxLag: number };
+        return { subscribeMs };`,
+      )) as { subscribeMs: number; maxLag: number };
       // The interposer took: the subscribe met its slow calls.
       expect(result.subscribeMs).toBeGreaterThan(2_000);
       // Before: the probe heard nothing for the whole subscribe (~3 s).
+      expect(result.maxLag).toBeLessThan(1_000);
+    }, 60_000);
+
+    test("a folder diff whose stat is slow never holds another watcher's delivery", async () => {
+      // The backend thread that delivers every kqueue watcher's batches used
+      // to list a written folder itself — off the lock, but on that thread —
+      // so a diff meeting cold metadata deafened every watcher of the
+      // process as long (report-1795610730-j1bceo, during host I/O stalls).
+      // Here a file naming SLOWFS is created in a watched folder: its diff
+      // stats and opens it, ~3 s of calls (1 s each, an interposed libc),
+      // while a watcher of another folder written every 10 ms must keep
+      // hearing it. A file created in the slow folder while its diff is being
+      // listed is heard by the diff after it.
+      const slow = tempDir("slow-diff-slow");
+      const staging = tempDir("slow-diff-staging");
+      const result = (await runSlowFs(
+        slow,
+        `
+        const staging = ${JSON.stringify(staging)};
+        const heard = [];
+        const sub = await addon.subscribe(slow, (err, events) => {
+          if (err) throw err;
+          for (const e of events) heard.push({ type: e.type, name: e.path.slice(slow.length + 1), at: performance.now() });
+        }, { backend: "kqueue" });
+        // Renamed in: the child's own open of a SLOWFS path would stall its
+        // JS thread, and with it the probe.
+        writeFileSync(join(staging, "slow.log"), "x");
+        const start = performance.now();
+        renameSync(join(staging, "slow.log"), join(slow, "SLOWFS.log"));
+        await new Promise((r) => setTimeout(r, 300));
+        writeFileSync(join(slow, "late.log"), "x");
+        const deadline = performance.now() + 15000;
+        while (heard.filter((h) => h.type === "create").length < 2 && performance.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        const slowAt = heard.find((h) => h.name === "SLOWFS.log");
+        await sub.unsubscribe();
+        return { heard: heard.map((h) => h.type + " " + h.name).sort(), diffMs: slowAt ? slowAt.at - start : null };`,
+      )) as { heard: string[]; diffMs: number | null; maxLag: number };
+      expect(result.heard).toEqual(
+        ["create SLOWFS.log", "create late.log"].sort(),
+      );
+      // The interposer took: the diff met its slow calls.
+      expect(result.diffMs).toBeGreaterThan(2_000);
+      // Before: the probe heard nothing for the whole diff (~3 s).
       expect(result.maxLag).toBeLessThan(1_000);
     }, 60_000);
 

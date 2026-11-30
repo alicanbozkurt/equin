@@ -440,7 +440,7 @@ index 057b61b83385793a2f13c7adc8c2e983bef67538..9f3f89517fcfcba15e1c36ad127b61ab
    return runner->queue();
  }
 diff --git a/src/kqueue/KqueueBackend.cc b/src/kqueue/KqueueBackend.cc
-index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad75ecfd1e 100644
+index 2991c32fa320cd61d5b575a49ace19cb8a940d03..8344fd4fd118ffac56ae4ac97b5022c88c1ae9d4 100644
 --- a/src/kqueue/KqueueBackend.cc
 +++ b/src/kqueue/KqueueBackend.cc
 @@ -1,4 +1,5 @@
@@ -449,7 +449,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
  #include <poll.h>
  #include <unistd.h>
  #include <libgen.h>
-@@ -15,6 +16,9 @@
+@@ -15,8 +16,22 @@
  #define O_EVTONLY O_RDONLY
  #endif
  
@@ -458,12 +458,68 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +
  #define CONVERT_TIME(ts) ((uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec)
  
++// equin: how many diff workers a backend runs at most. One per folder being
++// listed at once: a slow folder holds its own, the others go on in the rest.
++#define MAX_DIFF_WORKERS 8
++
++static void setNonBlocking(int fd) {
++  int flags = fcntl(fd, F_GETFL);
++  if (flags != -1) {
++    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
++  }
++}
++
  void KqueueBackend::start() {
-@@ -58,13 +62,58 @@ void KqueueBackend::start() {
+   if ((mKqueue = kqueue()) < 0) {
+     throw std::runtime_error(std::string("Unable to open kqueue: ") + strerror(errno));
+@@ -46,6 +61,43 @@ void KqueueBackend::start() {
+     throw std::runtime_error(std::string("Unable to watch pipe: ") + strerror(errno));
+   }
+ 
++  // equin: the diff workers' wake pipe — written when a listing is done.
++  // Both ends non-blocking: the backend thread drains it, and a worker never
++  // waits on a full one (a full pipe already wakes the thread).
++  if (pipe(mWake) == -1) {
++    close(mPipe[0]);
++    close(mPipe[1]);
++    throw std::runtime_error(std::string("Unable to open pipe: ") + strerror(errno));
++  }
++  setNonBlocking(mWake[0]);
++  setNonBlocking(mWake[1]);
++  EV_SET(&ev, mWake[0], EVFILT_READ, EV_ADD | EV_CLEAR, 0, 0, 0);
++  if (kevent(mKqueue, &ev, 1, NULL, 0, 0)) {
++    close(mPipe[0]);
++    close(mPipe[1]);
++    close(mWake[0]);
++    close(mWake[1]);
++    throw std::runtime_error(std::string("Unable to watch pipe: ") + strerror(errno));
++  }
++
++  // equin: however this thread ends — the stop pipe, or a throw (kevent
++  // failing) — its ending is this one, in this order: the diff workers
++  // joined (a thread still joinable when its std::thread is destroyed aborts
++  // the process), the pipes closed, and only then `mEndedSignal`, which lets
++  // ~KqueueBackend destroy the members everything before it touches. Upstream
++  // never signalled on a throw, so the destructor then waited forever.
++  struct Ending {
++    KqueueBackend *backend;
++    ~Ending() {
++      backend->stopDiffWorkers();
++      close(backend->mPipe[0]);
++      close(backend->mPipe[1]);
++      close(backend->mWake[0]);
++      close(backend->mWake[1]);
++      backend->mEndedSignal.notify();
++    }
++  } ending = { this };
++
+   notifyStarted();
+ 
+   struct kevent events[128];
+@@ -58,13 +110,73 @@ void KqueueBackend::start() {
  
      // Track all of the watchers that are touched so we can notify them at the end of the events.
      std::unordered_set<WatcherRef> watchers;
--
 +    // Descriptors of entries that stopped being watched in this batch. Closed only
 +    // once the batch is handled: closing one mid-batch would let an open below
 +    // reuse its number while a later event of this batch still names the old file.
@@ -478,14 +534,18 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +    // entry of the folder changed (seconds to minutes: main's 45 s
 +    // `git-watcher.refs` sample, 2026-11-25). So every removal re-diffs its
 +    // folder once the batch is handled, unless the batch diffed it already.
++    // (A diff still listing from an earlier batch is diffed once more after
++    // it: `requestDiff`.)
 +    std::unordered_set<int> diffed;
 +    std::unordered_map<int, std::string> rediff;
-+    // equin: the batch's folder diffs and file writes: planned under the
-+    // lock, read off it, applied under it (see FolderDiff).
-+    std::vector<FolderDiff> diffs;
++    // equin: the folder diffs this batch starts (planned under the lock,
++    // listed by the diff workers), the diffs the workers finished (applied
++    // under it), and the batch's file writes (their mtime read off it).
++    std::vector<std::unique_ptr<FolderDiff>> diffs;
++    std::vector<std::unique_ptr<FolderDiff>> listed;
 +    std::vector<FileLook> looks;
 +    bool stopping = false;
-+
+ 
 +    // equin: the batch's bookkeeping is done under the backend's mutex, which
 +    // `watch` and `unwatch` take to change the tables. Upstream ran it
 +    // unlocked: a directory diff here added entries to a tree a `subscribe` on
@@ -494,6 +554,8 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +    // crashed. But no file-system call is made under it (only `dup`): every
 +    // kqueue watcher of the process waits on it, and a stat on cold metadata
 +    // held there deafened all of them for seconds (report-1795610730-j1bceo).
++    // Nor on this thread, but for one `fstat` per written file: it delivers
++    // every kqueue watcher's batches, so the listings run on diff workers.
 +    // Watchers are notified after it is released.
 +    {
 +    std::unique_lock<std::mutex> lock(mMutex);
@@ -514,13 +576,22 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +        stopping = true;
 +        break;
 +      }
++      if (fd == mWake[0]) {
++        // equin: a diff worker finished a listing (taken below). Drained so
++        // the pipe never fills.
++        if (pass == 0) {
++          char buf[64];
++          while (read(mWake[0], buf, sizeof(buf)) > 0) {}
++        }
++        continue;
++      }
 +      bool removal = flags & (NOTE_DELETE | NOTE_RENAME | NOTE_REVOKE);
 +      if (removal != (pass == 0)) {
 +        continue;
        }
  
        auto it = mFdToEntry.find(fd);
-@@ -75,31 +124,124 @@ void KqueueBackend::start() {
+@@ -75,41 +187,329 @@ void KqueueBackend::start() {
  
        DirEntry *entry = it->second;
  
@@ -590,7 +661,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +        // If a write occurred on a directory, we have to diff the contents of that
 +        // directory to determine what file was added/deleted.
 +        diffed.insert(fd);
-+        planDiff(fd, entry->path, watchers, diffs);
++        requestDiff(fd, entry->path, watchers, diffs);
 +      } else if (flags & (NOTE_WRITE | NOTE_ATTRIB | NOTE_EXTEND)) {
 +        std::vector<KqueueSubscription *> subs = findSubscriptions(entry->path, fd);
 +        if (subs.empty()) {
@@ -618,34 +689,54 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +          continue;
 +        }
 +        diffed.insert(fd);
-+        planDiff(fd, it->second, watchers, diffs);
++        requestDiff(fd, it->second, watchers, diffs);
 +      }
 +    }
 +    }
 +
 +    if (!stopping) {
-+      // equin: off the lock — the listings, stats and opens.
-+      for (auto it = diffs.begin(); it != diffs.end(); it++) {
-+        listFolder(*it);
-+      }
++      // equin: the listings go to the diff workers; this thread reads only
++      // each written file's mtime, from its own descriptor (fstat: no path
++      // lookup — a written file never costs this thread a walk of its path).
++      dispatchDiffs(diffs, watchers);
 +      for (auto it = looks.begin(); it != looks.end(); it++) {
 +        struct stat st;
-+        if (lstat(it->path.c_str(), &st) == 0) {
++        if (fstat(it->fd, &st) == 0) {
 +          it->statted = true;
 +          it->mtime = CONVERT_TIME(st.st_mtim);
 +        }
 +      }
++      {
++        std::unique_lock<std::mutex> work(mWorkMutex);
++        listed.swap(mListed);
++      }
 +
 +      std::unique_lock<std::mutex> lock(mMutex);
-+      for (auto it = diffs.begin(); it != diffs.end(); it++) {
-+        applyDiff(*it, watchers, closing);
-+      }
 +      for (auto it = looks.begin(); it != looks.end(); it++) {
 +        applyLook(*it, watchers);
 +      }
++      for (auto it = listed.begin(); it != listed.end(); it++) {
++        FolderDiff &diff = **it;
++        applyDiff(diff, watchers, closing);
++        // Its folder written again while it was listed: diffed once more
++        // now, from what the trees hold after this one.
++        auto flight = mFlights.find(diff.serial);
++        if (flight != mFlights.end()) {
++          bool again = flight->second.again;
++          int fd = flight->second.fd;
++          std::string path = flight->second.path;
++          mFlights.erase(flight);
++          if (again && !closing.count(fd) && mFdToEntry.find(fd) != mFdToEntry.end()) {
++            planDiff(fd, path, diff.serial, watchers, diffs);
++          }
++        }
++      }
++      lock.unlock();
++      listed.clear();
++      dispatchDiffs(diffs, watchers);
 +    } else {
 +      for (auto it = diffs.begin(); it != diffs.end(); it++) {
-+        close(it->dirFd);
++        close((*it)->dirFd);
 +      }
 +    }
 +
@@ -657,15 +748,162 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +    }
 +
 +    if (stopping) {
-+      goto done;
++      return; // `ending` ends the thread
 +    }
  
      for (auto it = watchers.begin(); it != watchers.end(); it++) {
        (*it)->notify();
-@@ -112,146 +254,618 @@ done:
-   mEndedSignal.notify();
- }
+     }
+   }
  
+-done:
+-  close(mPipe[0]);
+-  close(mPipe[1]);
+-  mEndedSignal.notify();
++}
++
++// equin: a folder's diff asked for (its NOTE_WRITE, or a removal of one of its
++// entries). Under the lock, on the backend thread. One whose diff is still
++// being listed is diffed once more after it (`DiffFlight::again`): listing
++// it twice at once would race two applies of the same folder, and a slow
++// folder written often would take every diff worker.
++void KqueueBackend::requestDiff(int fd, const std::string &path, std::unordered_set<WatcherRef> &watchers, std::vector<std::unique_ptr<FolderDiff>> &diffs) {
++  std::vector<KqueueSubscription *> subs = findSubscriptions(path, fd);
++  if (subs.empty()) {
++    return;
++  }
++  uint64_t serial = subs.front()->serial;
++  auto flight = mFlights.find(serial);
++  if (flight != mFlights.end()) {
++    flight->second.again = true;
++    return;
++  }
++  planDiff(fd, path, serial, watchers, diffs);
++}
++
++static void diffFailed(KqueueSubscription *sub, const std::string &what, int err, std::unordered_set<WatcherRef> &watchers);
++
++// equin: hand the planned diffs to the diff workers, starting one where none
++// is idle (up to MAX_DIFF_WORKERS). A worker that cannot be started fails
++// only its diff, loudly (diffFailed): the folder's watchers hear the loss.
++void KqueueBackend::dispatchDiffs(std::vector<std::unique_ptr<FolderDiff>> &diffs, std::unordered_set<WatcherRef> &watchers) {
++  if (diffs.empty()) {
++    return;
++  }
++  std::vector<std::unique_ptr<FolderDiff>> failed;
++  {
++    std::unique_lock<std::mutex> work(mWorkMutex);
++    for (auto it = diffs.begin(); it != diffs.end(); it++) {
++      mQueued.push_back(std::move(*it));
++    }
++    while (mIdleWorkers < mQueued.size() && mWorkers.size() < MAX_DIFF_WORKERS) {
++      try {
++        mWorkers.emplace_back(&KqueueBackend::diffWorker, this);
++        mIdleWorkers++;
++      } catch (std::system_error&) {
++        break;
++      }
++    }
++    if (mWorkers.empty()) {
++      while (!mQueued.empty()) {
++        failed.push_back(std::move(mQueued.front()));
++        mQueued.pop_front();
++      }
++    }
++    mWorkCond.notify_all();
++  }
++  diffs.clear();
++  if (failed.empty()) {
++    return;
++  }
++  std::unique_lock<std::mutex> lock(mMutex);
++  for (auto it = failed.begin(); it != failed.end(); it++) {
++    FolderDiff &diff = **it;
++    close(diff.dirFd);
++    mFlights.erase(diff.serial);
++    for (auto sub : findSubscriptions(diff.path, diff.fd)) {
++      if (sub->serial == diff.serial) {
++        diffFailed(sub, "start a diff worker", EAGAIN, watchers);
++      }
++    }
++  }
++}
++
++// equin: a diff worker: lists one folder at a time (listFolder), off the
++// backend's lock and thread, and hands it back to the backend thread.
++void KqueueBackend::diffWorker() {
++  std::unique_lock<std::mutex> work(mWorkMutex);
++  while (true) {
++    mWorkCond.wait(work, [this] { return mWorkStop.load() || !mQueued.empty(); });
++    if (mWorkStop.load()) {
++      return;
++    }
++    std::unique_ptr<FolderDiff> diff = std::move(mQueued.front());
++    mQueued.pop_front();
++    mIdleWorkers--;
++    work.unlock();
++    try {
++      listFolder(*diff);
++    } catch (std::exception &err) {
++      // Out of memory, most likely: a loss for the folder's watchers (the
++      // apply reports it), never a throw out of this thread — that would
++      // terminate the process.
++      for (auto l = diff->listed.begin(); l != diff->listed.end(); l++) {
++        for (auto fate = l->fates.begin(); fate != l->fates.end(); fate++) {
++          if (fate->opening.result == WatchResult::Watched) {
++            close(fate->opening.fd);
++          }
++        }
++      }
++      diff->listed.clear();
++      diff->openErr = ENOMEM;
++    }
++    work.lock();
++    bool wake = mListed.empty();
++    mListed.push_back(std::move(diff));
++    mIdleWorkers++;
++    if (wake) {
++      // EAGAIN: the pipe is full, so the backend thread is woken already.
++      (void)!write(mWake[1], "w", 1);
++    }
++  }
++}
++
++// equin: on the backend thread as it ends: every worker joined (one listing
++// returns early once it sees mWorkStop), then every diff not applied lets go
++// of its descriptors — the dup of a folder not listed yet, the entries a
++// listing opened.
++void KqueueBackend::stopDiffWorkers() {
++  std::vector<std::thread> workers;
++  {
++    std::unique_lock<std::mutex> work(mWorkMutex);
++    mWorkStop = true;
++    mWorkCond.notify_all();
++    workers.swap(mWorkers);
++  }
++  for (auto it = workers.begin(); it != workers.end(); it++) {
++    it->join();
++  }
++  std::unique_lock<std::mutex> work(mWorkMutex);
++  for (auto it = mQueued.begin(); it != mQueued.end(); it++) {
++    if ((*it)->dirFd >= 0) {
++      close((*it)->dirFd);
++    }
++  }
++  for (auto it = mListed.begin(); it != mListed.end(); it++) {
++    for (auto l = (*it)->listed.begin(); l != (*it)->listed.end(); l++) {
++      for (auto fate = l->fates.begin(); fate != l->fates.end(); fate++) {
++        if (fate->opening.result == WatchResult::Watched) {
++          close(fate->opening.fd);
++        }
++      }
++    }
++  }
++  mQueued.clear();
++  mListed.clear();
++  mIdleWorkers = 0;
++}
++
 +// equin: an entry open(2) refuses for its permissions (EACCES) or macOS
 +// privacy protection (EPERM) — listed, never watched.
 +static bool unopenable(int err) {
@@ -701,10 +939,10 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +    return EntryKind::Failed;
 +  }
 +  return S_ISREG(st.st_mode) || S_ISDIR(st.st_mode) ? EntryKind::Watchable : EntryKind::Unwatchable;
-+}
-+
+ }
+ 
  KqueueBackend::~KqueueBackend() {
-   write(mPipe[1], "X", 1);
+@@ -117,141 +517,619 @@ KqueueBackend::~KqueueBackend() {
    mEndedSignal.wait();
  }
  
@@ -730,7 +968,10 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +  if (kind == EntryKind::Unwatchable) {
 +    return { WatchResult::Unwatched, -1, 0 };
 +  }
-+  int fd = open(path.c_str(), O_EVTONLY);
++  // equin: O_NONBLOCK — an entry replaced by a FIFO between its kind's
++  // check and this open would otherwise wait for a writer, holding a diff
++  // worker (and the backend's ending, which joins it) indefinitely.
++  int fd = open(path.c_str(), O_EVTONLY | O_NONBLOCK);
 +  if (fd <= 0) {
 +    int err = errno;
 +    if (vanished(err)) {
@@ -859,10 +1100,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +    Backend::unref();
 +  }
 +}
- 
--    if (kevent(mKqueue, &event, 1, NULL, 0, 0)) {
--      close(fd);
--      return false;
++
 +// equin: every subscription goes through `watch` (its file-system work off
 +// the lock); nothing calls this but a backend that does not override `watch`.
 +void KqueueBackend::subscribe(WatcherRef watcher) {
@@ -874,7 +1112,10 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +  forget(watcher, closing);
 +  closeAll(closing);
 +}
-+
+ 
+-    if (kevent(mKqueue, &event, 1, NULL, 0, 0)) {
+-      close(fd);
+-      return false;
 +// equin: a tree of its own, read through this watcher's own ignore. Upstream
 +// took the one cached per directory path (getTree), shared by every
 +// subscription of the directory whatever its ignore: read through the first
@@ -958,7 +1199,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +  );
 +  return kevent(mKqueue, &event, 1, NULL, 0, 0) == 0;
 +}
-+
+ 
 +bool KqueueBackend::enableFd(int fd) {
 +  struct kevent event;
 +  // The notes again: an EV_ENABLE replaces the registration's fflags, and
@@ -966,7 +1207,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +  EV_SET(&event, fd, EVFILT_VNODE, EV_ENABLE, VNODE_NOTES, 0, 0);
 +  return kevent(mKqueue, &event, 1, NULL, 0, 0) == 0;
 +}
- 
++
 +// equin: open one entry and register it, disabled (`registerFd`). Off the lock.
 +Opening KqueueBackend::openAndRegister(const std::string &path) {
 +  Opening opening = openEntry(path);
@@ -1000,7 +1241,8 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +      .watcher = watcher,
 +      .path = path,
 +      .tree = prepared.tree,
-+      .fd = fd
++      .fd = fd,
++      .serial = ++mNextSerial
 +    });
    }
 +}
@@ -1074,13 +1316,18 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
  
 -  DIR *dir = fdopendir(fd);
 -  if (dir == NULL) {
-+// equin: a folder diff's first step, under the backend's lock: the
-+// subscriptions it speaks for (their trees and watchers, held), and a dup of
-+// the folder's descriptor for the listing — the one call made under the lock,
-+// no disk read. The folder is listed off the lock (`listFolder`), and the
-+// result applied under it (`applyDiff`).
-+bool KqueueBackend::planDiff(int fd, const std::string &path, std::unordered_set<WatcherRef> &watchers, std::vector<FolderDiff> &diffs) {
++// equin: a folder diff's first step, on the backend thread under the
++// backend's lock: the subscriptions of registration `serial` it speaks for
++// (their trees and watchers, held), what each tree holds directly below the
++// folder, and a dup of the folder's descriptor for the listing — the one call
++// made under the lock, no disk read. Entered in mFlights: the folder is
++// listed by a diff worker (`listFolder`), and the result applied on the
++// backend thread under the lock (`applyDiff`).
++bool KqueueBackend::planDiff(int fd, const std::string &path, uint64_t serial, std::unordered_set<WatcherRef> &watchers, std::vector<std::unique_ptr<FolderDiff>> &diffs) {
 +  std::vector<KqueueSubscription *> subs = findSubscriptions(path, fd);
++  subs.erase(std::remove_if(subs.begin(), subs.end(), [serial](KqueueSubscription *sub) {
++    return sub->serial != serial;
++  }), subs.end());
 +  // equin: a folder at its watcher's depth (an entry of a children watch) is
 +  // not listed: every entry the diff could find is one the watcher ignores,
 +  // and a tree that never held them has nothing to remove. Listed, a write in
@@ -1112,31 +1359,51 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +  }
  
 -  std::unordered_set<std::shared_ptr<DirTree>> trees;
-+  FolderDiff diff = { .fd = fd, .path = path, .dirFd = dirFd, .openErr = 0, .readdirErr = 0 };
++  std::unique_ptr<FolderDiff> diff(new FolderDiff { .fd = fd, .serial = serial, .path = path, .dirFd = dirFd, .openErr = 0, .readdirErr = 0 });
    for (auto it = subs.begin(); it != subs.end(); it++) {
 -    trees.emplace((*it)->tree);
 +    KqueueSubscription *sub = *it;
-+    size_t t = std::find(diff.trees.begin(), diff.trees.end(), sub->tree) - diff.trees.begin();
-+    if (t == diff.trees.size()) {
-+      diff.trees.push_back(sub->tree);
-+      diff.watchers.emplace_back();
++    size_t t = std::find(diff->trees.begin(), diff->trees.end(), sub->tree) - diff->trees.begin();
++    if (t == diff->trees.size()) {
++      diff->trees.push_back(sub->tree);
++      diff->watchers.emplace_back();
 +    }
-+    diff.watchers[t].push_back(sub->watcher);
++    diff->watchers[t].push_back(sub->watcher);
++  }
++  // The worker reads what the trees held then, never the trees: this thread
++  // changes them while it lists. A tree that gains or loses an entry of the
++  // folder meanwhile is set right when the diff is applied (it re-checks the
++  // live tree), or by the diff after it (a removal re-diffs its folder).
++  std::string dirStart = childPrefix(path);
++  for (auto t = diff->trees.begin(); t != diff->trees.end(); t++) {
++    std::unordered_set<std::string> known;
++    for (auto entry = (*t)->entries.begin(); entry != (*t)->entries.end(); entry++) {
++      if (
++        entry->first.rfind(dirStart, 0) == 0 &&
++        entry->first.find(DIR_SEP, dirStart.length()) == std::string::npos
++      ) {
++        known.insert(entry->first);
++      }
++    }
++    diff->known.push_back(std::move(known));
    }
++  mFlights.emplace(serial, DiffFlight { .fd = fd, .path = path, .again = false });
 +  diffs.push_back(std::move(diff));
 +  return true;
 +}
  
 -  std::unordered_set<std::string> entries;
-+// equin: a folder diff's second step, OFF the backend's lock: list the folder,
-+// and stat and open each entry a tree lacks and wants. Reads the trees (only
-+// the backend thread — this one — changes a subscribed tree, and the diff
-+// holds them) and the watchers' ignores (immutable), writes nothing shared.
++// equin: a folder diff's second step, on a diff worker — off the backend's
++// lock and thread: list the folder, and stat and open each entry a tree
++// lacked and wants. Reads what the trees held when it was planned
++// (`known`) and the watchers' ignores (immutable), never a live tree; writes
++// nothing shared but the kqueue registrations (disabled until applied).
 +void KqueueBackend::listFolder(FolderDiff &diff) {
 +  DIR *dir = fdopendir(diff.dirFd);
 +  if (dir == NULL) {
 +    diff.openErr = errno;
 +    close(diff.dirFd); // the dup; the watched descriptor stays open
++    diff.dirFd = -1;
 +    return;
 +  }
 +
@@ -1147,6 +1414,11 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
    struct dirent *entry;
 +  errno = 0;
    while ((entry = readdir(dir))) {
++    if (mWorkStop.load()) {
++      // The backend is ending: this listing is never applied.
++      errno = ECANCELED;
++      break;
++    }
      if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
 +      errno = 0;
        continue;
@@ -1165,7 +1437,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +    bool wanted = false;
 +    for (size_t t = 0; t < diff.trees.size(); t++) {
 +      EntryFate fate = { .kind = EntryFate::Known, .opening = { WatchResult::Unwatched, -1, 0 } };
-+      if (!diff.trees[t]->find(listed.path)) {
++      if (!diff.known[t].count(listed.path)) {
 +        // equin: an entry every watcher of the tree ignores is kept in the
 +        // tree as a bare name — never stat'ed, never watched — so the next
 +        // diff finds it there. Stat'ed, a follow of a few names in a big
@@ -1194,6 +1466,10 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +    // Stat'ed once, when a tree first lacks and wants the entry (an entry
 +    // every tree already holds needs nothing of it); opened once per such
 +    // tree (each tree holds a descriptor of its own).
++    if (wanted && mWorkStop.load()) {
++      errno = ECANCELED;
++      break;
++    }
 +    if (wanted) {
 +      struct stat st;
 +      if (fstatat(diff.dirFd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
@@ -1227,29 +1503,16 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +    errno = 0;
 +  }
 +  diff.readdirErr = errno;
-+
+ 
+-            sub->watcher->mEvents.create(fullpath);
+-            watchers.emplace(sub->watcher);
 +  #if __APPLE__
 +    closedir(dir);
 +  #else
 +    fdclosedir(dir);
 +  #endif
++  diff.dirFd = -1;
 +}
- 
--            sub->watcher->mEvents.create(fullpath);
--            watchers.emplace(sub->watcher);
-+// equin: a folder diff's last step, under the backend's lock: the listing
-+// applied to each tree it was made for that is still subscribed — an unwatch
-+// while it was listed drops its trees, and a descriptor opened for one of
-+// them is closed. No file-system call but the kqueue registration.
-+void KqueueBackend::applyDiff(FolderDiff &diff, std::unordered_set<WatcherRef> &watchers, std::unordered_set<int> &closing) {
-+  std::vector<KqueueSubscription *> subs = findSubscriptions(diff.path, diff.fd);
-+  subs.erase(std::remove_if(subs.begin(), subs.end(), [&diff](KqueueSubscription *sub) {
-+    return std::find(diff.trees.begin(), diff.trees.end(), sub->tree) == diff.trees.end() || !sub->watcher->seesBelow(diff.path);
-+  }), subs.end());
-+  std::vector<bool> live(diff.trees.size(), false);
-+  for (auto it = subs.begin(); it != subs.end(); it++) {
-+    live[std::find(diff.trees.begin(), diff.trees.end(), (*it)->tree) - diff.trees.begin()] = true;
-+  }
  
 -            bool success = watchDir(sub->watcher, fullpath, sub->tree);
 -            if (!success) {
@@ -1257,6 +1520,22 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 -              return false;
 -            }
 -          }
++// equin: a folder diff's last step, on the backend thread under the backend's
++// lock: the listing applied to each tree it was made for that still holds the
++// folder's registration — an unwatch while it was listed drops its trees, the
++// folder removed meanwhile drops its registration (its number, reused, is
++// another `serial`), and a descriptor opened for one of them is closed. No
++// file-system call but the kqueue registration.
++void KqueueBackend::applyDiff(FolderDiff &diff, std::unordered_set<WatcherRef> &watchers, std::unordered_set<int> &closing) {
++  std::vector<KqueueSubscription *> subs = findSubscriptions(diff.path, diff.fd);
++  subs.erase(std::remove_if(subs.begin(), subs.end(), [&diff](KqueueSubscription *sub) {
++    return sub->serial != diff.serial || std::find(diff.trees.begin(), diff.trees.end(), sub->tree) == diff.trees.end() || !sub->watcher->seesBelow(diff.path);
++  }), subs.end());
++  std::vector<bool> live(diff.trees.size(), false);
++  for (auto it = subs.begin(); it != subs.end(); it++) {
++    live[std::find(diff.trees.begin(), diff.trees.end(), (*it)->tree) - diff.trees.begin()] = true;
++  }
++
 +  if (diff.openErr != 0) {
 +    // The folder itself was removed since its write (vanished): nothing to
 +    // diff. Its own descriptor reports the delete, which takes its entries
@@ -1303,7 +1582,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +        // Not known, so not added: the next diff of the folder meets it again.
 +        for (auto i = wanting.begin(); i != wanting.end(); i++) {
 +          diffFailed(*i, "stat " + listed.path, listed.statErr, watchers);
-+        }
+         }
 +        continue;
 +      }
 +      Opening opening = fate.opening;
@@ -1324,20 +1603,22 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 +      if (opening.result == WatchResult::Watched) {
 +        added->state = (void *)(size_t)opening.fd;
 +        mFdToEntry.emplace(opening.fd, added);
++        uint64_t serial = ++mNextSerial;
 +        for (auto i = wanting.begin(); i != wanting.end(); i++) {
 +          mSubscriptions.emplace(listed.path, KqueueSubscription {
 +            .watcher = (*i)->watcher,
 +            .path = listed.path,
 +            .tree = tree,
-+            .fd = opening.fd
++            .fd = opening.fd,
++            .serial = serial
 +          });
-         }
-       }
++        }
++      }
 +      // Watched, or Unwatched: listed, not watched — see `prepareTree`.
 +      for (auto i = wanting.begin(); i != wanting.end(); i++) {
 +        (*i)->watcher->mEvents.create(listed.path);
 +        watchers.emplace((*i)->watcher);
-+      }
+       }
      }
    }
  
@@ -1364,7 +1645,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
      for (auto entry = tree->entries.begin(); entry != tree->entries.end();) {
  
        if (
-@@ -270,31 +884,105 @@ bool KqueueBackend::compareDir(int fd, std::string &path, std::unordered_set<Wat
+@@ -270,31 +1148,105 @@ bool KqueueBackend::compareDir(int fd, std::string &path, std::unordered_set<Wat
            }
          }
  
@@ -1394,7 +1675,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
 -  #else
 -    fdclosedir(dir);
 -  #endif
-+// equin: a write to a watched file, its lstat made off the lock: reported to
++// equin: a write to a watched file, its fstat made off the lock: reported to
 +// the subscriptions of its descriptor still subscribed, if the mtime moved.
 +void KqueueBackend::applyLook(FileLook &look, std::unordered_set<WatcherRef> &watchers) {
 +  std::vector<KqueueSubscription *> subs = findSubscriptions(look.path, look.fd);
@@ -1483,10 +1764,10 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..df4abbcf3a95f5e109ccd4fbc470b6ad
        }
  
 diff --git a/src/kqueue/KqueueBackend.hh b/src/kqueue/KqueueBackend.hh
-index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..3ddac2df637863c35d29e51c61133db0a28d9506 100644
+index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..3684755f9c7ec28082b31100272f54ee57f246b5 100644
 --- a/src/kqueue/KqueueBackend.hh
 +++ b/src/kqueue/KqueueBackend.hh
-@@ -2,6 +2,10 @@
+@@ -2,6 +2,13 @@
  #define KQUEUE_H
  
  #include <unordered_map>
@@ -1494,13 +1775,24 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..3ddac2df637863c35d29e51c61133db0
 +#include <vector>
 +#include <condition_variable>
 +#include <atomic>
++#include <deque>
++#include <memory>
++#include <thread>
  #include <sys/event.h>
  #include "../shared/BruteForceBackend.hh"
  #include "../DirTree.hh"
-@@ -14,10 +18,80 @@ struct KqueueSubscription {
+@@ -12,12 +19,97 @@ struct KqueueSubscription {
+   std::string path;
+   std::shared_ptr<DirTree> tree;
    int fd;
- };
- 
++  // equin: which registration of `fd` this is — every subscription holding
++  // one descriptor shares it, and a number closed and opened again gets a
++  // new one. A folder diff in flight on a worker names its folder by it, so
++  // a descriptor number reused meanwhile (the folder removed, another file
++  // opened) is never taken for the folder it listed.
++  uint64_t serial;
++};
++
 +// equin: what watching one entry came to — a descriptor on it, the entry
 +// kept with none (a kind or a permission kqueue cannot watch: listed, its
 +// coming and going heard by its folder's diff), the entry gone since it was
@@ -1539,35 +1831,44 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..3ddac2df637863c35d29e51c61133db0
 +  std::vector<EntryFate> fates; // one per FolderDiff::trees
 +};
 +
-+// equin: one folder diff of a batch. Made under the backend's lock (the
-+// subscriptions it speaks for, and a dup of the folder's descriptor), the
-+// folder listed and its new wanted entries stat'ed and opened OFF it, then
-+// applied under it again — so a slow listing, stat or open (cold metadata, a
-+// host I/O stall) delays this folder's own watchers, never every kqueue
-+// watcher of the process (report-1795610730-j1bceo).
++// equin: one folder diff. Planned on the backend thread under the backend's
++// lock (the subscriptions it speaks for, what each tree holds of the folder,
++// and a dup of the folder's descriptor), the folder listed and its new wanted
++// entries stat'ed and opened on a diff worker — off the lock AND off the
++// backend thread — then applied on the backend thread under the lock again.
++// So a slow listing, stat or open (cold metadata, a host I/O stall) delays
++// this folder's own watchers only, never the batches of every other kqueue
++// watcher of the process, which that one thread delivers
++// (report-1795610730-j1bceo).
 +struct FolderDiff {
 +  int fd;            // the folder's watched descriptor
++  uint64_t serial;   // its registration (KqueueSubscription::serial)
 +  std::string path;
 +  // The trees it speaks for, held so none is freed (and its address reused)
 +  // while the diff is off the lock, and each tree's watchers that see below
 +  // the folder. Applied only to the trees still subscribed by then.
 +  std::vector<std::shared_ptr<DirTree>> trees;
 +  std::vector<std::vector<WatcherRef>> watchers;
-+  int dirFd;         // a dup of `fd`, made under the lock: the listing reads it
++  // Per tree, the paths it held directly below the folder when the diff was
++  // planned: the worker reads these, never a live tree (the backend thread
++  // changes trees while it lists).
++  std::vector<std::unordered_set<std::string>> known;
++  int dirFd;         // a dup of `fd`, made under the lock: the listing reads it (-1 once closed)
 +  int openErr;       // fdopendir's errno
 +  int readdirErr;    // readdir stopped short
 +  std::vector<ListedEntry> listed;
 +};
 +
-+// equin: a write to a watched file, its mtime read off the lock.
++// equin: a write to a watched file, its mtime read off the lock from its own
++// descriptor (fstat: no path lookup).
 +struct FileLook {
 +  int fd;
 +  std::string path;
 +  std::vector<std::shared_ptr<DirTree>> trees;
 +  bool statted;
 +  uint64_t mtime;
-+};
-+
+ };
+ 
  class KqueueBackend : public BruteForceBackend {
  public:
    void start() override;
@@ -1578,7 +1879,7 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..3ddac2df637863c35d29e51c61133db0
    void subscribe(WatcherRef watcher) override;
    void unsubscribe(WatcherRef watcher) override;
  private:
-@@ -26,10 +100,30 @@ private:
+@@ -26,10 +118,61 @@ private:
    std::unordered_multimap<std::string, KqueueSubscription> mSubscriptions;
    std::unordered_map<int, DirEntry *> mFdToEntry;
    Signal mEndedSignal;
@@ -1588,6 +1889,33 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..3ddac2df637863c35d29e51c61133db0
 +  std::unordered_set<WatcherRef> mPreparing;
 +  std::atomic<size_t> mPreparingCount{0};
 +  std::condition_variable mPrepared;
++  // equin: the next registration serial (KqueueSubscription::serial). Under mMutex.
++  uint64_t mNextSerial = 0;
++
++  // equin: folder diffs run on diff workers (see FolderDiff). The backend
++  // thread alone plans, dispatches and applies them; at most one is in flight
++  // per folder registration — a folder written while its diff is listed is
++  // diffed once more after it (`again`), never twice at once. Backend thread
++  // only.
++  struct DiffFlight {
++    int fd;
++    std::string path;
++    bool again;
++  };
++  std::unordered_map<uint64_t, DiffFlight> mFlights;
++  // The workers' queue and results, under mWorkMutex (never taken with it
++  // held: mMutex). Workers are started as diffs need them, up to
++  // MAX_DIFF_WORKERS, and joined when the backend thread ends.
++  std::mutex mWorkMutex;
++  std::condition_variable mWorkCond;
++  std::deque<std::unique_ptr<FolderDiff>> mQueued;
++  std::vector<std::unique_ptr<FolderDiff>> mListed;
++  std::vector<std::thread> mWorkers;
++  size_t mIdleWorkers = 0;
++  std::atomic<bool> mWorkStop{false};
++  // Written by a worker when its listing is done: wakes the backend thread
++  // (registered in the kqueue beside the stop pipe).
++  int mWake[2] = {-1, -1};
  
 -  bool watchDir(WatcherRef watcher, std::string path, std::shared_ptr<DirTree> tree);
 -  bool compareDir(int fd, std::string &dir, std::unordered_set<WatcherRef> &watchers);
@@ -1600,7 +1928,11 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..3ddac2df637863c35d29e51c61133db0
 +  // equin: drop every subscription of `watcher`, queueing the descriptors no
 +  // other subscription holds — closed by the caller once off the lock.
 +  void forget(WatcherRef watcher, std::vector<int> &closing);
-+  bool planDiff(int fd, const std::string &path, std::unordered_set<WatcherRef> &watchers, std::vector<FolderDiff> &diffs);
++  void requestDiff(int fd, const std::string &path, std::unordered_set<WatcherRef> &watchers, std::vector<std::unique_ptr<FolderDiff>> &diffs);
++  bool planDiff(int fd, const std::string &path, uint64_t serial, std::unordered_set<WatcherRef> &watchers, std::vector<std::unique_ptr<FolderDiff>> &diffs);
++  void dispatchDiffs(std::vector<std::unique_ptr<FolderDiff>> &diffs, std::unordered_set<WatcherRef> &watchers);
++  void diffWorker();
++  void stopDiffWorkers();
 +  void listFolder(FolderDiff &diff);
 +  void applyDiff(FolderDiff &diff, std::unordered_set<WatcherRef> &watchers, std::unordered_set<int> &closing);
 +  void applyLook(FileLook &look, std::unordered_set<WatcherRef> &watchers);

@@ -61,18 +61,63 @@ plugin ships the fixed build.
       same watcher waits for it (`mPreparing`), and the backend is not
       dropped while one is in flight (`unref`);
     - a folder diff is planned under the lock (the subscriptions it speaks
-      for, their trees held; a `dup` of the folder's descriptor), listed —
-      its new wanted entries stat'ed and opened — off it (`listFolder`), and
-      applied under it to the trees still subscribed by then (`applyDiff`); a
-      written file's `lstat` is made off it too (`applyLook`);
+      for, their trees held, what each tree holds of the folder; a `dup` of
+      the folder's descriptor), listed — its new wanted entries stat'ed and
+      opened — off it (`listFolder`), and applied under it to the trees
+      still holding the folder's registration by then (`applyDiff`); a
+      written file's mtime is read off it too, with `fstat` on its own
+      descriptor (no path lookup, `applyLook`);
     - every descriptor is closed after the lock is released: each has left
       every table, so its number cannot be handed out before it is closed;
     - measured (a child whose libc stat/open of one path sleeps 2 s, a
       watcher of another folder written every 10 ms): a subscribe meeting
       the slow entry held that watcher 6.1–6.2 s, now 3–53 ms (the test
-      below, 1 s per call). **Not covered:** a folder diff still runs on the
-      one backend thread that delivers every watcher's batches, so a diff
-      meeting the slow entry still delays all of them (6.2 s, unchanged);
+      below, 1 s per call);
+  - **a folder is listed on a diff worker, never on the backend thread**,
+    which delivers every kqueue watcher's batches: a listing there, off the
+    lock but on that thread, still deafened them all while it met cold
+    metadata (report-1795610730-j1bceo again on 2026-11-30 00:46–00:49, 2.2–2.5 s,
+    during a database fork's I/O; main's event loop was free — max 344 ms /
+    1.9 ms — and two watchers' batches were released in the same
+    millisecond, as the 1,830-entry supervised runs dir took new entries).
+    So:
+    - the backend thread plans each diff (`planDiff`, under the lock), hands
+      it to a pool of diff workers started as needed (at most
+      `MAX_DIFF_WORKERS`, 8), and applies what a worker listed when it
+      wakes the thread (the `mWake` pipe, registered in the kqueue). The
+      worker reads what the trees held when the diff was planned (`known`),
+      never a live tree: the backend thread changes them meanwhile. The
+      apply re-checks the live tree; a removal meanwhile re-diffs its folder;
+    - **one diff in flight per folder registration** (`mFlights`): a folder
+      written while its diff is listed is diffed once more after it
+      (`again`), never twice at once — two applies of one folder would race,
+      and a slow folder written often would take every worker;
+    - a registration has a **serial** (`KqueueSubscription::serial`, one per
+      descriptor opened): a diff names its folder by it, so a folder removed
+      while its diff is listed — its number closed, reopened for another
+      entry — is never handed the old folder's listing;
+    - the backend thread's ending is one guard (`Ending`), however it ends —
+      the stop pipe or a throw: workers joined (a listing stops before its
+      next stat or open once it sees `mWorkStop`; a joinable `std::thread`
+      destroyed aborts), the descriptors of every diff not applied closed,
+      the pipes closed, and only then `mEndedSignal`, which lets
+      `~KqueueBackend` destroy the members all of that touches. Upstream
+      never signalled on a throw (the destructor then waited forever);
+    - an entry is opened `O_NONBLOCK`: one replaced by a FIFO between its
+      kind's check and the open would wait for a writer, holding a worker
+      and the ending;
+    - a worker that cannot be started, or whose listing throws (out of
+      memory), fails its diff loudly (the loss, to the folder's watchers),
+      never the process;
+    - **not covered:** a listing stuck in the kernel (a hung volume) holds
+      its folder's flight, and with 8 such folders every diff queues; the
+      backend thread did all of them before;
+    - measured (the slowed-libc child, ~3.2 s of stat and open in one
+      diff): the watcher of another folder went 3,213 ms without hearing
+      its writes, now 0.4–0.9 ms; a file created in the slowed folder
+      mid-diff is heard by the diff after it. The backend thread still makes
+      one `fstat` per written file and the `close` of each descriptor a
+      batch drops (the last close of a deleted file frees its storage);
   - `subscribe` reads a tree of its own through its own ignore. Upstream shared
     the one cached per directory path, read through the FIRST subscription's
     ignore and grown by every directory diff, so a later subscription of the
@@ -310,8 +355,8 @@ it loads the addon beside the prebuild in both orders: a failed subscribe
 rejects (the default-visibility build aborted). A folder diff that cannot
 watch a created entry (EMFILE, in a child) reports every create and the loss
 (upstream: the creates after it, and no error); entries vanishing mid-diff
-report none. A subscribe whose stats are slow (an interposed libc, in a child)
-leaves a watcher of another folder hearing its writes.
+report none. A subscribe, or a folder diff, whose stats are slow (an interposed libc,
+in a child) leaves a watcher of another folder hearing its writes.
 Measurements: [`research/2026-11-06-infra-parcel-kqueue-fd-leak.md`](../../../../../../research/2026-11-06-infra-parcel-kqueue-fd-leak.md).
 
 <!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->

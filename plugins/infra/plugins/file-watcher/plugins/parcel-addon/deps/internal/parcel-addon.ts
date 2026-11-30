@@ -23,8 +23,7 @@ export async function parcelWatcherPackageDir(root: string): Promise<string> {
  * patch — would ship its bugs under the patched name (a checkout whose
  * `node_modules` predates the patch).
  */
-const PATCH_MARKER =
-  "void KqueueBackend::applyDiff(FolderDiff &diff, std::unordered_set<WatcherRef> &watchers, std::unordered_set<int> &closing) {";
+const PATCH_MARKER = "void KqueueBackend::diffWorker() {";
 
 /**
  * binding.gyp's darwin target: the shared sources plus every darwin backend —

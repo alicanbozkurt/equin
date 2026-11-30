@@ -85,8 +85,8 @@ enumerated: one descriptor per named file present plus one per directory —
   ignored ones held all of them, with the runs dir's ~1,800 entries and cold
   metadata 2–6 s after each run's start or end (report-1795610730-j1bceo). An
   open's listing, stats and opens no longer hold the others at all (made off
-  the backend's lock); a folder diff's still delay every watcher's delivery
-  (they run on the backend thread). An entry deleted mid-listing fails the open. A follower that deletes in the
+  the backend's lock), nor do a folder diff's (made on diff workers, off the
+  backend thread). An entry deleted mid-listing fails the open. A follower that deletes in the
   same dir holds its deletes outside its opens (`supervised-job`'s
   `pruneOutsideWatcherStart`).
 
