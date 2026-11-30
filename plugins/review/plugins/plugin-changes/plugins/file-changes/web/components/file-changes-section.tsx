@@ -77,7 +77,7 @@ function FileRow({
             text={file.path}
             tooltip="Copy path"
             aspect="inline"
-            className="text-muted-foreground opacity-0 pointer-events-none transition-opacity hover:text-foreground group-hover/path:opacity-100 group-hover/path:pointer-events-auto"
+            className="text-muted-foreground opacity-0 pointer-events-none transition-opacity hover:text-foreground group-hover/path:opacity-100 group-hover/path:pointer-events-auto touch:opacity-100 touch:pointer-events-auto"
             onClick={(e) => e.stopPropagation()}
           />
         </Text>

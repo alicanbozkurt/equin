@@ -11,6 +11,17 @@ a shared `group/hover-reveal` cross-fires when reveal regions nest (see
 `FilterGroupEditor` → `NestedGroupRow`). Rows never nest: trees flatten before
 render.
 
+## Touch: shown at rest
+
+Nothing hovers on a phone (Tailwind wraps every `hover:` in
+`@media (hover: hover)`), so every target here carries a touch path,
+`shownOnTouch`: under `touch:` (`primitives/dom/input-mode`) it is visible and
+live at rest. `hoverRevealTarget`, `…WithGroupFocus`, `…InAnchor` and
+`hoverRevealClass` all have it, so a caller has nothing to write. It is
+`touch:`, never "hover goes quiet": under Touch mode on a laptop the mouse
+still hovers. A hand-written reveal without one is refused by
+`hover-reveal-safety/no-hover-only-reveal`.
+
 ## The focus reveal is keyboard-only
 
 `groupProps.onFocus` sits on the container and React's `onFocus` bubbles, so it

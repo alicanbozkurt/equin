@@ -12,9 +12,15 @@ const addIcon = symbol("add");
 const chevronRightIcon = symbol("chevron-right");
 const dragIndicatorIcon = symbol("drag-indicator");
 
-/** Hover-only reveal, shared by the `+`/drag cluster and by an EXPANDED chevron. */
+/**
+ * The rail's reveal, shared by the `+`/drag cluster and by an EXPANDED chevron:
+ * on row hover — and on touch, where nothing hovers, on the block holding the
+ * caret (the row's `data-focused`), so a tap on a block brings its rail without
+ * drawing one beside every block of the page.
+ */
 const REVEAL_ON_ROW_HOVER =
-  "opacity-0 pointer-events-none group-hover/row:opacity-60 group-hover/row:pointer-events-auto";
+  "opacity-0 pointer-events-none group-hover/row:opacity-60 group-hover/row:pointer-events-auto " +
+  "touch:group-data-focused/row:opacity-60 touch:group-data-focused/row:pointer-events-auto";
 
 interface RailButtonProps extends ComponentPropsWithoutRef<"button"> {
   /** Gutter x-offset in row coordinates — `seat.left - 20 / 40 / 60`. */

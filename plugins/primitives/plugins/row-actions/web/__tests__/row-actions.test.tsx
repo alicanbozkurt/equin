@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { RowActions, rowActionsAnchor } from "../internal/row-actions";
 
 afterEach(cleanup);
@@ -309,5 +310,49 @@ describe("RowActions — a pinned cluster folds rather than cover its row", () =
       </div>,
     );
     expect(screen.getByTestId("act")).toBeTruthy();
+  });
+});
+
+describe("RowActions — on touch, a hover cluster is one visible ⋯", () => {
+  afterEach(() => setTouchMode("auto"));
+
+  it("draws a ⋯ at rest, not the hidden buttons, and mounts without a reach", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions>{action}</RowActions>
+      </div>,
+    );
+    const more = screen.getByRole("button", { name: "Actions" });
+    expect(screen.queryByTestId("act")).toBeNull();
+    // Shown at rest: no hover reveal on the cluster or its pin.
+    expect(more.closest(".opacity-0")).toBeNull();
+  });
+
+  it("leaves an alwaysVisible cluster as it is", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions alwaysVisible>{action}</RowActions>
+      </div>,
+    );
+    expect(screen.getByTestId("act")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
+  });
+
+  it("draws a one-verb cluster at rest with onTouch=show", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions pin={null} onTouch="show">
+          {action}
+        </RowActions>
+      </div>,
+    );
+    expect(screen.getByTestId("act")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
   });
 });

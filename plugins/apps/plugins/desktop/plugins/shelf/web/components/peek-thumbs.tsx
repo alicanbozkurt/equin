@@ -152,7 +152,7 @@ function Thumb({
           className={cn(
             rigidClass(),
             "size-5 rounded-md text-muted-foreground",
-            "pointer-events-none opacity-0 group-hover/thumb:pointer-events-auto group-hover/thumb:opacity-100",
+            "pointer-events-none opacity-0 group-hover/thumb:pointer-events-auto group-hover/thumb:opacity-100 touch:opacity-100 touch:pointer-events-auto",
             // The close red, the one the titlebar's close button wears too.
             "hover:bg-destructive hover:text-destructive-foreground",
           )}

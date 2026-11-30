@@ -77,6 +77,12 @@ compiles to `&:hover { @media (hover: hover) { … } }`. `group-hover:` and
   must never rely on `hover:` going quiet: that path would pass on a phone and
   look wrong under Touch mode, or the other way round.
 
+The reveal primitives carry it (P4): `hover-reveal`'s targets are shown at
+rest on touch, `RowActions` folds into a visible `⋯`, tooltips and hover
+cards open by long-press, `Kbd` and menu shortcuts are hidden, and
+`hover-reveal-safety/no-hover-only-reveal` refuses a hand-written reveal with
+no `touch:` path.
+
 ## The lint
 
 `input-mode/no-raw-input-query` rejects any string or template that holds a
@@ -118,10 +124,12 @@ So the meta tag and the inset variables land together, with the one
   - Imported by:
     - `apps-core/app-launcher`
     - `apps-core/phone-actions`
+    - `apps/prototypes/present`
     - `media/player`
     - `phone-window`
     - `primitives/css/ui-kit`
     - `primitives/dom/input-mode/view-option`
+    - `primitives/row-actions`
     - `primitives/sortable-list`
     - `ui/theme-engine`
 - Exemptions:

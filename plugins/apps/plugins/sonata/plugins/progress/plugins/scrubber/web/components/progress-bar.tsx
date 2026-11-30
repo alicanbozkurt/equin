@@ -432,11 +432,13 @@ export function ProgressBar() {
           {/* Ghost line at the hover position: a full-bleed carrier translated
             by the pointer handlers (like the playhead), shown on hover and
             hidden while dragging (the playhead itself follows the drag). Toggled
-            by visibility, not opacity: it is click-through either way. */}
+            by visibility, not opacity: it is click-through either way
+            (`pointer-events-none`, which also tells the hover-only lint it is
+            decoration). It follows a pointer, so touch draws none. */}
           <Layer
             ref={ghostRef}
             decorative
-            className="invisible group-hover/scrub:visible group-data-[dragging]/scrub:invisible"
+            className="pointer-events-none invisible group-hover/scrub:visible group-data-[dragging]/scrub:invisible"
           >
             <Placed
               x={{ start: 0, size: 1 }}

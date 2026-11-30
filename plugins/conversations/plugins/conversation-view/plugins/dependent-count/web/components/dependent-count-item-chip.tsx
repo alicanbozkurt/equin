@@ -39,7 +39,10 @@ export function DependentCountItemChip({
       tooltip={`${count} task${count === 1 ? "" : "s"} blocked on this task`}
     >
       {count}
-      <span className="hidden group-hover/blocked:inline"> blocked</span>
+      <span className="hidden group-hover/blocked:inline touch:inline">
+        {" "}
+        blocked
+      </span>
     </Badge>
   );
 }

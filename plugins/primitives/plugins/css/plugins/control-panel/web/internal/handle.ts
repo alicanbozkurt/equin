@@ -22,4 +22,6 @@ export type ControlPanelHandleProps = React.HTMLAttributes<HTMLElement> & {
 export const HANDLE_REVEAL =
   "opacity-0 pointer-events-none " +
   "group-hover/cp-row:opacity-100 group-hover/cp-row:pointer-events-auto " +
-  "group-focus-within/cp-row:opacity-100 group-focus-within/cp-row:pointer-events-auto";
+  "group-focus-within/cp-row:opacity-100 group-focus-within/cp-row:pointer-events-auto " +
+  // Nothing hovers on touch: the handle is shown there, so a finger can hold it.
+  "touch:opacity-100 touch:pointer-events-auto";

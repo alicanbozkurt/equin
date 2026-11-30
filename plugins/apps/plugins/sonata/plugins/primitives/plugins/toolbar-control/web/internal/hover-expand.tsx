@@ -49,6 +49,8 @@ export function HoverExpandPanel({ children }: { children: ReactNode }) {
         // move together, so nothing invisible can be pressed.
         "pointer-events-none grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none",
         "group-hover/hover-expand:pointer-events-auto group-hover/hover-expand:grid-cols-[1fr] group-hover/hover-expand:opacity-100",
+        // Nothing hovers on touch: the panel is open there.
+        "touch:pointer-events-auto touch:grid-cols-[1fr] touch:opacity-100",
         // Keyboard focus inside: `:focus-visible`, never `:focus-within` — a
         // click focuses its target too (the readout's preset menu hands focus
         // back to its trigger on close), and that focus would hold the panel

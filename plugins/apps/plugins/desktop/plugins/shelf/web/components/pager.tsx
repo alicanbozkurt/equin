@@ -170,7 +170,7 @@ export function Pager({
         className={cn(
           rigidClass(),
           "size-5 rounded-md text-faint-foreground transition-opacity duration-150",
-          "pointer-events-none opacity-0 group-hover/pager:pointer-events-auto group-hover/pager:opacity-100",
+          "pointer-events-none opacity-0 group-hover/pager:pointer-events-auto group-hover/pager:opacity-100 touch:opacity-100 touch:pointer-events-auto",
           "hover:bg-foreground/5 hover:text-foreground",
         )}
       >

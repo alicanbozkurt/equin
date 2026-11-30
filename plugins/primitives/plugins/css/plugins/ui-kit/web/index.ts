@@ -171,6 +171,7 @@ export {
   type TooltipSide,
 } from "./components/ui/tooltip";
 export { usePinOnClick } from "./components/ui/use-pin-on-click";
+export { useLongPressOpen } from "./components/ui/use-long-press-open";
 
 export default {
   description:

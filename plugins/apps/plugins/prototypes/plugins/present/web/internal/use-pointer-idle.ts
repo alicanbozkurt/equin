@@ -6,6 +6,13 @@ import { FRAME_ACTIVITY_EVENT } from "@plugins/primitives/plugins/embed/plugins/
 const IDLE_MS = 800;
 
 /**
+ * The same, for a finger. A finger does not rest over the frame — it taps,
+ * then lifts — so the chrome a tap brought up must stay long enough to be
+ * reached (the phone video-player rule).
+ */
+const TOUCH_IDLE_MS = 3000;
+
+/**
  * Activity that wakes the chrome: moving, pressing, scrolling, typing — and
  * the same inside a prototype's frame, which runs on its own origin, so its
  * input reaches us only as the frame's `FRAME_ACTIVITY_EVENT`.
@@ -49,13 +56,21 @@ const IN_USE = `[${PRESENT_CHROME_ATTR}]:hover, [${PRESENT_CHROME_ATTR}]:has(:fo
  *
  * Never idle while `hold` (a popup opened from the chrome is showing) or while
  * the chrome is in use (`IN_USE`); the next activity re-arms the countdown.
+ *
+ * On `touch` a tap toggles: a finger on our own document outside the chrome
+ * while it shows hides it at once, any other activity brings it back, and it
+ * waits {@link TOUCH_IDLE_MS} before hiding by itself. (A tap inside a
+ * prototype's frame reaches us only as undifferentiated activity, so there it
+ * only brings the chrome back.)
  */
 export function usePointerIdle(
   root: HTMLElement | null,
   hold: boolean,
+  touch: boolean,
 ): boolean {
   const [idle, setIdle] = useState(false);
   const holdRef = useLatestRef(hold);
+  const idleRef = useLatestRef(idle);
 
   useEffect(() => {
     if (!root) return;
@@ -64,10 +79,30 @@ export function usePointerIdle(
       if (holdRef.current || root.querySelector(IN_USE)) return;
       setIdle(true);
     };
-    const wake = () => {
+    const rearm = () => {
       setIdle(false);
       clearTimeout(timer);
-      timer = setTimeout(settle, IDLE_MS);
+      timer = setTimeout(settle, touch ? TOUCH_IDLE_MS : IDLE_MS);
+    };
+    const wake = (e: Event) => {
+      const fromFinger = (e as PointerEvent).pointerType === "touch";
+      // A finger's press is its `pointerdown` alone: the jitter before it
+      // lifts (`pointermove`) would undo the tap that just hid the chrome.
+      if (fromFinger && e.type === "pointermove") return;
+      if (
+        touch &&
+        fromFinger &&
+        !idleRef.current &&
+        e.type === "pointerdown" &&
+        !(e.target as Element | null)?.closest?.(`[${PRESENT_CHROME_ATTR}]`) &&
+        !holdRef.current &&
+        !root.querySelector(IN_USE)
+      ) {
+        clearTimeout(timer);
+        setIdle(true);
+        return;
+      }
+      rearm();
     };
 
     const targets = new Set<HTMLElement | Document>();
@@ -93,7 +128,7 @@ export function usePointerIdle(
     }
 
     listen(root);
-    wake();
+    rearm();
     return () => {
       clearTimeout(timer);
       for (const target of targets) {
@@ -103,7 +138,7 @@ export function usePointerIdle(
         }
       }
     };
-  }, [root, holdRef]);
+  }, [root, holdRef, idleRef, touch]);
 
   return idle;
 }

@@ -82,6 +82,7 @@ export type ExemptableRuleId =
   | "hook-value/hook-binding-name"
   | "hook-value/use-field-branded"
   | "host-pools-declared"
+  | "hover-reveal-safety/no-hover-only-reveal"
   | "hover-reveal-safety/no-uncoupled-hover-reveal"
   | "icon-button/prefer-icon-button"
   | "icon-safety/no-lucide-react"

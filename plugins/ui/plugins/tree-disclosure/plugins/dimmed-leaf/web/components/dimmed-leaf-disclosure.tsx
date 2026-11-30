@@ -26,7 +26,7 @@ export function DimmedLeafDisclosure({
         className={cn(
           !hasChildren && "opacity-45 saturate-50",
           hasChildren &&
-            "group-hover/tree-row:opacity-0 group-hover/tree-row:pointer-events-none",
+            "group-hover/tree-row:opacity-0 group-hover/tree-row:pointer-events-none touch:opacity-0 touch:pointer-events-none",
         )}
       >
         {icon}
@@ -38,7 +38,7 @@ export function DimmedLeafDisclosure({
           // eslint-disable-next-line layout/no-adhoc-layout -- chevron button overlays the icon slot full-bleed (icon at rest, chevron on hover)
           className={cn(
             "absolute inset-0",
-            "opacity-0 pointer-events-none group-hover/tree-row:opacity-100 group-hover/tree-row:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto",
+            "opacity-0 pointer-events-none group-hover/tree-row:opacity-100 group-hover/tree-row:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto touch:opacity-100 touch:pointer-events-auto",
           )}
         />
       )}

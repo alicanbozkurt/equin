@@ -1,3 +1,15 @@
+/**
+ * The touch path every target carries: on touch (`touch:`, input-mode) the
+ * target is simply visible and live at rest. Nothing hovers there — a real
+ * phone never applies a `hover:` rule (Tailwind wraps them in
+ * `@media (hover: hover)`), and under Touch mode on a laptop the mouse still
+ * would, so the path is written with `touch:` and never relies on `hover:`
+ * going quiet. `!` so it wins over every hiding spelling below, whatever its
+ * specificity (the anchored variant's `group-[:not(:hover)]` is two classes
+ * deep). Exported for `use-hover-reveal`; not part of the barrel.
+ */
+export const shownOnTouch = "touch:opacity-100! touch:pointer-events-auto!";
+
 // Anchor: place on the element whose hover should reveal the target(s).
 export const hoverRevealGroup = "group/hover-reveal";
 
@@ -29,7 +41,8 @@ export const hoverRevealTarget =
   "opacity-0 pointer-events-none select-none transition-opacity " +
   "group-hover/hover-reveal:opacity-100 group-hover/hover-reveal:pointer-events-auto " +
   "[&:is(:focus-visible,:has(:focus-visible))]:opacity-100 " +
-  "[&:is(:focus-visible,:has(:focus-visible))]:pointer-events-auto";
+  "[&:is(:focus-visible,:has(:focus-visible))]:pointer-events-auto " +
+  shownOnTouch;
 
 // Anchored variant (OPT-IN): hides ONLY while inside an idle anchor — outside
 // any anchor it is simply visible. For an affordance that can leave its anchor
@@ -40,7 +53,8 @@ export const hoverRevealTarget =
 export const hoverRevealTargetInAnchor =
   "select-none transition-opacity " +
   "group-[:not(:hover)]/hover-reveal:[&:not(:focus-visible,:has(:focus-visible))]:opacity-0 " +
-  "group-[:not(:hover)]/hover-reveal:[&:not(:focus-visible,:has(:focus-visible))]:pointer-events-none";
+  "group-[:not(:hover)]/hover-reveal:[&:not(:focus-visible,:has(:focus-visible))]:pointer-events-none " +
+  shownOnTouch;
 
 // Group-focus variant (OPT-IN): reveals on anchor hover OR when ANY descendant
 // of the anchor has keyboard focus (`:focus-visible` on or inside the anchor). Use this ONLY when the anchor
@@ -57,4 +71,5 @@ export const hoverRevealTargetWithGroupFocus =
   "opacity-0 pointer-events-none select-none transition-opacity " +
   "group-hover/hover-reveal:opacity-100 group-hover/hover-reveal:pointer-events-auto " +
   "group-[:is(:focus-visible,:has(:focus-visible))]/hover-reveal:opacity-100 " +
-  "group-[:is(:focus-visible,:has(:focus-visible))]/hover-reveal:pointer-events-auto";
+  "group-[:is(:focus-visible,:has(:focus-visible))]/hover-reveal:pointer-events-auto " +
+  shownOnTouch;

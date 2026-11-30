@@ -70,6 +70,9 @@ at any depth — a prototype's own nested iframe included (attached on its
 `load`, captured at the box and at every watched document). It stays up while the pointer
 rests on the chrome itself, while a chrome control holds keyboard focus, and
 while a popup opened from it (the version list, the size menu) is showing.
+On touch a tap toggles instead: a finger on the box outside the chrome hides
+it at once, any other activity (a tap in the frame) brings it back, and it
+hides by itself after 3 s, since a finger never rests over the frame.
 
 **← / → flip through the canvas's frames in place** (surface-scoped
 shortcuts, at a priority over the canvas's own ← / →, which select a frame on
@@ -158,7 +161,7 @@ The routes live in `internal/routes.ts`, apart from the panes.
     - `PrototypeFrameActions` "open-new-tab" → `OpenNewTabAction`
     - `PrototypeFrameActions` "full-screen" → `FullScreenAction`
     - `PrototypeCardActions` "open-new-tab" → `OpenCardNewTabAction`
-  - Uses: 59 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 60 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/prototypes/canvas` ×26
     - `primitives/css/ui-kit` ×3
     - `primitives/hover-reveal` ×2
@@ -177,6 +180,7 @@ The routes live in `internal/routes.ts`, apart from the panes.
     - `primitives/css/z-layers/stack.defineZLayer`
     - `primitives/dom/element-fullscreen.fullscreenSupport`
     - `primitives/dom/element-size.useElementSize`
+    - `primitives/dom/input-mode.useIsTouch`
     - `primitives/dom/movable.Movable`
     - `primitives/embed/frame.FRAME_ACTIVITY_EVENT`
     - `primitives/embed.embedUrl`

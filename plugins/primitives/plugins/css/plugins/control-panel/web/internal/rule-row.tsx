@@ -60,7 +60,9 @@ export interface ControlPanelRuleRowProps {
 const HANDLE_REVEAL =
   "opacity-0 pointer-events-none " +
   "group-hover/cp-rule:opacity-100 group-hover/cp-rule:pointer-events-auto " +
-  "group-focus-within/cp-rule:opacity-100 group-focus-within/cp-rule:pointer-events-auto";
+  "group-focus-within/cp-rule:opacity-100 group-focus-within/cp-rule:pointer-events-auto " +
+  // Nothing hovers on touch: the handle is shown there, so a finger can hold it.
+  "touch:opacity-100 touch:pointer-events-auto";
 
 /**
  * One line of a builder, on the six-track grid every builder shares — so the

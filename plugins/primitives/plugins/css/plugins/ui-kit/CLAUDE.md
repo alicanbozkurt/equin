@@ -602,6 +602,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `useControlSize`
     - `useHoldPopoverOpen`
     - `useInSidebarPanel`
+    - `useLongPressOpen`
     - `useMenuSurface`
     - `usePinOnClick`
     - `usePortalForward`

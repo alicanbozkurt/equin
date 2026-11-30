@@ -3,6 +3,7 @@ import {
   Tooltip,
   TooltipCardContent,
   TooltipTrigger,
+  useLongPressOpen,
   usePinOnClick,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useRef, type ReactElement, type ReactNode } from "react";
@@ -121,6 +122,7 @@ export function WithHoverCard({
   children,
 }: WithHoverCardProps) {
   const pin = usePinOnClick();
+  const press = useLongPressOpen();
   const triggerRef = useRef<Element | null>(null);
   const anchor =
     beside === "panel"
@@ -150,13 +152,14 @@ export function WithHoverCard({
         }
       : undefined;
   return (
-    <Tooltip {...(pinOnClick ? pin.root : {})}>
+    // A pinnable card opens on a tap; any other opens on touch by a long-press.
+    <Tooltip {...(pinOnClick ? pin.root : press.root)}>
       <TooltipTrigger
         ref={(el) => {
           triggerRef.current = el;
         }}
         render={children}
-        {...(pinOnClick ? pin.trigger : {})}
+        {...(pinOnClick ? pin.trigger : press.trigger)}
       />
       <TooltipCardContent
         anchor={anchor}

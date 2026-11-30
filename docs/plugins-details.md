@@ -10764,7 +10764,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PrototypeFrameActions` "open-new-tab" → `OpenNewTabAction`
               - `PrototypeFrameActions` "full-screen" → `FullScreenAction`
               - `PrototypeCardActions` "open-new-tab" → `OpenCardNewTabAction`
-            - Uses: 59 symbols — full list in [`plugins/apps/plugins/prototypes/plugins/present/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/present/REFERENCE.md)
+            - Uses: 60 symbols — full list in [`plugins/apps/plugins/prototypes/plugins/present/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/present/REFERENCE.md)
               - `apps/prototypes/canvas` ×26
               - `primitives/css/ui-kit` ×3
               - `primitives/hover-reveal` ×2
@@ -10783,6 +10783,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/z-layers/stack.defineZLayer`
               - `primitives/dom/element-fullscreen.fullscreenSupport`
               - `primitives/dom/element-size.useElementSize`
+              - `primitives/dom/input-mode.useIsTouch`
               - `primitives/dom/movable.Movable`
               - `primitives/embed/frame.FRAME_ACTIVITY_EVENT`
               - `primitives/embed.embedUrl`
@@ -37524,6 +37525,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Exemptions:
                 - Exempted by: `framework/tooling/guards` (0 debt)
             - **`hover-reveal-safety`** — hover-reveal-safety lint rule: no-uncoupled-hover-reveal
+              - Exemptions:
+                - Exempted by:
+                  - `primitives/data-view/list` (1 debt)
+                  - `primitives/multi-select` (1 debt)
+                  - `primitives/row-actions` (0 debt)
             - **`icon-safety`** — icon-safety lint rules: no-lucide-react
             - **`import-scan-safety`** — import-scan-safety lint rule: no-adhoc-import-scan
               - Exemptions:
@@ -56222,10 +56228,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 462 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 463 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×120
               - `conversations` ×84
-              - `primitives` ×51
+              - `primitives` ×52
               - `debug` ×39
               - `page` ×26
               - `tasks` ×21
@@ -56522,6 +56528,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useControlSize`
               - `useHoldPopoverOpen`
               - `useInSidebarPanel`
+              - `useLongPressOpen`
               - `useMenuSurface`
               - `usePinOnClick`
               - `usePortalForward`
@@ -57701,7 +57708,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/threads`
               - `tasks/decisions/inbox`
           - Exemptions:
-            - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/use-slot-widths.ts` (debt)
+            - Exempts itself from:
+              - `hover-reveal-safety/no-hover-only-reveal` — `web/components/list-view.tsx` (debt)
+              - `react-compiler:no-silent-skips` — `web/components/use-slot-widths.ts` (debt)
           - Core:
             - Exports (types):
               - `ListDetailControls`
@@ -58513,10 +58522,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps-core/app-launcher`
               - `apps-core/phone-actions`
+              - `apps/prototypes/present`
               - `media/player`
               - `phone-window`
               - `primitives/css/ui-kit`
               - `primitives/dom/input-mode/view-option`
+              - `primitives/row-actions`
               - `primitives/sortable-list`
               - `ui/theme-engine`
           - Exemptions:
@@ -60631,6 +60642,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `page/editor`
           - `primitives/data-table`
           - `primitives/data-view/list`
+      - Exemptions:
+        - Exempts itself from: `hover-reveal-safety/no-hover-only-reveal` — `web/internal/selection-checkbox.tsx` (debt)
     - **`networking`** — WebSocket / fetch primitives with reconnection, status-bus, and retry. Used by live-state internally and by terminal/logs/health/stats directly.
       - Web:
         - Uses:
@@ -60957,6 +60970,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit.Tooltip`
               - `primitives/css/ui-kit.TooltipCardContent`
               - `primitives/css/ui-kit.TooltipTrigger`
+              - `primitives/css/ui-kit.useLongPressOpen`
               - `primitives/css/ui-kit.usePinOnClick`
             - Exports (types):
               - `HoverCardChip`
@@ -62187,11 +62201,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/pin.PinAnchor`
           - `primitives/css/spacing.insetClass`
           - `primitives/css/spacing.Stack`
+          - `primitives/css/text.Text`
           - `primitives/css/ui-kit.Button`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.ControlSizeProvider`
           - `primitives/css/ui-kit.SURFACE_LEVELS`
           - `primitives/dom/element-size.useResizeObserver`
+          - `primitives/dom/input-mode.useIsTouch`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/overlay/popover.InlinePopover`
           - `primitives/overlay/popup-open.PopupOpenScope`
@@ -62224,6 +62240,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/health-report`
           - `tasks/decisions`
           - `tasks/decisions/inbox`
+      - Exemptions:
+        - Exempts itself from: `hover-reveal-safety/no-hover-only-reveal` — `web/internal/row-actions.tsx` (sanctioned)
     - **`scope`** — Which mounted instance does this belong to, and how do I reach mine? — my instance's state (scoped-store), my instance's DOM node (dom-scope), the ids that name an instance (surface-id / tab-id / app-instance), and the deliberate opposite: one implementation for the whole page (install-sink).
       - Plugins:
         - **`app-instance`** — Per-app-instance generation id: which running SPA state a document belongs to, and the instance-scoped id that storage entries are keyed by.

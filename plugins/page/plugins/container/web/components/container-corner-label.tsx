@@ -125,7 +125,7 @@ export function ContainerCornerLabel(props: ContainerCornerLabelProps) {
         // unrevealed name is never a live click target over the card's own text.
         revealed
           ? "opacity-100"
-          : "pointer-events-none opacity-0 group-hover/frame:pointer-events-auto group-hover/frame:opacity-100",
+          : "pointer-events-none opacity-0 group-hover/frame:pointer-events-auto group-hover/frame:opacity-100 touch:opacity-100 touch:pointer-events-auto",
       )}
     >
       {!props.editor || props.sections === undefined ? (

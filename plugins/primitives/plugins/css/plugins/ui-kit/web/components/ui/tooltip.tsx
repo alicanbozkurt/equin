@@ -9,6 +9,7 @@ import { OverlayBoundary } from "@plugins/primitives/plugins/overlay/plugins/ove
 import { usePortalContainer } from "@plugins/primitives/plugins/overlay/plugins/portal-host/web";
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/overlay-panel";
 import { usePinOnClick } from "./use-pin-on-click";
+import { useLongPressOpen } from "./use-long-press-open";
 import { DeferredTrigger } from "./deferred-trigger";
 import type { RenderDeferredTrigger } from "./deferred-trigger";
 
@@ -262,6 +263,8 @@ function tooltipAttr(content: ReactNode) {
  * directly only for an element that is not one of them. Empty `content`
  * renders `children` alone.
  *
+ * On touch, where nothing hovers, a long-press opens it (`useLongPressOpen`).
+ *
  * A closed tooltip costs nothing: the base-ui machinery (Root, Trigger,
  * popup) mounts only on the first pointer entry or focus on the element
  * (`DeferredTrigger`), then behaves as if it had always been there — the open
@@ -289,15 +292,32 @@ export function WithTooltip({
         pinOnClick ? (
           <PinnableTooltip body={body} attr={attr} render={render} />
         ) : (
-          <Tooltip>
-            <TooltipTrigger render={render} data-tooltip={attr} />
-            {body}
-          </Tooltip>
+          <LongPressTooltip body={body} attr={attr} render={render} />
         )
       }
     >
       {children}
     </DeferredTrigger>
+  );
+}
+
+/** A tooltip that also opens by a long-press, for touch (`useLongPressOpen`).
+ *  A pinnable one needs none: its tap already opens it. */
+function LongPressTooltip({
+  body,
+  attr,
+  render,
+}: {
+  body: ReactElement;
+  attr: string | undefined;
+  render: RenderDeferredTrigger;
+}) {
+  const press = useLongPressOpen();
+  return (
+    <Tooltip {...press.root}>
+      <TooltipTrigger render={render} data-tooltip={attr} {...press.trigger} />
+      {body}
+    </Tooltip>
   );
 }
 

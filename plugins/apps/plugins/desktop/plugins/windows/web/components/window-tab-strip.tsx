@@ -446,7 +446,7 @@ export function WindowTabStrip({
                 "text-faint-foreground hover:bg-hover-fill hover:text-foreground",
                 active && !single
                   ? "opacity-100"
-                  : "pointer-events-none opacity-0 group-hover/tab:pointer-events-auto group-hover/tab:opacity-100",
+                  : "pointer-events-none opacity-0 group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 touch:opacity-100 touch:pointer-events-auto",
               )}
               style={CHIP_X_STYLE}
             >
@@ -465,7 +465,7 @@ export function WindowTabStrip({
         onClick={onNewTab}
         className={cn(
           rigidClass(),
-          "pointer-events-none text-faint-foreground opacity-0 transition-opacity duration-120 hover:bg-hover-fill hover:text-foreground group-hover/titlebar:pointer-events-auto group-hover/titlebar:opacity-100",
+          "pointer-events-none text-faint-foreground opacity-0 transition-opacity duration-120 hover:bg-hover-fill hover:text-foreground group-hover/titlebar:pointer-events-auto group-hover/titlebar:opacity-100 touch:pointer-events-auto touch:opacity-100",
         )}
         style={ADD_STYLE}
       >

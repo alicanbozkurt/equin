@@ -398,7 +398,9 @@ conditional hook.
     - `apps/mail/threads`
     - `tasks/decisions/inbox`
 - Exemptions:
-  - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/use-slot-widths.ts` (debt)
+  - Exempts itself from:
+    - `hover-reveal-safety/no-hover-only-reveal` — `web/components/list-view.tsx` (debt)
+    - `react-compiler:no-silent-skips` — `web/components/use-slot-widths.ts` (debt)
 - Core:
   - Exports (types):
     - `ListDetailControls`

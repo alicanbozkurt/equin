@@ -114,7 +114,7 @@ function AttemptSection({
                 {convInstanceId !== undefined && !isActive && (
                   <Line
                     className={cn(
-                      "pr-xs opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto",
+                      "pr-xs opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto touch:opacity-100 touch:pointer-events-auto",
                       rigidClass(),
                     )}
                   >

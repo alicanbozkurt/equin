@@ -255,7 +255,10 @@ export function DataCard({
               </RowActions>
             ) : null}
             {actions?.primaryRevealed != null ? (
-              <RowActions pin={null}>{actions.primaryRevealed}</RowActions>
+              // One main verb: on touch it is shown, never folded behind a ⋯.
+              <RowActions pin={null} onTouch="show">
+                {actions.primaryRevealed}
+              </RowActions>
             ) : null}
           </Pin>
         ) : null}

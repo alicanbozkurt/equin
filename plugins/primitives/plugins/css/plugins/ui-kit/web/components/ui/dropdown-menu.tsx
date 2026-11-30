@@ -337,7 +337,9 @@ function MenuRowTrailParts({ shortcut, action }: MenuRowTrailProps) {
               // `transition-colors` only: the action's `visibility` must not
               // transition, or it keeps showing on a row the highlight has
               // already left.
-              className="invisible transition-colors group-data-highlighted/menu-row:visible"
+              // On touch nothing highlights a row before the tap that picks
+              // it, so the action is simply shown there.
+              className="invisible transition-colors group-data-highlighted/menu-row:visible touch:visible"
               {...menuRowActionProps(action, { isolate: true })}
             >
               <Icon icon={action.icon} />
@@ -346,7 +348,11 @@ function MenuRowTrailParts({ shortcut, action }: MenuRowTrailProps) {
         </span>
       )}
       {shortcut && (
-        <span data-slot="dropdown-menu-shortcut" className={MENU_VALUE}>
+        // A phone has no keys to press: no shortcut on touch.
+        <span
+          data-slot="dropdown-menu-shortcut"
+          className={cn(MENU_VALUE, "touch:hidden")}
+        >
           {shortcut}
         </span>
       )}
@@ -565,7 +571,7 @@ function DropdownMenuShortcut({
   return (
     <span
       data-slot="dropdown-menu-shortcut"
-      className={cn(MENU_VALUE, "ml-auto", className)}
+      className={cn(MENU_VALUE, "ml-auto touch:hidden", className)}
       {...props}
     />
   );

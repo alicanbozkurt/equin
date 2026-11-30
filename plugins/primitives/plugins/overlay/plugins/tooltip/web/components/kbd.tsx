@@ -7,6 +7,11 @@ export interface KbdProps {
   children: ReactNode;
 }
 
+/**
+ * A keyboard shortcut badge. Draws nothing on touch (`touch:hidden`): a phone
+ * has no keys to press, so every shortcut hint in a tooltip or a label goes
+ * away in this one place.
+ */
 export function Kbd({ className, children }: KbdProps) {
   return (
     <Inline
@@ -14,7 +19,7 @@ export function Kbd({ className, children }: KbdProps) {
       gap="xs"
       data-slot="kbd"
       className={cn(
-        "ml-auto h-5 select-none rounded-md border border-border bg-muted px-xs font-mono text-2xs font-medium text-muted-foreground",
+        "ml-auto h-5 select-none touch:hidden rounded-md border border-border bg-muted px-xs font-mono text-2xs font-medium text-muted-foreground",
         className,
       )}
     >

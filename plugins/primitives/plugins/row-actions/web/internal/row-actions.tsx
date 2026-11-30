@@ -23,6 +23,8 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { focusElement } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -117,6 +119,14 @@ interface RowActionsCommonProps {
   /** Keep the cluster always visible instead of revealing on row hover. */
   alwaysVisible?: boolean;
   /**
+   * What a hover-revealed cluster becomes on touch, where nothing hovers:
+   * `"fold"` (default) — one always-visible `⋯` opening its buttons;
+   * `"show"` — its buttons, at rest, as `alwaysVisible`. `"show"` is for a
+   * cluster that is ONE main verb (a card's primary Play), which a `⋯` in
+   * front of it would only hide.
+   */
+  onTouch?: "fold" | "show";
+  /**
    * Placement classes for the host's OWN layout — `ml-auto`, `shrink-0`,
    * `justify-end`. The host owns WHERE the cluster sits in its row; the
    * primitive owns everything else about it. Merged (tailwind-merge) onto the
@@ -208,7 +218,17 @@ export type RowActionsProps = RowActionsCommonProps &
  * reveal that changed layout would slide the open menu sideways the moment the
  * pointer left the row.
  */
-export function RowActions(props: RowActionsProps) {
+export function RowActions(rawProps: RowActionsProps) {
+  // On touch nothing hovers, so a hover-revealed cluster would never show: it
+  // folds into one always-visible `⋯` opening the same buttons (that trigger
+  // is the cluster's whole at-rest cost, so it mounts at once), or — asked
+  // with `onTouch="show"` — is simply drawn at rest.
+  const touch = useIsTouch();
+  const props =
+    touch && rawProps.onTouch === "show" && !rawProps.alwaysVisible
+      ? { ...rawProps, alwaysVisible: true }
+      : rawProps;
+  const foldOnTouch = touch && !props.alwaysVisible;
   // A PINNED, hover-revealed cluster can wait: it is out of flow, so whether
   // its buttons exist changes no geometry. So can an in-flow one that declares
   // its box (`reserve`): a placeholder holds that box until the row is
@@ -219,6 +239,7 @@ export function RowActions(props: RowActionsProps) {
   const reserve = props.pin === null ? props.reserve : undefined;
   const deferrable =
     !props.alwaysVisible &&
+    !foldOnTouch &&
     (props.pin !== null || props.chrome === "float" || reserve !== undefined);
   const [sentinelRef, reached] = useRowReached(deferrable);
   // Where keyboard focus that landed on the placeholder goes once the buttons
@@ -236,7 +257,13 @@ export function RowActions(props: RowActionsProps) {
       />
     );
   }
-  return <RowActionsCluster {...props} handoffRef={handoffRef} />;
+  return (
+    <RowActionsCluster
+      {...props}
+      handoffRef={handoffRef}
+      foldOnTouch={foldOnTouch}
+    />
+  );
 }
 
 /**
@@ -363,6 +390,9 @@ function useFoldsToFit(
  * popup an action opens from inside it.
  */
 function FoldedActions({ children }: { children: ReactNode }) {
+  // A cluster's contributions may all render nothing for this row; a touch
+  // `⋯` (always drawn, its buttons unseen until it opens) then says so
+  // instead of opening an empty chip.
   return (
     <InlinePopover
       trigger={
@@ -381,10 +411,21 @@ function FoldedActions({ children }: { children: ReactNode }) {
         gap="none"
         align="center"
         className={CLUSTER_TONE}
+        data-folded-actions=""
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
         <ControlSizeProvider size="xs">{children}</ControlSizeProvider>
+        <Text
+          variant="caption"
+          tone="muted"
+          className={cn(
+            insetClass({ x: "xs" }),
+            "[[data-folded-actions]:has(button,a[href],input)_&]:hidden",
+          )}
+        >
+          No actions
+        </Text>
       </Stack>
     </InlinePopover>
   );
@@ -436,7 +477,11 @@ function useRowReached(
 }
 
 function RowActionsCluster(
-  props: RowActionsProps & { handoffRef: RefObject<"first" | "last" | null> },
+  props: RowActionsProps & {
+    handoffRef: RefObject<"first" | "last" | null>;
+    /** Touch: drawn folded and at rest, never revealed by hover. */
+    foldOnTouch: boolean;
+  },
 ) {
   const {
     children,
@@ -445,6 +490,7 @@ function RowActionsCluster(
     chrome,
     className: placement,
     handoffRef,
+    foldOnTouch,
   } = props;
   const float = props.pin === null && (props.float ?? false);
   const reserve = props.pin === null ? props.reserve : undefined;
@@ -466,7 +512,11 @@ function RowActionsCluster(
   }, [handoffRef]);
   // Only a pinned, scrimmed cluster overlays its row's content: an in-flow
   // one has its own box, and a float chip sits over a picture.
-  const folded = useFoldsToFit(clusterRef, pin !== null && chrome !== "float");
+  const foldsToFit = useFoldsToFit(
+    clusterRef,
+    !foldOnTouch && pin !== null && chrome !== "float",
+  );
+  const folded = foldOnTouch || foldsToFit;
   const cluster = (className?: string, style?: CSSProperties) => (
     <Stack
       ref={clusterRef}
@@ -503,7 +553,8 @@ function RowActionsCluster(
   return (
     <PopupOpenScope>
       {(popupOpen) => {
-        const reveal = alwaysVisible
+        const reveal =
+          alwaysVisible || foldOnTouch
           ? undefined
           : // `cn` (tailwind-merge), not concatenation: the held state must WIN
             // over `opacity-0`, and merge order is what decides that.

@@ -85,7 +85,7 @@ function WorktreeFilePath({
         text={relativePath}
         tooltip="Copy path"
         aspect="inline"
-        className="opacity-0 pointer-events-none group-hover/path:opacity-100 group-hover/path:pointer-events-auto transition-opacity"
+        className="opacity-0 pointer-events-none group-hover/path:opacity-100 group-hover/path:pointer-events-auto touch:opacity-100 touch:pointer-events-auto transition-opacity"
         onClick={(e) => e.stopPropagation()}
       />
     </Inline>

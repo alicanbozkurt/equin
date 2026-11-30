@@ -87,7 +87,7 @@ export function MembershipPin({ node }: { node: PluginNode }) {
   );
   return (
     <span
-      className="relative z-raised hidden group-hover/tree-row:block"
+      className="relative z-raised hidden group-hover/tree-row:block touch:block"
       // The row behind is a control of its own: neither half of a link
       // gesture on these affordances may reach it.
       onClick={(e) => e.stopPropagation()}

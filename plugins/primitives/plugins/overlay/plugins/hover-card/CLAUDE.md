@@ -44,6 +44,7 @@ hangs off.
     - `primitives/css/ui-kit.Tooltip`
     - `primitives/css/ui-kit.TooltipCardContent`
     - `primitives/css/ui-kit.TooltipTrigger`
+    - `primitives/css/ui-kit.useLongPressOpen`
     - `primitives/css/ui-kit.usePinOnClick`
   - Exports (types):
     - `HoverCardChip`

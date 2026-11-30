@@ -228,6 +228,7 @@ export function BlockRow({
       <div
         ref={setDropRef}
         data-block-id={block.id}
+        data-focused={isFocused || undefined}
         className="group/row relative"
         style={
           {
@@ -303,6 +304,8 @@ export function BlockRow({
     <div
       ref={setDropRef}
       data-block-id={block.id}
+      // The block holding the caret: on touch, its rail is the one shown.
+      data-focused={isFocused || undefined}
       className="group/row relative"
       style={
         {

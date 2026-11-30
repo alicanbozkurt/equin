@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FocusEvent } from "react";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { shownOnTouch } from "./group-reveal";
 
 /**
  * Hover/focus reveal state for trailing affordances (per-row action buttons, a
@@ -58,6 +59,7 @@ export function useHoverReveal(): {
  * is unconditional: a revealed affordance is chrome, never selectable content, so
  * it stays out of any text-selection range (Ctrl+A or drag) over the row. Pass
  * `alwaysVisible` to opt a target out of hiding (e.g. a pinned row action).
+ * On touch the target is shown at rest (`shownOnTouch`): nothing hovers there.
  */
 export function hoverRevealClass(
   revealed: boolean,
@@ -67,6 +69,6 @@ export function hoverRevealClass(
     "transition-opacity select-none",
     revealed || opts?.alwaysVisible
       ? "opacity-100"
-      : "pointer-events-none opacity-0",
+      : cn("pointer-events-none opacity-0", shownOnTouch),
   );
 }

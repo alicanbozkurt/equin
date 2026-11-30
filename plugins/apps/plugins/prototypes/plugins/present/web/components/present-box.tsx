@@ -18,6 +18,7 @@ import {
   PRESENT_CHROME_ATTR,
   usePointerIdle,
 } from "../internal/use-pointer-idle";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 
 const ChromeIdleContext = createContext(false);
 const PresentRootContext = createContext<HTMLElement | null>(null);
@@ -99,7 +100,7 @@ function IdleBox({
   children: ReactNode;
 }): ReactElement {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const idle = usePointerIdle(root, hold);
+  const idle = usePointerIdle(root, hold, useIsTouch());
   // Stable, so the box is attached once rather than detached and re-attached
   // on every render.
   const attach = useCallback(
