@@ -500,6 +500,20 @@ func (h *handover) onListenersClosed() {
 		if bk != nil && bk.proc != nil {
 			closeFiles(bk.proc.Stdout, bk.proc.Stderr)
 		}
+		if bk != nil {
+			// From here no request reaches bk through this generation (each
+			// is forwarded to the successor); once those it already
+			// proxies end, tell the keeper, so the successor may drain bk
+			// at its next switch without waiting out this generation's
+			// whole drain — the idle keep-alive connections it holds reach
+			// no backend.
+			idle := bk.handOff()
+			pid := backendPID(bk)
+			go func() {
+				<-idle
+				h.kc.sendBackendIdle(pid)
+			}()
+		}
 	}
 	if h.sup != nil {
 		h.sup.StopAll() // the successor's watchdogs watch the services now

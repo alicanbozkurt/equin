@@ -52,6 +52,12 @@ type keeperGeneration struct {
 	// readyOnce guards closing ready.
 	readyOnce sync.Once
 
+	// Under the keeper's mu. idle: backends this generation, once replaced,
+	// said it no longer proxies to (backend-idle). released: the backends
+	// this generation was told it may stop (backend-released), each once.
+	idle     map[int]bool
+	released map[int]bool
+
 	// The outbound queue (see the header): messages and the descriptors
 	// they carry (dups the writer closes once sent).
 	outMu     sync.Mutex
@@ -187,7 +193,7 @@ func (k *keeper) startGeneration(l launch, mode generationMode, state json.RawMe
 	if err != nil {
 		return nil, err
 	}
-	init := generationInit{Protocol: keeperProtocol, Mode: mode, KeeperPid: os.Getpid(), Launch: l, State: state, Predecessor: predecessor, SpawnedAt: time.Now().UnixMilli()}
+	init := generationInit{Protocol: keeperProtocol, Mode: mode, KeeperPid: os.Getpid(), Launch: l, State: state, Predecessor: predecessor, SpawnedAt: time.Now().UnixMilli(), BackendRelease: true}
 
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -395,6 +401,15 @@ func (k *keeper) readGeneration(gen *keeperGeneration) {
 		case msgHandover:
 			closeFiles(files...)
 			go k.handover(gen, m)
+		case msgBackendIdle:
+			closeFiles(files...)
+			k.mu.Lock()
+			if gen.idle == nil {
+				gen.idle = map[int]bool{}
+			}
+			gen.idle[m.Pid] = true
+			k.relayReleasedLocked()
+			k.mu.Unlock()
 		default:
 			closeFiles(files...)
 			slog.Warn("keeper: unknown message", "type", m.T, "generation", gen.id)
@@ -465,6 +480,11 @@ func (k *keeper) waitGeneration(gen *keeperGeneration) {
 	handing := k.handing
 	cur := k.current
 	draining := k.anyDrainingLocked()
+	if !isCurrent && !stopping {
+		// One fewer generation to wait for: a backend every one still
+		// draining has said backend-idle for is free now.
+		k.relayReleasedLocked()
+	}
 	k.mu.Unlock()
 
 	slog.Info("keeper: generation exited", "generation", gen.id, "pid", gen.cmd.Process.Pid,
@@ -538,6 +558,7 @@ func (k *keeper) recover(l launch, why string) {
 	}
 	k.mu.Lock()
 	k.current = next
+	k.relayReleasedLocked()
 	k.mu.Unlock()
 }
 
@@ -547,6 +568,55 @@ func isReady(g *keeperGeneration) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// relayReleasedLocked tells the current generation of every backend no
+// draining generation can proxy to any more: each one still alive (and once
+// serving) said backend-idle for it. Once none drains, predecessor-gone says
+// it of every backend. Called with mu held, whenever a backend-idle arrives
+// or a generation exits, and on every change of the current generation
+// (a new one starts with nothing released).
+func (k *keeper) relayReleasedLocked() {
+	cur := k.current
+	if cur == nil {
+		return
+	}
+	select {
+	case <-cur.exited:
+		// Dead, its successor not current yet (recover): the relay waits
+		// for that successor.
+		return
+	default:
+	}
+	var draining []*keeperGeneration
+	for _, g := range k.gens {
+		if g != cur && isReady(g) {
+			draining = append(draining, g)
+		}
+	}
+	if len(draining) == 0 {
+		return
+	}
+	for pid := range draining[0].idle {
+		if cur.released[pid] {
+			continue
+		}
+		free := true
+		for _, g := range draining[1:] {
+			if !g.idle[pid] {
+				free = false
+				break
+			}
+		}
+		if !free {
+			continue
+		}
+		if cur.released == nil {
+			cur.released = map[int]bool{}
+		}
+		cur.released[pid] = true
+		cur.enqueue(keeperMsg{T: msgBackendReleased, Pid: pid})
 	}
 }
 
@@ -640,6 +710,7 @@ func (k *keeper) finishHandover(from, next *keeperGeneration, l launch, err erro
 	}
 	if err == nil {
 		k.current = next
+		k.relayReleasedLocked()
 		from.enqueue(keeperMsg{T: msgHandoverResult, Pid: next.cmd.Process.Pid})
 		if fromDead && !k.anyDrainingLocked() {
 			next.enqueue(keeperMsg{T: msgPredecessorGone, Pid: from.cmd.Process.Pid})

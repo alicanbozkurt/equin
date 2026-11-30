@@ -447,6 +447,25 @@ service as before):
    bounds the wait — without stopping a backend. Until every older generation
    has exited (`predecessor-gone`), the successor neither sweeps nor drains a
    backend: one may still proxy to it.
+5. **A backend is released before that.** At its listener close the old
+   generation hands each backend off (`backend.handOff`: no new request or
+   WebSocket goes to it — any that reaches this generation is forwarded to the
+   successor) and, once the connections it already proxies to that backend
+   end, sends the keeper `backend-idle`. The keeper relays `backend-released`
+   to the serving generation once EVERY generation still draining has said so
+   (`relayReleasedLocked`; a draining generation's exit counts; re-run
+   whenever the current generation changes), and a hot restart's drain of
+   that backend (`drainAfterPredecessor`) goes ahead then. A backend the
+   serving generation started itself (not `adopted`) waits for nothing: no
+   older generation ever knew it.
+   The idle keep-alive connections that keep a replaced generation alive for
+   minutes reach no backend: without the release, every main switch inside a
+   handover's 3–6 min drain kept its old backend — and its main slot — that
+   long (report-1795631244-jxa565: 119 s, stopped 0.2 s after the predecessor
+   exited). A capability of the keeper's (`generationInit.BackendRelease`),
+   not a protocol bump: behind a keeper from before it (its code changes only
+   when the service restarts) no generation sends `backend-idle`, and the
+   wait is `predecessor-gone`'s, as before.
 
 **A generation that dies** (a panic, a kill) is restarted by the keeper over
 its live children (mode `recover`: no state, so each backend is re-probed and a

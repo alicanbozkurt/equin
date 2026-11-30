@@ -161,6 +161,7 @@ func (w *Worktree) adoptedBackend(c *child, tag childTag) *backend {
 		stderrDone: make(chan struct{}),
 		executable: tag.Executable,
 		checkout:   tag.Checkout,
+		adopted:    true,
 	}
 	w.superviseBackend(bk)
 	return bk

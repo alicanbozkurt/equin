@@ -77,6 +77,20 @@ type Config struct {
 	// PredecessorGone closes once the generation this one replaced has
 	// exited; nil when there is none. Until then no backend is stopped.
 	PredecessorGone <-chan struct{}
+	// BackendReleased answers, for a backend's pid, a channel that closes
+	// once no older generation still alive can proxy to it any more (each
+	// handed it off and its connections to it ended — keeper.go relays it).
+	// nil: only PredecessorGone says so.
+	BackendReleased func(pid int) <-chan struct{}
+}
+
+// backendReleased: BackendReleased's channel for pid, or one that never
+// closes.
+func (c *Config) backendReleased(pid int) <-chan struct{} {
+	if c.BackendReleased == nil || pid <= 0 {
+		return nil
+	}
+	return c.BackendReleased(pid)
 }
 
 func (c *Config) spawner() spawner {
@@ -382,6 +396,7 @@ func main() {
 		cfg.Spawner = kc
 		cfg.Gate = newLifecycleGate()
 		cfg.PredecessorGone = kc.predecessorGone
+		cfg.BackendReleased = kc.backendReleased
 		// The process start (exec, the OS's checks of a new binary, Go's
 		// init): a handover's successor pays it while its predecessor serves.
 		var started time.Duration

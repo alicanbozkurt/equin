@@ -46,6 +46,9 @@ func TestHelperHandoverBackend(t *testing.T) {
 		case "/api/slow":
 			time.Sleep(800 * time.Millisecond)
 			fmt.Fprintf(w, "%d", os.Getpid())
+		case "/api/hold":
+			time.Sleep(4 * time.Second)
+			fmt.Fprintf(w, "%d", os.Getpid())
 		case "/api/echo":
 			_, _ = io.Copy(w, r.Body)
 		case "/ws/echo":

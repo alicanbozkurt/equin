@@ -295,6 +295,10 @@ func TestHotRestartCutsWebSocketsAtTheSwap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Adopted from the predecessor: the only kind of backend its drain is
+	// held back for (a backend this generation started itself waits for
+	// nothing — drainAfterPredecessor).
+	old.adopted = true
 	ws := &closeRecorder{}
 	if !old.addWS(ws, &openConn{}) {
 		t.Fatal("the serving backend refused a WebSocket")

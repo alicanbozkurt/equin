@@ -41,6 +41,10 @@ type keeperClient struct {
 	// predecessorGone closes when the generation this one replaced exited.
 	predecessorGone chan struct{}
 	predOnce        sync.Once
+	// released: per backend pid, a channel closed once the keeper says no
+	// older generation can proxy to that backend any more (backend-released).
+	relMu    sync.Mutex
+	released map[int]chan struct{}
 	// detached: this generation was replaced; it no longer acts on exits.
 	detached atomic.Bool
 	closed   chan struct{}
@@ -104,6 +108,7 @@ func connectKeeper(fd int) (*keeperClient, error) {
 		adopting:        true,
 		handover:        make(chan keeperMsg, 1),
 		predecessorGone: make(chan struct{}),
+		released:        map[int]chan struct{}{},
 		closed:          make(chan struct{}),
 	}
 	if !m.Init.Predecessor {
@@ -164,6 +169,16 @@ func (kc *keeperClient) readLoop() {
 			case kc.handover <- m:
 			default:
 			}
+		case msgBackendReleased:
+			closeFiles(files...)
+			ch := kc.releasedCh(m.Pid)
+			kc.relMu.Lock()
+			select {
+			case <-ch:
+			default:
+				close(ch)
+			}
+			kc.relMu.Unlock()
 		case msgPredecessorGone:
 			closeFiles(files...)
 			kc.predOnce.Do(func() { close(kc.predecessorGone) })
@@ -351,6 +366,36 @@ func keys(m map[string]bool) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// releasedCh is pid's backend-released channel, made on first use (by the
+// message or by a drain waiting for it, whichever comes first).
+func (kc *keeperClient) releasedCh(pid int) chan struct{} {
+	kc.relMu.Lock()
+	defer kc.relMu.Unlock()
+	ch := kc.released[pid]
+	if ch == nil {
+		ch = make(chan struct{})
+		kc.released[pid] = ch
+	}
+	return ch
+}
+
+// backendReleased is Config.BackendReleased: closes once the keeper says no
+// older generation can proxy to the backend pid any more.
+func (kc *keeperClient) backendReleased(pid int) <-chan struct{} {
+	return kc.releasedCh(pid)
+}
+
+// sendBackendIdle tells the keeper this replaced generation will never
+// proxy to the backend pid again — only to a keeper that relays it.
+func (kc *keeperClient) sendBackendIdle(pid int) {
+	if !kc.init.BackendRelease || pid <= 0 {
+		return
+	}
+	if err := kc.ctrl.send(keeperMsg{T: msgBackendIdle, Pid: pid}); err != nil {
+		slog.Warn("handover: could not tell the keeper a backend is no longer proxied to", "pid", pid, "err", err)
+	}
 }
 
 func (kc *keeperClient) sendReady() error {

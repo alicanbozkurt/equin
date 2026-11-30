@@ -475,7 +475,14 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request, wt *Worktree)
 	if r.Body != nil && r.Body != http.NoBody {
 		r.Body = countingBody{r.Body, conn}
 	}
-	bk.openHTTP(conn)
+	if !bk.openHTTP(conn) {
+		// Handed off to a handover's successor since Ensure answered: the
+		// request is the successor's.
+		if !p.handover.forwardIfHandedOver(w, r, errHandedOver) {
+			http.Error(w, "backend handed over", http.StatusBadGateway)
+		}
+		return
+	}
 	defer bk.closeHTTP(conn)
 	bk.proxy.ServeHTTP(countingResponse{w, conn}, r)
 	wt.TouchBackend()

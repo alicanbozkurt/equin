@@ -230,6 +230,10 @@ type backend struct {
 	stderrDone chan struct{} // closed when its stderr pipe reaches EOF
 	executable string
 	checkout   string
+	// adopted: started by an older generation of this gateway and handed to
+	// this one (adopt.go) — the only kind of backend an older generation
+	// still draining can be proxying to.
+	adopted bool
 	// signalled: the gateway itself has sent it a signal (a stop, a drain, a
 	// readiness-deadline kill). Its death by that signal is the gateway's own
 	// act, already logged where it was sent — not a crash to report.
@@ -253,26 +257,70 @@ type backend struct {
 	// WebSocket still dialling it is refused rather than pinned to it. Each
 	// connection is a record of what it is (connections.go), never a bare
 	// count: a backend held up by one must be able to say by what.
-	connMu    sync.Mutex
-	httpConns map[*openConn]struct{}
-	ws        map[io.Closer]*openConn
-	retired   bool
+	//
+	// handedOff: this generation was replaced by a handover's successor
+	// (handover.go) and proxies nothing new to b — a request that reaches it
+	// is forwarded to the successor instead — so once the connections it
+	// still holds end, it never touches b again. handedOffIdle closes then
+	// (handOff).
+	connMu        sync.Mutex
+	httpConns     map[*openConn]struct{}
+	ws            map[io.Closer]*openConn
+	retired       bool
+	handedOff     bool
+	handedOffIdle chan struct{}
 }
 
-// openHTTP records an in-flight HTTP request to b; closeHTTP ends it.
-func (b *backend) openHTTP(c *openConn) {
+// openHTTP records an in-flight HTTP request to b; closeHTTP ends it. It
+// answers false — the caller must not proxy to b — once this generation
+// handed b off to its successor (the request is the successor's).
+func (b *backend) openHTTP(c *openConn) bool {
 	b.connMu.Lock()
+	defer b.connMu.Unlock()
+	if b.handedOff {
+		return false
+	}
 	if b.httpConns == nil {
 		b.httpConns = make(map[*openConn]struct{})
 	}
 	b.httpConns[c] = struct{}{}
-	b.connMu.Unlock()
+	return true
 }
 
 func (b *backend) closeHTTP(c *openConn) {
 	b.connMu.Lock()
 	delete(b.httpConns, c)
+	b.signalIdleLocked()
 	b.connMu.Unlock()
+}
+
+// handOff stops this generation proxying anything new to b (openHTTP and
+// addWS refuse from here) and answers a channel that closes once the
+// connections it already proxies have all ended: from then on this
+// generation never reaches b, and its successor may drain and stop it
+// without waiting for this generation to exit. Idempotent.
+func (b *backend) handOff() <-chan struct{} {
+	b.connMu.Lock()
+	defer b.connMu.Unlock()
+	if !b.handedOff {
+		b.handedOff = true
+		b.handedOffIdle = make(chan struct{})
+		b.signalIdleLocked()
+	}
+	return b.handedOffIdle
+}
+
+// signalIdleLocked closes handedOffIdle once a handed-off b holds no
+// connection. Called with connMu held.
+func (b *backend) signalIdleLocked() {
+	if !b.handedOff || len(b.httpConns)+len(b.ws) > 0 {
+		return
+	}
+	select {
+	case <-b.handedOffIdle:
+	default:
+		close(b.handedOffIdle)
+	}
 }
 
 // addWS registers a WebSocket connection proxied to b, closed by retireWS.
@@ -282,7 +330,7 @@ func (b *backend) closeHTTP(c *openConn) {
 func (b *backend) addWS(c io.Closer, info *openConn) bool {
 	b.connMu.Lock()
 	defer b.connMu.Unlock()
-	if b.retired {
+	if b.retired || b.handedOff {
 		return false
 	}
 	if b.ws == nil {
@@ -295,6 +343,7 @@ func (b *backend) addWS(c io.Closer, info *openConn) bool {
 func (b *backend) removeWS(c io.Closer) {
 	b.connMu.Lock()
 	delete(b.ws, c)
+	b.signalIdleLocked()
 	b.connMu.Unlock()
 }
 
@@ -315,6 +364,7 @@ func (b *backend) retireWS() int {
 		conns = append(conns, c)
 	}
 	b.ws = nil
+	b.signalIdleLocked()
 	b.connMu.Unlock()
 	for _, c := range conns {
 		_ = c.Close()
@@ -889,9 +939,26 @@ func (w *Worktree) restartLost(att *spawnAttempt, newBk *backend, found phase) e
 // transition of its own: a handover waits for the drain itself, and a
 // generation replaced meanwhile leaves bk to its successor (which adopts it
 // and drains it the same way, adopt.go).
+//
+// No older generation can be proxying to bk once every one of them has
+// either exited (PredecessorGone) or handed bk off and finished the
+// connections it held to it (BackendReleased, relayed by the keeper). The
+// latter is what keeps an old backend from outliving its switch by a whole
+// handover drain: a replaced generation lives on for up to 6 min holding its
+// clients' idle keep-alive connections, which reach no backend
+// (report-1795631244-jxa565: main's old backend held its slot 119 s past the
+// switch, stopped 0.2 s after the predecessor exited).
+//
+// A backend this generation started itself was never known to an older one
+// (its gate froze before this generation existed, and refuses cold starts
+// once replaced), so it waits for nothing.
 func (w *Worktree) drainAfterPredecessor(bk *backend) {
-	if pg := w.cfg.PredecessorGone; pg != nil {
-		<-pg
+	if pg := w.cfg.PredecessorGone; pg != nil && bk.adopted {
+		select {
+		case <-pg:
+		case <-w.cfg.backendReleased(backendPID(bk)):
+			slog.Info("hot restart: the gateway this one replaced no longer proxies to the old backend; draining it", "worktree", w.Name, "pid", backendPID(bk))
+		}
 	}
 	release, err := w.cfg.Gate.enter(context.Background())
 	if err != nil {

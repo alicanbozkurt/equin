@@ -41,13 +41,22 @@ const (
 	msgListeners = "listeners" // Listeners + fds: the first generation's listening sockets
 	msgReady     = "ready"     // the generation serves
 	msgHandover  = "handover"  // Launch + State: replace me
+	// Pid: a backend this REPLACED generation handed off and holds no
+	// connection to any more — it will never proxy to it again. Sent only
+	// to a keeper whose init said BackendRelease (an older keeper would log
+	// it as unknown).
+	msgBackendIdle = "backend-idle"
 	// keeper → generation
 	msgInit            = "init"             // Init (+ fds: listeners, then children's output read ends)
 	msgSpawned         = "spawned"          // ID, Pid or Err (+ fds: the child's output read ends)
 	msgExited          = "exited"           // Pid, Status
 	msgHandoverResult  = "handover-result"  // Err, Pid (the successor's)
 	msgPredecessorGone = "predecessor-gone" // the generation this one replaced has exited
-	msgFds             = "fds"              // a batch of an init's descriptors
+	// Pid: no older generation still alive can proxy to this backend any
+	// more (each sent backend-idle for it) — it may be drained and stopped
+	// before predecessor-gone.
+	msgBackendReleased = "backend-released"
+	msgFds             = "fds" // a batch of an init's descriptors
 )
 
 type keeperMsg struct {
@@ -125,6 +134,13 @@ type generationInit struct {
 	// Predecessor: a generation still draining requests it accepted; the new
 	// one stops no backend until predecessor-gone (it may still proxy to one).
 	Predecessor bool `json:"predecessor,omitempty"`
+	// BackendRelease: this keeper relays backend-idle as backend-released.
+	// Absent (a keeper from before it — its code changes only when the
+	// service restarts), a replaced generation sends no backend-idle and
+	// its successor waits for predecessor-gone, as before. A capability, not
+	// a protocol bump: a bump would refuse every handover until the keeper
+	// restarts.
+	BackendRelease bool `json:"backendRelease,omitempty"`
 }
 
 // adoptChild is one live child handed to a new generation: its pid, its tag,
