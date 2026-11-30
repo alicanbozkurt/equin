@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, CDPSession, Page } from "playwright";
 import { readyNow } from "@plugins/infra/plugins/deps/deps";
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
+import { armAwakeDeadline } from "@plugins/packages/plugins/deadline/core";
 import { launchChromium } from "@plugins/infra/plugins/deps/plugins/playwright-browser/deps";
 import { chromium } from "@plugins/infra/plugins/safe-fetch/plugins/browser-fetch/deps";
 import {
@@ -103,7 +104,7 @@ export const DEFAULT_VIEWPORT = { width: 1400, height: 900 };
 
 export interface ConsoleEntry {
   t: number;
-  /** `log` / `warning` / `error` / … — plus `pageerror` and `dialog`. */
+  /** `log` / `warning` / `error` / … — plus `pageerror`, `dialog` and `download`. */
   type: string;
   text: string;
 }
@@ -128,6 +129,8 @@ export interface Tab {
   frozen: boolean;
   /** The page's own CDP session, opened on its first freeze. */
   cdp: Promise<CDPSession> | null;
+  /** Its main frame has committed a document (not the initial empty one). */
+  committed: boolean;
 }
 
 export interface Session {
@@ -430,13 +433,51 @@ export async function getSession(
   return session;
 }
 
+/** The longest one evaluation in a tab's page may take (a script, a title read). */
+export const PAGE_EVAL_MS = BOUND_MS;
+
+/**
+ * Run `work` in a tab's page, bounded: Playwright's `evaluate` / `title` take
+ * no timeout, and a page that never answers held the call — and the host-wide
+ * drive slot under it — for ever (2026-11-30: a blob download's popup never
+ * painted, so the recorder's settle script waited on a frame that never came;
+ * two such calls held both e2e slots and starved every agent's browser and
+ * every e2e script, task-1796058139-kjwp9h). Past the bound the call fails
+ * naming the tab; the evaluation is left to the page.
+ */
+export async function inPage<T>(
+  tab: Tab,
+  what: string,
+  work: (page: Page) => Promise<T>,
+): Promise<T> {
+  let cancel: () => void = () => {};
+  const timedOut = new Promise<never>((_, reject) => {
+    cancel = armAwakeDeadline(PAGE_EVAL_MS, () => {
+      const url = tab.page.url();
+      reject(
+        new Error(
+          `${what} in tab ${tab.id} (${url === "" ? "an empty page that never loaded — a download's popup?" : url}) did not finish within ${PAGE_EVAL_MS / 1000} s: its page does not answer, or the script never settles. ` +
+            `Close the tab (browser_tabs action "close") or name another.`,
+        ),
+      );
+    });
+  });
+  try {
+    return await Promise.race([work(tab.page), timedOut]);
+  } finally {
+    cancel();
+  }
+}
+
 /** Open a new tab, recording its console and network from the first request. */
 export async function openTab(session: Session): Promise<Tab> {
   if (session.tabs.size >= MAX_TABS) {
     const oldest = session.tabs.keys().next().value;
     if (oldest !== undefined) await closeTab(session, oldest);
   }
-  return adoptPage(session, await session.context.newPage());
+  const tab = adoptPage(session, await session.context.newPage());
+  session.current = tab.id;
+  return tab;
 }
 
 /**
@@ -456,6 +497,7 @@ function adoptPage(session: Session, page: Page): Tab {
     network: [],
     frozen: false,
     cdp: null,
+    committed: false,
   };
   const push = <T>(log: T[], entry: T) => {
     log.push(entry);
@@ -479,6 +521,15 @@ function adoptPage(session: Session, page: Page): Tab {
       text: `${d.type()}: ${d.message()} (dismissed)`,
     });
     background("dismiss-dialog", () => d.dismiss());
+  });
+  // A link that downloads (often into a popup left empty) is said where the
+  // agent looks for what its action caused; the file itself is not kept.
+  page.on("download", (d) => {
+    push(tab.console, {
+      t: Date.now(),
+      type: "download",
+      text: `${d.suggestedFilename()} (${d.url()})`,
+    });
   });
   page.on("request", () => {
     if (session.scriptHold) touch(session);
@@ -510,12 +561,21 @@ function adoptPage(session: Session, page: Page): Tab {
   // The status names each tab's url and title; refresh them as the page moves.
   const retitle = () => {
     background("read-title", async () => {
-      tab.title = await page.title();
+      tab.title = await inPage(tab, "reading the title", (p) => p.title());
       onChange();
     });
   };
   page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) retitle();
+    if (frame !== page.mainFrame()) return;
+    // A page the session did not open (a popup, a script's page) becomes the
+    // current tab once it has a document: a link that turns into a download
+    // leaves its popup empty for ever, and as the current tab it took every
+    // later call (2026-11-30, task-1796058139-kjwp9h).
+    if (!tab.committed && page.url() !== "" && page.url() !== "about:blank") {
+      tab.committed = true;
+      session.current = tab.id;
+    }
+    retitle();
   });
   page.on("load", retitle);
   page.on("close", () => {
@@ -527,7 +587,6 @@ function adoptPage(session: Session, page: Page): Tab {
   });
   tabOfPage.set(page, tab);
   session.tabs.set(tab.id, tab);
-  session.current = tab.id;
   onChange();
   return tab;
 }

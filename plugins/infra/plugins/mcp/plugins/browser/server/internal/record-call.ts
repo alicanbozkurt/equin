@@ -90,7 +90,7 @@ const SETTLE_CAP_MS = 5_000;
  * has loaded and painted its first content, its fonts are ready and no region
  * has been `aria-busy` (the `Loading` primitive's mark) for {@link QUIET_MS} —
  * or at the cap, filming whatever is there. Push-based: a MutationObserver re-arms the quiet window;
- * the two timers are deadlines, not polls.
+ * the timers are deadlines, not polls. Every wait is under the cap.
  */
 const SETTLE_SCRIPT = `
   const start = performance.now();
@@ -123,7 +123,8 @@ const SETTLE_SCRIPT = `
     const cap = setTimeout(done, left());
     arm();
   });
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // A page that never paints (a download's empty popup) never runs a frame.
+  await within(new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 `;
 
 /** The tab the call acted on: the one it named, else the last one used. */

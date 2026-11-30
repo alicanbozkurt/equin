@@ -41603,6 +41603,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/tooling/checks/type-check/backstop`
               - `infra/host/host-read-pool`
               - `infra/jobs/supervised-job`
+              - `infra/mcp/browser`
               - `infra/safe-fetch/browser-fetch`
               - `infra/worktree`
               - `reports/fleet-memory-unmeasured`

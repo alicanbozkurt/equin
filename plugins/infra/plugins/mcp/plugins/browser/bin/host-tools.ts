@@ -15,6 +15,7 @@ import {
   getSession,
   holdForScript,
   inCall,
+  inPage,
   openTab,
   type Session,
   type Tab,
@@ -79,18 +80,22 @@ async function state(
   tab: Tab,
   consoleFrom: number,
 ): Promise<Record<string, unknown>> {
-  const errors = tab.console
-    .slice(consoleFrom)
+  const caused = tab.console.slice(consoleFrom);
+  const errors = caused
     .filter(
       (e) =>
         e.type === "error" || e.type === "pageerror" || e.type === "dialog",
     )
     .map((e) => `${e.type}: ${e.text}`);
+  const downloads = caused
+    .filter((e) => e.type === "download")
+    .map((e) => e.text);
   return {
     tab: tab.id,
     url: tab.page.url(),
-    title: await tab.page.title(),
+    title: await inPage(tab, "reading the title", (p) => p.title()),
     ...(errors.length > 0 ? { newErrors: errors } : {}),
+    ...(downloads.length > 0 ? { downloads } : {}),
   };
 }
 
@@ -180,7 +185,7 @@ const impls: Impls = {
       [...s.tabs.values()].map(async (t) => ({
         id: t.id,
         url: t.page.url(),
-        title: await t.page.title(),
+        title: await inPage(t, "reading the title", (p) => p.title()),
         current: t.id === s.current,
       })),
     );
@@ -230,7 +235,11 @@ const impls: Impls = {
 
   async browser_get_page_text({ tab: id }, ctx) {
     const tab = await tabOf(ctx, id);
-    return text(await tab.page.evaluate(() => document.body.innerText));
+    return text(
+      await inPage(tab, "reading the page text", (p) =>
+        p.evaluate(() => document.body.innerText),
+      ),
+    );
   },
 
   async browser_act({ tab: id, ...action }, ctx) {
@@ -264,8 +273,8 @@ const impls: Impls = {
   async browser_javascript({ code, tab: id }, ctx) {
     const tab = await tabOf(ctx, id);
     // A string is evaluated as an expression in the page; awaited by Playwright.
-    const result: unknown = await tab.page.evaluate(
-      `(async () => { ${code} })()`,
+    const result: unknown = await inPage(tab, "the script", (p) =>
+      p.evaluate(`(async () => { ${code} })()`),
     );
     return text(result === undefined ? "undefined" : result);
   },
