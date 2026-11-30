@@ -42,7 +42,11 @@ export function Center({
   ...rest
 }: CenterProps) {
   return (
-    <As ref={ref} className={cn("grid", AXIS_CLASS[axis], className)} {...rest}>
+    <As
+      ref={ref}
+      className={cn("grid part-reset", AXIS_CLASS[axis], className)}
+      {...rest}
+    >
       {children}
     </As>
   );

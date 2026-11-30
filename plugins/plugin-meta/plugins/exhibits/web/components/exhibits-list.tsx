@@ -46,10 +46,16 @@ const EXHIBITS_PLACE = { runtime: "afterTitle" } as const;
 export function ExhibitsList({
   selectedId,
   linkTo,
+  view,
 }: {
   selectedId: string | undefined;
-  /** Where a row goes: a link, so ⌘/middle-click opens it in a browser tab. */
-  linkTo: (id: string) => LinkTarget;
+  /**
+   * Where a row goes: a link, so ⌘/middle-click opens it in a browser tab.
+   * Absent, rows go nowhere (the list shown as an exhibit of itself).
+   */
+  linkTo?: (id: string) => LinkTarget;
+  /** Show this one view of the list's config, with no switcher. */
+  view?: "all" | "list";
 }): ReactElement {
   const catalog = useExhibits();
   const rows = useMemo(
@@ -148,7 +154,10 @@ export function ExhibitsList({
         catalog.kind === "loading" ? { status: "loading" } : { status: "ready" }
       }
       selectedRowId={rows.find((r) => r.exhibit.id === selectedId)?.key}
-      rowActivation={(r) => linkTo(r.exhibit.id)}
+      pinnedView={view}
+      rowActivation={
+        linkTo === undefined ? undefined : (r) => linkTo(r.exhibit.id)
+      }
       emptyState="No exhibits contributed yet."
     />
   );

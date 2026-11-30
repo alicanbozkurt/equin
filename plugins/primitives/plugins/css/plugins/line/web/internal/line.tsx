@@ -63,7 +63,11 @@ export function Line({
         from growing for a bar that was never its concern.
       */}
       <GrowRelay.Stop>
-        <As ref={ref} className={cn("flex region-line", className)} {...rest}>
+        <As
+          ref={ref}
+          className={cn("flex region-line part-reset", className)}
+          {...rest}
+        >
           {children}
         </As>
       </GrowRelay.Stop>

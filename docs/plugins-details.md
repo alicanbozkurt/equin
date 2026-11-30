@@ -54080,11 +54080,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-caption`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-caption`
-        - Imported by: 63 plugins — full list in [`plugins/primitives/plugins/collapsible/REFERENCE.md`](../plugins/primitives/plugins/collapsible/REFERENCE.md)
+        - Imported by: 64 plugins — full list in [`plugins/primitives/plugins/collapsible/REFERENCE.md`](../plugins/primitives/plugins/collapsible/REFERENCE.md)
           - `conversations` ×15
           - `ui` ×12
           - `apps` ×11
-          - `primitives` ×10
+          - `primitives` ×11
           - `plugin-meta` ×4
           - `review` ×3
           - `tasks` ×2
@@ -54865,6 +54865,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `checkPinnedRight`
               - `checkRailAlignment`
               - `checkRigidIntegrity`
+              - `checkTopPack`
               - `checkTruncatesTogether`
               - `checkTruncationOnsetOrder`
               - `FALSIFICATION_NOT_BITING_MARKER`
@@ -54892,9 +54893,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 151 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+            - Imported by: 150 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
               - `apps` ×47
-              - `primitives` ×23
+              - `primitives` ×22
               - `conversations` ×20
               - `debug` ×10
               - `tasks` ×10
@@ -55290,10 +55291,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useScrollsSideways`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --space-sm`
-            - Imported by: 107 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+            - Imported by: 108 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
               - `conversations` ×30
               - `apps` ×24
-              - `primitives` ×18
+              - `primitives` ×19
               - `debug` ×10
               - `page` ×5
               - `build` ×2
@@ -55600,29 +55601,41 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/supervisor-roles/spend`
           - Exemptions:
             - Exempted by: `primitives/css/ui-kit` (0 debt)
-        - **`surface-parts`** — Experimental, no consumer yet (research/2026-11-27-global-surface-parts.md): surface parts on named lines. <Panel header search footer> is the body of a floating or docked surface whose regions are grids with three named column lines (edge, fill, text); its closed parts (Panel.Section, Row, Rule, Full, Strip, State) each sit on one line, take no className and no padding prop, and nest without adding an inset — no part pads inline and none has a negative margin.
+        - **`surface-parts`** — No app uses it yet (research/2026-11-27-global-surface-parts.md): the closed list of surfaces and content parts, none of which can state an inset. Surfaces — Part.Pane (a pane's body: toolbar, footer, layout flow | reading | fill), Part.Panel (popover, menu, dialog, sidebar: header, toolbar, footer), Part.Card (title, actions, collapsible, media, toolbar, footer) — own their bars and their body's three edges (edge, fill, text). Content parts — Part.Section, Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets.
           - Web:
             - Uses:
-              - `primitives/css/line.Line`
+              - `primitives/collapsible.CollapsibleChevron`
+              - `primitives/collapsible.FoldMotion`
+              - `primitives/collapsible.useCollapsible`
+              - `primitives/css/scroll.Scroll`
               - `primitives/css/text.Text`
+              - `primitives/row-actions.RowActions`
             - Exports (types):
-              - `PanelFullProps`
-              - `PanelProps`
-              - `PanelRowProps`
-              - `PanelSectionProps`
-              - `PanelStateProps`
-              - `PanelStripProps`
-            - Exports (values): `Panel`
+              - `PaneLayout`
+              - `PartBars`
+              - `PartCalloutProps`
+              - `PartCardProps`
+              - `PartDisclosureProps`
+              - `PartFact`
+              - `PartFactsProps`
+              - `PartFullProps`
+              - `PartOptionProps`
+              - `PartPanelProps`
+              - `PartPaneProps`
+              - `PartRowProps`
+              - `PartRowsProps`
+              - `PartSectionProps`
+              - `PartStateProps`
+              - `PartStripProps`
+              - `PartTimelineItem`
+              - `PartTimelineProps`
+            - Exports (values): `Part`
           - Cross-plugin:
-            - Uses tokens:
-              - `ui/tokens/color-palette --accent`
-              - `ui/tokens/color-palette --accent-foreground`
-              - `ui/tokens/color-palette --border`
-              - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/density --pad-row-x`
-              - `ui/tokens/density --pad-row-y`
-              - `ui/tokens/density --space-sm`
-              - `ui/tokens/density --space-xs`
+            - Uses tokens: 25 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+              - `ui/tokens/density` ×12
+              - `ui/tokens/color-palette` ×11
+              - `ui/tokens/shape --radius`
+              - `ui/tokens/type-scale --measure-reading`
         - **`switch`** — On/off switch primitive: SwitchIndicator is the presentational track+knob (a span with no role or handler, safe inside something that is already the click target), and Switch wraps it in its own role=switch button for standalone use.
           - Web:
             - Uses: `primitives/css/ui-kit.cn`
@@ -61541,6 +61554,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/commit-list`
           - `primitives/css/control-panel`
           - `primitives/css/row`
+          - `primitives/css/surface-parts`
           - `primitives/data-table`
           - `primitives/data-view`
           - `primitives/data-view/gallery`
@@ -73078,10 +73092,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 432 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 433 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
               - `apps` ×84
-              - `primitives` ×64
+              - `primitives` ×65
               - `page` ×36
               - `debug` ×28
               - `ui` ×25
@@ -73281,10 +73295,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 250 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+            - Tokens used by: 251 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
               - `apps` ×67
+              - `primitives` ×40
               - `conversations` ×39
-              - `primitives` ×39
               - `debug` ×15
               - `plugin-meta` ×14
               - `page` ×11

@@ -26,11 +26,16 @@ export interface FixtureDims {
 //
 // Slot identity is the `data-geo` contract authored by the fixture — the oracle
 // never references a primitive's internal class names, so it survives refactors
-// of the primitive's mechanics. The ten kinds:
+// of the primitive's mechanics. The eleven kinds:
 //
 // - noOverlap                 adjacent boxes (in DOM `order`) never collide.
 // - noClip                    every slot box stays inside `container`.
 // - leftPack                  `slot` sits one `gap` after `after`'s right edge.
+// - topPack                   `slot`'s top sits one `gap` below `after`'s bottom —
+//                             leftPack on the block axis. What a pinned
+//                             (sticky) box is asserted with: after the fixture
+//                             scrolled its scroller, the box is still directly
+//                             under the bar it pins to.
 // - rigidIntegrity            `slot`'s width is STABLE across the width sweep
 //                             (measured-stable — never a magic constant).
 // - pinnedRight               `slot`'s right edge ≈ container's right edge.
@@ -57,6 +62,13 @@ export type GeometryInvariant =
   | { kind: "noClip"; epsilon?: number }
   | {
       kind: "leftPack";
+      after: string;
+      slot: string;
+      gap: number;
+      epsilon?: number;
+    }
+  | {
+      kind: "topPack";
       after: string;
       slot: string;
       gap: number;

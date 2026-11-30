@@ -407,7 +407,7 @@ JSX for the dev runtime), so the page is a production one whoever invokes it.
 ## The oracle (`core/oracle.ts`)
 
 Pure, DOM-free functions — one per `GeometryInvariant` kind (`noOverlap`,
-`noClip`, `leftPack`, `rigidIntegrity`, `pinnedRight`, `neverTruncatesWhenRoomy`,
+`noClip`, `leftPack`, `topPack`, `rigidIntegrity`, `pinnedRight`, `neverTruncatesWhenRoomy`,
 `truncationOnsetOrder`, `truncatesTogether`, `railAlignment`, `opticalCenter`),
 dispatched by `evaluateInvariant`. `truncationOnsetOrder` and `truncatesTogether`
 are the two halves of the shrink hierarchy and neither can express the other: `truncationOnsetOrder` asserts STRICT priority
@@ -511,6 +511,7 @@ somehow is not.
     - `checkPinnedRight`
     - `checkRailAlignment`
     - `checkRigidIntegrity`
+    - `checkTopPack`
     - `checkTruncatesTogether`
     - `checkTruncationOnsetOrder`
     - `FALSIFICATION_NOT_BITING_MARKER`

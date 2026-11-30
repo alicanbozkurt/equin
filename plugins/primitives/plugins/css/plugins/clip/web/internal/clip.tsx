@@ -5,8 +5,11 @@ import type React from "react";
 export type ClipAxis = "both" | "x" | "y";
 
 const CLIP_CLASS: Record<ClipAxis, string> = {
-  both: "overflow-hidden",
-  x: "overflow-x-hidden",
+  // An inline clip is not a surface region: `part-reset` keeps a surface part
+  // inside it (`primitives/css/surface-parts`) from stepping out by a region's
+  // distance into the clipped edge. A block-only clip clips nothing sideways.
+  both: "overflow-hidden part-reset",
+  x: "overflow-x-hidden part-reset",
   y: "overflow-y-hidden",
 };
 

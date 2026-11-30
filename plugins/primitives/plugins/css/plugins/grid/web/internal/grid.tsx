@@ -174,7 +174,9 @@ export function Grid({
     <As
       ref={ref}
       className={cn(
-        "grid",
+        // A grid's cells do not span it: a surface part in one must not step
+        // out of its cell by a region's distance (css/surface-parts).
+        "grid part-reset",
         rampClass("gap", gap),
         align && ALIGN_CLASS[align],
         justifyClass,

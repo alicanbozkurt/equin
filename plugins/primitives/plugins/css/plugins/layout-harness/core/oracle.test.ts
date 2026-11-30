@@ -8,6 +8,7 @@ import {
   checkPinnedRight,
   checkRailAlignment,
   checkRigidIntegrity,
+  checkTopPack,
   checkTruncationOnsetOrder,
   evaluateInvariant,
 } from "./oracle";
@@ -121,6 +122,28 @@ describe("checkLeftPack", () => {
       ["leading", "content"],
     );
     const r = checkLeftPack({ 100: m }, "leading", "content", 8);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.detail).toContain("not packed");
+  });
+});
+
+describe("checkTopPack", () => {
+  test("passes when the slot sits one gap below the anchor", () => {
+    const m = row(
+      box(0, 100),
+      { bar: slot(box(0, 100, 0, 36)), pinned: slot(box(0, 100, 36, 60)) },
+      ["bar", "pinned"],
+    );
+    expect(checkTopPack({ 100: m }, "bar", "pinned", 0).ok).toBe(true);
+  });
+
+  test("fails when the slot scrolled away from the anchor", () => {
+    const m = row(
+      box(0, 100),
+      { bar: slot(box(0, 100, 0, 36)), pinned: slot(box(0, 100, -164, -140)) },
+      ["bar", "pinned"],
+    );
+    const r = checkTopPack({ 100: m }, "bar", "pinned", 0);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.detail).toContain("not packed");
   });

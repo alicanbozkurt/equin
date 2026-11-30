@@ -120,7 +120,10 @@ export function Stack({
       ref={ref}
       className={cn(
         "flex",
-        direction === "col" ? "flex-col" : "flex-row",
+        // A row's cells do not span it: a surface part in one (a Row's fill, a
+        // Rule — `primitives/css/surface-parts`) must not step out of its cell
+        // by a region's distance, over its neighbours.
+        direction === "col" ? "flex-col" : "flex-row part-reset",
         rampClass("gap", gap),
         align && ALIGN_CLASS[align],
         justify && JUSTIFY_CLASS[justify],

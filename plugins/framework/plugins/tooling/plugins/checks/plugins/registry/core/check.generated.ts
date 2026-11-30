@@ -141,6 +141,7 @@ export const checkEntries: CollectedEntry[] = [
   { pluginPath: "primitives/plugins/css", id: "primitives.css", loader: () => import("@plugins/primitives/plugins/css/check"), dependsOn: [] },
   { pluginPath: "primitives/plugins/css/plugins/layout-harness", id: "primitives.css.layout-harness", loader: () => import("@plugins/primitives/plugins/css/plugins/layout-harness/check"), dependsOn: ["plugin-meta/plugins/plugin-records"] },
   { pluginPath: "primitives/plugins/css/plugins/script-state", id: "primitives.css.script-state", loader: () => import("@plugins/primitives/plugins/css/plugins/script-state/check"), dependsOn: ["plugin-meta/plugins/plugin-records"] },
+  { pluginPath: "primitives/plugins/css/plugins/surface-parts", id: "primitives.css.surface-parts", loader: () => import("@plugins/primitives/plugins/css/plugins/surface-parts/check"), dependsOn: [] },
   { pluginPath: "primitives/plugins/dom/plugins/web-storage", id: "primitives.dom.web-storage", loader: () => import("@plugins/primitives/plugins/dom/plugins/web-storage/check"), dependsOn: [] },
   { pluginPath: "primitives/plugins/icon-picker", id: "primitives.icon-picker", loader: () => import("@plugins/primitives/plugins/icon-picker/check"), dependsOn: [] },
   { pluginPath: "primitives/plugins/kept-state", id: "primitives.kept-state", loader: () => import("@plugins/primitives/plugins/kept-state/check"), dependsOn: ["primitives/plugins/dom/plugins/web-storage"] },

@@ -6,32 +6,34 @@ const base = { fill: false, hideScrollbar: false, isolate: false };
 describe("scrollClasses", () => {
   test("y axis clamps the horizontal axis to hidden", () => {
     expect(scrollClasses({ ...base, axis: "y" })).toBe(
-      "overflow-y-auto overflow-x-hidden data-scroll-x-path:overflow-x-auto data-scroll-x-path:[container-type:inline-size]",
+      "overflow-y-auto overflow-x-hidden data-scroll-x-path:overflow-x-auto data-scroll-x-path:[container-type:inline-size] part-reset",
     );
   });
 
   test("x axis clamps the vertical axis to hidden", () => {
     expect(scrollClasses({ ...base, axis: "x" })).toBe(
-      "overflow-x-auto overflow-y-hidden",
+      "overflow-x-auto overflow-y-hidden part-reset",
     );
   });
 
   test("both opens both axes", () => {
-    expect(scrollClasses({ ...base, axis: "both" })).toBe("overflow-auto");
+    expect(scrollClasses({ ...base, axis: "both" })).toBe(
+      "overflow-auto part-reset",
+    );
   });
 
   test("fill on y/both emits min-h-0 flex-1", () => {
     expect(scrollClasses({ ...base, axis: "y", fill: true })).toBe(
-      "overflow-y-auto overflow-x-hidden data-scroll-x-path:overflow-x-auto data-scroll-x-path:[container-type:inline-size] min-h-0 flex-1",
+      "overflow-y-auto overflow-x-hidden data-scroll-x-path:overflow-x-auto data-scroll-x-path:[container-type:inline-size] part-reset min-h-0 flex-1",
     );
     expect(scrollClasses({ ...base, axis: "both", fill: true })).toBe(
-      "overflow-auto min-h-0 flex-1",
+      "overflow-auto part-reset min-h-0 flex-1",
     );
   });
 
   test("fill on x emits min-w-0 flex-1 instead", () => {
     expect(scrollClasses({ ...base, axis: "x", fill: true })).toBe(
-      "overflow-x-auto overflow-y-hidden min-w-0 flex-1",
+      "overflow-x-auto overflow-y-hidden part-reset min-w-0 flex-1",
     );
   });
 
@@ -44,7 +46,7 @@ describe("scrollClasses", () => {
         isolate: true,
       }),
     ).toBe(
-      "overflow-y-auto overflow-x-hidden data-scroll-x-path:overflow-x-auto data-scroll-x-path:[container-type:inline-size] hide-scrollbar isolate",
+      "overflow-y-auto overflow-x-hidden data-scroll-x-path:overflow-x-auto data-scroll-x-path:[container-type:inline-size] part-reset hide-scrollbar isolate",
     );
   });
 });

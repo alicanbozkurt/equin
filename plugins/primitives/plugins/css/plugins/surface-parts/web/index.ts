@@ -1,17 +1,29 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 
 export {
-  Panel,
-  type PanelProps,
-  type PanelSectionProps,
-  type PanelRowProps,
-  type PanelFullProps,
-  type PanelStripProps,
-  type PanelStateProps,
-} from "./internal/panel";
+  Part,
+  type PaneLayout,
+  type PartBars,
+  type PartCalloutProps,
+  type PartCardProps,
+  type PartDisclosureProps,
+  type PartFact,
+  type PartFactsProps,
+  type PartFullProps,
+  type PartOptionProps,
+  type PartPaneProps,
+  type PartPanelProps,
+  type PartRowProps,
+  type PartRowsProps,
+  type PartSectionProps,
+  type PartStateProps,
+  type PartStripProps,
+  type PartTimelineItem,
+  type PartTimelineProps,
+} from "./internal/parts";
 
 export default {
   description:
-    "Experimental, no consumer yet (research/2026-11-27-global-surface-parts.md): surface parts on named lines. <Panel header search footer> is the body of a floating or docked surface whose regions are grids with three named column lines (edge, fill, text); its closed parts (Panel.Section, Row, Rule, Full, Strip, State) each sit on one line, take no className and no padding prop, and nest without adding an inset — no part pads inline and none has a negative margin.",
+    "No app uses it yet (research/2026-11-27-global-surface-parts.md): the closed list of surfaces and content parts, none of which can state an inset. Surfaces — Part.Pane (a pane's body: toolbar, footer, layout flow | reading | fill), Part.Panel (popover, menu, dialog, sidebar: header, toolbar, footer), Part.Card (title, actions, collapsible, media, toolbar, footer) — own their bars and their body's three edges (edge, fill, text). Content parts — Part.Section, Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets.",
   contributions: [],
 } satisfies PluginDefinition;

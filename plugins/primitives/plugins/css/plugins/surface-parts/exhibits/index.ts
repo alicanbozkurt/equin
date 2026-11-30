@@ -1,5 +1,5 @@
-import { surfacePartsExhibits } from "./internal/panel-exhibits";
+import { proofExhibits } from "./internal/proofs";
+import { recipeExhibits } from "./internal/recipes";
 
 // Default-export `Exhibit[]` — collected into the exhibit catalog by codegen.
-// JSX lives in `internal/panel-exhibits.tsx`.
-export default surfacePartsExhibits;
+export default [...proofExhibits, ...recipeExhibits];

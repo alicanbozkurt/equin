@@ -128,6 +128,42 @@ export function checkLeftPack(
   return { ok: true };
 }
 
+// ── topPack ────────────────────────────────────────────────────────
+// `slots[slot].box.top ≈ slots[after].box.bottom + gap` (within ε): leftPack on
+// the block axis. The assertion for a pinned box — a fixture scrolls its
+// scroller, and a sticky child must still sit directly under the bar above the
+// scroller, where a child that scrolled away would be far above it.
+export function checkTopPack(
+  measuredByWidth: Record<number, MeasuredFixture>,
+  after: string,
+  slot: string,
+  gap: number,
+  epsilon = DEFAULT_EPSILON,
+): OracleResult {
+  let seen = false;
+  for (const width of widthsOf(measuredByWidth)) {
+    const m = measuredByWidth[width]!;
+    const afterBox = m.slots[after];
+    const slotBox = m.slots[slot];
+    if (!afterBox || !slotBox) continue;
+    seen = true;
+    const expected = afterBox.box.bottom + gap;
+    if (!closeEnough(slotBox.box.top, expected, epsilon)) {
+      return {
+        ok: false,
+        detail: `topPack: at width ${width}px, slot "${slot}" (top=${slotBox.box.top.toFixed(1)}) is not packed ${gap}px below "${after}" (bottom=${afterBox.box.bottom.toFixed(1)}, expected top≈${expected.toFixed(1)}, off by ${(slotBox.box.top - expected).toFixed(1)}px, ε=${epsilon})`,
+      };
+    }
+  }
+  if (!seen) {
+    return {
+      ok: false,
+      detail: `topPack: slots "${after}" and/or "${slot}" never both present across the width sweep`,
+    };
+  }
+  return { ok: true };
+}
+
 // ── rigidIntegrity ─────────────────────────────────────────────────
 // The slot's width is STABLE across all swept widths (max − min ≤ ε). This is
 // the measured-stable generalization of the bespoke test's `leading.width ≈
@@ -490,6 +526,14 @@ export function evaluateInvariant(
       return checkNoClip(measuredByWidth, inv.epsilon);
     case "leftPack":
       return checkLeftPack(
+        measuredByWidth,
+        inv.after,
+        inv.slot,
+        inv.gap,
+        inv.epsilon,
+      );
+    case "topPack":
+      return checkTopPack(
         measuredByWidth,
         inv.after,
         inv.slot,

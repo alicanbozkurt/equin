@@ -82,7 +82,7 @@ const NOT_A_LAYOUT_MECHANIC: Record<string, string> = {
   "control-panel":
     "the vocabulary of ONE surface (a data-control panel's sections/rows/fields), not a general arrangement mechanic",
   "surface-parts":
-    "the parts of ONE surface family (a panel's sections/rows/rules), experimental and without a consumer (research/2026-11-27-global-surface-parts.md) — not a general arrangement mechanic to advertise",
+    "the closed list of surfaces and content parts (research/2026-11-27-global-surface-parts.md), with no app on it yet — it replaces hand-picked insets, which is spacing, not one of the arrangement mechanics this message indexes; advertise it here once the pilots have landed",
   "control-size": "a token standard (control heights) + its own lint rule",
   "grow-relay":
     "the grow-request handshake — who asks the row for its slack and who relays the ask — a contract BETWEEN boxes, not a box to reach for. The box you reach for is Fill (or growClass() when the content floor is wanted), both of which the message already names. Note `\\bGrow\\b` does not match inside `GrowRelay`, so the sibling `grow` plugin and this entry cannot collide.",

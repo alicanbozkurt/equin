@@ -77,6 +77,15 @@ const OVERFLOW_CLASS: Record<ScrollAxis, string> = {
 };
 
 /**
+ * A scroller is not a surface region: a surface part inside it (a Row's fill,
+ * a Rule, a Full — `primitives/css/surface-parts`) must not step out by the
+ * distance of a region further up, or it is clipped at the start edge and buys
+ * sideways scroll at the end. `part-reset` zeroes the two step-out distances
+ * for everything inside; a region inside declares its own again.
+ */
+const PART_RESET = "part-reset";
+
+/**
  * The pure overflow + fill class map — the single source of truth for Scroll's
  * geometry, exported so the component and the pure test share one definition.
  *
@@ -95,6 +104,7 @@ export function scrollClasses(opts: {
 }): string {
   return [
     OVERFLOW_CLASS[opts.axis],
+    PART_RESET,
     opts.fill
       ? opts.axis === "x"
         ? "min-w-0 flex-1"

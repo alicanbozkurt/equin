@@ -228,7 +228,7 @@ export function OverlayPanel({
         rows && "rail-rows",
         scroll && [
           POPOVER_MAX_HEIGHT[maxHeight],
-          "scroll-edge-fade overflow-x-hidden overflow-y-auto",
+          "scroll-edge-fade overflow-x-hidden overflow-y-auto part-reset",
         ],
         className,
       )}

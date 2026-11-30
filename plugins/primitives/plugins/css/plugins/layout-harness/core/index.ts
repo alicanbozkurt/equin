@@ -2,6 +2,7 @@ export {
   checkNoOverlap,
   checkNoClip,
   checkLeftPack,
+  checkTopPack,
   checkRigidIntegrity,
   checkPinnedRight,
   checkNeverTruncatesWhenRoomy,

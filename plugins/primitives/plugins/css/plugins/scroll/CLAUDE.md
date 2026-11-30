@@ -128,10 +128,10 @@ scrollers, 13 losses in two days).
     - `useScrollsSideways`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/density --space-sm`
-  - Imported by: 107 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 108 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations` ×30
     - `apps` ×24
-    - `primitives` ×18
+    - `primitives` ×19
     - `debug` ×10
     - `page` ×5
     - `build` ×2
