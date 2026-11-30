@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Pt } from "@plugins/apps/plugins/isle/plugins/world/core";
-import { wolfWood, WOLF_BOX, type WoodTree } from "./easter-eggs";
+import { wolfWood, WOLF_BODY, type WoodTree } from "./easter-eggs";
 
 /** A tree at its foot (x, y): a crown 70 px wide, 120 px tall. */
 const tree = (x: number, y: number): WoodTree => ({
@@ -22,7 +22,7 @@ const everywhere = () => true;
 
 /** How much of the werewolf's box at (x, y) the trees in front of it cover. */
 const covered = (trees: readonly WoodTree[], [x, y]: Pt) => {
-  const [bx0, by0, bx1] = WOLF_BOX;
+  const [bx0, by0, bx1] = WOLF_BODY;
   let c = 0;
   for (const o of trees) {
     if (o.y <= y) continue;

@@ -7019,7 +7019,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `perspectiveProblems` — Every receding edge a building spells by hand (none: its perspective holds).
               - `testBuildingFootprint` — Registers the footprint suite of one app's building: `testBuildingFootprint("places", lighthouse)`.
               - Types: `PaintedExtent`
-        - **`characters`** — Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle — characterFrame decides the pose (view, walk/idle frame, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context.
+        - **`characters`** — Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle whose planted foot keeps to its ground (legs placed by the foot; a jog from 1.7× a stroll) — characterFrame decides the pose (view, walk/idle frame, pace, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context; and the werewolf (paintWerewolf: prowling, bolting, howling).
           - Cross-plugin:
             - Imported by: `apps/isle/renderer`
           - Core:
@@ -7034,16 +7034,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `LookName`
               - `TurnMemory`
               - `ViewFlip`
+              - `WerewolfPace`
+              - `WerewolfPose`
             - Exports (values):
               - `CHARACTER_BOX`
               - `characterFrame`
               - `createTurnTracker`
+              - `GROUND_DEPTH`
+              - `groundDistance`
               - `IDLE_FRAMES`
               - `isLookName`
+              - `JOG_PACE`
               - `LOOK_NAMES`
               - `LOOKS`
               - `paintCharacterPose`
               - `paintCharacterShadow`
+              - `paintWerewolf`
+              - `paintWerewolfShadow`
               - `poseKey`
               - `STRIDE`
               - `STROLL_SPEED`
@@ -7051,6 +7058,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `viewOf`
               - `WALK_FRAMES`
               - `walkCycle`
+              - `WEREWOLF_BOX`
+              - `werewolfEye`
         - **`dev`** — Isle's dev tools, never part of the app: the growth exhibit (isle/growth) — the world drawn with N made-up apps (14…142; ±1, add to a group of a fixed fake category tree, remove one at random, another seed), placed in memory, never the real plots, with its stats (islands, districts, buildings, empty lots, rebuild time), a switch between baking in workers and on the page, and a fingerprint of what was baked to compare the two.
           - Exemptions:
             - Exempts itself from: `react-compiler:no-silent-skips` — `exhibits/internal/growth.tsx` (debt)

@@ -3,8 +3,6 @@ export type { HairStyle, Look, LookName } from "./internal/looks";
 export {
   CHARACTER_BOX,
   IDLE_FRAMES,
-  STRIDE,
-  STROLL_SPEED,
   TURN_SECONDS,
   WALK_FRAMES,
   characterFrame,
@@ -13,6 +11,13 @@ export {
   viewOf,
   walkCycle,
 } from "./internal/frame";
+export {
+  GROUND_DEPTH,
+  JOG_PACE,
+  STRIDE,
+  STROLL_SPEED,
+  groundDistance,
+} from "./internal/gait";
 export type {
   CharacterFrame,
   CharacterLayer,
@@ -23,3 +28,10 @@ export type {
   ViewFlip,
 } from "./internal/frame";
 export { paintCharacterPose, paintCharacterShadow } from "./internal/paint";
+export {
+  WEREWOLF_BOX,
+  paintWerewolf,
+  paintWerewolfShadow,
+  werewolfEye,
+} from "./internal/werewolf";
+export type { WerewolfPace, WerewolfPose } from "./internal/werewolf";

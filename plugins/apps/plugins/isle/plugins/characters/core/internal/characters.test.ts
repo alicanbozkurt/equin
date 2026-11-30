@@ -6,8 +6,6 @@ import {
 import {
   CHARACTER_BOX,
   IDLE_FRAMES,
-  STRIDE,
-  STROLL_SPEED,
   WALK_FRAMES,
   characterFrame,
   walkCycle,
@@ -16,7 +14,16 @@ import {
   type CharacterPose,
   type CharacterView,
 } from "./frame";
-import { LOOK_NAMES } from "./looks";
+import {
+  cycleLength,
+  gait,
+  JOG_PACE,
+  LEG,
+  paceOf,
+  STRIDE,
+  STROLL_SPEED,
+} from "./gait";
+import { LOOK_NAMES, LOOKS } from "./looks";
 import { paintCharacterPose, paintCharacterShadow } from "./paint";
 
 const BOX = [
@@ -180,21 +187,93 @@ describe("characterFrame", () => {
   });
 });
 
+describe("gait", () => {
+  // the ankle of leg 0, in leg segments from the hip: forward and down
+  const ankle = (
+    look: (typeof LOOK_NAMES)[number],
+    pace: number,
+    p: number,
+  ) => {
+    const G = gait(LOOKS[look], {
+      mode: "walk",
+      p,
+      pace,
+      blink: false,
+      gaze: 0,
+    });
+    const { th, kn } = G.legs[0]!;
+    return {
+      x: Math.sin(th) + Math.sin(th - kn),
+      down: Math.cos(th) + Math.cos(th - kn),
+      hip: G.hip,
+    };
+  };
+
+  test("a planted foot goes back under the hip as fast as the ground does", () => {
+    // the slide this replaced: a leg swung by a sine covered the same ground per step at any
+    // pace, so the hero (2.6x a stroll) moved twice as far as its feet did
+    for (const look of LOOK_NAMES)
+      for (const pace of [1, paceOf(120)]) {
+        const L = LOOKS[look];
+        const cycle = cycleLength(L, pace) / (LEG * L.h);
+        const N = 400;
+        let planted = 0;
+        for (let i = 0; i < N; i++) {
+          const a = ankle(look, pace, i / N);
+          const b = ankle(look, pace, (i + 1) / N);
+          const down = (f: typeof a) => Math.abs(f.down - f.hip) < 1e-6;
+          if (!down(a) || !down(b)) continue;
+          planted++;
+          const back = (a.x - b.x) / (cycle / N);
+          // all of the ground, less what the foot rolls heel to toe
+          expect(back).toBeGreaterThan(0.75);
+          expect(back).toBeLessThanOrEqual(1.0001);
+        }
+        // on the ground a good part of the cycle: most of a walk, the first half of a jog's step
+        expect(planted / N).toBeGreaterThan(pace >= JOG_PACE ? 0.1 : 0.5);
+      }
+  });
+
+  test("the hero's pace is a jog: it leaves the ground between steps", () => {
+    const pace = paceOf(120);
+    expect(pace).toBeGreaterThanOrEqual(JOG_PACE);
+    const N = 200;
+    let flying = 0;
+    for (let i = 0; i < N; i++) {
+      const G = gait(LOOKS.hero, {
+        mode: "walk",
+        p: i / N,
+        pace,
+        blink: false,
+        gaze: 0,
+      });
+      const low = Math.max(
+        ...G.legs.map((l) => Math.cos(l.th) + Math.cos(l.th - l.kn)),
+      );
+      if (low < G.hip - 0.05) flying++;
+    }
+    expect(flying).toBeGreaterThan(0);
+  });
+});
+
 describe("paintCharacterPose", () => {
   const views: CharacterView[] = ["front", "back", "side"];
   test("every look, view, mode and frame paints inside CHARACTER_BOX", () => {
     for (const look of LOOK_NAMES)
       for (const view of views) {
         const poses: CharacterPose[] = [];
-        for (let frame = 0; frame < WALK_FRAMES; frame++)
-          poses.push({
-            look,
-            view,
-            mode: "walk",
-            frame,
-            blink: false,
-            gaze: 0,
-          });
+        // a stroll, and the fastest anyone goes (a villager's run from the werewolf)
+        for (const pace of [1, paceOf(130)])
+          for (let frame = 0; frame < WALK_FRAMES; frame++)
+            poses.push({
+              look,
+              view,
+              mode: "walk",
+              frame,
+              pace,
+              blink: false,
+              gaze: 0,
+            });
         for (let frame = 0; frame < IDLE_FRAMES; frame++)
           for (const [blink, gaze] of [
             [false, 0],
@@ -202,7 +281,15 @@ describe("paintCharacterPose", () => {
             [false, -1],
             [false, 1],
           ] as const)
-            poses.push({ look, view, mode: "idle", frame, blink, gaze });
+            poses.push({
+              look,
+              view,
+              mode: "idle",
+              frame,
+              pace: 1,
+              blink,
+              gaze,
+            });
         for (const pose of poses) {
           const { above, below } = paintedExtent(
             (g) => paintCharacterPose(g, pose),

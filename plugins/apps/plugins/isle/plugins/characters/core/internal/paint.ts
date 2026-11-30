@@ -15,7 +15,13 @@ import { LOOKS } from "./looks";
 export function paintCharacterPose(g: Ctx2D, pose: CharacterPose): void {
   const figurePose: FigurePose =
     pose.mode === "walk"
-      ? { mode: "walk", p: pose.frame / WALK_FRAMES, blink: false, gaze: 0 }
+      ? {
+          mode: "walk",
+          p: pose.frame / WALK_FRAMES,
+          pace: pose.pace,
+          blink: false,
+          gaze: 0,
+        }
       : {
           mode: "idle",
           b: pose.frame / IDLE_FRAMES,

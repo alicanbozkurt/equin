@@ -4,6 +4,13 @@
 // the dark and back later; villagers keep clear of its wood and flee when they see it), and the bats that circle the campfire at dusk. Pure drawing and motion; the engine
 // says when (time of day), where (the layout) and puts them in its passes.
 
+import {
+  paintWerewolf,
+  paintWerewolfShadow,
+  WEREWOLF_BOX,
+  werewolfEye,
+  type WerewolfPose,
+} from "@plugins/apps/plugins/isle/plugins/characters/core";
 import type { Pt } from "@plugins/apps/plugins/isle/plugins/world/core";
 import type { Ctx, Rnd } from "./kit";
 
@@ -25,6 +32,11 @@ const SPOT_LINK = 230;
 const SPOT_COVER = 0.25;
 /** One step in this many, it slips behind its tree's trunk, out of sight a moment. */
 const TUCK_EVERY = 4;
+
+/** The werewolf's body round its feet (px): what a tree in front of it hides. */
+export const WOLF_BODY = [-32, -66, 32, 10] as const;
+/** Its box round its feet (px), reach and tail included, like a person's. */
+export const WOLF_BOX = WEREWOLF_BOX;
 
 /** A tree as the werewolf's wood reads it: its foot and its drawn box. */
 export interface WoodTree {
@@ -69,7 +81,7 @@ export function wolfWood(
   };
   // how much of the werewolf's box, its feet at (x, y), the trees in front of it cover
   const all = bucket(trees);
-  const [bx0, by0, bx1] = WOLF_BOX;
+  const [bx0, by0, bx1] = WOLF_BODY;
   const boxArea = (bx1 - bx0) * -by0;
   const cover = (x: number, y: number) => {
     let c = 0;
@@ -336,8 +348,13 @@ export class Werewolf {
     this.cry = { line, t0: t, until: t + s };
   }
 
-  private get running(): boolean {
-    return this.mode === "flee";
+  private pose(t: number): WerewolfPose {
+    return {
+      pace: this.mode === "flee" ? "run" : "prowl",
+      phase: this.phase,
+      howl: this.raise,
+      t,
+    };
   }
 
   /** Draws it at its feet (world px), in its pose. */
@@ -345,261 +362,18 @@ export class Werewolf {
     g.save();
     g.globalAlpha *= this.shown;
     g.translate(this.x, this.y);
-    paintWerewolf(g, {
-      face: this.face,
-      phase: this.phase,
-      run: this.running,
-      raise: this.raise,
-      t,
-    });
+    paintWerewolfShadow(g);
+    g.scale(this.face, 1);
+    paintWerewolf(g, this.pose(t));
     g.restore();
   }
 
-  /** Where its eyes are (world px), for their glow in the dark. */
-  eye(): Pt {
-    const [ex, ey] = eyeAt(this.raise);
+  /** Where its eye is (world px), for its glow in the dark. */
+  eye(t: number): Pt {
+    const [ex, ey] = werewolfEye(this.pose(t));
     return [this.x + ex * this.face, this.y + ey];
   }
 }
-
-interface WolfPose {
-  readonly face: 1 | -1;
-  readonly phase: number;
-  readonly run: boolean;
-  readonly raise: number;
-  readonly t: number;
-}
-
-const FUR = "#6e5d55";
-const FUR_LIGHT = "#8f7c6e";
-const FUR_DARK = "#4a3d37";
-const PANTS = "#5b4c82";
-const OUTLINE = "#1f1612";
-
-/** The head's centre (local, facing right) for a raise of 0..1. */
-function headAt(raise: number): Pt {
-  return [13 - 5 * raise, -45 - 9 * raise];
-}
-
-function eyeAt(raise: number): Pt {
-  const [hx, hy] = headAt(raise);
-  const a = -0.95 * raise;
-  const [lx, ly] = [3.5, -2.5];
-  return [
-    hx + lx * Math.cos(a) - ly * Math.sin(a),
-    hy + lx * Math.sin(a) + ly * Math.cos(a),
-  ];
-}
-
-/** A thick inked stroke along points (outline under, fur over). */
-function limb(g: Ctx, pts: readonly Pt[], w: number, col: string): void {
-  g.beginPath();
-  g.moveTo(pts[0]![0], pts[0]![1]);
-  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i]![0], pts[i]![1]);
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  g.strokeStyle = OUTLINE;
-  g.lineWidth = w + 2.6;
-  g.stroke();
-  g.strokeStyle = col;
-  g.lineWidth = w;
-  g.stroke();
-}
-
-function leg(g: Ctx, hx: number, swing: number, near: boolean): void {
-  g.save();
-  g.translate(hx, -24);
-  g.rotate(swing);
-  // thigh in ragged trousers, then the digitigrade shin and the paw
-  limb(
-    g,
-    [
-      [0, 0],
-      [5, 9],
-    ],
-    8,
-    near ? PANTS : "#4a3d6c",
-  );
-  limb(
-    g,
-    [
-      [5, 9],
-      [-1, 17],
-      [6, 24],
-    ],
-    5.5,
-    near ? FUR : FUR_DARK,
-  );
-  g.fillStyle = "#e9e1cc";
-  for (const dx of [7.5, 9.5]) {
-    g.beginPath();
-    g.moveTo(dx, 23);
-    g.lineTo(dx + 2.2, 24.5);
-    g.lineTo(dx, 25);
-    g.fill();
-  }
-  g.restore();
-}
-
-function arm(g: Ctx, swing: number, near: boolean, run: boolean): void {
-  g.save();
-  g.translate(9, -40);
-  g.rotate(swing + (run ? -0.6 : 0));
-  limb(
-    g,
-    [
-      [0, 0],
-      [5, 10],
-      [6, 21],
-    ],
-    5,
-    near ? FUR_LIGHT : FUR_DARK,
-  );
-  // claws
-  g.strokeStyle = "#efe7d2";
-  g.lineWidth = 1.2;
-  g.beginPath();
-  for (const dx of [-1.5, 1, 3.5]) {
-    g.moveTo(6 + dx, 22);
-    g.lineTo(7 + dx * 1.2, 26);
-  }
-  g.stroke();
-  g.restore();
-}
-
-/** The werewolf at its feet (0, 0), facing `face`, in a hunched side view. */
-function paintWerewolf(g: Ctx, p: WolfPose): void {
-  const walkF = p.run ? 0.09 : 0.11;
-  const amp = p.run ? 0.75 : 0.42;
-  const s = Math.sin(p.phase * walkF) * amp * (1 - p.raise);
-  const bob = Math.abs(Math.cos(p.phase * walkF)) * (p.run ? 3 : 1.4);
-  // shadow, before the flip and the bob
-  g.fillStyle = "rgba(20,24,16,.26)";
-  g.beginPath();
-  g.ellipse(0, 1, 17, 5, 0, 0, Math.PI * 2);
-  g.fill();
-  g.save();
-  g.scale(p.face, 1);
-  g.translate(0, -bob);
-  const lean = 0.45 * (1 - p.raise) + (p.run ? 0.25 : 0) - 0.15 * p.raise;
-
-  arm(g, -s, false, p.run);
-  leg(g, -3, -s, false);
-  // tail, swishing
-  const sw = Math.sin(p.t * 3) * 3;
-  // a bushy brush: fat at the rump, tapering to a pale tip
-  const tx = -25;
-  const ty = -17 + sw * 1.4;
-  const tail = new Path2D();
-  tail.moveTo(-6, -35);
-  tail.quadraticCurveTo(-22, -41 + sw, tx - 1, ty - 1);
-  tail.quadraticCurveTo(tx, ty + 2, tx + 3, ty + 1);
-  tail.quadraticCurveTo(-13, -17 + sw, -6, -24);
-  tail.closePath();
-  g.fillStyle = FUR;
-  g.fill(tail);
-  g.save();
-  g.clip(tail);
-  g.beginPath();
-  g.arc(tx + 1, ty - 2, 6, 0, Math.PI * 2);
-  g.fillStyle = FUR_LIGHT;
-  g.fill();
-  g.restore();
-  g.strokeStyle = OUTLINE;
-  g.lineWidth = 1.6;
-  g.lineJoin = "round";
-  g.stroke(tail);
-  // torso
-  g.save();
-  g.translate(2, -33);
-  g.rotate(lean);
-  g.beginPath();
-  g.ellipse(0, 0, 11.5, 15, 0, 0, Math.PI * 2);
-  g.fillStyle = FUR;
-  g.fill();
-  g.strokeStyle = OUTLINE;
-  g.lineWidth = 1.6;
-  g.stroke();
-  g.beginPath();
-  g.ellipse(4, 3, 5.5, 9, 0, 0, Math.PI * 2);
-  g.fillStyle = FUR_LIGHT;
-  g.fill();
-  // a ruff of fur down the back
-  g.fillStyle = FUR_DARK;
-  g.beginPath();
-  g.moveTo(-8, -11);
-  for (let i = 0; i < 5; i++) {
-    g.lineTo(-13 - (i % 2) * 3, -8 + i * 4);
-  }
-  g.lineTo(-9, 10);
-  g.closePath();
-  g.fill();
-  g.restore();
-  leg(g, 3, s, true);
-
-  // head: skull, snout, ears; raised toward the moon in a howl
-  const [hx, hy] = headAt(p.raise);
-  g.save();
-  g.translate(hx, hy);
-  g.rotate(-0.95 * p.raise);
-  g.fillStyle = FUR;
-  g.strokeStyle = OUTLINE;
-  g.lineWidth = 1.6;
-  // ears
-  for (const [ex, tilt] of [
-    [-5, -0.2],
-    [0, 0.15],
-  ] as const) {
-    g.beginPath();
-    g.moveTo(ex - 3, -5);
-    g.lineTo(ex - 2 + tilt * 10, -15);
-    g.lineTo(ex + 3, -6);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-  // snout (the jaw drops in a howl)
-  const jaw = p.raise * 3.5;
-  g.beginPath();
-  g.moveTo(3, -4);
-  g.lineTo(14, -2);
-  g.quadraticCurveTo(16, 0, 14, 1.5);
-  g.lineTo(4, 3);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  if (jaw > 0.3) {
-    g.beginPath();
-    g.moveTo(4, 3);
-    g.lineTo(13, 1.5 + jaw);
-    g.lineTo(4, 5 + jaw * 0.4);
-    g.closePath();
-    g.fillStyle = "#3a1717";
-    g.fill();
-    g.stroke();
-    g.fillStyle = FUR;
-  }
-  g.beginPath();
-  g.arc(0, -1, 7.5, 0, Math.PI * 2);
-  g.fill();
-  g.stroke();
-  // nose
-  g.fillStyle = OUTLINE;
-  g.beginPath();
-  g.arc(14.5, -1.5, 1.6, 0, Math.PI * 2);
-  g.fill();
-  // eye
-  g.fillStyle = "#ffd84a";
-  g.beginPath();
-  g.ellipse(3.5, -2.5, 1.9, 1.3, 0, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-  arm(g, s, true, p.run);
-  g.restore();
-}
-
-/** Its box round its feet (local px), like a person's. */
-export const WOLF_BOX = [-32, -66, 32, 10] as const;
 
 // ---------------------------------------------------------------- dusk bats
 

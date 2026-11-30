@@ -23,8 +23,9 @@ export interface Walker {
   /** Radians; 0 faces right, π/2 faces the viewer. */
   facing: number;
   walking: boolean;
+  /** Px of ground / s while walking. */
   speed: number;
-  /** World px walked so far. */
+  /** Px of ground walked so far (characters' groundDistance: more per px up or down the screen). */
   phase: number;
 }
 

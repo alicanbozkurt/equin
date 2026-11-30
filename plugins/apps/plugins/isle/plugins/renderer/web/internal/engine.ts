@@ -17,6 +17,7 @@ import {
   type PaintState,
 } from "@plugins/apps/plugins/isle/plugins/buildings/core";
 import {
+  groundDistance,
   walkCycle,
   type LookName,
 } from "@plugins/apps/plugins/isle/plugins/characters/core";
@@ -353,6 +354,19 @@ const MARSHMALLOW_BOX = [-60, -58, 60, 10] as const;
 const FIRESIDE_NEAR = 170;
 /** How often (s) the fire re-reads the clock. */
 const FIRE_CLOCK_S = 5;
+
+/** The hero's pace, px of ground / s: 2.6× a villager's stroll, so it jogs. */
+const HERO_SPEED = 120;
+
+/**
+ * How far on screen (px) someone heading along the unit vector (ux, uy) gets in
+ * `dt` s at `sp` px of ground / s: less up or down the screen than across it,
+ * the ground being seen from above (GROUND_DEPTH). Moving every way at the
+ * same screen speed had the feet cover less ground than the figure did
+ * whenever it went up or down — it slid.
+ */
+const screenStep = (ux: number, uy: number, sp: number, dt: number): number =>
+  (sp * dt) / groundDistance(ux, uy);
 
 /** At night, how near (px) a walking villager comes to the werewolf's wood before it turns back. */
 const WOLF_KEEP = 200;
@@ -2486,10 +2500,10 @@ export class IsleEngine {
     const L = Math.hypot(dx, dy);
     if (!L) return false;
     const hero = this.hero;
-    const sp = 120;
-    const step = sp * dt;
+    const sp = HERO_SPEED;
     const ux = dx / L;
     const uy = dy / L;
+    const step = screenStep(ux, uy, sp, dt);
     const from = this.walkableAt(hero.x, hero.y);
     // straight on; else turned up to ~75° toward whichever side is open (the side that worked last time first)
     let mx = 0;
@@ -2529,7 +2543,7 @@ export class IsleEngine {
     if (m > 0.01) {
       hero.x += mx;
       hero.y += my;
-      hero.phase += m;
+      hero.phase += groundDistance(mx, my);
       turn(Math.atan2(my, mx));
     } else {
       // pushing into a wall: turn to it, stand
@@ -3492,9 +3506,9 @@ export class IsleEngine {
           }
           g.globalAlpha = 1;
         }
-        // two yellow eyes in the dark
+        // its yellow eye in the dark
         if (wolf.present) {
-          const [ex, ey] = wolf.eye();
+          const [ex, ey] = wolf.eye(t);
           g.globalAlpha = wolf.alpha;
           glow(ex, ey, 4, "rgba(255,220,90,.95)");
           glow(ex, ey, 14, "rgba(255,200,60,.22)");
@@ -3682,17 +3696,17 @@ export class IsleEngine {
       const ex = tx - hero.x;
       const ey = ty - hero.y;
       const L = Math.hypot(ex, ey);
-      const sp = 120;
-      const step = sp * dt;
+      const sp = HERO_SPEED;
+      const step = L > 0 ? screenStep(ex / L, ey / L, sp, dt) : 0;
       if (L <= step) {
         hero.x = tx;
         hero.y = ty;
         hero.path.shift();
-        hero.phase += L;
+        hero.phase += groundDistance(ex, ey);
       } else {
         hero.x += (ex / L) * step;
         hero.y += (ey / L) * step;
-        hero.phase += step;
+        hero.phase += sp * dt;
       }
       if (L > 0.5) {
         let d = Math.atan2(ey, ex) - hero.facing;
@@ -3961,12 +3975,12 @@ export class IsleEngine {
     const ex = gx - v.x;
     const ey = gy - v.y;
     const L = Math.hypot(ex, ey);
-    const step = Math.min(L, sp * dt);
+    const step = Math.min(L, screenStep(ex / L, ey / L, sp, dt));
     v.walking = true;
     v.speed = sp;
     v.x += (ex / L) * step;
     v.y += (ey / L) * step;
-    v.phase += step;
+    v.phase += groundDistance((ex / L) * step, (ey / L) * step);
     this.turnTo(v, ex, ey, dt * 8);
   }
 

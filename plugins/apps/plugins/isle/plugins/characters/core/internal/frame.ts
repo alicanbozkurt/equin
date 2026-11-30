@@ -2,26 +2,13 @@
 // prototype's draw() made before blitting, with no canvas and no clock: the
 // same CharacterState always gives the same CharacterFrame.
 
-import { LOOKS, type Look, type LookName } from "./looks";
+import { cycleLength, paceOf } from "./gait";
+import { LOOKS, type LookName } from "./looks";
 import type { View } from "./figure";
 
-/** World px walked per full walk cycle (two steps) at height 1, at the stroll pace. */
-export const STRIDE = 30;
-/**
- * The pace (world px / s) STRIDE is drawn for: a villager's stroll. Faster,
- * the stride lengthens (and the cadence rises only a little) — as a person
- * walking faster takes longer steps, not just quicker ones. Keeping the stroll's
- * stride at the hero's pace (~2.6x) spun the legs ~4 cycles a second.
- */
-export const STROLL_SPEED = 46;
-/** How much of a faster pace goes into a longer stride (the rest into cadence). */
-const STRIDE_SHARE = 0.8;
-
-/** World px one full walk cycle (two steps) covers, for a look walking at `speed` px/s. */
+/** World px of ground one full walk cycle (two steps) covers, for a look moving at `speed` px/s. */
 export function walkCycle(look: LookName, speed: number | undefined): number {
-  const L: Look = LOOKS[look];
-  const pace = Math.max(1, (speed ?? STROLL_SPEED) / STROLL_SPEED);
-  return STRIDE * L.h * (L.stride ?? 1) * Math.pow(pace, STRIDE_SHARE);
+  return cycleLength(LOOKS[look], paceOf(speed));
 }
 export const WALK_FRAMES = 16;
 export const IDLE_FRAMES = 8;
@@ -49,11 +36,11 @@ export interface CharacterState {
   /** Radians; 0 faces right, π/2 faces the viewer. Default π/2. */
   readonly facing?: number;
   readonly walking: boolean;
-  /** World px / s while walking: a faster pace takes longer strides (walkCycle). Default STROLL_SPEED. */
+  /** Ground px / s while walking: a faster pace takes longer strides (walkCycle), and from JOG_PACE × a stroll it jogs. Default STROLL_SPEED. */
   readonly speed?: number;
   /** The engine's clock, seconds. */
   readonly t: number;
-  /** World px walked so far. */
+  /** Px of ground walked so far (groundDistance). */
   readonly phase?: number;
   /** Set while a turn is fading; see createTurnTracker. */
   readonly turn?: TurnMemory;
@@ -66,6 +53,8 @@ export interface CharacterPose {
   readonly mode: "walk" | "idle";
   /** Walk: 0..WALK_FRAMES-1. Idle: 0..IDLE_FRAMES-1. */
   readonly frame: number;
+  /** Walk: × the stroll pace, in paceOf's steps. Idle: 1. */
+  readonly pace: number;
   readonly blink: boolean;
   /** -1 / 0 / 1: where the eyes look (front and back views only). */
   readonly gaze: number;
@@ -103,7 +92,7 @@ function hashStr(s: string): number {
 
 /** The cacheable identity of a pose: equal keys paint identical pixels. */
 export function poseKey(p: CharacterPose): string {
-  return `${p.look}|${p.view}|${p.mode}|${p.frame}|${p.blink ? 1 : 0}|${p.gaze}`;
+  return `${p.look}|${p.view}|${p.mode}|${p.frame}|${p.pace}|${p.blink ? 1 : 0}|${p.gaze}`;
 }
 
 export function characterFrame(s: CharacterState): CharacterFrame {
@@ -119,6 +108,7 @@ export function characterFrame(s: CharacterState): CharacterFrame {
       view,
       mode: "walk",
       frame,
+      pace: paceOf(s.speed),
       blink: false,
       gaze: 0,
     });
@@ -133,6 +123,7 @@ export function characterFrame(s: CharacterState): CharacterFrame {
       view,
       mode: "idle",
       frame,
+      pace: 1,
       blink,
       gaze: view === "side" ? 0 : gaze,
     });

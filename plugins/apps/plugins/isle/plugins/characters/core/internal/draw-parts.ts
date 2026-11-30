@@ -90,8 +90,11 @@ export const capsule =
 
 export const ell =
   (x: number, y: number, rx: number, ry: number, rot = 0): Path =>
-  (g) =>
+  (g) => {
+    // its own subpath: an ellipse added to a path is otherwise joined to the shape before it by a line
+    g.moveTo(x + Math.cos(rot) * rx, y + Math.sin(rot) * rx);
     g.ellipse(x, y, rx, ry, rot, 0, TAU);
+  };
 
 export const poly =
   (pts: readonly Point[]): Path =>
