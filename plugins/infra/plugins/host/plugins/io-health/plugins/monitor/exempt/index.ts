@@ -9,13 +9,22 @@ const STANDALONE =
 export default [
   {
     rule: "timed-fs/no-untimed-fs-read",
-    paths: ["bin/fs-latency-monitor.ts", "bin/rotate.ts", "bin/root-daemon.ts"],
+    paths: [
+      "bin/fs-latency-monitor.ts",
+      "bin/rotate.ts",
+      "bin/root-daemon.ts",
+      "bin/fseventsd-capture.ts",
+    ],
     kind: "sanctioned",
     reason: `${STANDALONE} And its probes time their own reads — that IS the measurement; there is no span to attribute a stall to.`,
   },
   {
     rule: "owned-fd/no-raw-fd-close",
-    paths: ["bin/fs-latency-monitor.ts", "bin/native.ts"],
+    paths: [
+      "bin/fs-latency-monitor.ts",
+      "bin/native.ts",
+      "bin/fseventsd-capture.ts",
+    ],
     kind: "sanctioned",
     reason: `${STANDALONE} Each descriptor is opened and closed in one try/finally of a single-threaded run-and-exit process with no pool to reuse the number.`,
   },
@@ -24,5 +33,11 @@ export default [
     paths: ["bin/fs-latency-monitor.ts"],
     kind: "sanctioned",
     reason: `${STANDALONE} The append is bounded: bin/rotate.ts moves everything past the trailing two hours into gzip archives once the log passes 4 MB, before every append.`,
+  },
+  {
+    rule: "spawn-safety/no-raw-bun-spawn",
+    paths: ["bin/fseventsd-capture.ts"],
+    kind: "sanctioned",
+    reason: `${STANDALONE} The wedge it guards against needs piped stdio; these children (sample, footprint, fs_usage) write stdout and stderr to files, and run while this thread is held by the FSEvents stream's run loop, which a spawnSync could not overlap.`,
   },
 ] satisfies Exemptions;

@@ -1,5 +1,9 @@
 import { findingKey, type Evidence, type Finding } from "./finding";
-import type { MonitorTick } from "./tick";
+import {
+  FSEVENTSD_CAPTURE_HOT_TICKS,
+  type FseventsdCapture,
+  type MonitorTick,
+} from "./tick";
 
 /**
  * Every threshold the detector applies, chosen from the monitor's recorded
@@ -94,6 +98,20 @@ export const IO_HEALTH_THRESHOLDS = {
   fseventsFloodHoldIdsS: 10_000,
 } as const;
 
+/**
+ * When the monitor captures why fseventsd is busy: the HOLD bars of the two
+ * rules that capture explains (`daemon-cpu` for fseventsd, `fsevents-flood`)
+ * — every tick a held finding stands on can count — met by one tick, for
+ * {@link FSEVENTSD_CAPTURE_HOT_TICKS} ticks in a row. The
+ * monitor imports no repo module at run time, so it spells the numbers
+ * itself, typed as this: a threshold changed here is a tsc error there.
+ */
+export interface FseventsdCaptureTrigger {
+  cpuPct: (typeof IO_HEALTH_THRESHOLDS)["daemonCpuHoldPct"];
+  idsPerS: (typeof IO_HEALTH_THRESHOLDS)["fseventsFloodHoldIdsS"];
+  hotTicks: typeof FSEVENTSD_CAPTURE_HOT_TICKS;
+}
+
 /** What one tick changed. */
 export interface DetectorStep {
   /** Findings that hold now and did not on the previous tick. */
@@ -134,6 +152,104 @@ function fmt(n: number, digits = 1): string {
   return n.toFixed(digits);
 }
 
+/** `{ name: count }` as "name share % · …", the biggest `n`, shares of `total`. */
+function shares(
+  counts: Record<string, number>,
+  total: number,
+  n: number,
+  unit = "%",
+): string {
+  const top = Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n);
+  if (top.length === 0) return "-";
+  return top
+    .map(([k, v]) =>
+      unit === "%"
+        ? `${k} ${fmt((100 * v) / Math.max(total, 1), 0)} %`
+        : `${k} ${v}${unit}`,
+    )
+    .join(" · ");
+}
+
+/**
+ * The newest capture of why fseventsd is busy in the window, as evidence
+ * (the monitor takes one every half hour while fseventsd stays hot, so an
+ * hour of a finding holds one): where file events land, and — from the root
+ * daemon — who writes, where fseventsd's CPU goes and what its memory holds.
+ */
+function captureEvidence(win: readonly MonitorTick[]): Evidence[] {
+  let c: FseventsdCapture | undefined;
+  let failed: { t: number; error: string } | undefined;
+  for (let i = win.length - 1; i >= 0 && c === undefined; i--) {
+    const r = win[i]!;
+    c = r.fseventsd_capture;
+    if (c === undefined && failed === undefined && r.fseventsd_capture_error)
+      failed = { t: r.t, error: r.fseventsd_capture_error };
+  }
+  // The newest attempt threw: say so, beside the newest capture that did not.
+  const failure: Evidence[] =
+    failed === undefined
+      ? []
+      : [
+          {
+            label: `capture failed at ${utcClock(failed.t)}`,
+            value: failed.error,
+          },
+        ];
+  if (c === undefined && failure.length > 0) return failure;
+  if (c !== undefined && failure.length > 0)
+    return [
+      ...failure,
+      {
+        label: `file events by directory (an earlier ${fmt(c.seconds, 0)} s stream at ${utcClock(c.at)}: ${c.events} delivered)`,
+        value: shares(c.top_dirs, c.events, 6),
+      },
+    ];
+  if (c === undefined)
+    return [
+      {
+        label: "capture (why fseventsd is busy)",
+        value:
+          "none in the last hour: the monitor takes one once fseventsd's CPU or the FSEvents id rate stays over its bar for 3 ticks (a monitor built before 2026-11-30 takes none)",
+      },
+    ];
+  const out: Evidence[] = [
+    {
+      label: `file events by directory (${fmt(c.seconds, 0)} s stream on / at ${utcClock(c.at)}: ${c.events} delivered, ${c.dropped} dropped-markers, ${fmt(c.ids_per_s, 0)} ids/s; ${c.trigger})`,
+      value: shares(c.top_dirs, c.events, 6),
+    },
+    {
+      label: "file events by tree (first 5 path components)",
+      value: shares(c.top_trees, c.events, 5),
+    },
+  ];
+  const r = c.root;
+  if (r === undefined) {
+    out.push({
+      label: "fseventsd sample / footprint / fs_usage",
+      value:
+        "not taken: they need the monitor's root daemon (monitor CLAUDE.md, Root)",
+    });
+    return out;
+  }
+  const writes = Object.values(r.writers).reduce((a, b) => a + b, 0);
+  out.push(
+    {
+      label:
+        "writing processes (fs_usage 5 s, mutating file calls, share of the top ones)",
+      value: shares(r.writers, writes, 6),
+    },
+    {
+      label:
+        "fseventsd itself (footprint; sample's busiest top-of-stack frames)",
+      value: `${r.footprint_mb === null ? "footprint -" : `${r.footprint_mb < 1024 ? `${r.footprint_mb} MB` : `${fmt(r.footprint_mb / 1024)} GB`} footprint (${shares(r.footprint_top_mb, 0, 3, " MB")})`}; ${shares(r.sample_top, 0, 4, " samples")}${r.errors.length > 0 ? `; failed: ${r.errors.join("; ")}` : ""}`,
+    },
+    { label: "raw captures", value: r.files.join(", ") || "-" },
+  );
+  return out;
+}
+
 /** A finding as a rule states it, before the detector stamps `since`. */
 type Observation = Omit<Finding, "since">;
 
@@ -164,6 +280,7 @@ function daemonCpu(win: readonly MonitorTick[], held: Held): Observation[] {
           value: load === null ? "-" : fmt(load),
         },
         ...diskEvidence(win),
+        ...(name === "fseventsd" ? captureEvidence(win) : []),
       ],
     });
   }
@@ -359,6 +476,7 @@ function fseventsFlood(win: readonly MonitorTick[], held: Held): Observation[] {
             "fseventsd resident MB (ps; most of a grown one is compressed)",
           value: rss === undefined ? "-" : String(rss),
         },
+        ...captureEvidence(win),
       ],
     },
   ];

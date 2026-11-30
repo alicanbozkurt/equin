@@ -82,6 +82,54 @@ const MemorySchema = z.object({
 type Memory = z.infer<typeof MemorySchema>;
 
 /**
+ * Why fseventsd is busy, captured by the monitor while it is (from
+ * 2026-11-30): taken when fseventsd's CPU or the FSEvents id rate has been
+ * over its io-health rule's hold bar for {@link FSEVENTSD_CAPTURE_HOT_TICKS}
+ * ticks in a row, at most once per cooldown, so every hour a `daemon-cpu:
+ * fseventsd` or `fsevents-flood` finding holds has one to name its cause.
+ * Counts are `{ name: count }`, the biggest few.
+ */
+export const FseventsdCaptureSchema = z.object({
+  /** Epoch seconds the capture started. */
+  at: z.number(),
+  /** What made it due, in words ("fseventsd 103 % CPU for 3 ticks"). */
+  trigger: z.string(),
+  /**
+   * An FSEvents stream on `/` for `seconds` (no root): the events fseventsd
+   * delivered, by parent directory and by tree (the path's first five
+   * components). Delivered events come after its coalescing, so the counts
+   * are a lower bound; `ids_per_s` is the events generated over the window.
+   */
+  seconds: z.number(),
+  events: z.number(),
+  /** Delivered events standing for ones fseventsd dropped (MustScanSubDirs / UserDropped / KernelDropped). */
+  dropped: z.number(),
+  ids_per_s: z.number(),
+  top_dirs: z.record(z.string(), z.number()),
+  top_trees: z.record(z.string(), z.number()),
+  /** Root only: what fseventsd itself does, and who writes. */
+  root: z
+    .object({
+      /** The raw captures, under the monitor's `fs-latency-incidents/`. */
+      files: z.array(z.string()),
+      /** `footprint`: fseventsd's physical footprint (MB), and its biggest dirty categories (MB). */
+      footprint_mb: z.number().nullable(),
+      footprint_top_mb: z.record(z.string(), z.number()),
+      /** `sample`: fseventsd's busiest top-of-stack frames (samples), its threads' idle waits left out. */
+      sample_top: z.record(z.string(), z.number()),
+      /** `fs_usage -f filesys`: mutating file calls (write, create, rename, unlink, …) by process. */
+      writers: z.record(z.string(), z.number()),
+      /** A tool that failed, with its error; the capture keeps what the others gave. */
+      errors: z.array(z.string()),
+    })
+    .optional(),
+});
+export type FseventsdCapture = z.infer<typeof FseventsdCaptureSchema>;
+
+/** Consecutive hot ticks before a capture: a build's spike is not a pinned daemon. */
+export const FSEVENTSD_CAPTURE_HOT_TICKS = 3;
+
+/**
  * One line of `fs-latency.jsonl`, reduced to what the detector reads (unknown
  * keys are dropped). Fields the monitor added over time are optional, so the
  * recorded history from 2026-11-03 parses as it was written: the first tick
@@ -125,6 +173,10 @@ export const MonitorTickSchema = z.object({
   fsevents_event_id: z.number().optional(),
   /** The machine's memory (from 2026-11-11). */
   memory: MemorySchema.optional(),
+  /** Why fseventsd is busy, on the tick that captured it (from 2026-11-30). */
+  fseventsd_capture: FseventsdCaptureSchema.optional(),
+  /** A capture that was due and threw: its error, on the tick that tried. */
+  fseventsd_capture_error: z.string().optional(),
 });
 export type MonitorTick = z.infer<typeof MonitorTickSchema>;
 
@@ -202,6 +254,10 @@ export interface WrittenTick {
   /** Processes in uninterruptible wait (ps state U) as the tick ran: count by name, the busiest few. */
   uninterruptible: Record<string, number>;
   memory: Memory;
+  /** On the tick that took it: why fseventsd is busy. */
+  fseventsd_capture?: FseventsdCapture;
+  /** A capture that was due and threw: its error (the tick is still written). */
+  fseventsd_capture_error?: string;
 }
 
 type Holds<T extends true> = T;

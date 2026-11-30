@@ -1,4 +1,6 @@
 export {
+  FSEVENTSD_CAPTURE_HOT_TICKS,
+  FseventsdCaptureSchema,
   FS_LATENCY_LOG_NAME,
   MONITOR_INTERVAL_MS,
   MonitorTickSchema,
@@ -7,6 +9,7 @@ export {
   parseTickLine,
 } from "./internal/tick";
 export type {
+  FseventsdCapture,
   MonitorTick,
   ProbeReading,
   RootDaemonProblem,
@@ -25,7 +28,11 @@ export {
   createIoHealthDetector,
   evaluateWindow,
 } from "./internal/detect";
-export type { DetectorStep, IoHealthDetector } from "./internal/detect";
+export type {
+  DetectorStep,
+  FseventsdCaptureTrigger,
+  IoHealthDetector,
+} from "./internal/detect";
 export {
   ACTIVE_FINDINGS_MAX,
   IoHealthSchema,

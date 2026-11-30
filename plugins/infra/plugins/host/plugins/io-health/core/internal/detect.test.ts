@@ -251,6 +251,81 @@ describe("io-health detector", () => {
     });
   });
 
+  test("a pinned fseventsd's finding carries the newest capture in its window, or says there is none", () => {
+    const capture = (at: number, dir: string) => ({
+      at,
+      trigger: "fseventsd 103 % CPU, hot for 3 ticks",
+      seconds: 30,
+      events: 1000,
+      dropped: 2,
+      ids_per_s: 9800,
+      top_dirs: { [dir]: 660, "/private/tmp": 100 },
+      top_trees: { "/private/var/folders/55/x": 700 },
+      root: {
+        files: [`/m/fs-latency-incidents/${at}.fseventsd-sample.txt`],
+        footprint_mb: 5198,
+        footprint_top_mb: { MALLOC_SMALL: 4000 },
+        sample_top: { "fse_coalesce (fseventsd)": 120 },
+        writers: { git: 900, bun: 100 },
+        errors: [],
+      },
+    });
+    const none = run(60, () => ({ daemon_cpu: { fseventsd: 99 } }));
+    const bare = none.d.active()[0]!;
+    expect(bare.evidence.at(-1)!.label).toBe("capture (why fseventsd is busy)");
+    expect(bare.evidence.at(-1)!.value).toContain("none in the last hour");
+
+    const { d } = run(60, (i) => ({
+      daemon_cpu: { fseventsd: 99 },
+      ...(i === 10 ? { fseventsd_capture: capture(T0 + 300, "/old") } : {}),
+      ...(i === 40
+        ? {
+            fseventsd_capture: capture(
+              T0 + 1200,
+              "/private/var/folders/55/x/T/regen",
+            ),
+          }
+        : {}),
+    }));
+    const f = d.active()[0]!;
+    expect(f.evidence.length).toBeLessThanOrEqual(10);
+    const byLabel = Object.fromEntries(
+      f.evidence.map((e) => [e.label.split(" (")[0], e.value]),
+    );
+    expect(byLabel["file events by directory"]).toBe(
+      "/private/var/folders/55/x/T/regen 66 % · /private/tmp 10 %",
+    );
+    expect(byLabel["writing processes"]).toBe("git 90 % · bun 10 %");
+    expect(byLabel["fseventsd itself"]).toContain("5.1 GB footprint");
+    expect(byLabel["fseventsd itself"]).toContain(
+      "fse_coalesce (fseventsd) 120 samples",
+    );
+
+    const noRoot = run(60, (i) => ({
+      daemon_cpu: { fseventsd: 99 },
+      ...(i === 40
+        ? {
+            fseventsd_capture: { ...capture(T0 + 1200, "/a"), root: undefined },
+          }
+        : {}),
+    })).d.active()[0]!;
+    expect(noRoot.evidence.at(-1)!.value).toContain(
+      "need the monitor's root daemon",
+    );
+
+    const threw = run(60, (i) => ({
+      daemon_cpu: { fseventsd: 99 },
+      ...(i === 10 ? { fseventsd_capture: capture(T0 + 300, "/older") } : {}),
+      ...(i === 50
+        ? { fseventsd_capture_error: "Error: FSEventStreamStart failed" }
+        : {}),
+    })).d.active()[0]!;
+    expect(threw.evidence.slice(-2).map((e) => e.value)).toEqual([
+      "Error: FSEventStreamStart failed",
+      "/older 66 % · /private/tmp 10 %",
+    ]);
+  });
+
   test("a tick not newer than the last is dropped and counted", () => {
     const d = createIoHealthDetector();
     d.push(tick(3));

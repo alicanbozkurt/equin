@@ -55,6 +55,11 @@
  * root it also captures a 5 s `fs_usage -f filesys` sample (one per
  * INCIDENT_COOLDOWN_S).
  *
+ * While fseventsd stays hot (its CPU or the FSEvents id rate over io-health's
+ * bars for a few ticks), a tick also captures why (`fseventsd-capture.ts`):
+ * where file events land, and as root fseventsd's `sample` / `footprint` and
+ * who writes (`fs_usage`). That tick takes ~30 s longer (`fseventsd_capture`).
+ *
  * The user agent stands aside while the root daemon of `--root-label` is
  * writing (`root-daemon.ts`); when its plist is installed and it is not, the
  * user agent ticks in its place and writes what is wrong (`root_daemon`). A
@@ -89,6 +94,13 @@ import {
   setDarwinbg,
 } from "./native";
 import { ARCHIVE_DIR, rotateLog } from "./rotate";
+import {
+  captureDue,
+  captureFseventsd,
+  incidentStamp,
+  pruneIncidents,
+  type CaptureState,
+} from "./fseventsd-capture";
 import {
   diagnoseRootDaemon,
   handBack,
@@ -149,6 +161,8 @@ interface State {
   readers_prev?: Record<string, number>;
   readers_t?: number;
   last_incident?: number;
+  /** The fseventsd capture's trigger: hot ticks in a row, the last id read, the last capture. */
+  fseventsd_capture?: CaptureState;
   /**
    * Epoch seconds of the root daemon's last tick, as binaries before its own
    * file (`readRootTick`) wrote it: read only while that file does not exist
@@ -574,19 +588,14 @@ function maybeIncident(
   if (now - (state.last_incident ?? 0) < INCIDENT_COOLDOWN_S) return undefined;
   const dir = join(root, INCIDENTS_DIR);
   mkdirSync(dir, { recursive: true });
-  const stamp = new Date(now * 1000)
-    .toISOString()
-    .replace(/\.\d+Z$/, "")
-    .replaceAll("-", "")
-    .replace("T", "-")
-    .replaceAll(":", "");
-  const path = join(dir, `${stamp}.fs_usage.txt.gz`);
+  const path = join(dir, `${incidentStamp(now)}.fs_usage.txt.gz`);
   const p = Bun.spawnSync(["fs_usage", "-w", "-f", "filesys", "-t", "5"], {
     stdout: "pipe",
     stderr: "pipe",
   });
   writeFileSync(path, gzipSync(p.stdout.subarray(0, 200 * 1024 * 1024)));
   state.last_incident = now;
+  pruneIncidents(dir);
   return path;
 }
 
@@ -599,7 +608,7 @@ function readState(path: string): State {
   }
 }
 
-function runTick(spec: RootDaemonSpec): void {
+async function runTick(spec: RootDaemonSpec): Promise<void> {
   const { dir } = spec;
   const isRoot = process.geteuid?.() === 0;
   const corpus = join(dir, "fs-latency-corpus");
@@ -727,6 +736,36 @@ function runTick(spec: RootDaemonSpec): void {
       if (path !== undefined) rec.incident = path;
     }
   }
+  const captureState = (state.fseventsd_capture ??= {});
+  const fseventsdPid = rec.daemon_procs["fseventsd"]?.pid;
+  const trigger = captureDue(captureState, {
+    t: now,
+    cpu: rec.daemon_cpu["fseventsd"] ?? 0,
+    id: rec.fsevents_event_id,
+    pid: fseventsdPid,
+  });
+  if (trigger !== null) {
+    // Spent before it runs: a capture that throws is not retried every tick.
+    captureState.last_at = now;
+    const incidentsDir = join(dir, INCIDENTS_DIR);
+    try {
+      mkdirSync(incidentsDir, { recursive: true });
+      rec.fseventsd_capture = await captureFseventsd({
+        incidentsDir,
+        at: now,
+        trigger,
+        fseventsdPid,
+        isRoot,
+      });
+      pruneIncidents(incidentsDir);
+    } catch (err) {
+      // Not swallowed: the tick carries it, and io-health puts it in the
+      // finding's evidence. Throwing would lose the tick itself — the very
+      // reading of the incident being captured.
+      rec.fseventsd_capture_error =
+        err instanceof Error ? (err.stack ?? err.message) : String(err);
+    }
+  }
   state.tick = tick + 1;
   state.canary_read_at = lastRead;
   writeFileSync(statePath + ".tmp", JSON.stringify(state));
@@ -746,4 +785,4 @@ function runTick(spec: RootDaemonSpec): void {
 const { verb, spec } = args();
 if (verb === "install-root") installRoot(spec);
 else if (verb === "uninstall-root") uninstallRoot(spec.label, spec.dir);
-else runTick(spec);
+else await runTick(spec);

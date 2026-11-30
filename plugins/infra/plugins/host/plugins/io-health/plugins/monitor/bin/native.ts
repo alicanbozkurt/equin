@@ -2,8 +2,17 @@
 // (macOS only): into libSystem, darwinbg on this process, page residency of a
 // file (mincore over a read-only mapping), a process's disk bytes read and
 // physical footprint (proc_pid_rusage), and the machine's awake clock with the
-// boot it belongs to; into CoreServices, the current FSEvents event id.
-import { dlopen, FFIType, ptr } from "bun:ffi";
+// boot it belongs to; into CoreServices, the current FSEvents event id and a
+// short FSEvents stream on `/` (countFsEvents).
+import {
+  CString,
+  dlopen,
+  FFIType,
+  JSCallback,
+  ptr,
+  read,
+  type Pointer,
+} from "bun:ffi";
 import { closeSync, openSync } from "node:fs";
 
 const lib = dlopen("/usr/lib/libSystem.B.dylib", {
@@ -41,7 +50,49 @@ const lib = dlopen("/usr/lib/libSystem.B.dylib", {
 
 const coreServices = dlopen(
   "/System/Library/Frameworks/CoreServices.framework/CoreServices",
-  { FSEventsGetCurrentEventId: { args: [], returns: FFIType.u64 } },
+  {
+    FSEventsGetCurrentEventId: { args: [], returns: FFIType.u64 },
+    FSEventStreamCreate: {
+      args: [
+        FFIType.ptr,
+        FFIType.function,
+        FFIType.ptr,
+        FFIType.ptr,
+        FFIType.u64,
+        FFIType.f64,
+        FFIType.u32,
+      ],
+      returns: FFIType.ptr,
+    },
+    FSEventStreamScheduleWithRunLoop: {
+      args: [FFIType.ptr, FFIType.ptr, FFIType.ptr],
+      returns: FFIType.void,
+    },
+    FSEventStreamStart: { args: [FFIType.ptr], returns: FFIType.bool },
+    FSEventStreamStop: { args: [FFIType.ptr], returns: FFIType.void },
+    FSEventStreamInvalidate: { args: [FFIType.ptr], returns: FFIType.void },
+    FSEventStreamRelease: { args: [FFIType.ptr], returns: FFIType.void },
+  },
+);
+
+const coreFoundation = dlopen(
+  "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+  {
+    CFStringCreateWithCString: {
+      args: [FFIType.ptr, FFIType.ptr, FFIType.u32],
+      returns: FFIType.ptr,
+    },
+    CFArrayCreate: {
+      args: [FFIType.ptr, FFIType.ptr, FFIType.i64, FFIType.ptr],
+      returns: FFIType.ptr,
+    },
+    CFRelease: { args: [FFIType.ptr], returns: FFIType.void },
+    CFRunLoopGetCurrent: { args: [], returns: FFIType.ptr },
+    CFRunLoopRunInMode: {
+      args: [FFIType.ptr, FFIType.f64, FFIType.bool],
+      returns: FFIType.i32,
+    },
+  },
 );
 
 const PRIO_DARWIN_PROCESS = 4;
@@ -154,4 +205,136 @@ export function awakeClock(): { awakeMs: number; boot: string } {
   );
   if (boot === "") throw new Error("sysctl kern.bootsessionuuid is empty");
   return { awakeMs, boot };
+}
+
+const kCFStringEncodingUTF8 = 0x0800_0100;
+const kFSEventStreamEventIdSinceNow = 0xffff_ffff_ffff_ffffn;
+const kFSEventStreamCreateFlagNoDefer = 0x02;
+const kFSEventStreamCreateFlagFileEvents = 0x10;
+// An event that stands for events fseventsd could not deliver one by one:
+// MustScanSubDirs, UserDropped, KernelDropped.
+const DROPPED_FLAGS = 0x01 | 0x02 | 0x04;
+const kCFRunLoopRunFinished = 1;
+
+/**
+ * A CFString. Short ones are tagged pointers above 2^53, which bun:ffi hands
+ * back as a bigint (a real address as a number): either goes back in as a ptr.
+ */
+function cfString(s: string): Pointer | bigint {
+  const bytes = Buffer.from(`${s}\0`, "utf8");
+  const ref = coreFoundation.symbols.CFStringCreateWithCString(
+    null,
+    ptr(bytes),
+    kCFStringEncodingUTF8,
+  );
+  if (ref === null) throw new Error(`CFStringCreateWithCString(${s}) failed`);
+  return ref;
+}
+
+/** What one FSEvents stream on `/` delivered: each event's path, in order, and how many stood for dropped ones. */
+export interface FsEventsCount {
+  /** Events delivered (each a path), dropped ones included. */
+  events: number;
+  /** Delivered events flagged MustScanSubDirs / UserDropped / KernelDropped: fseventsd coalesced or lost what was under them. */
+  dropped: number;
+  /** The system's FSEvents id advance over the window, per second: the events generated, delivered or not. */
+  idsPerS: number;
+  /** Seconds the stream ran. */
+  seconds: number;
+}
+
+/**
+ * Open an FSEvents stream on `/` with file events (latency 0.2 s, no defer)
+ * and hand every delivered path to `onPath` for `seconds`, the run loop of
+ * this thread driving it (so the callback runs here, synchronously). Needs no
+ * root. These are fseventsd's OUTPUT events (after its coalescing), so the
+ * count is a lower bound of what was written — the id rate beside it is the
+ * input. The research note's Swift counter, in the binary
+ * (research/2026-11-10-global-fseventsd-relapse-orphaned-churn.md).
+ */
+export function countFsEvents(
+  seconds: number,
+  onPath: (path: string) => void,
+): FsEventsCount {
+  let events = 0;
+  let dropped = 0;
+  const callback = new JSCallback(
+    (_stream, _info, n, paths, flags) => {
+      for (let i = 0; i < Number(n); i++) {
+        events++;
+        if ((read.u32(flags, i * 4) & DROPPED_FLAGS) !== 0) dropped++;
+        // read.ptr answers a plain number; it is the char* of the i-th path.
+        onPath(new CString(read.ptr(paths, i * 8) as Pointer).toString());
+      }
+    },
+    {
+      args: [
+        FFIType.ptr,
+        FFIType.ptr,
+        FFIType.u64,
+        FFIType.ptr,
+        FFIType.ptr,
+        FFIType.ptr,
+      ],
+      returns: FFIType.void,
+    },
+  );
+  const root = cfString("/");
+  const rootRef = new BigUint64Array([BigInt(root)]);
+  const pathsArray = coreFoundation.symbols.CFArrayCreate(
+    null,
+    ptr(rootRef),
+    1,
+    null,
+  );
+  const mode = cfString("kCFRunLoopDefaultMode");
+  try {
+    if (pathsArray === null) throw new Error("CFArrayCreate failed");
+    const stream = coreServices.symbols.FSEventStreamCreate(
+      null,
+      callback.ptr,
+      null,
+      pathsArray,
+      kFSEventStreamEventIdSinceNow,
+      0.2,
+      kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer,
+    );
+    if (stream === null) throw new Error("FSEventStreamCreate failed");
+    coreServices.symbols.FSEventStreamScheduleWithRunLoop(
+      stream,
+      coreFoundation.symbols.CFRunLoopGetCurrent(),
+      mode,
+    );
+    try {
+      if (!coreServices.symbols.FSEventStreamStart(stream))
+        throw new Error("FSEventStreamStart failed");
+      const id0 = currentFsEventId();
+      const t0 = performance.now();
+      let left = seconds;
+      while (left > 0) {
+        const why = coreFoundation.symbols.CFRunLoopRunInMode(
+          mode,
+          left,
+          false,
+        );
+        // kCFRunLoopRunFinished: no source left — the stream is not scheduled.
+        if (why === kCFRunLoopRunFinished)
+          throw new Error("the FSEvents stream left the run loop");
+        left = seconds - (performance.now() - t0) / 1000;
+      }
+      const ran = (performance.now() - t0) / 1000;
+      const idsPerS = (currentFsEventId() - id0) / ran;
+      coreServices.symbols.FSEventStreamStop(stream);
+      return { events, dropped, idsPerS, seconds: ran };
+    } finally {
+      // A scheduled stream is invalidated before its release, started or not.
+      coreServices.symbols.FSEventStreamInvalidate(stream);
+      coreServices.symbols.FSEventStreamRelease(stream);
+    }
+  } finally {
+    if (pathsArray !== null) coreFoundation.symbols.CFRelease(pathsArray);
+    coreFoundation.symbols.CFRelease(mode);
+    coreFoundation.symbols.CFRelease(root);
+    callback.close();
+  }
 }

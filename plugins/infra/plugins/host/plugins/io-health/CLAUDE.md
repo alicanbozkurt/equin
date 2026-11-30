@@ -59,6 +59,12 @@ in a file nobody read.
 | `fsevents-flood` | median FSEvents ids/s ≥ 20k between ticks of the same fseventsd pid (≥ 40 ticks); holds down to 10k | ≤ 39k on every tick without a runaway writer, builds included (p50 0.7k, p99 19k, 11-09/10); three orphaned create/unlink loops held 50–150k for 25 h and grew fseventsd to 82–97 GB until jetsam killed it twice (research/2026-11-10-global-fseventsd-relapse-orphaned-churn.md). Replayed: raised 30 min after they started, 3 h before fseventsd pinned. Once it pins, its throughput (the id rate) drops to 1–3k/s and `daemon-cpu` carries on |
 | `root-daemon` | the newest tick carries `root_daemon`: the root daemon's plist is installed but it is not the one writing | the opt-in silently does nothing (and, before the user agent stopped deferring to a plist's existence, the whole monitor stopped) |
 
+`daemon-cpu:fseventsd` and `fsevents-flood` also carry the window's newest
+**fseventsd capture** (`fseventsd_capture`, taken by the monitor every half
+hour while fseventsd stays over either bar): where file events land, and with
+the root daemon fseventsd's `sample` / `footprint` and who writes
+(`fs_usage`) — the monitor's CLAUDE.md, *Why fseventsd is busy*.
+
 Deliberately **not** a rule: read ops/s or MB/s against a baseline. They
 measure the workload — the fleet read more after the fix than during the
 incident — so they ride along as evidence only.
@@ -117,6 +123,8 @@ enough ticks.
     - `DetectorStep`
     - `Evidence`
     - `Finding`
+    - `FseventsdCapture`
+    - `FseventsdCaptureTrigger`
     - `IoHealth`
     - `IoHealthDetector`
     - `IoHealthRule`
@@ -134,6 +142,8 @@ enough ticks.
     - `findingKey`
     - `FindingSchema`
     - `FS_LATENCY_LOG_NAME`
+    - `FSEVENTSD_CAPTURE_HOT_TICKS`
+    - `FseventsdCaptureSchema`
     - `HOST_IO_DEGRADED_KIND`
     - `HostIoDegradedPayloadSchema`
     - `hostIoHealth`

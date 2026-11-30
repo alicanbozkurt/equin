@@ -41765,6 +41765,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DetectorStep`
               - `Evidence`
               - `Finding`
+              - `FseventsdCapture`
+              - `FseventsdCaptureTrigger`
               - `IoHealth`
               - `IoHealthDetector`
               - `IoHealthRule`
@@ -41782,6 +41784,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `findingKey`
               - `FindingSchema`
               - `FS_LATENCY_LOG_NAME`
+              - `FSEVENTSD_CAPTURE_HOT_TICKS`
+              - `FseventsdCaptureSchema`
               - `HOST_IO_DEGRADED_KIND`
               - `HostIoDegradedPayloadSchema`
               - `hostIoHealth`
@@ -41807,9 +41811,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by: `infra/host/io-health`
               - Exemptions:
                 - Exempts itself from:
-                  - `timed-fs/no-untimed-fs-read` — `bin/fs-latency-monitor.ts`, `bin/rotate.ts`, `bin/root-daemon.ts` (sanctioned)
-                  - `owned-fd/no-raw-fd-close` — `bin/fs-latency-monitor.ts`, `bin/native.ts` (sanctioned)
+                  - `timed-fs/no-untimed-fs-read` — `bin/fs-latency-monitor.ts`, `bin/rotate.ts`, `bin/root-daemon.ts`, `bin/fseventsd-capture.ts` (sanctioned)
+                  - `owned-fd/no-raw-fd-close` — `bin/fs-latency-monitor.ts`, `bin/native.ts`, `bin/fseventsd-capture.ts` (sanctioned)
                   - `sink-safety/no-adhoc-file-sink` — `bin/fs-latency-monitor.ts` (sanctioned)
+                  - `spawn-safety/no-raw-bun-spawn` — `bin/fseventsd-capture.ts` (sanctioned)
               - Core:
                 - Exports (values):
                   - `FS_LATENCY_MONITOR_LABEL`
@@ -44456,6 +44461,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/cli/migrations` (0 debt)
           - `framework/tooling/checks/bun-runtime` (0 debt)
           - `infra/claude-cli/sign-in` (0 debt)
+          - `infra/host/io-health/monitor` (0 debt)
           - `infra/jobs/supervised-job` (0 debt)
           - `infra/launcher` (0 debt)
           - `infra/spawn` (0 debt)

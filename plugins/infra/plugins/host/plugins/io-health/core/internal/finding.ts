@@ -34,7 +34,7 @@ export const EvidenceSchema = z.object({
 export type Evidence = z.infer<typeof EvidenceSchema>;
 
 /** At most this many evidence lines per finding. */
-export const EVIDENCE_MAX = 8;
+export const EVIDENCE_MAX = 10;
 
 export const FindingSchema = z.object({
   rule: z.enum(IO_HEALTH_RULES),
