@@ -161,7 +161,8 @@ export const MainThreadStallPayloadSchema = StallTabSchema.extend({
   durationIsLowerBound: z.boolean(),
   // recovered: the tab answered again on its own. gone: it was reloaded,
   // closed or killed while frozen. unknown: the watchdog itself died with the
-  // stall open (last tab closed, browser quit); filed on its next start.
+  // stall open (the browser quit or was killed, or the renderer holding both
+  // died); filed on its next start — see `stallNeverAnswered`.
   ended: z.enum(["recovered", "gone", "unknown"]),
   // worker: the out-of-thread watchdog saw it. in-tab: the fallback when the
   // browser has no SharedWorker (LoAF, plus a heartbeat drained next load).
@@ -372,10 +373,33 @@ export function mainThreadStallFingerprint(
   return `main-thread-stall:${data.app ?? "-"}|${data.routePattern}|${who}${task}`;
 }
 
+/**
+ * The watchdog saw the tab go silent and never saw it answer or leave: it
+ * went away itself with the stall still open, and a later start filed the
+ * record it last saved. `durationMs` is then the stall's age at that last save
+ * (saved at each doubling of its age, so the watched silence ran up to twice
+ * that), not a measured freeze, and nothing says how or when it ended. What
+ * the watchdog can rule out: a device sleep (its own clock would have jumped:
+ * taken out, or the stall dropped) and a tab closed, discarded or crashed on
+ * its own (its liveness lock would have been granted: `gone`). Left: the
+ * page stayed alive and silent while the watchdog ran, then both went at once
+ * (the browser quit or was killed, or the renderer holding both died).
+ */
+export function stallNeverAnswered(
+  data: Pick<MainThreadStallDraft, "ended" | "durationIsLowerBound">,
+): boolean {
+  return data.ended === "unknown" && data.durationIsLowerBound;
+}
+
 /** The one-line summary used as the report message and the task title stem. */
 export function mainThreadStallSummary(data: MainThreadStallIdentity): string {
   const secs = (data.durationMs / 1000).toFixed(1);
   const at = `${data.app ?? "?"} ${data.routePattern}`;
+  // Never seen to end: say what was seen — it stopped answering and never
+  // came back — not a duration that only reads as a freeze's length.
+  const neverAnswered = stallNeverAnswered(data)
+    ? `Main thread stopped answering and never came back (still silent ${secs}s in, when last seen)`
+    : null;
   const len = `${data.durationIsLowerBound ? "≥" : ""}${secs}s (${data.ended})`;
   const task = data.frozenIn
     ? ` in ${data.frozenIn.source} ${data.frozenIn.what}`
@@ -383,9 +407,9 @@ export function mainThreadStallSummary(data: MainThreadStallIdentity): string {
   // Not a busy thread: say so, and name no function (none ran). A click's
   // freeze keeps its own form (its row is the click's, whatever ran).
   if (data.ranNoScript && !data.interaction)
-    return `Main thread unresponsive ${len}, no JS ran — ${at} — held outside script (browser-withheld, a native wait, or the renderer not scheduled)${task}`;
+    return `${neverAnswered ?? `Main thread unresponsive ${len}`}, no JS ran — ${at} — held outside script (browser-withheld, a native wait, or the renderer not scheduled)${task}`;
   const who = data.topFunction ?? "unattributed";
-  const frozen = `Main thread frozen ${len}`;
+  const frozen = neverAnswered ?? `Main thread frozen ${len}`;
   const i = data.interaction;
   if (i) {
     const top = dominantLayer(i.breakdown);

@@ -503,6 +503,7 @@ renderer forever — so the script kills it with CDP `Page.crash`.
     - `StallFrameSchema`
     - `StallFrameScriptSchema`
     - `StallInteractionSchema`
+    - `stallNeverAnswered`
     - `stallRanNoScript`
     - `stallSamplerKeptPace`
     - `StallTabSchema`

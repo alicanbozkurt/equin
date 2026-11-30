@@ -1,5 +1,8 @@
 import { formatDuration } from "@plugins/fields/plugins/duration/core";
-import { stallSamplerKeptPace } from "@plugins/reports/plugins/main-thread-stall/core";
+import {
+  stallNeverAnswered,
+  stallSamplerKeptPace,
+} from "@plugins/reports/plugins/main-thread-stall/core";
 import type { SiteReportRecord } from "@plugins/apps/plugins/deploy/plugins/site-reports/plugins/intake/core";
 import type { ReportCategory } from "@plugins/reports/core";
 import {
@@ -41,7 +44,7 @@ function stallLines(s: VisitorStall | null): string[] {
   const lines = [
     "",
     "**Stall evidence:**",
-    `- **Seen by:** ${s.detector === "worker" ? "the SharedWorker watchdog (`worker`)" : "the in-tab fallback, no SharedWorker (`in-tab`)"}; ended \`${s.ended}\`; ${s.durationIsLowerBound ? "at least " : ""}${s.durationMs} ms`,
+    `- **Seen by:** ${s.detector === "worker" ? "the SharedWorker watchdog (`worker`)" : "the in-tab fallback, no SharedWorker (`in-tab`)"}; ended \`${s.ended}\`; ${stallNeverAnswered(s) ? `stopped answering and never came back — still silent ${s.durationMs} ms in when the watchdog last saw it, then the watchdog went away too (not a measured freeze: how long it stayed frozen is unknown)` : `${s.durationIsLowerBound ? "at least " : ""}${s.durationMs} ms`}`,
     `- **Browser:** ${s.client.family} on ${s.client.os}`,
     `- **Tab at its last word:** ${s.visible ? "visible" : "hidden"}, ${s.focused ? "focused" : "not focused"}; ${s.framesDuring} long frame(s) ran inside the stall${s.fromInteraction ? "; a click / key press started it" : ""}${s.frozenInSource ? `; froze inside a \`${s.frozenInSource}\` task` : ""}`,
   ];

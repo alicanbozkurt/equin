@@ -4,6 +4,7 @@ import {
   interactionTargetLabel,
   MainThreadStallPayloadSchema,
   mainThreadStallSummary,
+  stallNeverAnswered,
   stallSamplerKeptPace,
   type MainThreadStallPayload,
   type StallFrame,
@@ -22,7 +23,7 @@ const ENDED: Record<MainThreadStallPayload["ended"], string> = {
   recovered: "the tab answered again on its own",
   gone: "the tab was reloaded, closed or killed while still frozen",
   unknown:
-    "the watchdog itself went away with the stall still open (last tab closed, browser quit) — filed when it next started; the duration is a lower bound",
+    "the watchdog itself went away with the stall still open (the browser quit or was killed, or the renderer holding both died) — filed when it next started; the duration is a lower bound",
 };
 
 export function renderMainThreadStallTask(row: ReportRow): {
@@ -59,7 +60,9 @@ function markLine(k: TaskMark, stallStartedAt: number): string {
 function renderDescription(row: ReportRow, d: MainThreadStallPayload): string {
   const lines: string[] = [];
   lines.push(
-    `A browser tab's **main thread stopped answering for ${d.durationIsLowerBound ? "at least " : ""}${(d.durationMs / 1000).toFixed(1)} s** while it was visible: the UI was frozen — no input, no paint. Ended: **${d.ended}** (${ENDED[d.ended]}).`,
+    stallNeverAnswered(d)
+      ? `A browser tab's **main thread stopped answering while it was visible and never came back**: the watchdog last saw it still silent **${(d.durationMs / 1000).toFixed(1)} s** in (it saves an open stall at each doubling of its age, so the silence it watched ran up to twice that), then went away itself. How long the tab stayed frozen and how it ended are unknown — this is not a measured freeze. Ruled out: a device sleep (the watchdog's own clock would have jumped) and the tab closed, discarded or crashed on its own (its liveness lock would have been released: \`gone\`). Left: the page stayed alive and silent while the watchdog ran — a hung main thread or a renderer not scheduled — then both went at once (the browser quit or was killed, or the renderer holding both died).`
+      : `A browser tab's **main thread stopped answering for ${d.durationIsLowerBound ? "at least " : ""}${(d.durationMs / 1000).toFixed(1)} s** while it was visible: the UI was frozen — no input, no paint. Ended: **${d.ended}** (${ENDED[d.ended]}).`,
   );
   if (d.ranNoScript) {
     lines.push("");

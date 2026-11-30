@@ -358,6 +358,20 @@ describe("endings", () => {
     expect(
       persisted.every((p) => p.ended === "unknown" && p.durationIsLowerBound),
     ).toBe(true);
+    // Filed by a later watchdog, it says what was seen — the tab never came
+    // back — not a "frozen ≥20s" that reads as the freeze's length.
+    const summary = mainThreadStallSummary(persisted.at(-1)!);
+    expect(summary).toStartWith(
+      "Main thread stopped answering and never came back (still silent 20.0s in, when last seen)",
+    );
+    expect(summary).not.toContain("frozen");
+    expect(
+      mainThreadStallSummary({
+        ...persisted.at(-1)!,
+        ended: "recovered",
+        durationIsLowerBound: false,
+      }),
+    ).toStartWith("Main thread frozen 20.0s (recovered)");
   });
 
   test("an adopted orphan record is re-owned and delivered; the ack forgets it", () => {

@@ -9,6 +9,7 @@ export {
   StallTabSchema,
   mainThreadStallFingerprint,
   mainThreadStallSummary,
+  stallNeverAnswered,
   stallRanNoScript,
   stallSamplerKeptPace,
 } from "./main-thread-stall-kind";

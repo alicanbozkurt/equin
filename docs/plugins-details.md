@@ -64727,6 +64727,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `StallFrameSchema`
           - `StallFrameScriptSchema`
           - `StallInteractionSchema`
+          - `stallNeverAnswered`
           - `stallRanNoScript`
           - `stallSamplerKeptPace`
           - `StallTabSchema`
