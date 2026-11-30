@@ -31,6 +31,10 @@ replaceElementText(html, "title", "New title"); // same result shape
   occurrence. `<script>`, `<style>`, `<textarea>` and an HTML `<title>` hold
   text, never tags; comments report nothing. **Text:** every element of the
   name reports on close, an empty one as `""`.
+- **Malformed markup reads as a browser reads it.** The tokenizer's parse
+  errors are recovered from as the HTML spec says, never thrown: `<td ="">`
+  has an attribute named `=""`, `<a "x"=1>` one named `"x"`, an unclosed tag
+  at the end of input is dropped. Real email HTML carries these.
 - **Edits splice by source index** and touch only the bytes they change:
   `rewriteStartTag` rewrites a set attribute in place as `name="value"` (the
   author's spelling of the name kept, `&` and `"` escaped), appends a new one

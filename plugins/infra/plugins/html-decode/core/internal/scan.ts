@@ -89,6 +89,15 @@ interface Walker {
   onEndTag?(name: string, start: number | null): void;
 }
 
+/**
+ * HTML's whitespace (what its tokenizer and htmlparser2 split on): never JS's
+ * `\s`, which also matches a no-break space — part of a name or unquoted value.
+ */
+const HTML_SPACE = "\\t\\n\\f\\r ";
+const LEADING_HTML_SPACE = new RegExp(`^[${HTML_SPACE}]+`);
+const NAME_REST = new RegExp(`^[^${HTML_SPACE}/>=]*`);
+const IS_HTML_SPACE = new RegExp(`[${HTML_SPACE}]`);
+
 function walk(html: string, walker: Walker): void {
   let attributes: RawAttribute[] = [];
   let nameEnd = 0;
@@ -102,10 +111,13 @@ function walk(html: string, walker: Walker): void {
         if (attributes.some((a) => a.name === name)) return;
         const start = parser.startIndex;
         const end = parser.endIndex;
-        const sourceName = /^[^\s/>=]+/.exec(html.slice(start, end))?.[0];
-        if (sourceName === undefined) {
+        const sourceName = attributeSourceName(html.slice(start, end));
+        if (sourceName.toLowerCase() !== name) {
+          // No flaw: htmlparser2 reports the name but not where it ends, so
+          // the span is re-read here; a mismatch is a bug in that re-read,
+          // never in the markup (every markup has a name by the rule below).
           throw new Error(
-            `html-decode: no attribute name at ${start} in ${JSON.stringify(html.slice(start, end))}`,
+            `html-decode: attribute name re-read as ${JSON.stringify(sourceName)}, the parser read ${JSON.stringify(name)}, at ${start} in ${JSON.stringify(html.slice(start, end))}`,
           );
         }
         attributes.push({
@@ -139,6 +151,18 @@ function walk(html: string, walker: Walker): void {
 }
 
 /**
+ * An attribute's name as written at the start of its source span, by the HTML
+ * tokenizer's own rule (the one htmlparser2 follows): the first character
+ * always belongs to the name — `=`, `"`, `'` and `<` included, each a parse
+ * error the spec recovers from by keeping it (`<a ="">` has an attribute
+ * named `=""`) — then every character up to whitespace, `/`, `>` or `=`.
+ * Never empty: an attribute's span starts at its first name character.
+ */
+function attributeSourceName(source: string): string {
+  return source[0]! + NAME_REST.exec(source.slice(1))![0];
+}
+
+/**
  * The raw value out of an attribute's source after its name: `="v"`, `='v'`,
  * `=v`, or nothing (a bare attribute, value `""`). Read off the source rather
  * than the parser's value so it is the bytes as written, never decoded.
@@ -146,7 +170,7 @@ function walk(html: string, walker: Walker): void {
 function rawAttributeValue(afterName: string): string {
   const eq = afterName.indexOf("=");
   if (eq < 0) return "";
-  const value = afterName.slice(eq + 1).trimStart();
+  const value = afterName.slice(eq + 1).replace(LEADING_HTML_SPACE, "");
   const quote = value[0];
   if (quote === '"' || quote === "'") return value.slice(1, -1);
   return value;
@@ -346,7 +370,7 @@ export function rewriteStartTags(
         if (existing === undefined) continue;
         // The whitespace before it goes too, so `<a x="1" y>` reads `<a y>`.
         let start = existing.start;
-        while (start > 0 && /\s/.test(html[start - 1]!)) start--;
+        while (start > 0 && IS_HTML_SPACE.test(html[start - 1]!)) start--;
         splices.push({ start, end: existing.end, text: "" });
       }
       if (appended.length > 0) {

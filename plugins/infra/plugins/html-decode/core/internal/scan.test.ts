@@ -164,3 +164,144 @@ describe("rewriteStartTags", () => {
     expect(rewriteStartTags(html, { img: () => {} })).toBe(html);
   });
 });
+
+// The HTML tokenizer's parse errors are recoverable: a browser reads on, and
+// so must the scanner (https://html.spec.whatwg.org/multipage/parsing.html#parse-errors).
+// Real email HTML carries them — a Strava mail's `<… ="">` made Mail's reader 500.
+describe("tokenizer parse errors are recovered from as the spec does", () => {
+  function only(html: string, name = "a"): ScannedElement {
+    const found = elements(html, name);
+    expect(found).toHaveLength(1);
+    return found[0]!;
+  }
+
+  test('unexpected-equals-sign-before-attribute-name: `=""` is an attribute named `=""`', () => {
+    const el = only(`<td style="color:red" ="" width="10">x</td>`, "td");
+    expect(el.attributeNames).toEqual(["style", '=""', "width"]);
+    expect(el.attr("style")).toBe("color:red");
+    expect(el.attr('=""')).toBe("");
+    expect(el.attr("width")).toBe("10");
+    expect(only(`<a ==1>`).attributeNames).toEqual(["="]);
+    expect(only(`<a ==1>`).attr("=")).toBe("1");
+    expect(only(`<a =x b>`).attributeNames).toEqual(["=x", "b"]);
+    expect(only(`<a = b=1>`).attr("b")).toBe("1");
+  });
+
+  test("unexpected-character-in-attribute-name keeps the character in the name", () => {
+    const el = only(`<a "x"=1 'y' <b=2 c=3>`);
+    expect(el.attributeNames).toEqual(['"x"', "'y'", "<b", "c"]);
+    expect(el.attr('"x"')).toBe("1");
+    expect(el.attr("<b")).toBe("2");
+    expect(el.attr("c")).toBe("3");
+  });
+
+  test("missing whitespace, duplicates, solidus, unquoted quotes, missing value", () => {
+    expect(only(`<a b="1"c='2'd=3>`).attributeNames).toEqual(["b", "c", "d"]);
+    expect(only(`<a b=1 B=2>`).attr("b")).toBe("1");
+    expect(only(`<a/b=1/ c>`).attributeNames).toEqual(["b", "c"]);
+    expect(only(`<a b=x"y'z<w>`).attr("b")).toBe(`x"y'z<w`);
+    expect(only(`<a b="1""c">`).attributeNames).toEqual(["b", '"c"']);
+    expect(only(`<a b= x>`).attr("b")).toBe(" x");
+    expect(only(`<a b=>`).attr("b")).toBe("");
+  });
+
+  test("character reference errors decode as the browser does", () => {
+    const el = only(
+      `<a b="&amp &notit; &#0; &#x110000; &#xD800; &#128; &#; &bogus;">`,
+    );
+    expect(el.attr("b")).toBe("& ¬it; � � � € &#; &bogus;");
+  });
+
+  test("tag-level errors: end-tag attributes, eof in tag, bogus comments, stray `<`", () => {
+    const html = `<p>1 < 2 <? x ?> <!x> <1> </> </p b="z"> <!--> <!-- a <!-- b --!> <![CDATA[c]]> <a b="1">t</a><a c="2`;
+    expect(elements(html, "a").map((a) => a.attributeNames)).toEqual([["b"]]);
+    expect(texts(html, "a")).toEqual(["t"]);
+  });
+
+  test("edits splice around a malformed attribute and leave it as written", () => {
+    const html = `<img ="" src="a.png" alt=x>`;
+    expect(
+      rewriteStartTags(html, {
+        img: (el) => {
+          el.setAttribute("src", "b.png");
+          el.removeAttribute("alt");
+        },
+      }),
+    ).toBe(`<img ="" src="b.png">`);
+    expect(
+      edited(rewriteStartTag(html, "img", (el) => el.setAttribute("=", "v"))),
+    ).toBe(`<img ="" src="a.png" alt=x =="v">`);
+  });
+
+  test("a removal stops at HTML whitespace: a no-break space belongs to the value before", () => {
+    const html = `<a x=1\u00a0 y>`;
+    expect(rewriteStartTags(html, { a: (el) => el.removeAttribute("y") })).toBe(
+      `<a x=1\u00a0>`,
+    );
+    expect(
+      rewriteStartTags(html, {
+        a: (el) => {
+          el.removeAttribute("y");
+          el.setAttribute("x", "Q");
+        },
+      }),
+    ).toBe(`<a x="Q">`);
+  });
+
+  test("never throws on arbitrary markup (seeded fuzz)", () => {
+    const alphabet = [
+      `<`,
+      `>`,
+      `/`,
+      `=`,
+      `"`,
+      `'`,
+      ` `,
+      `\n`,
+      `a`,
+      `b`,
+      `A`,
+      `!`,
+      `-`,
+      `?`,
+      `&`,
+      `#`,
+      `;`,
+      `\0`,
+      ` `,
+      `x`,
+      `<a `,
+      `</a>`,
+      `<b `,
+      `<!--`,
+      `-->`,
+      `<title>`,
+      `<script>`,
+    ];
+    let seed = 0x5eed;
+    const next = () => {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      return seed;
+    };
+    for (let i = 0; i < 3000; i++) {
+      let html = "";
+      const len = next() % 40;
+      for (let j = 0; j < len; j++) html += alphabet[next() % alphabet.length];
+      const read = (el: ScannedElement) =>
+        el.attributeNames.map((n) => el.attr(n));
+      scanHtml(html, {
+        elements: { a: read, b: read },
+        text: { a: () => {}, title: () => {} },
+      });
+      const out = rewriteStartTags(html, {
+        a: (el) => {
+          el.setAttribute("b", "v");
+          for (const n of el.attributeNames)
+            if (n !== "b") el.removeAttribute(n);
+        },
+      });
+      scanHtml(out, { elements: { a: read } });
+      rewriteStartTag(html, "b", (el) => el.setAttribute("x", "1"));
+    }
+  });
+});
