@@ -4,6 +4,7 @@ import {
   bodyMessages,
   hasInitialize,
   hasRequest,
+  hasToolCall,
   hasToolsList,
 } from "./messages";
 import { MCP_SERVER_NAME, MCP_UNATTACHED_ID } from "../../core";
@@ -142,19 +143,109 @@ async function answerMcpRequest(
     mountTool(server, tool, description, caller);
   }
 
+  // A tool call is answered as a stream opened at once (see `openedStream`);
+  // everything else — initialize, a listing, a ping — as one JSON reply.
   const transport = new sdk.WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
-    enableJsonResponse: true,
+    enableJsonResponse: !hasToolCall(messages),
   });
 
   await server.connect(transport);
   let res: Response;
   try {
     res = await transport.handleRequest(req);
-  } finally {
+  } catch (err) {
     void server.close();
+    throw err;
   }
+  if (isEventStream(res)) {
+    // The tool is still running: the server lives until its stream ends.
+    return openedStream(res, stale ? [TOOLS_LIST_CHANGED] : [], () => {
+      void server.close();
+    });
+  }
+  void server.close();
   return stale ? await withToolsListChanged(res) : res;
+}
+
+function isEventStream(res: Response): boolean {
+  return (res.headers.get("content-type") ?? "").startsWith(
+    "text/event-stream",
+  );
+}
+
+/** The comment that opens a tool call's stream; clients skip SSE comments. */
+const STREAM_OPENED = ": tool call running\n\n";
+
+/**
+ * A tool call's SSE answer, opened before the tool finishes: a comment
+ * written at once, then `prelude` (a `list_changed` notice when the client's
+ * list is stale), then the transport's own events (its keep-alive comments
+ * every 15 s and the reply), closed once the reply is written.
+ *
+ * Why: Claude Code abandons an HTTP MCP request whose response has not begun
+ * within 60 s (its fetch wrapper's first-byte timeout — `MCP_TIMEOUT` /
+ * `MCP_TOOL_TIMEOUT` raise it), answering the agent a bare "The operation
+ * timed out." while the tool runs on for nobody. A JSON answer begins only
+ * when the tool is done, so every tool past 60 s died that way — browser calls
+ * queued behind e2e scripts for a drive slot (task-1796058139-kjwp9h).
+ * Begun at once, a call is bounded by the client's tool-call timeout and by
+ * the tool's own deadlines, which name what they waited on.
+ *
+ * `onEnd` runs once, when the stream ends, fails or the client drops it.
+ */
+function openedStream(
+  res: Response,
+  prelude: readonly object[],
+  onEnd: () => void,
+): Response {
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    onEnd();
+  };
+  const source = res.body;
+  if (source === null) {
+    end();
+    return res;
+  }
+  const reader = source.getReader();
+  const head = new TextEncoder().encode(
+    STREAM_OPENED +
+      prelude
+        .map(
+          (message) => `event: message\ndata: ${JSON.stringify(message)}\n\n`,
+        )
+        .join(""),
+  );
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(head);
+    },
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          end();
+          return;
+        }
+        controller.enqueue(value);
+      } catch (err) {
+        end();
+        throw err;
+      }
+    },
+    async cancel(reason) {
+      try {
+        await reader.cancel(reason);
+      } finally {
+        end();
+      }
+    },
+  });
+  return new Response(body, { status: res.status, headers: res.headers });
 }
 
 /** The notice that makes a client ask for `tools/list` again. */
@@ -164,7 +255,9 @@ const TOOLS_LIST_CHANGED = {
 } as const;
 
 /**
- * A JSON answer re-sent as the streamable-HTTP spec's other form of a POST's
+ * A JSON answer (a request that is no tool call: those already stream, the
+ * notice going in their `openedStream` prelude) re-sent as the
+ * streamable-HTTP spec's other form of a POST's
  * answer: an SSE stream carrying `notifications/tools/list_changed`, then the
  * reply's messages, closed once they are written. A client keeps the tool list
  * it got at connect; this is how a stateless server (no session, no standing

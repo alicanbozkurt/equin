@@ -298,16 +298,18 @@ describe("Mcp.tool call context", () => {
         return { content: [{ type: "text", text: "ok" }] };
       },
     }).register();
-    await post({
-      jsonrpc: "2.0",
-      id: 9,
-      method: "tools/call",
-      params: {
-        name,
-        arguments: {},
-        ...(meta !== undefined ? { _meta: meta } : {}),
-      },
-    });
+    await replyOf(
+      await post({
+        jsonrpc: "2.0",
+        id: 9,
+        method: "tools/call",
+        params: {
+          name,
+          arguments: {},
+          ...(meta !== undefined ? { _meta: meta } : {}),
+        },
+      }),
+    );
     if (seen === undefined) throw new Error("the handler never ran");
     return seen;
   }
@@ -477,6 +479,13 @@ describe("a client whose tool list is stale", () => {
     });
   }
 
+  /** Whether an answer carries the list_changed notice. */
+  async function noticed(res: Response): Promise<boolean> {
+    return (await messagesOf(res)).some(
+      (m) => (m as { method?: unknown }).method === LIST_CHANGED.method,
+    );
+  }
+
   function gated(name: string, open: () => boolean): void {
     void Mcp.tool({
       name,
@@ -487,11 +496,11 @@ describe("a client whose tool list is stale", () => {
     }).register();
   }
 
-  test("a listing that still matches is answered as plain JSON", async () => {
+  test("a listing that still matches carries no notice", async () => {
     await post({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-    const res = await callEcho();
-    expect(res.headers.get("content-type")).toStartWith("application/json");
-    expect(await res.json()).toMatchObject({ id: 20, result: {} });
+    expect(await messagesOf(await callEcho())).toEqual([
+      expect.objectContaining({ id: 20, result: expect.anything() }),
+    ]);
   });
 
   // conv-1795638366-ye3yup: connected before turn_for shipped, it never got
@@ -512,10 +521,9 @@ describe("a client whose tool list is stale", () => {
       result: { content: [{ type: "text", text: "hi" }] },
     });
     expect(rest).toEqual([]);
-    // The client re-lists: the record moves, and the next answer is JSON.
+    // The client re-lists: the record moves, and the next answer has none.
     await post({ jsonrpc: "2.0", id: 3, method: "tools/list" });
-    const after = await callEcho(21);
-    expect(after.headers.get("content-type")).toStartWith("application/json");
+    expect(await noticed(await callEcho(21))).toBe(false);
   });
 
   test("a tool hidden since the listing streams it too", async () => {
@@ -535,8 +543,7 @@ describe("a client whose tool list is stale", () => {
     registry.clear();
     registry.set("b", b);
     registry.set("echo", echo);
-    const res = await callEcho();
-    expect(res.headers.get("content-type")).toStartWith("application/json");
+    expect(await noticed(await callEcho())).toBe(false);
   });
 
   /** Re-registers `echo` as the given declaration — a deploy that changed it. */
@@ -562,8 +569,7 @@ describe("a client whose tool list is stale", () => {
     redeclareEcho({ description: "Echo, reworded" });
     expect((await messagesOf(await callEcho()))[0]).toEqual(LIST_CHANGED);
     await post({ jsonrpc: "2.0", id: 3, method: "tools/list" });
-    const after = await callEcho(21);
-    expect(after.headers.get("content-type")).toStartWith("application/json");
+    expect(await noticed(await callEcho(21))).toBe(false);
   });
 
   test("a tool whose input schema changed since the listing streams it", async () => {
@@ -577,8 +583,7 @@ describe("a client whose tool list is stale", () => {
   test("the same declaration registered again is no change", async () => {
     await post({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     redeclareEcho({});
-    const res = await callEcho();
-    expect(res.headers.get("content-type")).toStartWith("application/json");
+    expect(await noticed(await callEcho())).toBe(false);
   });
 
   test("a live section that moved since the listing is no change", async () => {
@@ -592,8 +597,7 @@ describe("a client whose tool list is stale", () => {
     }).register();
     await post({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     section = "two";
-    const res = await callEcho();
-    expect(res.headers.get("content-type")).toStartWith("application/json");
+    expect(await noticed(await callEcho())).toBe(false);
   });
 
   test("a listing recorded before fingerprints streams it", async () => {
@@ -666,7 +670,7 @@ describe("a client whose tool list is stale", () => {
       },
       MCP_UNATTACHED_ID,
     );
-    expect(res.headers.get("content-type")).toStartWith("application/json");
+    expect(await noticed(res)).toBe(false);
     expect(reads).toBe(0);
   });
 
@@ -678,16 +682,61 @@ describe("a client whose tool list is stale", () => {
     });
     await post({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     broken = true;
-    const res = await callEcho();
-    expect(res.headers.get("content-type")).toStartWith("application/json");
+    expect(await noticed(await callEcho())).toBe(false);
     expect(reported).toEqual(['MCP tool "flaky" when failed: gate down']);
   });
 
-  test("a failed read is reported and the reply still served as JSON", async () => {
+  test("a failed read is reported and the reply still served, with no notice", async () => {
     readListing = () => Promise.reject(new Error("db down"));
-    const res = await callEcho();
-    expect(res.headers.get("content-type")).toStartWith("application/json");
-    expect(await res.json()).toMatchObject({ id: 20, result: {} });
+    expect(await messagesOf(await callEcho())).toEqual([
+      expect.objectContaining({ id: 20, result: expect.anything() }),
+    ]);
     expect(reported).toEqual(["MCP listed-tools read failed: db down"]);
+  });
+});
+
+// task-1796058139-kjwp9h: Claude Code drops a request whose answer has not
+// begun within 60 s, so a tool slower than that (a browser call queued for a
+// drive slot) answered "The operation timed out." and ran on for nobody.
+describe("a tool call's answer", () => {
+  test("opens before the tool finishes, and carries its reply once it does", async () => {
+    let finish: () => void = () => {};
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    void Mcp.tool({
+      name: "slow",
+      description: "slow",
+      inputSchema: {},
+      handler: async () => {
+        await done;
+        return { content: [{ type: "text", text: "late" }] };
+      },
+    }).register();
+    const res = await post({
+      jsonrpc: "2.0",
+      id: 50,
+      method: "tools/call",
+      params: { name: "slow", arguments: {} },
+    });
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    const body = res.body;
+    if (body === null) throw new Error("no body");
+    const reader = body.getReader();
+    const first = await reader.read();
+    expect(new TextDecoder().decode(first.value)).toStartWith(": ");
+    finish();
+    let rest = "";
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      rest += new TextDecoder().decode(value);
+    }
+    expect(rest).toContain('"text":"late"');
+  });
+
+  test("a listing is still one JSON reply", async () => {
+    const res = await post({ jsonrpc: "2.0", id: 51, method: "tools/list" });
+    expect(res.headers.get("content-type")).toStartWith("application/json");
   });
 });

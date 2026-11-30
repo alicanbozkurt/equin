@@ -40,3 +40,8 @@ function methodOf(m: unknown): string | undefined {
   const method = (m as { method?: unknown }).method;
   return typeof method === "string" ? method : undefined;
 }
+
+/** Whether the messages are (or contain) a `tools/call` request. */
+export function hasToolCall(messages: readonly unknown[]): boolean {
+  return messages.some((m) => methodOf(m) === "tools/call");
+}

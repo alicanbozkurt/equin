@@ -615,6 +615,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `framework/tooling/checks/type-check/backstop`
     - `infra/host/host-read-pool`
     - `infra/jobs/supervised-job`
+    - `infra/mcp/browser`
     - `infra/safe-fetch/browser-fetch`
     - `infra/worktree`
     - `reports/fleet-memory-unmeasured`

@@ -44,6 +44,7 @@ import {
 } from "../../shared/protocol";
 import { revertSessionWritesOn } from "../../shared/revert";
 import { isProcessAlive } from "@plugins/packages/plugins/process-alive/core";
+import { HOST_POOLS } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 
 /**
  * The backend's half of the agent browser: find the machine's host, launch it
@@ -378,18 +379,42 @@ function isUnreachable(err: unknown): boolean {
   );
 }
 
+/**
+ * One request to the host, bounded by `timeoutMs` of awake time. A host that
+ * has not answered by then fails naming the request, the bound and what the
+ * host was doing — never the abort's bare "The operation timed out.", which
+ * reads like the agent's own client giving up.
+ */
 async function post(
   path: string,
   body: unknown,
   timeoutMs: number,
+  what: string = `POST ${path}`,
 ): Promise<Response> {
-  return fetch(`${HOST_ORIGIN}${path}`, {
-    unix: agentBrowserDir.file(HOST_FILES.socket),
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-    signal: awakeTimeoutSignal(timeoutMs),
-  });
+  try {
+    return await fetch(`${HOST_ORIGIN}${path}`, {
+      unix: agentBrowserDir.file(HOST_FILES.socket),
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: awakeTimeoutSignal(timeoutMs),
+    });
+  } catch (err) {
+    if (!(err instanceof Error) || err.name !== "TimeoutError") throw err;
+    const status = await readAgentBrowserStatus();
+    throw new Error(
+      `[agent-browser] the host did not answer ${what} within ${timeoutMs / 1000} s of awake time (host: ${describe(status)}${describeDrives(status)}). ` +
+        "Its Chromium may be wedged, or the call queued that long for a slot: see the health report's Agent browser row.",
+      { cause: err },
+    );
+  }
+}
+
+/** The drive slots a running host's calls hold and wait for. */
+function describeDrives(s: AgentBrowserStatus): string {
+  if (s.kind !== "running") return "";
+  const { running, waiting } = s.host.drives;
+  return `; its calls: ${running} driving a page, ${waiting} waiting for a slot of the host-wide e2e pool (${HOST_POOLS.e2e.size} slots, shared with every \`./equin run …/e2e/…\` script — see their ops in the op-status banner)`;
 }
 
 /** Run one tool on the host. A tool's own failure throws its message. */
@@ -399,13 +424,13 @@ export async function callHostTool(
   await ensureHost();
   let res: Response;
   try {
-    res = await post("/call", call, CALL_MS);
+    res = await post("/call", call, CALL_MS, `${call.tool}`);
   } catch (err) {
     // The host left between the status read and the call (idle exit, an
     // upgrade by main): find or launch the next one, once.
     if (!isUnreachable(err)) throw err;
     await ensureHost();
-    res = await post("/call", call, CALL_MS);
+    res = await post("/call", call, CALL_MS, `${call.tool}`);
   }
   const body: unknown = await res.json();
   if (res.ok) return HostToolResultSchema.parse(body);
@@ -431,13 +456,23 @@ export async function callHostCapturePair(
   await ensureHost();
   let res: Response;
   try {
-    res = await post("/capture-pair", body, CALL_MS);
+    res = await post(
+      "/capture-pair",
+      body,
+      CALL_MS,
+      "the before / after capture",
+    );
   } catch (err) {
     // The host left between the status read and the call: find or launch the
     // next one, once (as for a tool call).
     if (!isUnreachable(err)) throw err;
     await ensureHost();
-    res = await post("/capture-pair", body, CALL_MS);
+    res = await post(
+      "/capture-pair",
+      body,
+      CALL_MS,
+      "the before / after capture",
+    );
   }
   if (res.status === 404) {
     throw new HostCannotCaptureError(

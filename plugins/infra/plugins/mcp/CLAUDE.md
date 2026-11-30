@@ -62,7 +62,8 @@ refers to a tool by its declaration, never a spelled name. Its reader: a stop
 gate's `tools` (`conversations/stop-gate`), so a gate never demands a tool
 the session lacks.
 
-The record also tells a client its list moved. Each listing records a
+The record also tells a client its list moved (on a tool call, in its
+already-streaming answer — see the next section). Each listing records a
 fingerprint of what it handed over — every tool's name, fixed description and
 input schema (`machine/internal/fingerprint.ts`, memoized per tool: a process's first
 request converts every schema, later ones pay one hash over the digests). When a conversation's request (not a
@@ -73,6 +74,18 @@ before the reply — still stateless, the stream closes with the reply. Claude
 Code re-lists at once. A live description section is not in the fingerprint:
 it is the data as of the listing by definition. A failed read is reported and
 sends no notice.
+
+## A tool call's answer opens at once
+
+Claude Code abandons an HTTP MCP request whose response has not begun within
+60 s (a first-byte timeout; `MCP_TIMEOUT` / `MCP_TOOL_TIMEOUT` raise it) with a
+bare "The operation timed out.", while the tool runs on. So a `tools/call` is
+answered as an SSE stream opened before the tool runs (`openedStream`,
+`machine/internal/handle-mcp.ts`): a comment at once, the `list_changed`
+notice when due, the SDK's 15 s keep-alives, the reply. The request's
+`McpServer` closes when the stream ends. Other requests stay one JSON reply.
+
+- A long tool still owes a deadline of its own that names what it waited on.
 
 ## Unattached sessions
 
