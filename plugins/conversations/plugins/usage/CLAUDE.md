@@ -79,19 +79,22 @@ in force then. Design:
 - **The cost through an hour** (`conversations.usage.cost-by-hour`, machine
   half `machine/internal/cost-by-hour.ts`): the transcript's cost stat while
   the reader is scrolled back. Keyed by `(conversation, UTC hour)`, never by
-  the reading position: the value is the priced ledger's hours before the hour
-  (read from `claude_spend_hours_v`) and one step per instant of the hour a
-  usage line moves the cost — the hour's lines from the conversation's
-  transcripts and sub-agents, in time order through one seen-set, with the
-  ledger's own `foldUsageEntry` (`cost-stretch.ts`'s `costSteps`), priced with
-  the rates in force at that hour (pricing's `ratesInForceAt` /
-  `priceWithRates`). The stat prices its position on the client
-  (`costAtInstant`), so scrolling within an hour opens no new key. Each file's
-  usage lines are held per conversation (16 at most) and read incrementally.
-  It follows the conversation's usage row (moved by every ledger write for it
-  and every re-price) and its transcript chain. A worktree's fork reads its
-  own, possibly stale, ledger for the whole hours and the live files for the
-  stretch, so there it can read above the fork's total.
+  the reading position. **The ledger decides how much, the transcript only
+  where**: the hour reads its segment — the ledger row at or before it, taken
+  to hold the lines up to the next row (an hour for a live count, a whole day
+  for the history import's 00:00 day buckets) — and the cost at each instant
+  is the ledger's rows before the segment plus the segment's rows × the share
+  of the segment's transcript cost counted so far (the conversation's
+  transcripts and sub-agents in time order through one seen-set, the ledger's
+  own `foldUsageEntry`, priced with the rates in force at the segment's start
+  — `cost-stretch.ts`'s `costSteps`). So the reading never passes the total
+  the stat shows at the end (a stretch added on top of the ledger once
+  counted a day bucket twice: $21 scrolled back, $18 at the end). The stat
+  prices its position on the client (`costAtInstant`), so scrolling within an
+  hour opens no new key. Each file's usage lines are held per conversation
+  (16 at most) and read incrementally. It follows the conversation's usage
+  row (moved by every ledger write for it and every re-price) and its
+  transcript chain.
 
 - **Usage is filed under the account that spent it, when it is counted.** A
   live pass (`requestUsageSync` with written sessions) files under the account

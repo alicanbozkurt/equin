@@ -31,14 +31,13 @@ export type ConversationCostByHour = z.infer<typeof CostByHourSchema>;
  * (`costAtInstant`), so scrolling within an hour reads the same key: it changes
  * only when the reading position crosses an hour.
  *
- * `before` is the priced ledger's hours before `hour` (`claude_spend_hours_v`,
- * the one pricing function). `steps` is the cost at every instant of the hour
- * a usage line moves it — `before` plus the stretch so far, folded from the
- * transcripts with the ledger's own fold and priced with the rates in force at
- * that hour — so a sub-agent's spend lands where it happened, and the reading
- * meets the totals at the end. `unpricedFrom`: each model with no price
- * (left out of the cost, never counted as $0), from the instant it is first
- * used in the hour.
+ * Read from the priced ledger (`claude_spend_hours_v`, the one pricing
+ * function), so it never passes the totals: `before` is the cost at the hour's
+ * first instant, `steps` the cost at every instant of the hour a usage line
+ * moves it. The transcripts only place each ledger row's cost along its lines
+ * (machine `cost-by-hour.ts`), so a sub-agent's spend lands where it happened.
+ * `unpricedFrom`: each model with no price (left out of the cost, never
+ * counted as $0), from the instant it is first used.
  *
  * BOUND: `steps` — one per instant a usage line lands in one hour of one
  * conversation, sub-agents included: a few hundred for one busy agent, a few

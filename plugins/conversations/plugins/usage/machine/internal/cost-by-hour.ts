@@ -24,7 +24,12 @@ import {
 } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server";
 import { conversationCostByHour } from "../../core";
 import { conversationUsageByIdServed } from "../../server/internal/served";
-import { costSteps, usageLineOf, type UsageLine } from "./cost-stretch";
+import {
+  costSteps,
+  usageLineOf,
+  type LedgerSegment,
+  type UsageLine,
+} from "./cost-stretch";
 
 // ─── What this is ──────────────────────────────────────────────────────────────
 //
@@ -35,17 +40,21 @@ import { costSteps, usageLineOf, type UsageLine } from "./cost-stretch";
 // crosses an hour (it once keyed by the position itself, minting a key per row
 // scrolled past, each re-run on every ledger write).
 //
-//   cost(t) = the priced ledger's hours before the hour      (the one pricing
-//           + the stretch [hour, t] of the transcripts,        function, read)
-//             folded with the ledger's fold and priced with
-//             the rates in force at the hour — one step per
-//             instant a usage line moves it
+//   cost(t) = the priced ledger's rows before the segment
+//           + the segment's rows × the share of the segment's transcript
+//             cost counted by t (the ledger's fold, priced with the rates
+//             in force at the segment's start) — one step per instant a
+//             usage line moves it
 //
-// The ledger is per hour, so only one hour's lines are priced (the earlier
-// ones only seed the fold's seen-set, as the sync's) — and they are what the
-// sync files into the ledger for that hour, line by line, so
-// the reading walks smoothly up to the totals. Sub-agents' lines carry their
-// own timestamps: their spend lands where it happened.
+// The segment is the ledger row at or before the hour, holding the lines up to
+// the next row (`LedgerSegment`): an hour for a live count, a whole day for the
+// history import's 00:00 day buckets. The transcript only says WHERE inside a
+// row its cost lands, never how much — so the reading is the ledger's at every
+// row boundary and never passes the stat's total (on 2026-11-30 a conversation
+// with imported day buckets read $21 scrolled back and $18 at the end: the
+// day's bucket was counted in "before" and its lines again in the stretch).
+// Sub-agents' lines carry their own timestamps: their spend lands where it
+// happened.
 //
 // Freshness: the value follows the conversation's usage row, which the
 // database moves on every ledger write for this conversation (and on a price
@@ -153,30 +162,55 @@ async function usageLinesOf(
   });
 }
 
-const LedgerBeforeSchema = z.object({
-  costUsd: z.number(),
+const LedgerSegmentSchema = z.object({
+  start: z.number().nullable(),
+  end: z.number().nullable(),
+  before: z.number(),
+  cost: z.number(),
   unpriced: z.array(z.string()),
 });
 
-/** The conversation's priced ledger hours before `hour`: their cost, and the models left unpriced. */
-async function ledgerBefore(
+/**
+ * The ledger rows `hour`'s reading is anchored on (`LedgerSegment`), and the
+ * models left unpriced before it — or null: the conversation has no ledger
+ * row at or before the hour (not counted yet), so it had cost nothing.
+ */
+async function ledgerSegment(
   conversationId: string,
   hour: Date,
-): Promise<z.infer<typeof LedgerBeforeSchema>> {
+): Promise<(LedgerSegment & { unpriced: string[] }) | null> {
   const v = claudeSpendHoursView;
+  const source = conversationSpendSource(conversationId);
+  const h = hour.toISOString();
   const [row] = await executeRows(db, {
-    label: "conversation cost before hour",
+    label: "conversation ledger segment",
     query: sql`
-      SELECT coalesce(sum(${v.costUsd}), 0)::float8 AS "costUsd",
+      WITH a AS (
+        SELECT max(${v.hour}) AS start FROM ${v}
+         WHERE ${v.source} = ${source} AND ${v.hour} <= ${h}::timestamptz
+      )
+      SELECT (extract(epoch FROM a.start) * 1000)::float8 AS start,
+             (SELECT extract(epoch FROM min(${v.hour})) * 1000 FROM ${v}
+               WHERE ${v.source} = ${source} AND ${v.hour} > ${h}::timestamptz
+             )::float8 AS "end",
+             coalesce(sum(${v.costUsd}) FILTER (WHERE ${v.hour} < a.start), 0)::float8 AS before,
+             coalesce(sum(${v.costUsd}) FILTER (WHERE ${v.hour} = a.start), 0)::float8 AS cost,
              coalesce(array_agg(DISTINCT ${v.model})
-                        FILTER (WHERE ${v.costUsd} IS NULL), '{}') AS unpriced
-        FROM ${v}
-       WHERE ${v.source} = ${conversationSpendSource(conversationId)}
-         AND ${v.hour} < ${hour.toISOString()}::timestamptz`,
-    row: LedgerBeforeSchema,
+                        FILTER (WHERE ${v.costUsd} IS NULL AND ${v.hour} < a.start), '{}') AS unpriced
+        FROM a
+        LEFT JOIN ${v} ON ${v.source} = ${source} AND ${v.hour} <= a.start
+       GROUP BY a.start`,
+    row: LedgerSegmentSchema,
   });
   if (!row) throw new Error("an aggregate answered no row");
-  return row;
+  if (row.start === null) return null;
+  return {
+    start: row.start,
+    end: row.end ?? Infinity,
+    before: row.before,
+    cost: row.cost,
+    unpriced: row.unpriced,
+  };
 }
 
 const HOUR_MS = 3_600_000;
@@ -206,29 +240,36 @@ export const conversationCostByHourServed = serveValue(conversationCostByHour, {
   },
   loader: async ({ id, hour: hourIso }, { followed }) => {
     const hour = new Date(hourIso);
+    const segment = await ledgerSegment(id, hour);
+    // Nothing counted at or before the hour: it had cost nothing yet.
+    if (segment === null)
+      return {
+        before: { costUsd: 0, unpricedModels: [] },
+        steps: [],
+        unpricedFrom: [],
+      };
     const sessionPaths = await resolveTranscriptPathsOf(
       followedTranscriptChain(followed),
     );
     const agents = await listSubagentEntries(sessionPaths.map(subagentDirOf));
-    const [before, files, rates] = await Promise.all([
-      ledgerBefore(id, hour),
+    const [files, rates] = await Promise.all([
       usageLinesOf(id, [
         ...sessionPaths,
         ...agents.map((a) => a.transcriptPath),
       ]),
-      ratesInForceAt(db, hour),
+      ratesInForceAt(db, new Date(segment.start)),
     ]);
-    const { steps, unpricedFrom } = costSteps(
+    const { atStart, steps, unpricedFrom } = costSteps(
       files,
+      segment,
       hour.getTime(),
       hour.getTime() + HOUR_MS,
-      before.costUsd,
       (bucket) => priceWithRates(rates, bucket),
     );
     return {
       before: {
-        costUsd: before.costUsd,
-        unpricedModels: [...before.unpriced].sort(),
+        costUsd: atStart,
+        unpricedModels: [...segment.unpriced].sort(),
       },
       steps,
       unpricedFrom,
