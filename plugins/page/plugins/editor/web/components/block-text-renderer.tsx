@@ -6,7 +6,6 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { FirstLine } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { rowDataOf } from "../../core";
 import type { BlockRegionProps, BlockRendererProps } from "../types";
@@ -71,37 +70,42 @@ export function BlockTextRenderer({
   let fallbackMarker: ReactNode;
   if (handle?.toggle) {
     fallbackMarker = (
-      // Seated on the text's FIRST line by the text's own metrics: the leaf's
-      // `py-xs` above it (`box-content`, so `1lh` stays the line and the
-      // padding sits outside it) and its document-scale line height — the
-      // gutter only inherits the smaller UI one, which put the box ~7px high.
-      <FirstLine
+      // Seated like the text's FIRST line, then centred on its CAPITALS (Notion
+      // parity): the outer span is one line of the text — the leaf's `py-xs`
+      // and its document-scale line height — and the box inside it is raised
+      // so its middle sits half a cap height above the baseline. Centring on
+      // the line box instead lands it a little low (the font's descender space
+      // sits under the baseline), and the gutter's own UI line height put it
+      // ~7px high. The box is 1rem, so half of it is 0.5rem.
+      <span
         className={cn(
-          "box-content py-xs",
+          "block py-xs",
           TEXT_VARIANT_CLASS[handle.textVariant ?? "body"],
         )}
       >
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={() =>
-            // `update` REPLACES the blob, so restate the block's other fields —
-            // but through `rowDataOf`, never a raw `{...data}` spread: the row's
-            // `text` is a ≤1 s-lagged projection of the content doc, and writing
-            // that snapshot back would revert whatever was typed in the last
-            // second. (`update` carries the projection across itself; see
-            // `preserveText`.)
-            editor.update({
-              ...rowDataOf(data),
-              [handle.toggle!.field]: !checked,
-            })
-          }
-          // Don't blur the editor before the onChange registers; the editable
-          // field flushes on blur anyway, but this keeps the caret put.
-          onMouseDown={(e) => e.preventDefault()}
-          className="accent-primary size-3.5"
-        />
-      </FirstLine>
+        <span className="inline-block size-4 align-[calc(0.5cap-0.5rem)]">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={() =>
+              // `update` REPLACES the blob, so restate the block's other fields —
+              // but through `rowDataOf`, never a raw `{...data}` spread: the row's
+              // `text` is a ≤1 s-lagged projection of the content doc, and writing
+              // that snapshot back would revert whatever was typed in the last
+              // second. (`update` carries the projection across itself; see
+              // `preserveText`.)
+              editor.update({
+                ...rowDataOf(data),
+                [handle.toggle!.field]: !checked,
+              })
+            }
+            // Don't blur the editor before the onChange registers; the editable
+            // field flushes on blur anyway, but this keeps the caret put.
+            onMouseDown={(e) => e.preventDefault()}
+            className="accent-primary block size-4"
+          />
+        </span>
+      </span>
     );
   } else if (handle?.ordinalMarker) {
     fallbackMarker = (

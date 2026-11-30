@@ -76,7 +76,9 @@ export function FlagRaiseToolView({
         align="start"
         className="rounded-md border border-warning/30 bg-warning/10 px-md py-sm"
       >
-        <FirstLine variant="caption">
+        {/* The icon leads whichever text follows: its first line is one of
+            that text's lines — body for the items, caption for a legacy reason. */}
+        <FirstLine variant={"items" in input ? "body" : "caption"}>
           <Icon icon={flagIcon} className={flagIconClass} />
         </FirstLine>
         {"items" in input ? (
