@@ -4,6 +4,7 @@ import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import {
@@ -70,7 +71,9 @@ export function AskPill({
           )}
         </Text>
         </Line>
-        {p !== null && p.unseen ? <StatusDot colorClass="bg-primary" /> : null}
+        {p !== null && p.unseen ? (
+          <StatusDot colorClass={paintClass("bg-primary")} />
+        ) : null}
       </Button>
       <EndThreadButton
         conversationId={conversationId}

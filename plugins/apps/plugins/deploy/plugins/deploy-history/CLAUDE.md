@@ -82,12 +82,13 @@ with `releaseDetailRoute` and `{ runId }` would make this chip a cross-app link.
     - `SiteTabs.View` "Deployments" → `DeployHistorySection`
     - `SiteOverview.Card` "deployments" → `DeployOverviewCard`
     - `SiteLive.Action` "open-run" → `SiteOpenRunAction`
-  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/deploy/deployments` ×10
     - `primitives/data-view` ×6
     - `network/live/live-state` ×3
     - `primitives/pane` ×3
     - `primitives/css/spacing` ×2
+    - `primitives/css/status-dot` ×2
     - `apps-core/tabs.useAppLinkProps`
     - `apps/deploy/box-link/site-row.SiteLive`
     - `apps/deploy/shell.Deploy`
@@ -96,7 +97,6 @@ with `releaseDetailRoute` and `{ runId }` would make this chip a cross-app link.
     - `primitives/css/badge.Badge`
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
-    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`
     - `primitives/link-gesture.linkProps`
@@ -106,10 +106,6 @@ with `releaseDetailRoute` and `{ runId }` would make this chip a cross-app link.
   - Exports (values): `DeployRunItemActions`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --primary`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-2xl`
     - `ui/tokens/density --space-xl`
   - Imported by: `apps/deploy/deploy-history/rollback`

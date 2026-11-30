@@ -10,5 +10,5 @@ export {
 
 export default {
   description:
-    "Single source of truth for build-run status display metadata — label, badge variant, and dot color per BuildStatus.",
+    "Single source of truth for build-run status display metadata — label and status tone (running live, success, failed, superseded / interrupted / killed faint, out-of-memory attention) per BuildStatus, its dot and badge variant derived from the tone.",
 } satisfies PluginDefinition;

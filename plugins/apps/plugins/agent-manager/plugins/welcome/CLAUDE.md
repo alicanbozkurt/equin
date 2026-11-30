@@ -11,10 +11,11 @@
   - Contributes:
     - `Pane.Register` "welcome"
     - `Shell.Sidebar` "New conversation"
-  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/kept-state` ×4
     - `primitives/pane` ×3
     - `network/live/live-state` ×2
+    - `primitives/css/status-dot` ×2
     - `tasks/launch-options` ×2
     - `conversations.useConversations`
     - `fields/date/format.useDateFormatter`
@@ -25,7 +26,6 @@
     - `primitives/css/line.Line`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/dom/web-storage.defineStore`
@@ -36,8 +36,6 @@
   - Exports (values): `welcomePane`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-2xl`
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-lg`

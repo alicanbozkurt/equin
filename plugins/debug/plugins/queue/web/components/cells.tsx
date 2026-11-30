@@ -1,6 +1,10 @@
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  STATUS_TONE_BADGE,
+  STATUS_TONE_TEXT,
+  StatusDot,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { useNow } from "@plugins/primitives/plugins/relative-time/web";
 import { HOLD_SPECS, type HoldClass } from "@plugins/infra/plugins/jobs/core";
@@ -99,8 +103,8 @@ export function StatusLabel({ status }: { status: JobListStatus }) {
   const meta = STATUS_META[status];
   return (
     <Inline gap="xs">
-      <StatusDot colorClass={meta.dot} />
-      <Text className={meta.text}>{meta.label}</Text>
+      <StatusDot tone={meta.tone} />
+      <Text className={STATUS_TONE_TEXT[meta.tone]}>{meta.label}</Text>
     </Inline>
   );
 }
@@ -109,7 +113,10 @@ export function StatusLabel({ status }: { status: JobListStatus }) {
 export function StatusBadge({ status }: { status: JobListStatus }) {
   const meta = STATUS_META[status];
   return (
-    <Badge variant={meta.badge} icon={<StatusDot colorClass={meta.dot} />}>
+    <Badge
+      variant={STATUS_TONE_BADGE[meta.tone]}
+      icon={<StatusDot tone={meta.tone} />}
+    >
       {meta.label}
     </Badge>
   );

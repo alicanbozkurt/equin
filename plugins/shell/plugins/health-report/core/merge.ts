@@ -11,8 +11,9 @@ import type {
  * Severity rank, worst first. `unknown` outranks `info` and `ok` so the
  * merged dot can never claim a known state before every row has vouched for
  * itself; `info` outranks `ok` so something worth knowing (a new version
- * waiting, a deploy under way) turns the dot blue, never hidden in green. `not-applicable`
- * ranks only rows (last); the merge never folds it.
+ * waiting, a deploy under way) turns the dot off green (a quiet grey), never
+ * hidden in green. `not-applicable` ranks only rows (last); the merge never
+ * folds it.
  */
 const RANK: Record<RowLevel, number> = {
   critical: 0,

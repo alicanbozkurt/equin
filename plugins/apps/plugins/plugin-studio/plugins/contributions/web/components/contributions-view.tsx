@@ -2,6 +2,7 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useMemo, useState } from "react";
 import { FilterChip } from "@plugins/primitives/plugins/filter-chips/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { SearchInput } from "@plugins/primitives/plugins/search/web";
 import {
   defineKept,
@@ -145,7 +146,9 @@ function ContributionsTables({ plugins }: { plugins: PluginNode[] }) {
                     <span className="font-medium">{table.label}</span>
                     <Badge
                       colorClass={
-                        active ? "bg-foreground/10 text-foreground" : undefined
+                        active
+                          ? paintClass("bg-foreground/10 text-foreground")
+                          : undefined
                       }
                     >
                       {count}

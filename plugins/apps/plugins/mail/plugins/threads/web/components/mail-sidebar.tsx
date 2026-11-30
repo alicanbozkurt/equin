@@ -16,6 +16,7 @@ import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import {
   DropdownMenuItem,
   Separator,
@@ -135,7 +136,7 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
         </Text>
         {dirtyFor(activeViewId) ? (
           <span title="Edited" aria-label="Edited" className="rail:hidden">
-            <StatusDot colorClass="bg-primary" />
+            <StatusDot colorClass={paintClass("bg-primary")} />
           </span>
         ) : null}
       </Line>

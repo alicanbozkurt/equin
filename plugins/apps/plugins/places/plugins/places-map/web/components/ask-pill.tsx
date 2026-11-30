@@ -2,6 +2,7 @@ import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Spinner } from "@plugins/primitives/plugins/css/plugins/spinner/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import {
@@ -72,7 +73,7 @@ export function AskPill({
         )}
       </Text>
       {p !== null && p.unseen && !shown ? (
-        <StatusDot colorClass="bg-primary" />
+        <StatusDot colorClass={paintClass("bg-primary")} />
       ) : null}
     </Button>
   );

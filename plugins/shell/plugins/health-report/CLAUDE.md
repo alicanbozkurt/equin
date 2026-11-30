@@ -54,10 +54,12 @@ HealthReport.Row({
   `{ state: "ok" | "info" | "attention" | "critical", summary, transitioning? }`,
   `{ state: "unknown", summary? }`, `{ state: "not-applicable", summary }` or
   `{ state: "absent" }`.
-- **`info` is "fine, and worth knowing"** (blue): a new version waiting, a
+- **`info` is "fine, and worth knowing"** (a quiet grey — `status-dot`'s
+  `neutral` tone: not a problem and not something running, so it wears no
+  status colour; blue means running): a new version waiting, a
   deploy under way. Not a problem — it is not counted, offers no `remedy`, and
-  joins the list from behind the chevron like any row that stands out. With `transitioning` it pulses:
-  work in progress. Use it instead of `ok` whenever green would hide something
+  joins the list from behind the chevron like any row that stands out. With `transitioning` it is
+  work in progress: it pulses in the `live` tone (blue — running now). Use it instead of `ok` whenever green would hide something
   the user would want to see, and instead of `attention` whenever nothing
   needs them.
 - **`unknown` is a state, not a stand-in.** Without a summary it means "not
@@ -113,7 +115,7 @@ HealthReport.Row({
 `mergeHealth` (`core/merge.ts`, pure, bun-tested): precedence
 `critical > attention > unknown > info > ok`, so the dot cannot claim a known
 state before every status row has reported, and something worth knowing turns
-it blue rather than hiding in green. `count` is the rows in attention or
+it off green (a quiet grey) rather than hiding in green. `count` is the rows in attention or
 critical (never `info`).
 `not-applicable` rows are skipped, exactly as if unregistered.
 The dot pulses while any row is not known yet or is `transitioning`.
@@ -134,7 +136,7 @@ alone, the watcher already holding builds back) folds as `ok` and adds its
 marks (a small icon beside the dot), so routine machine load never turns
 either dot orange. The row itself still draws attention, and the verdict still
 names it. This is not `info`: ambient is an attention the dot deliberately
-does not show; `info` is no problem at all, shown blue.
+does not show; `info` is no problem at all, shown grey.
 
 **The report is a plain list, the rest behind a "v"** (`placeRows`, pure,
 bun-tested). The rows are drawn in the slot's layout order, never by status, so
@@ -199,7 +201,7 @@ probes, is mounted per page.
 
 ## Plugin reference
 
-- Description: Unified health report: one dot merging every HealthReport.Row contribution (critical > attention > unknown > info > ok — info is blue: worth knowing, not a problem, so it is not counted — with a count of rows needing a look), opening a popover that lists the rows in the slot's reorder layout order, the layout's overflow rows behind a chevron at the end unless one needs a look. Owns the slot, and contributes its button as the action bar's leading mark (ActionBar.Lead); knows no contributor.
+- Description: Unified health report: one dot merging every HealthReport.Row contribution (critical > attention > unknown > info > ok — info is a quiet grey (the neutral status tone): worth knowing and not a problem, so it is not counted — blue (live) only while transitioning, work in progress; each level's dot is painted by its status tone — with a count of rows needing a look), opening a popover that lists the rows in the slot's reorder layout order, the layout's overflow rows behind a chevron at the end unless one needs a look. Owns the slot, and contributes its button as the action bar's leading mark (ActionBar.Lead); knows no contributor.
 - Web:
   - Slots: `HealthReport.Row`
   - Slot contributors:
@@ -223,10 +225,11 @@ probes, is mounted per page.
     - `HealthReport.Row` ← `tasks.worktree-identity`
     - `HealthReport.Row` ← `upstream`
   - Contributes: `ActionBar.Lead` → `HealthReportButton`
-  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/slot-render` ×6
     - `primitives/collapsible` ×4
     - `primitives/css/activity-ring` ×3
+    - `primitives/css/status-dot` ×3
     - `primitives/css/ui-kit` ×3
     - `primitives/error-boundary` ×2
     - `network/live/live-state.ResourceErrorInline`
@@ -236,7 +239,6 @@ probes, is mounted per page.
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/row.Row`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`
     - `primitives/loading.Loading`
     - `primitives/overlay/popover.InlinePopover`

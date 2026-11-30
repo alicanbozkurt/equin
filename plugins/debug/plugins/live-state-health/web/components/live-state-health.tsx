@@ -14,18 +14,24 @@ import {
   SectionLabel,
   Text,
 } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { ServerResourcesSection } from "./server-resources-section";
 
-/** Tailwind dot color per socket state — green=healthy, amber=transient, red=dead. */
-const SOCKET_DOT: Record<ChannelStatus, string> = {
-  unopened: "bg-muted-foreground",
-  open: "bg-success",
-  connecting: "bg-warning",
-  reconnecting: "bg-warning",
-  closed: "bg-destructive",
+/**
+ * Status tone per socket state — success = healthy, live = connecting now,
+ * attention = dropped and coming back, failed = dead, faint = not opened yet.
+ */
+const SOCKET_TONE: Record<ChannelStatus, StatusTone> = {
+  unopened: "faint",
+  open: "success",
+  connecting: "live",
+  reconnecting: "attention",
+  closed: "failed",
 };
 
 export function LiveStateHealth(): ReactElement {
@@ -79,7 +85,7 @@ function SocketRow({
 }): ReactElement {
   return (
     <Stack direction="row" gap="sm" align="center">
-      <StatusDot colorClass={SOCKET_DOT[status]} />
+      <StatusDot tone={SOCKET_TONE[status]} />
       <Text variant="body" className="w-24">
         {label}
       </Text>

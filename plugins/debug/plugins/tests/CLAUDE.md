@@ -84,13 +84,13 @@ files a task about the `test-file` subject under the Tests category.
     - `DataViewSlots.CollectionItemAction` "tests.file-status:investigate" → `CollectionInvestigate`
     - `DataViewSlots.CollectionItemAction` "tests.file-runs:investigate" → `CollectionInvestigate`
     - `DebugApp.Sidebar` "Tests"
-  - Uses: 41 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 44 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×6
     - `primitives/pane` ×6
+    - `primitives/css/status-dot` ×5
     - `config_v2` ×2
     - `network/live` ×2
     - `primitives/css/spacing` ×2
-    - `primitives/css/status-dot` ×2
     - `primitives/launch/investigate` ×2
     - `apps/debug/shell.DebugApp`
     - `config_v2/config-link.ConfigGearButton`
@@ -242,11 +242,7 @@ files a task about the `test-file` subject under the Tests category.
     - `worstStatus`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --destructive`
     - `ui/tokens/color-palette --muted`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
   - Imported by:

@@ -194,7 +194,8 @@ describe("BuildButton with history", () => {
     const { getByRole } = render(<BuildButton />);
     const status = getByRole("button", { name: "Build failed" });
     expect(trayOf(status)?.className).toContain("ring-destructive-solid/45");
-    expect(status.querySelector(".bg-destructive-solid")).not.toBeNull();
+    // The dot: the `failed` status tone.
+    expect(status.querySelector(".bg-destructive")).not.toBeNull();
   });
 
   it("server behind the bundle it serves: says so, red, and offers no Reload", () => {
@@ -203,7 +204,8 @@ describe("BuildButton with history", () => {
     const { getByRole, queryByRole } = render(<BuildButton />);
     const status = getByRole("button", { name: "Server out of date" });
     expect(trayOf(status)?.className).toContain("ring-destructive-solid/45");
-    expect(status.querySelector(".bg-destructive-solid")).not.toBeNull();
+    // The dot: the `failed` status tone.
+    expect(status.querySelector(".bg-destructive")).not.toBeNull();
     expect(queryByRole("button", { name: /reload/i })).toBeNull();
   });
 });

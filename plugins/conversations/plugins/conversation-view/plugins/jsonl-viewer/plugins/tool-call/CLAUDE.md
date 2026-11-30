@@ -97,7 +97,6 @@ JsonlViewerTool.Renderer({ match, icon?, input: Schema, partialInput?: PartialSc
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
     - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --control-height-xs`
     - `ui/tokens/density --space-sm`

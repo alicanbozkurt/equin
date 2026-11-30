@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { colorCssValue } from "@plugins/page/plugins/editor/core";
 import type { PageTagRow, TagColor } from "../../core";
@@ -44,7 +45,7 @@ export function TagChip({
     <Badge
       // The hue arrives as a style (a CSS var per tag), so the variant's own
       // color classes are replaced by none.
-      colorClass=""
+      colorClass={paintClass("")}
       style={softChipStyle(tag.color)}
       className={className}
       tooltip={tag.name}

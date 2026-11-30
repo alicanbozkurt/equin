@@ -63,11 +63,9 @@ export function PluginChangeCard({
             flush-right track instead of an `ml-auto` hint. */}
         <Fill />
         <Badge
-          colorClass={
-            plugin.status === "added"
-              ? "bg-success/15 text-success"
-              : "bg-info/15 text-info"
-          }
+          // A kind of change, worn like a git status chip (added green,
+          // modified blue) — the badge variants' look, not a status tone.
+          variant={plugin.status === "added" ? "success" : "info"}
           className={cn(rigidClass(), "font-semibold")}
         >
           {formatStatusLabel(plugin.status)}

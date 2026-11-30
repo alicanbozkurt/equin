@@ -1,12 +1,14 @@
-import type { BadgeVariant } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import type { JobListStatus, JobProblem } from "./job-rows";
 
-/** How one Jobs status presents: its label, dot colour, badge tint and text colour. */
+/**
+ * How one Jobs status presents: its label and its status tone. The dot
+ * (`<StatusDot tone>`), badge tint (`STATUS_TONE_BADGE`) and text colour
+ * (`STATUS_TONE_TEXT`) all derive from the tone.
+ */
 export interface StatusMeta {
   label: string;
-  dot: string;
-  badge: BadgeVariant;
-  text: string;
+  tone: StatusTone;
 }
 
 /**
@@ -15,48 +17,15 @@ export interface StatusMeta {
  * dot and a badge for the same row cannot disagree.
  */
 export const STATUS_META: Record<JobListStatus, StatusMeta> = {
-  pending: {
-    label: "Pending",
-    dot: "bg-info",
-    badge: "info",
-    text: "text-info",
-  },
-  running: {
-    label: "Running",
-    dot: "bg-warning",
-    badge: "warning",
-    text: "text-warning",
-  },
-  retrying: {
-    label: "Retrying",
-    dot: "bg-warning",
-    badge: "warning",
-    text: "text-warning",
-  },
-  dead: {
-    label: "Dead",
-    dot: "bg-destructive",
-    badge: "destructive",
-    text: "text-destructive",
-  },
-  succeeded: {
-    label: "Succeeded",
-    dot: "bg-success",
-    badge: "success",
-    text: "text-success",
-  },
-  failed: {
-    label: "Failed",
-    dot: "bg-destructive",
-    badge: "destructive",
-    text: "text-destructive",
-  },
-  suspended: {
-    label: "Suspended",
-    dot: "bg-muted-foreground",
-    badge: "muted",
-    text: "text-muted-foreground",
-  },
+  // Queued, not started yet.
+  pending: { label: "Pending", tone: "faint" },
+  running: { label: "Running", tone: "live" },
+  // Failed once and waiting for its next attempt: worth a look.
+  retrying: { label: "Retrying", tone: "attention" },
+  dead: { label: "Dead", tone: "failed" },
+  succeeded: { label: "Succeeded", tone: "success" },
+  failed: { label: "Failed", tone: "failed" },
+  suspended: { label: "Suspended", tone: "neutral" },
 };
 
 export const PROBLEM_LABEL: Record<JobProblem, string> = {

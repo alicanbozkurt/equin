@@ -25,7 +25,7 @@ import {
 } from "@plugins/shell/plugins/notifications/web";
 import {
   NotificationBody,
-  VARIANT_FILL,
+  VARIANT_TONE,
   notificationLink,
 } from "./notification-body";
 
@@ -103,7 +103,7 @@ export function NotificationsView(): ReactElement {
           // The variant dot leads it, in the row's own box.
           renderRow: (n: Notification) => (
             <Line className="gap-sm">
-              <StatusDot colorClass={VARIANT_FILL[n.variant]} />
+              <StatusDot tone={VARIANT_TONE[n.variant]} />
               <NotificationBody n={n} />
             </Line>
           ),

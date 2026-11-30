@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
@@ -10,17 +13,17 @@ import { useServerHealth } from "../hooks";
 
 /** One line of the health checklist: a verdict dot, what was checked, and why. */
 function CheckRow({
-  colorClass,
+  tone,
   label,
   detail,
 }: {
-  colorClass: string;
+  tone: StatusTone;
   label: string;
   detail: ReactNode;
 }) {
   return (
     <Stack direction="row" align="start" gap="sm">
-      <StatusDot colorClass={colorClass} />
+      <StatusDot tone={tone} />
       <Stack gap="none">
         <Text as="span" variant="label">
           {label}
@@ -55,7 +58,7 @@ export function ServerStatusSection({ server }: { server: Server }) {
   if (!health.found) {
     return (
       <CheckRow
-        colorClass="bg-muted-foreground"
+        tone="neutral"
         label="Not checked yet"
         detail="Run Check now, or the SSH connection test."
       />
@@ -66,7 +69,7 @@ export function ServerStatusSection({ server }: { server: Server }) {
   return (
     <Stack gap="md">
       <CheckRow
-        colorClass={row.ok ? "bg-success" : "bg-destructive"}
+        tone={row.ok ? "success" : "failed"}
         label={row.ok ? "Reachable over SSH" : "Not reachable over SSH"}
         detail={
           row.ok ? (
@@ -80,7 +83,7 @@ export function ServerStatusSection({ server }: { server: Server }) {
       />
       {row.ok && (
         <CheckRow
-          colorClass={row.platform ? "bg-success" : "bg-warning"}
+          tone={row.platform ? "success" : "attention"}
           label="Platform"
           detail={
             row.platform

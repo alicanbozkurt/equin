@@ -11,6 +11,7 @@ import {
   Badge,
   formatStatusLabel,
 } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -51,7 +52,7 @@ export function WorkflowNodeCard({
   const modelColor = node.model
     ? modelTier
       ? familyClass(modelTier)
-      : "bg-muted text-muted-foreground"
+      : paintClass("bg-muted text-muted-foreground")
     : null;
 
   return (

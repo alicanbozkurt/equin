@@ -10,6 +10,7 @@ import {
 } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/web";
 import { CollapsibleCard } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
@@ -184,7 +185,7 @@ function SubagentHeader({
       <Line className="gap-sm">
         {agentType && (
           <Badge
-            colorClass="bg-categorical-6/15 text-categorical-6"
+            colorClass={paintClass("bg-categorical-6/15 text-categorical-6")}
             className={cn(rigidClass(), "font-mono")}
           >
             {agentType}

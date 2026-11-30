@@ -313,7 +313,7 @@ function BackendRow({
   return (
     <Stack direction="row" align="center" gap="sm">
       <Stack direction="row" align="center" gap="xs">
-        <StatusDot colorClass={stale ? "bg-muted-foreground" : "bg-success"} />
+        <StatusDot tone={stale ? "attention" : "success"} />
         <Text variant="caption">{series.worktree}</Text>
       </Stack>
       <Fill>

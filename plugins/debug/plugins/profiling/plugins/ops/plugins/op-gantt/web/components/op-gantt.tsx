@@ -9,7 +9,14 @@ import type { Activation } from "@plugins/primitives/plugins/link-gesture/core";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  paintClass,
+  type PaintClass,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import type { Lane } from "@plugins/infra/plugins/host/plugins/host-admission/core";
@@ -136,9 +143,11 @@ export interface OpGanttProps {
 // ── Visual language ─────────────────────────────────────────────────────────
 // Three orthogonal channels so a bar is never ambiguous:
 //
-//   • TYPE_FILL answers "what is this?" — the base bar's fill, keyed on kind.
-//     Cool/semantic hues. NEVER changes with status.
-//   • WAIT_FILL answers "what is it blocked on?" — the overlay segments, keyed
+//   • TYPE_PAINT answers "what is this?" — the base bar's fill, keyed on kind.
+//     Cool hues: the primary accent and the categorical group — never a
+//     status colour (green / blue / amber / red mean how something went, so
+//     a kind cannot wear them). NEVER changes with status.
+//   • WAIT_PAINT answers "what is it blocked on?" — the overlay segments, keyed
 //     on wait kind. Warm hues, drawn from the `categorical` token group (which
 //     exists precisely to supply N mutually-distinguishable, light+dark-tested
 //     hues — see plugins/ui/plugins/tokens/plugins/categorical). The warm/cool
@@ -150,20 +159,38 @@ export interface OpGanttProps {
 //     ok → solid, in-flight → pulsing, failed/interrupted → red ring. Status
 //     NEVER recolors the fill.
 //
-// This is why a running push is green+pulsing (not blue) and a failed build is
-// blue+red-ring (not a different hue): color = type, ring = error.
-const TYPE_FILL: Record<OpKind, string> = {
-  build: "bg-info",
-  push: "bg-success",
-  // No semantic status token means "check", and every warm hue is spoken for by
-  // a wait — so a check takes the one strongly-saturated cool hue neither the
-  // other kinds nor any wait uses.
-  check: "bg-categorical-5",
+// This is why a running push is teal+pulsing and a failed build is
+// primary+red-ring (not a different hue): color = type, ring = error.
+//
+// Each kind carries its solid fill and its 15% tint (a kind's chip), as two
+// literals so both stay checkable PaintClasses.
+const TYPE_PAINT: Record<OpKind, { fill: PaintClass; tint: PaintClass }> = {
+  build: { fill: paintClass("bg-primary"), tint: paintClass("bg-primary/15") },
+  // The one categorical hue no other kind or wait uses.
+  push: {
+    fill: paintClass("bg-categorical-2"),
+    tint: paintClass("bg-categorical-2/15"),
+  },
+  // Every warm hue is spoken for by a wait — so a check takes a
+  // strongly-saturated cool hue neither the other kinds nor any wait uses.
+  check: {
+    fill: paintClass("bg-categorical-5"),
+    tint: paintClass("bg-categorical-5/15"),
+  },
   // The ops that only ever contend for the host grant: the next unused
   // categorical hues (1 and 3/4/8/9 are the waits).
-  test: "bg-categorical-6",
-  e2e: "bg-categorical-7",
-  script: "bg-categorical-10",
+  test: {
+    fill: paintClass("bg-categorical-6"),
+    tint: paintClass("bg-categorical-6/15"),
+  },
+  e2e: {
+    fill: paintClass("bg-categorical-7"),
+    tint: paintClass("bg-categorical-7/15"),
+  },
+  script: {
+    fill: paintClass("bg-categorical-10"),
+    tint: paintClass("bg-categorical-10/15"),
+  },
 };
 
 // A warm severity ramp: benign self-inflicted queueing (amber → orange), then
@@ -172,14 +199,29 @@ const TYPE_FILL: Record<OpKind, string> = {
 // that can never co-occur on one bar (a push never takes the build lock, a
 // build never takes the push mutex), so the weakest contrast pair is the one
 // you never have to tell apart in place.
-const WAIT_FILL: Record<WaitKind, string> = {
-  "push-mutex": "bg-categorical-3",
-  "build-lock": "bg-categorical-9",
-  "host-grant": "bg-categorical-4",
-  "duress-valve": "bg-categorical-8",
+const WAIT_PAINT: Record<WaitKind, { fill: PaintClass; tint: PaintClass }> = {
+  "push-mutex": {
+    fill: paintClass("bg-categorical-3"),
+    tint: paintClass("bg-categorical-3/15"),
+  },
+  "build-lock": {
+    fill: paintClass("bg-categorical-9"),
+    tint: paintClass("bg-categorical-9/15"),
+  },
+  "host-grant": {
+    fill: paintClass("bg-categorical-4"),
+    tint: paintClass("bg-categorical-4/15"),
+  },
+  "duress-valve": {
+    fill: paintClass("bg-categorical-8"),
+    tint: paintClass("bg-categorical-8/15"),
+  },
   // Cool, not on the warm ramp: an in-flight wait is not contention — it is
   // this op riding on another's run, and costs the host nothing.
-  "in-flight": "bg-categorical-1",
+  "in-flight": {
+    fill: paintClass("bg-categorical-1"),
+    tint: paintClass("bg-categorical-1/15"),
+  },
 };
 
 /** Where a wait sits on its op's wall-clock bar: its wall fields, else (legacy) its monotonic ones. */
@@ -203,13 +245,23 @@ export function sleepLabel(sleep: OpSleep): string {
 }
 
 /** The fill a kind's base bar uses — for consumers rendering the same op elsewhere. */
-export function opFillClass(kind: OpKind): string {
-  return TYPE_FILL[kind];
+export function opFillClass(kind: OpKind): PaintClass {
+  return TYPE_PAINT[kind].fill;
+}
+
+/** A kind's 15% tint — the background of a chip naming the kind. */
+export function opTintClass(kind: OpKind): PaintClass {
+  return TYPE_PAINT[kind].tint;
 }
 
 /** The fill a wait's segment uses — for consumers rendering the same op elsewhere. */
-export function waitFillClass(kind: WaitKind): string {
-  return WAIT_FILL[kind];
+export function waitFillClass(kind: WaitKind): PaintClass {
+  return WAIT_PAINT[kind].fill;
+}
+
+/** A wait's 15% tint — the background of a chip naming the wait. */
+export function waitTintClass(kind: WaitKind): PaintClass {
+  return WAIT_PAINT[kind].tint;
 }
 
 type EventStatus = "ok" | "running" | "failed" | "interrupted";
@@ -222,13 +274,13 @@ const STATUS_TREATMENT: Record<EventStatus, string> = {
   interrupted: "ring-1 ring-inset ring-destructive",
 };
 
-// Status dot in the row label — summarizes the worktree's last op. Mirrors the
-// bar language: green = landed, green-pulse = in flight, red = failed/interrupted.
-const STATUS_DOT: Record<EventStatus, string> = {
-  ok: "bg-success",
-  running: "bg-success animate-pulse",
-  failed: "bg-destructive",
-  interrupted: "bg-destructive",
+// Status dot in the row label — summarizes the worktree's last op, by its
+// status tone: green = landed, blue pulse = in flight, red = failed/interrupted.
+const STATUS_TONE: Record<EventStatus, StatusTone> = {
+  ok: "success",
+  running: "live",
+  failed: "failed",
+  interrupted: "failed",
 };
 
 /**
@@ -342,17 +394,24 @@ function OpLegend({
       ...[...kinds].map((k) => ({
         key: `kind:${k}`,
         label: k,
-        fill: TYPE_FILL[k],
+        fill: TYPE_PAINT[k].fill,
         hatched: false,
       })),
       ...[...waits].map((w) => ({
         key: `wait:${w}`,
         label: `${w} wait`,
-        fill: WAIT_FILL[w],
+        fill: WAIT_PAINT[w].fill,
         hatched: false,
       })),
       ...(asleep
-        ? [{ key: "asleep", label: "Asleep", fill: HATCH_CLASS, hatched: true }]
+        ? [
+            {
+              key: "asleep",
+              label: "Asleep",
+              fill: paintClass(HATCH_CLASS),
+              hatched: true,
+            },
+          ]
         : []),
     ];
   }, [groups]);
@@ -404,7 +463,7 @@ function OpRow({
   opActivation?: (op: OpEntry, worktree: string) => Activation;
 }): ReactElement {
   const lastOp = group.ops[group.ops.length - 1];
-  const dotColor = lastOp ? STATUS_DOT[opStatus(lastOp)] : TYPE_FILL.build;
+  const lastStatus = lastOp ? opStatus(lastOp) : null;
   // Each op's own FULL span, summed. Never `waits + hold` — that omits the work
   // gaps between the waits and would under-report every build.
   const totalDuration = group.ops.reduce((sum, op) => sum + op.totalMs, 0);
@@ -444,7 +503,14 @@ function OpRow({
         // Bare worktree id stays discoverable on hover even when a title shows.
         title={worktreeLabel}
       >
-        <StatusDot colorClass={dotColor} />
+        {lastStatus ? (
+          <StatusDot
+            tone={STATUS_TONE[lastStatus]}
+            className={lastStatus === "running" ? "animate-pulse" : undefined}
+          />
+        ) : (
+          <StatusDot tone="neutral" />
+        )}
         <span
           className={cn(
             "truncate text-2xs text-muted-foreground",
@@ -536,7 +602,7 @@ function OpBar({
         y="fill"
         className={cn(
           "rounded-md transition-opacity",
-          TYPE_FILL[op.kind],
+          TYPE_PAINT[op.kind].fill,
           STATUS_TREATMENT[status],
           hovered?.id === markerSpan.id || singledOut
             ? "opacity-100"
@@ -575,7 +641,7 @@ function OpBar({
         y="fill"
         className={cn(
           "rounded-md transition-opacity",
-          TYPE_FILL[op.kind],
+          TYPE_PAINT[op.kind].fill,
           STATUS_TREATMENT[status],
           hovered?.id === baseSpan.id || singledOut
             ? "opacity-100"
@@ -611,7 +677,7 @@ function OpBar({
             y="fill"
             className={cn(
               "rounded-sm transition-opacity",
-              WAIT_FILL[wait.kind],
+              WAIT_PAINT[wait.kind].fill,
               hovered?.id === waitSpan.id ? "opacity-100" : "opacity-90",
               clickable && "cursor-pointer",
             )}

@@ -281,9 +281,10 @@ notification, unbounded, as a DataView (`web/components/notifications-view.tsx`)
     - `ActionBar.Item` → `BellButton`
     - `Notifications.Action` "open"
     - `Notifications.Action` "reload"
-  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 51 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tab-origin` ×4
     - `infra/endpoints` ×3
+    - `primitives/css/status-dot` ×3
     - `primitives/css/ui-kit` ×3
     - `ids` ×2
     - `network/live/live-state` ×2
@@ -305,7 +306,6 @@ notification, unbounded, as a DataView (`web/components/notifications-view.tsx`)
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/css/toggle-chip.ToggleChip`
@@ -418,8 +418,8 @@ notification, unbounded, as a DataView (`web/components/notifications-view.tsx`)
     - `notificationsRoute`
     - `NotificationStateSchema`
 - Cross-plugin:
-  - Uses tokens: 29 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×13
+  - Uses tokens: 27 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×11
     - `ui/tokens/type-scale` ×8
     - `ui/tokens/density` ×6
     - `ui/tokens/shape` ×2

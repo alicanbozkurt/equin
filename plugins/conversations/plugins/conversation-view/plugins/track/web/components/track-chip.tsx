@@ -2,6 +2,7 @@ import { rowOrStale } from "@plugins/network/plugins/live/web";
 import { conversationPane } from "@plugins/conversations/plugins/conversation-view/web";
 import { useConversationById } from "@plugins/conversations/web";
 import { HeaderChip } from "@plugins/conversations/plugins/conversation-view/plugins/header/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { TRACK_META } from "@plugins/tasks/plugins/task-track/core";
@@ -35,7 +36,9 @@ function TaskTrackChip({ taskId }: { taskId: string }) {
     );
   }
   return (
-    <HeaderChip colorClass="bg-chip text-subtle-foreground border-border">
+    <HeaderChip
+      colorClass={paintClass("bg-chip text-subtle-foreground border-border")}
+    >
       {TRACK_META[result.data].label}
     </HeaderChip>
   );

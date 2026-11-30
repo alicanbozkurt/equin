@@ -57,9 +57,6 @@ close that loop — this child sits beside it, importing both.
     - `primitives/css/ui-kit.Separator`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --primary-text`
-    - `ui/tokens/color-palette --success`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --spacing`
 

@@ -13,7 +13,11 @@ import {
   Inset,
   Stack,
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  STATUS_TONE_BADGE,
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -42,6 +46,7 @@ export function ClaudeCliCallDetail({ call }: { call: ClaudeCliCall }) {
   const fmt = useDateFormatter();
   const meta = modelMeta(call.model);
   const isError = call.error !== null;
+  const outcomeTone: StatusTone = isError ? "failed" : "success";
   const isSlow = call.durationMs > SLOW_CALL_MS;
   const context = Object.entries(call.sourceContext ?? {});
   return (
@@ -51,18 +56,12 @@ export function ClaudeCliCallDetail({ call }: { call: ClaudeCliCall }) {
           {call.sourceName}
         </Text>
         <Badge colorClass={familyClass(meta.family)}>{meta.label}</Badge>
-        {isError ? (
-          <Badge
-            variant="destructive"
-            icon={<StatusDot colorClass="bg-destructive" />}
-          >
-            Failed
-          </Badge>
-        ) : (
-          <Badge variant="success" icon={<StatusDot colorClass="bg-success" />}>
-            Succeeded
-          </Badge>
-        )}
+        <Badge
+          variant={STATUS_TONE_BADGE[outcomeTone]}
+          icon={<StatusDot tone={outcomeTone} />}
+        >
+          {isError ? "Failed" : "Succeeded"}
+        </Badge>
       </Cluster>
 
       <Surface level="base" className={WELL_CLASS}>

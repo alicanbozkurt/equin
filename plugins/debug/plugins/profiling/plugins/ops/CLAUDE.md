@@ -87,12 +87,13 @@ The orphan reconciler lives in `op-log/plugins/op-store` (`reconcile.ts`).
   - Contributes:
     - `Profiling.Section` → `OpSection`
     - `Pane.Register` "debug-profiling-op-detail"
-  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `debug/profiling/ops/op-gantt` ×8
     - `debug/profiling` ×8
-    - `debug/profiling/ops/op-gantt` ×6
     - `primitives/pane` ×4
     - `primitives/css/badge` ×2
     - `primitives/css/spacing` ×2
+    - `primitives/css/status-dot` ×2
     - `primitives/css/text` ×2
     - `conversations/conversation-view.conversationPane`
     - `conversations.useConversationTitleBySlug`

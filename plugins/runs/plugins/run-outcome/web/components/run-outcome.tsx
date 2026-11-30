@@ -8,39 +8,51 @@ import {
   Badge,
   type BadgeVariant,
 } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  STATUS_TONE_BADGE,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 
 /**
- * Run-outcome display metadata — the shape `BUILD_STATUS_META` established, for
- * the vocabulary every kind shares. The label and tint are the vocabulary's own
- * (`RUN_OUTCOME_OPTIONS_META`, core); the dot colour is the browser's.
+ * What each outcome means, as a status tone (`status-dot`'s vocabulary) — the
+ * browser's one fact beside the vocabulary's label. The dot and the badge
+ * derive from it; core's option tint (`RUN_OUTCOME_OPTIONS_META`) names the
+ * same variants.
  */
-const DOT_COLOR_CLASS: Record<RunOutcome, string> = {
-  running: "bg-warning animate-pulse",
-  succeeded: "bg-success",
-  partial: "bg-warning",
-  failed: "bg-destructive",
-  canceled: "bg-muted-foreground/60",
-  "needs-approval": "bg-warning",
+const OUTCOME_TONE: Record<RunOutcome, StatusTone> = {
+  running: "live",
+  succeeded: "success",
+  partial: "attention",
+  failed: "failed",
+  canceled: "faint",
+  "needs-approval": "attention",
 };
 
-export const RUN_OUTCOME_META: Record<
-  RunOutcome,
-  { label: string; badgeVariant: BadgeVariant; dotColorClass: string }
-> = Object.fromEntries(
-  RUN_OUTCOMES.map((o) => [
-    o,
-    {
-      label: RUN_OUTCOME_OPTIONS_META[o].label,
-      badgeVariant: RUN_OUTCOME_OPTIONS_META[o].variant,
-      dotColorClass: DOT_COLOR_CLASS[o],
-    },
-  ]),
-) as Record<
-  RunOutcome,
-  { label: string; badgeVariant: BadgeVariant; dotColorClass: string }
->;
+type RunOutcomeMeta = {
+  label: string;
+  /** What the outcome means; the dot and the badge colour derive from it. */
+  tone: StatusTone;
+  badgeVariant: BadgeVariant;
+};
+
+/**
+ * Run-outcome display metadata — the shape `BUILD_STATUS_META` established, for
+ * the vocabulary every kind shares. The label is the vocabulary's own
+ * (`RUN_OUTCOME_OPTIONS_META`, core); the tone is the browser's.
+ */
+export const RUN_OUTCOME_META: Record<RunOutcome, RunOutcomeMeta> =
+  Object.fromEntries(
+    RUN_OUTCOMES.map((o) => [
+      o,
+      {
+        label: RUN_OUTCOME_OPTIONS_META[o].label,
+        tone: OUTCOME_TONE[o],
+        badgeVariant: STATUS_TONE_BADGE[OUTCOME_TONE[o]],
+      },
+    ]),
+  ) as Record<RunOutcome, RunOutcomeMeta>;
 
 /**
  * The filter / group-by option list. Derived from the vocabulary rather than
@@ -56,7 +68,12 @@ export const RUN_OUTCOME_OPTIONS: { value: RunOutcome; label: string }[] =
 
 /** The outcome as a dot alone, for a row that carries its own label. */
 export function RunOutcomeDot({ outcome }: { outcome: RunOutcome }): ReactNode {
-  return <StatusDot colorClass={RUN_OUTCOME_META[outcome].dotColorClass} />;
+  return (
+    <StatusDot
+      tone={RUN_OUTCOME_META[outcome].tone}
+      className={outcome === "running" ? "animate-pulse" : undefined}
+    />
+  );
 }
 
 /** Dot + label, for a list row or a table cell. */
@@ -67,7 +84,7 @@ export function RunOutcomeChip({
 }): ReactNode {
   return (
     <Inline gap="xs">
-      <StatusDot colorClass={RUN_OUTCOME_META[outcome].dotColorClass} />
+      <RunOutcomeDot outcome={outcome} />
       {RUN_OUTCOME_META[outcome].label}
     </Inline>
   );
@@ -83,7 +100,7 @@ export function RunOutcomeBadge({
   return (
     <Badge
       variant={meta.badgeVariant}
-      icon={<StatusDot colorClass={meta.dotColorClass} />}
+      icon={<RunOutcomeDot outcome={outcome} />}
     >
       {meta.label}
     </Badge>

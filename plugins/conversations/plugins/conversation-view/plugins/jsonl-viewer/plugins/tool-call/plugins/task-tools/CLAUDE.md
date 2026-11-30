@@ -16,17 +16,13 @@ Renders Claude Code's native task tools (TaskCreate, TaskUpdate, TaskGet, TaskLi
     - `renderer` "TaskOutput" → `ParsedToolView`
     - `renderer` "TaskStop" → `ParsedToolView`
     - `JsonlViewer.Overlay` "task-progress" → `TaskProgressOverlay`
-  - Uses:
-    - `conversations/conversation-view/jsonl-viewer.JsonlViewer`
-    - `conversations/conversation-view/jsonl-viewer.useWholeTranscript`
-    - `conversations/conversation-view/jsonl-viewer/tool-call.JsonlViewerTool`
-    - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`
-    - `conversations/conversation-view/jsonl-viewer/tool-call.ToolOutput`
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations/conversation-view/jsonl-viewer/tool-call` ×3
+    - `conversations/conversation-view/jsonl-viewer` ×2
+    - `primitives/collapsible` ×2
+    - `primitives/css/badge` ×2
+    - `primitives/css/status-dot` ×2
     - `network/live/live-state.matchResource`
-    - `primitives/collapsible.FoldMotion`
-    - `primitives/collapsible.useCollapsible`
-    - `primitives/css/badge.Badge`
-    - `primitives/css/badge.formatStatusLabel`
     - `primitives/css/center.Center`
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
@@ -59,8 +55,8 @@ Renders Claude Code's native task tools (TaskCreate, TaskUpdate, TaskGet, TaskLi
     - `TaskRefInputSchema`
     - `TaskUpdateInputSchema`
 - Cross-plugin:
-  - Uses tokens: 23 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×9
+  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×8
     - `ui/tokens/density` ×5
     - `ui/tokens/type-scale` ×5
     - `ui/tokens/shape` ×2

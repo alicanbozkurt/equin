@@ -9,7 +9,10 @@ import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  type StatusDotPaint,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { readAgentList } from "@plugins/tasks/plugins/orchestration/plugins/message/core";
@@ -20,14 +23,16 @@ function headword(standing: string): string {
   return standing.split(/ \(| · /, 1)[0]!;
 }
 
-const STANDING_DOT: Record<string, string> = {
-  starting: "bg-info/50",
-  working: "bg-info",
-  "waiting on the user": "bg-warning",
-  stuck: "bg-warning",
-  idle: "bg-muted-foreground/60",
-  stopped: "bg-muted-foreground/40",
-  closed: "bg-muted-foreground/25",
+// A standing's dot, by status tone (the conversation dot's vocabulary):
+// running is live, waiting on you attention, at rest neutral, over faint.
+const STANDING_DOT: Partial<Record<string, StatusDotPaint>> = {
+  starting: { tone: "neutral", hollow: true },
+  working: { tone: "live" },
+  "waiting on the user": { tone: "attention" },
+  stuck: { tone: "attention" },
+  idle: { tone: "neutral" },
+  stopped: { tone: "faint" },
+  closed: { tone: "faint", hollow: true },
 };
 
 /** "3 working, 1 idle" — the agents' standings, most common first. */
@@ -87,9 +92,7 @@ export function ListAgentsView({
                 key={line.conversationId}
                 size="sm"
                 icon={
-                  <StatusDot
-                    colorClass={STANDING_DOT[word] ?? "bg-muted-foreground/40"}
-                  />
+                  <StatusDot {...(STANDING_DOT[word] ?? { tone: "faint" })} />
                 }
                 title={`${line.taskId} · ${line.conversationId}`}
                 {...activationProps(opener.toggle(line.conversationId))}

@@ -1,5 +1,10 @@
 import type { ReactNode } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
+import {
+  STATUS_TONE_TEXT,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { Passthrough } from "@plugins/primitives/plugins/passthrough/core";
 import type { Tooltipped } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -16,11 +21,13 @@ export type StatTone = "muted" | "attention" | "alert";
 // axis a contribution gets, and it moves the ink alone — a status strip that
 // starts painting filled colour blocks over the transcript is exactly the
 // noise this strip exists to avoid.
-const PLATE = "bg-background/80 backdrop-blur-sm";
-const INK: Record<StatTone, string> = {
-  muted: "text-muted-foreground/60",
-  attention: "text-warning",
-  alert: "text-destructive",
+// The ink is the status tone's text colour (`status-dot`), so an attention
+// stat wears the same amber as every other thing that needs a look.
+const PLATE = paintClass("bg-background/80 backdrop-blur-sm");
+const INK: Record<StatTone, StatusTone> = {
+  muted: "faint",
+  attention: "attention",
+  alert: "failed",
 };
 
 /**
@@ -51,8 +58,9 @@ export function StatBadge({
   const badge = (
     <Badge
       as={as}
-      colorClass={`${PLATE} ${INK[tone]}`}
+      colorClass={PLATE}
       className={cn(
+        STATUS_TONE_TEXT[INK[tone]],
         "pointer-events-auto",
         as === "button" && "cursor-pointer hover:text-foreground",
       )}

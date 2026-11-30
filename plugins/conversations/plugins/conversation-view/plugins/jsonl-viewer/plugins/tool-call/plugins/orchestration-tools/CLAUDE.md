@@ -27,6 +27,7 @@
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Stack`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/status-dot.StatusDotPaint`
     - `primitives/css/text.Text`
     - `primitives/link-gesture.activationProps`
     - `primitives/markdown.Markdown`
@@ -36,9 +37,7 @@
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --pad-row-x`
     - `ui/tokens/type-scale --font-scale`
     - `ui/tokens/type-scale --font-size-caption`

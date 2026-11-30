@@ -93,12 +93,9 @@ const overrides = fieldOverrides(claudeCliCalls, {
   status: {
     header: false,
     label: "Status",
-    cell: (r) =>
-      r.status === "error" ? (
-        <StatusDot colorClass="bg-destructive" />
-      ) : (
-        <StatusDot colorClass="bg-success" />
-      ),
+    cell: (r) => (
+      <StatusDot tone={r.status === "error" ? "failed" : "success"} />
+    ),
     width: "2rem",
   },
   createdAt: {

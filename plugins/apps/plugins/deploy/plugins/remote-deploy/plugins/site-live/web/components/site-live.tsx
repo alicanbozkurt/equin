@@ -53,13 +53,14 @@ export function DeployingSection({ site }: SiteLiveProps): ReactNode {
           const step = (
             <Inline key={phase.id} gap="xs" className={rigidClass()}>
               <StatusDot
-                colorClass={cn(
+                tone={
                   state === "done"
-                    ? "bg-success"
+                    ? "success"
                     : state === "active"
-                      ? "bg-primary-text animate-pulse"
-                      : "bg-border",
-                )}
+                      ? "live"
+                      : "faint"
+                }
+                className={state === "active" ? "animate-pulse" : undefined}
               />
               <Text
                 as="span"

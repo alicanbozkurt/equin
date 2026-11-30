@@ -1,36 +1,59 @@
 import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  STATUS_TONE_TEXT,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import type { HealthLevel, HealthState, RowLevel } from "../../core";
 
-/** The dot's fill for each level. Theme tokens only. */
-export const DOT_CLASS: Record<HealthLevel, ClassName> = {
-  ok: cn("bg-success"),
-  info: cn("bg-info"),
-  attention: cn("bg-warning"),
-  critical: cn("bg-destructive"),
-  unknown: cn("bg-muted-foreground/50"),
+/**
+ * What each level means, as a status tone (`status-dot`'s vocabulary) — the
+ * dot's paint and a needs-a-look summary's colour derive from it. `info` is
+ * `neutral`: worth knowing, but neither a problem nor work running, so it
+ * wears no status colour — unless it is transitioning (a deploy under way),
+ * which is work running right now: `live` (see `dotTone`).
+ */
+export const LEVEL_TONE: Record<HealthLevel, StatusTone> = {
+  ok: "success",
+  info: "neutral",
+  attention: "attention",
+  critical: "failed",
+  unknown: "neutral",
 };
+
+/**
+ * The tone a level's dot wears: its `LEVEL_TONE`, except an `info` row that is
+ * transitioning — work in progress — which is `live`.
+ */
+export function dotTone(
+  level: HealthLevel,
+  transitioning: boolean,
+): StatusTone {
+  return level === "info" && transitioning ? "live" : LEVEL_TONE[level];
+}
 
 /**
  * The halo the bar's dot wears: a 3px ring of its own tone at 18%, so the
  * one always-visible mark in the action bar reads as a lit status light
- * rather than a speck. Not-known-yet has none — it is not a status yet. The
- * report's own rows draw the plain dot.
+ * rather than a speck. Keyed by the dot's tone, so the halo cannot disagree
+ * with the dot. Not-known-yet has none — it is not a status yet. The report's
+ * own rows draw the plain dot.
  */
-export const DOT_HALO_CLASS: Record<HealthLevel, ClassName> = {
-  ok: cn("ring-3 ring-success/18"),
-  info: cn("ring-3 ring-info/18"),
+export const DOT_HALO_CLASS: Record<StatusTone, ClassName> = {
+  live: cn("ring-3 ring-info/18"),
   attention: cn("ring-3 ring-warning/18"),
-  critical: cn("ring-3 ring-destructive/18"),
-  unknown: cn(""),
+  success: cn("ring-3 ring-success/18"),
+  failed: cn("ring-3 ring-destructive/18"),
+  neutral: cn("ring-3 ring-muted-foreground/18"),
+  faint: cn("ring-3 ring-muted-foreground/18"),
 };
 
 /** Summary text colour: only a row that needs a look is tinted (an `info` row's dot says it; its words stay quiet). */
 export const SUMMARY_CLASS: Record<RowLevel, ClassName> = {
   ok: cn("text-muted-foreground"),
   info: cn("text-muted-foreground"),
-  attention: cn("text-warning"),
-  critical: cn("text-destructive"),
+  attention: cn(STATUS_TONE_TEXT[LEVEL_TONE.attention]),
+  critical: cn(STATUS_TONE_TEXT[LEVEL_TONE.critical]),
   unknown: cn("text-muted-foreground"),
   "not-applicable": cn("text-muted-foreground"),
   absent: cn("text-muted-foreground"),

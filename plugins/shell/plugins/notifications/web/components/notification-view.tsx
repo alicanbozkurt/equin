@@ -9,6 +9,7 @@ import {
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import {
   tabOriginLabel,
@@ -28,7 +29,11 @@ import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { useShowCustomToast } from "@plugins/shell/plugins/toast/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  STATUS_TONE_TEXT,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import {
   Fill,
   fillClasses,
@@ -107,14 +112,17 @@ const errorIcon = symbol("error");
 const warningIcon = symbol("warning");
 const resolvedIcon = symbol("check-circle");
 
-/** Each state tone's own glyph and tint, on its state line. */
+/**
+ * Each state tone's own glyph and what it means, as a status tone
+ * (`status-dot`'s vocabulary) — its line's tint derives from it.
+ */
 const STATE_TONE: Record<
   NotificationState["tone"],
-  { icon: IconRef; className: string }
+  { icon: IconRef; tone: StatusTone }
 > = {
-  pending: { icon: symbol("schedule"), className: "text-muted-foreground" },
-  resolved: { icon: symbol("check"), className: "text-success" },
-  recurred: { icon: symbol("replay"), className: "text-destructive" },
+  pending: { icon: symbol("schedule"), tone: "neutral" },
+  resolved: { icon: symbol("check"), tone: "success" },
+  recurred: { icon: symbol("replay"), tone: "failed" },
 };
 
 /**
@@ -126,13 +134,16 @@ const STATE_TONE: Record<
  */
 function glyph(n: NotificationContent): { icon: IconRef; className: string } {
   if (n.state?.tone === "resolved") {
-    return { icon: resolvedIcon, className: "text-success" };
+    return { icon: resolvedIcon, className: STATUS_TONE_TEXT.success };
   }
   if (n.variant === "error") {
-    return { icon: n.icon ?? errorIcon, className: "text-destructive" };
+    return { icon: n.icon ?? errorIcon, className: STATUS_TONE_TEXT.failed };
   }
   if (n.variant === "warning") {
-    return { icon: n.icon ?? warningIcon, className: "text-warning" };
+    return {
+      icon: n.icon ?? warningIcon,
+      className: STATUS_TONE_TEXT.attention,
+    };
   }
   return {
     icon: n.icon ?? CATEGORY_ICON[n.category],
@@ -450,7 +461,7 @@ const closeIcon = symbol("close");
 function StateLine({ state }: { state: NotificationState }): ReactElement {
   const tone = STATE_TONE[state.tone];
   return (
-    <Line className={cn("gap-xs", tone.className)}>
+    <Line className={cn("gap-xs", STATUS_TONE_TEXT[tone.tone])}>
       <Icon icon={tone.icon} className="icon-auto" />
       <Text variant="caption" className="truncate">
         {state.text}
@@ -559,7 +570,11 @@ function NotificationLayout({
             <Pin as="span" to="left" offset="sm" outset decorative>
               {/* The compact dot: it lives in the row's leading padding. */}
               <ControlSizeProvider size="xs">
-                <StatusDot colorClass="bg-info" className="block" />
+                {/* Unread is a mark, not a status: the primary accent. */}
+                <StatusDot
+                  colorClass={paintClass("bg-primary")}
+                  className="block"
+                />
               </ControlSizeProvider>
             </Pin>
           )}
@@ -600,7 +615,7 @@ function NotificationLayout({
         {n.subjectName !== null ? (
           <Line>
             <Badge
-              colorClass="bg-muted text-foreground"
+              colorClass={paintClass("bg-muted text-foreground")}
               tooltip={subjectKind?.label}
             >
               {n.subjectName}

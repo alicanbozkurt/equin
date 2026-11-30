@@ -9,26 +9,28 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  STATUS_TONE_BADGE,
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import { formatDuration } from "@plugins/debug/plugins/profiling/web";
 import { HighlightedCode } from "@plugins/primitives/plugins/syntax-highlight/web";
 import { traceDetailPane } from "@plugins/debug/plugins/trace/plugins/pane/web";
 import type { TimelineEvent, TimelineSeverity } from "../../core";
-import { sourceColorClass } from "../internal/view-model";
+import { sourceDotPaint } from "../internal/view-model";
 import { formatWallclock } from "../internal/ticks";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 
 const closeIcon = symbol("close");
 
-const SEVERITY_VARIANT: Record<
-  TimelineSeverity,
-  "info" | "warning" | "destructive"
-> = {
-  info: "info",
-  warning: "warning",
-  error: "destructive",
+// An info event has nothing to report: neutral, not blue (blue means live).
+const SEVERITY_TONE: Record<TimelineSeverity, StatusTone> = {
+  info: "neutral",
+  warning: "attention",
+  error: "failed",
 };
 
 /**
@@ -51,13 +53,13 @@ export function DetailStrip({
     <Inset x="md" y="sm" className="border-t bg-muted/50">
       <Stack gap="xs">
         <Line className="gap-sm">
-          <Badge variant={SEVERITY_VARIANT[event.severity]}>
+          <Badge variant={STATUS_TONE_BADGE[SEVERITY_TONE[event.severity]]}>
             {event.severity}
           </Badge>
           <Badge
             variant="muted"
             mono
-            icon={<StatusDot colorClass={sourceColorClass(event.source)} />}
+            icon={<StatusDot {...sourceDotPaint(event.source)} />}
           >
             {event.source}
           </Badge>

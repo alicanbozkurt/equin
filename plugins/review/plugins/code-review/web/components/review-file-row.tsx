@@ -4,6 +4,10 @@ import {
 } from "@plugins/primitives/plugins/collapsible/web";
 import { CopyButton } from "@plugins/primitives/plugins/copy-to-clipboard/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import {
+  STATUS_TONE_TEXT,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
@@ -24,14 +28,6 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 
 const warningIcon = symbol("warning");
 
-/** Strip border-* utilities from a gitStatusBadge string (keep only bg/text). */
-function statusBadgeColor(status: EditedFileStatus): string {
-  return gitStatusBadge(status)
-    .split(" ")
-    .filter((c) => !c.startsWith("border-"))
-    .join(" ");
-}
-
 const STATUS_LABEL: Record<EditedFileStatus, string> = {
   modified: "modified",
   added: "new",
@@ -48,9 +44,9 @@ const LEVEL_BG = {
   critical: "bg-destructive/10",
 };
 
-const LEVEL_ICON_CLASS = {
-  careful: "size-3.5 text-warning",
-  critical: "size-3.5 text-destructive",
+const LEVEL_TONE: Record<"careful" | "critical", StatusTone> = {
+  careful: "attention",
+  critical: "failed",
 };
 
 const LEVEL_TOOLTIP = {
@@ -101,10 +97,7 @@ export function ReviewFileRow({
             open={expanded}
             className={cn("size-4 text-muted-foreground", rigidClass())}
           />
-          <Badge
-            colorClass={statusBadgeColor(file.status)}
-            className={rigidClass()}
-          >
+          <Badge {...gitStatusBadge(file.status)} className={rigidClass()}>
             {STATUS_LABEL[file.status]}
           </Badge>
           <Fill as="span" className="group/path truncate">
@@ -139,7 +132,7 @@ export function ReviewFileRow({
             {level !== "safe" && (
               <Icon
                 icon={warningIcon}
-                className={LEVEL_ICON_CLASS[level]}
+                className={cn("size-3.5", STATUS_TONE_TEXT[LEVEL_TONE[level]])}
                 aria-label={LEVEL_TOOLTIP[level]}
               />
             )}

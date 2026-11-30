@@ -7,7 +7,11 @@ import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  STATUS_TONE_TEXT,
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
@@ -39,17 +43,17 @@ import {
 // what is running (at most one row per slot) and the deaths of the last day.
 // The full queue is Debug → Queue, one click away on the row's action.
 
-const DOT_CLASS: Record<QueueTone, string> = {
-  ok: cn("bg-success"),
-  attention: cn("bg-warning"),
-  critical: cn("bg-destructive"),
+const STATUS_TONE: Record<QueueTone, StatusTone> = {
+  ok: "success",
+  attention: "attention",
+  critical: "failed",
 };
+// An ok item's meta stays muted: only what coloured the row is tinted.
 const META_CLASS: Record<QueueTone, string> = {
   ok: cn("text-muted-foreground"),
-  attention: cn("text-warning"),
-  critical: cn("text-destructive"),
+  attention: STATUS_TONE_TEXT[STATUS_TONE.attention],
+  critical: STATUS_TONE_TEXT[STATUS_TONE.critical],
 };
-const QUIET_DOT_CLASS = cn("bg-muted-foreground/50");
 
 type DetailItem =
   | { kind: "dead"; group: QueueDeadGroup }
@@ -129,7 +133,7 @@ function ItemLine({
 }) {
   return (
     <Line className="gap-sm" title={title} data-queue-item={kind}>
-      <StatusDot colorClass={quiet ? QUIET_DOT_CLASS : DOT_CLASS[tone]} />
+      <StatusDot tone={quiet ? "neutral" : STATUS_TONE[tone]} />
       <Fill>
         <Text variant="caption" className="font-mono">
           {name}

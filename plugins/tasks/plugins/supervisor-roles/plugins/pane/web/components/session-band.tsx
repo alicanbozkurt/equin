@@ -64,7 +64,7 @@ function LiveBand({
   return (
     <Card className="border-primary/40 bg-primary/10">
       <Stack direction="row" align="center" gap="md">
-        <StatusDot colorClass="bg-success" />
+        <StatusDot tone="live" />
         <Fill>
           <Stack gap="none">
             <Text variant="label">{`${sessionLabel(numbers, live)} is live`}</Text>
@@ -105,7 +105,7 @@ function IdleBand({
   return (
     <Card>
       <Stack direction="row" align="center" gap="md">
-        <StatusDot ringClass="border-muted-foreground" />
+        <StatusDot tone="neutral" hollow />
         <Fill>
           <Stack gap="none">
             <Text variant="label">

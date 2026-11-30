@@ -7,7 +7,7 @@ import { useSupervisorsSummary } from "../internal/reads";
 
 /**
  * The Supervisors entry's trailing summary: how many supervisor sessions are
- * live (a green dot and the count) and how many tasks wait in every backlog.
+ * live (a blue live-tone dot and the count) and how many tasks wait in every backlog.
  * Nothing until both are known; nothing to say, nothing drawn.
  */
 export function SupervisorsSidebarTrail(): ReactElement | null {
@@ -19,7 +19,7 @@ export function SupervisorsSidebarTrail(): ReactElement | null {
     <>
       {live > 0 ? (
         <Inline gap="2xs" title={`${live} live supervisor sessions`}>
-          <StatusDot colorClass="bg-success" />
+          <StatusDot tone="live" />
           <Text as="span" variant="count" tone="muted">
             {live}
           </Text>

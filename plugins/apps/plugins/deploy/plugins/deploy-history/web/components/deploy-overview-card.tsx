@@ -15,7 +15,10 @@ import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
@@ -41,11 +44,12 @@ const chevronIcon = symbol("chevron-right");
 /** How many runs the Overview shows. */
 const NEWEST = 4;
 
-const STATUS_DOT: Record<DeployRunRecord["status"], string> = {
-  running: "bg-primary animate-pulse",
-  succeeded: "bg-success",
-  failed: "bg-destructive",
-  "needs-approval": "bg-warning",
+/** What each run status means, as a status tone (`status-dot`'s vocabulary). */
+const STATUS_TONE: Record<DeployRunRecord["status"], StatusTone> = {
+  running: "live",
+  succeeded: "success",
+  failed: "failed",
+  "needs-approval": "attention",
 };
 
 /** What a run without a commit subject is called: its outcome, in words. */
@@ -184,7 +188,10 @@ function RunLine({
     <Fill>
       {/* Row, centred: the dot sits beside the two lines, not on the last. */}
       <Stack direction="row" align="center" gap="sm">
-        <StatusDot colorClass={STATUS_DOT[run.status]} />
+        <StatusDot
+          tone={STATUS_TONE[run.status]}
+          className={run.status === "running" ? "animate-pulse" : undefined}
+        />
         <Fill>
           <Stack gap="2xs">
             <Line>

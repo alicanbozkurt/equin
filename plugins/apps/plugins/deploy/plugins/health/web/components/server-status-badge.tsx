@@ -1,4 +1,7 @@
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import type { ServerHealthRow } from "../../shared";
@@ -20,27 +23,28 @@ export function serverStatus(row: ServerHealthRow | undefined): ServerStatus {
   return statusOfOk(row ? row.ok : null);
 }
 
-const styles: Record<ServerStatus, { bg: string; label: string }> = {
-  online: { bg: "bg-success", label: "Online" },
-  offline: { bg: "bg-destructive", label: "Offline" },
-  unknown: { bg: "bg-muted-foreground", label: "Unknown" },
+/** What each server status means, as a status tone, and its words. */
+const styles: Record<ServerStatus, { tone: StatusTone; label: string }> = {
+  online: { tone: "success", label: "Online" },
+  offline: { tone: "failed", label: "Offline" },
+  unknown: { tone: "neutral", label: "Unknown" },
 };
 
 /** The status as a bare dot, labelled for assistive tech (a sidebar row). */
 export function ServerStatusDot({ status }: { status: ServerStatus }) {
-  const { bg, label } = styles[status];
+  const { tone, label } = styles[status];
   return (
     <span role="img" aria-label={label} title={label}>
-      <StatusDot colorClass={bg} />
+      <StatusDot tone={tone} />
     </span>
   );
 }
 
 export function ServerStatusBadge({ status }: { status: ServerStatus }) {
-  const { bg, label } = styles[status];
+  const { tone, label } = styles[status];
   return (
     <Stack as="span" direction="row" align="center" gap="xs">
-      <StatusDot colorClass={bg} className="inline-block" />
+      <StatusDot tone={tone} className="inline-block" />
       <Text as="span" variant="caption">
         {label}
       </Text>

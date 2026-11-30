@@ -2,7 +2,8 @@
 
 Single source of truth for "how did this build run end". `buildStatusOf(run)`
 (core) is the **only** place an exit code is interpreted; `BUILD_STATUS_META`
-(web) the only place a status gets a colour or a label. Consumers branch on the
+(web) the only place a status gets a tone (`status-dot`'s `StatusTone`, which
+paints its dot and badge) or a label. Consumers branch on the
 `BuildStatus` string, never on a number. Mirrors `tasks/attempt-status` — pure
 derivation in `core`, display metadata in `web`.
 
@@ -14,7 +15,7 @@ the user (not only a developer) must see that nothing deployed and why:
 
 | status | meaning | colour |
 |---|---|---|
-| `running` | no `finishedAt` yet | warning (pulsing) |
+| `running` | no `finishedAt` yet | live — info blue (pulsing) |
 | `success` | exit 0 | success |
 | `superseded` | exit 75 — its tree was replaced mid-run, so it never had a subject | muted |
 | `interrupted` | exit -1 — its owner was hard-killed by a newer build's restart | muted |
@@ -41,13 +42,15 @@ OOM-killed build stays `killed`.
 
 ## Plugin reference
 
-- Description: Single source of truth for build-run status display metadata — label, badge variant, and dot color per BuildStatus.
+- Description: Single source of truth for build-run status display metadata — label and status tone (running live, success, failed, superseded / interrupted / killed faint, out-of-memory attention) per BuildStatus, its dot and badge variant derived from the tone.
 - Web:
   - Uses:
     - `primitives/css/badge.Badge`
     - `primitives/css/badge.BadgeVariant`
     - `primitives/css/inline.Inline`
+    - `primitives/css/status-dot.STATUS_TONE_BADGE`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/status-dot.StatusTone`
   - Exports (values):
     - `BUILD_STATUS_META`
     - `BUILD_STATUS_OPTIONS`
@@ -55,11 +58,6 @@ OOM-killed build stays `killed`.
     - `BuildStatusChip`
     - `BuildStatusDot`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
   - Imported by:
     - `apps/desktop/fullscreen-budget`
     - `build`

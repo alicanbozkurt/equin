@@ -85,7 +85,6 @@ pick which companions they appear in.
     - `ui/tokens/categorical --categorical-9`
     - `ui/tokens/categorical --categorical-foreground`
     - `ui/tokens/color-palette --popover`
-    - `ui/tokens/color-palette --success`
     - `ui/tokens/density --space-md`
     - `ui/tokens/material --window-fill`
     - `ui/tokens/shape --spacing`

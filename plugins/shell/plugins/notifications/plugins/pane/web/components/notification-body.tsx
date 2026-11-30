@@ -11,29 +11,32 @@ import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { DeveloperMark } from "@plugins/audience/plugins/developer-mark/web";
+import {
+  STATUS_TONE_TEXT,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import type { Notification } from "@plugins/shell/plugins/notifications/web";
 
-const VARIANT_TEXT: Record<Notification["variant"], string> = {
-  error: "text-destructive",
-  warning: "text-warning",
-  info: "text-info",
-  success: "text-success",
+/**
+ * What each variant means, as a status tone (`status-dot`'s vocabulary) — the
+ * pane's leading dot and the title's colour derive from it. `info` is
+ * `neutral`: nothing is running, so it wears no status colour.
+ */
+export const VARIANT_TONE: Record<Notification["variant"], StatusTone> = {
+  error: "failed",
+  warning: "attention",
+  info: "neutral",
+  success: "success",
 };
 
-const VARIANT_TEXT_MUTED: Record<Notification["variant"], string> = {
-  error: "text-destructive/70",
-  warning: "text-warning/70",
-  info: "text-info/70",
-  success: "text-success/70",
-};
-
-/** The variant's solid fill — the pane's leading dot. */
-export const VARIANT_FILL: Record<Notification["variant"], string> = {
-  error: "bg-destructive",
-  warning: "bg-warning",
-  info: "bg-info",
-  success: "bg-success",
-};
+/** The title's colour: the variant's tone, or plain text for a neutral one. */
+function titleClass(n: Notification): string {
+  const tone = VARIANT_TONE[n.variant];
+  return cn(
+    tone === "neutral" ? "text-foreground" : STATUS_TONE_TEXT[tone],
+    n.muted && "opacity-70",
+  );
+}
 
 /**
  * An in-app link only: a row's `linkTo` may be anything the server stored, so
@@ -67,7 +70,7 @@ export function NotificationBody({ n }: { n: Notification }): ReactElement {
           <Text
             as="p"
             variant="label"
-            className={`truncate ${n.muted ? VARIANT_TEXT_MUTED[n.variant] : VARIANT_TEXT[n.variant]}`}
+            className={cn("truncate", titleClass(n))}
           >
             {n.title}
           </Text>

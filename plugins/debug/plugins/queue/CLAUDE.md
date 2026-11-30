@@ -37,11 +37,12 @@
     - `trigger-actions` "enabled" → `TriggerEnabledAction`
     - `trigger-actions` "delete" → `DeleteTriggerAction`
     - `DebugApp.Sidebar` "Queue"
-  - Uses: 53 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 56 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×7
     - `network/live/live-state` ×6
     - `network/live` ×5
     - `primitives/data-view` ×5
+    - `primitives/css/status-dot` ×4
     - `infra/endpoints` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
@@ -58,7 +59,6 @@
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
     - `primitives/css/scroll.Scroll`
-    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/surface.Surface`
     - `primitives/css/switch.Switch`
     - `primitives/css/text.Text`
@@ -81,7 +81,6 @@
     - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
     - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-md`

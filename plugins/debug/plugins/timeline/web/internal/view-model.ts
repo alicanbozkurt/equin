@@ -1,4 +1,10 @@
 import type { SpanBar } from "@plugins/debug/plugins/profiling/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
+import {
+  STATUS_TONE_FILL,
+  statusDotPaintClass,
+  type StatusDotPaint,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import {
   TIMELINE_SOURCES,
   type TimelineEvent,
@@ -33,31 +39,32 @@ export type LookbackId = (typeof LOOKBACK_PRESETS)[number]["id"];
 // Fill answers "what is this?" (source identity, categorical tokens) and never
 // changes with state — mirroring MultiSpanLane's fill=type convention — except
 // that an elevated severity IS the information on this surface, so warning/
-// error take over the fill with the semantic tokens.
-const SOURCE_COLOR: Record<TimelineSource, string> = {
-  trace: "bg-categorical-1",
-  "slow-op": "bg-categorical-2",
-  report: "bg-categorical-3",
-  build: "bg-categorical-4",
-  boot: "bg-categorical-5",
+// error take over the fill with their status tones (attention / failed).
+const SOURCE_PAINT: Record<TimelineSource, StatusDotPaint> = {
+  trace: { colorClass: paintClass("bg-categorical-1") },
+  "slow-op": { colorClass: paintClass("bg-categorical-2") },
+  report: { colorClass: paintClass("bg-categorical-3") },
+  build: { colorClass: paintClass("bg-categorical-4") },
+  boot: { colorClass: paintClass("bg-categorical-5") },
   // Duress episodes are always warning severity and render as cross-lane
-  // bands, so the semantic token IS their identity color.
-  duress: "bg-warning",
+  // bands, so the attention tone IS their identity color.
+  duress: { tone: "attention" },
   // `health` never yields TimelineEvents (it rides the scan as health
   // frames); listed so the record stays exhaustive over TimelineSource.
-  health: "bg-categorical-6",
+  health: { colorClass: paintClass("bg-categorical-6") },
 };
 
-export function sourceColorClass(source: TimelineSource): string {
-  return SOURCE_COLOR[source];
+/** A source's dot paint — its categorical hue (duress: the attention tone). */
+export function sourceDotPaint(source: TimelineSource): StatusDotPaint {
+  return SOURCE_PAINT[source];
 }
 
 export function barColorClass(
   ev: Pick<TimelineEvent, "severity" | "source">,
 ): string {
-  if (ev.severity === "error") return "bg-destructive";
-  if (ev.severity === "warning") return "bg-warning";
-  return SOURCE_COLOR[ev.source];
+  if (ev.severity === "error") return STATUS_TONE_FILL.failed;
+  if (ev.severity === "warning") return STATUS_TONE_FILL.attention;
+  return statusDotPaintClass(SOURCE_PAINT[ev.source]);
 }
 
 function clamp(v: number, lo: number, hi: number): number {

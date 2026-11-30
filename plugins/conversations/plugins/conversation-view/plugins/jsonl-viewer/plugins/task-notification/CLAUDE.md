@@ -44,6 +44,7 @@ so a claim that resolves late does not close a card the reader opened.
     - `conversations/conversation-view/jsonl-viewer/fields-card.FieldsCard`
     - `conversations/conversation-view/jsonl-viewer/file-path.FilePath`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/status-dot.StatusTone`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.activationProps`
   - Exports (types):
@@ -53,10 +54,6 @@ so a claim that resolves late does not close a card the reader opened.
     - `TaskNotificationTarget`
   - Exports (values): `TaskNotification`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
   - Imported by:
     - `conversations/conversation-view/jsonl-viewer/background-shells`
     - `conversations/conversation-view/jsonl-viewer/tool-call/agent`

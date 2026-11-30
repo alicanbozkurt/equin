@@ -103,8 +103,6 @@ missing column). Plan: `research/2026-10-02-apps-file-explorer-git-and-code-expl
   - Exports (values):
     - `GIT_BADGE_OPTIONS`
     - `gitFields`
-- Cross-plugin:
-  - Uses tokens: `ui/tokens/color-palette --warning`
 - Exemptions:
   - Exempts itself from:
     - `live-state/no-handrolled-result` — `web/components/git-fields.tsx` (sanctioned)

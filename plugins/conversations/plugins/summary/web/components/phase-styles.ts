@@ -1,3 +1,12 @@
+import {
+  paintClass,
+  type BadgeVariant,
+  type PaintClass,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
+import {
+  STATUS_TONE_BADGE,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import type { Phase } from "../../core";
 
 export const PHASE_LABEL: Record<Phase, string> = {
@@ -10,18 +19,37 @@ export const PHASE_LABEL: Record<Phase, string> = {
 };
 
 /**
- * The status phases wear the status tones' colours (`status-dot`'s
- * vocabulary): `clarification_needed` is attention (amber), `executing` is
- * live (blue — green means finished-well everywhere). The two review phases
- * are categories, not statuses, so they keep categorical hues.
+ * A phase's badge paint. The status phases are painted by their status tone
+ * (`status-dot`'s vocabulary), as a badge variant: `clarification_needed` is
+ * attention (amber — waiting on you), `investigating` and `executing` are live
+ * (blue — the agent is working; green means finished-well everywhere),
+ * `other` is neutral. The two review phases are categories, not statuses, so
+ * they keep categorical hues.
  */
-export const PHASE_CLASSES: Record<Phase, string> = {
-  clarification_needed: "bg-warning/15 text-warning hover:bg-warning/25",
-  design_review:
-    "bg-categorical-1/15 text-categorical-1 hover:bg-categorical-1/25",
-  implementation_review:
-    "bg-categorical-6/15 text-categorical-6 hover:bg-categorical-6/25",
-  investigating: "bg-muted text-muted-foreground hover:bg-muted/80",
-  executing: "bg-info/15 text-info hover:bg-info/25",
-  other: "bg-muted text-muted-foreground hover:bg-muted/80",
+const PHASE_PAINT: Record<
+  Phase,
+  { tone: StatusTone } | { colorClass: PaintClass }
+> = {
+  clarification_needed: { tone: "attention" },
+  design_review: {
+    colorClass: paintClass(
+      "bg-categorical-1/15 text-categorical-1 hover:bg-categorical-1/25",
+    ),
+  },
+  implementation_review: {
+    colorClass: paintClass(
+      "bg-categorical-6/15 text-categorical-6 hover:bg-categorical-6/25",
+    ),
+  },
+  investigating: { tone: "live" },
+  executing: { tone: "live" },
+  other: { tone: "neutral" },
 };
+
+/** The `Badge` props that paint `phase`: a tone's variant, or its hue. */
+export function phaseBadgePaint(
+  phase: Phase,
+): { variant: BadgeVariant } | { colorClass: PaintClass } {
+  const paint = PHASE_PAINT[phase];
+  return "tone" in paint ? { variant: STATUS_TONE_BADGE[paint.tone] } : paint;
+}

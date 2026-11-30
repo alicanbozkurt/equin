@@ -156,7 +156,7 @@ function BuildButtonInner({
     >
       {spinning && <Spinner shape="ring" className="size-3.5" />}
       {(status === "failed" || status === "behind") && (
-        <StatusDot colorClass="bg-destructive-solid" />
+        <StatusDot tone="failed" />
       )}
       {status === "idle" ? <Icon icon={buildIcon} className="size-4" /> : label}
       {status === "building" && latestRun && (

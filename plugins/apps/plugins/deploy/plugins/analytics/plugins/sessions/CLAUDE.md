@@ -210,12 +210,13 @@ Mockup: `proto-1794566734-a58es0`.
     - `Pane.Register` "deploy-session-replay"
     - `SiteTabs.View` "Sessions" → `SessionsSection`
     - `sources` "Visits" → `VisitsSource`
-  - Uses: 62 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 64 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×8
     - `primitives/css/ui-kit` ×6
     - `primitives/pane` ×6
     - `primitives/css/coords` ×4
     - `apps/deploy/host-query` ×3
+    - `primitives/css/status-dot` ×3
     - `apps/deploy/deployments` ×2
     - `network/live/live-state` ×2
     - `network/live` ×2
@@ -233,7 +234,6 @@ Mockup: `proto-1794566734-a58es0`.
     - `primitives/css/line.Line`
     - `primitives/css/pin.Pin`
     - `primitives/css/scroll.Scroll`
-    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/css/yield.yieldClass`
@@ -304,8 +304,8 @@ Mockup: `proto-1794566734-a58es0`.
     - `startedAtKeyText`
     - `visitsKeyText`
 - Cross-plugin:
-  - Uses tokens: 29 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×14
+  - Uses tokens: 27 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×12
     - `ui/tokens/density` ×9
     - `ui/tokens/shape` ×2
     - `ui/tokens/type-scale` ×2

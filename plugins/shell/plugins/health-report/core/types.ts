@@ -6,11 +6,12 @@ import type { Hook } from "@plugins/framework/plugins/hook-value/core";
  * A known verdict about one health check.
  *
  * - `ok` — fine, nothing to say (green).
- * - `info` — fine, but there is something worth knowing (blue): a new version
- *   waiting, a deploy under way. Not a problem, so it never counts toward
- *   "N need a look" and never offers a `remedy`; with `transitioning` it pulses
- *   (work in progress).
- * - `attention` / `critical` — needs a look (orange / red).
+ * - `info` — fine, but there is something worth knowing (a quiet grey — the
+ *   `neutral` status tone: not a problem): a new version waiting, a deploy
+ *   under way. Not a problem, so it never counts toward "N need a look" and
+ *   never offers a `remedy`; with `transitioning` it is work in progress, so it
+ *   pulses in the `live` tone (blue).
+ * - `attention` / `critical` — needs a look (amber / red).
  */
 export type HealthState = "ok" | "info" | "attention" | "critical";
 

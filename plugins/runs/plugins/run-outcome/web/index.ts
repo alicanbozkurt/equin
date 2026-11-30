@@ -10,5 +10,5 @@ export {
 
 export default {
   description:
-    "The shared run-outcome display: the colour/label metadata, the derived filter options, and the dot / chip / badge every run kind renders its outcome through — so a build row and a backup row cannot disagree about what `failed` looks like.",
+    "The shared run-outcome display: the label and status-tone metadata (running live, succeeded success, partial and needs-approval attention, failed failed, canceled faint — dot and badge variant derived from the tone), the derived filter options, and the dot / chip / badge every run kind renders its outcome through — so a build row and a backup row cannot disagree about what `failed` looks like.",
 } satisfies PluginDefinition;

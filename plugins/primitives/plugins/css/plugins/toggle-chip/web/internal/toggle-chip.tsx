@@ -7,6 +7,10 @@ import {
   WithTooltip,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import {
+  paintClass,
+  type PaintClass,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import type { Passthrough } from "@plugins/primitives/plugins/passthrough/core";
 import type React from "react";
@@ -26,22 +30,27 @@ function chipSizeForDensity(density: ControlSize): ToggleChipSize {
 // The off state `solid` and `tinted` share: a chip that reads as an outlined
 // control whichever colour its on state wears. One spelling, so the two cannot
 // drift into looking like different buttons while switched off.
-const BORDERED_OFF =
-  "border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground";
+const BORDERED_OFF = paintClass(
+  "border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+);
 
 const VARIANT_CLASS: Record<
   ToggleChipVariant,
-  { active: string; inactive: string }
+  { active: PaintClass; inactive: PaintClass }
 > = {
   // stats look: filled primary when on, bordered background when off
   solid: {
-    active: "border border-primary bg-primary text-primary-foreground",
+    active: paintClass(
+      "border border-primary bg-primary text-primary-foreground",
+    ),
     inactive: BORDERED_OFF,
   },
   // filter look: accent fill when on, transparent ghost when off
   ghost: {
-    active: "bg-accent text-accent-foreground",
-    inactive: "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+    active: paintClass("bg-accent text-accent-foreground"),
+    inactive: paintClass(
+      "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+    ),
   },
   // attach look: the SAME bordered chip when off as `solid`, tinted rather than
   // filled when on — the accent arrives as a wash, a line and the label's
@@ -50,7 +59,9 @@ const VARIANT_CLASS: Record<
   // Both states carry one `border`, so switching it on cannot move its
   // neighbours by a pixel.
   tinted: {
-    active: "border border-primary/40 bg-primary/10 text-primary-text",
+    active: paintClass(
+      "border border-primary/40 bg-primary/10 text-primary-text",
+    ),
     inactive: BORDERED_OFF,
   },
   // pill-row look: a hairline-outlined pill on whatever is behind it when off,
@@ -58,9 +69,12 @@ const VARIANT_CLASS: Record<
   // designed page, where the selected one reads as the solid one. Both states
   // carry one `border`, so switching cannot move the neighbours.
   outline: {
-    active: "border border-secondary bg-secondary text-secondary-foreground",
-    inactive:
+    active: paintClass(
+      "border border-secondary bg-secondary text-secondary-foreground",
+    ),
+    inactive: paintClass(
       "border border-foreground/16 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+    ),
   },
 };
 
@@ -210,7 +224,10 @@ export interface SegmentedControlProps<
 /** The count pill a segment carries after its label. */
 function CountBadge({ count }: { count: number }) {
   return (
-    <Badge shape="pill" colorClass="bg-primary text-primary-foreground">
+    <Badge
+      shape="pill"
+      colorClass={paintClass("bg-primary text-primary-foreground")}
+    >
       {count}
     </Badge>
   );

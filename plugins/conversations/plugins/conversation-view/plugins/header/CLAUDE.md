@@ -6,7 +6,11 @@
 
 - Description: HeaderChip, the themable pill (header-chip pad tokens, the `tag` role) the model and status chips in the conversation pane header share.
 - Web:
-  - Uses: `primitives/css/badge.Badge`
+  - Uses:
+    - `primitives/css/badge.Badge`
+    - `primitives/css/status-dot.STATUS_TONE_BADGE`
+    - `primitives/css/status-dot.StatusTone`
+    - `primitives/css/ui-kit.cn`
   - Exports (values): `HeaderChip`
 - Cross-plugin:
   - Uses tokens:

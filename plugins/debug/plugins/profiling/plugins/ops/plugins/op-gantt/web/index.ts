@@ -3,8 +3,10 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 export {
   OpGantt,
   opFillClass,
+  opTintClass,
   sleepLabel,
   waitFillClass,
+  waitTintClass,
   waitLabel,
   waitPlacement,
   type OpGanttProps,

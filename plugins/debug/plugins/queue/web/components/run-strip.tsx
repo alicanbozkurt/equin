@@ -2,6 +2,7 @@ import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { STATUS_TONE_FILL } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { growClass } from "@plugins/primitives/plugins/css/plugins/grow/web";
 import { useNow } from "@plugins/primitives/plugins/relative-time/web";
 import { formatDuration } from "@plugins/fields/plugins/duration/core";
@@ -68,7 +69,9 @@ export function RunStrip({
                   // Bars share the strip's width, between a hairline and 12px.
                   growClass(),
                   "min-w-1 max-w-3 rounded-t-sm opacity-80 hover:opacity-100",
-                  isActive(r) ? (STRIPED[r.status] ?? meta.dot) : meta.dot,
+                  isActive(r)
+                    ? (STRIPED[r.status] ?? STATUS_TONE_FILL[meta.tone])
+                    : STATUS_TONE_FILL[meta.tone],
                   r.key === current &&
                     "opacity-100 outline outline-2 outline-offset-1 outline-foreground",
                 )}
@@ -102,10 +105,11 @@ export function RunStrip({
 // In-flight bars: the status colour, striped so "not finished" reads apart
 // from a finished bar of the same colour.
 const STRIPED: Partial<Record<JobListRow["status"], string>> = {
+  // The stripes wear each status's tone colour (faint / live / attention).
   pending:
-    "bg-[repeating-linear-gradient(135deg,var(--info)_0_3px,transparent_3px_6px)]",
+    "bg-[repeating-linear-gradient(135deg,var(--muted-foreground)_0_3px,transparent_3px_6px)]",
   running:
-    "bg-[repeating-linear-gradient(135deg,var(--warning)_0_3px,transparent_3px_6px)]",
+    "bg-[repeating-linear-gradient(135deg,var(--info)_0_3px,transparent_3px_6px)]",
   retrying:
     "bg-[repeating-linear-gradient(135deg,var(--warning)_0_3px,transparent_3px_6px)]",
 };

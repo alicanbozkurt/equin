@@ -9,12 +9,13 @@
   - Contributes:
     - `ReviewSlots.Section` "Code Review" → `CodeReviewSection`
     - `ConfigV2.WebRegister` "config"
-  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/collapsible` ×7
     - `network/live/live-state` ×3
     - `config_v2` ×2
     - `conversations/conversation-view/code` ×2
     - `network/live` ×2
+    - `primitives/css/status-dot` ×2
     - `conversations.useConversationById`
     - `primitives/copy-to-clipboard.CopyButton`
     - `primitives/css/badge.Badge`

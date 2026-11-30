@@ -6,7 +6,7 @@ import {
   type DensityControlled,
   type Tooltipped,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import type { BadgeVariant } from "../../core";
+import type { BadgeVariant, PaintClass } from "../../core";
 import type { Passthrough } from "@plugins/primitives/plugins/passthrough/core";
 import { copiesAsOwnText } from "@plugins/primitives/plugins/dom/plugins/copy-source-text/web";
 import type React from "react";
@@ -41,8 +41,13 @@ export interface BadgeProps extends DensityControlled, Tooltipped, Passthrough {
   variant?: BadgeVariant;
   /** Corner treatment. Default "rect" (rounded rectangle); "pill" → fully rounded. */
   shape?: BadgeShape;
-  /** Color-only escape hatch: replaces the variant bg/text classes (map-driven colors). */
-  colorClass?: string;
+  /**
+   * Color-only escape hatch for a chip whose colour is NOT a status (a
+   * categorical series, a tag colour): replaces the variant bg/text classes.
+   * Made with `paintClass(…)`, which refuses a status colour — a status chip
+   * takes its `variant` from its tone (`STATUS_TONE_BADGE`).
+   */
+  colorClass?: PaintClass;
   /** Leading icon or StatusDot, rendered before the label (stays rigid; never truncates). */
   icon?: React.ReactNode;
   /** Monospace label (for ids). Applies font-mono to the label wrapper. */

@@ -1,5 +1,9 @@
 import { useMemo, useState, type ReactElement } from "react";
 import {
+  STATUS_TONE_BADGE,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
   GanttContainer,
   MultiSpanLane,
   ProfilingContext,
@@ -10,8 +14,10 @@ import {
 } from "@plugins/debug/plugins/profiling/web";
 import {
   opFillClass,
+  opTintClass,
   sleepLabel,
   waitFillClass,
+  waitTintClass,
   waitLabel,
   waitPlacement,
 } from "@plugins/debug/plugins/profiling/plugins/ops/plugins/op-gantt/web";
@@ -55,13 +61,11 @@ import { opDetailPane } from "../panes";
 import { TWENTY_MINUTES, windowOf, worktreeOf } from "../internal/op-groups";
 import { WindowOpGantt } from "./window-op-gantt";
 
-function outcomeVariant(
-  outcome: string,
-): "success" | "info" | "destructive" | "muted" {
+function outcomeTone(outcome: string): StatusTone {
   if (outcome === "success") return "success";
-  if (outcome === "waiting" || outcome === "running") return "info";
-  if (outcome.startsWith("failed") || outcome === "error") return "destructive";
-  return "muted";
+  if (outcome === "waiting" || outcome === "running") return "live";
+  if (outcome.startsWith("failed") || outcome === "error") return "failed";
+  return "neutral";
 }
 
 function Stat({
@@ -318,13 +322,13 @@ function OpDetailView({
   return (
     <Stack gap="lg">
       <Cluster gap="sm">
-        <Badge colorClass={`${opFillClass(data.kind)}/15`}>
+        <Badge colorClass={opTintClass(data.kind)}>
           {formatStatusLabel(data.kind)}
         </Badge>
         <Text as="span" variant="body" className="truncate font-mono">
           {branchShort}
         </Text>
-        <Badge variant={outcomeVariant(data.outcome)}>
+        <Badge variant={STATUS_TONE_BADGE[outcomeTone(data.outcome)]}>
           {formatStatusLabel(data.outcome)}
         </Badge>
         {/* The lane explains WHY the op waited: interactive draws from a
@@ -374,7 +378,7 @@ function OpDetailView({
             {data.waits.map((w, i) => (
               <Badge
                 key={`${w.kind}:${i}`}
-                colorClass={`${waitFillClass(w.kind)}/15`}
+                colorClass={waitTintClass(w.kind)}
                 tooltip={`${waitLabel(w)} · +${formatDuration(waitPlacement(w).startMs)} into the op`}
               >
                 {formatStatusLabel(w.kind)} {formatDuration(w.durationMs)}

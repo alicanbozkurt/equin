@@ -149,9 +149,9 @@ cannot be a `recomputeOn` upstream (a keyed window cascades nothing, D32).
     - `network/live/live-state.mapResource`
     - `network/live/live-state.ResourceResult`
     - `network/live/live-state.ResourceUnavailable`
+  - Exports (types): `GitStatusBadgePaint`
   - Exports (values):
     - `gitStatusBadge`
-    - `gitStatusDot`
     - `useEditedFile`
     - `useEditedFiles`
 - Machine:
@@ -177,13 +177,6 @@ cannot be a `recomputeOn` upstream (a keyed window cascades nothing, D32).
   - Uses tokens:
     - `ui/tokens/categorical --categorical-3`
     - `ui/tokens/categorical --categorical-5`
-    - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --info`
-    - `ui/tokens/color-palette --muted`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
   - Imported by:
     - `code-explorer/code-api`
     - `conversations/conversation-view/code/file-pane`

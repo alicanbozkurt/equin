@@ -188,7 +188,6 @@ renderer, which only the running app has.
   - Uses tokens:
     - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --primary`
     - `ui/tokens/color-palette --primary-foreground`

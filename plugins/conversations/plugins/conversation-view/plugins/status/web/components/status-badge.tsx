@@ -3,6 +3,7 @@ import { useConversationById } from "@plugins/conversations/web";
 import type { ConversationStatus } from "@plugins/tasks/plugins/tasks-core/core";
 import { formatStatusLabel } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { HeaderChip } from "@plugins/conversations/plugins/conversation-view/plugins/header/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { useOptimisticConversationStatus } from "@plugins/conversations/plugins/conversation-view/plugins/pending-turn/web";
 import {
   STUCK_TURN_WAITING_FOR,
@@ -32,20 +33,16 @@ import { useMachineAvailability } from "@plugins/infra/plugins/endpoints/web";
 import { useRetryLaunch } from "@plugins/conversations/plugins/conversation-view/plugins/resume/web";
 import { retryLaunchEndpoint } from "@plugins/conversations/plugins/conversation-view/plugins/resume/core";
 
-// Each status is a bordered pill; the live one (working) takes the accent for
-// its text and outline, so the one conversation doing something reads at a glance.
-const STATUS_CLASSES: Record<ConversationStatus, string> = {
-  starting: "bg-muted text-muted-foreground border-border",
-  working: "bg-muted text-primary-text border-primary/40",
-  waiting: "bg-muted text-muted-foreground border-border",
-  gone: "bg-warning/15 text-warning border-warning/30",
-  done: "bg-muted text-muted-foreground/60 italic border-border",
+// Each status is a bordered pill toned by what it means (`status-dot`'s
+// tones, the same ones the conversation's sidebar dot wears): working is live,
+// waiting on you and disconnected need attention, done recedes.
+const STATUS_TONES: Record<ConversationStatus, StatusTone> = {
+  starting: "neutral",
+  working: "live",
+  waiting: "attention",
+  gone: "attention",
+  done: "faint",
 };
-
-const FAILED_CLASS = "bg-destructive/15 text-destructive border-destructive/30";
-const STUCK_CLASS = "bg-warning/15 text-warning border-warning/30";
-const UNKNOWN_CLASS =
-  "bg-muted text-muted-foreground border-dashed border-border";
 
 // Semantic overrides where the display word differs from the status key
 // (not just casing). Everything else is sentence-cased via formatStatusLabel.
@@ -95,12 +92,15 @@ function StatusChip({ conversation }: { conversation: ConversationEntry }) {
     return (
       <WithTooltip content="Its agent is alive and at rest, but has held a message it was handed for minutes without starting it — its Claude Code looks wedged. The message starts if it recovers.">
         <span>
-          <HeaderChip colorClass={STUCK_CLASS}>Stuck</HeaderChip>
+          <HeaderChip tone="attention">Stuck</HeaderChip>
         </span>
       </WithTooltip>
     );
   return (
-    <HeaderChip colorClass={STATUS_CLASSES[status]}>
+    <HeaderChip
+      tone={STATUS_TONES[status]}
+      className={status === "done" ? "italic" : undefined}
+    >
       {prettify(status)}
     </HeaderChip>
   );
@@ -118,7 +118,9 @@ function UnknownChip({
       content={`Status unverified since ${formatRelativeTime(since)} — this backend could not check it against the agent (it has not caught up with the agent's events, or the agent runtime did not answer). Last known: ${prettify(lastKnown)}.`}
     >
       <span>
-        <HeaderChip colorClass={UNKNOWN_CLASS}>Unknown</HeaderChip>
+        <HeaderChip tone="neutral" className="border-dashed">
+          Unknown
+        </HeaderChip>
       </span>
     </WithTooltip>
   );
@@ -140,11 +142,7 @@ function GoneChip({ conversationId }: { conversationId: string }) {
       />
     );
   if (!failure.found)
-    return (
-      <HeaderChip colorClass={STATUS_CLASSES.gone}>
-        {prettify("gone")}
-      </HeaderChip>
-    );
+    return <HeaderChip tone={STATUS_TONES.gone}>{prettify("gone")}</HeaderChip>;
   return (
     <FailedToStartChip conversationId={conversationId} failure={failure.row} />
   );
@@ -175,7 +173,7 @@ function FailedToStartChip({
       trigger={
         <HeaderChip
           as="button"
-          colorClass={FAILED_CLASS}
+          tone="failed"
           aria-label="Failed to start — details and retry"
         >
           {FAILED_TO_START_LABEL}

@@ -2,6 +2,7 @@ import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { WebsiteHero } from "@plugins/apps/plugins/website/plugins/shell/web";
 import { HeroFilm } from "./hero-film";
@@ -70,7 +71,7 @@ export function HeroSection() {
             <Stack gap="2xs">
               <Inline gap="sm">
                 <StatusDot
-                  colorClass="bg-primary text-primary-text"
+                  colorClass={paintClass("bg-primary text-primary-text")}
                   className="website-hero-property-dot"
                 />
                 <Text variant="label" className="font-semibold">

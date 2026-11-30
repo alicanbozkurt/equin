@@ -22,6 +22,7 @@ import {
 import { PopupOpenScope } from "@plugins/primitives/plugins/overlay/plugins/popup-open/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import type { ViewTypeMeta } from "../../core";
 import type { ResolvedViewInstance } from "../internal/resolve-instances";
@@ -127,7 +128,7 @@ export function CollapsedViewSwitcher<T extends ViewTypeMeta>({
     <>
       {activeDirty ? (
         <span title="Unsaved changes" aria-label="Unsaved changes">
-          <StatusDot colorClass="bg-primary" />
+          <StatusDot colorClass={paintClass("bg-primary")} />
         </span>
       ) : null}
       {activeCount !== undefined ? (
@@ -139,7 +140,7 @@ export function CollapsedViewSwitcher<T extends ViewTypeMeta>({
   );
   const dirtyDot = activeDirty ? (
     <span title="Unsaved changes" aria-label="Unsaved changes">
-      <StatusDot colorClass="bg-primary" />
+      <StatusDot colorClass={paintClass("bg-primary")} />
     </span>
   ) : null;
   const trigger = (popupOpen: boolean) =>

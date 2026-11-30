@@ -17,9 +17,10 @@
     - `DebugApp.Sidebar` "Notifications"
     - `notification-actions` "open" → `OpenNotificationAction`
     - `notification-actions` "dismiss" → `DismissNotificationAction`
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×5
     - `shell/notifications` ×5
+    - `primitives/css/status-dot` ×3
     - `apps-core/tab-origin` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/pane` ×2
@@ -32,19 +33,14 @@
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.activationProps`
     - `primitives/relative-time.RelativeTime`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --destructive`
     - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/type-scale --font-scale`

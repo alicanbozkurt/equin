@@ -79,7 +79,8 @@ export function GitBadgeCell({ badge }: { badge: GitBadge }): ReactNode {
     return (
       <WithTooltip content={label}>
         <span>
-          <StatusDot colorClass="bg-warning" />
+          {/* Uncommitted changes below: worth a look, the amber of a modified file. */}
+          <StatusDot tone="attention" />
         </span>
       </WithTooltip>
     );

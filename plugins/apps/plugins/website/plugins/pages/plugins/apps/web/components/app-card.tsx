@@ -6,6 +6,7 @@ import {
 } from "@plugins/apps/plugins/website/plugins/app-tiles/core";
 import { WebsiteAppTile } from "@plugins/apps/plugins/website/plugins/app-tiles/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
@@ -115,7 +116,9 @@ export function AppCard({
           {app.soon ? (
             <Badge
               shape="pill"
-              colorClass="border border-foreground/16 text-faint-foreground font-semibold tracking-[0.07em] uppercase"
+              colorClass={paintClass(
+                "border border-foreground/16 text-faint-foreground font-semibold tracking-[0.07em] uppercase",
+              )}
             >
               Soon
             </Badge>

@@ -31,7 +31,8 @@ export function CompanionFooter({
       Running · {hostname}
     </Text>
   );
-  const dot = <StatusDot colorClass="bg-success" />;
+  // The service is up (not work in flight): success, like any healthy service.
+  const dot = <StatusDot tone="success" />;
   return (
     <Inset y="xs">
       {open !== null ? (

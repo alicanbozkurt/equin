@@ -22,14 +22,6 @@ import type {
   PluginReviewProps,
 } from "@plugins/review/plugins/plugin-changes/core";
 
-/** Strip border-* utilities from a gitStatusBadge string (keep only bg/text). */
-function statusBadgeColor(status: string): string {
-  return gitStatusBadge(status)
-    .split(" ")
-    .filter((c) => !c.startsWith("border-"))
-    .join(" ");
-}
-
 const STATUS_LABEL: Record<string, string> = {
   modified: "modified",
   added: "new",
@@ -65,10 +57,7 @@ function FileRow({
           open={expanded}
           className={cn("size-3.5 text-muted-foreground", rigidClass())}
         />
-        <Badge
-          colorClass={statusBadgeColor(file.status)}
-          className={rigidClass()}
-        >
+        <Badge {...gitStatusBadge(file.status)} className={rigidClass()}>
           {label}
         </Badge>
         <Text

@@ -2,7 +2,7 @@
 
 The reusable Gantt over the ops [`op-log`](../../../op-log/CLAUDE.md) records —
 every kind in `OP_KINDS` (`build`, `push`, `check`, `test`, `e2e`), in **one**
-`group.ops.map`. `TYPE_FILL` is a `Record<OpKind, …>`, so a kind added to the
+`group.ops.map`. `TYPE_PAINT` is a `Record<OpKind, …>`, so a kind added to the
 vocabulary without a fill here is a type error.
 
 ## The render model
@@ -41,8 +41,8 @@ channel and never bleed into one another:
 
 | Channel | Answers | Keyed on | Palette |
 |---|---|---|---|
-| `TYPE_FILL` | *what is this?* — the base bar | `OpKind` | cool: `bg-info` (build), `bg-success` (push), `bg-categorical-5` (check), `bg-categorical-6` (test), `bg-categorical-7` (e2e) |
-| `WAIT_FILL` | *what is it blocked on?* — the overlays | `WaitKind` | warm ramp: `categorical-3` amber (push-mutex) → `-9` orange (build-lock) → `-4` red (host-grant) → `-8` magenta (duress-valve) |
+| `TYPE_PAINT` | *what is this?* — the base bar | `OpKind` | cool, never a status colour: `bg-primary` (build), `bg-categorical-2` (push), `bg-categorical-5` (check), `bg-categorical-6` (test), `bg-categorical-7` (e2e), `bg-categorical-10` (script) |
+| `WAIT_PAINT` | *what is it blocked on?* — the overlays | `WaitKind` | warm ramp: `categorical-3` amber (push-mutex) → `-9` orange (build-lock) → `-4` red (host-grant) → `-8` magenta (duress-valve) |
 | `STATUS_TREATMENT` | *how did it go?* | derived status | `animate-pulse` (in flight), `ring-destructive` (failed/interrupted), nothing (ok) |
 
 **The warm/cool split is the gestalt**: any warm patch on a bar means "not
@@ -59,8 +59,12 @@ pair that can never co-occur on one bar — a push never takes the build lock, a
 build never takes the push mutex — so the weakest contrast is where you never
 have to tell the two apart in place.
 
-Status **never** recolors a fill: a running push is green+pulsing (not blue), a
-failed build is blue+red-ring (not a different hue). `opStatus()` is **one**
+Status **never** recolors a fill: a running push is teal+pulsing, a failed build
+is primary+red-ring (not a different hue). A kind never wears a status colour
+(green / blue / amber / red): those mean how something went. Each fill is a
+`PaintClass` with a 15% tint twin (`opTintClass` / `waitTintClass`) for a chip
+naming the kind. The row label's dot is the worktree's last op by status tone:
+`success` (landed), `live` pulsing (in flight), `failed` (failed/interrupted). `opStatus()` is **one**
 derivation for all three kinds, replacing the separate `pushStatus`/`buildStatus`
 that let build and push drift.
 
@@ -106,6 +110,7 @@ kind dispatch.
     - `primitives/css/coords.Placed`
     - `primitives/css/spacing.Stack`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/status-dot.StatusTone`
     - `primitives/css/sticky.Sticky`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
@@ -118,14 +123,16 @@ kind dispatch.
   - Exports (values):
     - `opFillClass`
     - `OpGantt`
+    - `opTintClass`
     - `sleepLabel`
     - `waitFillClass`
     - `waitLabel`
     - `waitPlacement`
+    - `waitTintClass`
 - Cross-plugin:
-  - Uses tokens: 24 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/categorical` ×9
-    - `ui/tokens/color-palette` ×7
+  - Uses tokens: 23 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/categorical` ×10
+    - `ui/tokens/color-palette` ×5
     - `ui/tokens/type-scale` ×3
     - `ui/tokens/density` ×2
     - `ui/tokens/shape` ×2

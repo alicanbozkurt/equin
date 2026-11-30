@@ -2,6 +2,10 @@ import type {
   Score,
   SectionAnnotation,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
+import {
+  paintClass,
+  type PaintClass,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
 
 /**
  * Pure section lookups for the progress bar's chapters, labels and hover line.
@@ -14,17 +18,17 @@ import type {
  * Tailwind sees every class; `categorical-10` (the neutral grey) is left out —
  * a grey dot would read as "inactive", not as one more section kind.
  */
-export const SECTION_DOT_CLASSES = [
-  "bg-categorical-1",
-  "bg-categorical-2",
-  "bg-categorical-3",
-  "bg-categorical-4",
-  "bg-categorical-5",
-  "bg-categorical-6",
-  "bg-categorical-7",
-  "bg-categorical-8",
-  "bg-categorical-9",
-] as const;
+export const SECTION_DOT_CLASSES: readonly PaintClass[] = [
+  paintClass("bg-categorical-1"),
+  paintClass("bg-categorical-2"),
+  paintClass("bg-categorical-3"),
+  paintClass("bg-categorical-4"),
+  paintClass("bg-categorical-5"),
+  paintClass("bg-categorical-6"),
+  paintClass("bg-categorical-7"),
+  paintClass("bg-categorical-8"),
+  paintClass("bg-categorical-9"),
+];
 
 const sortedCache = new WeakMap<Score, readonly SectionAnnotation[]>();
 
@@ -70,7 +74,7 @@ export function sectionColorIndex(name: string, count: number): number {
 }
 
 /** The dot fill class for a section name. */
-export function sectionDotClass(name: string): string {
+export function sectionDotClass(name: string): PaintClass {
   const cls =
     SECTION_DOT_CLASSES[sectionColorIndex(name, SECTION_DOT_CLASSES.length)];
   // sectionColorIndex is always in range; a miss means the palette is empty.

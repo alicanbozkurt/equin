@@ -10,7 +10,11 @@ import {
   Stack,
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Spinner } from "@plugins/primitives/plugins/css/plugins/spinner/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  STATUS_TONE_FILL,
+  STATUS_TONE_TEXT,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
   Button,
@@ -174,7 +178,7 @@ export function StatusCell({ deployment }: SiteProps): ReactNode {
     const phase = PHASES.find((p) => p.id === live.phase);
     return (
       <>
-        <StatusDot colorClass="bg-primary animate-pulse" />
+        <StatusDot tone="live" className="animate-pulse" />
         <Text as="span" variant="label">
           {phase ? phase.title : `Running ${live.verb}`}
           {live.commitSha ? ` · ${shortSha(live.commitSha)}` : ""}
@@ -193,7 +197,7 @@ export function StatusCell({ deployment }: SiteProps): ReactNode {
     case "running":
       return (
         <>
-          <StatusDot colorClass="bg-primary animate-pulse" />
+          <StatusDot tone="live" className="animate-pulse" />
           <Text as="span" variant="label">
             Running
           </Text>
@@ -202,7 +206,7 @@ export function StatusCell({ deployment }: SiteProps): ReactNode {
     case "succeeded":
       return (
         <>
-          <StatusDot colorClass="bg-success" />
+          <StatusDot tone="success" />
           <Text as="span" variant="label">
             Healthy
           </Text>
@@ -211,7 +215,7 @@ export function StatusCell({ deployment }: SiteProps): ReactNode {
     case "failed":
       return (
         <>
-          <StatusDot colorClass="bg-destructive" />
+          <StatusDot tone="failed" />
           <Text as="span" variant="label">
             {outcome.phase ? `Failed on ${outcome.phase}` : "Last run failed"}
           </Text>
@@ -220,7 +224,7 @@ export function StatusCell({ deployment }: SiteProps): ReactNode {
     case "needs-approval":
       return (
         <>
-          <StatusDot colorClass="bg-warning" />
+          <StatusDot tone="attention" />
           <Text as="span" variant="label">
             Waiting for approval
           </Text>
@@ -443,17 +447,20 @@ function PhaseSteps({ run }: { run: DeployRun }): ReactNode {
           <Inline key={phase.id} gap="xs">
             {i > 0 && (
               <Separator
-                className={cn("w-12", state !== "upcoming" && "bg-success")}
+                className={cn(
+                  "w-12",
+                  state !== "upcoming" && STATUS_TONE_FILL.success,
+                )}
               />
             )}
             {state === "done" ? (
-              <span className="text-success">
+              <span className={STATUS_TONE_TEXT.success}>
                 <Icon icon={checkIcon} />
               </span>
             ) : state === "active" ? (
-              <Spinner shape="ring" className="text-primary-text" />
+              <Spinner shape="ring" className={STATUS_TONE_TEXT.live} />
             ) : (
-              <StatusDot ringClass="border-border" />
+              <StatusDot tone="faint" hollow />
             )}
             <Text
               as="span"

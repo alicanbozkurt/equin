@@ -6,6 +6,7 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { stateIcons } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import type { PaintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import {
   STATUS_TONE_FILL,
   STATUS_TONE_RING,
@@ -15,7 +16,10 @@ import {
 
 /**
  * How a dot is painted — a status TONE, or (for a colour that is not a status:
- * a tag's colour, a categorical series) a raw class in one of two arms:
+ * a tag's colour, a categorical series, the primary accent) a raw class in one
+ * of two arms. A raw class is a `PaintClass`, made by `paintClass(…)`, which
+ * refuses a status colour (info / warning / success / destructive) at compile
+ * time — so a status can only be painted by its tone:
  *
  * - **`{ tone, hollow? }`** — a status: what it means (`live`, `success`, …),
  *   coloured by `status-tone`. Every status vocabulary paints this way, so one
@@ -27,9 +31,9 @@ import {
  *   glyph (an avatar's presence overlay, via `statusDotPaintClass`) pulses
  *   the dot instead.
  * - **`{ colorClass }`** — a FILLED dot: the class paints its background
- *   (`bg-success`, `bg-warning/40`, …).
+ *   (`paintClass("bg-primary")`, a categorical hue).
  * - **`{ ringClass }`** — a HOLLOW dot: a 1px ring with a transparent centre;
- *   the class paints the ring (`border-muted-foreground`, …). A status that is
+ *   the class paints the ring (`paintClass("border-primary")`, …). A status that is
  *   not live (not started yet, finished, gone) reads as an outline beside the
  *   filled dots of the ones that are.
  *
@@ -45,8 +49,8 @@ export type StatusDotPaint =
       colorClass?: never;
       ringClass?: never;
     }
-  | { colorClass: string; ringClass?: never; tone?: never }
-  | { ringClass: string; colorClass?: never; tone?: never };
+  | { colorClass: PaintClass; ringClass?: never; tone?: never }
+  | { ringClass: PaintClass; colorClass?: never; tone?: never };
 
 export type StatusDotProps = DensityControlled &
   StatusDotPaint & {

@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { BouncingDots } from "@plugins/primitives/plugins/css/plugins/bouncing-dots/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  STATUS_TONE_BADGE,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { bundleRefusalMessage } from "@plugins/release/plugins/bundles/core";
@@ -15,13 +19,14 @@ import type {
   ReleaseSnapshot,
 } from "../internal/use-release-info";
 
-const DOT_COLOR: Record<ReleaseState, string> = {
-  building: "bg-info",
-  failed: "bg-destructive",
-  none: "bg-muted-foreground",
-  "platform-mismatch": "bg-destructive",
-  stale: "bg-warning",
-  built: "bg-success",
+/** What each release state means, as a status tone (`status-dot`'s vocabulary). */
+const STATE_TONE: Record<ReleaseState, StatusTone> = {
+  building: "live",
+  failed: "failed",
+  none: "neutral",
+  "platform-mismatch": "failed",
+  stale: "attention",
+  built: "success",
 };
 
 type Resolved = Extract<ReleaseSnapshot, { kind: "resolved" }>;
@@ -83,7 +88,11 @@ function ResolvedChip({ info }: { info: Resolved }): ReactNode {
 
   if (state === "building") {
     return (
-      <Badge variant="info" icon={<BouncingDots />} tooltip={tooltipFor(info)}>
+      <Badge
+        variant={STATUS_TONE_BADGE[STATE_TONE[state]]}
+        icon={<BouncingDots />}
+        tooltip={tooltipFor(info)}
+      >
         {releaseStateLabel(state)}
       </Badge>
     );
@@ -92,7 +101,7 @@ function ResolvedChip({ info }: { info: Resolved }): ReactNode {
   return (
     <Badge
       variant="muted"
-      icon={<StatusDot colorClass={DOT_COLOR[state]} />}
+      icon={<StatusDot tone={STATE_TONE[state]} />}
       tooltip={tooltipFor(info)}
     >
       {releaseStateLabel(state)}

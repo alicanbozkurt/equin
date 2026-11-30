@@ -27,6 +27,8 @@
     - `primitives/css/badge.Badge`
     - `primitives/css/pin.Pin`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/status-dot.STATUS_TONE_TEXT`
+    - `primitives/css/status-dot.StatusTone`
     - `primitives/css/ui-kit.cn`
     - `primitives/outline/scroll-spy.useActiveInView`
     - `primitives/overlay/hover-card.HoverCardContent`
@@ -53,10 +55,7 @@
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --background`
-    - `ui/tokens/color-palette --destructive`
     - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-md`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --measure-reading`

@@ -11,9 +11,10 @@
   - Contributes:
     - `IdKinds.Kind` "summary"
     - `Pane.Register` "conv-summary"
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×5
     - `network/live/live-state` ×4
+    - `primitives/css/status-dot` ×3
     - `infra/endpoints` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
@@ -77,10 +78,7 @@
   - Uses tokens:
     - `ui/tokens/categorical --categorical-1`
     - `ui/tokens/categorical --categorical-6`
-    - `ui/tokens/color-palette --info`
-    - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --radius`

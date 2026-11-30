@@ -1,37 +1,38 @@
+import {
+  paintClass,
+  type BadgeVariant,
+  type PaintClass,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
 import type { EditedFileStatus } from "../../core";
 
-/** Solid dot indicator class per git status. */
-const GIT_STATUS_DOT: Record<EditedFileStatus, string> = {
-  modified: "bg-info",
-  added: "bg-success",
-  untracked: "bg-warning",
-  deleted: "bg-muted-foreground/40",
-  renamed: "bg-categorical-5",
-  copied: "bg-categorical-3",
-  clean: "bg-muted-foreground/20",
+/**
+ * Chip paint per git status. A git status is a kind of change, not a status
+ * tone, but its chips wear the badge variants' tinted look (added green,
+ * deleted red, modified blue); rename and copy take categorical hues.
+ */
+const GIT_STATUS_BADGE: Record<EditedFileStatus, GitStatusBadgePaint> = {
+  modified: { variant: "info" },
+  added: { variant: "success" },
+  untracked: { variant: "success" },
+  deleted: { variant: "destructive" },
+  renamed: {
+    colorClass: paintClass("bg-categorical-5/15 text-categorical-5"),
+  },
+  copied: { colorClass: paintClass("bg-categorical-3/15 text-categorical-3") },
+  clean: { variant: "muted" },
 };
 
-/** Bordered chip class per git status (bg + text + border). */
-const GIT_STATUS_BADGE: Record<EditedFileStatus, string> = {
-  modified: "bg-info/15 text-info border-info/30",
-  added: "bg-success/15 text-success border-success/30",
-  untracked: "bg-success/15 text-success border-success/30",
-  deleted: "bg-destructive/15 text-destructive border-destructive/30",
-  renamed: "bg-categorical-5/15 text-categorical-5 border-categorical-5/30",
-  copied: "bg-categorical-3/15 text-categorical-3 border-categorical-3/30",
-  clean: "bg-muted text-muted-foreground border-border",
-};
+/** The `Badge` props that paint a git status's chip — spread onto `<Badge>`. */
+export type GitStatusBadgePaint =
+  | { variant: BadgeVariant; colorClass?: never }
+  | { colorClass: PaintClass; variant?: never };
 
 /**
- * Git-status → class lookups. Statuses cross plugin boundaries as plain strings
+ * Git-status → chip paint lookup. Statuses cross plugin boundaries as plain strings
  * (e.g. PluginChangedFile.status), so these accept any string and fall back to
  * `modified` for unknown values — keeping the narrowing + fallback in one place.
  */
-export function gitStatusDot(status: string): string {
-  return GIT_STATUS_DOT[status as EditedFileStatus] ?? GIT_STATUS_DOT.modified;
-}
-
-export function gitStatusBadge(status: string): string {
+export function gitStatusBadge(status: string): GitStatusBadgePaint {
   return (
     GIT_STATUS_BADGE[status as EditedFileStatus] ?? GIT_STATUS_BADGE.modified
   );

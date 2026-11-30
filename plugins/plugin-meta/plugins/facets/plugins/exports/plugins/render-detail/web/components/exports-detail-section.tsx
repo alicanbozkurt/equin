@@ -7,6 +7,10 @@ import {
   CollapsibleTrigger,
 } from "@plugins/primitives/plugins/collapsible/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import {
+  paintClass,
+  type PaintClass,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 import {
   Inset,
@@ -154,23 +158,23 @@ function RuntimeGroup({
 
 const CATEGORY_STYLES: Record<
   SymbolCategory,
-  { label: string; className: string }
+  { label: string; className: PaintClass }
 > = {
   hook: {
     label: "hook",
-    className: "bg-categorical-6/10 text-categorical-6",
+    className: paintClass("bg-categorical-6/10 text-categorical-6"),
   },
   component: {
     label: "comp",
-    className: "bg-categorical-1/10 text-categorical-1",
+    className: paintClass("bg-categorical-1/10 text-categorical-1"),
   },
   type: {
     label: "type",
-    className: "bg-categorical-10/10 text-categorical-10",
+    className: paintClass("bg-categorical-10/10 text-categorical-10"),
   },
   value: {
     label: "val",
-    className: "bg-categorical-9/10 text-categorical-9",
+    className: paintClass("bg-categorical-9/10 text-categorical-9"),
   },
 };
 

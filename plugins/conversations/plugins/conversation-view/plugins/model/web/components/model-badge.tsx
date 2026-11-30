@@ -6,6 +6,7 @@ import {
   normalizeModel,
 } from "@plugins/conversations/plugins/model-provider/core";
 import { HeaderChip } from "@plugins/conversations/plugins/conversation-view/plugins/header/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 
 export function ModelBadge() {
   const { convId } = conversationPane.useParams();
@@ -16,7 +17,9 @@ export function ModelBadge() {
   // The neutral header chip: the palette's `chip` fill (default `muted`, the
   // badge fill it always had) and `subtle` text (default muted).
   return (
-    <HeaderChip colorClass="bg-chip text-subtle-foreground border-border">
+    <HeaderChip
+      colorClass={paintClass("bg-chip text-subtle-foreground border-border")}
+    >
       {meta.label}
     </HeaderChip>
   );

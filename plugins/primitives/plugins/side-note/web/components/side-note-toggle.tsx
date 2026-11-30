@@ -75,7 +75,7 @@ export function SideNoteToggle({
       />
       {hasText && (
         <Pin to="top-right" offset="xs" decorative>
-          <StatusDot colorClass="bg-warning" />
+          <StatusDot tone="attention" />
         </Pin>
       )}
     </Stack>

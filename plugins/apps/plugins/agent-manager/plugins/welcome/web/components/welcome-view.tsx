@@ -28,7 +28,10 @@ import {
 import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
 import { keptField } from "@plugins/primitives/plugins/kept-state/core";
 import { z } from "zod";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
@@ -38,9 +41,6 @@ import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 
 const sendIcon = symbol("arrow-upward");
-
-const NEEDS_YOU_DOT = "bg-warning";
-const RUNNING_DOT = "bg-success";
 
 /**
  * The agent manager's home: the date and a greeting, ONE prompt that starts an
@@ -261,8 +261,8 @@ function Counts({
 }) {
   return (
     <Line className="gap-lg px-2xs">
-      <Count dot={NEEDS_YOU_DOT} label={`${needsYou} need you`} />
-      <Count dot={RUNNING_DOT} label={`${running} running`} />
+      <Count tone="attention" label={`${needsYou} need you`} />
+      <Count tone="live" label={`${running} running`} />
       <Fill />
       {/* The all-time total sits apart, at the line's far end: context, not status. */}
       <Text variant="caption" tone="faint" className="tabular-nums">
@@ -272,10 +272,10 @@ function Counts({
   );
 }
 
-function Count({ dot, label }: { dot: string; label: string }) {
+function Count({ tone, label }: { tone: StatusTone; label: string }) {
   return (
     <Line className="gap-xs">
-      <StatusDot colorClass={dot} />
+      <StatusDot tone={tone} />
       <Text variant="caption" tone="muted">
         {label}
       </Text>

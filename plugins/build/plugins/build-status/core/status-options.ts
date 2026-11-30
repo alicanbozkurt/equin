@@ -13,10 +13,14 @@ import type { BuildStatus } from "./build-status";
  * neither: not a code defect, so not destructive, but the user must see that
  * nothing deployed and why, so a warning rather than muted.
  *
+ * `running` is info: running right now (`status-dot`'s `live` tone), the tint
+ * every surface gives a run in flight. The web's tone table
+ * (`BUILD_STATUS_META`) names the same variants.
+ *
  * Declaration order is the order a filter dropdown offers.
  */
 export const BUILD_STATUS_OPTIONS_META = {
-  running: { label: "Running", variant: "warning" },
+  running: { label: "Running", variant: "info" },
   success: { label: "Success", variant: "success" },
   failed: { label: "Failed", variant: "destructive" },
   superseded: { label: "Superseded", variant: "muted" },

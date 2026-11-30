@@ -58,8 +58,9 @@ export const RunOutcomeSchema = z.enum(RUN_OUTCOMES);
  * the vocabulary so the field (`runs`' `outcome`), its filter options and its
  * group headers read the same words the dot / chip / badge do.
  *
- * Colour carries one distinction and one only: `failed` is destructive because
- * it is the one outcome someone must act on. `partial` is a warning — it needs
+ * Colour follows meaning (`status-dot`'s tones; the web's `RUN_OUTCOME_META`
+ * names the same variants): `running` is info, running right now. `failed` is
+ * destructive because it is the one outcome someone must act on. `partial` is a warning — it needs
  * a look, not a fix. `canceled` is muted: nothing went wrong, the run simply
  * stopped being the answer. `needs-approval` is a warning: someone has to act,
  * but nothing is broken.
@@ -67,7 +68,7 @@ export const RunOutcomeSchema = z.enum(RUN_OUTCOMES);
 export const RUN_OUTCOME_OPTIONS_META = {
   running: {
     label: "Running",
-    variant: "warning",
+    variant: "info",
     icon: stateIcons.working,
   },
   succeeded: {

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { FieldPresentation } from "@plugins/network/plugins/live/web";
 import {
@@ -57,7 +58,9 @@ function UrlCell({ url }: { url: string | null }): ReactNode {
       as="a"
       {...newTabAnchorProps(href)}
       icon={<NewTabGlyph />}
-      colorClass="bg-muted text-primary-text hover:bg-muted/80 hover:underline"
+      colorClass={paintClass(
+        "bg-muted text-primary-text hover:bg-muted/80 hover:underline",
+      )}
       tooltip={href}
     >
       {host}

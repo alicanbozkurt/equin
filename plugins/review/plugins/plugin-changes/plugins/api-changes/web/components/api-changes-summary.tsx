@@ -1,4 +1,5 @@
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { usePluginFacetDiffs } from "@plugins/review/plugins/plugin-changes/web";
 import type { PluginReviewProps } from "@plugins/review/plugins/plugin-changes/core";
 
@@ -10,7 +11,10 @@ export function ApiChangesSummary({ plugin }: PluginReviewProps) {
   );
   if (count === 0) return null;
   return (
-    <Badge colorClass="bg-categorical-5/15 text-categorical-5" className="font-semibold">
+    <Badge
+      colorClass={paintClass("bg-categorical-5/15 text-categorical-5")}
+      className="font-semibold"
+    >
       {count} API
     </Badge>
   );

@@ -21,13 +21,15 @@ Own plugin, not `runs/core`, so `runs/web` can import the chip without
 
 ## Plugin reference
 
-- Description: The shared run-outcome display: the colour/label metadata, the derived filter options, and the dot / chip / badge every run kind renders its outcome through — so a build row and a backup row cannot disagree about what `failed` looks like.
+- Description: The shared run-outcome display: the label and status-tone metadata (running live, succeeded success, partial and needs-approval attention, failed failed, canceled faint — dot and badge variant derived from the tone), the derived filter options, and the dot / chip / badge every run kind renders its outcome through — so a build row and a backup row cannot disagree about what `failed` looks like.
 - Web:
   - Uses:
     - `primitives/css/badge.Badge`
     - `primitives/css/badge.BadgeVariant`
     - `primitives/css/inline.Inline`
+    - `primitives/css/status-dot.STATUS_TONE_BADGE`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/status-dot.StatusTone`
   - Exports (values):
     - `RUN_OUTCOME_META`
     - `RUN_OUTCOME_OPTIONS`
@@ -43,11 +45,6 @@ Own plugin, not `runs/core`, so `runs/web` can import the chip without
     - `RUN_OUTCOMES`
     - `RunOutcomeSchema`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
   - Imported by:
     - `apps/deploy/deployments/runs-arm`
     - `backup/runs-arm`

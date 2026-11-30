@@ -123,7 +123,7 @@ function ScopeTab({
         // does.
         <Inline as="span" gap="2xs">
           {label}
-          <StatusDot colorClass="bg-warning" />
+          <StatusDot tone="attention" />
         </Inline>
       ) : (
         label

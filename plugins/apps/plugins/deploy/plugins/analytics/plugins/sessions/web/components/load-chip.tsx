@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import type { LoadTiming } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/core";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  STATUS_TONE_TEXT,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { ControlSizeProvider } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   loadSummary,
@@ -10,10 +14,11 @@ import {
   type LoadTone,
 } from "../internal/load";
 
-const TONE: Record<LoadTone, { dot: string; text: string }> = {
-  ok: { dot: "bg-success", text: "bg-muted text-muted-foreground" },
-  warn: { dot: "bg-warning", text: "bg-muted text-warning" },
-  bad: { dot: "bg-destructive", text: "bg-muted text-destructive" },
+/** What each load verdict means, as a status tone (`status-dot`'s vocabulary). */
+const TONE: Record<LoadTone, StatusTone> = {
+  ok: "success",
+  warn: "attention",
+  bad: "failed",
 };
 
 /**
@@ -34,11 +39,12 @@ export function LoadChip({ load }: { load: LoadTiming | null }): ReactNode {
   return (
     <Badge
       shape="pill"
-      colorClass={tone.text}
+      // A fast load stays a quiet chip; a slow one wears its tone in the words.
+      className={tone === "success" ? undefined : STATUS_TONE_TEXT[tone]}
       tooltip={loadSummary(load)}
       icon={
         <ControlSizeProvider size="sm">
-          <StatusDot colorClass={tone.dot} />
+          <StatusDot tone={tone} />
         </ControlSizeProvider>
       }
     >

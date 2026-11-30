@@ -44,7 +44,7 @@ export const decisionPillField: FieldDef<DecisionRow> = {
     const label = decisionPresentation(r).label;
     return (
       <span title={label} aria-label={label}>
-        <StatusDot colorClass="bg-muted-foreground" />
+        <StatusDot tone="neutral" />
       </span>
     );
   },

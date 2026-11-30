@@ -13,6 +13,7 @@ import {
   useControlSize,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import {
   rolePickClass,
   rolePickScope,
@@ -169,7 +170,7 @@ function ChipMarks(props: {
           aria-label="Unsaved changes"
           data-part="dv.view-chip-dirty"
         >
-          <StatusDot colorClass="bg-primary" />
+          <StatusDot colorClass={paintClass("bg-primary")} />
         </span>
       ) : null}
     </>

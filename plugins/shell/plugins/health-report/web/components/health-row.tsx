@@ -349,7 +349,7 @@ export function HealthLineView({
   const leading = (
     <ControlSizeProvider size="lg">
       {level === "not-applicable" || level === "absent" ? (
-        <StatusDot ringClass={cn("border-muted-foreground/50")} />
+        <StatusDot tone="faint" hollow />
       ) : (
         <HealthDot level={level} pulsing={isPulsing(status)} />
       )}

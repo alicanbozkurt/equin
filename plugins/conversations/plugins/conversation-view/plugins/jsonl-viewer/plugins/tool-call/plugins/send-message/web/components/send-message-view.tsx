@@ -8,6 +8,7 @@ import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -108,7 +109,7 @@ export function SendMessageView({
   const summary = (
     <Line as="span" className="gap-sm">
       <Badge
-        colorClass="bg-categorical-6/15 text-categorical-6"
+        colorClass={paintClass("bg-categorical-6/15 text-categorical-6")}
         // A described sub-agent reads by its launch words, which may run long:
         // it may shrink (the badge ellipsizes); a name or id stays whole.
         {...(described

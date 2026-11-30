@@ -12,6 +12,7 @@ import { useIdPresenters, type IdPresenter } from "@plugins/ids/web";
 import { usePaneToggle } from "@plugins/primitives/plugins/pane/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import type { BadgeVariant } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
@@ -94,7 +95,9 @@ export function CommitMessage({ commit }: { commit: CommitDetail }) {
                 <Badge
                   key={scope}
                   mono
-                  colorClass="text-subtle-foreground ring-1 ring-border ring-inset"
+                  colorClass={paintClass(
+                    "text-subtle-foreground ring-1 ring-border ring-inset",
+                  )}
                 >
                   {scope}
                 </Badge>
@@ -200,7 +203,9 @@ function ProvenanceChip({
       <Badge
         shape="pill"
         icon={<Icon icon={icon} />}
-        colorClass="text-subtle-foreground ring-1 ring-border ring-inset"
+        colorClass={paintClass(
+          "text-subtle-foreground ring-1 ring-border ring-inset",
+        )}
         tooltip={`${label} ${value}`}
       >
         <Inline gap="xs">

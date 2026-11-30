@@ -1,3 +1,8 @@
+import {
+  paintClass,
+  type PaintClass,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
+
 // Read-side incident grouping — pure, no React, no IO. Both the Events list and
 // the trace detail import it. Every trace IS a wall-clock interval:
 //   end = Date.parse(wallTime); start = end − windowSpanMs
@@ -19,20 +24,20 @@ export interface IncidentInfo {
 // theme, not here), so the tints track the active preset and pass the
 // no-hardcoded-colors check.
 export const INCIDENT_PALETTE = [
-  "bg-categorical-1",
-  "bg-categorical-2",
-  "bg-categorical-3",
-  "bg-categorical-4",
-  "bg-categorical-5",
-  "bg-categorical-6",
-  "bg-categorical-7",
-  "bg-categorical-8",
+  paintClass("bg-categorical-1"),
+  paintClass("bg-categorical-2"),
+  paintClass("bg-categorical-3"),
+  paintClass("bg-categorical-4"),
+  paintClass("bg-categorical-5"),
+  paintClass("bg-categorical-6"),
+  paintClass("bg-categorical-7"),
+  paintClass("bg-categorical-8"),
 ] as const;
 
 export const PALETTE_LEN = INCIDENT_PALETTE.length;
 
 /** Tailwind bg-* class for an incident's colorIndex. */
-export function incidentColorClass(colorIndex: number): string {
+export function incidentColorClass(colorIndex: number): PaintClass {
   return INCIDENT_PALETTE[colorIndex % PALETTE_LEN] ?? INCIDENT_PALETTE[0];
 }
 

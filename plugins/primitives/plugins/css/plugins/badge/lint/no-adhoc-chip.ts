@@ -50,7 +50,7 @@ export default function buildRule({ collectTokens }: LintToolkit) {
           "use a sanctioned primitive: Badge (static colored label/status, " +
           "@plugins/primitives/plugins/css/plugins/badge/web), ToggleChip/SegmentedControl (interactive on/off), " +
           "FilterChip (filter rows), or LinkChip (inline navigation). For a color from a dynamic " +
-          "class map, pass colorClass to Badge. If this is intentionally not a chip (positioned " +
+          "class map, pass colorClass={paintClass(…)} to Badge (a status colour goes through its tone). If this is intentionally not a chip (positioned " +
           "overlay, container), render it through a component or use a named padding token " +
           "(p-chip/p-card) instead of raw px-/py-.",
       },

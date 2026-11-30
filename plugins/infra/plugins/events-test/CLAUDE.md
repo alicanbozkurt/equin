@@ -114,8 +114,6 @@ curl -sX POST http://<ns>.localhost:<port>/api/events-test/queue-saturate \
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --info`
-    - `ui/tokens/color-palette --info-foreground`
     - `ui/tokens/color-palette --input`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --success`

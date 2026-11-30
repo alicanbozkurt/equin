@@ -1,38 +1,25 @@
 import type { ReactElement } from "react";
+import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import {
-  Badge,
-  type BadgeVariant,
-} from "@plugins/primitives/plugins/css/plugins/badge/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+  StatusDot,
+  STATUS_TONE_BADGE,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { SITE_STATUSES, type SiteStatus } from "../internal/site-status";
 
-/** How each status reads: its dot's paint and its words. */
+/**
+ * How each status reads: what it means (its tone — the dot's paint and the
+ * pill's tint derive from it) and its words.
+ */
 export const SITE_STATUS_PRESENTATION: Record<
   SiteStatus,
-  { colorClass: string; variant: BadgeVariant; label: string }
+  { tone: StatusTone; label: string }
 > = {
-  live: { colorClass: "bg-success", variant: "success", label: "Live" },
-  deploying: {
-    colorClass: "bg-primary",
-    variant: "primary",
-    label: "Deploying",
-  },
-  failed: {
-    colorClass: "bg-destructive",
-    variant: "destructive",
-    label: "Failed",
-  },
-  "needs-approval": {
-    colorClass: "bg-warning",
-    variant: "warning",
-    label: "Needs approval",
-  },
-  pending: {
-    colorClass: "bg-muted-foreground",
-    variant: "muted",
-    label: "Not deployed",
-  },
+  live: { tone: "success", label: "Live" },
+  deploying: { tone: "live", label: "Deploying" },
+  failed: { tone: "failed", label: "Failed" },
+  "needs-approval": { tone: "attention", label: "Needs approval" },
+  pending: { tone: "neutral", label: "Not deployed" },
 };
 
 /** The statuses as filter / group options, in their declared order. */
@@ -47,10 +34,10 @@ export function SiteStatusMark({
 }: {
   status: SiteStatus;
 }): ReactElement {
-  const { colorClass, label } = SITE_STATUS_PRESENTATION[status];
+  const { tone, label } = SITE_STATUS_PRESENTATION[status];
   return (
     <span role="img" aria-label={label} title={label}>
-      <StatusDot colorClass={colorClass} />
+      <StatusDot tone={tone} />
     </span>
   );
 }
@@ -64,17 +51,15 @@ export function SiteStatusPill({
 }: {
   status: SiteStatus;
 }): ReactElement {
-  const { variant, label } = SITE_STATUS_PRESENTATION[status];
+  const { tone, label } = SITE_STATUS_PRESENTATION[status];
   return (
     <Badge
-      variant={variant}
+      variant={STATUS_TONE_BADGE[tone]}
       shape="pill"
       icon={
         <StatusDot
-          colorClass={cn(
-            "bg-current",
-            status === "deploying" && "animate-pulse",
-          )}
+          tone={tone}
+          className={status === "deploying" ? "animate-pulse" : undefined}
         />
       }
     >

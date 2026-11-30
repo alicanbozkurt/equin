@@ -23,7 +23,7 @@ import {
   LOOKBACK_PRESETS,
   mergeHealth,
   okEvents,
-  sourceColorClass,
+  sourceDotPaint,
   type LookbackId,
 } from "../internal/view-model";
 import { buildBands, duressBands, incidentInputs, intervalEvents } from "../internal/bands";
@@ -294,7 +294,7 @@ function TimelineFrame({
                       key={source}
                       variant="muted"
                       mono
-                      icon={<StatusDot colorClass={sourceColorClass(source)} />}
+                      icon={<StatusDot {...sourceDotPaint(source)} />}
                     >
                       {source}
                     </Badge>

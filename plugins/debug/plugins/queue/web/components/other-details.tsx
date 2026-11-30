@@ -32,10 +32,7 @@ export function DeadJobDetail({ job }: { job: DeadJobRow }) {
       <DetailHeader
         name={job.jobName}
         badges={
-          <Badge
-            variant="destructive"
-            icon={<StatusDot colorClass="bg-destructive" />}
-          >
+          <Badge variant="destructive" icon={<StatusDot tone="failed" />}>
             Dead
           </Badge>
         }

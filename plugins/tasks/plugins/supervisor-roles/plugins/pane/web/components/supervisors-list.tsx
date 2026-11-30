@@ -17,7 +17,10 @@ import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  STATUS_TONE_TEXT,
+  StatusDot,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import { formatRelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -314,8 +317,8 @@ function SessionState({ row }: { row: RoleRow }): ReactElement {
     );
   return (
     <Inline gap="xs">
-      <StatusDot colorClass="bg-success" />
-      <Text variant="caption" className="text-success">
+      <StatusDot tone="live" />
+      <Text variant="caption" className={STATUS_TONE_TEXT.live}>
         {sessionLabel(numbers, row.live)}
       </Text>
     </Inline>
@@ -328,7 +331,7 @@ function OldestAge({ oldest: created }: { oldest: Date }): ReactElement {
     <Text
       variant="caption"
       tone="muted"
-      className={isStale(created) ? "text-warning" : undefined}
+      className={isStale(created) ? STATUS_TONE_TEXT.attention : undefined}
       title={`Oldest waiting ${formatRelativeTime(created)}`}
     >
       {formatRelativeTime(created, "short")}
@@ -369,8 +372,8 @@ function AdhocView(): ReactElement | null {
         value: (r) => r.createdAt,
         cell: (r) => (
           <Inline gap="xs">
-            <StatusDot colorClass="bg-success" />
-            <Text variant="caption" className="text-success">
+            <StatusDot tone="live" />
+            <Text variant="caption" className={STATUS_TONE_TEXT.live}>
               {`Live ${formatRelativeTime(new Date(r.createdAt), "short")}`}
             </Text>
           </Inline>

@@ -7,6 +7,7 @@ import {
   getEndpointErrorMessage,
 } from "@plugins/infra/plugins/endpoints/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { STATUS_TONE_TEXT } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
@@ -16,7 +17,7 @@ import {
 import type { ConversationSummary } from "../../core";
 import { generateConversationSummary } from "../../shared/endpoints";
 import { useLatestConversationSummary } from "../hooks";
-import { PHASE_CLASSES, PHASE_LABEL } from "./phase-styles";
+import { PHASE_LABEL, phaseBadgePaint } from "./phase-styles";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
@@ -159,7 +160,7 @@ function SummaryCard({ summary }: { summary: ConversationSummary }) {
   return (
     <Stack gap="md" className="rounded-md border p-md">
       <Stack direction="row" gap="sm" align="center" justify="between">
-        <Badge colorClass={PHASE_CLASSES[summary.phase]}>
+        <Badge {...phaseBadgePaint(summary.phase)}>
           {PHASE_LABEL[summary.phase]}
         </Badge>
         <Text
@@ -198,7 +199,7 @@ function Section({
     <div>
       <div
         className={`text-3xs uppercase tracking-wide ${
-          tone === "warn" ? "text-warning" : "text-muted-foreground"
+          tone === "warn" ? STATUS_TONE_TEXT.attention : "text-muted-foreground"
         }`}
       >
         {label}

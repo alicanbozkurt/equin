@@ -152,9 +152,10 @@ remote health gate.
     - `SiteCheck` "bundle"
     - `ClientFields.Resolve` "client:deploy.deployments:release" → `ReleaseFieldResolver`
     - `FieldPresentation.Register` "client:deploy.deployments:release"
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 42 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/deploy/deployments` ×7
     - `network/live/live-state` ×6
+    - `primitives/css/status-dot` ×5
     - `apps/deploy/health` ×3
     - `network/live` ×3
     - `primitives/css/ui-kit` ×3
@@ -167,7 +168,6 @@ remote health gate.
     - `primitives/css/fill.Fill`
     - `primitives/css/inline.Inline`
     - `primitives/css/spinner.Spinner`
-    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`
     - `primitives/loading.Loading`
     - `primitives/log-channels.LiveLogChannel`
@@ -211,12 +211,6 @@ remote health gate.
   - Uses tokens:
     - `ui/tokens/color-palette --background`
     - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --info`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --primary`
-    - `ui/tokens/color-palette --primary-text`
-    - `ui/tokens/color-palette --success`
     - `ui/tokens/color-palette --warning`
     - `ui/tokens/shape --spacing`
   - Imported by:

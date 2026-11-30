@@ -5,7 +5,10 @@ import { FieldsCard } from "@plugins/conversations/plugins/conversation-view/plu
 import { useJsonlConversationId } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import {
   TaskNotification,
   type TaskNotificationClaim,
@@ -14,10 +17,10 @@ import {
 } from "../slots";
 
 // Status colour rides a calm dot, never a filled badge, so the timeline stays
-// quiet. Unknown statuses fall back to muted.
-const STATUS_DOT: Record<string, string> = {
-  completed: "bg-success",
-  failed: "bg-destructive",
+// quiet. Unknown statuses fall back to the neutral tone.
+const STATUS_TONES: Partial<Record<string, StatusTone>> = {
+  completed: "success",
+  failed: "failed",
 };
 
 // "completed" → "Task completed". Natural case — jsonl-viewer bans all-caps.
@@ -124,9 +127,7 @@ export function TaskNotificationRow({ event }: { event: JsonlEvent }) {
   // chain, so it can remount while the chain resolves — the open state must
   // survive that.
   const [open, setOpen] = useState(false);
-  const dot = (
-    <StatusDot colorClass={STATUS_DOT[e.status] ?? "bg-muted-foreground"} />
-  );
+  const dot = <StatusDot tone={STATUS_TONES[e.status] ?? "neutral"} />;
   const fields = Object.entries(e.extra ?? {}).map(([key, value]) => ({
     key,
     value,

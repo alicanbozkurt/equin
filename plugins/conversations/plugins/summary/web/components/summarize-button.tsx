@@ -4,7 +4,7 @@ import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { conversationPane } from "@plugins/conversations/plugins/conversation-view/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { useLatestConversationSummary } from "../hooks";
-import { PHASE_CLASSES, PHASE_LABEL } from "./phase-styles";
+import { PHASE_LABEL, phaseBadgePaint } from "./phase-styles";
 import { convSummaryPane } from "../panes";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -74,7 +74,7 @@ export function SummarizeButton() {
       aria-label={`Summary: ${PHASE_LABEL[latest.phase]}`}
       aria-pressed={isOpen}
     >
-      <Badge colorClass={PHASE_CLASSES[latest.phase]}>
+      <Badge {...phaseBadgePaint(latest.phase)}>
         {PHASE_LABEL[latest.phase]}
       </Badge>
     </Button>

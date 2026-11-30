@@ -8,6 +8,10 @@ import {
 import type { FieldDef } from "@plugins/fields/core";
 import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import {
+  paintClass,
+  type PaintClass,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -27,10 +31,21 @@ function formatOriginValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-const TIER_BADGE = {
-  git: { label: "git", className: "bg-info/10 text-info" },
-  user: { label: "user", className: "bg-primary/10 text-primary-text" },
-} as const;
+/**
+ * The tier a value came from, as a chip: a categorical mark, not a status — the
+ * repo's own layer (git) recedes as a muted chip, the user's own edit wears the
+ * primary accent.
+ */
+const TIER_BADGE: Record<
+  "git" | "user",
+  { label: string; colorClass: PaintClass | undefined }
+> = {
+  git: { label: "git", colorClass: undefined },
+  user: {
+    label: "user",
+    colorClass: paintClass("bg-primary/10 text-primary-text"),
+  },
+};
 
 /**
  * ONE CONFIG FIELD IN THE SETTINGS PANE — and no chrome of its own.
@@ -143,7 +158,7 @@ export function ConfigField({
     () => ({
       mark: hasConflict ? "warning" : isModified ? "accent" : undefined,
       status: badge ? (
-        <Badge colorClass={badge.className} className={rigidClass()}>
+        <Badge colorClass={badge.colorClass} className={rigidClass()}>
           {badge.label}
         </Badge>
       ) : undefined,

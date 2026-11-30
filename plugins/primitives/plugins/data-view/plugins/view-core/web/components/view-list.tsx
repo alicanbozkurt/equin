@@ -11,6 +11,7 @@ import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import {
@@ -246,7 +247,7 @@ function ViewListRow<T extends ViewTypeMeta>(props: {
       )}
       {dirty ? (
         <span title="Unsaved changes" aria-label="Unsaved changes">
-          <StatusDot colorClass="bg-primary" />
+          <StatusDot colorClass={paintClass("bg-primary")} />
         </span>
       ) : null}
       {count !== undefined ? (

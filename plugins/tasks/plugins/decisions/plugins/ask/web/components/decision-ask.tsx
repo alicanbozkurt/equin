@@ -6,6 +6,7 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { TextEditor } from "@plugins/primitives/plugins/text-editor/web";
@@ -78,7 +79,7 @@ export function DecisionAskToggle({
       />
       {hasThread && !open && (
         <Pin to="top-right" offset="xs" decorative>
-          <StatusDot colorClass="bg-primary" />
+          <StatusDot colorClass={paintClass("bg-primary")} />
         </Pin>
       )}
     </Stack>

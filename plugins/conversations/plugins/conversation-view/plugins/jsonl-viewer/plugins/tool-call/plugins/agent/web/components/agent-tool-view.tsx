@@ -26,6 +26,7 @@ import {
   modelDisplayLabel,
 } from "@plugins/conversations/plugins/model-provider/core";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { agentReportPane } from "../panes";
 import { DEFAULT_AGENT_TYPE, type AgentInput } from "../../core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -34,7 +35,9 @@ const articleIcon = symbol("article");
 
 function ModelBadge({ model }: { model: string }) {
   const tier = MODEL_TIERS.find((t) => model.includes(t));
-  const colors = tier ? familyClass(tier) : "bg-muted text-muted-foreground";
+  const colors = tier
+    ? familyClass(tier)
+    : paintClass("bg-muted text-muted-foreground");
   return (
     <Badge colorClass={colors} className="font-mono">
       {modelDisplayLabel(model)}
@@ -95,7 +98,7 @@ export function AgentToolView({ event, input }: ToolViewProps<AgentInput>) {
   const summary = (
     <Line as="span" className="gap-sm">
       <Badge
-        colorClass="bg-categorical-6/15 text-categorical-6"
+        colorClass={paintClass("bg-categorical-6/15 text-categorical-6")}
         className="font-mono"
       >
         {agentType}

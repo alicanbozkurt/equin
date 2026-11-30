@@ -2,37 +2,43 @@ import type { ReactNode } from "react";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  StatusDot,
+  STATUS_TONE_BADGE,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { releaseRuns, type ReleaseRun } from "@plugins/release/core";
 
+/** What each release-run status means, as a status tone (`status-dot`'s vocabulary). */
+const STATUS_TONE: Record<ReleaseRun["status"], StatusTone> = {
+  running: "live",
+  succeeded: "success",
+  failed: "failed",
+};
+
 function StatusBadge({ run }: { run: ReleaseRun }): ReactNode {
-  if (run.status === "running") {
-    return (
-      <Badge
-        variant="warning"
-        icon={<StatusDot colorClass="bg-warning animate-pulse" />}
-      >
-        Running
-      </Badge>
-    );
-  }
-  if (run.status === "succeeded") {
-    return (
-      <Badge variant="success" icon={<StatusDot colorClass="bg-success" />}>
-        Succeeded
-      </Badge>
-    );
-  }
+  const tone = STATUS_TONE[run.status];
   return (
     <Badge
-      variant="destructive"
-      icon={<StatusDot colorClass="bg-destructive" />}
+      variant={STATUS_TONE_BADGE[tone]}
+      icon={
+        <StatusDot
+          tone={tone}
+          className={run.status === "running" ? "animate-pulse" : undefined}
+        />
+      }
     >
-      {run.exitCode != null ? `Failed (exit ${run.exitCode})` : "Failed"}
+      {run.status === "running"
+        ? "Running"
+        : run.status === "succeeded"
+          ? "Succeeded"
+          : run.exitCode != null
+            ? `Failed (exit ${run.exitCode})`
+            : "Failed"}
     </Badge>
   );
 }

@@ -506,7 +506,7 @@ const LOG_FIELDS: FieldDef<LogRow>[] = [
     width: "8rem",
     value: (e) => e.label,
     cell: (e) => (
-      <Badge colorClass="bg-info/10 text-info-foreground" className="font-mono">
+      <Badge variant="primary" className="font-mono">
         {e.label}
       </Badge>
     ),

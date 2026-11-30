@@ -2,17 +2,23 @@ import type { ToolViewProps } from "@plugins/conversations/plugins/conversation-
 import type { TaskUpdateInput } from "../../core";
 import { ToolCallCard } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import {
+  STATUS_TONE_BADGE,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 
-function statusBadgeClass(status: string): string {
+// The status a TaskUpdate sets, by status tone: running is live, finished
+// well success; any other (pending, deleted, …) is neutral.
+function statusTone(status: string): StatusTone {
   switch (status) {
     case "in_progress":
-      return "bg-info/15 text-info";
+      return "live";
     case "completed":
-      return "bg-success/15 text-success";
+      return "success";
     default:
-      return "bg-muted text-muted-foreground";
+      return "neutral";
   }
 }
 
@@ -26,7 +32,7 @@ export function TaskUpdateToolView({
       <Line as="span" className="gap-sm">
         {taskId && <span className="font-mono text-2xs">{taskId}</span>}
         {input.status && (
-          <Badge colorClass={statusBadgeClass(input.status)}>
+          <Badge variant={STATUS_TONE_BADGE[statusTone(input.status)]}>
             {input.status}
           </Badge>
         )}

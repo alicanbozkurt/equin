@@ -192,7 +192,7 @@ function QueueCounts() {
         <Inline gap="sm">
           {JOB_STATES.map((state) => (
             <Inline key={state} gap="2xs">
-              <StatusDot colorClass={STATUS_META[state].dot} />
+              <StatusDot tone={STATUS_META[state].tone} />
               <Text variant="caption" tone="muted" className="tabular-nums">
                 {count(state)} {state}
               </Text>

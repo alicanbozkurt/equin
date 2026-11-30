@@ -3,8 +3,10 @@ import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import {
+  STATUS_TONE_FILL,
   StatusDot,
   type StatusDotPaint,
+  type StatusTone,
 } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import type { StatusHistoryEntry, TestOutcome, TestStatus } from "../../core";
@@ -12,45 +14,40 @@ import type { StatusHistoryEntry, TestOutcome, TestStatus } from "../../core";
 /** What each status is called and what it means (the summary cards' tooltips). */
 export const STATUS_META: Record<
   TestStatus,
-  { label: string; description: string; fill: string }
+  { label: string; description: string; tone: StatusTone }
 > = {
   failing: {
     label: "Failing",
     description: "red on the code it last ran",
-    fill: "bg-destructive",
+    tone: "failed",
   },
   flaky: {
     label: "Flaky",
     description: "both verdicts on the current code",
-    fill: "bg-warning",
+    tone: "attention",
   },
   stale: {
     label: "Stale",
     description:
       "its code changed since its last run; the ring is the last known verdict",
-    fill: "bg-muted-foreground",
+    tone: "neutral",
   },
   passing: {
     label: "Passing",
     description: "green on the current code",
-    fill: "bg-success",
+    tone: "success",
   },
   never: {
     label: "Never run",
     description: "no recorded run yet",
-    fill: "bg-muted",
+    tone: "faint",
   },
 };
 
-const OUTCOME_FILL: Record<TestOutcome, string> = {
-  passed: "bg-success",
-  failed: "bg-destructive",
-  "not-loaded": "bg-destructive",
-};
-const OUTCOME_RING: Record<TestOutcome, string> = {
-  passed: "border-success",
-  failed: "border-destructive",
-  "not-loaded": "border-destructive",
+const OUTCOME_TONE: Record<TestOutcome, StatusTone> = {
+  passed: "success",
+  failed: "failed",
+  "not-loaded": "failed",
 };
 
 /** A status as a dot; a stale file's is a ring in its last known verdict. */
@@ -60,12 +57,10 @@ export function statusPaint(
 ): StatusDotPaint {
   if (status === "stale")
     return {
-      ringClass:
-        lastOutcome === null
-          ? "border-muted-foreground"
-          : OUTCOME_RING[lastOutcome],
+      tone: lastOutcome === null ? "neutral" : OUTCOME_TONE[lastOutcome],
+      hollow: true,
     };
-  return { colorClass: STATUS_META[status].fill };
+  return { tone: STATUS_META[status].tone };
 }
 
 export function TestStatusDot({
@@ -94,7 +89,7 @@ export function HistoryStrip({
         <span
           key={h.opId}
           title={`${h.outcome} · ${h.origin} · ${fmt.numeric(new Date(h.at), { time: true, seconds: true })}${h.current ? "" : " · older code"}`}
-          className={`h-3 w-1 rounded-sm ${OUTCOME_FILL[h.outcome]} ${h.current ? "" : "opacity-30"}`}
+          className={`h-3 w-1 rounded-sm ${STATUS_TONE_FILL[OUTCOME_TONE[h.outcome]]} ${h.current ? "" : "opacity-30"}`}
         />
       ))}
     </Inline>
@@ -122,7 +117,7 @@ export function CountsBar({
           counts[s] > 0 ? (
             <span
               key={s}
-              className={`h-2 ${STATUS_META[s].fill}`}
+              className={`h-2 ${STATUS_TONE_FILL[STATUS_META[s].tone]}`}
               style={{ width: `${(counts[s] / Math.max(total, 1)) * 100}%` }}
             />
           ) : null,

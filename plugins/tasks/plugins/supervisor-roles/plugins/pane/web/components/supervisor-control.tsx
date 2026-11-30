@@ -210,9 +210,7 @@ export function TaskSupervisorControl({
           >
             <Inline gap="xs">
               {r.name}
-              {result.data.live.has(r.id) ? (
-                <StatusDot colorClass="bg-success" />
-              ) : null}
+              {result.data.live.has(r.id) ? <StatusDot tone="live" /> : null}
               {r.listed ? null : (
                 <Icon
                   icon={unlistedIcon}

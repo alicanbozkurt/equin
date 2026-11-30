@@ -4,6 +4,7 @@ import {
   ToolOutput,
 } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
   FirstLine,
@@ -139,7 +140,7 @@ export function WorkflowToolView({
     // while leaving the card's sibling aside its share of the row.
     <Line as="span" className={cn(yieldClass("x"), "gap-sm")}>
       <Badge
-        colorClass="bg-categorical-6/15 text-categorical-6"
+        colorClass={paintClass("bg-categorical-6/15 text-categorical-6")}
         icon={<Icon icon={accountTreeIcon} />}
         className={cn("font-mono", rigidClass())}
       >

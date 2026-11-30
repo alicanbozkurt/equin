@@ -25,9 +25,9 @@ export interface ToolSectionStatus {
 }
 
 const STATUS_PAINT: Record<ToolSectionStatus["tone"], StatusDotPaint> = {
-  ok: { colorClass: "bg-success" },
-  error: { colorClass: "bg-destructive" },
-  unknown: { ringClass: "border-muted-foreground" },
+  ok: { tone: "success" },
+  error: { tone: "failed" },
+  unknown: { tone: "neutral", hollow: true },
 };
 
 /**
