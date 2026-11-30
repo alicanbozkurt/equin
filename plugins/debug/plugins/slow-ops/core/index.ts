@@ -36,6 +36,7 @@ export {
 export {
   FINDING_SOURCES,
   isLegacyBurstReport,
+  slowOpWaitedOn,
   MAX_REPORT_FINDINGS,
   ReportFindingSchema,
   SlowOpReportPayloadSchema,

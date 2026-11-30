@@ -66,6 +66,7 @@ export const SlowOpReportPayloadSchema = z.object({
   // the agent browser, an e2e run). A mark, never a filter — that browser runs
   // the code a visitor does; the report row's userAgent names it. Absent: a
   // person's browser, a server span, or a report filed before the mark.
+  // Nobody waited on it either: `slowOpWaitedOn` reads it.
   automated: z.literal(true).optional(),
   // What the tab's own thread ran inside this trip — its sampled JS stacks and
   // heap around it — when the producer had them (a `main-thread` long frame
@@ -82,7 +83,7 @@ export const SlowOpReportPayloadSchema = z.object({
   // Nobody waited on this op: a server `bg` pass or `job` run, or an op one of
   // them issued. Absent: a request, a read or a tab's signal — something a
   // person (or a page they had open) waited on — or a report filed before the
-  // mark. The kind's `waitedOn` reads it.
+  // mark. `slowOpWaitedOn` reads it.
   background: z.literal(true).optional(),
   // Present when this op tripped beside others of its kind in one batch — one
   // incident, which rang the bell once while each op kept its own report:
@@ -114,6 +115,17 @@ export const SlowOpReportPayloadSchema = z.object({
     .optional(),
 });
 export type SlowOpReportPayload = z.infer<typeof SlowOpReportPayloadSchema>;
+
+/**
+ * Whether a person waited on this slow op — the slow-op kind's `waitedOn`, the
+ * one place it is decided: not background work (`background`) and not seen by
+ * an automated browser (`automated`: the agent browser, an e2e or screenshot
+ * run — it runs the code a visitor does, so it is still reported, but nobody
+ * sat in front of it). Supervisor batches rank and always show waited lines.
+ */
+export function slowOpWaitedOn(d: SlowOpReportPayload): boolean {
+  return d.background !== true && d.automated !== true;
+}
 
 type BurstPayload = SlowOpReportPayload & {
   burst: NonNullable<SlowOpReportPayload["burst"]>;

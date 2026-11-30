@@ -215,7 +215,9 @@ under automation (`automated`: `navigator.webdriver` — the agent browser, an
 e2e run) and the handler stamps the request's User-Agent; each report carries
 both (`userAgent` on the row, `automated` in the payload, "— in an automated
 browser" in the message). An automated browser runs the code a visitor does,
-so its ops are recorded and reported like any other.
+so its ops are recorded and reported like any other — but nobody sat in front
+of it, so its report is not one a person waited on (`slowOpWaitedOn`, the
+kind's `waitedOn`: supervisor batches do not rank it first or always show it).
 
 Storage is unchanged. Rows keep wall-clock `durationMs` / `totalMs` / `maxMs`
 plus the per-layer `waits`, so the list's Wait column shows the excluded share.
@@ -583,6 +585,7 @@ bar).
     - `SlowOpSchema`
     - `slowOpsEntityRef`
     - `slowOpsList`
+    - `slowOpWaitedOn`
     - `VARIANT_CAP`
     - `VariantBreakdownSchema`
 - Cross-plugin:

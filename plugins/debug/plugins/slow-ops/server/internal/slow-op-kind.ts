@@ -5,6 +5,7 @@ import { traceDetailRoute } from "@plugins/debug/plugins/trace/plugins/engine/co
 import {
   isLegacyBurstReport,
   SlowOpReportPayloadSchema,
+  slowOpWaitedOn,
   type SlowOpReportPayload,
 } from "../../core";
 import { TRANSPORT_LAYER } from "../../shared/endpoints";
@@ -25,8 +26,9 @@ export const slowOpKind = ReportKind({
   schema: SlowOpReportPayloadSchema,
   fingerprint: (d: SlowOpReportPayload) =>
     `slow-op:${d.operationKind}:${d.operation}`,
-  // A person waited on every slow op but background work (`background`).
-  waitedOn: (d: SlowOpReportPayload) => d.background !== true,
+  // A person waited on every slow op but background work and an automated
+  // browser's (`slowOpWaitedOn`).
+  waitedOn: slowOpWaitedOn,
   meta: {
     tag: "[slow-op]",
     notif: "Slow operation detected",
