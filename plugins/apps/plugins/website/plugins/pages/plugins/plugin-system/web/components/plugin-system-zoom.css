@@ -178,9 +178,10 @@
 .plugin-system .psys-step:last-child {
   min-height: calc(var(--screen, 100vh) * 1.6);
 }
-/* a chapter that plays a stretch of the picture: its card stays in place meanwhile */
+/* a chapter that plays a stretch of the picture: its card stays in place meanwhile, for
+   scroll in proportion to the stretch's length (--span), so every stretch plays at one pace */
 .plugin-system .psys-step.is-hold {
-  min-height: calc(var(--screen, 100vh) * 2.8);
+  min-height: calc(var(--screen, 100vh) * (1 + 1.8 * var(--span, 1)));
   align-items: flex-start;
 }
 .plugin-system .psys-step.is-hold .psys-card {

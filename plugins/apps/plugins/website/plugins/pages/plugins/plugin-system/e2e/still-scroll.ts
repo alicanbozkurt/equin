@@ -77,7 +77,7 @@ await withBrowser(async (h) => {
         }),
       };
     };
-    const still: { y: number; card: number }[] = [];
+    const still: { y: number; card: number; where: string }[] = [];
     // from the first app's card to the last card: where the picture plays the most between cards
     const at = (i: number) =>
       cards[i]!.getBoundingClientRect().top -
@@ -95,8 +95,15 @@ await withBrowser(async (h) => {
           d +=
             Math.abs(cur.px[j]! - prev.px[j]!) +
             Math.abs(cur.px[j + 2]! - prev.px[j + 2]!);
-        if (d < 300 && cur.lbl === prev.lbl && cur.cards === prev.cards)
-          still.push({ y, card: cur.card });
+        if (d < 300 && cur.lbl === prev.lbl && cur.cards === prev.cards) {
+          // where in its step the card on screen is: how far through the step's scroll
+          const st = cards[cur.card]?.parentElement;
+          const r = st?.getBoundingClientRect();
+          const where = r
+            ? `step top ${Math.round(r.top)}px, bottom ${Math.round(r.bottom)}px, card top ${Math.round(cards[cur.card]!.getBoundingClientRect().top)}px`
+            : "";
+          still.push({ y, card: cur.card, where });
+        }
       }
       prev = cur;
     }
@@ -106,7 +113,7 @@ await withBrowser(async (h) => {
     `${page.url()}: scrolled ${result.start}…${result.end} (screen ${result.screen}) by ${step}px`,
   );
   for (const s of result.still)
-    console.log(`STILL at ${s.y}px (card ${s.card} on screen)`);
+    console.log(`STILL at ${s.y}px (card ${s.card} on screen: ${s.where})`);
   if (result.still.length)
     throw new Error(`${result.still.length} still scroll step(s)`);
   console.log("no still step");

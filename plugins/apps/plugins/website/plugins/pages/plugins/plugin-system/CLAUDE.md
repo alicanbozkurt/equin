@@ -15,8 +15,10 @@ at the options picked on it: `block: #63a5f8`, `swap: #fb923c`,
   verbatim). The picture has its own timeline p. A chapter stands at one place
   on it and holds there while its card is read, or spans a stretch of it: then
   its card is sticky and stays while the scroll plays the stretch (Customize: a
-  feature removed, then the database swapped; Standalone apps: three builds lit
-  one after the other).
+  feature removed, then the database swapped; Standalone apps: four builds lit
+  one after the other, each for the same stretch). A held step's height is in
+  proportion to its stretch's length (`--span`), so every stretch plays at one
+  pace.
 - The scroll never runs on a still picture behind a still card: a held card
   rests nowhere (the picture moves from the pixel it sticks to the pixel it
   lets go, then on at once), and the moves inside a span play back to back —

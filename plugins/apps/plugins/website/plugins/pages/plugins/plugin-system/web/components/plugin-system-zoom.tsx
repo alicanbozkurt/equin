@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { observeSectionReach } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/web";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
@@ -103,6 +103,11 @@ const ZoomMarkup = memo(function ZoomMarkup() {
               .filter(Boolean)
               .join(" ")}
             id={`chapter-${c.key}`}
+            style={
+              isSpan(c.p)
+                ? ({ "--span": c.p[1] - c.p[0] } as CSSProperties)
+                : undefined
+            }
           >
             <article className="psys-card">
               <h2 className="psys-card-title">{c.title}</h2>

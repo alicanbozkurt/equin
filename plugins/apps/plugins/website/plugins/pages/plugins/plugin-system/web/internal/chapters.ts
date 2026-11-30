@@ -14,7 +14,11 @@ export interface Chapter {
   name: string;
   title: string;
   body: string;
-  /** Where the chapter stands on the picture's timeline, or the stretch it plays. */
+  /**
+   * Where the chapter stands on the picture's timeline, or the stretch it plays.
+   * A stretch gets scroll in proportion to its length (`--span`), so every
+   * stretch plays at one pace.
+   */
   p: number | readonly [number, number];
   /** A longer step: more scroll for the transition into this chapter. */
   tall?: boolean;
@@ -69,7 +73,7 @@ export const CHAPTERS: readonly Chapter[] = [
     name: "Standalone apps",
     title: "Each app can be shipped as standalone.",
     body: "A release is a selection of plugins. Select what one app needs and it ships on its own. Select fewer for a lighter variant.",
-    p: [7, 8.3],
+    p: [7, 9.45],
   },
   {
     key: "personal-os",

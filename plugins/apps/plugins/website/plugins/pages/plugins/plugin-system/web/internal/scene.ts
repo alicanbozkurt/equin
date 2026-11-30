@@ -114,8 +114,11 @@ function spanEnd(key: string): number {
   return P[1];
 }
 const CUSTOMIZE_END = spanEnd("customize");
-/** When the first standalone build starts to light, and how far apart the builds light. */
-const BUILD_AT = 6.5;
+/**
+ * When the first standalone build starts to light (as Standalone's card sticks), and how far apart the
+ * builds light: every build, the last included, gets the same stretch of the held card.
+ */
+const BUILD_AT = 7;
 const BUILD_STEP = 0.65;
 
 export function mountScene(opts: SceneOptions): Scene {
@@ -151,12 +154,19 @@ export function mountScene(opts: SceneOptions): Scene {
   const BW = builds.map(() => 0);
   /** How far each build's light has faded, 0…1: every brick at once, so the fade shows from its first step. */
   const BO = builds.map(() => 0);
-  /** A build's spread ends as its farthest brick is whole, so no stretch of it leaves the picture still. */
-  const REACH = builds.map((B) => {
-    let d = 0;
+  /**
+   * A build's spread starts at its nearest brick and ends as its farthest is whole, so no stretch of it
+   * leaves the picture still: [first, last] of its delays.
+   */
+  const SPREAD = builds.map((B) => {
+    let lo = Infinity;
+    let hi = 0;
     for (let n = 0; n < B.sel.length; n++)
-      if (B.sel[n]) d = Math.max(d, B.delay[n]!);
-    return d + 0.68;
+      if (B.sel[n]) {
+        lo = Math.min(lo, B.delay[n]!);
+        hi = Math.max(hi, B.delay[n]!);
+      }
+    return [lo, hi + 0.68] as const;
   });
   const litOf = (n: number) => {
     let v = 0;
@@ -166,7 +176,8 @@ export function mountScene(opts: SceneOptions): Scene {
       if (w > 0 && B.sel[n])
         v = Math.max(
           v,
-          smooth((w * REACH[k]! - B.delay[n]!) / 0.68) * (1 - BO[k]!),
+          smooth((lerp(SPREAD[k]![0], SPREAD[k]![1], w) - B.delay[n]!) / 0.68) *
+            (1 - BO[k]!),
         );
     }
     return v;
@@ -554,15 +565,16 @@ export function mountScene(opts: SceneOptions): Scene {
     swapGone = smooth((p - 4.24) / 0.12);
     swapIn = smooth((p - 4.12) / 0.3);
     // the builds: each lights up outwards from its towers and fades as soon as it is whole, while the next one
-    // lights (the first is whole as its card sticks); the rest steps back from the edge of the city inwards
+    // lights; the last one is whole as the card lets go. The rest steps back from the edge of the city inwards
     const m = smooth((p - 6.1) / 0.75);
     const D0 = builds[0]!.delay;
     for (let k = 0; k < builds.length; k++) {
       BW[k] = clamp01((p - BUILD_AT - k * BUILD_STEP) / 0.5);
+      // the fade starts while the last bricks still ease in, and runs at full rate from its first step
       BO[k] =
         k === builds.length - 1
           ? 0
-          : smooth((p - BUILD_AT - 0.5 - k * BUILD_STEP) / 0.35);
+          : clamp01((p - BUILD_AT - 0.42 - k * BUILD_STEP) / 0.35);
     }
     const studA = clamp01((U - 7) / 4) * (1 - smooth((p - 2.4) / 0.45));
     const heroStud = 1 - smooth((p - 1.25) / 0.35);
