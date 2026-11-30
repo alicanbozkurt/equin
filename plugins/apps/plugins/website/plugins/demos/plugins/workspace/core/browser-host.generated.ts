@@ -710,6 +710,7 @@ export const browserHost = {
     "primitives.dom.scroll-reveal",
     "primitives.dom.speech-synthesis",
     "primitives.dom.tree-focus",
+    "primitives.dom.viewport-insets",
     "primitives.dom.web-storage",
     "primitives.dom.web-storage.health",
     "primitives.editable-field",

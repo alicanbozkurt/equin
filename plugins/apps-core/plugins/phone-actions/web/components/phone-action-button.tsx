@@ -11,6 +11,7 @@ import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { useKeyboardInset } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   renderAsContribution,
@@ -108,6 +109,9 @@ function PhoneActionHost() {
   // Where focus returns when a sheet closes: the button (the bubble that
   // opened it is hidden by then).
   const fabRef = useRef<HTMLElement>(null);
+  // While the on-screen keyboard is up the user is typing: the button steps
+  // aside rather than sit over the field or the keyboard's top edge.
+  const typing = useKeyboardInset() > 0;
   if (vp === null || actions.length === 0) return null;
   return (
     <Theme name={phoneActionsThemeScope} surface="none">
@@ -115,7 +119,7 @@ function PhoneActionHost() {
         ref={fabRef}
         vp={vp}
         actions={actions}
-        away={sheet !== null}
+        away={sheet !== null || typing}
         onPick={setSheet}
       />
       {actions.map((action) => (

@@ -221,7 +221,9 @@ describe("a surface-mode switch keeps every tab mounted", () => {
     expect(container.querySelector('[data-theme-scope="app:a1"]')).toBe(
       tabNode,
     );
-    expect(tabNode!.className).toBe(`${CANVAS} fixed inset-0 z-overlay`);
+    expect(tabNode!.className).toBe(
+      `${CANVAS} reads-viewport-insets viewport-frame z-overlay`,
+    );
     // And it is still a child of the surface, never of <body>.
     expect(container.contains(tabNode)).toBe(true);
   });
@@ -275,7 +277,7 @@ describe("the frame role resolves to the container mechanics", () => {
 
   it("positions a viewport frame against the window, above the app chrome", () => {
     expect(classForMode(viewportDef.id)).toBe(
-      `${CANVAS} fixed inset-0 z-overlay`,
+      `${CANVAS} reads-viewport-insets viewport-frame z-overlay`,
     );
   });
 

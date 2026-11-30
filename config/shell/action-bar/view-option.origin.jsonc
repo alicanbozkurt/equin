@@ -1,4 +1,4 @@
-// @hash c15756a9ccea
+// @hash acff10b6f39b
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -14,6 +14,7 @@
     "framework.cli.build.experimental-marks:experimental-marks",
     "fullscreen:fullscreen-toggle",
     "phone-window:open-phone-window",
-    "primitives.dom.input-mode.view-option:touch-mode"
+    "primitives.dom.input-mode.view-option:touch-mode",
+    "primitives.dom.viewport-insets.view-option:keyboard-simulation"
   ]
 }

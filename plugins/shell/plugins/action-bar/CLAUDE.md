@@ -23,9 +23,9 @@ inherit whichever the host chose, so every item in a host shares one height.
     - `ActionBar.Lead`
     - `ActionBar.Activity`
     - `ActionBar.Glance`
-  - Slot contributors: 21 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+  - Slot contributors: 22 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `ActionBar.Item` ×10
-    - `ActionBar.ViewOption` ×8
+    - `ActionBar.ViewOption` ×9
     - `ActionBar.Activity` ← `build`
     - `ActionBar.Glance` ← `build`
     - `ActionBar.Lead` ← `shell.health-report`
@@ -47,6 +47,7 @@ inherit whichever the host chose, so every item in a host shares one height.
     - `music/background`
     - `phone-window`
     - `primitives/dom/input-mode/view-option`
+    - `primitives/dom/viewport-insets/view-option`
     - `screenshot`
     - `screenshot/draw-on-app`
     - `shell/global-action-bar`

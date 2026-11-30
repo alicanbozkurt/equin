@@ -12,6 +12,7 @@
     - `apps/prototypes/files`
     - `debug/phone-audit`
     - `phone-window`
+    - `primitives/dom/viewport-insets`
 - Core:
   - Exports (types):
     - `DeviceSize`

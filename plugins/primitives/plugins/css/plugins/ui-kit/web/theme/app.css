@@ -359,6 +359,59 @@
     color-scheme: light;
 }
 
+/* Viewport insets — primitives/dom/viewport-insets, written out here (CSS
+   cannot import its core; its web/__tests__/app-css-vars.test.ts fails when
+   the two disagree). The safe areas are non-zero only under
+   `viewport-fit=cover` (web-core's index.html); they never change, so they
+   live on :root and inherit.
+
+   The keyboard-dependent three change each time the on-screen keyboard opens
+   or closes, so they do NOT inherit and are read only on #root and on an
+   element wearing `reads-viewport-insets` (VIEWPORT_INSETS_CLASS): an
+   inherited custom property changed on <html> restyles every element of the
+   page (300–450 ms measured on an 18k-element page). The plugin's root
+   overrides `--keyboard-inset` on those same selectors through an adopted
+   stylesheet; 0 here until it mounts (and in a static render).
+   - `--keyboard-inset`: the keyboard's height.
+   - `--inset-bottom`: what covers the viewport's bottom edge — for a fixed
+     element anchored there (a toast stack).
+   - `--dock-bottom`: the room a bar at the bottom of the app frame keeps —
+     the home bar while the keyboard is down, 0 while it is up (the frame
+     then already ends at the keyboard). */
+@property --keyboard-inset {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@property --inset-bottom {
+    syntax: "*";
+    inherits: false;
+}
+@property --dock-bottom {
+    syntax: "*";
+    inherits: false;
+}
+:root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+}
+#root, .reads-viewport-insets {
+    --keyboard-inset: 0px;
+    --inset-bottom: max(var(--safe-bottom), var(--keyboard-inset));
+    --dock-bottom: max(0px, calc(var(--safe-bottom) - var(--keyboard-inset)));
+}
+/* A box fixed to the viewport that stands in for the app frame (solo mode's
+   full-window tab, VIEWPORT_FRAME_CLASS): it escapes #root's box, so it is
+   placed the way #root is padded — clear of the notch and the sides, ending
+   at the keyboard's top edge. Unlayered, so it wins over an `inset-*`
+   utility. */
+.viewport-frame {
+    position: fixed;
+    inset: var(--safe-top) var(--safe-right) var(--keyboard-inset) var(--safe-left);
+}
+
 [data-color-scheme="dark"] {
     color-scheme: dark;
 }
@@ -3193,6 +3246,17 @@
     }
   body, #root {
     display: flow-root;
+    }
+  /* The app frame (primitives/dom/viewport-insets): padded clear of the notch
+     and rounded corners (top, sides), and ending at the on-screen keyboard's
+     top edge, so whatever sits at the bottom of a column (a composer) stays
+     above the keyboard with no code of its own. The bottom is NOT padded by
+     the home bar: a bar drawn at the bottom keeps that room itself
+     (`KeyboardDock`, `--dock-bottom`), so its background reaches the edge. */
+  #root {
+    box-sizing: border-box;
+    height: calc(100% - var(--keyboard-inset));
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
     }
   /* Inherited, themed typographic defaults (base font-family, font smoothing
      and text color) are consumed at EVERY theme-scope root — the desktop

@@ -12,6 +12,8 @@ import { usePublishReaderAudience } from "../internal/reader-audience";
 import { ToastLayer } from "../internal/layer";
 import { markToastHostMounted } from "../internal/toast-log";
 import { useEffect } from "react";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 
 /**
  * Sonner's own `VIEWPORT_OFFSET` default, restated here because the stack-action
@@ -41,6 +43,7 @@ function Toasts() {
   // Measuring rather than hardcoding a height keeps the control's own density
   // tokens the single source of the reservation.
   const reserved = actionsHeight > 0 ? actionsHeight + STACK_GAP : 0;
+  const stackBottom = `calc(${VIEWPORT_OFFSET + reserved}px + var(--inset-bottom))`;
 
   return (
     // The stack and its dismiss-all strip share ONE layer, so no other surface
@@ -71,9 +74,14 @@ function Toasts() {
       <Theme name={chromeThemeScope} surface="none">
         <Sonner
           theme={chromeTheme.scheme}
-          className="toaster group pointer-events-auto"
-          offset={{ bottom: VIEWPORT_OFFSET + reserved }}
-          mobileOffset={{ bottom: VIEWPORT_OFFSET + reserved }}
+          className={cn(
+            VIEWPORT_INSETS_CLASS,
+            "toaster group pointer-events-auto",
+          )}
+          // Above what covers the bottom edge: the home bar, or the
+          // on-screen keyboard while it is up (viewport insets).
+          offset={{ bottom: stackBottom }}
+          mobileOffset={{ bottom: stackBottom }}
           style={
             {
               // Sonner's own stylesheet pins the list at z-index 999999999;
@@ -91,8 +99,11 @@ function Toasts() {
         <div
           ref={actionsRef}
           // eslint-disable-next-line layout/no-adhoc-layout -- viewport-corner fixed strip, anchored to the same inset as sonner's own fixed toast list
-          className="fixed"
-          style={{ right: VIEWPORT_OFFSET, bottom: VIEWPORT_OFFSET }}
+          className={cn(VIEWPORT_INSETS_CLASS, "fixed")}
+          style={{
+            right: VIEWPORT_OFFSET,
+            bottom: `calc(${VIEWPORT_OFFSET}px + var(--inset-bottom))`,
+          }}
           // The stack's own chrome, named so a screenshot that leaves the
           // toasts out leaves it out too (e2e-harness's TOAST_STRIP).
           data-toast-strip=""

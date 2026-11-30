@@ -25,6 +25,7 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { useViewportEscape } from "@plugins/primitives/plugins/css/plugins/viewport-overlay/web";
+import { VIEWPORT_FRAME_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 import {
   Surface,
   PlacementStyleProvider,
@@ -45,7 +46,9 @@ import { OnScreenScope } from "@plugins/network/plugins/live/plugins/live-state/
  *   geometry push). `overflow-hidden` is part of the ROLE, not one mode's taste:
  *   a window frame that leaks past its own rounded corner is a bug in every
  *   conceivable window mode.
- * - `viewport` — `fixed`, against the real window. `z-overlay` and NOT `z-max`:
+ * - `viewport` — `fixed`, against the real window: the viewport insets' frame
+ *   (`VIEWPORT_FRAME_CLASS`), clear of the notch and ending at the on-screen
+ *   keyboard, as `#root` is — this box escapes `#root`. `z-overlay` and NOT `z-max`:
  *   with the backdrop's transform dropped (see `escapesSurface` below) the
  *   container sits in the ROOT stacking context, alongside every body-portaled
  *   popover, so a higher band would paint its opaque background over every
@@ -68,7 +71,7 @@ import { OnScreenScope } from "@plugins/network/plugins/live/plugins/live-state/
 const FRAME_CLASS: Record<PlacementFrame, string> = {
   pane: "absolute inset-0",
   window: "absolute overflow-hidden",
-  viewport: "fixed inset-0 z-overlay",
+  viewport: `${VIEWPORT_FRAME_CLASS} z-overlay`,
 };
 
 /** A kept-alive tab that is not shown — see `TabContainer`'s visibility gate. */
@@ -521,7 +524,7 @@ function TabContainer({
   // (no mode plugins) is therefore not a separate branch at all: it is simply
   // the `pane` frame with no extra chrome, so the app stays usable and looks
   // docked-like. The control renders nothing.
-  // eslint-disable-next-line layout/no-adhoc-layout, viewport-overlay/no-adhoc-viewport-overlay -- FRAME_CLASS is the frame recipe ITSELF: this host is what the layout/viewport primitives redirect a placement to, so it owns the positioning mechanics (see FRAME_CLASS above)
+  // eslint-disable-next-line layout/no-adhoc-layout -- FRAME_CLASS is the frame recipe ITSELF: this host is what the layout/viewport primitives redirect a placement to, so it owns the positioning mechanics (see FRAME_CLASS above)
   const containerClassName = cn(
     FRAME_CLASS[def?.frame ?? "pane"],
     def?.frameClassName,

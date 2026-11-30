@@ -19,6 +19,7 @@ import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Bar } from "@plugins/primitives/plugins/bar/web";
 import { ControlSizeProvider } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { FileLinksWorkspaceProvider } from "@plugins/primitives/plugins/file-links/web";
+import { KeyboardDock } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 
 export function ConversationView() {
   const { convId } = conversationPane.useParams();
@@ -103,8 +104,11 @@ function ConversationBody({
               <JsonlPane conversation={conversation}>
                 {showBottomBar && (
                   <>
-                    {/* eslint-disable-next-line layout/no-adhoc-layout -- rigid bottom bar: must not shrink under the scrolling transcript above; lone shrink-0 block has no container primitive */}
-                    <div className="shrink-0">
+                    {/* The composer is the column's last block: docked on
+                        the on-screen keyboard's top edge on a phone (the
+                        frame ends there), clear of the home bar otherwise;
+                        rigid under the scrolling transcript above. */}
+                    <KeyboardDock>
                       <Stack
                         gap="sm"
                         className="mx-auto max-w-reading px-md pt-xs pb-sm"
@@ -147,7 +151,7 @@ function ConversationBody({
                           </ControlSizeProvider>
                         )}
                       </Stack>
-                    </div>
+                    </KeyboardDock>
                   </>
                 )}
               </JsonlPane>

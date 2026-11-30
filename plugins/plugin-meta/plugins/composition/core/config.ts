@@ -961,6 +961,10 @@ export const compositionsConfig = defineConfig({
             "infra.health.**",
             "ui.theme-engine.**",
             "primitives.dom.overscroll-hint.**",
+            // The on-screen keyboard's inset (its Core.Root writes
+            // --keyboard-inset): every served page is under viewport-fit=cover
+            // and its #root ends at the keyboard. Not its developer view option.
+            "primitives.dom.viewport-insets",
             "network.live.boot-snapshot.**",
             "apps-core.app-preload.**",
             "framework.tooling.web-artifacts.served-addresses",

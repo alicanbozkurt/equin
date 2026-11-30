@@ -1,4 +1,4 @@
-// @hash fb2e1659d589
+// @hash 42abe5fbfc94
 {
   "manifests": [
     {
@@ -775,6 +775,7 @@
         "infra.health.**",
         "ui.theme-engine.**",
         "primitives.dom.overscroll-hint.**",
+        "primitives.dom.viewport-insets",
         "network.live.boot-snapshot.**",
         "apps-core.app-preload.**",
         "framework.tooling.web-artifacts.served-addresses"

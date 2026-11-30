@@ -33,7 +33,9 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
 - **Tuck** — any scrolling gesture on the page (touchmove or wheel, never a
   pane scrolling itself) tucks it into a
   10px edge tab, back 900ms after the last scroll or on a tap. Hidden while
-  one of its sheets is open. It is one `ViewportOverlay` (the popover layer,
+  one of its sheets is open, and while the on-screen keyboard is up
+  (`useKeyboardInset`). A sheet sits on the keyboard's top edge and pads
+  clear of the home bar (`viewport-insets`). It is one `ViewportOverlay` (the popover layer,
   click-through but on what it draws), mounted with the page: a sheet or
   drawer portaled later paints over it (the sidebar drawer covers it).
 
@@ -50,9 +52,10 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
   - Contributes:
     - `Apps.Overlay` "Overlay" → `PhoneActionButton`
     - `ThemeEngine.FixedTheme` "Phone action button"
-  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×4
     - `primitives/slot-render` ×4
+    - `primitives/dom/viewport-insets` ×3
     - `primitives/css/coords` ×2
     - `primitives/css/spacing` ×2
     - `apps-core/chrome-theme.chromeTheme`

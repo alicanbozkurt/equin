@@ -2,7 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the page reaches under the notch and the home bar,
+         and #root pads itself clear by the safe areas (app.css, from
+         primitives/dom/viewport-insets) — the two land together.
+         interactive-widget=resizes-content: where the browser supports it
+         (Chrome Android), the on-screen keyboard shrinks the layout viewport
+         itself; elsewhere (iOS Safari) viewport-insets reads it from
+         visualViewport and shrinks #root by it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <!-- Page-shown record. The first instant this document was not visible
          (performance.now() ms), kept on window.__equinFirstHiddenAt
          (boot-trace's FIRST_HIDDEN_GLOBAL) by a listener installed while the

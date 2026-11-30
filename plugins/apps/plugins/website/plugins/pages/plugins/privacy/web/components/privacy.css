@@ -140,7 +140,7 @@
   .consent-prompt {
     left: 12px;
     right: 12px;
-    bottom: max(12px, env(safe-area-inset-bottom));
+    bottom: max(12px, var(--safe-bottom));
     width: auto;
     padding: 18px 18px 16px;
   }

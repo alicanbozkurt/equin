@@ -254,6 +254,7 @@ export const staticHosts: Record<string, StaticHost> = {
       "primitives/plugins/dom/plugins/reload-readiness",
       "primitives/plugins/dom/plugins/render-mode",
       "primitives/plugins/dom/plugins/scroll-reveal",
+      "primitives/plugins/dom/plugins/viewport-insets",
       "primitives/plugins/dom/plugins/web-storage",
       "primitives/plugins/dom/plugins/web-storage/plugins/health",
       "primitives/plugins/editable-field",

@@ -14,7 +14,7 @@
   - Contributes:
     - `Apps.Surface` "Surface" → `SurfaceBody`
     - `ActionBar.ViewOption` → `ActionBarPlacementControl`
-  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tabs` ×6
     - `network/live/live-state` ×4
     - `primitives/css/toggle-chip` ×2
@@ -27,6 +27,7 @@
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/viewport-overlay.useViewportEscape`
+    - `primitives/dom/viewport-insets.VIEWPORT_FRAME_CLASS`
     - `primitives/loading.Loading`
     - `primitives/shortcuts.setFocusedSurfaceId`
     - `shell/action-bar.ActionBar`

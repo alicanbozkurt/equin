@@ -30,7 +30,7 @@
     - `conversationPane.Actions` ← `conversations.conversation-view.track`
     - `conversationPane.Actions` ← `primitives.pane`
   - Contributes: `Pane.Register` "conversation"
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×7
     - `network/live` ×2
     - `conversations/conversation-view/action-bar.ActionBarView`
@@ -43,6 +43,7 @@
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.ControlSizeProvider`
+    - `primitives/dom/viewport-insets.KeyboardDock`
     - `primitives/file-links.FileLinksWorkspaceProvider`
     - `primitives/loading.Loading`
     - `primitives/slot-render.defineRenderSlot`

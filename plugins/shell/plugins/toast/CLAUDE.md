@@ -15,10 +15,12 @@
     - `audience.useAudience`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/ui-kit.Button`
+    - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/z-layers/stack.defineZLayer`
     - `primitives/dom/element-size.useElementSize`
+    - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
     - `primitives/latest-ref.useEventCallback`
     - `primitives/log-channels.clientLog`
     - `primitives/overlay/portal-host.PortalContainerProvider`

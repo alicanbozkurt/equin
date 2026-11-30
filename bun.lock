@@ -6943,6 +6943,14 @@
       "name": "@equin/plugin-primitives-dom-tree-focus",
       "version": "0.0.1",
     },
+    "plugins/primitives/plugins/dom/plugins/viewport-insets": {
+      "name": "@equin/plugin-primitives-dom-viewport-insets",
+      "version": "0.0.1",
+    },
+    "plugins/primitives/plugins/dom/plugins/viewport-insets/plugins/view-option": {
+      "name": "@equin/plugin-primitives-dom-viewport-insets-view-option",
+      "version": "0.0.1",
+    },
     "plugins/primitives/plugins/dom/plugins/web-locks": {
       "name": "@equin/plugin-primitives-dom-web-locks",
       "version": "0.0.1",
@@ -12000,6 +12008,10 @@
     "@equin/plugin-primitives-dom-static-render": ["@equin/plugin-primitives-dom-static-render@workspace:plugins/primitives/plugins/dom/plugins/static-render"],
 
     "@equin/plugin-primitives-dom-tree-focus": ["@equin/plugin-primitives-dom-tree-focus@workspace:plugins/primitives/plugins/dom/plugins/tree-focus"],
+
+    "@equin/plugin-primitives-dom-viewport-insets": ["@equin/plugin-primitives-dom-viewport-insets@workspace:plugins/primitives/plugins/dom/plugins/viewport-insets"],
+
+    "@equin/plugin-primitives-dom-viewport-insets-view-option": ["@equin/plugin-primitives-dom-viewport-insets-view-option@workspace:plugins/primitives/plugins/dom/plugins/viewport-insets/plugins/view-option"],
 
     "@equin/plugin-primitives-dom-web-locks": ["@equin/plugin-primitives-dom-web-locks@workspace:plugins/primitives/plugins/dom/plugins/web-locks"],
 
