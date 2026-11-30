@@ -58,6 +58,7 @@ import {
   statSync,
 } from "@plugins/packages/plugins/timed-fs/core";
 import { join } from "path";
+import { threadId } from "worker_threads";
 import {
   type AppPath,
   joinAppPath,
@@ -121,6 +122,9 @@ const WRITES_FILE = ".writes";
 const TRASH_PREFIX = ".trash-";
 
 const GEN_NAME = /^g(\d+)$/;
+
+/** This writer's tmp file name in a generation: `.<pid>-<thread>.tmp`. */
+const WRITER_TMP = `.${process.pid}-${threadId}.tmp`;
 
 function sha256(s: string): string {
   return createHash("sha256").update(s).digest("hex");
@@ -299,8 +303,14 @@ export function openPassSet(
       const sha = sha256(key);
       const body = JSON.stringify({ ...detail, recordedAt: now() });
       inCurrent((gen) => {
-        // Per writer: two processes recording one key never share a tmp file.
-        const tmp = joinAppPath(gen, `.${sha.slice(0, 12)}-${process.pid}.tmp`);
+        // One tmp NAME per writer (process and thread), reused for every
+        // record: two writers never share it, and a writer's records run one
+        // at a time (sync write + rename). Never one name per record: each
+        // name is one more path in fseventsd's event table, which stops
+        // growing at ~196k paths and then pins a core (2026-11-30: these
+        // tmp names were half of this store's paths, ~8 % of the machine's
+        // unique paths — research/2026-11-30-global-fseventsd-unique-path-churn.md).
+        const tmp = joinAppPath(gen, WRITER_TMP);
         writeFileSync(tmp, body);
         renameSync(tmp, joinAppPath(gen, `${sha}.json`)); // atomic on the same filesystem
         counted(gen);
