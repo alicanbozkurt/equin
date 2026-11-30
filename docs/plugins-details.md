@@ -415,6 +415,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `active-data/report`
           - `active-data/song`
           - `active-data/task-link`
+          - `apps/mail/thread-chip`
           - `tasks/decisions/inbox`
     - **`page-link`** — Renders raw `block-<id>` strings inline as clickable chips that open what the id names: a page id opens the page-detail pane, a content-block id opens the block-detail pane (that block as a page of its own). Transcript only. Presents the block id kind to the id registry. Models emit the bare id, no tag wrapping needed. The block id chip's server half (idChipServer): resolves a bare `block-<id>` to what its chip shows — the page's title, or '<page title> › <block type>' for a content block — for the id registry and for model-read text. Transcript-only, so no page-editor token.
       - Web:
@@ -7543,6 +7544,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/mail/compose`
               - `apps/mail/reader`
+              - `apps/mail/thread-chip`
               - `apps/mail/threads`
             - Endpoint callers:
               - `gmail`
@@ -7743,21 +7745,35 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: 22 symbols — full list in [`plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md)
               - `apps/isle/buildings` ×22
             - Exports (values): `pillarBox`
-        - **`provider`** — Mail providers, web half: the MailProviderUi.Connect slot — each provider kind's connect surface, drawn in place of a mail list or thread its account cannot answer (not connected) — MailProviderConnect renders the registered ones (several: each, one under the other). Registers mail providers: MailProviders.Provider(definition) — a provider kind's id, capabilities, its pure compileQuery and open(accountId), which answers the account's one provider in this process, and the Postgres tables its own I/O reads (reads, required: the cache declares them as its loaders' reads) — and mailProviderById, the one lookup the cache uses by the id an account names.
+        - **`provider`** — Mail providers, web half: the MailProviderUi.Connect slot — each provider kind's connect surface, drawn in place of a mail list or thread its account cannot answer (not connected) — MailProviderConnect renders the registered ones (several: each, one under the other). Registers the mail thread id kind (thread-<provider id>). Registers mail providers: MailProviders.Provider(definition) — a provider kind's id, capabilities, its pure compileQuery and open(accountId), which answers the account's one provider in this process, and the Postgres tables its own I/O reads (reads, required: the cache declares them as its loaders' reads) — and mailProviderById, the one lookup the cache uses by the id an account names.
           - Web:
             - Slots: `MailProviderUi.Connect`
             - Slot contributors:
               - `MailProviderUi.Connect` ← `apps.mail.providers.gmail`
               - `MailProviderUi.Connect` ← `apps.mail.providers.local`
+            - Contributes: `IdKinds.Kind` "thread"
             - Uses:
+              - `ids.IdKinds`
               - `primitives/css/spacing.Stack`
               - `primitives/slot-render.renderIsolated`
             - Exports (types): `MailProviderConnectContribution`
             - Exports (values):
               - `MailProviderConnect`
               - `MailProviderUi`
+          - Server:
+            - Contributes: `ids.kind` "thread"
+            - Uses: `ids.IdKinds`
+            - Exports (types):
+              - `MailProviderReads`
+              - `ServerMailProvider`
+            - Exports (values):
+              - `mailProviderById`
+              - `MailProviders`
           - Core:
             - Uses:
+              - `ids.defineIdKind`
+              - `ids.IdOf`
+              - `ids.UUID_BODY`
               - `network/live/filter.canonicalizeFilter`
               - `network/live/filter.decodeFilter`
               - `network/live/filter.encodeFilter`
@@ -7836,7 +7852,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `providerQuery`
               - `roleMailboxId`
               - `THREAD_PARTICIPANTS_MAX`
-              - `threadId`
+              - `threadIdKind`
               - `threadVersion`
           - Cross-plugin:
             - Imported by:
@@ -7846,14 +7862,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/providers/gmail`
               - `apps/mail/providers/local`
               - `apps/mail/reader`
+              - `apps/mail/thread-chip`
               - `apps/mail/threads`
-          - Server:
-            - Exports (types):
-              - `MailProviderReads`
-              - `ServerMailProvider`
-            - Exports (values):
-              - `mailProviderById`
-              - `MailProviders`
           - Test helpers:
             - Server: `@plugins/apps/plugins/mail/plugins/provider/server/testing`
               - `createFakeMailProvider`
@@ -8090,7 +8100,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --font-weight-semibold`
               - `ui/tokens/type-scale --line-height-3xs`
-            - Imported by: `apps/mail/threads`
+            - Imported by:
+              - `apps/mail/thread-chip`
+              - `apps/mail/threads`
         - **`shell`** — The Mail app's rail entry and frame: the standard sidebar-less app shell around the column renderer (the threads list is the index pane, the thread being read the column beside it), and the app's own dark theme from the approved prototype.
           - Web:
             - Contributes:
@@ -8132,15 +8144,36 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/isle-building`
               - `apps/mail/reader`
               - `apps/mail/threads`
+        - **`thread-chip`** — Renders a bare `thread-<id>` (a mail thread) in a transcript as the generic id chip — the thread's subject — that opens it in Mail's reader pane, and presents the mail thread id kind to the id registry. The mail thread id chip's server half (idChipServer): resolves a `thread-<id>` to its subject — the cached summary, else the provider's — for the id registry and for model-read text.
+          - Web:
+            - Contributes:
+              - `IdKinds.Presenter` "thread"
+              - `InlineChip.Tag` "thread" → `GenericIdChip`
+            - Uses:
+              - `active-data/id-chip.idChip`
+              - `apps/mail/threads.mailThreadPane`
+              - `network/live.useLive`
+              - `network/live/live-state.ResourceError`
+              - `primitives/pane.paneTarget`
+              - `primitives/pane.PaneTarget`
+          - Server:
+            - Contributes:
+              - `ids.referent` "thread"
+              - `primitives.text-editor.inline-chip.referent` "(?<!\/)(?<![A-Za-z0-9_-])(?:thread-(?:[0-9a-f]{12,16}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))(?!\/)(?!\.[0-9A-Za-z])\b"
+            - Uses:
+              - `active-data/id-chip.idChipServer`
+              - `apps/mail/cache.mailCache`
+          - Core:
+            - Exports (values): `MAIL_THREAD_CHIP_SURFACES`
         - **`threads`** — Mail's index pane (/mail): one DataView over the live mail.threads window — rows are threads, newest first, grouped by received day, searched by the provider's own search (the query column) — whose views are the built-ins (Inbox, Sent, Drafts, Done, Spam, Trash: locked, copy-only, code-defined, the Inbox filter in one place for the boot preload), one per user label (a parent's includes its sub-labels) and the user's own saved views. The mail sidebar is the DataView's aside: the view name, one drag-reorderable list of views (Spam and Trash folded under More), + New view, and the label tree. The toolbar is the search box with Filter and Display inside it, and the view's rules as chips while it is the user's own or edited. A refused window renders by its code: not connected draws the provider's connect surface. Triage: each row's hover actions (Label, Delete, Done — Restore in the trash, Not spam in spam, Move to Inbox elsewhere), checkbox selection with a bottom selection bar (Done, Label, Mark as read, Delete / Restore), the reader's bar (the same, plus Mark as unread), a thread marked read when opened, undo toasts, and the keys j / k (next / previous thread), e (the primary action), # (delete) and / (search) — every op drawn at once on every view through the live row overlay and written through the cache. Labels: the shared tag picker over the account's labels (useMailLabelSource — create, nest, rename, recolour in the provider's palette, delete; no manual order or icons, which the provider has not) as the row, reader and selection bar's Label popover and as the sidebar's label tree, and the mailboxes field's options a tag forest (roles fixed) so the standard tags editor edits a thread's labels.
           - Web:
             - Slots:
               - `mail.actions`
-              - `mail-thread.actions`
+              - `mailThreadPane.Actions`
               - `thread-actions`
             - Slot contributors:
               - `mail.actions` ← `primitives.pane`
-              - `mail-thread.actions` ← `primitives.pane`
+              - `mailThreadPane.Actions` ← `primitives.pane`
               - `thread-actions` ← `apps.mail.threads`
             - Contributes:
               - `Pane.Register` "mail-thread"
@@ -8181,6 +8214,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/shortcuts.useSurfaceShortcuts`
               - `shell/notifications.useToast`
               - `ui/icons.Icon`
+            - Exports (values): `mailThreadPane`
           - Core:
             - Uses:
               - `apps/mail/cache.mailboxViewIds`
@@ -8212,6 +8246,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape` ×3
               - `ui/tokens/sidebar-metrics --sidebar-row-pad-x`
               - `ui/tokens/sidebar-palette --sidebar-foreground`
+            - Imported by: `apps/mail/thread-chip`
     - **`pages`** — Notion-like pages app.
       - Exemptions:
         - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
@@ -38445,9 +38480,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Slots:
       - `IdKinds.Kind`
       - `IdKinds.Presenter`
-    - Slot contributors: 52 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `IdKinds.Kind` ×41
-      - `IdKinds.Presenter` ×11
+    - Slot contributors: 54 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `IdKinds.Kind` ×42
+      - `IdKinds.Presenter` ×12
     - Exports (types):
       - `IdPresenter`
       - `IdReferentState`
@@ -38500,9 +38535,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `kindLabel`
       - `parseKindLabel`
       - `storedIdSchema`
+      - `UUID_BODY`
   - Cross-plugin:
-    - Imported by: 66 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `apps` ×24
+    - Imported by: 67 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `apps` ×25
       - `conversations` ×8
       - `tasks` ×8
       - `infra` ×4
@@ -46847,8 +46883,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 379 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×98
+        - Imported by: 380 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×99
           - `conversations` ×75
           - `debug` ×36
           - `tasks` ×36
@@ -47279,8 +47315,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 336 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
-              - `apps` ×89
+            - Imported by: 337 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+              - `apps` ×90
               - `conversations` ×49
               - `debug` ×31
               - `tasks` ×30
@@ -61353,8 +61389,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `logChannelPane.Actions` "title" → `PaneTitleItem`
           - `logsPane.Actions` "title" → `PaneTitleItem`
           - `mail-attachment.actions` "title" → `PaneTitleItem`
-          - `mail-thread.actions` "title" → `PaneTitleItem`
           - `mail.actions` "title" → `PaneTitleItem`
+          - `mailThreadPane.Actions` "title" → `PaneTitleItem`
           - `mcp-tool.actions` "title" → `PaneTitleItem`
           - `mcp-tools.actions` "title" → `PaneTitleItem`
           - `memoryPane.Actions` "title" → `PaneTitleItem`
@@ -61589,8 +61625,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 224 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `apps` ×81
+        - Imported by: 225 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `apps` ×82
           - `conversations` ×33
           - `debug` ×29
           - `active-data` ×14
@@ -63190,6 +63226,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `InlineChip.Tag` ← `active-data.report`
               - `InlineChip.Tag` ← `active-data.song`
               - `InlineChip.Tag` ← `active-data.task-link`
+              - `InlineChip.Tag` ← `apps.mail.thread-chip`
               - `InlineChip.Tag` ← `hints.ask`
               - `InlineChip.Tag` ← `primitives.ui-context.element-picker`
               - `InlineChip.Tag` ← `tasks.decisions.inbox`
@@ -71634,8 +71671,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 629 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
-          - `apps` ×161
+        - Imported by: 630 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+          - `apps` ×162
           - `conversations` ×123
           - `primitives` ×60
           - `page` ×51

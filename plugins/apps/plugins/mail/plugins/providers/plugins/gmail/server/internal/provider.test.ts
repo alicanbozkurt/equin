@@ -198,7 +198,8 @@ describe("Gmail provider: reads", () => {
         ]);
         return json(200, THREAD_A);
       }
-      if (r.path === `${ME}/threads/00000000000000f0`) return err(404, "notFound");
+      if (r.path === `${ME}/threads/00000000000000f0`)
+        return err(404, "notFound");
     });
     const [a, gone] = await g.provider.getThreads([
       threadOfGmail("00000000000000a1"),
