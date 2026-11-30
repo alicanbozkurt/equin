@@ -17,7 +17,11 @@ const UNSERVED_TEMP = (temp: string) => ({
 import { withDbForkSlot } from "./fork-gate";
 import { withForkTempLease } from "./fork-lease";
 import { forkTempName } from "./temp-name";
-import { describeUndeclaredSchema, resolveForkPlan } from "./fork-plan";
+import {
+  describeLeftOutForLink,
+  describeUndeclaredSchema,
+  resolveForkPlan,
+} from "./fork-plan";
 import type { ForkPlan } from "./fork-plan";
 import type { ForkExclusions } from "./fork-exclusion";
 
@@ -97,7 +101,7 @@ export async function forkDatabase(
   // Before `CREATE DATABASE temp`, deliberately: the two states ./fork-plan
   // refuses outright must leave no temp behind to sweep.
   const plan = await resolveForkPlan(source, exclusions);
-  // Both of these are findings, not failures — see ForkPlan for why neither may
+  // All of these are findings, not failures — see ForkPlan for why neither may
   // stop a fork. They are logged here so EVERY path says them once, and handed
   // back so the caller that has a human (the CLI) or a bell (the fork job) can
   // put them where that human will actually see them.
@@ -106,6 +110,9 @@ export async function forkDatabase(
   }
   for (const s of plan.undeclaredSchemas) {
     console.warn(`[db-fork] ${describeUndeclaredSchema(s)}`);
+  }
+  for (const link of plan.leftOutForLinks) {
+    console.warn(`[db-fork] ${describeLeftOutForLink(link)}`);
   }
   const temp = forkTempName(target);
   // Everything from CREATE to RENAME runs under the temp's lease

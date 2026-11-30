@@ -4,6 +4,7 @@ import { defineSupervisedJob } from "@plugins/infra/plugins/jobs/plugins/supervi
 import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
 import { fileReportFromProcess } from "@plugins/reports/plugins/outbox/plugins/file/core";
 import {
+  describeLeftOutForLink,
   describeUndeclaredSchema,
   forkDatabase,
   ForkPlanError,
@@ -102,6 +103,11 @@ export const databaseForkJob = defineSupervisedJob({
     // only a log nobody reads. Deduped per SCHEMA, not per fork, so it appears
     // once and stays until dismissed instead of once per worktree.
     if (outcome.kind !== "forked") return;
+    // Tables left out because they link into a left-out one: drift between
+    // main's schema and the forking checkout (see `ForkPlan.leftOutForLinks`),
+    // expected while a branch is behind — the transcript says it, no bell.
+    for (const link of outcome.plan.leftOutForLinks)
+      log(describeLeftOutForLink(link), "stderr");
     for (const s of outcome.plan.undeclaredSchemas) {
       log(`undeclared schema: ${describeUndeclaredSchema(s)}`, "stderr");
       await fileReport(

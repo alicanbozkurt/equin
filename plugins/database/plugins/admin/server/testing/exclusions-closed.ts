@@ -4,11 +4,13 @@ import { ExcludeFromBackup } from "../internal/backup-exclusion";
 import { planBackupExclusions } from "../internal/backup-plan";
 import {
   APP_SCHEMA,
+  describeKeptLinks,
+  keptLinksToLeftOut,
   type CatalogForeignKey,
   type SchemaCatalog,
 } from "../internal/catalog-plan";
 import { ExcludeFromFork } from "../internal/fork-exclusion";
-import { planForkExclusions } from "../internal/fork-plan";
+import { ForkPlanError } from "../internal/fork-plan";
 import { tableLabel } from "../internal/table-label";
 
 /**
@@ -39,14 +41,17 @@ export function assertExclusionsClosed(
     // Strict: a link into a left-out table is the refusal this checks for.
     { strict: true },
   );
-  // The catalog holds only the app schema, so a schema-level declaration has
-  // nothing here to match.
-  planForkExclusions(catalog, {
+  // The fork leaves such a table out at fork time (drift, see
+  // `ForkPlan.leftOutForLinks`); over this checkout's own tables it is a bad
+  // declaration, refused as the build-time check does.
+  const links = keptLinksToLeftOut(
+    catalog,
     // The declarations collected over the plugin under test (a data list's
     // `getContributions()` reads the build's file, which a test never installs).
-    tables: ExcludeFromFork.startedContributions().map((c) => c.table),
-    schemas: [],
-  });
+    ExcludeFromFork.startedContributions().map((c) => c.table),
+  );
+  if (links.length > 0)
+    throw new ForkPlanError(describeKeptLinks("fork", links));
 }
 
 function catalogOf(

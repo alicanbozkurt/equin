@@ -22,9 +22,26 @@ export { forkDatabase } from "./internal/fork";
 export type { ForkOutcome } from "./internal/fork";
 // What the fork found while matching the declared set against the source
 // catalog: `ForkPlanError` is the deterministic refusal (see ./internal/fork-plan
-// for the two states that earn it), and the rest is what a caller with a human
+// for the two states that earn it), and the rest (tables left out for a link included) is what a caller with a human
 // or a bell should surface.
-export { describeUndeclaredSchema, ForkPlanError } from "./internal/fork-plan";
+export {
+  describeLeftOutForLink,
+  describeUndeclaredSchema,
+  ForkPlanError,
+} from "./internal/fork-plan";
+// The table-level closure rule as pure data in, links out — what the build-time
+// `admin:exclusions-closed` check runs over the drizzle schema, so a declaration
+// leaving a foreign key dangling is refused in the change that writes it.
+export {
+  APP_SCHEMA,
+  describeKeptLinks,
+  keptLinksToLeftOut,
+} from "./internal/catalog-plan";
+export type {
+  CatalogForeignKey,
+  KeptLinkToLeftOut,
+  SchemaCatalog,
+} from "./internal/catalog-plan";
 export type { ForkPlan, UndeclaredSchema } from "./internal/fork-plan";
 // A plugin declares "don't fork my data" for its own table / schema (see
 // ./internal/fork-exclusion for the trade this makes); `forkExclusions` (the

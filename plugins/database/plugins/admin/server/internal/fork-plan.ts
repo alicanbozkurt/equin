@@ -1,11 +1,11 @@
 import type { ForkExclusions } from "./fork-exclusion";
 import {
   APP_SCHEMA,
-  describeKeptLinks,
   planTableExclusions,
   quotePatternPart,
   readSchemaCatalog,
   tablePattern,
+  type KeptLinkToLeftOut,
   type SchemaCatalog,
 } from "./catalog-plan";
 
@@ -102,6 +102,24 @@ export interface ForkPlan {
    * (`database/fork`'s job raises the bell; the CLI prints it).
    */
   readonly undeclaredSchemas: readonly UndeclaredSchema[];
+  /**
+   * Tables the fork leaves out although no declaration names them, because a
+   * kept table's foreign key points into a left-out one. `pg_restore` re-adds
+   * that constraint after the data, so keeping their rows would fail the
+   * restore on the first row pointing across.
+   *
+   * Reported, NOT fatal, because at fork time it can only be drift: the
+   * catalog is the SOURCE database's (main's, migrated by main's code) while
+   * the declarations are the FORKING checkout's. A branch cut before main added
+   * `mail_thread_enrichments` (its FK into the left-out `mail_threads`, its own
+   * `ExcludeFromFork` in the same commit) does not know the table, so its
+   * declarations keep it — and refusing failed every such branch's build
+   * (2026-11-26 `mail_thread_bodies`, 2026-11-30 `mail_thread_enrichments`).
+   * A checkout's OWN declarations leaving a link dangling are refused at build
+   * time from its drizzle schema, before they can land
+   * (`admin:exclusions-closed`).
+   */
+  readonly leftOutForLinks: readonly KeptLinkToLeftOut[];
 }
 
 /**
@@ -172,7 +190,7 @@ export function describeUndeclaredSchema(s: UndeclaredSchema): string {
 /**
  * Decide what the fork must not copy.
  *
- * THROWS {@link ForkPlanError} for the three states no fork can be correct under,
+ * THROWS {@link ForkPlanError} for the two states no fork can be correct under,
  * and that only an edit to THIS repo can cause — so refusing here can never be
  * triggered by the source database drifting ahead of the forking checkout:
  *
@@ -184,11 +202,9 @@ export function describeUndeclaredSchema(s: UndeclaredSchema): string {
  *      `graphile_worker`'s `migrations` that means every fork is born with a
  *      queue schema graphile believes is unmigrated, which breaks its boot —
  *      strictly worse, and far less legible, than refusing here.
- *   3. **A kept table with a foreign key to a left-out table.** `pg_restore`
- *      re-adds the constraint after loading the data, so a kept row pointing at
- *      a left-out row fails the restore (see `KeptLinkToLeftOut` in
- *      ./catalog-plan). Both tables are in the catalog, and the link is this
- *      repo's own drizzle schema — so this too is an edit here, not drift.
+ *
+ * A kept table with a foreign key to a left-out table is left out too and
+ * reported ({@link ForkPlan.leftOutForLinks}): at fork time it is drift.
  *
  * Everything else the catalog reveals is REPORTED — see {@link ForkPlan}'s
  * `unmatched` and `undeclaredSchemas` for why neither may stop a fork.
@@ -295,15 +311,37 @@ export function planForkExclusions(
   // in the one copied schema. A table elsewhere is covered by its schema's
   // declaration instead. The rule (exists in `public`, expand partitions) is
   // shared with backups — see ./catalog-plan.
-  const tables = planTableExclusions(catalog, exclusions.tables);
-  // (3) A kept → left-out foreign key.
-  if (tables.keptLinks.length > 0) {
-    throw new ForkPlanError(describeKeptLinks("fork", tables.keptLinks));
+  //
+  // A kept table with a foreign key into a left-out one is left out too, to a
+  // fixed point (its own linkers follow it), and reported — see
+  // {@link ForkPlan.leftOutForLinks} for why this is drift, never a bad
+  // declaration, by the time a fork sees it.
+  const declared = [...exclusions.tables];
+  const leftOutForLinks: KeptLinkToLeftOut[] = [];
+  let tables = planTableExclusions(catalog, declared);
+  while (tables.keptLinks.length > 0) {
+    for (const link of tables.keptLinks) {
+      // One line per table: a table linking into two left-out ones is left
+      // out once, for its first link.
+      if (declared.includes(link.table)) continue;
+      leftOutForLinks.push(link);
+      declared.push(link.table);
+    }
+    tables = planTableExclusions(catalog, declared);
   }
   excludeTableData.push(...tables.excludeTableData);
   unmatched.push(...tables.unmatched);
 
-  return { excludeTableData, unmatched, undeclaredSchemas };
+  return { excludeTableData, unmatched, undeclaredSchemas, leftOutForLinks };
+}
+
+/** One line per table the fork left out because it links to a left-out one. */
+export function describeLeftOutForLink(link: KeptLinkToLeftOut): string {
+  return (
+    `table "${link.table}" is left out of the fork too: it links to the left-out ` +
+    `"${link.references}" through "${link.constraint}", and the forking checkout does ` +
+    `not leave it out (it is behind or ahead of the source database's schema)`
+  );
 }
 
 /** {@link readSchemaCatalog} then {@link planForkExclusions}. */

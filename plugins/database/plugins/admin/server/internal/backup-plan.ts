@@ -32,8 +32,10 @@ import {
 //   rows in this one database and says so (`keptForLinks`). The archive stays
 //   restorable; only its size pays.
 //
-// The fork never takes the lenient path: its source is always the running
-// main database, whose schema is current.
+// The fork has its own answer: it leaves the linking table out too and reports
+// it (`ForkPlan.leftOutForLinks`), since its declarations are the forking
+// checkout's while its source schema is main's. Both are refused over this
+// checkout's own drizzle schema at build time (`admin:exclusions-closed`).
 
 /**
  * The declared backup exclusions cannot produce a restorable archive of the

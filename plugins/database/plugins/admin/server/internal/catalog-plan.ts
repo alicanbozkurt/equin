@@ -118,8 +118,10 @@ export function tablePattern(schema: string, table: string): string {
  * adds constraints AFTER loading the data — so every kept row pointing at a row
  * that was left out fails that `ALTER TABLE … ADD CONSTRAINT`, and the restore
  * (a fork, or a backup brought back) errors out. Even when no row points
- * across today, the next one will. So the planners refuse it outright: the
- * fork with `ForkPlanError`, the backup with `BackupPlanError`.
+ * across today, the next one will. The build-time `admin:exclusions-closed`
+ * check refuses one over this checkout's drizzle schema; past it, the backup
+ * refuses (`BackupPlanError`, strict) or keeps the rows, and the fork leaves the
+ * linking table out too (`ForkPlan.leftOutForLinks`) — see each planner for why.
  */
 export type KeptLinkToLeftOut = CatalogForeignKey;
 
@@ -140,6 +142,18 @@ export function describeKeptLinks(
   );
 }
 
+/**
+ * The kept → left-out links of one table list over a catalog's app schema —
+ * the rule both planners and the build-time `admin:exclusions-closed` check
+ * share. Pure.
+ */
+export function keptLinksToLeftOut(
+  catalog: SchemaCatalog,
+  tables: readonly string[],
+): readonly KeptLinkToLeftOut[] {
+  return planTableExclusions(catalog, tables).keptLinks;
+}
+
 /** What a set of table-level declarations resolves to against one catalog. */
 export interface TableExclusionPlan {
   /** Quoted `"public"."t"` patterns: each declared table plus every partition leaf. */
@@ -155,7 +169,7 @@ export interface TableExclusionPlan {
   readonly unmatched: readonly string[];
   /**
    * Kept tables with a foreign key into a left-out one. Never ignorable — each
-   * planner throws its own error class on a non-empty list (see
+   * planner refuses, keeps or leaves out more on a non-empty list (see
    * {@link KeptLinkToLeftOut}).
    */
   readonly keptLinks: readonly KeptLinkToLeftOut[];

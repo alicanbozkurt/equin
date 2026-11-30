@@ -29,8 +29,8 @@
 
 import { describe, test, expect } from "bun:test";
 import {
+  describeLeftOutForLink,
   describeUndeclaredSchema,
-  ForkPlanError,
   planForkExclusions,
   type SchemaCatalog,
 } from "./fork-plan";
@@ -230,12 +230,39 @@ describe("planForkExclusions — a kept table linking to a left-out one", () => 
   }
   const MAIL = { tables: ["mail_messages", "mail_threads"], schemas: [] };
 
-  test("is fatal, naming the source table, constraint and target", () => {
+  test("leaves the linking table out too, and reports it (drift, not a bad declaration)", () => {
+    // The 2026-11-30 incident: main added mail_drafts' twin with a FK into the
+    // left-out mail_threads, and a branch cut before it does not declare it.
     const catalog = withLinks([fk("mail_drafts", "mail_threads")]);
-    expect(() => planForkExclusions(catalog, MAIL)).toThrow(ForkPlanError);
-    expect(() => planForkExclusions(catalog, MAIL)).toThrow(
-      /table "mail_drafts" links to "mail_threads" through constraint "mail_drafts_mail_threads_fk"/,
+    const plan = planForkExclusions(catalog, MAIL);
+    expect(plan.excludeTableData).toContain('"public"."mail_drafts"');
+    expect(plan.leftOutForLinks).toEqual([fk("mail_drafts", "mail_threads")]);
+    expect(describeLeftOutForLink(plan.leftOutForLinks[0]!)).toMatch(
+      /table "mail_drafts" is left out of the fork too: it links to the left-out "mail_threads" through "mail_drafts_mail_threads_fk"/,
     );
+  });
+
+  test("a table with two links into left-out tables is reported once", () => {
+    const catalog = withLinks([
+      fk("mail_drafts", "mail_threads"),
+      fk("mail_drafts", "mail_messages"),
+    ]);
+    expect(
+      planForkExclusions(catalog, MAIL).leftOutForLinks.map((l) => l.table),
+    ).toEqual(["mail_drafts"]);
+  });
+
+  test("follows links to a fixed point", () => {
+    const catalog = withLinks([
+      fk("mail_drafts", "mail_threads"),
+      fk("tasks", "mail_drafts"),
+    ]);
+    const plan = planForkExclusions(catalog, MAIL);
+    expect(plan.leftOutForLinks.map((l) => l.table)).toEqual([
+      "mail_drafts",
+      "tasks",
+    ]);
+    expect(plan.excludeTableData).toContain('"public"."tasks"');
   });
 
   test("left out → left out, left out → kept and self-references are allowed", () => {
@@ -245,16 +272,17 @@ describe("planForkExclusions — a kept table linking to a left-out one", () => 
       fk("tasks", "tasks"),
       fk("mail_threads", "mail_threads"),
     ]);
-    expect(() => planForkExclusions(catalog, MAIL)).not.toThrow();
+    expect(planForkExclusions(catalog, MAIL).leftOutForLinks).toEqual([]);
   });
 
   test("a partition leaf of a left-out table counts as left out", () => {
     const catalog = withLinks([fk("tasks", "traces_2026_09")], {
       traces: ["traces_2026_09"],
     });
-    expect(() =>
-      planForkExclusions(catalog, { tables: ["traces"], schemas: [] }),
-    ).toThrow(/"tasks" links to "traces_2026_09"/);
+    expect(
+      planForkExclusions(catalog, { tables: ["traces"], schemas: [] })
+        .leftOutForLinks,
+    ).toEqual([fk("tasks", "traces_2026_09")]);
   });
 });
 

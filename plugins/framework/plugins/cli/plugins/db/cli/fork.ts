@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { CliAction } from "@plugins/framework/plugins/cli/core";
 import {
   databaseExists,
+  describeLeftOutForLink,
   describeUndeclaredSchema,
   dropDatabase,
   forkDatabase,
@@ -126,6 +127,9 @@ const run: CliAction<[string | undefined], { replace?: boolean }> = async (
     }
     for (const s of outcome.plan.undeclaredSchemas) {
       console.warn(`  warning: ${describeUndeclaredSchema(s)}`);
+    }
+    for (const link of outcome.plan.leftOutForLinks) {
+      console.warn(`  note: ${describeLeftOutForLink(link)}`);
     }
   }
   if (held !== null) await startBackend(held);

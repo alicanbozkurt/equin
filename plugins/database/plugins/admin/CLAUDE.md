@@ -68,11 +68,25 @@ can produce either:
 
 - two declarations matching one schema — two `keep` lists, no honest merge;
 - a `keep` entry naming no table — the rows you meant to preserve get emptied,
-  which for `migrations` breaks graphile's boot in every fork;
-- a kept table with a foreign key to a left-out table (read from the catalog,
-  self-references and partition clones skipped) — `pg_restore` re-adds the
-  constraint after the data, so a kept row pointing at a left-out row fails the
-  restore. Leave the linking table out too, or make the link a plain id. Shared with backups via `planTableExclusions`.
+  which for `migrations` breaks graphile's boot in every fork.
+
+**A kept table with a foreign key to a left-out table** (self-references and
+partition clones skipped): `pg_restore` re-adds the constraint after the data,
+so a kept row pointing at a left-out row fails the restore. Two halves:
+
+- **Refused at build time** by the `admin:exclusions-closed` check, from this
+  checkout's drizzle tables (a schema question) and its `ExcludeFromFork` /
+  `ExcludeFromBackup` declarations (the contributions facet) — no database. So a
+  table added with a link into a left-out one fails in the change that adds it.
+  Leave the linking table out too, or make the link a plain id.
+- **Left out too at fork time, and reported** (`ForkPlan.leftOutForLinks`, to a
+  fixed point). The catalog is main's database and the declarations are the
+  forking checkout's, so past the check such a link is only drift: a branch cut
+  before main added `mail_thread_enrichments` (FK into the left-out
+  `mail_threads`, its exclusion in the same commit) does not know the table. The
+  fork used to refuse it, which failed every such branch's
+  `migration-applies-clean` (2026-11-26 `mail_thread_bodies`, 2026-11-30
+  `mail_thread_enrichments`).
 
 **Reported, never fatal.** Everything the source database can cause on its own,
 because the exclusion set comes from the forking checkout while the catalog comes
@@ -216,15 +230,19 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `BackupExclusions`
     - `BackupInfo`
     - `BackupPlan`
+    - `CatalogForeignKey`
     - `DatabaseToDrop`
     - `ForkExclusions`
     - `ForkOutcome`
     - `ForkPlan`
     - `ForkSchemaExclusion`
     - `KeptForLink`
+    - `KeptLinkToLeftOut`
+    - `SchemaCatalog`
     - `TableStat`
     - `UndeclaredSchema`
   - Exports (values):
+    - `APP_SCHEMA`
     - `backupDatabase`
     - `backupExclusions`
     - `BackupPlanError`
@@ -233,6 +251,8 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `countActiveConnections`
     - `databaseExists`
     - `databaseSizeBytes`
+    - `describeKeptLinks`
+    - `describeLeftOutForLink`
     - `describeUndeclaredSchema`
     - `dropDatabase`
     - `dropDatabaseIfIdle`
@@ -248,6 +268,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `getAdminPool`
     - `inspectBackup`
     - `isForkTempName`
+    - `keptLinksToLeftOut`
     - `listDatabases`
     - `openHeldClient`
     - `openShortLivedClient`

@@ -51,6 +51,7 @@ dropped out from under it.
     - `report-kind` "db-fork-failed"
     - `report-kind` "fork-undeclared-schema"
   - Uses:
+    - `database/admin.describeLeftOutForLink`
     - `database/admin.describeUndeclaredSchema`
     - `database/admin.forkDatabase`
     - `database/admin.forkExclusions`

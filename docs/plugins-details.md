@@ -26737,15 +26737,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `BackupExclusions`
           - `BackupInfo`
           - `BackupPlan`
+          - `CatalogForeignKey`
           - `DatabaseToDrop`
           - `ForkExclusions`
           - `ForkOutcome`
           - `ForkPlan`
           - `ForkSchemaExclusion`
           - `KeptForLink`
+          - `KeptLinkToLeftOut`
+          - `SchemaCatalog`
           - `TableStat`
           - `UndeclaredSchema`
         - Exports (values):
+          - `APP_SCHEMA`
           - `backupDatabase`
           - `backupExclusions`
           - `BackupPlanError`
@@ -26754,6 +26758,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `countActiveConnections`
           - `databaseExists`
           - `databaseSizeBytes`
+          - `describeKeptLinks`
+          - `describeLeftOutForLink`
           - `describeUndeclaredSchema`
           - `dropDatabase`
           - `dropDatabaseIfIdle`
@@ -26769,6 +26775,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `getAdminPool`
           - `inspectBackup`
           - `isForkTempName`
+          - `keptLinksToLeftOut`
           - `listDatabases`
           - `openHeldClient`
           - `openShortLivedClient`
@@ -27157,6 +27164,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `report-kind` "db-fork-failed"
           - `report-kind` "fork-undeclared-schema"
         - Uses:
+          - `database/admin.describeLeftOutForLink`
           - `database/admin.describeUndeclaredSchema`
           - `database/admin.forkDatabase`
           - `database/admin.forkExclusions`
