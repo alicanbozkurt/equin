@@ -126,6 +126,7 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
     - `phone-window`
     - `primitives/css/ui-kit`
     - `primitives/dom/input-mode/view-option`
+    - `primitives/dom/viewport-insets`
     - `primitives/row-actions`
     - `primitives/sortable-list`
     - `ui/theme-engine`

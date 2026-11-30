@@ -252,6 +252,7 @@ export type ExemptableRuleId =
   | "ui-kit/no-groupless-dropdown-menu-label"
   | "user-path/no-sync-fs"
   | "user-path/no-unproven-claim"
+  | "viewport-insets/no-raw-viewport-inset"
   | "viewport-overlay/no-adhoc-viewport-overlay"
   | "vitest-mock-safety/no-hoisted-import-read"
   | "vitest-mock-safety/partial-barrel-mock"

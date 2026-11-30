@@ -130,8 +130,10 @@ test("served-baseline lists only what BEING SERVED needs", () => {
   // theme engine, and the rubber-band that keeps the near-black `html` floor
   // from showing above the page (equin.ai shipped that way), the boot
   // snapshot that makes config (slot layouts) known on the first frame, and
-  // the head's per-app code preloads (the app's code downloads from t0), and
-  // the graph-record touch that keeps an open tab's bundle served.
+  // the head's per-app code preloads (the app's code downloads from t0), the
+  // graph-record touch that keeps an open tab's bundle served, and the
+  // on-screen keyboard's inset (every served page is under viewport-fit=cover
+  // and its frame ends at the keyboard).
   const baseline = byName("served-baseline");
   expect([...baseline.entryPoints].map(String).sort()).toEqual(
     [
@@ -141,6 +143,7 @@ test("served-baseline lists only what BEING SERVED needs", () => {
       "network.live.boot-snapshot.**",
       "infra.health.**",
       "primitives.dom.overscroll-hint.**",
+      "primitives.dom.viewport-insets",
       "ui.theme-engine.**",
     ].sort(),
   );
