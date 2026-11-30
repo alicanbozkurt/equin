@@ -1,18 +1,32 @@
 export {
   MAX_CONNECTIONS,
   PG_BASE_DATABASE,
-  PG_DATA_DIR,
+  clusterDir,
+  clusterMajor,
   PG_DIR,
   PG_LEGACY_LOG_FILE,
   PG_LOG_FILE,
   PG_MAJOR,
-  PG_PID_FILE,
   PG_PORT,
   PG_SERVICE_NAME,
   PG_SOCKET_DIR,
   PG_USER,
   pgPostmasterPidFile,
+  postmasterPidFileOf,
 } from "./internal/paths";
+export {
+  adoptClusterPointer,
+  dataDirName,
+  readClusterMajor,
+  resolveClusterDir,
+  writeClusterPointer,
+  type ClusterDir,
+} from "./internal/cluster-dir";
+export {
+  lifecycleLockBusyMessage,
+  takeClusterLifecycleLock,
+  type ClusterLifecycleLock,
+} from "./internal/lifecycle-lock";
 export {
   applyClusterSettings,
   CLIENT_CONNECTION_CHECK_INTERVAL_MS,

@@ -5,20 +5,22 @@ Embedded Postgres for the host. One cluster per machine, multiple databases insi
 This plugin ships:
 
 - The `@embedded-postgres/<platform>` binary as an optionalDependency in `package.json` so `bun install` lands the binaries.
-- `scripts/start.ts` — standalone lifecycle script that handles binary resolution, dylib symlinks, initdb, pg_ctl start, the base database and the cluster-wide session settings. Invoked by the gateway's generic service supervisor via `~/.equin/state/db-config/database.json`.
-- `shared/` constants (PG_PORT, PG_SOCKET_DIR, PG_USER, PG_DATA_DIR, ...) reused by worktree backends, the CLI, and the start script.
+- `scripts/start.ts` — standalone lifecycle script that handles the lifecycle lock, the cluster pointer, binary resolution, dylib symlinks, initdb, pg_ctl start, the base database and the cluster-wide session settings. Invoked by the gateway's generic service supervisor via `~/.equin/state/db-config/database.json`.
+- `shared/` constants (PG_PORT, PG_SOCKET_DIR, PG_USER, ...) and the live cluster's data dir (`clusterDir()` / `clusterMajor()`, read through its pointer) reused by worktree backends, the CLI, and the start script.
 - `server/` cluster-level DDL helpers (`dropDatabase`, `databaseExists`) for plugins that manage the worktree DB lifecycle.
 
 ## Topology
 
-- **Single embedded cluster, supervised by the gateway.** The gateway's generic service supervisor invokes `scripts/start.ts`, which runs `initdb` on first start (writing to `~/.equin/postgres/data-pg18/`), `pg_ctl start -w` to launch PG, and then `CREATE DATABASE` for the base database if the cluster does not have it. `pg_ctl` daemonizes PG (forks + setsid), so the spawned process exits as soon as PG is ready, leaving PG running with no parent. PG listens on a Unix socket at `~/.equin/postgres/socket/.s.PGSQL.5433`.
+- **Single embedded cluster, supervised by the gateway.** The gateway's generic service supervisor invokes `scripts/start.ts`, which runs `initdb` on first start (writing to `~/.equin/postgres/data-pg18/` and pointing `postgres/current` at it), `pg_ctl start -w` to launch PG, and then `CREATE DATABASE` for the base database if the cluster does not have it. `pg_ctl` daemonizes PG (forks + setsid), so the spawned process exits as soon as PG is ready, leaving PG running with no parent. PG listens on a Unix socket at `~/.equin/postgres/socket/.s.PGSQL.5433`.
 - **The base database is born with the cluster.** The base database is the one that is nobody's copy — every other database in the app is minted from it — so the script that brings the cluster up creates it, empty, on every start (reattach included, so a dropped one comes back). Its schema is not this plugin's business: the first backend to boot against it runs the migrations. Before this, nothing anywhere created it, and a fresh clone's first build waited 60s for a fork of a database that did not exist.
 - **Session settings are the cluster's.** A setting every session on every database must start with (`CLUSTER_SESSION_SETTINGS` in `shared/` — today `idle_in_transaction_session_timeout` (5 min, `IDLE_IN_TRANSACTION_TIMEOUT_MS`: the bound around app code that stalls between two statements of a transaction — it holds row locks, a lane slot, and if it wrote the live-update watermark of every database; every session it ends is reported, see `database/lock-watch`), `client_connection_check_interval`, so a statement whose client closed its connection — a call lost to its deadline, which `database/connection` closes — is cancelled within 10 s instead of running or waiting on a lock to completion, and `log_connections` — `receipt,setup_durations`, so a connection stall shows in Postgres's log whether the postmaster accepted the socket and how long the backend took to be ready) is written by the start script with `ALTER SYSTEM` + `pg_reload_conf()` on every start, reattach included — one writer per cluster start. The same start `ALTER DATABASE … RESET`s a cluster setting on every database still carrying its own copy, which would override the cluster's value there (the first, per-database version of the idle-in-transaction timeout left one on every database that booted it). A setting the cluster must no longer carry goes in `RETIRED_CLUSTER_SETTINGS`: the start `ALTER SYSTEM RESET`s it and resets its per-database copies the same way (none today). A changed setting reaches a running cluster on the next gateway start (or `cluster-settings.test.ts`, which applies the same values). Never `ALTER DATABASE … SET` it from a backend's boot: every process booting the DB layer (the server and each supervised exec child) would write the same `pg_db_role_setting` row, and concurrent boots fail with `tuple concurrently updated`; a fork would not carry it either.
 - **Server settings are passed at postmaster start.** What Postgres reads only when the postmaster starts (`clusterServerSettings(ram)` in `shared/` — `max_connections` and `shared_buffers`) is passed on `pg_ctl`'s command line (`-c`, which wins over `postgresql.conf`). `shared_buffers` is 1/16 of RAM, clamped to 128 MB…1 GB: 1 GB holds main's non-archive tables (~770 MB, ~300 MB hot) plus the running worktrees' hot copies, where initdb's 128 MB turned over every ~20 s under ~490 databases' autovacuum visits (measurements in `server-settings.ts`). A reattach cannot apply a changed value: the start script logs each one that differs (`pendingServerSettings`) — it lands on the cluster's next full restart.
 - **Cluster shared by every worktree backend.** Isolation comes from per-worktree databases inside the cluster, not separate clusters. Worktree backends connect via `~/.equin/postgres/socket` on port 5433 (see `server/src/db/client.ts`).
 - **PG outlives gateway and central restarts.** Because PG is detached, both `./equin build` (which restarts central) and `./equin start` (which rebuilds + relaunches the gateway) leave PG untouched. Worktree backends keep their pools alive across both blips. A reattach check lets a freshly-started gateway pick up an already-running PG instead of trying to spawn a duplicate. It judges `postmaster.pid` by the pid it names (`packages/pid-file-holder`: a process of this user whose command line carries `-D <data dir>` is the cluster), never by a socket dial — a dial fails for a postmaster that is only slow, and reading that as "crashed" deleted the live postmaster's lock file, which Postgres re-checks about once a minute and answers with an immediate shutdown. The file is removed only when provably stale (no such process, or another user's) and still unchanged; a process of ours that is not the postmaster, or a file naming no pid, fails the start loudly instead. Being alive is not answering, so the session the script then opens (base database, cluster settings) is a deadline-bearing `createDbClient` (`cluster-start`, 60 s per connect and per query): a wedged cluster fails the start, naming the call, instead of hanging it and with it the gateway's watchdog (2026-11-08: reproduced with a SIGSTOPped postmaster — the bare `pg.Client` waited forever).
 - **Binaries from main's declaration, never the checkout's files.** The start script never runs the checkout's `node_modules`: a `bun install` there rewrote the binary under the running postmaster, and its next restart silently ran the new version (main ran 18.6 beta from Nov 11 that way). It runs an install of the `postgres-binaries` dependency (declared by the `binaries` child, an `infra/deps` `npmPackageCopy` of this platform's `@embedded-postgres` package into `cache/deps/postgres-binaries/<identity>/`, the identity being the package's `bun.lock` entry): the one main declares — the gateway runs this script from main's checkout — through `infra/deps` `startDaemonDep` (via `daemon-binaries`' `startDaemonOnDeclared`, `scripts/daemon-binaries.ts`). A version main lands runs from the cluster's next full restart; nothing restarts it for you. If that fresh start fails, the postmaster it may have left is stopped and the cluster starts on the last binaries it started on (holder `machine-postgres`), the failed install is marked so no later start retries it, and a `daemon-binary-rollback` report is filed. A reattach marks the binaries the live postmaster runs as that fallback. The upgrade that moves the package is gated by `scripts/smoke.ts` (the dependency's `smoke`: initdb, start and stop a throwaway cluster on the new binaries, refusing another major). Only a fresh start resolves binaries — a reattach runs none. `./equin deps list` shows what runs. A release keeps its vendored tree (`PG_BIN_DIR`) and never reaches the deps engine (`scripts/daemon-binaries.ts` is imported lazily). `scripts/server-binaries.ts` holds what the start and the smoke test share (`serverMajor`, `ensureSymlinks`).
-- **A major-version change is refused, never silent.** A data dir opens only with the major that wrote it, and it is named for `PG_MAJOR` (`data-pg18`). Before starting a postmaster the script compares `postgres --version` and the data dir's `PG_VERSION` with `PG_MAJOR`, and before an initdb it refuses when another `data-pg<N>` holds a cluster (a `PG_MAJOR` bump without the data: the app would otherwise start EMPTY). Each failure names the fix: declare binaries of the cluster's major on main (an npm hold below the next major), or migrate the data (pg_upgrade) — which nothing runs on its own; how to run one is a decision still to make. `embedded:server-major` fails a `bun.lock` whose `@embedded-postgres` major is not `PG_MAJOR`, and the smoke test refuses one too, so the npm updater's gates stop a major bump at the upgrade (the agent then holds it, reviewed like every hold).
+- **The cluster's data dir is a pointer, not a constant.** `postgres/current` is a relative symlink to the live `data-pg<N>` (`shared/internal/cluster-dir.ts`); the cluster's major is that dir's `PG_VERSION` (`clusterMajor()`), while `PG_MAJOR` means only the major main DECLARES (its binaries). Right after a bump the two differ until the data is upgraded, and every reader still finds the live postmaster: `clusterDir()` resolves on each call (never frozen at import), and `pgPostmasterPidFile(root)` — launcher teardown, root-migration — goes through the root's pointer. Resolving never writes; an install from before the pointer resolves to its only cluster, and the start script writes the pointer for it (`adoptClusterPointer`). Swapping the pointer (temp symlink renamed over it, `writeClusterPointer`) is a major upgrade's commit point. Every inconsistency is loud: two clusters and no pointer, a pointer that is not a symlink, names no `data-pg<N>`, or names a dir with no cluster (never read as "no cluster" — that would initdb an empty one). `postmaster`'s `-D` and the pid judge always use the real `data-pg<N>` path, never the pointer.
+- **One lifecycle owner at a time.** `postgres/lifecycle.lock` is an exclusive `flock` (`shared/internal/lifecycle-lock.ts`) the start script takes NON-blocking before it resolves anything, writing `{ pid, what }` into it. A start that finds it held fails at once naming the holder ("PostgreSQL major upgrade 18 → 19 in progress (pid …)"), rather than waiting inside the gateway's bounded start command. The kernel drops it with its holder; the fd is close-on-exec, so the postmaster never inherits it (`lifecycle-lock.test.ts`).
+- **The cluster runs on the binaries of ITS major, never another.** A data dir opens only with the major that wrote it. The start resolves the cluster first, then its binaries: a cluster of `PG_MAJOR` (or none yet: initdb of `data-pg<PG_MAJOR>`) on `postgres-binaries`; a cluster one major behind on the previous-major binaries main declares beside them — not declared yet (task-1796054206-hgme7y), so today that start refuses, naming the cluster's major and the way out; any other gap refuses too. Before a postmaster starts, `postgres --version` must equal the cluster's major (`PG_BIN_DIR` included). The data is moved only by a deliberate upgrade (pg_upgrade into a new `data-pg<N>`, then the pointer swap) — nothing runs one on its own yet. `embedded:server-major` fails a `bun.lock` whose `@embedded-postgres` major is not `PG_MAJOR`, and the smoke test refuses one too, so the npm updater's gates stop a major bump at the upgrade (the agent then holds it, reviewed like every hold). Design: the major-upgrade task, task-1796023510-kck4xv.
 - **Binaries from `embedded-postgres` npm.** The package vendors PG 18 binaries per platform via `@embedded-postgres/<platform>` optionalDependencies. The package only ships `postgres`, `initdb`, and `pg_ctl`. Client tools (`pg_isready`, `psql`) are replaced with `pg.Client` calls / `net.Dial` socket pings; `pg_dump`/`pg_restore` are vendored by the sibling [`client-tools`](../client-tools/CLAUDE.md) plugin, built from the same Postgres release — the `postgres-release` lockstep group (in client-tools' `package.json`) makes the npm updater move both together, and `deps-npm:groups-coherent` fails when the lock disagrees.
 - **Lazy `dylib` symlinks.** The platform tarballs ship versioned dylibs (e.g. `libicudata.77.1.dylib`) but PG's runtime loader expects unversioned aliases. The start script reads the package's `pg-symlinks.json` manifest and creates the missing symlinks on first use.
 - **PgBouncer pooling.** The sibling `plugins/database/plugins/pgbouncer/` plugin fronts this cluster with PgBouncer in transaction mode. App query pools connect through PgBouncer (port 6432); admin, worker, and subprocess connections bypass it and go direct to PG (port 5433).
@@ -65,11 +67,13 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
     - `infra/launcher`
     - `infra/paths/root-migration`
 - Exemptions:
-  - Exempts itself from: `boundaries/no-platform-api` — `shared/internal/paths.ts` (debt)
+  - Exempts itself from: `boundaries/no-platform-api` — `shared/internal/paths.ts`, `shared/internal/cluster-dir.ts`, `shared/internal/lifecycle-lock.ts` (debt)
 - Server:
+  - Exports (types): `ClusterDir`
   - Exports (values):
+    - `clusterDir`
+    - `clusterMajor`
     - `MAX_CONNECTIONS`
-    - `PG_DATA_DIR`
     - `PG_DIR`
     - `PG_LOG_FILE`
     - `PG_PORT`
@@ -79,30 +83,40 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
     - `pgPostmasterPidFile`
 - Shared:
   - Exports (types):
+    - `ClusterDir`
+    - `ClusterLifecycleLock`
     - `ClusterSettingsClient`
     - `PendingServerSetting`
   - Exports (values):
+    - `adoptClusterPointer`
     - `applyClusterSettings`
     - `CLIENT_CONNECTION_CHECK_INTERVAL_MS`
     - `CLUSTER_SESSION_SETTINGS`
+    - `clusterDir`
+    - `clusterMajor`
     - `clusterServerSettings`
+    - `dataDirName`
     - `IDLE_IN_TRANSACTION_TIMEOUT_MS`
+    - `lifecycleLockBusyMessage`
     - `MAX_CONNECTIONS`
     - `pendingServerSettings`
     - `PG_BASE_DATABASE`
-    - `PG_DATA_DIR`
     - `PG_DIR`
     - `PG_LEGACY_LOG_FILE`
     - `PG_LOG_FILE`
     - `PG_MAJOR`
-    - `PG_PID_FILE`
     - `PG_PORT`
     - `PG_SERVICE_NAME`
     - `PG_SOCKET_DIR`
     - `PG_USER`
     - `pgPostmasterPidFile`
+    - `postmasterPidFileOf`
+    - `readClusterMajor`
+    - `resolveClusterDir`
     - `RETIRED_CLUSTER_SETTINGS`
     - `sharedBuffersBytes`
+    - `takeClusterLifecycleLock`
+    - `writeClusterPointer`
 - Sub-plugins:
   - **`binaries`** — The postgres-binaries dependency: the embedded cluster's server binaries, an infra/deps package copy of this platform's @embedded-postgres package outside the checkout, run by the cluster's start…
 

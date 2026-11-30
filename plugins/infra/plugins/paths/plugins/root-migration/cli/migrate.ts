@@ -328,12 +328,12 @@ async function applyStopped(
   );
   // SIGINT is Postgres's fast shutdown: clients disconnected, a clean
   // checkpoint, no crash recovery at the next start (SIGQUIT would need one).
-  await stopByPidFile(
-    "Postgres",
-    asAppPath(pgPostmasterPidFile(oldRoot)),
-    "SIGINT",
-    10 * 60_000,
-  );
+  // Through the root's cluster pointer, so the live postmaster is found
+  // whatever its major; a root with no cluster has none to stop.
+  const pgPidFile = await pgPostmasterPidFile(oldRoot);
+  if (pgPidFile !== null) {
+    await stopByPidFile("Postgres", pgPidFile, "SIGINT", 10 * 60_000);
+  }
 
   // Anything that started between the first check and the stop (a gateway
   // relaunching an agent) is caught here, before a byte moves.

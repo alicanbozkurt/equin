@@ -278,7 +278,7 @@ takes a `debt` exemption on the check's id.
     - `database/admin` (4 debt)
     - `database/client-tools` (1 debt)
     - `database/connection` (2 debt)
-    - `database/embedded` (1 debt)
+    - `database/embedded` (3 debt)
     - `database/migrations` (7 debt)
     - `database/pgbouncer` (1 debt)
     - `database/query` (1 debt)

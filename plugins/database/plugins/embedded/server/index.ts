@@ -2,7 +2,8 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 
 export {
   MAX_CONNECTIONS,
-  PG_DATA_DIR,
+  clusterDir,
+  clusterMajor,
   PG_DIR,
   PG_LOG_FILE,
   PG_PORT,
@@ -10,6 +11,7 @@ export {
   PG_SOCKET_DIR,
   PG_USER,
   pgPostmasterPidFile,
+  type ClusterDir,
 } from "../shared";
 
 // Server side has nothing to register — the embedded PG cluster is owned

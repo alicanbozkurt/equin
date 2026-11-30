@@ -3,13 +3,13 @@ import type {
   CheckContext,
 } from "@plugins/framework/plugins/tooling/core";
 import { parseBunLock } from "@plugins/infra/plugins/deps/plugins/npm/plugins/lock-closure/core";
-import { PG_DATA_DIR, PG_MAJOR } from "../shared";
+import { PG_MAJOR } from "../shared";
 
 const SERVER_SCOPE = "@embedded-postgres/";
 
 /**
- * The server release the lock names is the cluster's major (`PG_MAJOR`, which
- * names the data dir). A major moving in `bun.lock` — the npm updater rewrites
+ * The server release the lock names is the declared major (`PG_MAJOR`), the
+ * major the cluster's start runs. A major moving in `bun.lock` — the npm updater rewrites
  * a range across a major — would pin binaries the cluster's start refuses
  * (its data dir only opens with the major that wrote it); failing here makes
  * that a decision at the upgrade, not a cluster that does not come back at its
@@ -54,7 +54,7 @@ const serverMajor: Check = {
           ok: false,
           message: problems.join("\n"),
           hint:
-            `A major-version upgrade migrates the cluster's data (pg_upgrade from ${PG_DATA_DIR} into a new data-pg<major>), which nothing runs on its own. ` +
+            `A major-version upgrade migrates the cluster's data (pg_upgrade from the cluster's data-pg${PG_MAJOR} into a new data-pg<major>, then the cluster pointer postgres/current moved to it), which nothing runs on its own. ` +
             `Keep @embedded-postgres on ${PG_MAJOR} (a hold below the next major in plugins/database/plugins/embedded/package.json's dependencyPolicy), or plan the upgrade with the user.`,
         };
   },

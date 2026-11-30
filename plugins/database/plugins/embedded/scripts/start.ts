@@ -3,10 +3,11 @@
  * Embedded Postgres lifecycle script. Invoked by the gateway's generic
  * service supervisor via the "start" command in database.json.
  *
- * Handles: binary resolution (main's install in the deps cache, never the checkout's
- * node_modules), the major-version guard, dylib symlinks, reattach detection,
- * initdb, stale pidfile cleanup, pg_ctl start, the base database and the
- * cluster-wide session settings.
+ * Handles: the lifecycle lock, the cluster pointer (`postgres/current`),
+ * binary resolution by the CLUSTER's major (main's install in the deps cache,
+ * never the checkout's node_modules), the major-version guard, dylib symlinks,
+ * reattach detection, initdb, stale pidfile cleanup, pg_ctl start, the base
+ * database and the cluster-wide session settings.
  *
  * Its output goes to the gateway's log relay: the supervisor appends
  * `--log-fd <n>` and the postmaster gets that fd as stdout/stderr, so Postgres
@@ -27,11 +28,10 @@ import { adoptLegacyLogSync } from "@plugins/infra/plugins/launcher/plugins/gate
 import { mkdirSync, rmSync } from "node:fs";
 import {
   existsSync,
-  readdirSync,
   readFileSync,
   statSync,
 } from "@plugins/packages/plugins/timed-fs/core";
-import { join, basename, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import type { Client } from "pg";
 import { buildConnectionString } from "@plugins/database/core";
@@ -48,13 +48,18 @@ import {
   PG_USER,
   PG_BASE_DATABASE,
   PG_DIR,
-  PG_DATA_DIR,
   PG_SOCKET_DIR,
   PG_LOG_FILE,
   PG_LEGACY_LOG_FILE,
-  PG_PID_FILE,
   PG_MAJOR,
+  adoptClusterPointer,
   applyClusterSettings,
+  dataDirName,
+  lifecycleLockBusyMessage,
+  postmasterPidFileOf,
+  readClusterMajor,
+  takeClusterLifecycleLock,
+  writeClusterPointer,
   clusterServerSettings,
   pendingServerSettings,
 } from "../shared";
@@ -65,6 +70,19 @@ import { totalmem } from "node:os";
 const SERVER_SETTINGS = clusterServerSettings(totalmem());
 
 const READY_TIMEOUT_SEC = 30;
+
+/**
+ * The cluster this start brings up, resolved once (under the lifecycle lock)
+ * from its pointer: the live `data-pg<N>` and the major on its disk — or, for
+ * a machine with no cluster yet, the dir `initdb` makes for the declared
+ * major. Everything below takes it, never a path frozen at import.
+ */
+interface Cluster {
+  dataDir: string;
+  pidFile: string;
+  /** The major the binaries must be: the data dir's, or `PG_MAJOR` for a new one. */
+  major: number;
+}
 
 // ─── run user ────────────────────────────────────────────────
 
@@ -98,15 +116,20 @@ function assertNotRoot(): void {
 // ─── binary resolution ──────────────────────────────────────
 
 /**
- * Run `start` on the server binaries this start uses — never the checkout's
- * `node_modules`, which a `bun install` rewrites under a running postmaster
- * (and whose next restart would then silently run a new version).
+ * Run `start` on the server binaries of the CLUSTER's major — never the
+ * checkout's `node_modules`, which a `bun install` rewrites under a running
+ * postmaster (and whose next restart would then silently run a new version).
  *
  * - A packaged release names its vendored tree (`PG_BIN_DIR`).
- * - Otherwise the install main declares (`postgres-binaries`, see
- *   `daemon-binaries.ts`), falling back to the last one a start succeeded on.
+ * - A cluster of the declared major: the install main declares
+ *   (`postgres-binaries`, see `daemon-binaries.ts`), falling back to the last
+ *   one a start succeeded on.
+ * - A cluster of an older major (main declared a new one; the data is not
+ *   upgraded yet): the previous-major binaries main also declares — not
+ *   declared yet, see {@link previousMajorBinaries}.
  */
 async function runOnBinaries(
+  clusterMajor: number,
   start: (binDir: string) => Promise<void>,
 ): Promise<void> {
   const override = readEnv("PG_BIN_DIR");
@@ -119,8 +142,46 @@ async function runOnBinaries(
     await start(override);
     return;
   }
-  const { startOnDeclaredBinaries } = await import("./daemon-binaries");
-  await startOnDeclaredBinaries(start);
+  if (clusterMajor === PG_MAJOR) {
+    const { startOnDeclaredBinaries } = await import("./daemon-binaries");
+    await startOnDeclaredBinaries(start);
+    return;
+  }
+  if (clusterMajor === PG_MAJOR - 1) {
+    console.log(
+      `pg: cluster on PostgreSQL ${clusterMajor}, upgrade to ${PG_MAJOR} pending`,
+    );
+    await previousMajorBinaries(clusterMajor, start);
+    return;
+  }
+  throw new Error(
+    `pg: the cluster is PostgreSQL ${clusterMajor}, but main declares the binaries of PostgreSQL ${PG_MAJOR}` +
+      (clusterMajor < PG_MAJOR
+        ? ` (and at most ${PG_MAJOR - 1} for an upgrade still to run)`
+        : "") +
+      `: nothing here can start it. ` +
+      (clusterMajor < PG_MAJOR
+        ? `Upgrade its data by hand (pg_upgrade from PostgreSQL ${clusterMajor} binaries into a data-pg${PG_MAJOR} beside it, then point ${join(PG_DIR, "current")} at it), or start it on PostgreSQL ${clusterMajor} binaries via ${envName("PG_BIN_DIR")}.`
+        : `Main went back a major: declare PostgreSQL ${clusterMajor} binaries again.`),
+  );
+}
+
+/**
+ * The seam for a cluster one major behind the declared one: start it on the
+ * previous-major binaries main declares beside the current ones, so a reboot
+ * between "a new major landed" and "the data was upgraded" comes up on the old
+ * major instead of refusing. No such dependency is declared yet (it needs
+ * infra/deps to hold two versions of one npm package, task-1796054206-hgme7y),
+ * so today this refuses, saying so.
+ */
+async function previousMajorBinaries(
+  clusterMajor: number,
+  _start: (binDir: string) => Promise<void>,
+): Promise<void> {
+  throw new Error(
+    `pg: the cluster is PostgreSQL ${clusterMajor}, its data not upgraded to ${PG_MAJOR} yet, and main declares no PostgreSQL ${clusterMajor} binaries to start it on meanwhile (task-1796054206-hgme7y). ` +
+      `Start it on PostgreSQL ${clusterMajor} binaries via ${envName("PG_BIN_DIR")}, or run the upgrade.`,
+  );
 }
 
 /** A reattach: the binaries the live postmaster runs become the fallback (none on a release). */
@@ -133,57 +194,22 @@ async function markReattachedGood(): Promise<void> {
 // ─── major version ──────────────────────────────────────────
 
 /**
- * Refuse a server whose major version is not the cluster's, before anything
- * starts. A data dir is only ever read by the major that wrote it: Postgres
- * itself refuses one from another major, but only after `pg_ctl` has run, in
- * words about "database files" that do not say a binary moved. And the data
- * dir is named for `PG_MAJOR` (`data-pg<N>`), so a bump of that constant with
- * no data moved would initdb an EMPTY cluster beside the real one — the app
- * starting with no data at all. A major upgrade is a deliberate migration
- * (`pg_upgrade` from the old data dir into a new one), which nothing runs on
- * its own; until it is done, the start fails here, saying so.
+ * Refuse binaries whose major is not the cluster's, before anything starts. A
+ * data dir is only ever read by the major that wrote it: Postgres itself
+ * refuses one from another major, but only after `pg_ctl` has run, in words
+ * about "database files" that do not say a binary moved. The cluster's major
+ * is its data dir's (`PG_VERSION`, through the pointer), so binaries of a newly
+ * declared major never initdb an EMPTY cluster beside the real one: a major
+ * upgrade is a deliberate migration that moves the pointer.
  */
-function assertSameMajor(binDir: string): void {
+function assertBinariesMajor(binDir: string, cluster: Cluster): void {
   const major = serverMajor(binDir);
-  if (major !== PG_MAJOR) {
+  if (major !== cluster.major) {
     throw new Error(
-      `pg: the server binaries at ${binDir} are PostgreSQL ${major}, but this cluster is PostgreSQL ${PG_MAJOR} (${PG_DATA_DIR}). ` +
-        `A major-version change needs its data migrated (pg_upgrade), which nothing does on its own — not starting. ` +
-        `Declare binaries of PostgreSQL ${PG_MAJOR} on main (a hold below the next major in the package's dependencyPolicy), or run the upgrade.`,
+      `pg: the server binaries at ${binDir} are PostgreSQL ${major}, but this cluster is PostgreSQL ${cluster.major} (${cluster.dataDir}). ` +
+        `A data dir opens only with the major that wrote it; moving it to another is a data migration (pg_upgrade), which nothing does on its own — not starting.`,
     );
   }
-  if (dataDirValid()) {
-    const onDisk = readFileSync(
-      join(PG_DATA_DIR, "PG_VERSION"),
-      "utf-8",
-    ).trim();
-    if (onDisk !== String(PG_MAJOR)) {
-      throw new Error(
-        `pg: ${PG_DATA_DIR} holds a PostgreSQL ${onDisk} cluster, not ${PG_MAJOR}: not starting it with PostgreSQL ${major} binaries`,
-      );
-    }
-  }
-}
-
-/**
- * Refuse to initdb a fresh cluster while another major's cluster sits beside
- * it: that is a `PG_MAJOR` bump with the data not migrated, and a fresh
- * cluster would be the app starting EMPTY, its data left in the old dir.
- */
-function assertNoOtherMajorCluster(): void {
-  if (!existsSync(PG_DIR)) return;
-  const others = readdirSync(PG_DIR).filter(
-    (name) =>
-      /^data-pg\d+$/.test(name) &&
-      name !== basename(PG_DATA_DIR) &&
-      existsSync(join(PG_DIR, name, "PG_VERSION")),
-  );
-  if (others.length === 0) return;
-  throw new Error(
-    `pg: no cluster at ${PG_DATA_DIR}, but ${others.map((o) => join(PG_DIR, o)).join(", ")} holds one: ` +
-      `PostgreSQL's major version moved to ${PG_MAJOR} without its data. Not creating an empty cluster — ` +
-      `migrate the data first (pg_upgrade into ${PG_DATA_DIR}), or move the old dir aside if it is really to be abandoned.`,
-  );
 }
 
 // ─── who holds postmaster.pid ───────────────────────────────
@@ -197,16 +223,19 @@ function assertNoOtherMajorCluster(): void {
  * watchdog re-runs this script — and reading that as "crashed" deleted the
  * live postmaster's lock file, which Postgres re-checks about once a minute
  * and answers with an immediate shutdown. The pid cannot be slow: the
- * postmaster this script starts runs as this user with `-D <PG_DATA_DIR>` on
+ * postmaster this script starts runs as this user with `-D <its data dir>` on
  * its command line, so that process is the cluster; no such process (or
  * another user's) is a stale file; any other process of ours is refused,
  * never resolved by deleting.
  */
-function postmasterHolder(file: PidFileRead | null): PidFileHolder {
+function postmasterHolder(
+  cluster: Cluster,
+  file: PidFileRead | null,
+): PidFileHolder {
   return judgePidFile(file, {
     uid: process.getuid!(),
     executable: "postgres",
-    argvMarker: PG_DATA_DIR,
+    argvMarker: cluster.dataDir,
     probe: (pid) => {
       const [cmd, ...args] = psProbeArgv(pid);
       const ps = spawnSync(cmd!, args, { encoding: "utf8" });
@@ -217,10 +246,10 @@ function postmasterHolder(file: PidFileRead | null): PidFileHolder {
 }
 
 /** The lock file's text and mtime (stat after the read, so the mtime is never older than the text), or null when there is none. */
-function readPidFile(): PidFileRead | null {
+function readPidFile(cluster: Cluster): PidFileRead | null {
   try {
-    const text = readFileSync(PG_PID_FILE, "utf-8");
-    return { text, mtimeMs: statSync(PG_PID_FILE).mtimeMs };
+    const text = readFileSync(cluster.pidFile, "utf-8");
+    return { text, mtimeMs: statSync(cluster.pidFile).mtimeMs };
   } catch (err: any) {
     if (err.code === "ENOENT") return null;
     throw err;
@@ -247,13 +276,17 @@ function postmasterSocketDir(text: string): string | null {
  * failed exactly so, on a message naming a socket that never existed. Say what
  * is actually true instead: the cluster belongs to another host generation.
  */
-function assertReattachable(pid: number, judged: PidFileRead): void {
+function assertReattachable(
+  cluster: Cluster,
+  pid: number,
+  judged: PidFileRead,
+): void {
   const listening = postmasterSocketDir(judged.text);
   if (listening === null || resolve(listening) === resolve(PG_SOCKET_DIR)) {
     return;
   }
   throw new Error(
-    `pg: embedded PG is already running (pid ${pid}) for ${PG_DATA_DIR}, but listening in ${listening}, not in this start's ${PG_SOCKET_DIR}: ` +
+    `pg: embedded PG is already running (pid ${pid}) for ${cluster.dataDir}, but listening in ${listening}, not in this start's ${PG_SOCKET_DIR}: ` +
       `another launch owns this cluster (a second host started on the same data root). Not reattaching — nothing here could reach it.`,
   );
 }
@@ -263,27 +296,24 @@ function assertReattachable(pid: number, judged: PidFileRead): void {
  * so a postmaster that took the lock since is never the one unlinked.
  */
 function removeStalePidFile(
+  cluster: Cluster,
   holder: PidFileHolder & { kind: "stale" },
   judged: PidFileRead,
 ): void {
-  const now = readPidFile();
+  const now = readPidFile(cluster);
   if (now?.text !== judged.text || now.mtimeMs !== judged.mtimeMs) {
     throw new Error(
-      `pg: ${PG_PID_FILE} changed while it was judged stale (${holder.why}); not removing it — re-run the start`,
+      `pg: ${cluster.pidFile} changed while it was judged stale (${holder.why}); not removing it — re-run the start`,
     );
   }
   console.log(`pg: removing stale postmaster.pid (${holder.why})`);
-  rmSync(PG_PID_FILE, { force: true });
+  rmSync(cluster.pidFile, { force: true });
 }
 
 // ─── data dir checks ────────────────────────────────────────
 
-function dataDirValid(): boolean {
-  return existsSync(join(PG_DATA_DIR, "PG_VERSION"));
-}
-
-function dataDirPartial(): boolean {
-  return existsSync(PG_DATA_DIR) && !dataDirValid();
+async function dataDirValid(cluster: Cluster): Promise<boolean> {
+  return (await readClusterMajor(cluster.dataDir)) !== null;
 }
 
 // ─── postmaster start ───────────────────────────────────────
@@ -345,8 +375,8 @@ function postmasterLog(target: ServiceLogTarget): PostmasterLog {
  * binaries (`infra/deps` startDaemonDep) never meets a postmaster of the
  * failed ones. One that will not stop fails loudly, naming it.
  */
-function stopLeftoverPostmaster(binDir: string): void {
-  const holder = postmasterHolder(readPidFile());
+function stopLeftoverPostmaster(binDir: string, cluster: Cluster): void {
+  const holder = postmasterHolder(cluster, readPidFile(cluster));
   if (holder.kind !== "live") return;
   console.log(
     `pg: stopping the postmaster (pid ${holder.pid}) the failed start left running`,
@@ -356,7 +386,7 @@ function stopLeftoverPostmaster(binDir: string): void {
     [
       "stop",
       "-D",
-      PG_DATA_DIR,
+      cluster.dataDir,
       "-m",
       "fast",
       "-w",
@@ -365,7 +395,7 @@ function stopLeftoverPostmaster(binDir: string): void {
     ],
     { stdio: "pipe" },
   );
-  const after = postmasterHolder(readPidFile());
+  const after = postmasterHolder(cluster, readPidFile(cluster));
   if (after.kind === "live") {
     throw new Error(
       `pg: a failed start left a postmaster (pid ${after.pid}) that did not stop — not starting another`,
@@ -378,24 +408,29 @@ function stopLeftoverPostmaster(binDir: string): void {
  * `pg_ctl start`. Only reached when no postmaster holds the lock file
  * (`postmasterHolder`: absent, or a stale one already removed).
  */
-function startPostmaster(binDir: string, log: PostmasterLog): void {
-  // Partial data dir (interrupted initdb) — nuke and redo.
-  if (dataDirPartial()) {
-    console.log("pg: data dir partial (no PG_VERSION); cleaning and re-initdb");
-    rmSync(PG_DATA_DIR, { recursive: true, force: true });
-  }
-
-  const fresh = !dataDirValid();
-  if (fresh) {
-    assertNoOtherMajorCluster();
+async function startPostmaster(
+  binDir: string,
+  log: PostmasterLog,
+  cluster: Cluster,
+): Promise<void> {
+  // No cluster yet. A dir already there is an interrupted initdb (the pointer
+  // names only a complete cluster, and resolving it refuses any other) — nuke
+  // and redo.
+  if (!(await dataDirValid(cluster))) {
+    if (existsSync(cluster.dataDir)) {
+      console.log(
+        "pg: data dir partial (no PG_VERSION); cleaning and re-initdb",
+      );
+      rmSync(cluster.dataDir, { recursive: true, force: true });
+    }
     mkdirSync(PG_DIR, { recursive: true });
     mkdirSync(PG_SOCKET_DIR, { recursive: true, mode: 0o700 });
-    console.log(`pg: running initdb (dataDir=${PG_DATA_DIR})`);
+    console.log(`pg: running initdb (dataDir=${cluster.dataDir})`);
     const result = spawnSync(
       join(binDir, "initdb"),
       [
         "-D",
-        PG_DATA_DIR,
+        cluster.dataDir,
         "-U",
         PG_USER,
         "-A",
@@ -411,6 +446,8 @@ function startPostmaster(binDir: string, log: PostmasterLog): void {
       const out = result.stderr?.toString() || result.stdout?.toString() || "";
       throw new Error(`initdb failed: ${out}`);
     }
+    // The cluster exists now: point at it.
+    await writeClusterPointer(PG_DIR, cluster.dataDir);
   }
 
   // pg_ctl start -w: forks PG, waits for readiness, then exits. All traffic
@@ -425,7 +462,7 @@ function startPostmaster(binDir: string, log: PostmasterLog): void {
     [
       "start",
       "-D",
-      PG_DATA_DIR,
+      cluster.dataDir,
       "-l",
       log.path,
       "-o",
@@ -453,7 +490,7 @@ function startPostmaster(binDir: string, log: PostmasterLog): void {
     const out = result.stderr?.toString() || result.stdout?.toString() || "";
     // `-t` ran out with the postmaster maybe still coming up: stop it, so a
     // fallback start on other binaries finds no postmaster.
-    stopLeftoverPostmaster(binDir);
+    stopLeftoverPostmaster(binDir, cluster);
     throw new Error(`pg_ctl start failed: ${out} (see ${log.file})`);
   }
 }
@@ -550,14 +587,17 @@ async function ensureClusterState(): Promise<void> {
  * main declares to keep a healthy cluster. Main's binaries are tried first;
  * a start that fails on them runs again on the last binaries that started.
  */
-async function freshStart(logTarget: ServiceLogTarget): Promise<void> {
+async function freshStart(
+  logTarget: ServiceLogTarget,
+  cluster: Cluster,
+): Promise<void> {
   // One log for every attempt: a fallback start writes to the same relay.
   const log = postmasterLog(logTarget);
   try {
-    await runOnBinaries(async (binDir) => {
+    await runOnBinaries(cluster.major, async (binDir) => {
       ensureSymlinks(binDir);
-      assertSameMajor(binDir);
-      startPostmaster(binDir, log);
+      assertBinariesMajor(binDir, cluster);
+      await startPostmaster(binDir, log, cluster);
     });
   } finally {
     log.relay?.close();
@@ -571,39 +611,73 @@ async function main(): Promise<void> {
 
   const logTarget = serviceLogTarget(process.argv);
 
+  // One lifecycle owner at a time: a start never runs beside another, nor
+  // beside a major upgrade swapping the data dir. Non-blocking — a held lock
+  // fails this start at once, naming the holder, instead of waiting inside the
+  // gateway's bounded start command. Held until this process exits.
+  const lock = await takeClusterLifecycleLock(PG_DIR, "a start of the cluster");
+  if (lock.kind === "busy")
+    throw new Error(lifecycleLockBusyMessage(lock.holder));
+
+  const cluster = await resolveCluster();
+
   // Reattach: PG is already running, so there is no cluster to start — but we
   // still fall through to the base-database and settings checks below, whose
   // deadline-bearing session is what says a live postmaster is not answering.
-  const judged = readPidFile();
-  const holder = postmasterHolder(judged);
+  const judged = readPidFile(cluster);
+  const holder = postmasterHolder(cluster, judged);
   switch (holder.kind) {
     case "live":
-      assertReattachable(holder.pid, judged!);
+      assertReattachable(cluster, holder.pid, judged!);
       console.log(
         `pg: embedded PG already running (pid ${holder.pid}); reattaching`,
       );
       await markReattachedGood();
       break;
     case "absent":
-      await freshStart(logTarget);
+      await freshStart(logTarget, cluster);
       break;
     case "stale":
-      removeStalePidFile(holder, judged!);
-      await freshStart(logTarget);
+      removeStalePidFile(cluster, holder, judged!);
+      await freshStart(logTarget, cluster);
       break;
     case "foreign":
       throw new Error(
-        `pg: ${PG_PID_FILE} names pid ${holder.pid}, a process of yours that is not this cluster's postmaster (${holder.args}); not removing it. If no postgres runs for ${PG_DATA_DIR}, remove the file and re-run the start`,
+        `pg: ${cluster.pidFile} names pid ${holder.pid}, a process of yours that is not this cluster's postmaster (${holder.args}); not removing it. If no postgres runs for ${cluster.dataDir}, remove the file and re-run the start`,
       );
     case "unreadable":
       throw new Error(
-        `pg: ${PG_PID_FILE} names no pid (${JSON.stringify(holder.text.slice(0, 80))}): a postmaster may be starting right now; not removing it. If no postgres runs for ${PG_DATA_DIR}, remove the file and re-run the start`,
+        `pg: ${cluster.pidFile} names no pid (${JSON.stringify(holder.text.slice(0, 80))}): a postmaster may be starting right now; not removing it. If no postgres runs for ${cluster.dataDir}, remove the file and re-run the start`,
       );
   }
 
   await ensureClusterState();
+  await lock.release();
 
   console.log("pg: embedded PG ready");
+}
+
+/**
+ * The cluster to start, read through its pointer — written first for an
+ * install from before the pointer (its only `data-pg<N>`). No cluster at all
+ * is a new one of the declared major, its pointer written once initdb made it.
+ */
+async function resolveCluster(): Promise<Cluster> {
+  const { cluster: found, adopted } = await adoptClusterPointer(PG_DIR);
+  if (found.kind === "cluster" && adopted) {
+    console.log(
+      `pg: ${join(PG_DIR, "current")} now names ${found.dataDir} (PostgreSQL ${found.major})`,
+    );
+  }
+  const dataDir =
+    found.kind === "cluster"
+      ? found.dataDir
+      : join(PG_DIR, dataDirName(PG_MAJOR));
+  return {
+    dataDir,
+    pidFile: postmasterPidFileOf(dataDir),
+    major: found.kind === "cluster" ? found.major : PG_MAJOR,
+  };
 }
 
 main().catch((err) => {

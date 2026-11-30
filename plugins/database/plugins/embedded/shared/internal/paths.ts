@@ -6,7 +6,8 @@ import {
   envName,
   readEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { resolveClusterDir, type ClusterDir } from "./cluster-dir";
 import { pgClusterDir } from "../../data-dirs";
 import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
 import { serviceLogFile } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/data-dirs";
@@ -36,6 +37,12 @@ export const PG_USER = LEGACY_IDS.pgUser;
 // it exists. Pinned to `MAIN_WORKTREE_NAME` by `paths.test.ts`.
 export const PG_BASE_DATABASE = LEGACY_IDS.pgBaseDatabase;
 
+/**
+ * The major main DECLARES: its server binaries' (`postgres-binaries`, and
+ * `embedded:server-major` holds bun.lock to it). NOT necessarily the live
+ * cluster's — right after a bump the cluster is still the old major until its
+ * data is upgraded; that one is {@link clusterMajor}.
+ */
 export const PG_MAJOR = 18;
 export const MAX_CONNECTIONS = 500;
 
@@ -45,7 +52,22 @@ export const MAX_CONNECTIONS = 500;
 // and pgbouncer — which writes its own config/pid/log beside the cluster —
 // imports that same declaration instead of re-joining the root.
 export const PG_DIR = pgClusterDir.path;
-export const PG_DATA_DIR = join(PG_DIR, `data-pg${PG_MAJOR}`);
+
+/**
+ * The live cluster under THIS process's data root, read from its pointer
+ * (`postgres/current`, see `cluster-dir.ts`) on every call — never frozen at
+ * import, since a major upgrade swaps it under a running process. `none` before
+ * the first initdb.
+ */
+export function clusterDir(): Promise<ClusterDir> {
+  return resolveClusterDir(PG_DIR);
+}
+
+/** The live cluster's major (its data dir's `PG_VERSION`), or null when no cluster exists yet. */
+export async function clusterMajor(): Promise<number | null> {
+  const cluster = await clusterDir();
+  return cluster.kind === "cluster" ? cluster.major : null;
+}
 
 // The PG Unix socket directory. Decoupled from PG_DIR via an env override so a
 // packaged install whose data root is a long OS app-data path (macOS
@@ -76,14 +98,21 @@ export const PG_LOG_FILE = serviceLogFile(PG_SERVICE_NAME);
 export const PG_LEGACY_LOG_FILE = joinAppPath(PG_DIR, "postgres.log");
 
 /**
- * The PG postmaster pidfile under an arbitrary install root. Used by teardown to
- * find a preview's PG (rooted at its `/tmp/sgp/XXXXXX` data dir, not this
- * process's own data root). `PG_PID_FILE` is the same path under the dev root.
+ * The PG postmaster pidfile under an arbitrary install root, through that
+ * root's cluster pointer — so teardown (a preview's PG, rooted at its
+ * `/tmp/sgp/XXXXXX` data dir) and root-migration find the live postmaster
+ * whatever its major. Null when the root has no cluster at all: nothing to stop.
  */
-export function pgPostmasterPidFile(root: AppPath): AppPath {
-  return joinAppPath(root, "postgres", `data-pg${PG_MAJOR}`, "postmaster.pid");
+export async function pgPostmasterPidFile(
+  root: AppPath,
+): Promise<AppPath | null> {
+  const pgDir = joinAppPath(root, "postgres");
+  const cluster = await resolveClusterDir(pgDir);
+  if (cluster.kind === "none") return null;
+  return joinAppPath(pgDir, basename(cluster.dataDir), "postmaster.pid");
 }
 
-// The same file under THIS process's data root — expressed through the declared
-// cluster dir (via PG_DATA_DIR) rather than by re-deriving it from the root.
-export const PG_PID_FILE = join(PG_DATA_DIR, "postmaster.pid");
+/** A data dir's postmaster lock file. */
+export function postmasterPidFileOf(dataDir: string): string {
+  return join(dataDir, "postmaster.pid");
+}

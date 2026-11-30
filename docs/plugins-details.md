@@ -27147,11 +27147,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/launcher`
           - `infra/paths/root-migration`
       - Exemptions:
-        - Exempts itself from: `boundaries/no-platform-api` — `shared/internal/paths.ts` (debt)
+        - Exempts itself from: `boundaries/no-platform-api` — `shared/internal/paths.ts`, `shared/internal/cluster-dir.ts`, `shared/internal/lifecycle-lock.ts` (debt)
       - Server:
+        - Exports (types): `ClusterDir`
         - Exports (values):
+          - `clusterDir`
+          - `clusterMajor`
           - `MAX_CONNECTIONS`
-          - `PG_DATA_DIR`
           - `PG_DIR`
           - `PG_LOG_FILE`
           - `PG_PORT`
@@ -27161,30 +27163,40 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `pgPostmasterPidFile`
       - Shared:
         - Exports (types):
+          - `ClusterDir`
+          - `ClusterLifecycleLock`
           - `ClusterSettingsClient`
           - `PendingServerSetting`
         - Exports (values):
+          - `adoptClusterPointer`
           - `applyClusterSettings`
           - `CLIENT_CONNECTION_CHECK_INTERVAL_MS`
           - `CLUSTER_SESSION_SETTINGS`
+          - `clusterDir`
+          - `clusterMajor`
           - `clusterServerSettings`
+          - `dataDirName`
           - `IDLE_IN_TRANSACTION_TIMEOUT_MS`
+          - `lifecycleLockBusyMessage`
           - `MAX_CONNECTIONS`
           - `pendingServerSettings`
           - `PG_BASE_DATABASE`
-          - `PG_DATA_DIR`
           - `PG_DIR`
           - `PG_LEGACY_LOG_FILE`
           - `PG_LOG_FILE`
           - `PG_MAJOR`
-          - `PG_PID_FILE`
           - `PG_PORT`
           - `PG_SERVICE_NAME`
           - `PG_SOCKET_DIR`
           - `PG_USER`
           - `pgPostmasterPidFile`
+          - `postmasterPidFileOf`
+          - `readClusterMajor`
+          - `resolveClusterDir`
           - `RETIRED_CLUSTER_SETTINGS`
           - `sharedBuffersBytes`
+          - `takeClusterLifecycleLock`
+          - `writeClusterPointer`
       - Plugins:
         - **`binaries`** — The postgres-binaries dependency: the embedded cluster's server binaries, an infra/deps package copy of this platform's @embedded-postgres package outside the checkout, run by the cluster's start script on the install main declares (falling back to the last one it started on), proven by a throwaway-cluster smoke test before an upgrade lands. A child of its own so no composition's closure reaches the deps engine through the database plugins.
           - Deps:
@@ -35975,7 +35987,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database/admin` (4 debt)
               - `database/client-tools` (1 debt)
               - `database/connection` (2 debt)
-              - `database/embedded` (1 debt)
+              - `database/embedded` (3 debt)
               - `database/migrations` (7 debt)
               - `database/pgbouncer` (1 debt)
               - `database/query` (1 debt)
@@ -47750,13 +47762,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `holdParentLifeline`
           - `waitForFlock`
       - Cross-plugin:
-        - Imported by: 31 plugins — full list in [`plugins/packages/plugins/flock/REFERENCE.md`](../plugins/packages/plugins/flock/REFERENCE.md)
+        - Imported by: 32 plugins — full list in [`plugins/packages/plugins/flock/REFERENCE.md`](../plugins/packages/plugins/flock/REFERENCE.md)
           - `infra` ×13
           - `framework` ×7
           - `packages` ×4
+          - `database` ×2
           - `apps/chord/song-index`
           - `config_v2`
-          - `database`
           - `debug/browser-recordings/writer`
           - `integrations/youtube/audio-fetch`
           - `release/source-checkout`
@@ -48751,7 +48763,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 201 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+        - Imported by: 202 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
           - `infra` ×59
           - `framework` ×32
           - `apps` ×19
@@ -48760,7 +48772,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `backup` ×11
           - `build` ×7
           - `packages` ×7
-          - `database` ×5
+          - `database` ×6
           - `plugin-meta` ×5
           - `reports` ×4
           - `integrations` ×3

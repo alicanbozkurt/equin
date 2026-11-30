@@ -1099,7 +1099,10 @@ export async function teardownSelfContainedApp(
   if (pgbPid !== null) signalPid(pgbPid, "SIGTERM");
 
   // 3. Postgres.
-  const pgPid = await readPidFile(asAppPath(pgPostmasterPidFile(root)));
+  // Through the root's cluster pointer: the live postmaster whatever its major
+  // (null — no cluster under this root — is nothing to stop).
+  const pgPidFile = await pgPostmasterPidFile(root);
+  const pgPid = pgPidFile === null ? null : await readPidFile(pgPidFile);
   if (pgPid !== null && opts.postgres === "immediate") {
     signalPid(pgPid, "SIGQUIT");
   }
