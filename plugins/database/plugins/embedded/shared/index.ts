@@ -36,6 +36,7 @@ export {
   type ClusterSettingsClient,
 } from "./internal/cluster-settings";
 export {
+  clusterLogSettings,
   clusterServerSettings,
   pendingServerSettings,
   sharedBuffersBytes,

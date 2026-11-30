@@ -9,21 +9,24 @@
  * reattach detection, initdb, stale pidfile cleanup, pg_ctl start, the base
  * database and the cluster-wide session settings.
  *
- * Its output goes to the gateway's log relay: the supervisor appends
- * `--log-fd <n>` and the postmaster gets that fd as stdout/stderr, so Postgres
- * never owns a log file (`PG_LOG_FILE` is the gateway's bounded service channel).
+ * Postgres writes its own log, through its logging collector, into
+ * `PG_LOG_FILE` (the gateway's service channel): never through a process
+ * outside the cluster, which could die under it (`clusterLogSettings`). The
+ * gateway's watchdog bounds the file; past the bound it moves it into the
+ * channel's backups and runs this script with `--reopen-log`, which asks the
+ * cluster for a fresh file (`pg_rotate_logfile()`) and starts nothing.
  *
- * Exits 0 on success (PG is running), non-zero on failure.
+ * Exits 0 on success (PG is running, or its log reopened), non-zero on failure.
  */
 import {
   envName,
   readEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import {
+  isReopenLogRun,
   serviceLogTarget,
-  type ServiceLogTarget,
 } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/core";
-import { adoptFd, type OwnedFd } from "@plugins/packages/plugins/owned-fd/core";
+import { adoptFd } from "@plugins/packages/plugins/owned-fd/core";
 import { adoptLegacyLogSync } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/data-dirs";
 import { mkdirSync, rmSync } from "node:fs";
 import {
@@ -31,9 +34,11 @@ import {
   readFileSync,
   statSync,
 } from "@plugins/packages/plugins/timed-fs/core";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import type { Client } from "pg";
+import { z } from "zod";
+import { queryRows } from "@plugins/database/plugins/sql-rows/core";
 import { buildConnectionString } from "@plugins/database/core";
 import { createDbClient } from "@plugins/database/plugins/connection/server";
 import {
@@ -60,14 +65,30 @@ import {
   readClusterMajor,
   takeClusterLifecycleLock,
   writeClusterPointer,
+  clusterLogSettings,
   clusterServerSettings,
   pendingServerSettings,
 } from "../shared";
 import { ensureSymlinks, serverMajor } from "./server-binaries";
 import { totalmem } from "node:os";
 
-/** This machine's postmaster-start settings (`max_connections`, `shared_buffers`). */
-const SERVER_SETTINGS = clusterServerSettings(totalmem());
+/**
+ * This machine's postmaster-start settings (`max_connections`,
+ * `shared_buffers`) and where the cluster writes its log.
+ */
+const SERVER_SETTINGS = {
+  ...clusterServerSettings(totalmem()),
+  ...clusterLogSettings(PG_LOG_FILE),
+};
+
+/**
+ * One `-c name=value` of pg_ctl's `-o`, which pg_ctl hands to `/bin/sh`: the
+ * value single-quoted, so a path with a space (a packaged install's app-data
+ * root) stays one argument.
+ */
+function postgresOption(name: string, value: string): string {
+  return `-c ${name}='${value.replaceAll("'", `'\\''`)}'`;
+}
 
 const READY_TIMEOUT_SEC = 30;
 
@@ -319,53 +340,20 @@ async function dataDirValid(cluster: Cluster): Promise<boolean> {
 // ─── postmaster start ───────────────────────────────────────
 
 /**
- * Where the postmaster's stdout/stderr go, as `pg_ctl -l` takes it, and the
- * extra fd pg_ctl must inherit for that path to name the relay pipe.
- *
- * `absent` is a gateway older than the relay running this script (its binary is
- * only rebuilt by `./equin start`): the old unrotated file, said out loud —
- * refusing would leave the cluster down until someone restarts the gateway.
+ * Where the postmaster's stdout/stderr go until its logging collector takes
+ * them over (the first lines of a start, and a start that fails before it):
+ * `pg_ctl -l` appends them to the same `PG_LOG_FILE` the collector then
+ * appends to. A fresh start moves the pre-relay log file into its rotation.
  */
-interface PostmasterLog {
-  /** What `pg_ctl -l` is given. */
-  path: string;
-  /** The file a person reads the log in. */
-  file: string;
-  stdio: Array<"ignore" | "pipe" | number>;
-  /** The relay fd, owned: closed once every pg_ctl has run (the postmaster holds its own copy). */
-  relay: OwnedFd | null;
-}
-
-function postmasterLog(target: ServiceLogTarget): PostmasterLog {
-  if (target.kind === "relay") {
-    // Fresh start, so nothing writes the pre-relay file any more: move it into
-    // the new channel's rotation rather than leave it unbounded.
-    const adopted = adoptLegacyLogSync(PG_LEGACY_LOG_FILE, PG_LOG_FILE);
-    if (adopted.kind === "moved")
-      console.log(`pg: moved ${PG_LEGACY_LOG_FILE} to ${adopted.to}`);
-    if (adopted.kind === "slots-full")
-      console.log(
-        `pg: left ${PG_LEGACY_LOG_FILE} in place: every backup slot of ${PG_LOG_FILE} is taken`,
-      );
-    // pg_ctl runs `exec postgres … >> "<path>" 2>&1` in a shell, so the path
-    // must name the inherited relay fd; it is passed as pg_ctl's fd 3.
-    const relay = adoptFd(target.fd);
-    return {
-      path: "/dev/fd/3",
-      file: PG_LOG_FILE,
-      stdio: ["ignore", "pipe", "pipe", relay.fd],
-      relay,
-    };
-  }
-  console.log(
-    `pg: this gateway predates the service log relay; logging to the unrotated ${PG_LEGACY_LOG_FILE} — restart the gateway (./equin start --force) and then the cluster`,
-  );
-  return {
-    path: PG_LEGACY_LOG_FILE,
-    file: PG_LEGACY_LOG_FILE,
-    stdio: ["ignore", "pipe", "pipe"],
-    relay: null,
-  };
+function preparePostmasterLog(): void {
+  const adopted = adoptLegacyLogSync(PG_LEGACY_LOG_FILE, PG_LOG_FILE);
+  if (adopted.kind === "moved")
+    console.log(`pg: moved ${PG_LEGACY_LOG_FILE} to ${adopted.to}`);
+  if (adopted.kind === "slots-full")
+    console.log(
+      `pg: left ${PG_LEGACY_LOG_FILE} in place: every backup slot of ${PG_LOG_FILE} is taken`,
+    );
+  mkdirSync(dirname(PG_LOG_FILE), { recursive: true });
 }
 
 /**
@@ -410,7 +398,6 @@ function stopLeftoverPostmaster(binDir: string, cluster: Cluster): void {
  */
 async function startPostmaster(
   binDir: string,
-  log: PostmasterLog,
   cluster: Cluster,
 ): Promise<void> {
   // No cluster yet. A dir already there is an interrupted initdb (the pointer
@@ -464,11 +451,13 @@ async function startPostmaster(
       "-D",
       cluster.dataDir,
       "-l",
-      log.path,
+      PG_LOG_FILE,
       "-o",
       [
         `-k ${PG_SOCKET_DIR} -p ${PG_PORT}`,
-        ...Object.entries(SERVER_SETTINGS).map(([k, v]) => `-c ${k}=${v}`),
+        ...Object.entries(SERVER_SETTINGS).map(([k, v]) =>
+          postgresOption(k, v),
+        ),
         `-c listen_addresses=''`,
       ].join(" "),
       "-w",
@@ -476,7 +465,7 @@ async function startPostmaster(
       String(READY_TIMEOUT_SEC),
     ],
     {
-      stdio: log.stdio,
+      stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
         PGHOST: PG_SOCKET_DIR,
@@ -491,7 +480,7 @@ async function startPostmaster(
     // `-t` ran out with the postmaster maybe still coming up: stop it, so a
     // fallback start on other binaries finds no postmaster.
     stopLeftoverPostmaster(binDir, cluster);
-    throw new Error(`pg_ctl start failed: ${out} (see ${log.file})`);
+    throw new Error(`pg_ctl start failed: ${out} (see ${PG_LOG_FILE})`);
   }
 }
 
@@ -535,6 +524,17 @@ async function ensureBaseDatabase(client: Client): Promise<void> {
   }
 }
 
+/** A deadline-bearing session on the cluster's own socket, as its superuser. */
+function clusterClient(): Client {
+  return createDbClient({
+    name: "cluster-start",
+    connectionString: buildConnectionString(
+      { host: PG_SOCKET_DIR, port: PG_PORT, user: PG_USER },
+      "postgres",
+    ),
+  });
+}
+
 /**
  * Bring the cluster up to the state every database relies on: the base
  * database exists, and the cluster-wide session settings are in force
@@ -550,13 +550,7 @@ async function ensureClusterState(): Promise<void> {
   // (wedged, stopped) — so this connect was the start command's one unbounded wait:
   // the gateway's watchdog runs this script to completion, and a start that
   // never exits left the service down, unwatched and unreported.
-  const client = createDbClient({
-    name: "cluster-start",
-    connectionString: buildConnectionString(
-      { host: PG_SOCKET_DIR, port: PG_PORT, user: PG_USER },
-      "postgres",
-    ),
-  });
+  const client = clusterClient();
   await client.connect();
   try {
     await ensureBaseDatabase(client);
@@ -587,21 +581,42 @@ async function ensureClusterState(): Promise<void> {
  * main declares to keep a healthy cluster. Main's binaries are tried first;
  * a start that fails on them runs again on the last binaries that started.
  */
-async function freshStart(
-  logTarget: ServiceLogTarget,
-  cluster: Cluster,
-): Promise<void> {
-  // One log for every attempt: a fallback start writes to the same relay.
-  const log = postmasterLog(logTarget);
+async function freshStart(cluster: Cluster): Promise<void> {
+  preparePostmasterLog();
+  await runOnBinaries(cluster.major, async (binDir) => {
+    ensureSymlinks(binDir);
+    assertBinariesMajor(binDir, cluster);
+    await startPostmaster(binDir, cluster);
+  });
+}
+
+/**
+ * `--reopen-log`: the gateway moved `PG_LOG_FILE` into its backups; the
+ * logging collector opens a fresh one. A cluster started without the
+ * collector (before 2026-11-30) cannot: said, naming the cure, never
+ * ignored — its log would otherwise grow in the backup unbounded.
+ */
+async function reopenLog(): Promise<void> {
+  const client = clusterClient();
+  await client.connect();
   try {
-    await runOnBinaries(cluster.major, async (binDir) => {
-      ensureSymlinks(binDir);
-      assertBinariesMajor(binDir, cluster);
-      await startPostmaster(binDir, log, cluster);
+    const [row] = await queryRows(client, {
+      sql: "SELECT pg_rotate_logfile() AS rotated",
+      row: z.object({ rotated: z.boolean() }),
     });
+    if (row?.rotated !== true) {
+      throw new Error(
+        "pg: the cluster's logging collector is not running (started before it was turned on); its log reopens once the cluster restarts",
+      );
+    }
   } finally {
-    log.relay?.close();
+    /* eslint-disable promise-safety/no-bare-catch -- best-effort teardown of a client whose work is already done: a close error here could only mask the real failure we are propagating out of the try */
+    try {
+      await client.end();
+    } catch {}
+    /* eslint-enable promise-safety/no-bare-catch */
   }
+  console.log(`pg: reopened ${PG_LOG_FILE}`);
 }
 
 async function main(): Promise<void> {
@@ -609,7 +624,16 @@ async function main(): Promise<void> {
   // below this line is legal as root.
   assertNotRoot();
 
-  const logTarget = serviceLogTarget(process.argv);
+  // The gateway's log relay is not used: the cluster writes its own log
+  // (clusterLogSettings). An older gateway still hands one: let it go, so the
+  // relay reads EOF and exits.
+  const relay = serviceLogTarget(process.argv);
+  if (relay.kind === "relay") adoptFd(relay.fd).close();
+
+  if (isReopenLogRun(process.argv)) {
+    await reopenLog();
+    return;
+  }
 
   // One lifecycle owner at a time: a start never runs beside another, nor
   // beside a major upgrade swapping the data dir. Non-blocking — a held lock
@@ -635,11 +659,11 @@ async function main(): Promise<void> {
       await markReattachedGood();
       break;
     case "absent":
-      await freshStart(logTarget, cluster);
+      await freshStart(cluster);
       break;
     case "stale":
       removeStalePidFile(cluster, holder, judged!);
-      await freshStart(logTarget, cluster);
+      await freshStart(cluster);
       break;
     case "foreign":
       throw new Error(

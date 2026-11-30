@@ -8,7 +8,7 @@ import {
   GATEWAY_LOG_BOUND,
   SERVICE_LOGS_SUBDIR,
 } from "../data-dirs";
-import { SERVICE_LOG_FD_FLAG } from "../core";
+import { SERVICE_LOG_FD_FLAG, SERVICE_REOPEN_LOG_FLAG } from "../core";
 
 /**
  * The gateway (Go) writes its log channels and hands each supervised service
@@ -51,6 +51,14 @@ const PINS: ReadonlyArray<{
     tsName: "SERVICE_LOG_FD_FLAG (launcher/gateway-logs core)",
   },
   {
+    file: "gateway/service_log.go",
+    goName: "serviceReopenLogFlag",
+    re: /\bserviceReopenLogFlag\s*=\s*"([^"]+)"/,
+    read: (m) => m[1]!,
+    ts: SERVICE_REOPEN_LOG_FLAG,
+    tsName: "SERVICE_REOPEN_LOG_FLAG (launcher/gateway-logs core)",
+  },
+  {
     file: "gateway/logwriter.go",
     goName: "maxLogBytes",
     re: /\bmaxLogBytes\s+int64\s*=\s*([0-9 *]+)\n/,
@@ -77,7 +85,7 @@ const PINS: ReadonlyArray<{
 const serviceLogsInSyncCheck: Check = {
   id: "gateway-logs:in-sync",
   description:
-    "The gateway's service-log constants (serviceLogsSubdir, serviceLogFdFlag in gateway/logrelay.go; deployLogsSubdir in gateway/main_deploy.go; maxLogBytes, maxLogBackups in gateway/logwriter.go) equal their TypeScript twins (SERVICE_LOGS_SUBDIR, SERVICE_LOG_FD_FLAG, DEPLOY_LOGS_SUBDIR, GATEWAY_LOG_BOUND)",
+    "The gateway's service-log constants (serviceLogsSubdir, serviceLogFdFlag in gateway/logrelay.go; serviceReopenLogFlag in gateway/service_log.go; deployLogsSubdir in gateway/main_deploy.go; maxLogBytes, maxLogBackups in gateway/logwriter.go) equal their TypeScript twins (SERVICE_LOGS_SUBDIR, SERVICE_LOG_FD_FLAG, SERVICE_REOPEN_LOG_FLAG, DEPLOY_LOGS_SUBDIR, GATEWAY_LOG_BOUND)",
   async run() {
     const root = await getWorktreeRoot();
     const problems: string[] = [];

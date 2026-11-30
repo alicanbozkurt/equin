@@ -83,9 +83,10 @@ export const PG_SOCKET_DIR = readEnv("PG_SOCKET_DIR") ?? join(PG_DIR, "socket");
 export const PG_SERVICE_NAME = "postgres";
 
 /**
- * Postgres's log: its stdout/stderr, which the start script hands the postmaster
- * as the gateway's log relay pipe — so the file is the gateway's service channel,
- * bounded by its rotating writer, never a file Postgres owns.
+ * Postgres's log, the gateway's service channel: written by the cluster itself
+ * (its logging collector appends to it — `clusterLogSettings`), bounded by the
+ * gateway, whose watchdog moves it into the channel's backups past the bound
+ * and has the start script reopen it (`--reopen-log`).
  */
 export const PG_LOG_FILE = serviceLogFile(PG_SERVICE_NAME);
 

@@ -27,7 +27,7 @@ This plugin ships:
 
 ## Its log
 
-`PG_LOG_FILE` is the gateway's service channel `logs/gateway/services/postgres.log` (50 MB × 5), never a file Postgres owns: the start script gives `pg_ctl -l` the relay pipe (`/dev/fd/3`, the fd the supervisor hands it with `--log-fd` — see `gateway/CLAUDE.md` → "the log relay"), so the postmaster and every backend write their stderr into the gateway's rotating writer. The pre-relay `postgres/postgres.log` (`PG_LEGACY_LOG_FILE`, 1.7 GB by 2026-11-04) is moved into that rotation as its newest free backup on the first FRESH start under a relay-aware gateway (`adoptLegacyLogSync`), so it ages out instead of vanishing; a reattached cluster keeps writing it until it restarts (a `debt` claim, task-1793827129-t489g4). Behind a gateway older than the relay, the script says so and logs to the legacy file.
+`PG_LOG_FILE` is the gateway's service channel `logs/gateway/services/postgres.log` (50 MB × 5), **written by the cluster itself**: the postmaster starts with its logging collector on, appending to that file (`clusterLogSettings`: `logging_collector`, `log_directory` + `log_filename` naming the file, Postgres's own rotation off), and `pg_ctl -l` appends the lines from before the collector takes over to the same file. The collector is a child of the postmaster, which restarts it if it dies, so nothing outside the cluster stands between it and its log. Until 2026-11-30 the postmaster's stderr was a pipe into the gateway's log relay (`gateway/CLAUDE.md` → "the log relay"); when that relay died on 2026-11-17 22:04, the live cluster's log was lost for 13 days, and nothing could reattach the pipe. The bound is the gateway's: past 50 MB its watchdog moves the file into the channel's backups and runs the start script with `--reopen-log`, which calls `pg_rotate_logfile()` and starts nothing (`gateway/service_log.go`). The start script ignores the relay fd an older gateway hands it. **A running cluster takes this on its next full restart** (`logging_collector` is read only then; a reattach says so through `pendingServerSettings`) — until then a cluster started before keeps whatever its stderr was, and `--reopen-log` fails on it, saying so. The pre-relay `postgres/postgres.log` (`PG_LEGACY_LOG_FILE`, 1.7 GB by 2026-11-04) is moved into that rotation as its newest free backup on a FRESH start (`adoptLegacyLogSync`), so it ages out instead of vanishing; a reattached cluster keeps writing it until it restarts (a `debt` claim, task-1793827129-t489g4).
 
 ## Connection routing (server-side)
 
@@ -93,6 +93,7 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
     - `CLIENT_CONNECTION_CHECK_INTERVAL_MS`
     - `CLUSTER_SESSION_SETTINGS`
     - `clusterDir`
+    - `clusterLogSettings`
     - `clusterMajor`
     - `clusterServerSettings`
     - `dataDirName`

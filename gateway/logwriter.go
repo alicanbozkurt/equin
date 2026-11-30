@@ -81,16 +81,25 @@ func (w *rotatingWriter) rotateLocked() error {
 		_ = w.f.Close()
 		w.f = nil
 	}
-	if w.maxBackups <= 0 {
-		_ = os.Remove(w.path)
-		return w.openLocked()
-	}
-	_ = os.Remove(fmt.Sprintf("%s.%d", w.path, w.maxBackups))
-	for i := w.maxBackups - 1; i >= 1; i-- {
-		_ = os.Rename(fmt.Sprintf("%s.%d", w.path, i), fmt.Sprintf("%s.%d", w.path, i+1))
-	}
-	_ = os.Rename(w.path, w.path+".1")
+	shiftLogBackups(w.path, w.maxBackups)
 	return w.openLocked()
+}
+
+// shiftLogBackups moves path out of the way: every backup up by one (the
+// oldest past maxBackups dropped), path to path.1 — or, with no backups kept,
+// path removed. What a rotation does before its writer opens a fresh file,
+// shared by rotatingWriter and the rotation of a service's own log file
+// (service_log.go), so both keep the same files.
+func shiftLogBackups(path string, maxBackups int) {
+	if maxBackups <= 0 {
+		_ = os.Remove(path)
+		return
+	}
+	_ = os.Remove(fmt.Sprintf("%s.%d", path, maxBackups))
+	for i := maxBackups - 1; i >= 1; i-- {
+		_ = os.Rename(fmt.Sprintf("%s.%d", path, i), fmt.Sprintf("%s.%d", path, i+1))
+	}
+	_ = os.Rename(path, path+".1")
 }
 
 func (w *rotatingWriter) Close() error {

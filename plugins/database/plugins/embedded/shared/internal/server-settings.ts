@@ -61,6 +61,35 @@ export function clusterServerSettings(
   };
 }
 
+/**
+ * Where Postgres writes its log: itself, through its logging collector — a
+ * child of the postmaster, restarted by it if it dies — appending to
+ * `logFile` (`PG_LOG_FILE`, the gateway's service channel). Never through a
+ * process outside the cluster: until 2026-11-30 the postmaster's stderr was a
+ * pipe into a gateway log relay, and when that relay died (2026-11-17 22:04)
+ * the live cluster's log was lost for 13 days, nothing able to reattach it.
+ *
+ * Postgres's own rotation is off (age and size 0): the file keeps one name,
+ * and the gateway bounds it — its watchdog moves it into the channel's backups
+ * past the bound and runs the start script with `--reopen-log`, which calls
+ * `pg_rotate_logfile()` (`gateway/service_log.go`). `logging_collector` is read
+ * only when the postmaster starts, so a running cluster takes all of this on
+ * its next full restart.
+ */
+export function clusterLogSettings(
+  logFile: string,
+): Readonly<Record<string, string>> {
+  const slash = logFile.lastIndexOf("/");
+  if (slash <= 0) throw new Error(`not an absolute file path: ${logFile}`);
+  return {
+    logging_collector: "on",
+    log_directory: logFile.slice(0, slash),
+    log_filename: logFile.slice(slash + 1),
+    log_rotation_age: "0",
+    log_rotation_size: "0",
+  };
+}
+
 const PendingRow = z.object({
   name: z.string(),
   running: z.string(),
@@ -70,9 +99,10 @@ export type PendingServerSetting = z.infer<typeof PendingRow>;
 
 /**
  * The entries of `wanted` the running cluster has another value for, both in
- * the cluster's own spelling (`current_setting`: `128MB`, `500`). A setting
- * counted in bytes compares as bytes (`1GB` = `1024MB`); every setting here is
- * a count or a size — a time-valued one would need its own comparison.
+ * the cluster's own spelling (`current_setting`: `128MB`, `500`, `1d`). A
+ * setting counted in bytes compares as bytes (`1GB` = `1024MB`); any other
+ * compares as text, so a time-valued one is wanted in the cluster's spelling
+ * (`0`, `1d`).
  */
 export async function pendingServerSettings(
   client: SqlQueryable,
@@ -83,8 +113,9 @@ export async function pendingServerSettings(
       "SELECT s.name, current_setting(s.name) AS running, w.value AS wanted " +
       "FROM pg_settings s " +
       "JOIN unnest($1::text[], $2::text[]) AS w(name, value) ON w.name = s.name " +
-      "WHERE CASE WHEN s.unit IS NULL THEN current_setting(s.name) <> w.value " +
-      "ELSE pg_size_bytes(current_setting(s.name)) <> pg_size_bytes(w.value) END",
+      "WHERE CASE WHEN s.unit LIKE '%B' " +
+      "THEN pg_size_bytes(current_setting(s.name)) <> pg_size_bytes(w.value) " +
+      "ELSE current_setting(s.name) <> w.value END",
     params: [Object.keys(wanted), Object.values(wanted)],
     row: PendingRow,
   });

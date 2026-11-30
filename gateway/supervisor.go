@@ -56,7 +56,17 @@ type ServiceConfig struct {
 	Start    []string        `json:"start"`
 	Ready    json.RawMessage `json:"ready"`
 	Watchdog *WatchdogConfig `json:"watchdog"`
+	// Log is where the service's daemon writes its log: serviceLogOwn (the
+	// default — its own file at serviceLogPath, rotated by the watchdog,
+	// service_log.go) or serviceLogPipe (into its log sink, read by a relay,
+	// log_sink.go).
+	Log string `json:"log,omitempty"`
 }
+
+const (
+	serviceLogOwn  = "own"
+	serviceLogPipe = "pipe"
+)
 
 // WatchdogConfig controls the health-check ticker for a service.
 type WatchdogConfig struct {
@@ -208,8 +218,10 @@ type Supervisor struct {
 	// env.go). Postgres and PgBouncer are daemons that outlive the command, so
 	// whatever they inherit they keep for the life of the cluster.
 	env ChildEnv
-	// logDir is the gateway's -log-dir: each service's output goes to
-	// serviceLogPath(logDir, name) through a detached relay (logrelay.go).
+	// logDir is the gateway's -log-dir: each service's log is
+	// serviceLogPath(logDir, name), written through a detached relay
+	// (logrelay.go) or by the daemon itself and rotated by the watchdog
+	// (service_log.go).
 	logDir string
 	// outboxDir is the gateway's -report-outbox-dir: a service the watchdog
 	// finds down mid-session is filed there (service_report.go).
@@ -282,6 +294,13 @@ func NewSupervisor(configPath string, env ChildEnv, logDir, outboxDir string) (*
 		probe, err := parseReadyProbe(sc.Ready)
 		if err != nil {
 			return nil, fmt.Errorf("supervisor: service %q: %w", sc.Name, err)
+		}
+		switch sc.Log {
+		case "":
+			sc.Log = serviceLogOwn
+		case serviceLogOwn, serviceLogPipe:
+		default:
+			return nil, fmt.Errorf("supervisor: service %q: log must be %q or %q, got %q", sc.Name, serviceLogOwn, serviceLogPipe, sc.Log)
 		}
 		sup.services = append(sup.services, &Service{
 			config: sc,
@@ -379,7 +398,9 @@ func (sup *Supervisor) startService(ctx context.Context, svc *Service) error {
 // command — and the daemon it leaves running — inherited the gateway's whole
 // environment, starter's shell and all.
 //
-// Every start makes sure the service's log sink has a relay reading it
+// A service that writes its own log (the default, service_log.go) gets
+// nothing more. For one whose daemon writes into a pipe (log: "pipe"), every
+// start makes sure the service's log sink has a relay reading it
 // (logrelay.go, attachSink): the command inherits the sink's write end as fd 3,
 // named by `--log-fd 3` on its argv, and hands it to the daemon it starts as
 // stdout/stderr — so the daemon never owns a log file. A start that only
@@ -402,6 +423,10 @@ func (sup *Supervisor) execStartCommand(ctx context.Context, cfg ServiceConfig) 
 	if len(cfg.Start) == 0 {
 		return "", fmt.Errorf("empty start command")
 	}
+	if cfg.Log != serviceLogPipe {
+		// The daemon writes its own log file (service_log.go): no sink.
+		return sup.runServiceCommand(ctx, cfg, nil, nil)
+	}
 	relay, logW, err := sup.attachSink(cfg.Name)
 	if err != nil {
 		return "", err
@@ -410,15 +435,26 @@ func (sup *Supervisor) execStartCommand(ctx context.Context, cfg ServiceConfig) 
 	// then reads on through the daemon's own write end, or exits at EOF.
 	defer relay.release()
 	defer logW.Close()
+	return sup.runServiceCommand(ctx, cfg, []string{serviceLogFdFlag, strconv.Itoa(serviceLogFd)}, []*os.File{logW})
+}
+
+// runServiceCommand runs a service's start command with extra arguments (and
+// inherited files, from fd 3 on), bounded and in its own process group as
+// execStartCommand describes. Also how a service is asked to reopen its own
+// log file (service_log.go).
+func (sup *Supervisor) runServiceCommand(ctx context.Context, cfg ServiceConfig, extraArgs []string, extraFiles []*os.File) (string, error) {
+	if len(cfg.Start) == 0 {
+		return "", fmt.Errorf("empty start command")
+	}
 	timeout := sup.startCommandTimeout
 	if timeout <= 0 {
 		timeout = defaultStartCommandTimeout
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	args := append(append([]string{}, cfg.Start[1:]...), serviceLogFdFlag, strconv.Itoa(serviceLogFd))
+	args := append(append([]string{}, cfg.Start[1:]...), extraArgs...)
 	cmd := sup.env.CommandContext(runCtx, cfg.Start[0], args...)
-	cmd.ExtraFiles = []*os.File{logW}
+	cmd.ExtraFiles = extraFiles
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		// The group's id is the command's pid (Setpgid). ESRCH: it is gone.
@@ -556,7 +592,11 @@ func (sup *Supervisor) watchOnce(ctx context.Context, svc *Service, stop <-chan 
 	}
 	probeErr := svc.probe.Check(probeTimeout)
 	if probeErr == nil {
-		sup.checkLogSink(svc)
+		if svc.config.Log == serviceLogPipe {
+			sup.checkLogSink(svc)
+		} else {
+			sup.rotateServiceLog(ctx, svc)
+		}
 		return true
 	}
 	if sup.recoverService(ctx, svc, probeErr) {

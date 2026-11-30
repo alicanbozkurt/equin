@@ -68,7 +68,7 @@ func TestStartCommandHandsDaemonTheRelay(t *testing.T) {
 	logDir := t.TempDir()
 	sup := &Supervisor{env: testChildEnv(t), logDir: logDir}
 	t.Cleanup(sup.relays.Wait)
-	cfg := ServiceConfig{Name: "svc", Start: []string{"/bin/sh", "-c",
+	cfg := ServiceConfig{Name: "svc", Log: serviceLogPipe, Start: []string{"/bin/sh", "-c",
 		`echo "$0=$1" >&3; (sleep 0.3; echo later >&3) </dev/null >/dev/null 2>&1 &`}}
 	if _, err := sup.execStartCommand(context.Background(), cfg); err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestReattachLeavesNoFile(t *testing.T) {
 	logDir := t.TempDir()
 	sup := &Supervisor{env: testChildEnv(t), logDir: logDir}
 	t.Cleanup(sup.relays.Wait)
-	if _, err := sup.execStartCommand(context.Background(), ServiceConfig{Name: "svc", Start: []string{"/usr/bin/true"}}); err != nil {
+	if _, err := sup.execStartCommand(context.Background(), ServiceConfig{Name: "svc", Log: serviceLogPipe, Start: []string{"/usr/bin/true"}}); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(300 * time.Millisecond)

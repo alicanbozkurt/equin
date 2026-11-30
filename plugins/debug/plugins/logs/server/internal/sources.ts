@@ -124,8 +124,8 @@ export class InvalidWorktree extends Error {
 }
 
 /**
- * Each daemon the gateway supervises, by the channel its log relay writes
- * (`services/<service>.log`). Listed from the folder, not from a list of
+ * Each daemon the gateway supervises, by its channel (`services/<service>.log`,
+ * written by the daemon or its log relay). Listed from the folder, not from a list of
  * services: the gateway's supervisor is the one that knows them.
  */
 async function serviceSources(): Promise<LogSource[]> {
@@ -135,7 +135,7 @@ async function serviceSources(): Promise<LogSource[]> {
     return {
       id: service,
       scope: "service",
-      description: `The ${service} daemon the gateway supervises: everything it printed on stdout and stderr, through the gateway's log relay.`,
+      description: `The ${service} daemon the gateway supervises: its log, written by the daemon itself or through the gateway's log relay.`,
       path: join(dir, file),
       bound: GATEWAY_LOG_BOUND,
     };

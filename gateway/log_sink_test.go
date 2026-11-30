@@ -54,6 +54,7 @@ func TestServiceLogDetachedEntryMatchesTheGolden(t *testing.T) {
 func runningSinkService(t *testing.T, start string) (*Supervisor, *Service) {
 	t.Helper()
 	svc := newTestService("svc", []string{"/bin/sh", "-c", start}, &scriptedProbe{})
+	svc.config.Log = serviceLogPipe
 	sup := &Supervisor{services: []*Service{svc}, env: testChildEnv(t), logDir: t.TempDir(), outboxDir: t.TempDir()}
 	t.Cleanup(sup.relays.Wait)
 	return sup, svc

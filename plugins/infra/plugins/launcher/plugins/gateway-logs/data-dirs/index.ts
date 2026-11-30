@@ -55,7 +55,9 @@ export const gatewayLogs = defineDataDir({
     },
     // gateway.log and each namespace's channel (deleted with the namespace).
     { pattern: "*.log", bound: { kind: "gateway-rotating" } },
-    // Each supervised service's output, through the log relay.
+    // Each supervised service's log: through the log relay, or written by the
+    // daemon itself and rotated by the gateway's watchdog the same way
+    // (gateway/service_log.go).
     {
       pattern: `${SERVICE_LOGS_SUBDIR}/*.log`,
       bound: { kind: "gateway-rotating" },

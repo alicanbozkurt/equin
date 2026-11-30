@@ -33,3 +33,19 @@ export function serviceLogTarget(argv: readonly string[]): ServiceLogTarget {
   }
   return { kind: "relay", fd };
 }
+
+/**
+ * Appended by the gateway to a service's start command — alone — to ask a
+ * service that writes its own log file to reopen it: the gateway's watchdog
+ * has just moved the file past its bound into its backups
+ * (`gateway/service_log.go`). The command makes its daemon open a fresh file
+ * at the same path, and starts nothing.
+ *
+ * Pinned to the Go constant by `gateway-logs:in-sync`.
+ */
+export const SERVICE_REOPEN_LOG_FLAG = "--reopen-log";
+
+/** Whether a start command was run to reopen its daemon's log (`--reopen-log`). */
+export function isReopenLogRun(argv: readonly string[]): boolean {
+  return argv.includes(SERVICE_REOPEN_LOG_FLAG);
+}
