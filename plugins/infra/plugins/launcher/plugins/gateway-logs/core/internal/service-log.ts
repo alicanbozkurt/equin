@@ -1,8 +1,9 @@
 /**
  * How a supervised service's start command learns where its daemon's output
  * goes. The gateway's supervisor appends `--log-fd <n>` to the start command
- * (`gateway/logrelay.go`) and hands it fd `<n>`, the write end of a detached
- * log relay's pipe; the start script gives that fd to the daemon as
+ * (`gateway/logrelay.go`) and hands it fd `<n>`, the write end of the
+ * service's log sink — a named pipe a detached log relay reads, replaced by
+ * the gateway's watchdog when it dies; the start script gives that fd to the daemon as
  * stdout/stderr, so the daemon never owns a log file — its log is bounded by
  * the relay's rotating writer. On argv, not in the environment: the daemon
  * would inherit an environment variable for its whole life.

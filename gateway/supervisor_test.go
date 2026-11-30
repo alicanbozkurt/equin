@@ -35,6 +35,7 @@ func TestStartFailureRecordsReason(t *testing.T) {
 		UnixProbe{Path: filepath.Join(t.TempDir(), "never.sock")},
 	)
 	sup := &Supervisor{services: []*Service{svc}, env: testChildEnv(t), logDir: t.TempDir()}
+	t.Cleanup(sup.relays.Wait)
 
 	start := time.Now()
 	err := sup.StartAll(context.Background())
@@ -74,6 +75,7 @@ func TestReadyTimeoutRecordsReason(t *testing.T) {
 		UnixProbe{Path: filepath.Join(t.TempDir(), "never.sock")},
 	)
 	sup := &Supervisor{services: []*Service{svc}, env: testChildEnv(t), logDir: t.TempDir()}
+	t.Cleanup(sup.relays.Wait)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
@@ -104,6 +106,7 @@ func TestHealthyServiceSnapshotHasNoErrorKey(t *testing.T) {
 
 	svc := newTestService("healthy", []string{"/bin/sh", "-c", "exit 0"}, UnixProbe{Path: socketPath})
 	sup := &Supervisor{services: []*Service{svc}, env: testChildEnv(t), logDir: t.TempDir()}
+	t.Cleanup(sup.relays.Wait)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	// Stop the watchdog goroutine StartAll arms before the test's listener dies.

@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-debug-service-log-detached",
+  "description": "A supervised service whose output no relay can read is a report: the gateway's watchdog keeps every service's log sink read (a new relay when the last one died), and files a service-log-detached entry when that cannot work — the daemon does not write into its sink (started by an older gateway), or the relay fails by itself. Declares the kind and renders its evidence (why, since when the log was last written, its last lines).",
+  "private": true,
+  "version": "0.0.1"
+}

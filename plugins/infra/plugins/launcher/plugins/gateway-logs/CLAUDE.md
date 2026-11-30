@@ -38,6 +38,7 @@ output: the log relay". The Go constants are pinned here by
     - `debug/gateway-panic`
     - `debug/logs`
     - `debug/service-down`
+    - `debug/service-log-detached`
     - `framework/cli/serve-app`
     - `framework/cli/start`
     - `infra/launcher`

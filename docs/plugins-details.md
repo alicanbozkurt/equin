@@ -28263,6 +28263,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `build/converge`
           - `debug/gateway-panic`
           - `debug/service-down`
+          - `debug/service-log-detached`
     - **`backend-held`** — Backend-held report renderer: a one-line Debug → Reports summary for the backend-held kind (the rule — silent or kept-alive —, the connection, the backend it holds up and for how long). The backend-held report kind — filed by the gateway through the report outbox when a connection keeps a non-always-on backend up for nobody — silent (no request completed and no byte crossing it for an hour) or kept-alive (a connection that alone kept it up six hours with no request) —, drained by main: the connection (HTTP or WebSocket, method, path, User-Agent, fetch metadata, remote address, bytes, how long open and quiet).
       - Web:
         - Contributes: `Reports.KindView` → `BackendHeldSummary`
@@ -30950,6 +30951,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `outageOf`
           - `ServiceDownPayloadSchema`
           - `upTimeOf`
+      - Cross-plugin:
+        - Uses tokens: `ui/tokens/color-palette --muted-foreground`
+    - **`service-log-detached`** — Service-log-detached report renderer: a one-line Debug → Reports summary for the service-log-detached kind (service, why its output is not relayed, when its log was last written). The service-log-detached report kind — filed by the gateway's watchdog through the report outbox when a supervised service's output cannot be relayed into its log: the daemon does not write into its log sink (started by an older gateway, onto a pipe no new relay can read), or the relay failed by itself. Carries why, since when the log was last written and its last lines.
+      - Web:
+        - Contributes: `Reports.KindView` → `ServiceLogDetachedSummary`
+        - Uses:
+          - `primitives/css/badge.Badge`
+          - `primitives/css/inline.Inline`
+          - `reports.Reports`
+      - Server:
+        - Contributes: `report-kind` "service-log-detached"
+        - Uses: `reports.ReportKind`
+      - Core:
+        - Uses: `debug/backend-crash.CrashTailSchema`
+        - Exports (types): `ServiceLogDetachedPayload`
+        - Exports (values):
+          - `describeServiceLogDetached`
+          - `ServiceLogDetachedPayloadSchema`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`slow-ops`** — Records slow client operations (page load, element appearance, and every client latency signal — a live update applied, an optimistic write confirmed — split into its phases) into the durable slow-op store via the slow-ops client endpoint. Durable slow-op store: deduped per-operation aggregates and their callers (one row per op × caller), both written through change producers, plus the slow-op report kind and the live collections the pane reads (slow-ops.ops list, slow-ops.op detail, slow-ops.callers). Subscribes to runtime-profiler slow spans and client signals; files one deduped report per distinct slow operation (investigation task filed on demand).
@@ -42857,6 +42876,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/gateway-panic`
               - `debug/logs`
               - `debug/service-down`
+              - `debug/service-log-detached`
               - `framework/cli/serve-app`
               - `framework/cli/start`
               - `infra/launcher`
@@ -54735,8 +54755,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 195 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
-              - `debug` ×40
+            - Imported by: 196 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+              - `debug` ×41
               - `apps` ×39
               - `conversations` ×28
               - `reports` ×20
@@ -55202,9 +55222,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `InlineProps`
             - Exports (values): `Inline`
           - Cross-plugin:
-            - Imported by: 123 plugins — full list in [`plugins/primitives/plugins/css/plugins/inline/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/inline/REFERENCE.md)
+            - Imported by: 124 plugins — full list in [`plugins/primitives/plugins/css/plugins/inline/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/inline/REFERENCE.md)
               - `apps` ×23
-              - `debug` ×21
+              - `debug` ×22
               - `reports` ×21
               - `primitives` ×14
               - `conversations` ×9
@@ -64388,8 +64408,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`reports`** — Reports uncaught browser errors to the server, and registers the reports engine's fan-out ceiling config (per-window distinct-fingerprint budget, window, storm roster cap) for Settings → Config. The reports table and its live read (reports.list), the ReportKind / ReportNoiseRule slots every kind and rule contributes to, and the fan-out ceiling config; recording is the engine's (reports/plugins/engine).
   - Web:
     - Slots: `Reports.KindView`
-    - Slot contributors: 52 contributors — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
-      - `Reports.KindView` ×52
+    - Slot contributors: 53 contributors — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+      - `Reports.KindView` ×53
     - Contributes:
       - `IdKinds.Kind` "report|crash"
       - `ConfigV2.WebRegister` "reports"
@@ -64547,9 +64567,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewCode`
       - `versionSkewExplains`
   - Cross-plugin:
-    - Imported by: 97 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+    - Imported by: 98 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×34
-      - `debug` ×22
+      - `debug` ×23
       - `conversations` ×7
       - `infra` ×7
       - `apps` ×5
@@ -72975,11 +72995,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 582 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 583 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×132
               - `conversations` ×94
               - `primitives` ×86
-              - `debug` ×43
+              - `debug` ×44
               - `page` ×34
               - `plugin-meta` ×27
               - `ui` ×26

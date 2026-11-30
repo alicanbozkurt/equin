@@ -177,25 +177,38 @@ func newServiceDownEntry(d serviceDown, gatewayPid int, checkout string) outboxE
 	}
 }
 
-// reportServiceDown files a settled outage. A failure to file is logged at
-// error level — the gateway log is then the only record, and it says so.
+// reportServiceDown files a settled outage.
 func (sup *Supervisor) reportServiceDown(d serviceDown) {
-	if sup.outboxDir == "" {
-		slog.Error("supervised service went down and no report outbox is configured; not reported",
-			"name", d.Service, "outcome", d.Outcome)
-		return
-	}
+	sup.fileOutboxEntry(newServiceDownEntry(d, os.Getpid(), gatewayCheckout()), d.Service, "outage "+d.Outcome)
+}
+
+// gatewayCheckout is the checkout an entry from this gateway names: its
+// working directory (a service has no checkout of its own — its start command
+// names its script by absolute path).
+func gatewayCheckout() string {
 	checkout, err := os.Getwd()
 	if err != nil {
-		checkout = fmt.Sprintf("(unknown: %v)", err)
+		return fmt.Sprintf("(unknown: %v)", err)
 	}
-	path, err := writeOutboxEntry(sup.outboxDir, newServiceDownEntry(d, os.Getpid(), checkout), time.Now())
-	if err != nil {
-		slog.Error("supervised service went down and its report could not be filed",
-			"name", d.Service, "outcome", d.Outcome, "err", err)
+	return checkout
+}
+
+// fileOutboxEntry files a supervised service's entry. A failure to file is
+// logged at error level — the gateway log is then the only record, and it
+// says so.
+func (sup *Supervisor) fileOutboxEntry(e outboxEntry, service, what string) {
+	if sup.outboxDir == "" {
+		slog.Error("supervised service: no report outbox is configured; not reported",
+			"name", service, "kind", e.Kind, "what", what)
 		return
 	}
-	slog.Warn("supervised service outage reported", "name", d.Service, "outcome", d.Outcome, "entry", path)
+	path, err := writeOutboxEntry(sup.outboxDir, e, time.Now())
+	if err != nil {
+		slog.Error("supervised service: its report could not be filed",
+			"name", service, "kind", e.Kind, "what", what, "err", err)
+		return
+	}
+	slog.Warn("supervised service reported", "name", service, "kind", e.Kind, "what", what, "entry", path)
 }
 
 // readLogTail returns the last crashTailLines lines of the file at path,

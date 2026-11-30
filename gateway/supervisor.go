@@ -119,6 +119,14 @@ type Service struct {
 	// hold is why and since when the service is held; nil unless state is
 	// ServiceHeld.
 	hold *ServiceHold
+	// logDetached: the service's output cannot be re-attached by a relay
+	// (log_sink.go) — reported once, and no more relays are started for it
+	// until its next start command runs.
+	logDetached bool
+	// starts counts start commands run (attachSink): a relay's finding is
+	// about the daemon of the start it was taken under, and a later start
+	// makes it stale.
+	starts uint64
 
 	// opMu serializes what acts on the daemon itself: one watchdog check
 	// (probe, then re-start), a hold, a release. So a hold that lands while
@@ -220,6 +228,11 @@ type Supervisor struct {
 	// is a lifecycle transition, so a handover's frozen state — which carries
 	// the holds (HeldServices) — never races one.
 	gate *lifecycleGate
+
+	// relays counts the relays this gateway follows (followRelay): each ends
+	// with its daemon, long after a start. Tests wait on it before deleting
+	// a relay's directory; the gateway itself never waits for one.
+	relays sync.WaitGroup
 }
 
 const (
@@ -366,12 +379,13 @@ func (sup *Supervisor) startService(ctx context.Context, svc *Service) error {
 // command — and the daemon it leaves running — inherited the gateway's whole
 // environment, starter's shell and all.
 //
-// Every start gets its own log relay (logrelay.go): the command inherits the
-// relay pipe's write end as fd 3, named by `--log-fd 3` on its argv, and hands it
-// to the daemon it starts as stdout/stderr — so the daemon never owns a log
-// file. A start that only reattaches to a running daemon leaves the fd unused;
-// once this function closes its own copy the relay reads EOF and exits without
-// ever opening the file.
+// Every start makes sure the service's log sink has a relay reading it
+// (logrelay.go, attachSink): the command inherits the sink's write end as fd 3,
+// named by `--log-fd 3` on its argv, and hands it to the daemon it starts as
+// stdout/stderr — so the daemon never owns a log file. A start that only
+// reattaches to a running daemon leaves the fd unused: the daemon already
+// writes into the sink (and its relay keeps reading), or — started by an older
+// gateway — writes elsewhere, which the relay's exit reports (log_sink.go).
 //
 // Returns the command's own output (what it did: started the daemon, or found
 // it running and reattached); a failure's error carries it too.
@@ -388,10 +402,13 @@ func (sup *Supervisor) execStartCommand(ctx context.Context, cfg ServiceConfig) 
 	if len(cfg.Start) == 0 {
 		return "", fmt.Errorf("empty start command")
 	}
-	logW, err := startLogRelay(sup.env, serviceLogPath(sup.logDir, cfg.Name))
+	relay, logW, err := sup.attachSink(cfg.Name)
 	if err != nil {
 		return "", err
 	}
+	// Closed before the relay is released (defers run last-in first-out): it
+	// then reads on through the daemon's own write end, or exits at EOF.
+	defer relay.release()
 	defer logW.Close()
 	timeout := sup.startCommandTimeout
 	if timeout <= 0 {
@@ -539,6 +556,7 @@ func (sup *Supervisor) watchOnce(ctx context.Context, svc *Service, stop <-chan 
 	}
 	probeErr := svc.probe.Check(probeTimeout)
 	if probeErr == nil {
+		sup.checkLogSink(svc)
 		return true
 	}
 	if sup.recoverService(ctx, svc, probeErr) {

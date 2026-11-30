@@ -113,6 +113,7 @@ func watchedService(t *testing.T, start string) (*Supervisor, *scriptedProbe, st
 		t.Fatal(err)
 	}
 	sup := &Supervisor{services: []*Service{svc}, env: testChildEnv(t), logDir: logDir, outboxDir: outbox}
+	t.Cleanup(sup.relays.Wait)
 	svc.setState(ServiceRunning)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); sup.StopAll() })
@@ -124,7 +125,7 @@ func awaitServiceReport(t *testing.T, outbox string) outboxEntryOf[serviceDown] 
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if es := readOutbox[serviceDown](t, outbox); len(es) > 0 {
+		if es := readOutboxKind[serviceDown](t, outbox, serviceDownKind); len(es) > 0 {
 			if len(es) != 1 {
 				t.Fatalf("outbox holds %d entries, want 1", len(es))
 			}
@@ -198,7 +199,7 @@ func TestWatchdogFilesAnOutageLeftCrashed(t *testing.T) {
 func TestWatchdogFilesNothingWhileTheServiceAnswers(t *testing.T) {
 	_, _, outbox := watchedService(t, `exit 0`)
 	time.Sleep(2500 * time.Millisecond)
-	if n := len(readOutbox[serviceDown](t, outbox)); n != 0 {
+	if n := len(readOutboxKind[serviceDown](t, outbox, serviceDownKind)); n != 0 {
 		t.Fatalf("outbox holds %d entries, want none", n)
 	}
 }
@@ -248,6 +249,7 @@ func TestWatchdogFilesAHungStartCommand(t *testing.T) {
 func TestStartCommandFailsWhenAChildKeepsItsOutput(t *testing.T) {
 	logDir := t.TempDir()
 	sup := &Supervisor{env: testChildEnv(t), logDir: logDir}
+	t.Cleanup(sup.relays.Wait)
 	helperPid := filepath.Join(t.TempDir(), "helper.pid")
 	t.Cleanup(func() {
 		if raw, err := os.ReadFile(helperPid); err == nil {

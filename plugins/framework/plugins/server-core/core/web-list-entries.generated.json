@@ -1772,6 +1772,7 @@
   {"list":"reports.kind-view","plugin":"debug.sentinel","fact":{"component":{"$code":true},"match":"duress-episode"}},
   {"list":"reports.kind-view","plugin":"debug.sentinel","fact":{"component":{"$code":true},"match":"sentinel-down"}},
   {"list":"reports.kind-view","plugin":"debug.service-down","fact":{"component":{"$code":true},"match":"service-down"}},
+  {"list":"reports.kind-view","plugin":"debug.service-log-detached","fact":{"component":{"$code":true},"match":"service-log-detached"}},
   {"list":"reports.kind-view","plugin":"debug.slow-ops","fact":{"component":{"$code":true},"match":"slow-op"}},
   {"list":"reports.kind-view","plugin":"debug.stall-monitor","fact":{"component":{"$code":true},"match":"event-loop-stall"}},
   {"list":"reports.kind-view","plugin":"debug.stuck-spans","fact":{"component":{"$code":true},"match":"span-stuck"}},

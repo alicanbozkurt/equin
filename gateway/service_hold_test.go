@@ -38,6 +38,7 @@ func newHoldFixture(t *testing.T) *holdFixture {
 	f.listen(t)
 	f.svc = newTestService("pg", []string{"/bin/sh", "-c", "echo x >> " + f.starts}, UnixProbe{Path: f.sock})
 	f.sup = &Supervisor{services: []*Service{f.svc}, env: testChildEnv(t), logDir: t.TempDir(), outboxDir: f.outbox}
+	t.Cleanup(f.sup.relays.Wait)
 	f.ctx, f.cancelF = context.WithCancel(context.Background())
 	t.Cleanup(func() { f.cancelF(); f.sup.StopAll(); f.closeDaemon() })
 	if err := f.sup.StartAll(f.ctx); err != nil {
@@ -74,11 +75,7 @@ func (f *holdFixture) startRuns(t *testing.T) int {
 
 func (f *holdFixture) outboxEntries(t *testing.T) int {
 	t.Helper()
-	ents, err := os.ReadDir(f.outbox)
-	if err != nil {
-		t.Fatalf("read outbox: %v", err)
-	}
-	return len(ents)
+	return len(readOutboxKind[serviceDown](t, f.outbox, serviceDownKind))
 }
 
 // A held service whose daemon is stopped is left down: the watchdog's check
@@ -220,6 +217,7 @@ func TestServiceHoldSurvivesHandover(t *testing.T) {
 	// The successor: its start command would fail, so a start would show.
 	succ := newTestService("pg", []string{"/bin/sh", "-c", "exit 1"}, UnixProbe{Path: filepath.Join(t.TempDir(), "none.sock")})
 	sup2 := &Supervisor{services: []*Service{succ}, env: testChildEnv(t), logDir: t.TempDir()}
+	t.Cleanup(sup2.relays.Wait)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer func() { cancel(); sup2.StopAll() }()
 	if err := sup2.AdoptAll(ctx, got.HeldServices); err != nil {

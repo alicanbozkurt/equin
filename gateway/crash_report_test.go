@@ -155,6 +155,19 @@ func readOutbox[T any](t *testing.T, dir string) []outboxEntryOf[T] {
 	return out
 }
 
+// readOutboxKind is readOutbox keeping only the entries of one kind: a test of
+// one report reads past another's (a fake service's log sink is detached).
+func readOutboxKind[T any](t *testing.T, dir, kind string) []outboxEntryOf[T] {
+	t.Helper()
+	var out []outboxEntryOf[T]
+	for _, e := range readOutbox[T](t, dir) {
+		if e.Kind == kind {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // A backend that dies by a signal nobody in the gateway sent — here a shell
 // that prints a Bun-style panic and SIGSEGVs itself mid-boot — is filed in
 // the outbox with that signal and its last stderr, the panic line included.

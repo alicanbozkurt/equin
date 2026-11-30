@@ -22,8 +22,12 @@ func TestMain(m *testing.M) {
 func TestRunLogRelayRotatesWholeLines(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "svc.log")
 	in := strings.NewReader("aaaa\nbbbb\ncccc\ntail")
-	if err := runLogRelay(path, in, 10, 2); err != nil {
+	n, err := runLogRelay(path, in, 10, 2)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if n != 19 {
+		t.Fatalf("read %d bytes, want 19", n)
 	}
 	read := func(p string) string {
 		b, err := os.ReadFile(p)
@@ -63,6 +67,7 @@ func waitForFile(t *testing.T, path, want string) {
 func TestStartCommandHandsDaemonTheRelay(t *testing.T) {
 	logDir := t.TempDir()
 	sup := &Supervisor{env: testChildEnv(t), logDir: logDir}
+	t.Cleanup(sup.relays.Wait)
 	cfg := ServiceConfig{Name: "svc", Start: []string{"/bin/sh", "-c",
 		`echo "$0=$1" >&3; (sleep 0.3; echo later >&3) </dev/null >/dev/null 2>&1 &`}}
 	if _, err := sup.execStartCommand(context.Background(), cfg); err != nil {
@@ -76,6 +81,7 @@ func TestStartCommandHandsDaemonTheRelay(t *testing.T) {
 func TestReattachLeavesNoFile(t *testing.T) {
 	logDir := t.TempDir()
 	sup := &Supervisor{env: testChildEnv(t), logDir: logDir}
+	t.Cleanup(sup.relays.Wait)
 	if _, err := sup.execStartCommand(context.Background(), ServiceConfig{Name: "svc", Start: []string{"/usr/bin/true"}}); err != nil {
 		t.Fatal(err)
 	}

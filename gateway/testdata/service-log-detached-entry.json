@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "kind": "service-log-detached",
+  "message": "service postgres does not write into its log sink: its output cannot be relayed, so its lines may be lost until it is restarted; its log was last written 2026-11-17T21:04:09Z",
+  "data": {
+    "service": "postgres",
+    "reason": "no-writer",
+    "relayExit": "exit status 3",
+    "relayError": null,
+    "sink": "/x/logs/gateway/services/postgres.fifo",
+    "logPath": "/x/logs/gateway/services/postgres.log",
+    "logLastWrittenAt": 1794949449000,
+    "detectedAt": 1796062000000,
+    "logTail": [
+      "2026-11-17 22:04:09.762 CET [43153] LOG:  connection received: host=[local]"
+    ],
+    "logTailError": null
+  },
+  "occurredAt": 1796062000000,
+  "writer": {
+    "pid": 1234,
+    "checkout": "/repo"
+  }
+}

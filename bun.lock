@@ -3288,6 +3288,10 @@
       "name": "@equin/plugin-debug-service-down",
       "version": "0.0.1",
     },
+    "plugins/debug/plugins/service-log-detached": {
+      "name": "@equin/plugin-debug-service-log-detached",
+      "version": "0.0.1",
+    },
     "plugins/debug/plugins/slow-ops": {
       "name": "@equin/plugin-debug-slow-ops",
       "version": "0.0.1",
@@ -10268,6 +10272,8 @@
     "@equin/plugin-debug-sentinel-status-file": ["@equin/plugin-debug-sentinel-status-file@workspace:plugins/debug/plugins/sentinel/plugins/status-file"],
 
     "@equin/plugin-debug-service-down": ["@equin/plugin-debug-service-down@workspace:plugins/debug/plugins/service-down"],
+
+    "@equin/plugin-debug-service-log-detached": ["@equin/plugin-debug-service-log-detached@workspace:plugins/debug/plugins/service-log-detached"],
 
     "@equin/plugin-debug-slow-ops": ["@equin/plugin-debug-slow-ops@workspace:plugins/debug/plugins/slow-ops"],
 

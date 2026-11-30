@@ -10,7 +10,7 @@ import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/c
 /**
  * The subdir of {@link gatewayLogs} holding each supervised service's output
  * channel (`services/<service>.log`) — Postgres's and PgBouncer's stdout/stderr,
- * written by the gateway's per-start log relay (`gateway/logrelay.go`). A
+ * written by the gateway's log relay (`gateway/logrelay.go`). A
  * subdir, so a service can never collide with a namespace's `<name>.log`.
  * Pinned to the Go constant by `gateway-logs:in-sync`.
  */
