@@ -98,20 +98,20 @@ await withBrowser(async (h) => {
       );
 
     // The composer takes focus on load, which raises the (simulated) keyboard
-  // as a real one would: put it down first.
-  const keyboardDown = async () => {
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await page.waitForFunction(
-      () =>
-        getComputedStyle(document.getElementById("root")!)
-          .getPropertyValue("--keyboard-inset")
-          .trim() === "0px",
-      undefined,
-      { timeout: 5000 },
-    );
-  };
-  await keyboardDown();
-  const before = await geometry();
+    // as a real one would: put it down first.
+    const keyboardDown = async () => {
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await page.waitForFunction(
+        () =>
+          getComputedStyle(document.getElementById("root")!)
+            .getPropertyValue("--keyboard-inset")
+            .trim() === "0px",
+        undefined,
+        { timeout: 5000 },
+      );
+    };
+    await keyboardDown();
+    const before = await geometry();
     r.note(`keyboard down: ${JSON.stringify(before)}`);
     r.ok("keyboard down: inset 0", before.inset === "0px", before.inset);
     r.ok(

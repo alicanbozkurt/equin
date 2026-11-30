@@ -16055,9 +16055,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Apps.Overlay` "Overlay" → `PhoneActionButton`
           - `ThemeEngine.FixedTheme` "Phone action button"
-        - Uses: 27 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
+        - Uses: 30 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
           - `primitives/css/ui-kit` ×4
           - `primitives/slot-render` ×4
+          - `primitives/dom/viewport-insets` ×3
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
           - `apps-core/chrome-theme.chromeTheme`
@@ -16105,7 +16106,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Apps.Surface` "Surface" → `SurfaceBody`
           - `ActionBar.ViewOption` → `ActionBarPlacementControl`
-        - Uses: 26 symbols — full list in [`plugins/apps-core/plugins/surface/REFERENCE.md`](../plugins/apps-core/plugins/surface/REFERENCE.md)
+        - Uses: 27 symbols — full list in [`plugins/apps-core/plugins/surface/REFERENCE.md`](../plugins/apps-core/plugins/surface/REFERENCE.md)
           - `apps-core/tabs` ×6
           - `network/live/live-state` ×4
           - `primitives/css/toggle-chip` ×2
@@ -16118,6 +16119,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/viewport-overlay.useViewportEscape`
+          - `primitives/dom/viewport-insets.VIEWPORT_FRAME_CLASS`
           - `primitives/loading.Loading`
           - `primitives/shortcuts.setFocusedSurfaceId`
           - `shell/action-bar.ActionBar`
@@ -20899,7 +20901,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversationPane.Actions` ← `conversations.conversation-view.track`
           - `conversationPane.Actions` ← `primitives.pane`
         - Contributes: `Pane.Register` "conversation"
-        - Uses: 24 symbols — full list in [`plugins/conversations/plugins/conversation-view/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/REFERENCE.md)
+        - Uses: 25 symbols — full list in [`plugins/conversations/plugins/conversation-view/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/REFERENCE.md)
           - `primitives/pane` ×7
           - `network/live` ×2
           - `conversations/conversation-view/action-bar.ActionBarView`
@@ -20912,6 +20914,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.ControlSizeProvider`
+          - `primitives/dom/viewport-insets.KeyboardDock`
           - `primitives/file-links.FileLinksWorkspaceProvider`
           - `primitives/loading.Loading`
           - `primitives/slot-render.defineRenderSlot`
@@ -37052,9 +37055,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 218 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 219 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×69
-              - `primitives` ×30
+              - `primitives` ×31
               - `conversations` ×26
               - `page` ×26
               - `debug` ×11
@@ -37904,8 +37907,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `Core.Root`
           - `Core.Boot`
-        - Slot contributors: 50 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `Core.Root` ×48
+        - Slot contributors: 51 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `Core.Root` ×49
           - `Core.Boot` ×2
       - Core:
         - Uses:
@@ -37995,8 +37998,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 128 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `primitives` ×30
+        - Imported by: 129 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `primitives` ×31
           - `apps` ×23
           - `ui` ×11
           - `reports` ×9
@@ -55078,11 +55081,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×10
               - `ui/tokens/type-scale` ×8
               - `ui/tokens/shape` ×3
-            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
+            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
               - `apps` ×14
               - `fields` ×6
               - `page` ×6
-              - `primitives` ×5
+              - `primitives` ×6
               - `config_v2` ×3
               - `audience` ×2
               - `conversations` ×2
@@ -55634,10 +55637,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Rigid`
               - `rigidClass`
           - Cross-plugin:
-            - Imported by: 159 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
+            - Imported by: 160 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
               - `apps` ×41
               - `conversations` ×29
-              - `primitives` ×22
+              - `primitives` ×23
               - `debug` ×14
               - `tasks` ×10
               - `page` ×8
@@ -56557,9 +56560,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 497 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×120
-              - `primitives` ×115
+              - `primitives` ×116
               - `conversations` ×54
               - `page` ×27
               - `debug` ×25
@@ -58335,6 +58338,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/prototypes/files`
               - `debug/phone-audit`
               - `phone-window`
+              - `primitives/dom/viewport-insets`
           - Core:
             - Exports (types):
               - `DeviceSize`
@@ -58531,6 +58535,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `phone-window`
               - `primitives/css/ui-kit`
               - `primitives/dom/input-mode/view-option`
+              - `primitives/dom/viewport-insets`
               - `primitives/row-actions`
               - `primitives/sortable-list`
               - `ui/theme-engine`
@@ -58668,8 +58673,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live`
         - **`render-mode`** — Reading the browser while rendering, safely in both modes: useBrowserValue({ name, read, subscribe?, staticValue? }) (live: useSyncExternalStore, re-read on every change; static: staticValue, or a loud NoStaticValueError), useMediaQuery(query, staticValue), useViewportSize(staticValue), and useOwnedElement(name, create) — a DOM node a component mints once, which has no static form. The one place a render-time read of window / document / navigator / matchMedia happens (dom-access-safety/no-render-time-dom).
           - Cross-plugin:
-            - Imported by: 28 plugins — full list in [`plugins/primitives/plugins/dom/plugins/render-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/render-mode/REFERENCE.md)
-              - `primitives` ×13
+            - Imported by: 29 plugins — full list in [`plugins/primitives/plugins/dom/plugins/render-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/render-mode/REFERENCE.md)
+              - `primitives` ×14
               - `apps` ×4
               - `companions/panel`
               - `conversations/conversation-view/jsonl-viewer/steady-reveal`
@@ -58777,6 +58782,51 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Exports (types): `TreeFocus`
             - Exports (values): `useTreeFocus`
+        - **`viewport-insets`** — Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
+          - Web:
+            - Contributes: `Core.Root` → `KeyboardInsetVar`
+            - Uses:
+              - `primitives/css/rigid.rigidClass`
+              - `primitives/css/ui-kit.cn`
+              - `primitives/dom/render-mode.useBrowserValue`
+              - `primitives/dom/web-storage.defineStore`
+            - Exports (types): `KeyboardDockProps`
+            - Exports (values):
+              - `KeyboardDock`
+              - `setKeyboardSimulation`
+              - `useKeyboardInset`
+              - `useKeyboardSimulation`
+              - `VIEWPORT_FRAME_CLASS`
+              - `VIEWPORT_INSETS_CLASS`
+          - Cross-plugin:
+            - Imported by:
+              - `apps-core/phone-actions`
+              - `apps-core/surface`
+              - `conversations/conversation-view`
+              - `primitives/dom/viewport-insets/view-option`
+              - `shell/toast`
+          - Exemptions:
+            - Exempts itself from: `viewport-insets/no-raw-viewport-inset` — `web/internal/keyboard-inset.ts` (sanctioned)
+            - Exempted by: `primitives/dom/viewport-insets` (0 debt)
+          - Core:
+            - Exports (values):
+              - `KEYBOARD_INSET_VAR`
+              - `keyboardInsetOf`
+              - `keyboardInsetRule`
+              - `MIN_KEYBOARD_HEIGHT`
+              - `SIMULATED_KEYBOARD_HEIGHT`
+              - `VIEWPORT_FRAME_CLASS`
+              - `VIEWPORT_INSETS_CLASS`
+          - Plugins:
+            - **`view-option`** — Simulated keyboard in the action bar's view-options popover (developer-only): while on, focusing a text field takes a phone keyboard's height off the bottom of the page, as the real one would — to check what stays above the keyboard on a laptop or in a headless test. Per browser, the phone window included.
+              - Web:
+                - Contributes: `ActionBar.ViewOption` → `KeyboardSimulationSetting`
+                - Uses:
+                  - `primitives/css/control-panel.ControlPanel`
+                  - `primitives/dom/viewport-insets.setKeyboardSimulation`
+                  - `primitives/dom/viewport-insets.useKeyboardSimulation`
+                  - `shell/action-bar.ActionBar`
+                  - `ui/icons.Icon`
         - **`web-locks`** — The Web Locks API, only where it exists: webLocks() answers unsupported (iOS Lockdown Mode, some in-app webviews, an insecure context, some worker kinds — navigator.locks is simply absent) or supported with the LockManager, in a page and a worker alike — so a caller must branch before it can lock, and decides what it does without cross-context coordination. locksRefused(err) tells a browser that has them but refuses this page (a SecurityError: site data blocked). Its lint rule (no-raw-navigator-locks) sends every other navigator.locks read here.
           - Cross-plugin:
             - Imported by:
@@ -58849,8 +58899,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SCOPE_PATTERN`
               - `SCOPE_SEPARATOR`
           - Cross-plugin:
-            - Imported by: 59 plugins — full list in [`plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md)
-              - `primitives` ×17
+            - Imported by: 60 plugins — full list in [`plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/web-storage/REFERENCE.md)
+              - `primitives` ×18
               - `apps` ×14
               - `conversations` ×6
               - `apps-core` ×3
@@ -66336,9 +66386,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Lead`
           - `ActionBar.Activity`
           - `ActionBar.Glance`
-        - Slot contributors: 21 contributors — full list in [`plugins/shell/plugins/action-bar/REFERENCE.md`](../plugins/shell/plugins/action-bar/REFERENCE.md)
+        - Slot contributors: 22 contributors — full list in [`plugins/shell/plugins/action-bar/REFERENCE.md`](../plugins/shell/plugins/action-bar/REFERENCE.md)
           - `ActionBar.Item` ×10
-          - `ActionBar.ViewOption` ×8
+          - `ActionBar.ViewOption` ×9
           - `ActionBar.Activity` ← `build`
           - `ActionBar.Glance` ← `build`
           - `ActionBar.Lead` ← `shell.health-report`
@@ -66360,6 +66410,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `music/background`
           - `phone-window`
           - `primitives/dom/input-mode/view-option`
+          - `primitives/dom/viewport-insets/view-option`
           - `screenshot`
           - `screenshot/draw-on-app`
           - `shell/global-action-bar`
@@ -66841,10 +66892,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `audience.useAudience`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/ui-kit.Button`
+          - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.ControlSizeProvider`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/z-layers/stack.defineZLayer`
           - `primitives/dom/element-size.useElementSize`
+          - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
           - `primitives/latest-ref.useEventCallback`
           - `primitives/log-channels.clientLog`
           - `primitives/overlay/portal-host.PortalContainerProvider`
@@ -71704,10 +71757,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 630 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 631 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×162
           - `conversations` ×123
-          - `primitives` ×60
+          - `primitives` ×61
           - `page` ×51
           - `fields` ×45
           - `debug` ×30
