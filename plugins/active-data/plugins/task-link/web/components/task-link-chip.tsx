@@ -33,22 +33,20 @@ export function TaskLinkChip({
       <LinkChip
         activation={target}
         tooltip={taskId}
-        leading={<StatusDot colorClass="bg-muted-foreground/40" />}
+        leading={<StatusDot tone="faint" />}
       >
         <span className="font-mono">{taskId}</span>
       </LinkChip>
     ),
     ready: (task) => {
-      // The dot colour comes from the one status-display table (task-status), so
+      // The dot's tone comes from the one status-display table (task-status), so
       // this chip can never drift from the badge the task list shows.
-      const statusClass = task
-        ? STATUS_META[task.status].dotClass
-        : "bg-muted-foreground/40";
+      const tone = task ? STATUS_META[task.status].tone : "faint";
       return (
         <LinkChip
           activation={target}
           tooltip={task ? `${task.title} · ${taskId}` : taskId}
-          leading={<StatusDot colorClass={statusClass} />}
+          leading={<StatusDot tone={tone} />}
         >
           {task?.title ?? <span className="font-mono">{taskId}</span>}
         </LinkChip>

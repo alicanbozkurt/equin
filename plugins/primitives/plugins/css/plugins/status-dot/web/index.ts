@@ -6,9 +6,16 @@ export {
   type StatusDotProps,
   type StatusDotPaint,
 } from "./internal/status-dot";
+export {
+  STATUS_TONE_BADGE,
+  STATUS_TONE_FILL,
+  STATUS_TONE_RING,
+  STATUS_TONE_TEXT,
+  type StatusTone,
+} from "./internal/status-tone";
 
 export default {
   description:
-    "Status-indicator dot primitive: a rounded inline-block span painted either FILLED (colorClass) or as a HOLLOW 1px ring (ringClass), so an empty dot keeps its size in running text as well as in a flex row. Its diameter follows the ambient ControlSize through the density group's status-dot tokens (defaults: xs 4px, sm 6px, md 8px, lg 10px).",
+    "Status-indicator dot primitive: a rounded inline-block span painted from a status tone (live / attention / success / failed / neutral / faint — the one status colour vocabulary, also as badge variant and text colour) or a raw class, either FILLED (colorClass) or as a HOLLOW 1px ring (ringClass), so an empty dot keeps its size in running text as well as in a flex row. Its diameter follows the ambient ControlSize through the density group's status-dot tokens (defaults: xs 4px, sm 6px, md 8px, lg 10px).",
   contributions: [],
 } satisfies PluginDefinition;

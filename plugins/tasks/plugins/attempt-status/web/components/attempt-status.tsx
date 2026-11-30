@@ -3,22 +3,24 @@ import {
   Badge,
   formatStatusLabel,
 } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  STATUS_TONE_BADGE,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 
 /**
- * Single source of truth for Attempt status display metadata — the badge tint AND
- * the dot tint, so a chip and a badge for the same attempt can never disagree
- * about it. Mirrors `task-status`'s STATUS_META, which carries both for the same
- * reason. Only the colors are authored — the label is the sentence-case of the status
+ * Single source of truth for Attempt status display metadata — the status TONE
+ * the badge and the dot both derive from (`status-dot`'s vocabulary), so a chip
+ * and a badge for the same attempt can never disagree about it, nor with any
+ * other status in the app. Only the tones are authored — the label is the sentence-case of the status
  * key (`in_progress` → "In progress"), derived via `formatStatusLabel` so it
  * cannot drift from the house casing rule.
  *
  * NO STATUS EDITORIALISES. Each one names a fact the attempt's row proves
  * (invariant I6, `tasks-core/server/internal/views.ts`), so the styling reports
- * that fact and nothing more. Only `completed` earns colour, because it is the
- * only arm making a positive claim the user is waiting on — the rest recede,
- * matching `task-status`'s "colour is reserved for what needs action".
+ * that fact and nothing more. Only the live arms (`in_progress`, `pushed`) and
+ * `completed` earn colour — the rest recede, matching `task-status`'s "colour
+ * is reserved for what is happening or needs action".
  *
  * In particular `closed` is NOT struck out or italicised. Its predecessor
  * `abandoned` was (`text-muted-foreground italic`), and that styling is exactly
@@ -28,32 +30,17 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
  */
 export const ATTEMPT_STATUS_META: Record<
   Attempt["status"],
-  { badgeClassName: ClassName; dotClass: string }
+  { tone: StatusTone }
 > = {
-  pending: {
-    badgeClassName: cn("bg-muted text-muted-foreground"),
-    dotClass: "bg-muted-foreground/40",
-  },
-  in_progress: {
-    badgeClassName: cn("bg-info/15 text-info"),
-    dotClass: "bg-info",
-  },
-  pushed: { badgeClassName: cn("bg-info/15 text-info"), dotClass: "bg-info" },
-  completed: {
-    badgeClassName: cn("bg-success/15 text-success"),
-    dotClass: "bg-success",
-  },
+  pending: { tone: "faint" },
+  in_progress: { tone: "live" },
+  pushed: { tone: "live" },
+  completed: { tone: "success" },
   // The process is not running but the attempt is resumable (a `gone`
-  // conversation, usually hibernation). Deliberately not warning-coloured:
+  // conversation, usually hibernation). Deliberately not attention-toned:
   // hibernating an idle pane is routine, and a tint here would cry wolf on it.
-  dormant: {
-    badgeClassName: cn("bg-muted text-muted-foreground"),
-    dotClass: "bg-muted-foreground/40",
-  },
-  closed: {
-    badgeClassName: cn("bg-muted text-muted-foreground"),
-    dotClass: "bg-muted-foreground/40",
-  },
+  dormant: { tone: "faint" },
+  closed: { tone: "faint" },
 };
 
 /** The badge's wording, for surfaces that show the status as text (tooltips). */
@@ -62,7 +49,7 @@ export const attemptStatusLabel = (status: Attempt["status"]): string =>
 
 export function AttemptStatusBadge({ status }: { status: Attempt["status"] }) {
   return (
-    <Badge colorClass={ATTEMPT_STATUS_META[status].badgeClassName}>
+    <Badge variant={STATUS_TONE_BADGE[ATTEMPT_STATUS_META[status].tone]}>
       {formatStatusLabel(status)}
     </Badge>
   );

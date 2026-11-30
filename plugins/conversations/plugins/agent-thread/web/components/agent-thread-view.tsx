@@ -71,10 +71,10 @@ export type ThreadHeaderOptions =
   | { header: RenderThreadHeader; title?: never; headerAction?: never };
 
 const STATE_DOT: Record<ThreadState, StatusDotPaint> = {
-  working: { colorClass: "bg-primary animate-pulse" },
-  waiting: { colorClass: "bg-warning" },
-  done: { colorClass: "bg-success" },
-  failed: { colorClass: "bg-destructive" },
+  working: { tone: "live" },
+  waiting: { tone: "attention" },
+  done: { tone: "success" },
+  failed: { tone: "failed" },
 };
 
 function stateWords(
@@ -111,7 +111,10 @@ function ThreadHeader({
     // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a hand-rolled rule strip; move it onto its surface's header/footer or a Band
     <Line className="gap-sm border-b border-border px-md py-xs">
       {title}
-      <StatusDot {...STATE_DOT[state]} />
+      <StatusDot
+        {...STATE_DOT[state]}
+        className={state === "working" ? "animate-pulse" : undefined}
+      />
       <Fill>
         <Text
           variant="label"

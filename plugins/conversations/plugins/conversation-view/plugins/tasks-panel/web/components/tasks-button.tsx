@@ -71,7 +71,7 @@ export function TasksButton() {
       className="gap-xs"
     >
       <Icon icon={checklistIcon} />
-      {status && <StatusDot colorClass={status.dotClass} />}
+      {status && <StatusDot tone={status.tone} />}
       {blockedCount !== null && (
         <Text as="span" variant="count" tone="muted">
           {blockedCount}

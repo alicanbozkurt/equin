@@ -77,9 +77,9 @@
   - Uses tokens:
     - `ui/tokens/categorical --categorical-1`
     - `ui/tokens/categorical --categorical-6`
+    - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
     - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-xs`

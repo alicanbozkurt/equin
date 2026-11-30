@@ -9,6 +9,12 @@ export const PHASE_LABEL: Record<Phase, string> = {
   other: "Other",
 };
 
+/**
+ * The status phases wear the status tones' colours (`status-dot`'s
+ * vocabulary): `clarification_needed` is attention (amber), `executing` is
+ * live (blue — green means finished-well everywhere). The two review phases
+ * are categories, not statuses, so they keep categorical hues.
+ */
 export const PHASE_CLASSES: Record<Phase, string> = {
   clarification_needed: "bg-warning/15 text-warning hover:bg-warning/25",
   design_review:
@@ -16,6 +22,6 @@ export const PHASE_CLASSES: Record<Phase, string> = {
   implementation_review:
     "bg-categorical-6/15 text-categorical-6 hover:bg-categorical-6/25",
   investigating: "bg-muted text-muted-foreground hover:bg-muted/80",
-  executing: "bg-success/15 text-success hover:bg-success/25",
+  executing: "bg-info/15 text-info hover:bg-info/25",
   other: "bg-muted text-muted-foreground hover:bg-muted/80",
 };

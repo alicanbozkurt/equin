@@ -10,10 +10,14 @@ Single source of truth for `TaskStatus` display metadata. All plugins that rende
 - Web:
   - Uses:
     - `primitives/css/badge.Badge`
+    - `primitives/css/badge.BadgeVariant`
     - `primitives/css/center.Center`
     - `primitives/css/inline.Inline`
     - `primitives/css/rigid.rigidClass`
+    - `primitives/css/status-dot.STATUS_TONE_BADGE`
+    - `primitives/css/status-dot.STATUS_TONE_TEXT`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/status-dot.StatusTone`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
     - `ui/icons.Icon`
@@ -24,11 +28,7 @@ Single source of truth for `TaskStatus` display metadata. All plugins that rende
     - `StatusSignal`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --info`
-    - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `active-data/task-link`

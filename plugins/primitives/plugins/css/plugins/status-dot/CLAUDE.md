@@ -11,11 +11,34 @@ A `StatusDot`'s diameter has **no prop** — it tracks the ambient `ControlSize`
 per-instance `size`; passing one is a compile error (`size?: never`). The
 no-provider default is `md`.
 
-## Paint: filled or hollow (`StatusDotPaint`)
+## Status tones: one meaning, one colour
+
+A status is painted by what it MEANS — a `StatusTone` (`web/internal/status-tone.ts`):
+
+| tone | means | colour |
+| --- | --- | --- |
+| `live` | running right now (agent working, shell running) | info (blue) |
+| `attention` | waiting on the user (question, need action, held) | warning (amber) |
+| `success` | finished well (done, completed, exit 0) | success (green) |
+| `failed` | finished badly | destructive (red) |
+| `neutral` | at rest (blocked, attempted, unknown) | muted |
+| `faint` | not started, or over and out of the way | faint |
+
+`STATUS_TONE_FILL` / `_RING` / `_TEXT` / `_BADGE` turn a tone into the dot's
+fill, its ring, an icon's colour and a `Badge` variant — the only place those
+colours are chosen. A status vocabulary maps its statuses to tones, never to
+classes; before this, green meant "done" on a task chip and "working" on a
+conversation dot. Migrated: task, attempt, conversation, background-shell,
+agent-thread and summary-phase tables. The status tables still on raw classes
+(build, queue, tests, run outcome, health…) move over in the follow-up.
+
+## Paint: tone, filled or hollow (`StatusDotPaint`)
 
 The paint is a discriminated union, so a dot is exactly one of:
 
-- `{ colorClass }` — filled; the class paints the background.
+- `{ tone, hollow? }` — a status: its tone, filled, or as a ring with `hollow`.
+- `{ colorClass }` — filled; the class paints the background. For a colour
+  that is not a status (a tag's colour, a categorical series).
 - `{ ringClass }` — hollow; a 1px ring (drawn inside the diameter, so the dot
   keeps its size) around a transparent centre, the class painting the ring
   (`border-warning`).
@@ -29,7 +52,7 @@ same paint through `statusDotPaintClass(paint)`.
 
 ## Plugin reference
 
-- Description: Status-indicator dot primitive: a rounded inline-block span painted either FILLED (colorClass) or as a HOLLOW 1px ring (ringClass), so an empty dot keeps its size in running text as well as in a flex row. Its diameter follows the ambient ControlSize through the density group's status-dot tokens (defaults: xs 4px, sm 6px, md 8px, lg 10px).
+- Description: Status-indicator dot primitive: a rounded inline-block span painted from a status tone (live / attention / success / failed / neutral / faint — the one status colour vocabulary, also as badge variant and text colour) or a raw class, either FILLED (colorClass) or as a HOLLOW 1px ring (ringClass), so an empty dot keeps its size in running text as well as in a flex row. Its diameter follows the ambient ControlSize through the density group's status-dot tokens (defaults: xs 4px, sm 6px, md 8px, lg 10px).
 - Web:
   - Uses:
     - `primitives/css/ui-kit.cn`
@@ -39,20 +62,31 @@ same paint through `statusDotPaintClass(paint)`.
   - Exports (types):
     - `StatusDotPaint`
     - `StatusDotProps`
+    - `StatusTone`
   - Exports (values):
+    - `STATUS_TONE_BADGE`
+    - `STATUS_TONE_FILL`
+    - `STATUS_TONE_RING`
+    - `STATUS_TONE_TEXT`
     - `StatusDot`
     - `statusDotPaintClass`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --destructive`
+    - `ui/tokens/color-palette --faint-foreground`
+    - `ui/tokens/color-palette --info`
+    - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --success`
+    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --status-dot-lg`
     - `ui/tokens/density --status-dot-md`
     - `ui/tokens/density --status-dot-sm`
     - `ui/tokens/density --status-dot-xs`
-  - Imported by: 51 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 52 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×13
     - `conversations` ×9
     - `debug` ×9
-    - `tasks` ×5
+    - `tasks` ×6
     - `active-data` ×3
     - `shell` ×3
     - `build` ×2

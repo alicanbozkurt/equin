@@ -24,8 +24,9 @@ before hand-rolling a seventh clickable pill.
   weight), the time faint.
 
 `convStatusDot(conv)` paints a conversation's dot from its row (`status` and
-`statusUnverifiedSince`): `working` filled green, `waiting` filled amber, and
-hollow rings for `starting` (muted), `gone` (amber) and `done` (faint); while
+`statusUnverifiedSince`), in status tones (`status-dot`): `working` filled
+`live` (blue), `waiting` filled `attention` (amber), and hollow rings for
+`starting` (neutral), `gone` (attention) and `done` (faint); while
 the status reconciler could not check the row (`statusUnverifiedSince` set,
 any status but `done`) a filled muted dot — Unknown, never the colour that
 would claim the last known status. It takes the row, not the status, so no
@@ -93,8 +94,6 @@ directly — it is no longer re-exported here.)
   - Uses tokens:
     - `ui/tokens/color-palette --faint-foreground`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/sidebar-metrics --sidebar-icon-gap`

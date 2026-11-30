@@ -6,8 +6,16 @@ import {
   TASK_STATUS_OPTIONS,
   type TaskStatus,
 } from "@plugins/tasks/plugins/tasks-core/core";
-import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import {
+  Badge,
+  type BadgeVariant,
+} from "@plugins/primitives/plugins/css/plugins/badge/web";
+import {
+  StatusDot,
+  STATUS_TONE_BADGE,
+  STATUS_TONE_TEXT,
+  type StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
@@ -21,84 +29,54 @@ import type { IconRef } from "@plugins/ui/plugins/icons/core";
  */
 const ATTENTION_STATUSES = new Set<TaskStatus>(["need_action", "held"]);
 
+/** What each task status means, as a status tone (`status-dot`'s vocabulary). */
+const STATUS_TONE: Record<TaskStatus, StatusTone> = {
+  new: "faint",
+  in_progress: "live",
+  need_action: "attention",
+  attempted: "neutral",
+  done: "success",
+  held: "attention",
+  dropped: "faint",
+  blocked: "neutral",
+  // Same blocked task, with an agent running on it: live, so the running
+  // attempt is visible at a glance rather than reading as a plain `Blocked`
+  // row nothing is happening on.
+  in_progress_blocked: "live",
+};
+
 export const STATUS_META: Record<
   TaskStatus,
   {
     icon: IconRef;
-    iconClassName: ClassName;
     label: string;
-    badgeClassName: ClassName;
-    /** Background color class for the at-rest StatusDot read-signal. */
-    dotClass: string;
+    /** What the status means; every colour (icon, dot, badge) derives from it. */
+    tone: StatusTone;
+    iconClassName: ClassName;
+    badgeVariant: BadgeVariant;
+    badgeClassName: ClassName | undefined;
   }
-> = {
-  new: {
-    icon: TASK_STATUS_OPTIONS.new.icon,
-    iconClassName: cn("text-muted-foreground/60"),
-    label: TASK_STATUS_OPTIONS.new.label,
-    badgeClassName: cn("bg-muted"),
-    dotClass: "bg-muted-foreground/40",
-  },
-  in_progress: {
-    icon: TASK_STATUS_OPTIONS.in_progress.icon,
-    iconClassName: cn("text-info"),
-    label: TASK_STATUS_OPTIONS.in_progress.label,
-    badgeClassName: cn("bg-muted"),
-    dotClass: "bg-info",
-  },
-  need_action: {
-    icon: TASK_STATUS_OPTIONS.need_action.icon,
-    iconClassName: cn("text-warning"),
-    label: TASK_STATUS_OPTIONS.need_action.label,
-    badgeClassName: cn("bg-warning/15 text-warning"),
-    dotClass: "bg-warning",
-  },
-  attempted: {
-    icon: TASK_STATUS_OPTIONS.attempted.icon,
-    iconClassName: cn("text-muted-foreground"),
-    label: TASK_STATUS_OPTIONS.attempted.label,
-    badgeClassName: cn("bg-muted"),
-    dotClass: "bg-muted-foreground/60",
-  },
-  done: {
-    icon: TASK_STATUS_OPTIONS.done.icon,
-    iconClassName: cn("text-success"),
-    label: TASK_STATUS_OPTIONS.done.label,
-    badgeClassName: cn("bg-muted"),
-    dotClass: "bg-success",
-  },
-  held: {
-    icon: TASK_STATUS_OPTIONS.held.icon,
-    iconClassName: cn("text-warning"),
-    label: TASK_STATUS_OPTIONS.held.label,
-    badgeClassName: cn("bg-warning/15 text-warning"),
-    dotClass: "bg-warning",
-  },
-  dropped: {
-    icon: TASK_STATUS_OPTIONS.dropped.icon,
-    iconClassName: cn("text-muted-foreground/50"),
-    label: TASK_STATUS_OPTIONS.dropped.label,
-    badgeClassName: cn("bg-muted text-muted-foreground/60 italic"),
-    dotClass: "bg-muted-foreground/40",
-  },
-  blocked: {
-    icon: TASK_STATUS_OPTIONS.blocked.icon,
-    iconClassName: cn("text-muted-foreground"),
-    label: TASK_STATUS_OPTIONS.blocked.label,
-    badgeClassName: cn("bg-muted text-muted-foreground"),
-    dotClass: "bg-muted-foreground/60",
-  },
-  // Same blocked task, with an agent running on it. Carries the running colour
-  // (info) so the live attempt is visible at a glance, and says so in the label
-  // rather than reading as a plain `Blocked` row nothing is happening on.
-  in_progress_blocked: {
-    icon: TASK_STATUS_OPTIONS.in_progress_blocked.icon,
-    iconClassName: cn("text-info"),
-    label: TASK_STATUS_OPTIONS.in_progress_blocked.label,
-    badgeClassName: cn("bg-muted"),
-    dotClass: "bg-info",
-  },
-};
+> = Object.fromEntries(
+  (Object.keys(STATUS_TONE) as TaskStatus[]).map((status) => {
+    const tone = STATUS_TONE[status];
+    return [
+      status,
+      {
+        icon: TASK_STATUS_OPTIONS[status].icon,
+        label: TASK_STATUS_OPTIONS[status].label,
+        tone,
+        iconClassName: cn(STATUS_TONE_TEXT[tone]),
+        // Colour on a badge is reserved for what needs the user; the rest
+        // recede to a muted chip.
+        badgeVariant: ATTENTION_STATUSES.has(status)
+          ? STATUS_TONE_BADGE[tone]
+          : "muted",
+        badgeClassName:
+          status === "dropped" ? cn("text-muted-foreground/60 italic") : undefined,
+      },
+    ];
+  }),
+) as Record<TaskStatus, (typeof STATUS_META)[TaskStatus]>;
 
 export function StatusIcon({ status }: { status: TaskStatus }) {
   const meta = STATUS_META[status];
@@ -117,7 +95,11 @@ export function StatusIcon({ status }: { status: TaskStatus }) {
 
 export function StatusBadge({ status }: { status: TaskStatus }) {
   const meta = STATUS_META[status];
-  return <Badge colorClass={meta.badgeClassName}>{meta.label}</Badge>;
+  return (
+    <Badge variant={meta.badgeVariant} className={meta.badgeClassName}>
+      {meta.label}
+    </Badge>
+  );
 }
 
 /**
@@ -132,7 +114,7 @@ export function StatusSignal({ status }: { status: TaskStatus }) {
   }
   return (
     <Inline gap="xs">
-      <StatusDot colorClass={meta.dotClass} />
+      <StatusDot tone={meta.tone} />
       <Text variant="caption" tone="muted">
         {meta.label}
       </Text>

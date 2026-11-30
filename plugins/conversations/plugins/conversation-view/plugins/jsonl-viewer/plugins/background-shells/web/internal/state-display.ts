@@ -28,7 +28,7 @@ export function shellStateDisplay(
     case "running":
       return {
         label: "Running",
-        dot: { colorClass: "bg-success" },
+        dot: { tone: "live" },
         clock: "live",
       };
     case "completed":
@@ -37,31 +37,31 @@ export function shellStateDisplay(
           state.exitCode === null ? "Completed" : null,
           state.exitCode,
         ),
-        dot: { ringClass: "border-faint-foreground" },
+        dot: { tone: "faint", hollow: true },
         clock: "total",
       };
     case "failed":
       return {
         label: exitLabel("Failed", state.exitCode),
-        dot: { ringClass: "border-destructive" },
+        dot: { tone: "failed", hollow: true },
         clock: "total",
       };
     case "killed":
       return {
         label: "Killed",
-        dot: { ringClass: "border-warning" },
+        dot: { tone: "attention", hollow: true },
         clock: "total",
       };
     case "ended-unrecognized":
       return {
         label: exitLabel(`Ended (${state.status})`, state.exitCode),
-        dot: { ringClass: "border-warning" },
+        dot: { tone: "attention", hollow: true },
         clock: "total",
       };
     case "ended-without-reporting":
       return {
         label: "Ended without reporting",
-        dot: { ringClass: "border-warning" },
+        dot: { tone: "attention", hollow: true },
         // No end time is on record, so no total can be stated.
         clock: "none",
       };

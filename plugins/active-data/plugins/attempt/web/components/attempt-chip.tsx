@@ -33,7 +33,6 @@ import {
 // had drifted: it painted `pushed` as success and `completed` as categorical-5
 // while the badge painted them info and success — so the same attempt told two
 // different stories depending on which surface you were looking at.
-const UNKNOWN_DOT = "bg-muted-foreground/40";
 
 /** The conversation the attempt was launched with — the earliest one. */
 function firstConversation(
@@ -87,7 +86,7 @@ export function AttemptChip({
     <LinkChip
       activation={activation}
       tooltip={attemptId}
-      leading={<StatusDot colorClass={UNKNOWN_DOT} />}
+      leading={<StatusDot tone="faint" />}
       mono
     >
       {attemptId}
@@ -111,9 +110,7 @@ export function AttemptChip({
             .filter(Boolean)
             .join(" · ")}
           leading={
-            <StatusDot
-              colorClass={ATTEMPT_STATUS_META[attempt.status].dotClass}
-            />
+            <StatusDot tone={ATTEMPT_STATUS_META[attempt.status].tone} />
           }
           mono={!name}
         >

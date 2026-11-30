@@ -52,3 +52,20 @@ describe("StatusDot size", () => {
     expect(xs.classList.contains("size-status-dot-xs")).toBe(true);
   });
 });
+
+describe("StatusDot tone", () => {
+  it("paints a status by its meaning, filled or hollow", () => {
+    expect(statusDotPaintClass({ tone: "live" })).toBe("bg-info");
+    expect(statusDotPaintClass({ tone: "success" })).toBe("bg-success");
+    expect(statusDotPaintClass({ tone: "attention", hollow: true })).toBe(
+      "border bg-transparent border-warning",
+    );
+    const el = dot(<StatusDot tone="failed" />);
+    expect(el.classList.contains("bg-destructive")).toBe(true);
+  });
+
+  it("rejects a dot with both a tone and a raw class", () => {
+    // @ts-expect-error — a status dot names its tone, never its colour too.
+    dot(<StatusDot tone="live" colorClass="bg-success" />);
+  });
+});
