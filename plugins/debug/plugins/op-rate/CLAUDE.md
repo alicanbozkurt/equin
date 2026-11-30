@@ -33,6 +33,13 @@ against `waitMsPerWindow` as `op-time` with `kind: "wait"`, `label: <layer>`
 congestion reported once, against what held it. A per-op report carries
 `wallMsInWindow` beside its own `msInWindow` for context.
 
+**A latency leaf is never summed.** A latency leaf's own part (`bg
+watch-delivery:<backend>`: the OS's delivery lag; `push deliver:<key>`: the
+staleness of a delivery) is not in `selfTotalMs` (the recorder sums it in
+`latencyTotalMs`), so it reaches neither a per-op op-time trip nor a rollup.
+It is judged per call by slow-ops' latency bar, and the watch-delivery lag's
+distribution is kept by the latency ledger.
+
 **A queue gate is judged on the sum, an `io` layer on the union.** On a queue
 gate (`read-admit`, `db-acquire`) each waiter is an op that lost its own wait,
 so the waits sum. On an `io` layer (a child process `spawn:<program>` /

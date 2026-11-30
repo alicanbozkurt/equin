@@ -284,6 +284,9 @@ function noteDelivery(state: DeclState, sample: DeliveryLagSample): void {
   // wait), the boot's time to arm (the queue: filed as `wait watch-arm`), then
   // the watch's own delivery after arming — the only part judged as
   // watch-delivery. Nothing is dropped: every millisecond is in one layer.
+  // A latency leaf: the delivery part is the OS's lag (fseventsd's queue,
+  // our thread idle), judged per write on the live-update bar and never
+  // summed as this process's own time (the profiler's `latencyTotalMs`).
   const before = sample.beforeArm;
   recordSpan(
     "bg",

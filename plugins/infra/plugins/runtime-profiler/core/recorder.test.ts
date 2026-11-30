@@ -222,6 +222,30 @@ describe("wait propagation", () => {
   });
 });
 
+describe("latency leaves are not cost", () => {
+  test("a latency leaf's own part sums into latencyTotalMs, never selfTotalMs", () => {
+    // A watch delivery 900 ms late, 100 ms of it before the watch was armed:
+    // the lag is the OS's, staleness someone felt, not this process's work.
+    recordSpan("bg", "watch-delivery:fs-events", 1000, undefined, {
+      latency: true,
+      queue: { layer: "watch-arm", ms: 100 },
+    });
+    recordSpan("bg", "watch-delivery:fs-events", 500, undefined, {
+      latency: true,
+    });
+    const a = agg("bg", "watch-delivery:fs-events");
+    expect(a.selfTotalMs).toBe(0);
+    expect(a.latencyTotalMs).toBe(900 + 500);
+    expect(a.waitTotalMs).toBe(100);
+    expect(a.totalMs).toBe(1500);
+
+    // A plain leaf of the same kind stays work.
+    recordSpan("bg", "pass", 40);
+    expect(agg("bg", "pass").selfTotalMs).toBe(40);
+    expect(agg("bg", "pass").latencyTotalMs).toBe(0);
+  });
+});
+
 describe("decomposition coherence", () => {
   test("leaf entry: waitMs + selfMs == wall; composite: waitMs + selfMs ≤ wall, childMs ≈ wall", async () => {
     await recordEntrySpan("loader", "leaf", async () => {
@@ -495,7 +519,9 @@ describe("gate meters — every queue wait metered once, against its gate", () =
     });
     expect(agg("sub", "queued").totalMs).toBe(901);
     expect(agg("sub", "queued").selfTotalMs).toBe(1);
-    expect(agg("push", "deliver:held").selfTotalMs).toBe(8);
+    // A latency leaf is no cost at all: its 8 ms past the hold is staleness.
+    expect(agg("push", "deliver:held").selfTotalMs).toBe(0);
+    expect(agg("push", "deliver:held").latencyTotalMs).toBe(8);
   });
 
   test("a reset clears the meters", () => {

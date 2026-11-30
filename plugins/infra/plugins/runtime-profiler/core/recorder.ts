@@ -470,8 +470,23 @@ export interface Aggregate {
   ioTotalMs: number;
   /** Σ per-record childMs. */
   childTotalMs: number;
-  /** Σ per-record selfMs. */
+  /**
+   * Σ per-record selfMs of the label's WORK spans: what op-time judges as
+   * its cost. A latency leaf (`recordSpan(…, { latency: true })`) adds
+   * nothing here: its own part is staleness someone felt (a write the OS
+   * delivered late, a delivery behind its drain), not work this process
+   * did — it is summed in `latencyTotalMs` instead. Before this split,
+   * `bg watch-delivery:fs-events` (time spent inside macOS's fseventsd)
+   * was 930 of 939 s "own" per 5-min window of main's `bg` rollup
+   * (report-1796065500-qmzazi, 2026-11-30).
+   */
   selfTotalMs: number;
+  /**
+   * Σ per-record own part of the label's latency leaves (0 for a label of
+   * work spans): how much staleness it accrued, judged per call by a
+   * latency bar (slow-ops), never summed as a cost.
+   */
+  latencyTotalMs: number;
   /** Max duration within the recent rolling window (~5 min). 0 if idle past the window. */
   recentMaxMs: number;
   /** How long ago the all-time `maxMs` was set — so a stale peak reads as stale. */
@@ -1545,6 +1560,7 @@ interface AggregateInternal {
   ioTotalMs: number;
   childTotalMs: number;
   selfTotalMs: number;
+  latencyTotalMs: number;
   /**
    * Per-bucket max durations for the rolling recent-max window. `at` is the
    * bucket index (atMs / BUCKET_MS); records within the same bucket fold into
@@ -2232,7 +2248,8 @@ function record(
     agg.waitTotalMs += waitMs;
     agg.ioTotalMs += ioMs;
     agg.childTotalMs += childMs;
-    agg.selfTotalMs += selfMs;
+    if (latency) agg.latencyTotalMs += selfMs;
+    else agg.selfTotalMs += selfMs;
     if (durationMs > agg.maxMs) {
       agg.maxMs = durationMs;
       agg.maxAtMs = atMs;
@@ -2248,7 +2265,8 @@ function record(
       waitTotalMs: waitMs,
       ioTotalMs: ioMs,
       childTotalMs: childMs,
-      selfTotalMs: selfMs,
+      selfTotalMs: latency ? 0 : selfMs,
+      latencyTotalMs: latency ? selfMs : 0,
       recentBuckets: [],
       byParent: new Map(),
     };
@@ -3595,6 +3613,7 @@ export function getRuntimeProfile(): {
           ioTotalMs: agg.ioTotalMs,
           childTotalMs: agg.childTotalMs,
           selfTotalMs: agg.selfTotalMs,
+          latencyTotalMs: agg.latencyTotalMs,
           recentMaxMs,
           maxAgeMs: nowMs - agg.maxAtMs,
           byParent: Array.from(agg.byParent.values()).sort(

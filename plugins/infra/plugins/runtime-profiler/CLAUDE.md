@@ -327,6 +327,16 @@ queued on `read-admit`, and a `loader prototypes.list` filed at 2.78 s "own"
 was 1.62 s queue + 0.13 s file stats + ~1 s of gaps. The waits a report took
 off stay on its row as layers.
 
+**A latency leaf is no cost.** Its own part (a write the OS delivered late,
+a delivery behind its drain) is staleness someone felt, judged per call on a
+latency bar, never work this process did: the aggregate sums it in
+`latencyTotalMs`, and `selfTotalMs` — what op-time sums as cost — takes
+nothing from it. Before this, `bg watch-delivery:fs-events`, time spent
+inside macOS's fseventsd while our FSEvents thread sat idle, was 930 of
+939 s "own" per 5-min window of main's `bg` rollup (report-1796065500-qmzazi,
+2026-11-30), and a `push deliver:<key>`'s drain was counted again on top of
+the `push <key>` that did it.
+
 **What remains is not all CPU.** Own time is the span's code, its leaves
 (queries: its work) and awaits nothing meters. It also includes the time its
 continuations sat behind other ops' turns on a busy event loop: no

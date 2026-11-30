@@ -79,7 +79,10 @@ const aggregateSchema = z.object({
   // done on the op's behalf, not a queue it waited in.
   ioTotalMs: sinceAdded,
   childTotalMs: sinceAdded,
+  // Work spans only; a latency leaf's own part (staleness, not work) is
+  // latencyTotalMs.
   selfTotalMs: sinceAdded,
+  latencyTotalMs: sinceAdded,
   // Max duration within the rolling ~5-min window (0 if idle past it), vs the
   // since-boot maxMs whose age is maxAgeMs — so a stale peak reads as stale.
   recentMaxMs: sinceAdded,
