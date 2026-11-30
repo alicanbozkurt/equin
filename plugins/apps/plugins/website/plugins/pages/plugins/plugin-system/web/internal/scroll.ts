@@ -15,7 +15,8 @@ import { mountScene } from "./scene";
  * holds while the card is read (HOLD of a screen either side), and moves on as
  * the card leaves. A card with a span of the timeline is sticky: it stays in
  * place while the scroll plays its span, from the moment it sticks to the
- * moment its step lets it go.
+ * moment its step lets it go, with no hold at either end (the card is still
+ * then, so a still picture would read as the end of the page).
  *
  * Everything is read from the PANE's scroll container, never the window: the
  * "screen" is its viewport (`--screen`), and the header is the part of it the
@@ -114,8 +115,11 @@ export function mountPluginSystemScroll(root: HTMLElement): PluginSystemScroll {
     const mid = s / 2;
     const hold = s * HOLD;
     const phone = narrow.matches;
-    // [y on screen, p, step]: the picture is at p when y crosses the middle
-    const pts: [number, number, number][] = [];
+    // [y on screen, p, step, rest]: the picture is at p when y crosses the middle, and rests there for
+    // `rest` either side. A held card rests nowhere: while it is stuck the scroll plays its span from the
+    // first pixel to the last, and the picture moves on the moment it lets go, so the scroll never runs on
+    // a still picture behind a still card.
+    const pts: [number, number, number, number][] = [];
     steps.forEach((st, i) => {
       const P = CHAPTERS[i]!.p;
       const card = cards[i]!;
@@ -128,26 +132,26 @@ export function mountPluginSystemScroll(root: HTMLElement): PluginSystemScroll {
           ? s * 0.88 + parseFloat(getComputedStyle(st).paddingBottom)
           : s0 + ch;
         pts.push(
-          [r.top - top - s0 + mid, P[0], i],
-          [r.bottom - top - s1 + mid, P[1], i],
+          [r.top - top - s0 + mid, P[0], i, 0],
+          [r.bottom - top - s1 + mid, P[1], i, 0],
         );
       } else {
         const r = card.getBoundingClientRect();
-        pts.push([r.top - top + r.height / 2, P, i]);
+        pts.push([r.top - top + r.height / 2, P, i, hold]);
       }
     });
     const L = pts.length - 1;
     let p = pts[L]![1];
     let sp = pts[L]![2];
-    if (mid <= pts[0]![0] + hold) {
+    if (mid <= pts[0]![0] + pts[0]![3]) {
       p = pts[0]![1];
       sp = pts[0]![2];
     } else
       for (let i = 0; i < L; i++) {
         const A = pts[i]!;
         const B = pts[i + 1]!;
-        const a = A[0] + hold;
-        const b = B[0] - hold;
+        const a = A[0] + A[3];
+        const b = B[0] - B[3];
         if (mid < a) {
           p = A[1];
           sp = A[2];

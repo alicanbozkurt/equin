@@ -559,8 +559,8 @@ own `requestfailed` listener calls it too. Diagnosis:
     - `isE2eScriptPath`
     - `MANUAL_REASONS`
 - Cross-plugin:
-  - Imported by: 216 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×68
+  - Imported by: 217 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×69
     - `primitives` ×30
     - `conversations` ×26
     - `page` ×26

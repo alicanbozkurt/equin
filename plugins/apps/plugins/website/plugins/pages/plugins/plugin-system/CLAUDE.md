@@ -17,6 +17,12 @@ at the options picked on it: `block: #63a5f8`, `swap: #fb923c`,
   its card is sticky and stays while the scroll plays the stretch (Customize: a
   feature removed, then the database swapped; Standalone apps: three builds lit
   one after the other).
+- The scroll never runs on a still picture behind a still card: a held card
+  rests nowhere (the picture moves from the pixel it sticks to the pixel it
+  lets go, then on at once), and the moves inside a span play back to back —
+  a label shows up during a move, never in a pause of its own. Check a timing
+  change with `e2e/still-scroll.ts` (`--page` the prototype's document URL to
+  check it too).
 - Where every brick is, is a pure function of p. Only the light plays on its
   own: bricks breathing, a band climbing the towers, the pointer's highlight
   (one plugin up close, a sub-system around the first app, a whole app once the

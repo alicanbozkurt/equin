@@ -1,4 +1,5 @@
 import { createInViewWatcher } from "@plugins/primitives/plugins/dom/plugins/in-view/web";
+import { CHAPTERS, isSpan } from "./chapters";
 import { clamp01, lerp, smooth, type Vec3 } from "./math";
 import { createRenderer, type RGB } from "./renderer";
 import {
@@ -103,6 +104,19 @@ const FAR_UNIT = 1.6;
 /** Foundation layers 0…4, tower, tower accent, swapped-in. */
 const SHADE = [0.62, 0.7, 0.78, 0.86, 0.95, 1.08, 1.18, 1.3] as const;
 const shadeOf = (c: number) => SHADE[c] ?? 1;
+/** Where Customize lets its card go (its span's end): the picture moves on from there at once. */
+function spanEnd(key: string): number {
+  const P = CHAPTERS.find((c) => c.key === key)?.p;
+  if (P === undefined || !isSpan(P))
+    throw new Error(
+      `[plugin-system] chapter ${key} does not span the timeline`,
+    );
+  return P[1];
+}
+const CUSTOMIZE_END = spanEnd("customize");
+/** When the first standalone build starts to light, and how far apart the builds light. */
+const BUILD_AT = 6.5;
+const BUILD_STEP = 0.65;
 
 export function mountScene(opts: SceneOptions): Scene {
   const { stage, scroller, palette } = opts;
@@ -135,12 +149,25 @@ export function mountScene(opts: SceneOptions): Scene {
   let swapIn = 0;
   /** How far each build's light has spread, 0…1. */
   const BW = builds.map(() => 0);
+  /** How far each build's light has faded, 0…1: every brick at once, so the fade shows from its first step. */
+  const BO = builds.map(() => 0);
+  /** A build's spread ends as its farthest brick is whole, so no stretch of it leaves the picture still. */
+  const REACH = builds.map((B) => {
+    let d = 0;
+    for (let n = 0; n < B.sel.length; n++)
+      if (B.sel[n]) d = Math.max(d, B.delay[n]!);
+    return d + 0.68;
+  });
   const litOf = (n: number) => {
     let v = 0;
     for (let k = 0; k < builds.length; k++) {
       const B = builds[k]!;
       const w = BW[k]!;
-      if (w > 0 && B.sel[n]) v = Math.max(v, smooth((w - B.delay[n]!) / 0.68));
+      if (w > 0 && B.sel[n])
+        v = Math.max(
+          v,
+          smooth((w * REACH[k]! - B.delay[n]!) / 0.68) * (1 - BO[k]!),
+        );
     }
     return v;
   };
@@ -156,6 +183,8 @@ export function mountScene(opts: SceneOptions): Scene {
   let oy = 0;
   let sceneLeft = 0;
   interface Key {
+    /** Where on the timeline the camera is at this framing. */
+    at: number;
     c: Vec3;
     u: number;
   }
@@ -166,29 +195,30 @@ export function mountScene(opts: SceneOptions): Scene {
     const k3 = Math.min(H / 31, Wa / 30);
     const k6 = Math.min(H / 100, Wa / 96);
     const plugin: Vec3 = [HX + 1.6, HY + 1, 1];
-    const app: Key = { c: [CHX + 3.5, CHY + 2, 9], u: k3 * 0.97 };
-    const city: Key = { c: [CX + 1, CY + 1, 19], u: k6 };
+    const app = { c: [CHX + 3.5, CHY + 2, 9] as Vec3, u: k3 * 0.97 };
+    const city = { c: [CX + 1, CY + 1, 19] as Vec3, u: k6 };
     return [
       // chapters that share a subject share one framing exactly, so the ground does not slide while you read
-      { c: plugin, u: k0 },
-      { c: plugin, u: k0 * 0.66 },
-      { c: [CHX + 2.5, CHY + 3, 2], u: Math.min(Wa / 40, H / 28, k0 * 0.5) },
-      app,
-      app,
-      app,
-      city,
-      city,
-      city,
-      city,
-      city,
+      { at: 0, c: plugin, u: k0 },
+      { at: 1, c: plugin, u: k0 * 0.66 },
+      {
+        at: 2,
+        c: [CHX + 2.5, CHY + 3, 2],
+        u: Math.min(Wa / 40, H / 28, k0 * 0.5),
+      },
+      { at: 3, ...app },
+      // the zoom out to the city starts the moment Customize lets its card go
+      { at: CUSTOMIZE_END, ...app },
+      { at: 6, ...city },
     ];
   }
   function camera(p: number) {
     const K = keys();
-    const i = Math.min(K.length - 2, Math.max(0, Math.floor(p)));
-    const t = smooth(p - i);
+    let i = 0;
+    while (i < K.length - 2 && p >= K[i + 1]!.at) i++;
     const a = K[i]!;
     const b = K[i + 1]!;
+    const t = smooth((p - a.at) / (b.at - a.at));
     camX = lerp(a.c[0], b.c[0], t);
     camY = lerp(a.c[1], b.c[1], t);
     camZ = lerp(a.c[2], b.c[2], t);
@@ -259,18 +289,24 @@ export function mountScene(opts: SceneOptions): Scene {
       dir: 1,
       strong: true,
     },
-    { a: 2.8, b: 3.3, at: [CHX + 3.5, CHY + 2, 4 + 2.5], t: "Inbox", dir: 1 },
-    { a: 2.8, b: 3.3, at: [CHX + 2, CHY + 4, 4 + 9.5], t: "Composer", dir: -1 },
+    { a: 2.8, b: 3.25, at: [CHX + 3.5, CHY + 2, 4 + 2.5], t: "Inbox", dir: 1 },
     {
       a: 2.8,
-      b: 3.45,
+      b: 3.25,
+      at: [CHX + 2, CHY + 4, 4 + 9.5],
+      t: "Composer",
+      dir: -1,
+    },
+    {
+      a: 2.8,
+      b: 3.4,
       at: [CHX + 3.5, CHY + 2, REM_Z + 0.5],
       t: "Snooze",
       dir: 1,
     },
     {
-      a: 3.5,
-      b: 4.3,
+      a: 3.36,
+      b: 4.02,
       at: () => [CHX + 3.5 + remOut * 5, CHY + 2, REM_Z + 0.5],
       t: "Snooze, removed",
       dir: 1,
@@ -278,15 +314,15 @@ export function mountScene(opts: SceneOptions): Scene {
       picked: true,
     },
     {
-      a: 4.04,
-      b: 4.66,
+      a: 3.88,
+      b: 4.36,
       at: () => [CHX + 8 + swapOut * SLIDE, CHY + 1, 1.5],
       t: "Database",
       dir: 1,
       alpha: () => 1 - swapGone,
     },
     {
-      a: 4.7,
+      a: 4.36,
       b: 5.25,
       at: [CHX + 8, CHY + 1, 1.5],
       t: "Another database system",
@@ -447,14 +483,14 @@ export function mountScene(opts: SceneOptions): Scene {
     if (n >= 0) {
       const b = blocks[n]!;
       const T: Tower | null = b.group >= 0 ? (towers[b.group] ?? null) : null;
-      if (b.role === "removed" && p > 3.5) {
+      if (b.role === "removed" && p > 3.4) {
         // once it is out of the tower the removed feature is its own thing; its pin already names it
         key = "r";
         hovTest = (o) => o.role === "removed";
         hovName = "";
         hovGloss = "";
       } else if (T && p >= 1.5) {
-        const cut = p > 3.5;
+        const cut = p > 3.4;
         key = `t${T.id}${cut ? "x" : ""}`;
         hovTest = (o) => o.group === T.id && !(cut && o.role === "removed");
         // once the city stands, a named app's own label already says it
@@ -507,23 +543,27 @@ export function mountScene(opts: SceneOptions): Scene {
     const back = smooth((p - 5.12) / 0.4);
     // the first plugin's two halves, apart then together
     burst = 1 - smooth(p / 0.3);
-    // the removed feature: out beside the tower, fading, while the floors above already settle
-    remOut = smooth((p - 3.5) / 0.4);
-    remGone = smooth((p - 3.9) / 0.2);
-    settle = smooth((p - 3.68) / 0.3);
+    // Customize plays back to back, each move starting as the last one ends, so the scroll never runs on a
+    // still picture: the removed feature comes out as its card arrives, fades while the floors above settle
+    // and the database already slides out; the new one lands as the old one fades, its label with it.
+    remOut = smooth((p - 3.4) / 0.4);
+    remGone = smooth((p - 3.8) / 0.2);
+    settle = smooth((p - 3.58) / 0.3);
     // the swap: the old piece slides out sideways as one and fades; the new one is already coming down into its place
-    swapOut = smooth((p - 4.3) / 0.28);
-    swapGone = smooth((p - 4.54) / 0.12);
-    swapIn = smooth((p - 4.42) / 0.3);
-    // the builds: each lights up outwards from its towers, holds a moment and fades as the next one starts;
-    // the rest steps back from the edge of the city inwards, brick by brick
+    swapOut = smooth((p - 4) / 0.28);
+    swapGone = smooth((p - 4.24) / 0.12);
+    swapIn = smooth((p - 4.12) / 0.3);
+    // the builds: each lights up outwards from its towers and fades as soon as it is whole, while the next one
+    // lights (the first is whole as its card sticks); the rest steps back from the edge of the city inwards
     const m = smooth((p - 6.1) / 0.75);
     const D0 = builds[0]!.delay;
-    for (let k = 0; k < builds.length; k++)
-      BW[k] = Math.min(
-        clamp01((p - 6.4 - k) / 0.5),
-        k === builds.length - 1 ? 1 : clamp01((7.6 + k * 0.95 - p) / 0.35),
-      );
+    for (let k = 0; k < builds.length; k++) {
+      BW[k] = clamp01((p - BUILD_AT - k * BUILD_STEP) / 0.5);
+      BO[k] =
+        k === builds.length - 1
+          ? 0
+          : smooth((p - BUILD_AT - 0.5 - k * BUILD_STEP) / 0.35);
+    }
     const studA = clamp01((U - 7) / 4) * (1 - smooth((p - 2.4) / 0.45));
     const heroStud = 1 - smooth((p - 1.25) / 0.35);
 
