@@ -2,6 +2,7 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 
 export {
   Row,
+  RowIsland,
   type RowProps,
   type RowControlProps,
   type RowFocus,

@@ -152,6 +152,8 @@ export function MailScreen(): ReactNode {
     () => ({
       list: {
         renderRow: (t: MailThreadRow) => <ThreadRow thread={t} ctx={rowCtx} />,
+        // A row's file chip is a link of its own, beside the row's.
+        bodyControls: true,
         renderLeading: (t: MailThreadRow) => (
           <ThreadAvatar thread={t} ctx={rowCtx} />
         ),

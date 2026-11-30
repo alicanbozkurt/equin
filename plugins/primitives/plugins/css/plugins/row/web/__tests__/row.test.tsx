@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { createRef } from "react";
-import { Row, type RowFocus } from "../internal/row";
+import { Row, RowIsland, type RowFocus } from "../internal/row";
 
 afterEach(cleanup);
 
@@ -308,5 +308,65 @@ describe("Row — selected text", () => {
         "text-selected-foreground",
       ),
     ).toBe(true);
+  });
+});
+
+// `bodyControls`: the control no longer wraps the body — it is the row's
+// full-bleed hit-area, the body its click-through sibling, so a control in
+// the body (a `RowIsland`) nests in nothing.
+describe("Row — a body holding controls (`bodyControls`)", () => {
+  it("draws the control beside the body, named by it, and the island outside it", () => {
+    render(
+      <Row onClick={() => {}} bodyControls>
+        <span>label</span>
+        <RowIsland>
+          <a href="/f">file</a>
+        </RowIsland>
+      </Row>,
+    );
+    const control = screen.getByRole("button", { name: /label/ });
+    const link = screen.getByRole("link", { name: "file" });
+    expect(control.contains(link)).toBe(false);
+    expect(control.childElementCount).toBe(0);
+    expect(link.parentElement?.closest("button")).toBeNull();
+    // The body is click-through; the island takes the pointer back.
+    const body = document.getElementById(
+      control.getAttribute("aria-labelledby")!,
+    )!;
+    expect(body.className).toContain("pointer-events-none");
+    expect(link.parentElement!.className).toContain("pointer-events-auto");
+  });
+
+  it("focuses the overlay control through focusRef", () => {
+    const focusRef = createRef<RowFocus>();
+    render(
+      <Row onClick={() => {}} bodyControls focusRef={focusRef}>
+        label
+      </Row>,
+    );
+    focusRef.current!.focus({ reveal: false });
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "label" }),
+    );
+  });
+
+  it("keeps a caller's own accessible name", () => {
+    render(
+      <Row onClick={() => {}} bodyControls aria-label="Open thread">
+        label
+      </Row>,
+    );
+    expect(screen.getByRole("button", { name: "Open thread" })).toBeTruthy();
+  });
+
+  it("allows an island in a row with no control", () => {
+    render(
+      <Row>
+        <RowIsland>
+          <a href="/f">file</a>
+        </RowIsland>
+      </Row>,
+    );
+    expect(screen.getByRole("link", { name: "file" })).toBeTruthy();
   });
 });

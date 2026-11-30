@@ -24,6 +24,18 @@ that needs interactive controls *in its body* (e.g. an inline title button + a
 remove button) is a non-interactive container: pass no `onClick`/`href` and it
 stays a `<div>` that may legally nest them.
 
+A clickable row whose body holds a control of its own (Mail's file chip in a
+thread row) passes **`bodyControls`** and wraps each control in **`RowIsland`**.
+The row's control is then an empty, full-bleed overlay (named by the body via
+`aria-labelledby`), and the body is drawn beside it, never inside it. The body
+is click-through, like `lead`: a press on it lands on the overlay, so click,
+middle- / ⌘-click and Enter are the control's own. An island takes the pointer
+back. By default it is a control, and its click and press never reach the row.
+`presses="row"` is for content that only needs the hover (a `title` tooltip, a
+truncated `Text`): its click and middle-click are re-dispatched on the row's
+control. A `RowIsland` in a clickable row without `bodyControls` throws. In a
+DataView list, `bodyControls` is the list option of the same name.
+
 "Presentational" bans nested **click targets**, not hover. A clickable row's body
 may hold hover-driven affordances — a tooltip trigger, a CSS `group-hover`
 chip — and they work: the split path's hit-area paints *beneath* the row content
@@ -216,6 +228,7 @@ genuine transient-chrome list escapes with
     - `SectionHeaderVariant`
   - Exports (values):
     - `Row`
+    - `RowIsland`
     - `SectionHeaderRow`
 - Cross-plugin:
   - Uses tokens: 37 vars — full list in [REFERENCE.md](./REFERENCE.md)

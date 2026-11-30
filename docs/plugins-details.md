@@ -7868,6 +7868,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --faint-foreground`
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --muted-foreground`
+              - `ui/tokens/color-palette --ring`
               - `ui/tokens/density --space-2xs`
               - `ui/tokens/density --space-smd`
               - `ui/tokens/density --space-xl`
@@ -7935,7 +7936,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-thread"
               - `Pane.Register` "mail-threads"
               - `thread-actions` "triage" → `RowTriage`
-            - Uses: 60 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 61 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×9
               - `network/live/live-state` ×5
               - `primitives/css/ui-kit` ×5
@@ -7944,6 +7945,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/reader` ×2
               - `infra/endpoints` ×2
               - `network/live` ×2
+              - `primitives/css/row` ×2
               - `primitives/css/spacing` ×2
               - `primitives/data-view/list` ×2
               - `tag-tree/picker` ×2
@@ -7958,7 +7960,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/fill.Fill`
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
-              - `primitives/css/row.Row`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
@@ -55236,6 +55237,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SectionHeaderVariant`
             - Exports (values):
               - `Row`
+              - `RowIsland`
               - `SectionHeaderRow`
           - Cross-plugin:
             - Uses tokens: 37 vars — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)

@@ -48,6 +48,16 @@ export interface ListViewOptions<TRow> {
    */
   renderRow?: (row: TRow) => ReactNode;
   /**
+   * The row body holds controls of its own (a file chip, a link), each
+   * wrapped in the row primitive's `RowIsland`: an activating row then draws
+   * its control as a full-bleed overlay BESIDE the body (`Row`'s
+   * `bodyControls`), so no control is nested in the row's link or button. The
+   * rest of the body is click-through — a press on it still activates the row
+   * (click, middle- / ⌘-click, Enter, j / k) — so body content that needs the
+   * pointer itself (a `title` tooltip) must be an island too.
+   */
+  bodyControls?: boolean;
+  /**
    * The row's leading glyph when `renderRow` owns the body — drawn by the
    * list, ahead of the body, so the list can wrap it in the row's
    * expand/collapse disclosure (a merged disclosure puts the chevron in the

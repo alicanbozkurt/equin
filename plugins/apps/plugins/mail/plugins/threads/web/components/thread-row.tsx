@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
+import { RowIsland } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
@@ -92,16 +93,20 @@ export function ThreadRow({
         : people.map(shortName).join(", ");
   const labels = threadLabelChips(thread.mailboxes, ctx.labels, ctx.viewLabel);
   const unread = thread.unread;
+  // The names and the subject are islands whose presses stay the row's: a
+  // name cut short shows its full self on hover (`Text`'s own title).
   const whoLine = (
     <>
-      <Text
-        variant="label"
-        className={cn(
-          unread ? "font-semibold text-foreground" : "text-muted-foreground",
-        )}
-      >
-        {ctx.names === "recipients" ? `To ${who}` : who}
-      </Text>
+      <RowIsland presses="row">
+        <Text
+          variant="label"
+          className={cn(
+            unread ? "font-semibold text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {ctx.names === "recipients" ? `To ${who}` : who}
+        </Text>
+      </RowIsland>
       {thread.messageCount > 1 ? (
         <Text variant="caption" tone="faint" className="tabular-nums">
           {thread.messageCount}
@@ -132,48 +137,61 @@ export function ThreadRow({
   // one's name as the prototype's chip, and how many more. Before that the
   // summary's paperclip alone, dimmed — its files are still being read (and
   // it may turn out to have none: an inline image only).
+  //
+  // The row's body is drawn beside its link (the list's `bodyControls`), so
+  // the chip is a real link of its own (a `RowIsland`); what only carries a
+  // tooltip is an island whose presses stay the row's.
   const files =
     file !== undefined ? (
       <Line className="gap-xs">
-        <MailFileChip
-          threadId={thread.id}
-          messageId={file.messageId}
-          partId={file.partId}
-          filename={file.filename}
-          size={file.size}
-        />
+        <RowIsland>
+          <MailFileChip
+            threadId={thread.id}
+            messageId={file.messageId}
+            partId={file.partId}
+            filename={file.filename}
+            size={file.size}
+          />
+        </RowIsland>
         {more > 0 ? (
-          <Text
-            variant="caption"
-            tone="faint"
-            className="tabular-nums"
-            title={thread.attachments
-              .slice(1)
-              .map((a) => a.filename)
-              .join(", ")}
-          >
-            +{more}
-          </Text>
+          <RowIsland presses="row">
+            <Text
+              variant="caption"
+              tone="faint"
+              className="tabular-nums"
+              title={thread.attachments
+                .slice(1)
+                .map((a) => a.filename)
+                .join(", ")}
+            >
+              +{more}
+            </Text>
+          </RowIsland>
         ) : null}
       </Line>
     ) : thread.hasAttachment ? (
-      <Icon
-        icon={attachIcon}
-        className={cn(
-          "size-3.5 text-faint-foreground",
-          !thread.enriched && "opacity-60",
-        )}
-        aria-label="Has attachments"
-        // Pending: its files are read in the background when Gmail's minute
-        // has room, so it says what is still to come, not that it is running.
-        title={thread.enriched ? undefined : "Attachment names still to come"}
-      />
+      <RowIsland presses="row">
+        <Icon
+          icon={attachIcon}
+          className={cn(
+            "size-3.5 text-faint-foreground",
+            !thread.enriched && "opacity-60",
+          )}
+          aria-label="Has attachments"
+          // Pending: its files are read in the background when Gmail's minute
+          // has room, so it says what is still to come, not that it is running.
+          title={thread.enriched ? undefined : "Attachment names still to come"}
+        />
+      </RowIsland>
     ) : null;
   const marks =
     labels.length > 0 || files !== null ? (
       <Line className="gap-sm">
         {labels.map((l) => (
-          <LabelChip key={l.id} name={l.name} color={l.color} />
+          // Its tooltip names a label cut short; a press opens the thread.
+          <RowIsland key={l.id} presses="row">
+            <LabelChip name={l.name} color={l.color} />
+          </RowIsland>
         ))}
         {files}
       </Line>
@@ -202,7 +220,9 @@ export function ThreadRow({
         </Line>
         {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
         <div className="min-w-0 @max-[640px]/thread:col-span-2 @max-[640px]/thread:row-start-2">
-          <Line>{subject}</Line>
+          <Line>
+            <RowIsland presses="row">{subject}</RowIsland>
+          </Line>
         </div>
         {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
         <div className="@max-[640px]/thread:col-span-2 @max-[640px]/thread:row-start-3 @max-[640px]/thread:empty:hidden @max-[640px]/thread:pt-xs">

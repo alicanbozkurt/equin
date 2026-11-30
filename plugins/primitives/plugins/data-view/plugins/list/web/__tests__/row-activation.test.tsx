@@ -8,6 +8,7 @@ import type {
   DataViewRenderProps,
   FieldDef,
 } from "@plugins/primitives/plugins/data-view/web";
+import { RowIsland } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { ListView } from "../components/list-view";
 
 /**
@@ -183,6 +184,113 @@ describe("list row activation", () => {
       const { utils } = linkList();
       expect(utils.container.querySelectorAll("button")).toHaveLength(1);
       expect(utils.getByText("backup row").closest("button")).toBeNull();
+    });
+  });
+
+  describe("a row whose body holds controls (`bodyControls`)", () => {
+    /** Every interactive element: nothing may sit inside another. */
+    const INTERACTIVE = "a[href], button, input, [role=link], [role=button]";
+
+    function controlsList() {
+      const open = vi.fn();
+      const fileClick = vi.fn((e: React.MouseEvent) => e.preventDefault());
+      const windowOpen = vi
+        .spyOn(window, "open")
+        .mockImplementation(() => null);
+      const utils = renderList({
+        rowActivation: (r) => ({
+          open: () => open(r.id),
+          href: () => `/runs/${r.id}`,
+        }),
+        options: {
+          bodyControls: true,
+          renderRow: (r: Row) => (
+            <span>
+              <span>{r.name}</span>
+              <RowIsland>
+                <a href={`/files/${r.id}`} onClick={fileClick}>
+                  {`file of ${r.id}`}
+                </a>
+              </RowIsland>
+              <RowIsland presses="row">
+                <span title="more files">{`+2 ${r.id}`}</span>
+              </RowIsland>
+            </span>
+          ),
+        },
+      });
+      return { open, fileClick, windowOpen, utils };
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("nests no interactive element inside another", () => {
+      const { utils } = controlsList();
+      const all = [...utils.container.querySelectorAll(INTERACTIVE)];
+      // Two rows: each its overlay control and its file link.
+      expect(all).toHaveLength(4);
+      for (const el of all) {
+        expect(el.parentElement?.closest(INTERACTIVE) ?? null).toBeNull();
+      }
+    });
+
+    it("names each row's control by its body", () => {
+      const { utils } = controlsList();
+      expect(utils.getByRole("button", { name: /build row/ })).toBeTruthy();
+    });
+
+    it("never activates the row from a click on the chip", () => {
+      const { open, fileClick, windowOpen, utils } = controlsList();
+      const chip = utils.getByRole("link", { name: "file of b1" });
+      fireEvent.click(chip);
+      fireEvent.click(chip, { metaKey: true });
+      fireEvent(chip, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+      expect(fileClick).toHaveBeenCalledTimes(2);
+      expect(open).not.toHaveBeenCalled();
+      expect(windowOpen).not.toHaveBeenCalled();
+    });
+
+    it("keeps the row's click and middle-click on its control", () => {
+      const { open, windowOpen, utils } = controlsList();
+      const control = utils.getByRole("button", { name: /build row/ });
+      fireEvent.click(control);
+      expect(open).toHaveBeenCalledWith("b1");
+      fireEvent(
+        control,
+        new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+      );
+      expect(windowOpen).toHaveBeenCalledTimes(1);
+      expect(String(windowOpen.mock.calls[0]![0])).toBe(
+        `${window.location.origin}/runs/b1`,
+      );
+    });
+
+    it("hands a press on a `presses=row` island to the row, gesture and all", () => {
+      const { open, windowOpen, utils } = controlsList();
+      const more = utils.getByText("+2 b1");
+      fireEvent.click(more);
+      expect(open).toHaveBeenCalledWith("b1");
+      fireEvent.click(more, { metaKey: true });
+      fireEvent(more, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(windowOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it("refuses an island in a row whose body is inside its control", () => {
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(() =>
+        renderList({
+          rowActivation: () => () => {},
+          options: {
+            renderRow: (r: Row) => (
+              <RowIsland>
+                <a href="/x">{r.name}</a>
+              </RowIsland>
+            ),
+          },
+        }),
+      ).toThrow(/bodyControls/);
+      spy.mockRestore();
     });
   });
 });

@@ -1,4 +1,12 @@
-import { useCallback, useImperativeHandle, useRef } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from "react";
 import {
   cn,
   useMenuSurface,
@@ -146,6 +154,21 @@ export interface RowProps extends RowControlProps, Passthrough {
    * goes in `lead`.)
    */
   leadAlign?: "center" | "start";
+  /**
+   * The body (`children`) holds controls of its own — a file chip, a link, a
+   * toggle — each wrapped in a {@link RowIsland}. An interactive row then
+   * draws its control as a full-bleed, empty overlay (named by the body,
+   * `aria-labelledby`) and the body as its SIBLING, so a control in the body
+   * is never nested in the row's link or button.
+   *
+   * The body is then click-through, exactly like `lead`: a press anywhere on
+   * it that is not on an island lands on the overlay and activates the row
+   * (click, middle- / ⌘-click, Enter once focused — all the control's own).
+   * The cost is the same as `lead`'s: content of the body that needs the
+   * pointer itself (a native `title` tooltip, a hover card) must be an island
+   * too. Without this flag a `RowIsland` in an interactive row throws.
+   */
+  bodyControls?: boolean;
   /** Trailing slot, rendered through the `row-actions` primitive; hover-revealed by default. */
   actions?: React.ReactNode;
   actionsAlwaysVisible?: boolean;
@@ -212,6 +235,7 @@ export function Row({
   icon,
   lead,
   leadAlign = "center",
+  bodyControls,
   actions,
   actionsAlwaysVisible,
   ref,
@@ -302,6 +326,23 @@ export function Row({
   const setControl = useCallback((el: HTMLElement | null) => {
     controlRef.current = el;
   }, []);
+  // The layered body's id: what names the overlay control it no longer wraps.
+  const bodyId = useId();
+  // What the body's islands read: where the body is drawn, and the control a
+  // `presses="row"` island hands its presses to.
+  const bodyKind: RowBody = !interactive
+    ? "plain"
+    : bodyControls
+      ? "layered"
+      : "control";
+  const body = useMemo<RowBodyValue>(
+    () => ({
+      kind: bodyKind,
+      disabled: disabled === true,
+      control: controlRef,
+    }),
+    [bodyKind, disabled],
+  );
 
   // The single-line contract (region-line + SingleLineProvider) comes from
   // <Line>; Row layers its interactive row chrome (width, padding, hover) on top.
@@ -463,6 +504,63 @@ export function Row({
   // under costs nothing. `isolate` is load-bearing: it makes the container a
   // stacking context, without which the negative layer escapes to the nearest
   // one up the tree and sinks behind intervening backgrounds.
+  // LAYERED PATH — an interactive row whose body holds controls
+  // (`bodyControls`). The control can no longer wrap the body, so it is the
+  // hit-area itself: an empty, full-bleed `<button>`/`<a>` under the content
+  // (`z-under`, the split path's hit-area reasoning below), named by the body.
+  // The body is a plain sibling, click-through like the `lead` cell, so a
+  // press on it reaches the control — except on a `RowIsland`, which takes
+  // the pointer back. Still a direct child of the box, so `focus-ring-from`
+  // rings the box when the control has focus.
+  if (interactive && bodyControls) {
+    const named =
+      controlProps["aria-label"] != null ||
+      controlProps["aria-labelledby"] != null;
+    return (
+      <Line
+        as="div"
+        ref={ref}
+        className={cn(chromeClass, "isolate")}
+        style={rowStyle}
+        {...boxProps}
+      >
+        {leadCell}
+        <Tag
+          aria-labelledby={named ? undefined : bodyId}
+          {...controlProps}
+          ref={setControl}
+          type={isButton ? "button" : undefined}
+          disabled={isButton ? disabled : undefined}
+          aria-current={isButton && selected ? true : undefined}
+          data-focus-ring=""
+          className={cn(
+            "absolute inset-0 z-under outline-none",
+            onPanel ? "rounded-panel-row" : "rounded-md",
+            "disabled:pointer-events-none",
+          )}
+        />
+        <span
+          id={bodyId}
+          className={cn(
+            "pointer-events-none flex min-w-0 flex-1 items-center",
+            size === "sm"
+              ? "gap-xs"
+              : size === "nav"
+                ? "gap-sidebar-icon"
+                : "gap-sm",
+            disabled && "opacity-50",
+          )}
+        >
+          <RowBodyContext value={body}>
+            {icon}
+            {railBody}
+          </RowBodyContext>
+        </span>
+        {actionsCluster}
+      </Line>
+    );
+  }
+
   if (interactive && (actions || leadCell)) {
     return (
       <Line
@@ -499,8 +597,10 @@ export function Row({
             "disabled:pointer-events-none disabled:opacity-50",
           )}
         >
-          {icon}
-          {railBody}
+          <RowBodyContext value={body}>
+            {icon}
+            {railBody}
+          </RowBodyContext>
           <span
             aria-hidden
             className={cn(
@@ -536,9 +636,110 @@ export function Row({
       style={rowStyle}
     >
       {leadCell}
-      {icon}
-      {railBody}
+      <RowBodyContext value={body}>
+        {icon}
+        {railBody}
+      </RowBodyContext>
       {actionsCluster}
     </Line>
+  );
+}
+
+/**
+ * Where a row's body is drawn: inside the row's own control (`control` — a
+ * control there would be nested in it), beside it (`layered`, a
+ * `bodyControls` row), or in a row with no control at all (`plain`).
+ */
+type RowBody = "control" | "layered" | "plain";
+
+interface RowBodyValue {
+  kind: RowBody;
+  /** The row is disabled: its islands take no press either. */
+  disabled: boolean;
+  /** The row's control (null on a plain row). */
+  control: React.RefObject<HTMLElement | null>;
+}
+
+const RowBodyContext = createContext<RowBodyValue | null>(null);
+
+/**
+ * A part of a row's body that takes the pointer itself.
+ *
+ * - `presses="island"` (default): a control (a file chip, a link, a toggle).
+ *   A press on it never activates the row — the click and the press that
+ *   would arm a host's drag stop at it, as on the row's actions.
+ * - `presses="row"`: content that only needs the hover (a `title` tooltip, a
+ *   truncated label's full name). Its click and middle-click are the row's:
+ *   handed to the row's control as the same gesture (modifiers included), so
+ *   ⌘- and middle-click open the row elsewhere as anywhere else on it.
+ *
+ * Legal only where the body is not inside the row's control: a `bodyControls`
+ * row, or a row with no control. In a clickable row without `bodyControls` it
+ * throws — the island would be nested in the row's link or button.
+ */
+export function RowIsland({
+  children,
+  className,
+  presses = "island",
+}: {
+  children: React.ReactNode;
+  className?: string;
+  presses?: "island" | "row";
+}): React.ReactNode {
+  const body = useContext(RowBodyContext);
+  if (body === null) {
+    throw new Error("RowIsland: drawn outside a Row's body.");
+  }
+  if (body.kind === "control") {
+    throw new Error(
+      "RowIsland: in a clickable Row whose body is inside its control, so the " +
+        "island would be nested in the row's link or button. Give the Row " +
+        "`bodyControls` (a DataView list: the `bodyControls` list option).",
+    );
+  }
+  const className_ = cn(
+    "inline-flex min-w-0",
+    body.disabled ? "pointer-events-none" : "pointer-events-auto",
+    className,
+  );
+  // Only a row whose body sits beside its control has presses to hand over:
+  // in a plain row the press is the box's own already.
+  if (presses === "row" && body.kind === "layered") {
+    // The gesture, re-dispatched on the row's control: its own handlers (a
+    // link's click / ⌘-click / middle-click) read it as a press on the row,
+    // and the control takes the focus a press on it would have given it.
+    const handOver = (e: React.MouseEvent) => {
+      const control = body.control.current;
+      if (control === null) return;
+      e.stopPropagation();
+      if (e.type === "click") focusElement(control, { reveal: false });
+      control.dispatchEvent(new MouseEvent(e.type, e.nativeEvent));
+    };
+    return (
+      <span
+        className={className_}
+        onClick={handOver}
+        onAuxClick={handOver}
+        // A middle press would start the browser's autoscroll, as the row's
+        // own link gesture prevents.
+        onMouseDown={(e) => {
+          if (e.button === 1) e.preventDefault();
+        }}
+      >
+        {children}
+      </span>
+    );
+  }
+  if (presses === "row") {
+    return <span className={className_}>{children}</span>;
+  }
+  return (
+    <span
+      className={className_}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      {children}
+    </span>
   );
 }

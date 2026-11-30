@@ -260,6 +260,8 @@ interface ListRowConfig {
   rowSize: "sm" | "md";
   rowChrome: ListViewOptions<unknown>["rowChrome"];
   renderRow: ListViewOptions<unknown>["renderRow"];
+  /** `ListViewOptions.bodyControls`. */
+  bodyControls: boolean;
   renderLeading: ListViewOptions<unknown>["renderLeading"];
   /** The action cluster is painted at rest (`ListViewOptions.actionsAtRest`). */
   actionsAtRest: boolean;
@@ -483,6 +485,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     disclosureVariant,
   } = options;
   const actionsAtRest = options.actionsAtRest === true;
+  const bodyControls = options.bodyControls === true;
   const leadAlign = options.leadAlign ?? "center";
   // Where every field goes (the surface's recipe and pins, the user's
   // Properties); the section pipeline above keeps using the full
@@ -714,6 +717,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       rowSize,
       rowChrome,
       renderRow,
+      bodyControls,
       renderLeading,
       actionsAtRest,
       leadAlign,
@@ -754,6 +758,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     rowSize,
     rowChrome,
     renderRow,
+    bodyControls,
     renderLeading,
     actionsAtRest,
     leadAlign,
@@ -1840,6 +1845,9 @@ function listRowNode(
       // what lets its body hold a real control. A link row also gets its
       // middle- / ⌘-click (`Row` forwards the gesture handlers).
       {...activationProps(activation)}
+      // A body holding controls (`RowIsland`s) is drawn beside the row's
+      // control, never inside it.
+      bodyControls={config.bodyControls ? true : undefined}
       aria-expanded={config.detailOnActivate ? open : undefined}
       icon={disclosure || overGlyph ? undefined : glyph}
       lead={leadNode}

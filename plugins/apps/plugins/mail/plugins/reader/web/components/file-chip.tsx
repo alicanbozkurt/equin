@@ -22,7 +22,8 @@ export function formatFileSize(bytes: number): string {
  * One file of a thread as a list row names it (the prototype's `.tagc`): the
  * paperclip and the file name, opened in a tab as the reader's chip opens it
  * (`mailAttachment`; the browser shows a type it can, downloads the rest).
- * Every gesture opens the file, never the row under it.
+ * A link: inside a list row it must sit in a `RowIsland` of a row whose body
+ * holds controls (`bodyControls`), never inside the row's own link.
  */
 export function MailFileChip({
   threadId,
@@ -59,40 +60,19 @@ export function MailFileChip({
       </span>
     );
   }
-  // Not an <a>: a list row's body sits INSIDE the row's own link or button
-  // (`Row`'s split path has no slot for an interactive sibling), and a link
-  // in a link is invalid DOM. Every gesture on the chip stops at it — click,
-  // middle click, the press that starts either, Enter / Space — so the row
-  // never opens the thread instead, and the file opens in a tab as the
-  // reader's chip opens it.
-  const openFile = () => {
-    window.open(open.src, "_blank", "noopener");
-  };
+  // A real link: the list draws the row's body beside the row's own link
+  // (`bodyControls`, the chip in a `RowIsland`), so it nests in nothing and
+  // every gesture is the browser's own (click and ⌘-click open a tab,
+  // middle-click a background one).
   return (
-    <span
-      role="link"
-      tabIndex={0}
-      className="cursor-pointer hover:text-foreground hover:underline"
+    <a
+      href={open.src}
+      target="_blank"
+      rel="noopener"
+      className="rounded-sm hover:text-foreground hover:underline focus-ring"
       title={`Open ${name} · ${formatFileSize(size)}`}
-      onMouseDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        openFile();
-      }}
-      onAuxClick={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        if (e.button === 1) openFile();
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== "Enter" && e.key !== " ") return;
-        e.stopPropagation();
-        e.preventDefault();
-        openFile();
-      }}
     >
       {inner}
-    </span>
+    </a>
   );
 }

@@ -178,6 +178,7 @@ the painted body, prefetched vs cold.
     - `ui/tokens/color-palette --faint-foreground`
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --ring`
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-smd`
     - `ui/tokens/density --space-xl`
