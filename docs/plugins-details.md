@@ -719,10 +719,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "welcome"
               - `Shell.Sidebar` "New conversation"
-            - Uses: 28 symbols — full list in [`plugins/apps/plugins/agent-manager/plugins/welcome/REFERENCE.md`](../plugins/apps/plugins/agent-manager/plugins/welcome/REFERENCE.md)
+            - Uses: 29 symbols — full list in [`plugins/apps/plugins/agent-manager/plugins/welcome/REFERENCE.md`](../plugins/apps/plugins/agent-manager/plugins/welcome/REFERENCE.md)
               - `primitives/kept-state` ×4
               - `primitives/pane` ×3
               - `network/live/live-state` ×2
+              - `primitives/css/status-dot` ×2
               - `tasks/launch-options` ×2
               - `conversations.useConversations`
               - `fields/date/format.useDateFormatter`
@@ -733,7 +734,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/spacing.Stack`
-              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.ControlSizeProvider`
               - `primitives/dom/web-storage.defineStore`
@@ -744,8 +744,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `welcomePane`
           - Cross-plugin:
             - Uses tokens:
-              - `ui/tokens/color-palette --success`
-              - `ui/tokens/color-palette --warning`
               - `ui/tokens/density --space-2xl`
               - `ui/tokens/density --space-2xs`
               - `ui/tokens/density --space-lg`
@@ -2501,12 +2499,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `Pane.Register` "deploy-session-replay"
                   - `SiteTabs.View` "Sessions" → `SessionsSection`
                   - `sources` "Visits" → `VisitsSource`
-                - Uses: 62 symbols — full list in [`plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md)
+                - Uses: 64 symbols — full list in [`plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md)
                   - `primitives/data-view` ×8
                   - `primitives/css/ui-kit` ×6
                   - `primitives/pane` ×6
                   - `primitives/css/coords` ×4
                   - `apps/deploy/host-query` ×3
+                  - `primitives/css/status-dot` ×3
                   - `apps/deploy/deployments` ×2
                   - `network/live/live-state` ×2
                   - `network/live` ×2
@@ -2524,7 +2523,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/line.Line`
                   - `primitives/css/pin.Pin`
                   - `primitives/css/scroll.Scroll`
-                  - `primitives/css/status-dot.StatusDot`
                   - `primitives/css/surface.Surface`
                   - `primitives/css/text.Text`
                   - `primitives/css/yield.yieldClass`
@@ -2595,8 +2593,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `startedAtKeyText`
                   - `visitsKeyText`
               - Cross-plugin:
-                - Uses tokens: 29 vars — full list in [`plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md)
-                  - `ui/tokens/color-palette` ×14
+                - Uses tokens: 27 vars — full list in [`plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md)
+                  - `ui/tokens/color-palette` ×12
                   - `ui/tokens/density` ×9
                   - `ui/tokens/shape` ×2
                   - `ui/tokens/type-scale` ×2
@@ -2856,12 +2854,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SiteTabs.View` "Deployments" → `DeployHistorySection`
               - `SiteOverview.Card` "deployments" → `DeployOverviewCard`
               - `SiteLive.Action` "open-run" → `SiteOpenRunAction`
-            - Uses: 39 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deploy-history/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deploy-history/REFERENCE.md)
+            - Uses: 40 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deploy-history/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deploy-history/REFERENCE.md)
               - `apps/deploy/deployments` ×10
               - `primitives/data-view` ×6
               - `network/live/live-state` ×3
               - `primitives/pane` ×3
               - `primitives/css/spacing` ×2
+              - `primitives/css/status-dot` ×2
               - `apps-core/tabs.useAppLinkProps`
               - `apps/deploy/box-link/site-row.SiteLive`
               - `apps/deploy/shell.Deploy`
@@ -2870,7 +2869,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/badge.Badge`
               - `primitives/css/fill.Fill`
               - `primitives/css/line.Line`
-              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.Button`
               - `primitives/link-gesture.linkProps`
@@ -2880,10 +2878,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `DeployRunItemActions`
           - Cross-plugin:
             - Uses tokens:
-              - `ui/tokens/color-palette --destructive`
-              - `ui/tokens/color-palette --primary`
-              - `ui/tokens/color-palette --success`
-              - `ui/tokens/color-palette --warning`
               - `ui/tokens/density --space-2xl`
               - `ui/tokens/density --space-xl`
             - Imported by: `apps/deploy/deploy-history/rollback`
@@ -3089,7 +3083,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DeploymentDetail.Section` "Danger zone" → `DangerZone`
               - `DeploymentItemActions` "deploy" → `DeployAction`
               - `DeploymentItemActions` "delete" → `DeleteDeploymentAction`
-            - Uses: 87 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
+            - Uses: 88 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
               - `primitives/css/ui-kit` ×14
               - `primitives/data-view` ×7
               - `network/live/live-state` ×6
@@ -3097,10 +3091,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/servers` ×5
               - `primitives/slot-render` ×4
               - `infra/endpoints` ×3
+              - `primitives/css/status-dot` ×3
               - `auth` ×2
               - `network/live` ×2
               - `primitives/app-shell` ×2
-              - `primitives/css/badge` ×2
               - `primitives/css/spacing` ×2
               - `primitives/kept-state` ×2
               - `primitives/link-gesture` ×2
@@ -3109,6 +3103,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ids.IdKinds`
               - `plugin-meta/composition.useManifestItems`
               - `primitives/copy-to-clipboard.CopyButton`
+              - `primitives/css/badge.Badge`
               - `primitives/css/bouncing-dots.BouncingDots`
               - `primitives/css/center.Center`
               - `primitives/css/cluster.Cluster`
@@ -3118,7 +3113,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/rigid.Rigid`
-              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/sticky.Sticky`
               - `primitives/css/surface.Surface`
               - `primitives/css/text.Text`
@@ -3417,17 +3411,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ServerHeader.Meta` "platform" → `ServerHeaderPlatform`
               - `ServerHeader.Action` "check-now" → `CheckNowAction`
               - `Deploy.Sidebar` "Servers" → `ServersSidebarSection`
-            - Uses: 33 symbols — full list in [`plugins/apps/plugins/deploy/plugins/health/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/health/REFERENCE.md)
+            - Uses: 34 symbols — full list in [`plugins/apps/plugins/deploy/plugins/health/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/health/REFERENCE.md)
               - `apps/deploy/servers` ×6
               - `network/live/live-state` ×6
               - `network/live` ×4
               - `primitives/css/ui-kit` ×4
+              - `primitives/css/status-dot` ×2
               - `primitives/setup-steps` ×2
               - `apps/deploy/shell.Deploy`
               - `infra/endpoints.useEndpointMutation`
               - `primitives/app-shell.SidebarPaneSection`
               - `primitives/css/spacing.Stack`
-              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
               - `primitives/loading.Loading`
@@ -3485,9 +3479,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/color-palette --destructive`
               - `ui/tokens/color-palette --muted`
-              - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --success`
-              - `ui/tokens/color-palette --warning`
               - `ui/tokens/density --space-sm`
               - `ui/tokens/density --space-xs`
               - `ui/tokens/font-family --font-mono`
@@ -3608,9 +3599,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SiteCheck` "bundle"
               - `ClientFields.Resolve` "client:deploy.deployments:release" → `ReleaseFieldResolver`
               - `FieldPresentation.Register` "client:deploy.deployments:release"
-            - Uses: 38 symbols — full list in [`plugins/apps/plugins/deploy/plugins/remote-deploy/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/remote-deploy/REFERENCE.md)
+            - Uses: 42 symbols — full list in [`plugins/apps/plugins/deploy/plugins/remote-deploy/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/remote-deploy/REFERENCE.md)
               - `apps/deploy/deployments` ×7
               - `network/live/live-state` ×6
+              - `primitives/css/status-dot` ×5
               - `apps/deploy/health` ×3
               - `network/live` ×3
               - `primitives/css/ui-kit` ×3
@@ -3623,7 +3615,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/fill.Fill`
               - `primitives/css/inline.Inline`
               - `primitives/css/spinner.Spinner`
-              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
               - `primitives/loading.Loading`
               - `primitives/log-channels.LiveLogChannel`
@@ -3667,12 +3658,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/color-palette --background`
               - `ui/tokens/color-palette --border`
-              - `ui/tokens/color-palette --destructive`
-              - `ui/tokens/color-palette --info`
-              - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --primary`
-              - `ui/tokens/color-palette --primary-text`
-              - `ui/tokens/color-palette --success`
               - `ui/tokens/color-palette --warning`
               - `ui/tokens/shape --spacing`
             - Imported by:
@@ -3705,9 +3690,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/ui-kit.Separator`
               - Cross-plugin:
                 - Uses tokens:
-                  - `ui/tokens/color-palette --border`
-                  - `ui/tokens/color-palette --primary-text`
-                  - `ui/tokens/color-palette --success`
                   - `ui/tokens/density --space-xs`
                   - `ui/tokens/shape --spacing`
         - **`servers`** — Server registry for the deployment platform.
@@ -6590,8 +6572,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `GIT_BADGE_OPTIONS`
               - `gitFields`
-          - Cross-plugin:
-            - Uses tokens: `ui/tokens/color-palette --warning`
           - Exemptions:
             - Exempts itself from:
               - `live-state/no-handrolled-result` — `web/components/git-fields.tsx` (sanctioned)
@@ -9658,16 +9638,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `network/live/live-state.ResourceErrorInline`
                       - `primitives/css/badge.Badge`
                       - `primitives/css/spacing.Stack`
+                      - `primitives/css/status-dot.STATUS_TONE_BADGE`
                       - `primitives/css/status-dot.StatusDot`
+                      - `primitives/css/status-dot.StatusTone`
                       - `primitives/css/text.Text`
                       - `primitives/loading.Loading`
                       - `primitives/relative-time.RelativeTime`
                   - Cross-plugin:
-                    - Uses tokens:
-                      - `ui/tokens/color-palette --destructive`
-                      - `ui/tokens/color-palette --muted-foreground`
-                      - `ui/tokens/color-palette --success`
-                      - `ui/tokens/color-palette --warning`
+                    - Uses tokens: `ui/tokens/color-palette --muted-foreground`
                 - **`release-logs`** — Live + persisted release log stream section in the release detail pane.
                   - Web:
                     - Contributes: `ReleaseDetail.Section` "Logs" → `ReleaseLogSection`
@@ -17515,13 +17493,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/categorical --categorical-7`
           - `ui/tokens/categorical --categorical-8`
         - Imported by: `debug/profiling/build`
-    - **`build-status`** — Single source of truth for build-run status display metadata — label, badge variant, and dot color per BuildStatus.
+    - **`build-status`** — Single source of truth for build-run status display metadata — label and status tone (running live, success, failed, superseded / interrupted / killed faint, out-of-memory attention) per BuildStatus, its dot and badge variant derived from the tone.
       - Web:
         - Uses:
           - `primitives/css/badge.Badge`
           - `primitives/css/badge.BadgeVariant`
           - `primitives/css/inline.Inline`
+          - `primitives/css/status-dot.STATUS_TONE_BADGE`
           - `primitives/css/status-dot.StatusDot`
+          - `primitives/css/status-dot.StatusTone`
         - Exports (values):
           - `BUILD_STATUS_META`
           - `BUILD_STATUS_OPTIONS`
@@ -17529,11 +17509,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `BuildStatusChip`
           - `BuildStatusDot`
       - Cross-plugin:
-        - Uses tokens:
-          - `ui/tokens/color-palette --destructive`
-          - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --success`
-          - `ui/tokens/color-palette --warning`
         - Imported by:
           - `apps/desktop/fullscreen-budget`
           - `build`
@@ -18748,7 +18723,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/categorical --categorical-9`
           - `ui/tokens/categorical --categorical-foreground`
           - `ui/tokens/color-palette --popover`
-          - `ui/tokens/color-palette --success`
           - `ui/tokens/density --space-md`
           - `ui/tokens/material --window-fill`
           - `ui/tokens/shape --spacing`
@@ -19519,7 +19493,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --border`
           - `ui/tokens/color-palette --destructive`
-          - `ui/tokens/color-palette --info`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --primary`
           - `ui/tokens/color-palette --primary-foreground`
@@ -21196,9 +21169,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state.mapResource`
               - `network/live/live-state.ResourceResult`
               - `network/live/live-state.ResourceUnavailable`
+            - Exports (types): `GitStatusBadgePaint`
             - Exports (values):
               - `gitStatusBadge`
-              - `gitStatusDot`
               - `useEditedFile`
               - `useEditedFiles`
           - Machine:
@@ -21224,13 +21197,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/categorical --categorical-3`
               - `ui/tokens/categorical --categorical-5`
-              - `ui/tokens/color-palette --border`
-              - `ui/tokens/color-palette --destructive`
-              - `ui/tokens/color-palette --info`
-              - `ui/tokens/color-palette --muted`
-              - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --success`
-              - `ui/tokens/color-palette --warning`
             - Imported by:
               - `code-explorer/code-api`
               - `conversations/conversation-view/code/file-pane`
@@ -21514,7 +21480,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/launch.LaunchControl`
         - **`header`** — HeaderChip, the themable pill (header-chip pad tokens, the `tag` role) the model and status chips in the conversation pane header share.
           - Web:
-            - Uses: `primitives/css/badge.Badge`
+            - Uses:
+              - `primitives/css/badge.Badge`
+              - `primitives/css/status-dot.STATUS_TONE_BADGE`
+              - `primitives/css/status-dot.StatusTone`
+              - `primitives/css/ui-kit.cn`
             - Exports (values): `HeaderChip`
           - Cross-plugin:
             - Uses tokens:
@@ -22900,6 +22870,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `conversations/conversation-view/jsonl-viewer/fields-card.FieldsCard`
                   - `conversations/conversation-view/jsonl-viewer/file-path.FilePath`
                   - `primitives/css/status-dot.StatusDot`
+                  - `primitives/css/status-dot.StatusTone`
                   - `primitives/icon-button.IconButton`
                   - `primitives/link-gesture.activationProps`
                 - Exports (types):
@@ -22909,10 +22880,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `TaskNotificationTarget`
                 - Exports (values): `TaskNotification`
               - Cross-plugin:
-                - Uses tokens:
-                  - `ui/tokens/color-palette --destructive`
-                  - `ui/tokens/color-palette --muted-foreground`
-                  - `ui/tokens/color-palette --success`
                 - Imported by:
                   - `conversations/conversation-view/jsonl-viewer/background-shells`
                   - `conversations/conversation-view/jsonl-viewer/tool-call/agent`
@@ -23002,7 +22969,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/color-palette --foreground`
                   - `ui/tokens/color-palette --info`
                   - `ui/tokens/color-palette --muted-foreground`
-                  - `ui/tokens/color-palette --success`
                   - `ui/tokens/color-palette --warning`
                   - `ui/tokens/density --control-height-xs`
                   - `ui/tokens/density --space-sm`
@@ -23154,7 +23120,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - Cross-plugin:
                     - Uses tokens:
                       - `ui/tokens/color-palette --foreground`
-                      - `ui/tokens/color-palette --info`
                       - `ui/tokens/color-palette --muted`
                       - `ui/tokens/color-palette --muted-foreground`
                       - `ui/tokens/color-palette --primary`
@@ -23294,6 +23259,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/css/scroll.Scroll`
                       - `primitives/css/spacing.Stack`
                       - `primitives/css/status-dot.StatusDot`
+                      - `primitives/css/status-dot.StatusDotPaint`
                       - `primitives/css/text.Text`
                       - `primitives/link-gesture.activationProps`
                       - `primitives/markdown.Markdown`
@@ -23303,9 +23269,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - Cross-plugin:
                     - Uses tokens:
                       - `ui/tokens/color-palette --destructive`
-                      - `ui/tokens/color-palette --info`
                       - `ui/tokens/color-palette --muted-foreground`
-                      - `ui/tokens/color-palette --warning`
                       - `ui/tokens/density --pad-row-x`
                       - `ui/tokens/type-scale --font-scale`
                       - `ui/tokens/type-scale --font-size-caption`
@@ -23533,17 +23497,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `renderer` "TaskOutput" → `ParsedToolView`
                       - `renderer` "TaskStop" → `ParsedToolView`
                       - `JsonlViewer.Overlay` "task-progress" → `TaskProgressOverlay`
-                    - Uses:
-                      - `conversations/conversation-view/jsonl-viewer.JsonlViewer`
-                      - `conversations/conversation-view/jsonl-viewer.useWholeTranscript`
-                      - `conversations/conversation-view/jsonl-viewer/tool-call.JsonlViewerTool`
-                      - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`
-                      - `conversations/conversation-view/jsonl-viewer/tool-call.ToolOutput`
+                    - Uses: 22 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/REFERENCE.md)
+                      - `conversations/conversation-view/jsonl-viewer/tool-call` ×3
+                      - `conversations/conversation-view/jsonl-viewer` ×2
+                      - `primitives/collapsible` ×2
+                      - `primitives/css/badge` ×2
+                      - `primitives/css/status-dot` ×2
                       - `network/live/live-state.matchResource`
-                      - `primitives/collapsible.FoldMotion`
-                      - `primitives/collapsible.useCollapsible`
-                      - `primitives/css/badge.Badge`
-                      - `primitives/css/badge.formatStatusLabel`
                       - `primitives/css/center.Center`
                       - `primitives/css/fill.Fill`
                       - `primitives/css/line.Line`
@@ -23576,8 +23536,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `TaskRefInputSchema`
                       - `TaskUpdateInputSchema`
                   - Cross-plugin:
-                    - Uses tokens: 23 vars — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/REFERENCE.md)
-                      - `ui/tokens/color-palette` ×9
+                    - Uses tokens: 22 vars — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/REFERENCE.md)
+                      - `ui/tokens/color-palette` ×8
                       - `ui/tokens/density` ×5
                       - `ui/tokens/type-scale` ×5
                       - `ui/tokens/shape` ×2
@@ -23718,9 +23678,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/syntax-highlight.HighlightedCode`
                       - `ui/icons.Icon`
                   - Cross-plugin:
-                    - Uses tokens: 24 vars — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/REFERENCE.md)
+                    - Uses tokens: 23 vars — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/REFERENCE.md)
                       - `ui/tokens/type-scale` ×9
-                      - `ui/tokens/color-palette` ×6
+                      - `ui/tokens/color-palette` ×5
                       - `ui/tokens/categorical` ×3
                       - `ui/tokens/density` ×3
                       - `ui/tokens/shape` ×2
@@ -23774,6 +23734,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/badge.Badge`
                   - `primitives/css/pin.Pin`
                   - `primitives/css/spacing.Stack`
+                  - `primitives/css/status-dot.STATUS_TONE_TEXT`
+                  - `primitives/css/status-dot.StatusTone`
                   - `primitives/css/ui-kit.cn`
                   - `primitives/outline/scroll-spy.useActiveInView`
                   - `primitives/overlay/hover-card.HoverCardContent`
@@ -23800,10 +23762,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Cross-plugin:
                 - Uses tokens:
                   - `ui/tokens/color-palette --background`
-                  - `ui/tokens/color-palette --destructive`
                   - `ui/tokens/color-palette --foreground`
-                  - `ui/tokens/color-palette --muted-foreground`
-                  - `ui/tokens/color-palette --warning`
                   - `ui/tokens/density --space-md`
                   - `ui/tokens/shape --spacing`
                   - `ui/tokens/type-scale --measure-reading`
@@ -24759,12 +24718,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `ConversationStatusChip`
           - Cross-plugin:
             - Uses tokens:
-              - `ui/tokens/color-palette --border`
-              - `ui/tokens/color-palette --destructive`
-              - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --primary`
-              - `ui/tokens/color-palette --primary-text`
               - `ui/tokens/color-palette --warning`
               - `ui/tokens/density --space-xs`
             - Imported by: `upstream`
@@ -26154,9 +26108,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `IdKinds.Kind` "summary"
           - `Pane.Register` "conv-summary"
-        - Uses: 24 symbols — full list in [`plugins/conversations/plugins/summary/REFERENCE.md`](../plugins/conversations/plugins/summary/REFERENCE.md)
+        - Uses: 27 symbols — full list in [`plugins/conversations/plugins/summary/REFERENCE.md`](../plugins/conversations/plugins/summary/REFERENCE.md)
           - `primitives/pane` ×5
           - `network/live/live-state` ×4
+          - `primitives/css/status-dot` ×3
           - `infra/endpoints` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
@@ -26220,10 +26175,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/categorical --categorical-1`
           - `ui/tokens/categorical --categorical-6`
-          - `ui/tokens/color-palette --info`
-          - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --warning`
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --radius`
@@ -28812,10 +28764,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `claudeCliCallDetailPane`
           - `claudeCliCallsPane`
       - Cross-plugin:
-        - Uses tokens:
-          - `ui/tokens/color-palette --destructive`
-          - `ui/tokens/color-palette --success`
-          - `ui/tokens/color-palette --warning`
+        - Uses tokens: `ui/tokens/color-palette --warning`
     - **`config-orphans`** — Audit of orphaned user-layer config files whose defineConfig descriptor is no longer live (each discardable from its row), plus a notice pinned above Settings → Config when any of the user's own saved settings no longer apply.
       - Web:
         - Slots:
@@ -29325,9 +29274,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Pane.Register` "live-state-health"
           - `DebugApp.Sidebar` "Live State"
-        - Uses: 27 symbols — full list in [`plugins/debug/plugins/live-state-health/REFERENCE.md`](../plugins/debug/plugins/live-state-health/REFERENCE.md)
+        - Uses: 28 symbols — full list in [`plugins/debug/plugins/live-state-health/REFERENCE.md`](../plugins/debug/plugins/live-state-health/REFERENCE.md)
           - `network/live/live-state` ×8
           - `primitives/pane` ×3
+          - `primitives/css/status-dot` ×2
           - `primitives/css/text` ×2
           - `primitives/css/ui-kit` ×2
           - `apps/debug/shell.DebugApp`
@@ -29338,7 +29288,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/line.Line`
           - `primitives/css/rigid.Rigid`
           - `primitives/css/spacing.Stack`
-          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/yield.yieldClass`
           - `primitives/loading.Loading`
           - `primitives/relative-time.RelativeTime`
@@ -29346,10 +29295,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --border`
-          - `ui/tokens/color-palette --destructive`
-          - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --success`
-          - `ui/tokens/color-palette --warning`
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --spacing`
@@ -29977,12 +29922,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Profiling.Section` → `OpSection`
               - `Pane.Register` "debug-profiling-op-detail"
-            - Uses: 39 symbols — full list in [`plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md)
+            - Uses: 43 symbols — full list in [`plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md)
+              - `debug/profiling/ops/op-gantt` ×8
               - `debug/profiling` ×8
-              - `debug/profiling/ops/op-gantt` ×6
               - `primitives/pane` ×4
               - `primitives/css/badge` ×2
               - `primitives/css/spacing` ×2
+              - `primitives/css/status-dot` ×2
               - `primitives/css/text` ×2
               - `conversations/conversation-view.conversationPane`
               - `conversations.useConversationTitleBySlug`
@@ -30037,6 +29983,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/coords.Placed`
                   - `primitives/css/spacing.Stack`
                   - `primitives/css/status-dot.StatusDot`
+                  - `primitives/css/status-dot.StatusTone`
                   - `primitives/css/sticky.Sticky`
                   - `primitives/css/text.Text`
                   - `primitives/css/ui-kit.cn`
@@ -30049,14 +29996,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (values):
                   - `opFillClass`
                   - `OpGantt`
+                  - `opTintClass`
                   - `sleepLabel`
                   - `waitFillClass`
                   - `waitLabel`
                   - `waitPlacement`
+                  - `waitTintClass`
               - Cross-plugin:
-                - Uses tokens: 24 vars — full list in [`plugins/debug/plugins/profiling/plugins/ops/plugins/op-gantt/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/ops/plugins/op-gantt/REFERENCE.md)
-                  - `ui/tokens/categorical` ×9
-                  - `ui/tokens/color-palette` ×7
+                - Uses tokens: 23 vars — full list in [`plugins/debug/plugins/profiling/plugins/ops/plugins/op-gantt/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/ops/plugins/op-gantt/REFERENCE.md)
+                  - `ui/tokens/categorical` ×10
+                  - `ui/tokens/color-palette` ×5
                   - `ui/tokens/type-scale` ×3
                   - `ui/tokens/density` ×2
                   - `ui/tokens/shape` ×2
@@ -30268,11 +30217,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `trigger-actions` "enabled" → `TriggerEnabledAction`
           - `trigger-actions` "delete" → `DeleteTriggerAction`
           - `DebugApp.Sidebar` "Queue"
-        - Uses: 53 symbols — full list in [`plugins/debug/plugins/queue/REFERENCE.md`](../plugins/debug/plugins/queue/REFERENCE.md)
+        - Uses: 56 symbols — full list in [`plugins/debug/plugins/queue/REFERENCE.md`](../plugins/debug/plugins/queue/REFERENCE.md)
           - `primitives/pane` ×7
           - `network/live/live-state` ×6
           - `network/live` ×5
           - `primitives/data-view` ×5
+          - `primitives/css/status-dot` ×4
           - `infra/endpoints` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
@@ -30289,7 +30239,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/inline.Inline`
           - `primitives/css/line.Line`
           - `primitives/css/scroll.Scroll`
-          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/surface.Surface`
           - `primitives/css/switch.Switch`
           - `primitives/css/text.Text`
@@ -30312,7 +30261,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --info`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --success`
           - `ui/tokens/color-palette --warning`
           - `ui/tokens/density --space-2xs`
           - `ui/tokens/density --space-md`
@@ -30337,20 +30285,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Reports.KindView` → `ClassStarvedSummary`
           - `Reports.KindView` → `WedgedSummary`
           - `HealthReport.Row` "Job queue" → `QueueDetail`
-        - Uses:
+        - Uses: 21 symbols — full list in [`plugins/debug/plugins/queue-health/REFERENCE.md`](../plugins/debug/plugins/queue-health/REFERENCE.md)
+          - `network/live/live-state` ×3
+          - `primitives/css/status-dot` ×3
           - `apps-core/tabs.useAppLinkProps`
           - `config_v2.ConfigV2`
           - `network/live.useLive`
-          - `network/live/live-state.foldResource`
-          - `network/live/live-state.ResourceResult`
-          - `network/live/live-state.useNotificationsChannelStatuses`
           - `primitives/css/badge.Badge`
           - `primitives/css/fill.Fill`
           - `primitives/css/inline.Inline`
           - `primitives/css/line.Line`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/spacing.Stack`
-          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.cn`
           - `primitives/icon-button.IconButton`
@@ -30470,7 +30416,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --destructive`
           - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --success`
           - `ui/tokens/color-palette --warning`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/font-family --font-mono`
@@ -31323,13 +31268,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.CollectionItemAction` "tests.file-status:investigate" → `CollectionInvestigate`
           - `DataViewSlots.CollectionItemAction` "tests.file-runs:investigate" → `CollectionInvestigate`
           - `DebugApp.Sidebar` "Tests"
-        - Uses: 41 symbols — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
+        - Uses: 44 symbols — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
           - `primitives/data-view` ×6
           - `primitives/pane` ×6
+          - `primitives/css/status-dot` ×5
           - `config_v2` ×2
           - `network/live` ×2
           - `primitives/css/spacing` ×2
-          - `primitives/css/status-dot` ×2
           - `primitives/launch/investigate` ×2
           - `apps/debug/shell.DebugApp`
           - `config_v2/config-link.ConfigGearButton`
@@ -31481,11 +31426,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worstStatus`
       - Cross-plugin:
         - Uses tokens:
-          - `ui/tokens/color-palette --destructive`
           - `ui/tokens/color-palette --muted`
-          - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --success`
-          - `ui/tokens/color-palette --warning`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
         - Imported by:
@@ -31548,8 +31489,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`timeline`** — Timeline tab for the Slow Events pane: the unified cross-worktree wall-clock Gantt — per-worktree lanes of traces / slow-ops / reports / builds / boots with health heat strips and cross-worktree incident bands, read live from the debug.timeline.scan value as the fan-out resolves. Cross-worktree unified timeline: fans out over every live worktree DB fork (traces, slow-op samples, reports, builds) plus the per-worktree disk logs (boot events, health series), normalizes everything to wall-clock TimelineEvents, and serves it as the debug.timeline.scan live value — one scan per window, pushed as each cell resolves.
       - Web:
         - Contributes: `SlowEvents.View` "Timeline" → `TimelineView`
-        - Uses: 38 symbols — full list in [`plugins/debug/plugins/timeline/REFERENCE.md`](../plugins/debug/plugins/timeline/REFERENCE.md)
+        - Uses: 43 symbols — full list in [`plugins/debug/plugins/timeline/REFERENCE.md`](../plugins/debug/plugins/timeline/REFERENCE.md)
           - `debug/profiling` ×7
+          - `primitives/css/status-dot` ×6
           - `debug/trace/pane` ×5
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
@@ -31567,7 +31509,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/placeholder.Placeholder`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/scroll.Scroll`
-          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/text.Text`
           - `primitives/css/toggle-chip.SegmentedControl`
           - `primitives/dom/render-mode.useBrowserValue`
@@ -39050,7 +38991,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `claude-cli-calls:rows` (keyed, point)
           - `claude-cli.calls-for` (push, capped: RECENT_CALLS_LIMIT, whole: the caller's label for the call — a few named values it chose (a source id, a url))
       - Web:
-        - Uses:
+        - Uses: 22 symbols — full list in [`plugins/infra/plugins/claude-cli/REFERENCE.md`](../plugins/infra/plugins/claude-cli/REFERENCE.md)
+          - `primitives/css/status-dot` ×3
+          - `primitives/css/spacing` ×2
           - `conversations/model-provider.familyClass`
           - `fields/date/format.useDateFormatter`
           - `network/live.useLive`
@@ -39062,9 +39005,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/line.Line`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/scroll.Scroll`
-          - `primitives/css/spacing.Inset`
-          - `primitives/css/spacing.Stack`
-          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/surface.Surface`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.cn`
@@ -39119,7 +39059,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --border`
           - `ui/tokens/color-palette --destructive`
           - `ui/tokens/color-palette --muted`
-          - `ui/tokens/color-palette --success`
           - `ui/tokens/color-palette --warning`
           - `ui/tokens/density --space-2xs`
           - `ui/tokens/density --space-md`
@@ -40720,8 +40659,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --border`
-          - `ui/tokens/color-palette --info`
-          - `ui/tokens/color-palette --info-foreground`
           - `ui/tokens/color-palette --input`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --success`
@@ -54741,7 +54678,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
             - Imported by: `shell/health-report`
-        - **`badge`** — The canonical chip primitive and shared chip shell (region-line single-line core, rigid leading icon, truncating label leaf): semantic variant × colorClass coloring, a rect|pill shape axis, size, and an optional monospace label. The label is the chip's baseline, so a chip dropped in a sentence sits on the same line as the words beside it instead of on its icon's bottom edge. LinkChip and ToggleChip compose it.
+        - **`badge`** — The canonical chip primitive and shared chip shell (region-line single-line core, rigid leading icon, truncating label leaf): semantic variant × colorClass coloring (colorClass a PaintClass from core's paintClass, which refuses a status colour — a status chip takes its variant from its tone), a rect|pill shape axis, size, and an optional monospace label. The label is the chip's baseline, so a chip dropped in a sentence sits on the same line as the words beside it instead of on its icon's bottom edge. LinkChip and ToggleChip compose it.
           - Web:
             - Uses:
               - `primitives/css/ui-kit.cn`
@@ -54765,13 +54702,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 196 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
-              - `debug` ×41
-              - `apps` ×39
-              - `conversations` ×28
+            - Imported by: 206 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+              - `apps` ×42
+              - `debug` ×42
+              - `conversations` ×32
               - `reports` ×20
-              - `tasks` ×13
-              - `primitives` ×10
+              - `tasks` ×14
+              - `primitives` ×11
               - `plugin-meta` ×8
               - `build` ×6
               - `infra` ×5
@@ -54791,7 +54728,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `release/runs-arm`
               - `stats/responsiveness`
           - Core:
-            - Exports (types): `BadgeVariant`
+            - Exports (types):
+              - `BadgeVariant`
+              - `NonStatusClass`
+              - `PaintClass`
+              - `StatusColorName`
+            - Exports (values): `paintClass`
         - **`bouncing-dots`** — Three-dot bouncing activity indicator for 'working'/'pending' states. Renders three animate-bounce dots with staggered delays; size sm (size-1) or md (size-1.5, default).
           - Web:
             - Uses:
@@ -55925,7 +55867,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hints/ask`
               - `infra/claude-cli/sign-in`
               - `page/place`
-        - **`status-dot`** — Status-indicator dot primitive: a rounded inline-block span painted from a status tone (live / attention / success / failed / neutral / faint — the one status colour vocabulary, also as badge variant and text colour) or a raw class, either FILLED (colorClass) or as a HOLLOW 1px ring (ringClass), so an empty dot keeps its size in running text as well as in a flex row. A moving tone (a state in motion, e.g. an agent working) draws the spinning working glyph instead, and pulses where a surface paints its own dot (statusDotPaintClass). Its diameter follows the ambient ControlSize through the density group's status-dot tokens (defaults: xs 4px, sm 6px, md 8px, lg 10px).
+        - **`status-dot`** — Status-indicator dot primitive: a rounded inline-block span painted from a status tone (live / attention / success / failed / neutral / faint — the one status colour vocabulary, also as badge variant and text colour) or, for a colour that is not a status, a raw PaintClass (badge/core's paintClass, which refuses a status colour at compile time) either FILLED (colorClass) or as a HOLLOW 1px ring (ringClass), so an empty dot keeps its size in running text as well as in a flex row. A moving tone (a state in motion, e.g. an agent working) draws the spinning working glyph instead, and pulses where a surface paints its own dot (statusDotPaintClass). Its diameter follows the ambient ControlSize through the density group's status-dot tokens (defaults: xs 4px, sm 6px, md 8px, lg 10px).
           - Web:
             - Uses:
               - `primitives/css/ui-kit.cn`
@@ -55957,10 +55899,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
+            - Imported by: 58 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
               - `apps` ×13
-              - `conversations` ×9
-              - `debug` ×9
+              - `conversations` ×13
+              - `debug` ×10
               - `tasks` ×6
               - `active-data` ×3
               - `shell` ×3
@@ -55970,6 +55912,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `config_v2/settings`
               - `hints/ask`
               - `infra/claude-cli`
+              - `review/code-review`
               - `runs/run-outcome`
         - **`sticky`** — Sticky positioning layout primitive: <Sticky edge offset layer> pins a header/footer to a scroll edge with a z-layer-aware stacking level; stickyOffsetPx turns a measured height into the exact offset a box stacked under it pins at.
           - Web:
@@ -56554,10 +56497,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 496 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 497 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×120
               - `primitives` ×115
-              - `conversations` ×53
+              - `conversations` ×54
               - `page` ×27
               - `debug` ×25
               - `ui` ×22
@@ -65704,12 +65647,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `ReviewSlots.Section` "Code Review" → `CodeReviewSection`
           - `ConfigV2.WebRegister` "config"
-        - Uses: 32 symbols — full list in [`plugins/review/plugins/code-review/REFERENCE.md`](../plugins/review/plugins/code-review/REFERENCE.md)
+        - Uses: 34 symbols — full list in [`plugins/review/plugins/code-review/REFERENCE.md`](../plugins/review/plugins/code-review/REFERENCE.md)
           - `primitives/collapsible` ×7
           - `network/live/live-state` ×3
           - `config_v2` ×2
           - `conversations/conversation-view/code` ×2
           - `network/live` ×2
+          - `primitives/css/status-dot` ×2
           - `conversations.useConversationById`
           - `primitives/copy-to-clipboard.CopyButton`
           - `primitives/css/badge.Badge`
@@ -65828,10 +65772,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --border`
-          - `ui/tokens/color-palette --info`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --success`
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/density --space-xs`
@@ -65993,13 +65935,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `integrations/github-events/runs-arm`
       - `release/runs-arm`
   - Plugins:
-    - **`run-outcome`** — The shared run-outcome display: the colour/label metadata, the derived filter options, and the dot / chip / badge every run kind renders its outcome through — so a build row and a backup row cannot disagree about what `failed` looks like.
+    - **`run-outcome`** — The shared run-outcome display: the label and status-tone metadata (running live, succeeded success, partial and needs-approval attention, failed failed, canceled faint — dot and badge variant derived from the tone), the derived filter options, and the dot / chip / badge every run kind renders its outcome through — so a build row and a backup row cannot disagree about what `failed` looks like.
       - Web:
         - Uses:
           - `primitives/css/badge.Badge`
           - `primitives/css/badge.BadgeVariant`
           - `primitives/css/inline.Inline`
+          - `primitives/css/status-dot.STATUS_TONE_BADGE`
           - `primitives/css/status-dot.StatusDot`
+          - `primitives/css/status-dot.StatusTone`
         - Exports (values):
           - `RUN_OUTCOME_META`
           - `RUN_OUTCOME_OPTIONS`
@@ -66015,11 +65959,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RUN_OUTCOMES`
           - `RunOutcomeSchema`
       - Cross-plugin:
-        - Uses tokens:
-          - `ui/tokens/color-palette --destructive`
-          - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --success`
-          - `ui/tokens/color-palette --warning`
         - Imported by:
           - `apps/deploy/deployments/runs-arm`
           - `backup/runs-arm`
@@ -66431,7 +66370,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
           - `react-compiler:no-silent-skips` — `web/internal/use-bar-activities.tsx` (debt)
-    - **`health-report`** — Unified health report: one dot merging every HealthReport.Row contribution (critical > attention > unknown > info > ok — info is blue: worth knowing, not a problem, so it is not counted — with a count of rows needing a look), opening a popover that lists the rows in the slot's reorder layout order, the layout's overflow rows behind a chevron at the end unless one needs a look. Owns the slot, and contributes its button as the action bar's leading mark (ActionBar.Lead); knows no contributor.
+    - **`health-report`** — Unified health report: one dot merging every HealthReport.Row contribution (critical > attention > unknown > info > ok — info is a quiet grey (the neutral status tone): worth knowing and not a problem, so it is not counted — blue (live) only while transitioning, work in progress; each level's dot is painted by its status tone — with a count of rows needing a look), opening a popover that lists the rows in the slot's reorder layout order, the layout's overflow rows behind a chevron at the end unless one needs a look. Owns the slot, and contributes its button as the action bar's leading mark (ActionBar.Lead); knows no contributor.
       - Web:
         - Slots: `HealthReport.Row`
         - Slot contributors:
@@ -66455,10 +66394,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `HealthReport.Row` ← `tasks.worktree-identity`
           - `HealthReport.Row` ← `upstream`
         - Contributes: `ActionBar.Lead` → `HealthReportButton`
-        - Uses: 33 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+        - Uses: 35 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `primitives/slot-render` ×6
           - `primitives/collapsible` ×4
           - `primitives/css/activity-ring` ×3
+          - `primitives/css/status-dot` ×3
           - `primitives/css/ui-kit` ×3
           - `primitives/error-boundary` ×2
           - `network/live/live-state.ResourceErrorInline`
@@ -66468,7 +66408,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/row.Row`
           - `primitives/css/spacing.Stack`
-          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/text.Text`
           - `primitives/loading.Loading`
           - `primitives/overlay/popover.InlinePopover`
@@ -66572,9 +66511,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Item` → `BellButton`
           - `Notifications.Action` "open"
           - `Notifications.Action` "reload"
-        - Uses: 49 symbols — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
+        - Uses: 51 symbols — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
           - `apps-core/tab-origin` ×4
           - `infra/endpoints` ×3
+          - `primitives/css/status-dot` ×3
           - `primitives/css/ui-kit` ×3
           - `ids` ×2
           - `network/live/live-state` ×2
@@ -66596,7 +66536,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/scroll.Scroll`
           - `primitives/css/spacing.Stack`
-          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/surface.Surface`
           - `primitives/css/text.Text`
           - `primitives/css/toggle-chip.ToggleChip`
@@ -66709,8 +66648,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `notificationsRoute`
           - `NotificationStateSchema`
       - Cross-plugin:
-        - Uses tokens: 29 vars — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
-          - `ui/tokens/color-palette` ×13
+        - Uses tokens: 27 vars — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
+          - `ui/tokens/color-palette` ×11
           - `ui/tokens/type-scale` ×8
           - `ui/tokens/density` ×6
           - `ui/tokens/shape` ×2
@@ -66788,9 +66727,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DebugApp.Sidebar` "Notifications"
               - `notification-actions` "open" → `OpenNotificationAction`
               - `notification-actions` "dismiss" → `DismissNotificationAction`
-            - Uses: 30 symbols — full list in [`plugins/shell/plugins/notifications/plugins/pane/REFERENCE.md`](../plugins/shell/plugins/notifications/plugins/pane/REFERENCE.md)
+            - Uses: 32 symbols — full list in [`plugins/shell/plugins/notifications/plugins/pane/REFERENCE.md`](../plugins/shell/plugins/notifications/plugins/pane/REFERENCE.md)
               - `primitives/data-view` ×5
               - `shell/notifications` ×5
+              - `primitives/css/status-dot` ×3
               - `apps-core/tab-origin` ×2
               - `primitives/css/ui-kit` ×2
               - `primitives/pane` ×2
@@ -66803,19 +66743,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/inline.Inline`
               - `primitives/css/line.Line`
               - `primitives/css/spacing.Stack`
-              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
               - `primitives/link-gesture.activationProps`
               - `primitives/relative-time.RelativeTime`
           - Cross-plugin:
             - Uses tokens:
-              - `ui/tokens/color-palette --destructive`
               - `ui/tokens/color-palette --foreground`
-              - `ui/tokens/color-palette --info`
               - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --success`
-              - `ui/tokens/color-palette --warning`
               - `ui/tokens/density --space-sm`
               - `ui/tokens/density --space-xs`
               - `ui/tokens/type-scale --font-scale`
@@ -68299,9 +68234,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --background`
           - `ui/tokens/color-palette --border`
           - `ui/tokens/color-palette --foreground`
-          - `ui/tokens/color-palette --info`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
+          - `ui/tokens/color-palette --primary`
           - `ui/tokens/density --chrome-pad-x`
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
@@ -69574,7 +69509,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `adhoc-actions` "open" → `OpenAdhocAction`
               - `backlog-actions` "adopt" → `AdoptAction`
               - `backlog-actions` "drop" → `DropAction`
-            - Uses: 77 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/plugins/pane/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/plugins/pane/REFERENCE.md)
+            - Uses: 78 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/plugins/pane/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/plugins/pane/REFERENCE.md)
               - `primitives/css/ui-kit` ×9
               - `network/live/live-state` ×5
               - `primitives/data-view` ×5
@@ -69586,6 +69521,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/badge` ×2
               - `primitives/css/control-panel` ×2
               - `primitives/css/rigid` ×2
+              - `primitives/css/status-dot` ×2
               - `primitives/editable-field` ×2
               - `primitives/link-gesture` ×2
               - `tasks/task-detail` ×2
@@ -69603,7 +69539,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/row.Row`
               - `primitives/css/spacing.Stack`
-              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/switch.Switch`
               - `primitives/css/text.Text`
               - `primitives/css/toggle-chip.SegmentedControl`
@@ -73048,9 +72983,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 583 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×132
-              - `conversations` ×94
+            - Tokens used by: 575 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×128
+              - `conversations` ×92
               - `primitives` ×86
               - `debug` ×44
               - `page` ×34
@@ -73062,11 +72997,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `active-data` ×7
               - `apps-core` ×7
               - `stats` ×7
-              - `build` ×6
               - `infra` ×6
               - `reorder` ×6
               - `shell` ×6
               - `auth` ×5
+              - `build` ×5
               - `review` ×5
               - `companions` ×4
               - `hints` ×3
@@ -73074,7 +73009,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `code-explorer` ×2
               - `config_v2` ×2
               - `integrations` ×2
-              - `runs` ×2
               - `screenshot` ×2
               - `search` ×2
               - `audience/developer-mark`
@@ -73086,6 +73020,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `music/chord-box`
               - `network/live/live-state`
               - `release/runs-arm`
+              - `runs`
               - `tag-tree/picker`
               - `upstream`
               - `wish`

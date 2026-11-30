@@ -152,7 +152,8 @@ describe("the base field schema over the runs source", () => {
     expect(fields.find((f) => f.id === "outcome")?.options?.[0]).toMatchObject({
       value: "running",
       label: "Running",
-      variant: "warning",
+      // Running is work in flight: the live tone's badge variant.
+      variant: "info",
     });
   });
 
