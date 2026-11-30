@@ -165,11 +165,16 @@ func (g *lifecycleGate) isReplaced() bool {
 type generationState struct {
 	Worktrees []worktreeState `json:"worktrees"`
 	Deploy    *deployState    `json:"deploy,omitempty"`
+	// HeldServices: every supervised service held (Supervisor.Hold), by
+	// name — the successor adopts them held (AdoptAll).
+	HeldServices map[string]ServiceHold `json:"heldServices,omitempty"`
 }
 
 type worktreeState struct {
 	Name         string `json:"name"`
 	Held         bool   `json:"held,omitempty"`
+	HeldReason   string `json:"heldReason,omitempty"`
+	HeldSince    int64  `json:"heldSince,omitempty"`
 	BrokenErr    string `json:"brokenErr,omitempty"`
 	BrokenUntil  int64  `json:"brokenUntil,omitempty"`
 	LastActivity int64  `json:"lastActivity,omitempty"`
@@ -185,15 +190,24 @@ type deployState struct {
 
 // exportState reads what the successor needs. Called frozen: every worktree
 // is idle, running or broken.
-func exportState(reg *Registry, d *mainDeployer) generationState {
+func exportState(reg *Registry, d *mainDeployer, sup *Supervisor) generationState {
 	var st generationState
+	if sup != nil {
+		if held := sup.HeldServices(); len(held) > 0 {
+			st.HeldServices = held
+		}
+	}
 	for _, wt := range reg.List() {
 		ws := worktreeState{Name: wt.Name}
 		wt.mu.Lock()
 		ws.LastActivity = wt.lastActivity.UnixMilli()
 		switch p := wt.phase.(type) {
 		case phaseIdle:
-			ws.Held = p.held
+			if p.hold != nil {
+				ws.Held = true
+				ws.HeldReason = p.hold.reason
+				ws.HeldSince = p.hold.since.UnixMilli()
+			}
 		case phaseBroken:
 			if p.err != nil {
 				ws.BrokenErr = p.err.Error()
@@ -454,7 +468,7 @@ func (h *handover) run(ctx context.Context, req *launchRequest) (int, time.Durat
 	if err != nil {
 		return 0, 0, err
 	}
-	state, err := json.Marshal(exportState(h.reg, h.deploy))
+	state, err := json.Marshal(exportState(h.reg, h.deploy, h.sup))
 	if err != nil {
 		h.gate.unfreeze()
 		return 0, 0, err

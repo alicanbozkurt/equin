@@ -29,6 +29,14 @@ describe("holdBackendDown", () => {
     ]);
   });
 
+  test("a reason travels with the hold", async () => {
+    gatewayAnswers(() => Response.json({ held: true }));
+    await holdBackendDown(ns, 8700, { reason: "Migrating PostgreSQL 18 → 19" });
+    expect(calls).toEqual([
+      "http://localhost:8700/gateway/worktrees/sonata.att-1-x/stop?hold=1&reason=Migrating+PostgreSQL+18+%E2%86%92+19",
+    ]);
+  });
+
   test("a stop the gateway did not hold is refused", () => {
     gatewayAnswers(() => Response.json({ held: false }));
     expect(holdBackendDown(ns, 8700)).rejects.toThrow(BackendHoldError);

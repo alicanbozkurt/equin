@@ -28,6 +28,9 @@ const (
 	ServiceStarting
 	ServiceRunning
 	ServiceCrashed
+	// ServiceHeld: stood down on purpose (Supervisor.Hold) — the watchdog
+	// leaves it alone, whatever its probe says, until Release.
+	ServiceHeld
 )
 
 func (s ServiceState) String() string {
@@ -40,6 +43,8 @@ func (s ServiceState) String() string {
 		return "running"
 	case ServiceCrashed:
 		return "crashed"
+	case ServiceHeld:
+		return "held"
 	default:
 		return "unknown"
 	}
@@ -111,6 +116,21 @@ type Service struct {
 	// it had been up when a watchdog found it down.
 	runningSince time.Time
 	watchStop    chan struct{}
+	// hold is why and since when the service is held; nil unless state is
+	// ServiceHeld.
+	hold *ServiceHold
+
+	// opMu serializes what acts on the daemon itself: one watchdog check
+	// (probe, then re-start), a hold, a release. So a hold that lands while
+	// the watchdog is mid-recovery waits that recovery out instead of being
+	// overwritten by it, and no watchdog re-start begins once a hold is set.
+	opMu sync.Mutex
+}
+
+// ServiceHold is a held service's hold, as /gateway/services shows it.
+type ServiceHold struct {
+	Reason string    `json:"reason"`
+	Since  time.Time `json:"since"`
 }
 
 // setState transitions the service. Reaching ServiceRunning clears lastErr here
@@ -149,11 +169,16 @@ func (s *Service) getState() ServiceState {
 func (s *Service) snapshot() ServiceSnapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return ServiceSnapshot{
+	snap := ServiceSnapshot{
 		Name:  s.config.Name,
 		State: s.state.String(),
 		Error: s.lastErr,
 	}
+	if s.hold != nil {
+		h := *s.hold
+		snap.Held = &h
+	}
+	return snap
 }
 
 // ServiceSnapshot is the JSON shape returned by /gateway/services.
@@ -163,6 +188,9 @@ type ServiceSnapshot struct {
 	// omitempty keeps a healthy service's JSON byte-identical to what it was
 	// before the field existed — consumers only ever see `error` on a failure.
 	Error string `json:"error,omitempty"`
+	// Held: why and since when the service is held (state "held"); omitted
+	// otherwise, so a healthy service's JSON stays as it was.
+	Held *ServiceHold `json:"held,omitempty"`
 }
 
 // Supervisor manages a set of services read from database.json.
@@ -181,6 +209,17 @@ type Supervisor struct {
 	// startCommandTimeout bounds one run of a start command
 	// (defaultStartCommandTimeout; tests shorten it).
 	startCommandTimeout time.Duration
+
+	// runCtx is the context StartAll / AdoptAll ran under — the gateway's
+	// life — which a Release's start and the watchdog it re-arms run under,
+	// rather than the releasing request's.
+	ctxMu  sync.Mutex
+	runCtx context.Context
+
+	// gate is the generation's lifecycle gate (nil: none): a hold or a release
+	// is a lifecycle transition, so a handover's frozen state — which carries
+	// the holds (HeldServices) — never races one.
+	gate *lifecycleGate
 }
 
 const (
@@ -257,6 +296,7 @@ func parseReadyProbe(raw json.RawMessage) (ReadyProbe, error) {
 // StartAll starts every service sequentially: exec start command, wait for
 // readiness, arm watchdog.
 func (sup *Supervisor) StartAll(ctx context.Context) error {
+	sup.setRunCtx(ctx)
 	for _, svc := range sup.services {
 		if err := sup.startService(ctx, svc); err != nil {
 			return fmt.Errorf("service %q: %w", svc.config.Name, err)
@@ -268,8 +308,23 @@ func (sup *Supervisor) StartAll(ctx context.Context) error {
 // AdoptAll takes over services a predecessor generation supervised: one that
 // answers its probe is running (its watchdog armed, no start command run);
 // one that does not is started as at boot.
-func (sup *Supervisor) AdoptAll(ctx context.Context) error {
+//
+// A service the predecessor held (heldByName, from the handover's state) stays
+// held: a handover is not a restart, and the holder is mid-way through what it
+// held the service for (a Postgres upgrade with the cluster stopped). It is
+// neither probed nor started; its watchdog is armed for after its release.
+func (sup *Supervisor) AdoptAll(ctx context.Context, heldByName map[string]ServiceHold) error {
+	sup.setRunCtx(ctx)
 	for _, svc := range sup.services {
+		if h, ok := heldByName[svc.config.Name]; ok {
+			svc.mu.Lock()
+			svc.state = ServiceHeld
+			svc.hold = &h
+			svc.mu.Unlock()
+			slog.Info("supervisor: service adopted held", "name", svc.config.Name, "reason", h.Reason)
+			sup.startWatchdog(ctx, svc)
+			continue
+		}
 		if err := svc.probe.Check(probeTimeout); err == nil {
 			svc.setState(ServiceRunning)
 			slog.Info("supervisor: service adopted", "name", svc.config.Name)
@@ -464,18 +519,37 @@ func (sup *Supervisor) runWatchdog(ctx context.Context, svc *Service, stop <-cha
 		case <-stop:
 			return
 		case <-t.C:
-			if svc.getState() != ServiceRunning {
-				continue
-			}
-			probeErr := svc.probe.Check(probeTimeout)
-			if probeErr == nil {
-				continue
-			}
-			if !sup.recoverService(ctx, svc, probeErr) {
+			if !sup.watchOnce(ctx, svc, stop) {
 				return
 			}
 		}
 	}
+}
+
+// watchOnce is one watchdog check under the service's opMu: nothing to do
+// unless the service is running (a held one is left alone), else probe it and
+// recover an outage. False when the service was left Crashed: the watchdog
+// ends, and is cleared here — still under opMu, so a Release that follows
+// arms a new one rather than finding this one's stop channel still set.
+func (sup *Supervisor) watchOnce(ctx context.Context, svc *Service, stop <-chan struct{}) bool {
+	svc.opMu.Lock()
+	defer svc.opMu.Unlock()
+	if svc.getState() != ServiceRunning {
+		return true
+	}
+	probeErr := svc.probe.Check(probeTimeout)
+	if probeErr == nil {
+		return true
+	}
+	if sup.recoverService(ctx, svc, probeErr) {
+		return true
+	}
+	svc.mu.Lock()
+	if svc.watchStop != nil && (<-chan struct{})(svc.watchStop) == stop {
+		svc.watchStop = nil
+	}
+	svc.mu.Unlock()
+	return false
 }
 
 // recoverService handles one outage the watchdog found: re-runs the start
@@ -514,4 +588,115 @@ func (sup *Supervisor) recoverService(ctx context.Context, svc *Service, probeEr
 	slog.Info("supervisor: service re-started successfully", "name", name)
 	sup.reportServiceDown(outage.settle(outcomeRecovered, time.Now(), out, nil))
 	return true
+}
+
+// ─── hold / release ──────────────────────────────────────────
+
+// ErrUnknownService: no supervised service has that name.
+var ErrUnknownService = errors.New("unknown service")
+
+// ErrServiceNotHeld: a release of a service that is not held.
+var ErrServiceNotHeld = errors.New("service is not held")
+
+// Hold stands the named service's watchdog down, so its daemon can be stopped
+// on purpose (a Postgres major upgrade) without being re-started within one
+// watchdog interval and filed as an outage. It does not stop the daemon: the
+// holder does. Holding a held service keeps its hold and takes the new
+// reason. In memory only: a gateway restart starts every service again (a
+// handover carries the hold — AdoptAll).
+func (sup *Supervisor) Hold(ctx context.Context, name, reason string) (ServiceSnapshot, error) {
+	svc := sup.find(name)
+	if svc == nil {
+		return ServiceSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownService, name)
+	}
+	release, err := sup.gate.enter(ctx)
+	if err != nil {
+		return ServiceSnapshot{}, err
+	}
+	defer release()
+	// Waits out a watchdog check in flight: a recovery it already began ends
+	// before the hold is set, and none begins after.
+	svc.opMu.Lock()
+	defer svc.opMu.Unlock()
+	svc.mu.Lock()
+	if svc.hold == nil {
+		svc.hold = &ServiceHold{Since: time.Now()}
+	}
+	svc.hold.Reason = reason
+	svc.state = ServiceHeld
+	svc.mu.Unlock()
+	slog.Info("supervisor: service held", "name", name, "reason", reason)
+	return svc.snapshot(), nil
+}
+
+// Release ends a hold: runs the start command, waits for readiness and re-arms
+// the watchdog — the watchdog's re-start without an outage to file, since the
+// service was down on purpose. A start that fails leaves the service Crashed
+// with its reason — no longer held, as it is not down on purpose any more —
+// and returns the error. The start runs under the gateway's
+// own context, not the caller's (ctx only bounds the wait on the lifecycle
+// gate): a caller hanging up must not kill the start mid-way.
+func (sup *Supervisor) Release(ctx context.Context, name string) (ServiceSnapshot, error) {
+	svc := sup.find(name)
+	if svc == nil {
+		return ServiceSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownService, name)
+	}
+	release, err := sup.gate.enter(ctx)
+	if err != nil {
+		return ServiceSnapshot{}, err
+	}
+	defer release()
+	svc.opMu.Lock()
+	defer svc.opMu.Unlock()
+	svc.mu.Lock()
+	if svc.state != ServiceHeld {
+		svc.mu.Unlock()
+		return svc.snapshot(), fmt.Errorf("%w: %s", ErrServiceNotHeld, name)
+	}
+	svc.hold = nil
+	svc.state = ServiceStarting
+	svc.mu.Unlock()
+	slog.Info("supervisor: releasing held service", "name", name)
+	if err := sup.startService(sup.ctx(), svc); err != nil {
+		slog.Error("supervisor: held service did not come back", "name", name, "err", err)
+		return svc.snapshot(), err
+	}
+	return svc.snapshot(), nil
+}
+
+func (sup *Supervisor) find(name string) *Service {
+	for _, svc := range sup.services {
+		if svc.config.Name == name {
+			return svc
+		}
+	}
+	return nil
+}
+
+func (sup *Supervisor) setRunCtx(ctx context.Context) {
+	sup.ctxMu.Lock()
+	sup.runCtx = ctx
+	sup.ctxMu.Unlock()
+}
+
+func (sup *Supervisor) ctx() context.Context {
+	sup.ctxMu.Lock()
+	defer sup.ctxMu.Unlock()
+	if sup.runCtx == nil {
+		return context.Background()
+	}
+	return sup.runCtx
+}
+
+// HeldServices is every held service's hold by name, for a handover's state.
+func (sup *Supervisor) HeldServices() map[string]ServiceHold {
+	out := map[string]ServiceHold{}
+	for _, svc := range sup.services {
+		svc.mu.Lock()
+		if svc.hold != nil {
+			out[svc.config.Name] = *svc.hold
+		}
+		svc.mu.Unlock()
+	}
+	return out
 }

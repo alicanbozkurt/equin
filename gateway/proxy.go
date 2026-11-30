@@ -260,6 +260,12 @@ func serveRevalidated(w http.ResponseWriter, r *http.Request, file string) {
 // plain shell: the plain shell would silently hide the page's text from every
 // crawler while looking fine in a browser.
 func serveShell(w http.ResponseWriter, r *http.Request, wt *Worktree, webDir string) {
+	// A held backend cannot serve the app the shell would load: the page says
+	// why instead, and reloads itself once the hold ends (held_page.go).
+	if reason, _, held := wt.HoldOf(); held {
+		serveHeldPage(w, reason)
+		return
+	}
 	indexPath := filepath.Join(webDir, indexURL)
 	prestartBackend(r, wt)
 	w.Header().Set("Cache-Control", "no-cache")
@@ -397,6 +403,11 @@ func prestartBackend(r *http.Request, wt *Worktree) {
 // client router can handle it (including paths with extensions like /file/foo.ts)
 // — except /artifacts/*, which never falls back (see below).
 func (p *Proxy) handleStatic(w http.ResponseWriter, r *http.Request, wt *Worktree) {
+	if r.Header.Get(awaitReleaseHeader) != "" {
+		// The held page's wait (held_page.go): never a file, never the shell.
+		awaitRelease(w, r, wt)
+		return
+	}
 	webDir := wt.Spec().Web
 	if webDir == "" {
 		// Headless backend (e.g. central) — no static bundle to serve.
@@ -570,6 +581,50 @@ func (p *Proxy) handleGatewayAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	const servicesPrefix = "/gateway/services/"
+	// POST …/<name>/hold?reason=… stands the service's watchdog down (the
+	// holder then stops the daemon); POST …/<name>/release starts it again and
+	// re-arms the watchdog (Supervisor.Hold / Release).
+	if strings.HasPrefix(r.URL.Path, servicesPrefix) && r.Method == http.MethodPost {
+		rest := strings.TrimPrefix(r.URL.Path, servicesPrefix)
+		name, action, ok := strings.Cut(rest, "/")
+		if !ok || name == "" {
+			http.NotFound(w, r)
+			return
+		}
+		var snap ServiceSnapshot
+		var err error
+		switch action {
+		case "hold":
+			reason := strings.TrimSpace(r.URL.Query().Get("reason"))
+			if reason == "" {
+				http.Error(w, "a service hold needs ?reason=<why>: it is what /gateway/services shows while the service is down", http.StatusBadRequest)
+				return
+			}
+			snap, err = p.sup.Hold(r.Context(), name, reason)
+		case "release":
+			snap, err = p.sup.Release(r.Context(), name)
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			if p.handover.forwardIfHandedOver(w, r, err) {
+				return
+			}
+			switch {
+			case errors.Is(err, ErrUnknownService):
+				http.Error(w, err.Error(), http.StatusNotFound)
+			case errors.Is(err, ErrServiceNotHeld):
+				http.Error(w, err.Error(), http.StatusConflict)
+			default:
+				http.Error(w, action+" failed: "+err.Error(), http.StatusInternalServerError)
+			}
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(snap)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, servicesPrefix) && r.Method == http.MethodGet {
 		name := strings.TrimPrefix(r.URL.Path, servicesPrefix)
 		name = strings.TrimSuffix(name, "/status")
@@ -677,6 +732,8 @@ func (p *Proxy) handleGatewayAPI(w http.ResponseWriter, r *http.Request) {
 			// ?hold=1: stop and HOLD it down — no request cold-starts it until
 			// a deploy start (POST …/restart) does. The step before replacing
 			// the namespace's data (Worktree.StopHeld).
+			// &reason=<text>: why, in words for whoever loads the app
+			// meanwhile — the held page shows it (held_page.go).
 			if wt.Pinned() {
 				http.Error(w, name+" is pinned and is never stopped", http.StatusConflict)
 				return
@@ -687,7 +744,8 @@ func (p *Proxy) handleGatewayAPI(w http.ResponseWriter, r *http.Request) {
 			// (terminateBackend ends the grace when its context does).
 			stop := wt.Stop
 			if held {
-				stop = wt.StopHeld
+				reason := r.URL.Query().Get("reason")
+				stop = func(ctx context.Context) error { return wt.StopHeld(ctx, reason) }
 			}
 			if err := stop(context.WithoutCancel(r.Context())); err != nil {
 				if p.handover.forwardIfHandedOver(w, r, err) {

@@ -434,6 +434,7 @@ func main() {
 		deployer.spawner = cfg.spawner()
 		deployer.gate = cfg.Gate
 	}
+	sup.gate = cfg.Gate
 
 	if adopting {
 		// The predecessor's children are this generation's now: its backends
@@ -491,7 +492,11 @@ func main() {
 	// and watches them, and starts only one that does not answer.
 	startServices := sup.StartAll
 	if adopting {
-		startServices = sup.AdoptAll
+		var heldServices map[string]ServiceHold
+		if inherited != nil {
+			heldServices = inherited.HeldServices
+		}
+		startServices = func(ctx context.Context) error { return sup.AdoptAll(ctx, heldServices) }
 	}
 	if err := startServices(ctx); err != nil {
 		fatal(fmt.Sprintf("gateway: fatal: managed service failed to start: %v", err),

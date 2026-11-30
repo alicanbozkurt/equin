@@ -38,7 +38,36 @@ type phase interface {
 // cold-starts a backend onto data that is about to vanish under it. Only a
 // deploy start (POST …/restart) leaves a held idle — the caller's own "the data
 // is ready, boot onto it" (see Worktree.Stop).
-type phaseIdle struct{ held bool }
+//
+// hold is nil when the idle is plain. It is a pointer so that re-holding a
+// held worktree (a new reason) keeps the same hold — and the same released
+// channel its waiters watch.
+type phaseIdle struct{ hold *backendHold }
+
+// backendHold is one hold on a worktree's backend: why (shown to whoever
+// loads the app meanwhile — the gateway's held page), since when, and the
+// channel closed the moment the phase leaves it (Worktree.setPhase), which a
+// held page's long wait answers on.
+//
+// Every field is guarded by the owning Worktree's mu.
+type backendHold struct {
+	reason   string
+	since    time.Time
+	released chan struct{}
+}
+
+func newBackendHold(reason string, since time.Time) *backendHold {
+	return &backendHold{reason: reason, since: since, released: make(chan struct{})}
+}
+
+// err is what traffic to the held worktree is answered with: ErrHeld, with
+// the hold's reason when it has one.
+func (h *backendHold) err() error {
+	if h.reason == "" {
+		return ErrHeld
+	}
+	return fmt.Errorf("%s: %w", h.reason, ErrHeld)
+}
 
 // phaseStarting: a boot is in flight; every caller waits on it.
 type phaseStarting struct{ spawn *spawnAttempt }

@@ -59,15 +59,22 @@ const HeldStatus = z.object({ held: z.boolean().optional() });
  * wrong port would read as that while the backend serves on. A backend passes
  * `servedGatewayPort()`, a CLI process `gatewayPortSync()`
  * (`infra/launcher/gateway-port`).
+ *
+ * `reason` says why, in words for whoever loads the app meanwhile
+ * ("Migrating PostgreSQL 18 → 19"): the gateway's held page shows it while
+ * the hold lasts (`gateway/held_page.go`).
  */
 export async function holdBackendDown(
   ns: Namespace,
   gatewayPort: number,
+  opts: { reason?: string } = {},
 ): Promise<HeldBackend> {
+  const query = new URLSearchParams({ hold: "1" });
+  if (opts.reason) query.set("reason", opts.reason);
   let resp: Response;
   try {
     resp = await fetch(
-      `${gatewayWorktreeUrl(ns, gatewayPort, "stop")}?hold=1`,
+      `${gatewayWorktreeUrl(ns, gatewayPort, "stop")}?${query}`,
       {
         method: "POST",
         signal: awakeTimeoutSignal(60_000),

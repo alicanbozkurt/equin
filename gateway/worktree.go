@@ -159,14 +159,20 @@ type WorktreeStatus struct {
 	// Held: stopped with a hold (Worktree.StopHeld) — idle, and traffic does
 	// not cold-start it until a deploy start does.
 	Held bool `json:"held"`
+	// HeldReason: why, as the holder said it (`stop?hold=1&reason=…`); what
+	// the held page shows. Omitted when not held or held with no reason.
+	HeldReason string `json:"heldReason,omitempty"`
+	// HeldSince: when the hold began; omitted when not held.
+	HeldSince *time.Time `json:"heldSince,omitempty"`
 }
 
 var (
 	ErrBroken      = errors.New("worktree in broken cooldown")
 	ErrSpawnFailed = errors.New("backend spawn failed")
 	ErrStopping    = errors.New("worktree is stopping")
-	// ErrHeld: the backend was stopped with a hold (Stop's held mode) while its
-	// data is replaced; only a deploy start boots it again.
+	// ErrHeld: the backend was stopped with a hold (StopHeld) while its data
+	// is replaced or upgraded; only a deploy start boots it again. A hold with
+	// a reason answers it prefixed by that reason (backendHold.err).
 	ErrHeld = errors.New("the backend is held down while its data is replaced; a deploy start (./equin build, or POST /gateway/worktrees/<name>/restart) boots it again")
 )
 
@@ -353,7 +359,8 @@ type Worktree struct {
 	// All other fields below are guarded by mu.
 	mu sync.Mutex
 	// phase is the lifecycle state and the backend(s) it holds, as one value
-	// (lifecycle.go). Never nil: NewWorktree starts it at phaseIdle.
+	// (lifecycle.go). Never nil: NewWorktree starts it at phaseIdle. Written
+	// only through setPhase, which ends a hold's waiters when it is left.
 	phase        phase
 	lastActivity time.Time
 
@@ -499,9 +506,10 @@ again:
 		return nil, ErrStopping
 
 	case phaseIdle:
-		if p.held && reason != StartDeploy {
+		if p.hold != nil && reason != StartDeploy {
+			err := p.hold.err()
 			w.mu.Unlock()
-			return nil, ErrHeld
+			return nil, err
 		}
 		// not held, or a deploy releasing the hold → fall through to spawn
 
@@ -539,7 +547,7 @@ again:
 		goto again
 	}
 	att := newSpawnAttempt()
-	w.phase = phaseStarting{spawn: att}
+	w.setPhase(phaseStarting{spawn: att})
 	spec := w.Spec()
 	w.mu.Unlock()
 	return w.coldStart(att, spec, nil, reason, cause)
@@ -588,7 +596,7 @@ func (w *Worktree) DeployStart(ctx context.Context, cand *DeploySpec, cause stri
 		return errDeployRaced
 	}
 	att := newSpawnAttempt()
-	w.phase = phaseStarting{spawn: att}
+	w.setPhase(phaseStarting{spawn: att})
 	w.mu.Unlock()
 	_, err = w.coldStart(att, cand.spec, cand, StartDeploy, cause)
 	return err
@@ -634,7 +642,7 @@ func (w *Worktree) coldStart(att *spawnAttempt, spec *Spec, cand *DeploySpec, re
 		exitedBk = bk
 	}
 	if spawnErr != nil {
-		w.phase = phaseBroken{err: spawnErr, until: time.Now().Add(w.cfg.BrokenCooldown)}
+		w.setPhase(phaseBroken{err: spawnErr, until: time.Now().Add(w.cfg.BrokenCooldown)})
 		w.mu.Unlock()
 		if exitedBk != nil {
 			w.releaseBackendArtifacts(exitedBk)
@@ -648,7 +656,7 @@ func (w *Worktree) coldStart(att *spawnAttempt, spec *Spec, cand *DeploySpec, re
 			// The candidate booted but cannot be made the spec: serve nothing
 			// from it. Idle, not broken — the previous spec boots on the next
 			// request, as it would have without this deploy.
-			w.phase = phaseIdle{}
+			w.setPhase(phaseIdle{})
 			w.mu.Unlock()
 			err = fmt.Errorf("commit spec: %w", err)
 			w.terminateBackend(context.Background(), bk, "deploy could not commit its spec")
@@ -658,7 +666,7 @@ func (w *Worktree) coldStart(att *spawnAttempt, spec *Spec, cand *DeploySpec, re
 			return nil, err
 		}
 	}
-	w.phase = runningOn(bk)
+	w.setPhase(runningOn(bk))
 	w.lastActivity = time.Now()
 	w.mu.Unlock()
 	att.settle(bk, nil)
@@ -752,7 +760,7 @@ func (w *Worktree) Restart(ctx context.Context, cand *DeploySpec) error {
 	}
 	oldBk := cur.bk
 	att := newSpawnAttempt()
-	w.phase = phaseRestarting{serving: oldBk, next: att}
+	w.setPhase(phaseRestarting{serving: oldBk, next: att})
 	newSocketPath := w.restartTargetPath(oldBk)
 	spec := w.Spec()
 	if cand != nil {
@@ -796,10 +804,10 @@ func (w *Worktree) Restart(ctx context.Context, cand *DeploySpec) error {
 		oldServing = true
 		commit()
 		if spawnErr == nil {
-			w.phase = runningOn(newBk)
+			w.setPhase(runningOn(newBk))
 			w.lastActivity = time.Now()
 		} else {
-			w.phase = runningOn(oldBk)
+			w.setPhase(runningOn(oldBk))
 		}
 	case phaseStarting:
 		if p.spawn != att {
@@ -810,11 +818,11 @@ func (w *Worktree) Restart(ctx context.Context, cand *DeploySpec) error {
 		// The old backend exited mid-restart; its callers wait on this boot.
 		commit()
 		if spawnErr == nil {
-			w.phase = runningOn(newBk)
+			w.setPhase(runningOn(newBk))
 			w.lastActivity = time.Now()
 		} else {
 			spawnErr = fmt.Errorf("%w: %v", ErrSpawnFailed, spawnErr)
-			w.phase = phaseBroken{err: spawnErr, until: time.Now().Add(w.cfg.BrokenCooldown)}
+			w.setPhase(phaseBroken{err: spawnErr, until: time.Now().Add(w.cfg.BrokenCooldown)})
 		}
 	default:
 		found := w.phase
@@ -923,7 +931,7 @@ func (w *Worktree) drainAndStop(bk *backend) {
 // Stop performs a graceful shutdown: SIGTERM → grace → SIGKILL. Idempotent.
 // A boot or hot restart in flight is waited out first (its owner ends its
 // phase), then whatever it settled to is stopped.
-func (w *Worktree) Stop(ctx context.Context) error { return w.stop(ctx, false) }
+func (w *Worktree) Stop(ctx context.Context) error { return w.stop(ctx, nil) }
 
 // StopHeld stops the backend like Stop and leaves the worktree HELD idle:
 // traffic gets ErrHeld instead of a cold start, until a deploy start
@@ -938,9 +946,37 @@ func (w *Worktree) Stop(ctx context.Context) error { return w.stop(ctx, false) }
 // The hold is set in the same critical section that ends the stop, so no
 // request can slip a cold start in between. A held worktree also leaves a
 // broken cooldown: the caller is about to replace what the failed boot ran on.
-func (w *Worktree) StopHeld(ctx context.Context) error { return w.stop(ctx, true) }
+//
+// reason says why, in words for whoever loads the app meanwhile ("Migrating
+// PostgreSQL 18 → 19"): the gateway's held page shows it, and traffic's
+// ErrHeld carries it. Empty is a hold with no reason given. Holding an
+// already-held worktree keeps its hold (and its since) and takes the new
+// reason when one is given.
+func (w *Worktree) StopHeld(ctx context.Context, reason string) error {
+	return w.stop(ctx, &holdRequest{reason: reason})
+}
 
-func (w *Worktree) stop(ctx context.Context, held bool) error {
+// holdRequest is a stop's hold: nil for a plain stop.
+type holdRequest struct{ reason string }
+
+// holdAfterStop is the idle phase a stop leaves, under w.mu: plain, or held —
+// the current hold kept (its reason updated when one is given) when the
+// worktree is already held, so its waiters keep watching the same release.
+func (w *Worktree) holdAfterStop(req *holdRequest) phaseIdle {
+	if req == nil {
+		return phaseIdle{}
+	}
+	if cur, ok := w.phase.(phaseIdle); ok && cur.hold != nil {
+		if req.reason != "" {
+			cur.hold.reason = req.reason
+		}
+		return cur
+	}
+	return phaseIdle{hold: newBackendHold(req.reason, time.Now())}
+}
+
+func (w *Worktree) stop(ctx context.Context, req *holdRequest) error {
+	held := req != nil
 	release, err := w.cfg.Gate.enter(ctx)
 	if err != nil {
 		return err
@@ -956,7 +992,7 @@ func (w *Worktree) stop(ctx context.Context, held bool) error {
 			wait = p.next.done
 		case phaseRunning:
 			bk := p.bk
-			w.phase = phaseStopping{bk: bk}
+			w.setPhase(phaseStopping{bk: bk})
 			w.mu.Unlock()
 
 			w.terminateBackend(ctx, bk, "stop")
@@ -964,7 +1000,7 @@ func (w *Worktree) stop(ctx context.Context, held bool) error {
 
 			w.mu.Lock()
 			if cur, ok := w.phase.(phaseStopping); ok && cur.bk == bk {
-				w.phase = phaseIdle{held: held}
+				w.setPhase(w.holdAfterStop(req))
 			}
 			w.mu.Unlock()
 			slog.Info("backend stopped", "worktree", w.Name, "held", held)
@@ -980,7 +1016,7 @@ func (w *Worktree) stop(ctx context.Context, held bool) error {
 			return nil
 		default: // idle, broken
 			if held {
-				w.phase = phaseIdle{held: true}
+				w.setPhase(w.holdAfterStop(req))
 			}
 			w.mu.Unlock()
 			return nil
@@ -1011,8 +1047,14 @@ func (w *Worktree) Snapshot() WorktreeStatus {
 	if p, ok := w.phase.(phaseBroken); ok && p.err != nil {
 		lastSpawnErr = p.err.Error()
 	}
-	idle, isIdle := w.phase.(phaseIdle)
-	held := isIdle && idle.held
+	var held bool
+	var heldReason string
+	var heldSince *time.Time
+	if idle, ok := w.phase.(phaseIdle); ok && idle.hold != nil {
+		held, heldReason = true, idle.hold.reason
+		since := idle.hold.since
+		heldSince = &since
+	}
 	w.mu.Unlock()
 	spec := w.Spec()
 	var socketPath string
@@ -1031,7 +1073,33 @@ func (w *Worktree) Snapshot() WorktreeStatus {
 		Web:          spec.Web,
 		LastSpawnErr: lastSpawnErr,
 		Held:         held,
+		HeldReason:   heldReason,
+		HeldSince:    heldSince,
 	}
+}
+
+// setPhase is the one write of w.phase (under w.mu). Leaving a held idle for
+// anything but the same hold closes that hold's released channel, so a held
+// page waiting on it reloads the moment the hold ends — whichever transition
+// ends it, with no call site that could forget to say so.
+func (w *Worktree) setPhase(next phase) {
+	if cur, ok := w.phase.(phaseIdle); ok && cur.hold != nil {
+		if n, ok := next.(phaseIdle); !ok || n.hold != cur.hold {
+			close(cur.hold.released)
+		}
+	}
+	w.phase = next
+}
+
+// HoldOf reads the worktree's hold: its reason and the channel closed when it
+// ends; held is false (and released nil) when the worktree is not held.
+func (w *Worktree) HoldOf() (reason string, released <-chan struct{}, held bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if p, ok := w.phase.(phaseIdle); ok && p.hold != nil {
+		return p.hold.reason, p.hold.released, true
+	}
+	return "", nil, false
 }
 
 // Pinned reports whether this worktree's backend must live until gateway
@@ -1306,12 +1374,12 @@ func (w *Worktree) onBackendExit(bk *backend, st childStatus, exitedAt time.Time
 	switch p := w.phase.(type) {
 	case phaseRunning:
 		if p.bk == bk {
-			w.phase = phaseIdle{}
+			w.setPhase(phaseIdle{})
 			ended = "idle"
 		}
 	case phaseRestarting:
 		if p.serving == bk {
-			w.phase = phaseStarting{spawn: p.next}
+			w.setPhase(phaseStarting{spawn: p.next})
 			ended = "waiting on the hot restart's successor"
 		}
 	}

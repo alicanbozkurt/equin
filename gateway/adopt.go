@@ -207,7 +207,7 @@ func (w *Worktree) adoptBackend(c *child, tag childTag, ws worktreeState, vouche
 		go w.drainAfterPredecessor(bk)
 		return false
 	}
-	w.phase = runningOn(bk)
+	w.setPhase(runningOn(bk))
 	if ws.LastActivity > 0 {
 		w.lastActivity = time.UnixMilli(ws.LastActivity)
 	} else {
@@ -227,9 +227,13 @@ func (w *Worktree) restoreIdleState(ws worktreeState) {
 	}
 	switch {
 	case ws.Held:
-		w.phase = phaseIdle{held: true}
+		since := time.Now()
+		if ws.HeldSince > 0 {
+			since = time.UnixMilli(ws.HeldSince)
+		}
+		w.setPhase(phaseIdle{hold: newBackendHold(ws.HeldReason, since)})
 	case ws.BrokenErr != "":
-		w.phase = phaseBroken{err: errString(ws.BrokenErr), until: time.UnixMilli(ws.BrokenUntil)}
+		w.setPhase(phaseBroken{err: errString(ws.BrokenErr), until: time.UnixMilli(ws.BrokenUntil)})
 	}
 	if ws.LastActivity > 0 {
 		w.lastActivity = time.UnixMilli(ws.LastActivity)
