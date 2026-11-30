@@ -616,7 +616,6 @@ export const compositionsConfig = defineConfig({
               "!conversations.conversation-view.push-and-exit.**",
               "!tasks.automations.**",
               "!tasks.reports-investigation.**",
-              "!tasks.sidequest-autopilot.**",
               "!tasks.outcome-report.**",
               // The task detail's Triage card: it imports automations (the
               // prompt renderer, the approve footer's launch decision), so it

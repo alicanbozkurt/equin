@@ -1,4 +1,4 @@
-// @hash 6aaa02fe3bde
+// @hash fb2e1659d589
 {
   "manifests": [
     {
@@ -229,7 +229,6 @@
         "!conversations.conversation-view.push-and-exit.**",
         "!tasks.automations.**",
         "!tasks.reports-investigation.**",
-        "!tasks.sidequest-autopilot.**",
         "!tasks.outcome-report.**",
         "!tasks.task-triage",
         "!tasks.supervisor-roles.spend",

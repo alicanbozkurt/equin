@@ -1,4 +1,5 @@
 import { defineConfig } from "@plugins/config_v2/core";
+import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
 import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
 import { multilineTextField } from "@plugins/fields/plugins/multiline-text/plugins/config/core";
 import { dynamicEnumField } from "@plugins/fields/plugins/dynamic-enum/plugins/config/core";
@@ -93,12 +94,18 @@ export const triageModelField = dynamicEnumField({
 });
 
 /**
- * Task triage's config (Settings → Config): the model a run reads with, how
- * many run at once, when a read goes stale, and the prompt each run starts
- * with. Stored as `config/tasks/task-triage/config.origin.jsonc`.
+ * Task triage's config (Settings → Config): whether new sidequests are
+ * triaged on their own, the model a run reads with, how many run at once, when
+ * a read goes stale, and the prompt each run starts with. Stored as `config/tasks/task-triage/config.origin.jsonc`.
  */
 export const taskTriageConfig = defineConfig({
   fields: {
+    triageSidequests: boolField({
+      label: "Triage new sidequests automatically",
+      description:
+        "Queue a read of each sidequest that becomes ready and has none (main only). Off, a task is triaged only when someone asks (its Triage card).",
+      default: true,
+    }),
     model: triageModelField,
     concurrency: intField({
       label: "At once",

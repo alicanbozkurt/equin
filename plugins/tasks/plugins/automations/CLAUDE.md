@@ -8,12 +8,14 @@ Things that start agents with nobody clicking anything. Two kinds:
 - **launch** — `candidates` names EXISTING tasks, best first; the automation
   launches agents on the ones **a person approved** — never any other — at most
   `concurrency` at a time, the next one when a slot frees, and at most
-  `maxLaunches` per turn-on, after which it turns itself off (the sidequest
-  autopilot).
+  `maxLaunches` per turn-on, after which it turns itself off. No automation
+  uses it since the Sidequest autopilot was removed (superseded by supervisor
+  roles); it is slated for removal.
 
 Design: `research/2026-10-07-global-automations.md`; triggers and prompt: `research/2026-10-07-global-automations-triggers-and-reports-v2.md`;
-the launch kind: `research/2026-10-10-tasks-sidequest-autopilot.md`; approval and
-the total cap: `research/2026-10-11-tasks-sidequest-autopilot-v2.md`.
+the launch kind (designed for the since-removed Sidequest autopilot):
+`research/2026-10-10-tasks-sidequest-autopilot.md`; approval and the total cap:
+`research/2026-10-11-tasks-sidequest-autopilot-v2.md`.
 
 ## Declaring one
 
@@ -49,13 +51,13 @@ instead of `categoryId` / `detect` (it files nothing, so it stamps no
 category):
 
 ```ts
-export const autopilotConfig = defineLaunchAutomationConfig("sidequest-autopilot", {
+export const autopilotConfig = defineLaunchAutomationConfig("autopilot", {
   push: "safe", trigger: "event", settleMinutes: 2,
   concurrency: 2, prompt: AUTOPILOT_PROMPT,
 }, { runUntil: textField({ … }) });
 
 export const autopilot = defineAutomation({
-  kind: "launch", id: "sidequest-autopilot", label, icon, description,
+  kind: "launch", id: "autopilot", label, icon, description,
   config: autopilotConfig, triggers: { kinds: ["event"], eventLabel }, inProcess,
   promptVariables: [{ name: "title", … }, …],
   candidates: async ({ settings, config, signal }) =>
@@ -96,7 +98,7 @@ around its settings.
   (`releaseLaunchedTask`), its config changes (turning it on starts it), and at
   boot (what settled while the backend was down announced nothing). The
   trigger is then only for *new work appearing* — a launch-kind automation
-  declares the event that says a candidate may have appeared (the autopilot:
+  declares the event that says a candidate may have appeared (e.g.
   a task becoming `new`); a schedule would only be a coarse substitute for it.
   Gap, by design: a task that becomes a candidate WITHOUT that event (e.g. an
   existing task switched to the sidequest track) waits for the next wake.
@@ -220,7 +222,7 @@ Every run logs one line to the `automations` log channel.
 Behavior (Enabled, Model, At once for a launch kind, Push), Trigger (kind,
 schedule presets / cron, or the settle wait), the `Automations.Section`
 contributions for this automation (a render slot keyed by `automationId` —
-e.g. the autopilot's Run until), Sources,
+e.g. an automation's own settings), Sources,
 Prompt (the template; "Customized" when the user layer supplies it, Reset to
 default through config_v2's `resetConfigField`; a template naming an unknown
 variable is not saved), History (filed and started tasks; a row opens its task, whose
@@ -302,9 +304,7 @@ A trigger on `tasks.statusChanged` (`automations.task-status`):
     - `automation-detail.actions`
   - Slot contributors:
     - `Automations.Config` ← `infra.deps.updates`
-    - `Automations.Config` ← `tasks.sidequest-autopilot`
     - `Automations.Config` ← `upstream`
-    - `Automations.Section` ← `tasks.sidequest-autopilot`
     - `automations.actions` ← `primitives.pane`
     - `automation-detail.actions` ← `primitives.pane`
   - Contributes:
@@ -514,7 +514,6 @@ A trigger on `tasks.statusChanged` (`automations.task-status`):
     - `ui/tokens/type-scale --line-height-caption`
   - Imported by:
     - `infra/deps/updates`
-    - `tasks/sidequest-autopilot`
     - `tasks/supervisor-roles/spend`
     - `tasks/task-triage`
     - `upstream`

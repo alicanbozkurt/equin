@@ -229,7 +229,7 @@ count accumulates across drops.
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
-  - Imported by: 85 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 84 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug` ×15
     - `apps` ×13
     - `infra` ×12
@@ -242,7 +242,6 @@ count accumulates across drops.
     - `companions` ×2
     - `integrations` ×2
     - `reports` ×2
-    - `tasks` ×2
     - `active-data/show-me`
     - `apps-core/app-preload`
     - `backup`
@@ -251,6 +250,7 @@ count accumulates across drops.
     - `primitives/log-channels/memory-persistence`
     - `release`
     - `shell/toast`
+    - `tasks/automations`
     - `upstream`
   - Endpoint callers: `log-files`
 - Exemptions:

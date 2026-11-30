@@ -18535,8 +18535,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 118 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×118
+    - Slot contributors: 117 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×117
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -18809,11 +18809,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withOverrideLegend`
       - `withValueAtMergePath`
   - Cross-plugin:
-    - Imported by: 169 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+    - Imported by: 168 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×45
       - `debug` ×18
       - `conversations` ×15
-      - `tasks` ×14
+      - `tasks` ×13
       - `backup` ×12
       - `ui` ×11
       - `config_v2` ×9
@@ -24269,7 +24269,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `infra/deps/updates`
                   - `tasks/automations`
                   - `tasks/mandate-presets`
-                  - `tasks/sidequest-autopilot`
                   - `upstream`
             - **`exit-precondition`** — What must hold before an agent may close with exit_clean: the ExitClean.Precondition collection (each owning plugin contributes its check) and exitCleanRefusals, which exit_clean runs before closing. A leaf, so contributors need not import push-and-exit.
               - Cross-plugin:
@@ -33120,12 +33119,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `intField`
               - `intSample`
           - Cross-plugin:
-            - Imported by: 71 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
+            - Imported by: 70 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
               - `apps` ×22
               - `debug` ×14
               - `conversations` ×9
-              - `tasks` ×7
               - `infra` ×6
+              - `tasks` ×6
               - `backup` ×4
               - `integrations` ×2
               - `active-data`
@@ -34247,10 +34246,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 125 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+            - Imported by: 124 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
               - `apps` ×36
               - `conversations` ×22
-              - `tasks` ×19
+              - `tasks` ×18
               - `infra` ×8
               - `page` ×8
               - `primitives` ×6
@@ -40024,11 +40023,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 296 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+        - Imported by: 295 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
           - `apps` ×90
           - `conversations` ×37
-          - `tasks` ×25
           - `infra` ×24
+          - `tasks` ×24
           - `debug` ×22
           - `page` ×18
           - `primitives` ×15
@@ -40328,9 +40327,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TriggerRowSchema`
           - `TriggersPayloadSchema`
       - Cross-plugin:
-        - Imported by: 48 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
+        - Imported by: 47 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
           - `conversations` ×13
-          - `tasks` ×13
+          - `tasks` ×12
           - `apps` ×9
           - `infra` ×5
           - `page` ×4
@@ -42061,12 +42060,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 103 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+        - Imported by: 102 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
           - `apps` ×27
           - `conversations` ×18
           - `infra` ×16
           - `debug` ×13
-          - `tasks` ×13
+          - `tasks` ×12
           - `database` ×4
           - `page` ×3
           - `backup`
@@ -43693,10 +43692,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `systemOrigin`
           - `UNREVERTED_WRITE_HEADER`
       - Cross-plugin:
-        - Imported by: 23 plugins — full list in [`plugins/infra/plugins/request-origin/REFERENCE.md`](../plugins/infra/plugins/request-origin/REFERENCE.md)
+        - Imported by: 22 plugins — full list in [`plugins/infra/plugins/request-origin/REFERENCE.md`](../plugins/infra/plugins/request-origin/REFERENCE.md)
           - `apps` ×6
-          - `tasks` ×5
           - `infra` ×4
+          - `tasks` ×4
           - `config_v2` ×3
           - `apps-core/app-usage`
           - `auth/apple-signing`
@@ -44409,9 +44408,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WarmupHost`
           - `warmupRunOf`
       - Cross-plugin:
-        - Imported by: 40 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
+        - Imported by: 39 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
           - `apps` ×9
-          - `tasks` ×8
+          - `tasks` ×7
           - `infra` ×6
           - `conversations` ×4
           - `debug` ×4
@@ -46610,11 +46609,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 379 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 378 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×97
           - `conversations` ×75
-          - `tasks` ×37
           - `debug` ×36
+          - `tasks` ×36
           - `infra` ×25
           - `page` ×15
           - `active-data` ×14
@@ -47054,11 +47053,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 336 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 335 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×88
               - `conversations` ×49
               - `debug` ×31
-              - `tasks` ×31
+              - `tasks` ×30
               - `ui` ×26
               - `primitives` ×17
               - `page` ×16
@@ -54475,12 +54474,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 196 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+            - Imported by: 195 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
               - `debug` ×40
               - `apps` ×39
               - `conversations` ×28
               - `reports` ×20
-              - `tasks` ×14
+              - `tasks` ×13
               - `primitives` ×10
               - `plugin-meta` ×8
               - `build` ×6
@@ -54785,16 +54784,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×10
               - `ui/tokens/type-scale` ×8
               - `ui/tokens/shape` ×3
-            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
+            - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
               - `apps` ×14
               - `fields` ×6
               - `page` ×6
               - `primitives` ×4
               - `config_v2` ×3
-              - `tasks` ×3
               - `audience` ×2
               - `conversations` ×2
               - `hints` ×2
+              - `tasks` ×2
               - `ui` ×2
               - `apps-core/surface`
               - `companions/menu-bar/open-in-window`
@@ -54855,12 +54854,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 198 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+            - Imported by: 197 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
               - `apps` ×54
               - `primitives` ×34
               - `conversations` ×28
               - `debug` ×18
-              - `tasks` ×13
+              - `tasks` ×12
               - `page` ×11
               - `ui` ×9
               - `infra` ×4
@@ -55047,12 +55046,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 150 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+            - Imported by: 149 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
               - `apps` ×47
               - `primitives` ×22
               - `conversations` ×20
               - `debug` ×10
-              - `tasks` ×10
+              - `tasks` ×9
               - `page` ×6
               - `ui` ×6
               - `plugin-meta` ×4
@@ -55340,12 +55339,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Rigid`
               - `rigidClass`
           - Cross-plugin:
-            - Imported by: 159 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
+            - Imported by: 158 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
               - `apps` ×40
               - `conversations` ×29
               - `primitives` ×22
               - `debug` ×14
-              - `tasks` ×11
+              - `tasks` ×10
               - `page` ×8
               - `ui` ×6
               - `plugin-meta` ×4
@@ -55488,7 +55487,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/icons`
               - `page/read-only-view`
               - `primitives/css/control-panel`
-              - `tasks/sidequest-autopilot`
         - **`slider`** — Thin-track range slider: a themed range input that normalizes its own fill against (min, max) — so a range other than 0–1 cannot paint a fill that disagrees with its thumb — and owns the optional `detent` home position, both the tick on the track and the magnetic snap onto it.
           - Web:
             - Uses: `primitives/css/ui-kit.cn`
@@ -55578,14 +55576,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 486 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 485 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×120
               - `conversations` ×79
               - `primitives` ×57
               - `debug` ×39
               - `ui` ×32
               - `page` ×26
-              - `tasks` ×21
+              - `tasks` ×20
               - `plugin-meta` ×16
               - `fields` ×15
               - `infra` ×9
@@ -55917,13 +55915,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 460 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 459 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×118
               - `conversations` ×84
               - `primitives` ×50
               - `debug` ×39
               - `page` ×26
-              - `tasks` ×22
+              - `tasks` ×21
               - `ui` ×18
               - `plugin-meta` ×15
               - `fields` ×13
@@ -56243,13 +56241,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 496 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 495 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×118
               - `primitives` ×115
               - `conversations` ×53
               - `page` ×27
               - `debug` ×25
-              - `tasks` ×23
+              - `tasks` ×22
               - `ui` ×22
               - `fields` ×14
               - `apps-core` ×12
@@ -56564,8 +56562,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 119 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×109
+        - Contributes: 118 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×108
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -56856,8 +56854,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useViewRowCounts`
           - `wearsTimeInk`
       - Server:
-        - Contributes: 111 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×109
+        - Contributes: 110 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×108
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -57071,13 +57069,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×6
           - `ui/tokens/shadow` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 133 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Imported by: 132 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `fields` ×40
           - `apps` ×29
           - `debug` ×17
           - `primitives` ×10
-          - `tasks` ×10
           - `conversations` ×9
+          - `tasks` ×9
           - `infra` ×4
           - `apps-core/app-launcher`
           - `auth`
@@ -59274,13 +59272,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `writeDraft`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --input`
-        - Imported by: 140 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
+        - Imported by: 139 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
           - `apps` ×40
           - `primitives` ×28
           - `conversations` ×13
           - `fields` ×11
           - `page` ×9
-          - `tasks` ×7
+          - `tasks` ×6
           - `auth` ×5
           - `ui` ×5
           - `debug` ×3
@@ -59619,13 +59617,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 248 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+        - Imported by: 247 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
           - `apps` ×75
           - `conversations` ×26
           - `ui` ×24
           - `debug` ×20
           - `primitives` ×20
-          - `tasks` ×20
+          - `tasks` ×19
           - `page` ×11
           - `build` ×6
           - `companions` ×6
@@ -59723,7 +59721,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
-        - Imported by: 85 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
+        - Imported by: 84 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
           - `debug` ×15
           - `apps` ×13
           - `infra` ×12
@@ -59736,7 +59734,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `companions` ×2
           - `integrations` ×2
           - `reports` ×2
-          - `tasks` ×2
           - `active-data/show-me`
           - `apps-core/app-preload`
           - `backup`
@@ -59745,6 +59742,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/log-channels/memory-persistence`
           - `release`
           - `shell/toast`
+          - `tasks/automations`
           - `upstream`
         - Endpoint callers: `log-files`
       - Exemptions:
@@ -59831,9 +59829,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×4
           - `ui/tokens/shape` ×3
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/markdown/REFERENCE.md`](../plugins/primitives/plugins/markdown/REFERENCE.md)
+        - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/markdown/REFERENCE.md`](../plugins/primitives/plugins/markdown/REFERENCE.md)
           - `conversations` ×15
-          - `tasks` ×4
+          - `tasks` ×3
           - `active-data` ×2
           - `debug` ×2
           - `code-explorer/commit-detail`
@@ -61200,12 +61198,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 222 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Imported by: 221 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `apps` ×79
           - `conversations` ×33
           - `debug` ×29
           - `active-data` ×14
-          - `tasks` ×13
+          - `tasks` ×12
           - `primitives` ×8
           - `apps-core` ×7
           - `plugin-meta` ×6
@@ -61677,11 +61675,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
     - **`relative-time`** — Formats a Date as a human-readable relative string (just now, Nm ago, Nh ago, Nd ago — or the short now / Nm / Nh / Nd), and a running duration as a clock (m:ss). Exposes formatRelativeTime(), <RelativeTime date={…} />, formatElapsed(), useNow() and <ElapsedTime since={…} />.
       - Cross-plugin:
-        - Imported by: 79 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
+        - Imported by: 78 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
           - `apps` ×26
           - `debug` ×15
           - `conversations` ×11
-          - `tasks` ×7
+          - `tasks` ×6
           - `infra` ×4
           - `build` ×3
           - `primitives` ×2
@@ -67195,8 +67193,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `updateTask`
       - `UpdateTaskBodySchema`
   - Cross-plugin:
-    - Imported by: 25 plugins — full list in [`plugins/tasks/REFERENCE.md`](../plugins/tasks/REFERENCE.md)
-      - `tasks` ×16
+    - Imported by: 24 plugins — full list in [`plugins/tasks/REFERENCE.md`](../plugins/tasks/REFERENCE.md)
+      - `tasks` ×15
       - `conversations` ×6
       - `active-data/task`
       - `hints/ask`
@@ -67477,9 +67475,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `automation-detail.actions`
         - Slot contributors:
           - `Automations.Config` ← `infra.deps.updates`
-          - `Automations.Config` ← `tasks.sidequest-autopilot`
           - `Automations.Config` ← `upstream`
-          - `Automations.Section` ← `tasks.sidequest-autopilot`
           - `automations.actions` ← `primitives.pane`
           - `automation-detail.actions` ← `primitives.pane`
         - Contributes:
@@ -67689,7 +67685,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --line-height-caption`
         - Imported by:
           - `infra/deps/updates`
-          - `tasks/sidequest-autopilot`
           - `tasks/supervisor-roles/spend`
           - `tasks/task-triage`
           - `upstream`
@@ -68416,7 +68411,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `tasks/orchestration/message/capability`
                   - `tasks/orchestration/watch/capabilities`
                   - `tasks/outcome-report/capability`
-                  - `tasks/sidequest-autopilot`
                   - `tasks/supervisor-roles`
                   - `tasks/supervisor-run/capability`
                   - `tasks/task-mandate/manage-grant`
@@ -68705,7 +68699,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/deps/updates`
               - `tasks/mandate-presets`
               - `tasks/outcome-report`
-              - `tasks/sidequest-autopilot`
               - `upstream`
     - **`proposals`** — Record proposals, the review pieces an owner view embeds where its records are shown: useOpenProposals(type, scope) — the proposals the user may still answer, read live; ProposalsDataView — them as a DataView (the owner's Proposed tab; a proposed new record its own row; the owner adds columns over the proposed values); ProposalChip — the Proposed / Changes requested chip for the owner's row; and ProposalReview — one proposal in the opened record: who proposed it and why, the changed fields, warnings when the record moved on main, the record now beside the record after accepting (drawn by the owner's preview, else the changed fields as text), and Accept / Edit then accept (the owner's FieldsForm over a copy) / Request changes (a note the agent gets) / Reject. Registers the prp id kind. Record proposals, the record and the hand-off: the Proposals.Type registry an owner plugin registers a record type into (its fields per scope, how to read one record of this database, which ones it wrote since a time, and how to apply values through the owner's own write path); the proposals table on main (one revision of one record from one agent's task: main's record as the base, the proposed values, the changed keys, the agent's note, open / accepted / rejected / changes-requested / superseded) and its attachment links, served live as proposals.list; POST /api/proposals/send on an agent's worktree (what `./equin propose` calls: every registered record this fork wrote since it was forked, its missing files streamed to main first, then the record), and main's side of it — POST /api/proposals/incoming (diffed against main's record, a new revision superseding the task's open one) and the attachment missing / import routes, declared agentWrite: proposal (a stored proposal the user reviews before anything changes).
       - Web:
@@ -68857,66 +68850,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/task-category.TaskCategory`
           - `tasks/tasks-core.createTask`
           - `tasks/tasks-core.getTask`
-    - **`sidequest-autopilot`** — The Sidequest autopilot in the Automations pane: registers its config (enabled, at once, in total, push policy, model, prompt, triage) and contributes its sections — Launch list (a DataView of every ready sidequest in launch order — triage's priority, then oldest — grouped Approved / Proposed by triage / Needs your call / Looks obsolete / won't / Triage failed / Triaging / Excluded; each row shows its priority and type, and expands to triage's context, its one-click question and Re-triage; triage may tick a row, only Approve selected approves), Run until (until you turn it off, or until a date and time after which it turns itself off) and Triage (whether new sidequests are triaged automatically). Declares the Sidequest autopilot automation (launch kind, off by default): while on, it starts agents on the ready sidequests (no attempt, not held, dropped or blocked) a person APPROVED — best first by triage's priority (must → should → could, then oldest filed), `concurrency` at a time (default 2), at most `maxLaunches` per turn-on (default 5) — each with the autopilot prompt (triage's context, the person's answer and their note included; make its own calls and ask only the person's with AskUserQuestion, check obsolescence first, stay in scope, push only what the push policy allows, end with its report as its last message). Triage is task-triage's: while the `triage` toggle is on (default, main only) it asks task-triage for a read of each ready sidequest that has none — when a task becomes a sidequest or a sidequest becomes ready, backfilled at boot and when the toggle turns on. Triage approves nothing. Turns itself off at its `runUntil`.
-      - Web:
-        - Contributes:
-          - `ConfigV2.WebRegister` "sidequest-autopilot"
-          - `Automations.Config` "sidequest-autopilot"
-          - `Automations.Section` "sidequest-autopilot" → `LaunchListSection`
-          - `Automations.Section` "sidequest-autopilot" → `RunUntilSection`
-          - `Automations.Section` "sidequest-autopilot" → `TriageSection`
-        - Uses: 31 symbols — full list in [`plugins/tasks/plugins/sidequest-autopilot/REFERENCE.md`](../plugins/tasks/plugins/sidequest-autopilot/REFERENCE.md)
-          - `network/live/live-state` ×4
-          - `primitives/data-view` ×3
-          - `config_v2` ×2
-          - `infra/endpoints` ×2
-          - `primitives/css/control-panel` ×2
-          - `primitives/css/ui-kit` ×2
-          - `tasks/automations` ×2
-          - `network/live.useLive`
-          - `primitives/css/badge.Badge`
-          - `primitives/css/fill.Fill`
-          - `primitives/css/line.Line`
-          - `primitives/css/rigid.rigidClass`
-          - `primitives/css/selection-indicator.CheckboxIndicator`
-          - `primitives/css/spacing.Stack`
-          - `primitives/css/text.Text`
-          - `primitives/loading.Loading`
-          - `primitives/markdown.Markdown`
-          - `primitives/pane.useOpenPane`
-          - `primitives/relative-time.RelativeTime`
-          - `tasks/task-detail.taskDetailPane`
-          - `tasks.usePatchTask`
-      - Server:
-        - Contributes:
-          - `ConfigV2.Register` "sidequest-autopilot"
-          - `trigger` "sidequest-autopilot.task-ready"
-          - `trigger` "sidequest-autopilot.triage-on-task"
-          - `trigger` "sidequest-autopilot.triage-on-task"
-        - Uses:
-          - `config_v2.getConfig`
-          - `config_v2.setConfig`
-          - `config_v2.watchConfig`
-          - `infra/events.Trigger`
-          - `infra/jobs.defineJob`
-          - `infra/warmup.defineWarmup`
-          - `primitives/log-channels.Log`
-          - `tasks/automations.automationConfigRegistration`
-          - `tasks/automations.defineAutomation`
-          - `tasks/task-track.getTaskTrack`
-          - `tasks/task-track.listSidequestTasks`
-          - `tasks/task-track.taskTrackChanged`
-          - `tasks/task-triage.requestTriage`
-          - `tasks/task-triage.triageNotesOf`
-          - `tasks/task-triage.triageReadsOf`
-          - `tasks/tasks-core.taskStatusChanged`
-        - Register:
-          - `defineAutomation('sidequest-autopilot')`
-          - `defineJob('sidequest-autopilot.task-ready')`
-          - `defineJob('sidequest-autopilot.run-until')`
-          - `defineJob('sidequest-autopilot.triage-on-task')`
-          - `defineJob('sidequest-autopilot.triage-backfill')`
-          - `defineWarmup('sidequest-autopilot.triage-backfill')`
     - **`supervisor-roles`** — Supervisor roles, web half: registers the srole id kind, the shared supervisor prompt config (Settings → Config) and the exposed `supervisor` field of every task list, its options the live roles by name. Supervisor roles, data half: the supervisor_roles table (name, Haiku-picked icon with a person's override, listed, description, prompt, the queue section its sessions land in — contributed as Queue.LaunchSection) served whole as supervisor-roles.all with its create / edit / delete endpoints; the per-task owner (tasks_ext_supervisor, a role id, exposed as the `supervisor` field of every task list, routed by PUT /api/tasks/:taskId/supervisor); filing into a role's backlog (fileToBacklog — a root task owned by the role, never armed) and handing an existing task to one (handOffToBacklog — the same end state); the supervisor-role mandate (the supervisor preset plus the role powers on the root) and its ownership claim (a role owns its backlog and session trees, so its session manages them); the system-prompt sections listing the listed roles to agents that may file into a backlog (a write that changes the listing emits supervisorRoles.listingChanged; the desktop half re-sends the section to running agents), and the shared supervisor prompt (a config) for every supervisor root.
       - Web:
         - Contributes:
@@ -69747,12 +69680,27 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --foreground`
           - `ui/tokens/density --space-lg`
-        - Imported by: 21 plugins — full list in [`plugins/tasks/plugins/task-detail/REFERENCE.md`](../plugins/tasks/plugins/task-detail/REFERENCE.md)
-          - `tasks` ×14
-          - `conversations` ×3
-          - `active-data` ×2
+        - Imported by:
+          - `active-data/task`
+          - `active-data/task-link`
           - `apps/pages/prompt-origin`
+          - `conversations/conversation-view/jsonl-viewer/tool-call/add-task`
+          - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
+          - `conversations/conversation-view/tasks-panel`
           - `hints/ask`
+          - `tasks/automations`
+          - `tasks/decisions/inbox`
+          - `tasks/supervisor-roles/pane`
+          - `tasks/task-attachments`
+          - `tasks/task-dependencies`
+          - `tasks/task-deps-tree`
+          - `tasks/task-description`
+          - `tasks/task-events`
+          - `tasks/task-graph`
+          - `tasks/task-header`
+          - `tasks/task-mandate`
+          - `tasks/task-mandate/manage-grant`
+          - `tasks/task-triage`
     - **`task-draft-form`** — Reusable popover + chain form for drafting one or more tasks. Powers the Wish toolbar button and the conversation new-child-task button.
       - Web:
         - Slots: `TaskDraftFormSlots.Action`
@@ -70563,16 +70511,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-view/track`
           - `framework/cli/op-runtime`
           - `tasks`
-          - `tasks/sidequest-autopilot`
           - `tasks/supervisor-roles`
           - `tasks/supervisor-roles/sessions`
           - `tasks/task-header`
+          - `tasks/task-triage`
       - Exemptions:
         - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
       - Cli:
         - Exports (types): `CheckoutTrack`
         - Exports (values): `checkoutTrack`
-    - **`task-triage`** — The Triage card in the task detail: the state chip and when it ran (or its place in the queue) in the header, with Conversation (the run's, for follow-up questions) and Re-run; the body per state — Run triage when none, a placeholder while queued or running, the read (Verdict · Priority · Type · Risk, the summary, one question with one-click answers), greyed under a Re-run notice when stale, the error with Re-run when failed — then the person's autosaved note and the Approve / ✓ Approved toggle, which needs no triage. Presents the exposed Triage, Priority, Type and Last triaged fields in every task list, and registers the triage config (its model picked from the live model catalog). Owns task triage: the tasks_ext_triage side-table (one read per task — run state queued / running / done / stale / failed, verdict, MoSCoW priority, type, risk, context, one one-click question) and tasks_ext_triage_note (the person's note, fed to every run). A run is a read-only `system` conversation in a `tasks.triage` scratch workspace (Edit / Write / NotebookEdit / Bash denied) under the triaged task's own `Triage: …` run task (System category, subject `task-triage`), reporting through its task_submit_triage MCP tool; a dispatcher job launches queued runs `concurrency` at a time. A read goes stale when the task's text changes or after `staleAfterDays`; a run whose conversation closes without a read, or that has not submitted after 30 min, fails. Exposes Triage, Priority, Type and Last triaged to every list of tasks; requestTriage is the API other plugins queue a read with.
+    - **`task-triage`** — The Triage card in the task detail: the state chip and when it ran (or its place in the queue) in the header, with Conversation (the run's, for follow-up questions) and Re-run; the body per state — Run triage when none, a placeholder while queued or running, the read (Verdict · Priority · Type · Risk, the summary, one question with one-click answers), greyed under a Re-run notice when stale, the error with Re-run when failed — then the person's autosaved note and the Approve / ✓ Approved toggle, which needs no triage. Presents the exposed Triage, Priority, Type and Last triaged fields in every task list, and registers the triage config (automatic triage of new sidequests, its model picked from the live model catalog). Owns task triage: the tasks_ext_triage side-table (one read per task — run state queued / running / done / stale / failed, verdict, MoSCoW priority, type, risk, context, one one-click question) and tasks_ext_triage_note (the person's note, fed to every run). A run is a read-only `system` conversation in a `tasks.triage` scratch workspace (Edit / Write / NotebookEdit / Bash denied) under the triaged task's own `Triage: …` run task (System category, subject `task-triage`), reporting through its task_submit_triage MCP tool; a dispatcher job launches queued runs `concurrency` at a time. While `triageSidequests` is on (default, main only) it queues a read of each ready sidequest that has none — when a task becomes a sidequest or a sidequest becomes ready, backfilled at boot and when the setting turns on. A read goes stale when the task's text changes or after `staleAfterDays`; a run whose conversation closes without a read, or that has not submitted after 30 min, fails. Exposes Triage, Priority, Type and Last triaged to every list of tasks; requestTriage is the API other plugins queue a read with.
       - Web:
         - Contributes:
           - `TaskDetailSlots.Section` "Triage" → `TriageCard`
@@ -70615,14 +70563,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resource.declare` "task-triage.reads:groups"
           - `resource.declare` "task-triage.reads:rows"
           - `live.columns.expose` "tasks ← tasks_ext_triage"
+          - `trigger` "task-triage.auto-on-task"
+          - `trigger` "task-triage.auto-on-task"
           - `trigger` "task-triage.conversation-status"
           - `trigger` "task-triage.edited"
           - `trigger` "task-triage.edited"
-        - Uses: 33 symbols — full list in [`plugins/tasks/plugins/task-triage/REFERENCE.md`](../plugins/tasks/plugins/task-triage/REFERENCE.md)
-          - `tasks/tasks-core` ×7
+        - Uses: 38 symbols — full list in [`plugins/tasks/plugins/task-triage/REFERENCE.md`](../plugins/tasks/plugins/task-triage/REFERENCE.md)
+          - `tasks/tasks-core` ×8
           - `tasks/task-subject` ×4
+          - `config_v2` ×3
           - `conversations/workspace` ×3
-          - `config_v2` ×2
+          - `tasks/task-track` ×3
           - `infra/endpoints` ×2
           - `network/live` ×2
           - `conversations/model-provider/catalog.getModelCatalog`
@@ -70658,6 +70609,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defineJob('task-triage.conversation-status')`
           - `defineJob('task-triage.sweep')`
           - `mcpTool('task_submit_triage')`
+          - `defineJob('task-triage.auto-on-task')`
+          - `defineJob('task-triage.auto-backfill')`
+          - `defineWarmup('task-triage.auto-backfill')`
         - Resources:
           - `task-triage.notes:rows` (keyed, point)
           - `task-triage.reads` (keyed, window)
@@ -70732,9 +70686,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --radius`
-        - Imported by:
-          - `conversations/conversation-view/jsonl-viewer/tool-call/task-triage`
-          - `tasks/sidequest-autopilot`
+        - Imported by: `conversations/conversation-view/jsonl-viewer/tool-call/task-triage`
     - **`tasks-core`** — tasks-core web presence: eagerly registers the boot-critical conversations-* / tasks.v3 resource descriptors so boot-snapshot can hydrate them before first paint, and owns the client-side reads of them (useTaskAttempts / useTaskConversations, the one join from a task to the attempts and runs it produced, each a read of the task's own scope; useTaskCluster, a task's dependency cluster — its row, then its cluster's rows — with the dependency graph over them); writeConversationClose, the one way a close is written from the browser — the conversation shown closed on every read at once (its by-id row done by the server's own close columns, gone from the live sets), sent on the conversation's own send lane (conversationWriteLane, which a Restore joins so it leaves after the close), the prediction dropped when the close is refused. Schema + repository layer for the tasks/attempts/conversations FK cluster.
       - Web:
         - Contributes:
@@ -71134,9 +71086,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 135 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+        - Imported by: 134 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
           - `conversations` ×52
-          - `tasks` ×48
+          - `tasks` ×47
           - `debug` ×6
           - `active-data` ×5
           - `apps` ×3
@@ -71363,14 +71315,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 625 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 624 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×159
           - `conversations` ×123
           - `primitives` ×57
           - `page` ×51
           - `fields` ×45
           - `debug` ×30
-          - `tasks` ×28
+          - `tasks` ×27
           - `plugin-meta` ×16
           - `ui` ×13
           - `active-data` ×11

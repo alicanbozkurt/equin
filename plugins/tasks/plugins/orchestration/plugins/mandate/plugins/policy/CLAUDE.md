@@ -40,7 +40,6 @@ by `MandatePolicySchema`), and the mandate's server half resolves it through
     - `tasks/orchestration/message/capability`
     - `tasks/orchestration/watch/capabilities`
     - `tasks/outcome-report/capability`
-    - `tasks/sidequest-autopilot`
     - `tasks/supervisor-roles`
     - `tasks/supervisor-run/capability`
     - `tasks/task-mandate/manage-grant`

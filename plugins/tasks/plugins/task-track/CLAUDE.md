@@ -139,10 +139,10 @@ sidequest's ops at low host-admission priority, behind the main track.
     - `conversations/conversation-view/track`
     - `framework/cli/op-runtime`
     - `tasks`
-    - `tasks/sidequest-autopilot`
     - `tasks/supervisor-roles`
     - `tasks/supervisor-roles/sessions`
     - `tasks/task-header`
+    - `tasks/task-triage`
 - Exemptions:
   - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
 - Cli:

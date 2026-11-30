@@ -7975,10 +7975,6 @@
       "name": "@equin/plugin-tasks-reports-investigation",
       "version": "0.0.1",
     },
-    "plugins/tasks/plugins/sidequest-autopilot": {
-      "name": "@equin/plugin-tasks-sidequest-autopilot",
-      "version": "0.0.1",
-    },
     "plugins/tasks/plugins/supervisor-roles": {
       "name": "@equin/plugin-tasks-supervisor-roles",
       "version": "0.0.1",
@@ -12430,8 +12426,6 @@
     "@equin/plugin-tasks-proposals": ["@equin/plugin-tasks-proposals@workspace:plugins/tasks/plugins/proposals"],
 
     "@equin/plugin-tasks-reports-investigation": ["@equin/plugin-tasks-reports-investigation@workspace:plugins/tasks/plugins/reports-investigation"],
-
-    "@equin/plugin-tasks-sidequest-autopilot": ["@equin/plugin-tasks-sidequest-autopilot@workspace:plugins/tasks/plugins/sidequest-autopilot"],
 
     "@equin/plugin-tasks-supervisor-roles": ["@equin/plugin-tasks-supervisor-roles@workspace:plugins/tasks/plugins/supervisor-roles"],
 

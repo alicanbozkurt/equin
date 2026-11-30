@@ -32,12 +32,12 @@ attribute type carries.
   - Exports (types): `LineProps`
   - Exports (values): `Line`
 - Cross-plugin:
-  - Imported by: 150 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 149 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×47
     - `primitives` ×22
     - `conversations` ×20
     - `debug` ×10
-    - `tasks` ×10
+    - `tasks` ×9
     - `page` ×6
     - `ui` ×6
     - `plugin-meta` ×4

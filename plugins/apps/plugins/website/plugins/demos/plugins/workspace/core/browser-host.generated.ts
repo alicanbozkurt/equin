@@ -1016,7 +1016,6 @@ export const browserHost = {
     "shell.notifications.native",
     "tasks.automations",
     "tasks.outcome-report",
-    "tasks.sidequest-autopilot",
     "tasks.supervisor-roles.spend",
     "tasks.task-triage",
   ],
