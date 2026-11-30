@@ -15,6 +15,7 @@ import { useBlockEditor } from "../block-editor-context";
 import { BlockTextEditor } from "./block-text-editor";
 import { StaticBlockText } from "./static-block-text";
 import { TextBlockLayout } from "./text-block-layout";
+import { TEXT_VARIANT_CLASS } from "./text-variant-class";
 
 /**
  * The single renderer shared by EVERY editable-text block type. Because all such
@@ -70,7 +71,16 @@ export function BlockTextRenderer({
   let fallbackMarker: ReactNode;
   if (handle?.toggle) {
     fallbackMarker = (
-      <FirstLine>
+      // Seated on the text's FIRST line by the text's own metrics: the leaf's
+      // `py-xs` above it (`box-content`, so `1lh` stays the line and the
+      // padding sits outside it) and its document-scale line height — the
+      // gutter only inherits the smaller UI one, which put the box ~7px high.
+      <FirstLine
+        className={cn(
+          "box-content py-xs",
+          TEXT_VARIANT_CLASS[handle.textVariant ?? "body"],
+        )}
+      >
         <input
           type="checkbox"
           checked={checked}
