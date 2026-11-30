@@ -9,18 +9,24 @@ import { autoMergeUndoAction } from "./components/auto-merge-action";
 import {
   AutoMergeNavNotice,
   AutoMergedNavField,
+  AutoMergeReviewedNavField,
 } from "./components/auto-merge-nav";
 
 export default {
   description:
-    "Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — a JSON-aware side-by-side diff of your file before the update against the file after the merge (rows aligned by node and list-row key, every object and list folding, word and line diffs in changed text, Expand all, an optional column for the update's new default), a value both sides changed with Use update's / Keep mine, a dropped value with its reason, Undo merge and Looks good; the config nav's Auto-merged field (its authored view) and, for developers, a notice counting the merges not reviewed yet; and the Undo of the update notification announcing them (config-auto-merge).",
+    "Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — a JSON-aware side-by-side diff of your file before the update against the file after the merge (rows aligned by node and list-row key, every object and list folding, word and line diffs in changed text, Expand all, an optional column for the update's new default), a value both sides changed with Use update's / Keep mine, a dropped value with its reason, Undo merge and Looks good; the config nav's Auto-merged field (the merges in force nobody reviewed yet: the to-do its authored view lists) and Reviewed field (the merges in force reviewed: the history, its own view), and, for developers, a notice counting the same to-do; and the Undo of the update notification announcing them (config-auto-merge).",
   contributions: [
     ConfigDetailSlots.Banner({ id: "auto-merge", component: AutoMergeBanner }),
     Notifications.Action(autoMergeUndoAction),
     ConfigNavSlots.Field({
       id: "autoMerged",
-      label: "Auto-merged",
+      label: "Auto-merged, not reviewed",
       component: AutoMergedNavField,
+    }),
+    ConfigNavSlots.Field({
+      id: "autoMergeReviewed",
+      label: "Auto-merged, reviewed",
+      component: AutoMergeReviewedNavField,
     }),
     ConfigNavSlots.Notice({ id: "auto-merged", component: AutoMergeNavNotice }),
   ],

@@ -19,40 +19,50 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
-import { configAutoMerges, type AutoMergeSummary } from "../../core";
+import {
+  autoMergeReview,
+  configAutoMerges,
+  type AutoMergeReview,
+} from "../../core";
 
-/** The authored nav view listing the auto-merged configs (`config_v2.settings.nav`). */
+/** The authored nav view listing the auto-merged configs nobody reviewed yet (`config_v2.settings.nav`). */
 export const AUTO_MERGED_VIEW = "auto-merged";
 
 const mergeIcon = symbol("merge");
 
-/** A merge still in force: neither undone nor superseded by a later update. */
-function inForce(m: AutoMergeSummary): boolean {
-  return m.status === "current" || m.status === "edited";
-}
-
-function storePathsInForce(
-  merges: readonly AutoMergeSummary[],
-): ReadonlySet<string> {
-  return new Set(merges.filter(inForce).map((m) => m.path));
+function useAutoMergeReview(): ResourceResult<AutoMergeReview> {
+  const merges = useLive(configAutoMerges);
+  return useMemo(() => mapResource(merges, autoMergeReview), [merges]);
 }
 
 /**
- * The config nav's `autoMerged` field: the configs whose last update merged
- * automatically, the merge still in force (any scope).
+ * Reads the nav's `autoMerged` field (`ConfigNavSlots.Field`): the configs
+ * whose merge in force nobody reviewed yet — what the `auto-merged` view lists.
  */
-function useAutoMergedStorePaths(): ResourceResult<ReadonlySet<string>> {
-  const merges = useLive(configAutoMerges);
-  return useMemo(() => mapResource(merges, storePathsInForce), [merges]);
-}
-
-/** Reads the nav's `autoMerged` field (`ConfigNavSlots.Field`). */
 export function AutoMergedNavField({
   children,
 }: {
   children: (read: ConfigNavFieldRead) => ReactNode;
 }) {
-  return children(useAutoMergedStorePaths());
+  const review = useAutoMergeReview();
+  return children(
+    useMemo(() => mapResource(review, (r) => r.unreviewed), [review]),
+  );
+}
+
+/**
+ * Reads the nav's `autoMergeReviewed` field: the configs whose merges in force
+ * were all reviewed — what the `auto-merge-reviewed` view lists.
+ */
+export function AutoMergeReviewedNavField({
+  children,
+}: {
+  children: (read: ConfigNavFieldRead) => ReactNode;
+}) {
+  const review = useAutoMergeReview();
+  return children(
+    useMemo(() => mapResource(review, (r) => r.reviewed), [review]),
+  );
 }
 
 /**
@@ -63,23 +73,21 @@ export function AutoMergedNavField({
  */
 export function AutoMergeNavNotice() {
   const audience = useAudience();
-  const merges = useLive(configAutoMerges);
+  const review = useAutoMergeReview();
   const showView = useShowConfigNavView();
-  if (audience.status === "loading" || merges.status === "loading") return null;
+  if (audience.status === "loading" || review.status === "loading") return null;
   if (audience.status === "error") throw audience.error;
   if (!reachesAudience("developer", audience.data)) return null;
-  if (merges.status === "error")
+  if (review.status === "error")
     return (
       <ResourceErrorInline
         variant="inline"
         subject="the automatic config merges"
-        error={merges.error}
-        refetch={merges.refetch}
+        error={review.error}
+        refetch={review.refetch}
       />
     );
-  const count = merges.data.filter(
-    (m) => inForce(m) && m.acknowledgedAt === undefined,
-  ).length;
+  const count = review.data.unreviewed.size;
   if (count === 0) return null;
   return (
     <Text

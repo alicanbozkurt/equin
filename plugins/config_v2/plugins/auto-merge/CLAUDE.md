@@ -70,10 +70,15 @@ developer review; the placement job).
     and a value of the user's the update dropped, with its reason. "Show new
     default" adds the update's new default as a third column, diffed
     against the result.
-- **Nav** (`ConfigNavSlots`): the `autoMerged` field (configs whose merge is
-  in force — current or edited) that the authored `auto-merged` nav view
-  filters on, and, for a developer, a notice counting merges in force nobody
-  reviewed yet, whose Review switches the nav to that view.
+- **Nav** (`ConfigNavSlots`): one split of the merges in force (current or
+  edited) by review, `autoMergeReview` (core), read by everything below so
+  the list and the count cannot disagree. The `autoMerged` field — configs
+  with a merge in force nobody reviewed yet (any scope) — is the to-do the
+  authored `auto-merged` view lists: Looks good / Dismiss takes a config off
+  it. The `autoMergeReviewed` field — configs whose merges in force were all
+  reviewed — is the history, listed by the `auto-merge-reviewed` view
+  ("Reviewed merges"). For a developer, a notice counts the to-do's configs;
+  its Review switches the nav to the `auto-merged` view.
 
 Retired fields (phase 4): the banner names each field the update removed
 (with the descriptor's reason) and each it renamed (your value moved with it);
@@ -111,12 +116,13 @@ instead of at boot (5).
 
 ## Plugin reference
 
-- Description: Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — a JSON-aware side-by-side diff of your file before the update against the file after the merge (rows aligned by node and list-row key, every object and list folding, word and line diffs in changed text, Expand all, an optional column for the update's new default), a value both sides changed with Use update's / Keep mine, a dropped value with its reason, Undo merge and Looks good; the config nav's Auto-merged field (its authored view) and, for developers, a notice counting the merges not reviewed yet; and the Undo of the update notification announcing them (config-auto-merge). Serves the automatic-merge records the config registry writes when an update's new defaults merge cleanly under a user override: config-v2.auto-merges (every document with one) and config-v2.auto-merge (one document's record and where it stands — current, superseded, edited since), moved with the registry's document fan-out; and POST /api/config-v2/auto-merge/undo (put the normal conflict back) /ack (dismiss the note — Mark reviewed) and /resolve-field (the developer review's Keep / Use mine / Use new default on one field); and the config-auto-merge.notify warm-up, which writes ONE user notification (category updates, action config-auto-merge — Undo) for every merge record no notification announced yet, each then stamped notified.
+- Description: Config updates merged automatically, in the app: above a merged config in Settings → Config, a line for users (updated with the new defaults, your changes kept, the fields the update removed, Undo, Dismiss) and for developers the review — a JSON-aware side-by-side diff of your file before the update against the file after the merge (rows aligned by node and list-row key, every object and list folding, word and line diffs in changed text, Expand all, an optional column for the update's new default), a value both sides changed with Use update's / Keep mine, a dropped value with its reason, Undo merge and Looks good; the config nav's Auto-merged field (the merges in force nobody reviewed yet: the to-do its authored view lists) and Reviewed field (the merges in force reviewed: the history, its own view), and, for developers, a notice counting the same to-do; and the Undo of the update notification announcing them (config-auto-merge). Serves the automatic-merge records the config registry writes when an update's new defaults merge cleanly under a user override: config-v2.auto-merges (every document with one) and config-v2.auto-merge (one document's record and where it stands — current, superseded, edited since), moved with the registry's document fan-out; and POST /api/config-v2/auto-merge/undo (put the normal conflict back) /ack (dismiss the note — Mark reviewed) and /resolve-field (the developer review's Keep / Use mine / Use new default on one field); and the config-auto-merge.notify warm-up, which writes ONE user notification (category updates, action config-auto-merge — Undo) for every merge record no notification announced yet, each then stamped notified.
 - Web:
   - Contributes:
     - `ConfigDetailSlots.Banner` → `AutoMergeBanner`
     - `Notifications.Action` "config-auto-merge"
     - `ConfigNavSlots.Field` → `AutoMergedNavField`
+    - `ConfigNavSlots.Field` → `AutoMergeReviewedNavField`
     - `ConfigNavSlots.Notice` → `AutoMergeNavNotice`
   - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `config_v2/settings` ×4
@@ -182,6 +188,7 @@ instead of at boot (5).
     - `packages/list-bound.wholeList`
   - Exports (types):
     - `AutoMergePayload`
+    - `AutoMergeReview`
     - `AutoMergeStateView`
     - `AutoMergeSummary`
     - `PreparedReview`
@@ -200,6 +207,7 @@ instead of at boot (5).
     - `AUTO_MERGE_NOTIFICATION_TYPE`
     - `autoMergeDescription`
     - `autoMergePayloadSchema`
+    - `autoMergeReview`
     - `autoMergeStateSchema`
     - `autoMergeSummarySchema`
     - `configAutoMerge`

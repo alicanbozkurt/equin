@@ -41,3 +41,5 @@ export type {
   ReviewSeg,
   ReviewSide,
 } from "./internal/review-diff";
+export { autoMergeReview } from "./internal/review-state";
+export type { AutoMergeReview } from "./internal/review-state";

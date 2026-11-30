@@ -75,6 +75,30 @@
       }
     },
     {
+      "id": "auto-merge-reviewed",
+      "name": "Reviewed merges",
+      "icon": "task-alt",
+      "view": {
+        "type": "table",
+        "presentation": "outline",
+        "properties": [{ "id": "label" }, { "id": "modified" }, { "id": "conflict" }, { "id": "source" }],
+        "filter": {
+          "kind": "group",
+          "id": "auto-merge-reviewed",
+          "conjunction": "and",
+          "children": [
+            {
+              "kind": "rule",
+              "id": "auto-merge-reviewed-flag",
+              "fieldId": "autoMergeReviewed",
+              "operatorId": "is",
+              "value": true
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "reorder",
       "name": "Reorder",
       "icon": "swap-vert",
