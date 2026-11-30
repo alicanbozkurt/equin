@@ -7,6 +7,7 @@ export {
   PUSH_POLICY_LABELS,
   pushPolicy,
   PushPolicySchema,
+  sessionHandoff,
 } from "./internal/capabilities";
 export type {
   ExitWhen,

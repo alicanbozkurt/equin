@@ -71,9 +71,11 @@ push-and-exit's server (`Mandate.Capability`, `granted(cap)`).
     - `pushPolicy`
     - `pushPolicyPrompt`
     - `PushPolicySchema`
+    - `sessionHandoff`
 - Cross-plugin:
   - Imported by:
     - `conversations/conversation-view/push-and-exit`
+    - `conversations/conversation-view/push-and-exit/handoff`
     - `infra/deps/updates`
     - `tasks/automations`
     - `tasks/mandate-presets`

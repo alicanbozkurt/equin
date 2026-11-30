@@ -2636,6 +2636,10 @@
       "name": "@equin/plugin-conversations-conversation-view-push-and-exit-flag-categories",
       "version": "0.0.1",
     },
+    "plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/handoff": {
+      "name": "@equin/plugin-conversations-conversation-view-push-and-exit-handoff",
+      "version": "0.0.1",
+    },
     "plugins/conversations/plugins/conversation-view/plugins/push-counter": {
       "name": "@equin/plugin-conversations-conversation-view-push-counter",
     },
@@ -9924,6 +9928,8 @@
     "@equin/plugin-conversations-conversation-view-push-and-exit-exit-precondition": ["@equin/plugin-conversations-conversation-view-push-and-exit-exit-precondition@workspace:plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/exit-precondition"],
 
     "@equin/plugin-conversations-conversation-view-push-and-exit-flag-categories": ["@equin/plugin-conversations-conversation-view-push-and-exit-flag-categories@workspace:plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/flag-categories"],
+
+    "@equin/plugin-conversations-conversation-view-push-and-exit-handoff": ["@equin/plugin-conversations-conversation-view-push-and-exit-handoff@workspace:plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/handoff"],
 
     "@equin/plugin-conversations-conversation-view-push-counter": ["@equin/plugin-conversations-conversation-view-push-counter@workspace:plugins/conversations/plugins/conversation-view/plugins/push-counter"],
 

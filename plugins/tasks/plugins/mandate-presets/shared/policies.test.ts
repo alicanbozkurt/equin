@@ -4,7 +4,10 @@ import {
   defineCapability,
   scopeKey,
 } from "@plugins/tasks/plugins/orchestration/plugins/mandate/plugins/policy/core";
-import { exitClean } from "@plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/capabilities/core";
+import {
+  exitClean,
+  sessionHandoff,
+} from "@plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/capabilities/core";
 import { tasksFile, tasksManage } from "@plugins/tasks/plugins/tasks-core/core";
 import { decisionsOpen } from "@plugins/tasks/plugins/decisions/plugins/capability/core";
 import { contextCompact } from "@plugins/conversations/plugins/self-compact/plugins/capability/core";
@@ -111,5 +114,17 @@ describe("self-management in the presets", () => {
     expect(policy).not.toHaveProperty(mandateEscalate.id);
     expect(policy[scopeKey("root")]).not.toHaveProperty(mandateEscalate.id);
     expect(policy[scopeKey("below")]).not.toHaveProperty(mandateEscalate.id);
+  });
+});
+
+describe("session.handoff in the presets", () => {
+  test("only a supervisor's root may hand its work to a fresh conversation", () => {
+    expect(interactivePolicy()).not.toHaveProperty(sessionHandoff.id);
+    const policy = supervisorPolicy() as Record<string, unknown>;
+    expect(policy).not.toHaveProperty(sessionHandoff.id);
+    expect(policy[scopeKey("root")]).toMatchObject({
+      [sessionHandoff.id]: true,
+    });
+    expect(policy[scopeKey("below")]).not.toHaveProperty(sessionHandoff.id);
   });
 });

@@ -1,6 +1,12 @@
 import { z } from "zod";
-import { defineJob } from "@plugins/infra/plugins/jobs/server";
-import { afterTurn, deleteConversation } from "@plugins/conversations/server";
+import { defineJob, type JobCtx } from "@plugins/infra/plugins/jobs/server";
+import {
+  afterTurn,
+  createConversation,
+  deleteConversation,
+} from "@plugins/conversations/server";
+import { ModelChoiceSchema } from "@plugins/conversations/plugins/model-provider/core";
+import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
 import {
   getConversation,
   markConversationClosed,
@@ -13,8 +19,26 @@ import { conversationName } from "@plugins/tasks/plugins/tasks-core/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 
 const finishedIcon = symbol("check-circle");
+const handedOffIcon = symbol("forward");
 
 const FINALIZE_TIMEOUT_MS = 60_000;
+
+/**
+ * A close that hands the conversation's run to a fresh one on the same
+ * attempt (`handoff` with no successor elsewhere): the task is not settled —
+ * its work goes on — and the new conversation, launched once this one is
+ * closed, runs the task (it is not a side chat beside an open runner).
+ */
+const ContinueInPlaceSchema = z.object({
+  /** The new conversation's first turn. */
+  prompt: z.string().min(1),
+  /** Absent = the default model. */
+  model: ModelChoiceSchema.optional(),
+  /** The plugin the hand-off was asked from (`createConversation`'s
+   * `launchedFrom`). */
+  launchedFrom: z.string().min(1),
+});
+export type ContinueInPlace = z.infer<typeof ContinueInPlaceSchema>;
 
 // Spawned by the `exit_clean` MCP tool. Defers `deleteConversation` until
 // after the model's current turn ends — its Stop hooks included — so the
@@ -33,13 +57,20 @@ export const exitCleanFinalizeJob = defineJob({
   // dispatch: `settleTaskOnExit` (git-measured attempt standing) plus one untimed
   // agent stop, both bounded local operations.
   hold: "seconds",
-  input: z.object({ conversationId: z.string() }),
+  input: z.object({
+    conversationId: z.string(),
+    continueInPlace: ContinueInPlaceSchema.optional(),
+  }),
   // Direct-enqueue only (spawned by the exit_clean MCP tool).
   event: z.never(),
   dedup: { key: (input) => input.conversationId },
   maxAttempts: 3,
-  run: async ({ input: { conversationId }, ctx }) => {
+  run: async ({ input: { conversationId, continueInPlace }, ctx }) => {
     await afterTurn(ctx, conversationId, { timeoutMs: FINALIZE_TIMEOUT_MS });
+    if (continueInPlace !== undefined) {
+      await handOverInPlace(ctx, conversationId, continueInPlace);
+      return;
+    }
     await ctx.step("close-conversation", async () => {
       // The agent closed its run as finished, so its task is settled, never
       // dropped (no person chose to drop): nothing to land is finished
@@ -98,3 +129,56 @@ export const exitCleanFinalizeJob = defineJob({
     });
   },
 });
+
+/**
+ * The in-place hand-off: close `conversationId` WITHOUT settling its task
+ * (settling would read a finished run `done` — a state no later attempt
+ * undoes — or `attempted`, and unblock what waits on it), then launch a fresh
+ * conversation on the same attempt. Launched after the close, so it runs the
+ * task: its mandate, its tree watch (taken over on launch), its decisions.
+ */
+async function handOverInPlace(
+  ctx: JobCtx,
+  conversationId: string,
+  next: ContinueInPlace,
+): Promise<void> {
+  const attemptId = await ctx.step("close-conversation", async () => {
+    const conversation = await getConversation(conversationId);
+    if (!conversation)
+      throw new Error(`No conversation ${conversationId} to hand off.`);
+    await markConversationClosed(conversationId, {});
+    await deleteConversation(conversationId);
+    return conversation.attemptId;
+  });
+  const successor = await ctx.step("launch-successor", async () => {
+    const conv = await createConversation({
+      attemptId,
+      prompt: next.prompt,
+      model: next.model,
+      launchedFrom: asPluginId(next.launchedFrom),
+    });
+    return { id: conv.id, name: conversationName(conv) };
+  });
+  await ctx.step("notify", () =>
+    recordNotification({
+      type: "conversation",
+      category: "conversations",
+      icon: handedOffIcon,
+      title: "Handed off to a new conversation",
+      description: "",
+      subjectId: successor.id,
+      subjectName: successor.name,
+      detail: `handoff — ${conversationId} closed, ${successor.id} continues its task`,
+      variant: "info",
+      action: {
+        kind: "open",
+        payload: {
+          to: conversationRoute.link(agentManagerApp, {
+            convId: successor.id,
+          }),
+        },
+      },
+      dedupeKey: `push-and-exit-handoff:${conversationId}`,
+    }),
+  );
+}

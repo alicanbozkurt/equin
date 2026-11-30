@@ -65,3 +65,15 @@ export const flagRaise = defineCapability<true>({
   schema: z.literal(true),
   label: "Raise a flag",
 });
+
+/**
+ * May hand its work to a fresh conversation and close (`handoff`, the
+ * handoff child): granted to every supervisor's root, so a long-lived
+ * supervisor whose context filled with finished work carries on with an
+ * empty one.
+ */
+export const sessionHandoff = defineCapability<true>({
+  id: "session.handoff",
+  schema: z.literal(true),
+  label: "Hand its work to a fresh conversation",
+});

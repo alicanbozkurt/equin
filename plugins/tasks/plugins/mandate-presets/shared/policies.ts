@@ -12,6 +12,7 @@ import {
   exitClean,
   flagRaise,
   pushPolicy,
+  sessionHandoff,
 } from "@plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/capabilities/core";
 import { reportRequired } from "@plugins/tasks/plugins/outcome-report/plugins/capability/core";
 import {
@@ -87,6 +88,9 @@ export function supervisorPolicy(
         // Decisions are the supervisor's: a worker raises what needs the
         // user to its supervisor (its report, a flag), which opens them.
         decisionsOpen.grant(true),
+        // A long-lived supervisor whose context filled hands its work to a
+        // fresh conversation (`handoff`) instead of losing it.
+        sessionHandoff.grant(true),
         ...(extra.root ?? []),
       ],
       below: [

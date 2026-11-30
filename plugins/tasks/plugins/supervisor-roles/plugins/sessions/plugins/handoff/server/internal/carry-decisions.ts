@@ -5,8 +5,8 @@ import { SessionHandoff } from "@plugins/tasks/plugins/supervisor-roles/plugins/
 /**
  * A hand-off takes the ending session's open decisions along: they move to
  * the new session's root, so the user's answers reach the agent that now runs
- * the role. What lets the tool pass `handedOver` to the exit check (the
- * decisions precondition stands aside for a hand-over).
+ * the role. Why the decisions exit precondition may stand aside for a
+ * hand-over (`handedOver`).
  */
 export const decisionsCarry = SessionHandoff.Carry({
   id: "decisions",

@@ -34,6 +34,7 @@ The host-global model catalog — which model versions this machine knows, which
     - `apps/sonata/transcription`
     - `conversations`
     - `conversations/agents`
+    - `conversations/conversation-view/push-and-exit/handoff`
     - `conversations/model-provider/catalog/baseline`
     - `conversations/summary`
     - `hints/ask`
@@ -41,7 +42,6 @@ The host-global model catalog — which model versions this machine knows, which
     - `tasks`
     - `tasks/auto-start/launch-option`
     - `tasks/supervisor-roles/sessions`
-    - `tasks/supervisor-roles/sessions/handoff`
     - `tasks/task-triage`
 - Machine:
   - Register:

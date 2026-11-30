@@ -106,7 +106,7 @@
   - **`pin`** — Pin / unpin button beside the conversation title in the pane header — the same queue pin as the sidebar Queue row's, lifting the conversation's task group into the Pinned section.
   - **`prompt-input`** [exempt] — Free-form text input at the bottom of the conversation view. Enter sends a turn; fork buttons reuse the draft as the new conversation's initial prompt.
   - **`prompt-templates`** — Template chips inside the prompt editor that prepend text to the draft. A floating icon expands on hover to reveal available templates. Exports the chip bar itself (TemplateChipBar: usage-ranked…
-  - **`push-and-exit`** [exempt] [3 sub-plugins] — Toolbar button that asks Claude to push the branch and close the conversation; surfaces Claude's flag if it has anything to raise.
+  - **`push-and-exit`** [exempt] [4 sub-plugins] — Toolbar button that asks Claude to push the branch and close the conversation; surfaces Claude's flag if it has anything to raise.
   - **`push-counter`**
   - **`push-profiling`** — Toolbar button showing the op Gantt scoped to the conversation's worktree.
   - **`resume`** [exempt] — Toolbar button that resumes a gone conversation via `claude --resume <claude-id>`; useResumeConversation (the one browser resume, whose failure is a 'Couldn't resume conversation' notification) and…

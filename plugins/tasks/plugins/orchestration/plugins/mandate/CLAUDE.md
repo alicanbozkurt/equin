@@ -128,6 +128,7 @@ automations define theirs through `defineAutomation({ mandate })`.
 - Cross-plugin:
   - Imported by:
     - `conversations/conversation-view/push-and-exit`
+    - `conversations/conversation-view/push-and-exit/handoff`
     - `conversations/self-compact`
     - `tasks`
     - `tasks/decisions`
@@ -139,7 +140,6 @@ automations define theirs through `defineAutomation({ mandate })`.
     - `tasks/supervisor-roles`
     - `tasks/supervisor-roles/events`
     - `tasks/supervisor-roles/sessions`
-    - `tasks/supervisor-roles/sessions/handoff`
     - `tasks/supervisor-run`
     - `tasks/task-mandate/manage-grant`
 - Sub-plugins:
