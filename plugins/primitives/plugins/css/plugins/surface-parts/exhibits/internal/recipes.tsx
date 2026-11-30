@@ -3,6 +3,7 @@ import {
   type Exhibit,
 } from "@plugins/plugin-meta/plugins/exhibits/core";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
@@ -26,10 +27,10 @@ import { at, bottomAt, DIMS, Fills, NOOP, PaneStage, Probe } from "./kit";
 const WIDTHS = [480, 900] as const;
 const PANE_TEXT = 16;
 
-// ── Detail: Pane `flow` + Sections (+ Facts) ──────────────────────────
+// ── Detail: Pane `flow` + a Head + Sections (+ Facts) ─────────────────
 const detail = isolatedExhibit({
   id: "surface-parts/recipe-detail",
-  label: "Recipe · detail pane: flow + Sections + Facts",
+  label: "Recipe · detail pane: flow + a Head + Sections + Facts",
   widths: WIDTHS,
   render: () => (
     <PaneStage height={520}>
@@ -45,8 +46,22 @@ const detail = isolatedExhibit({
         }
         footer={<Button variant="outline">Stop the run</Button>}
       >
+        {/* The page's heading, when the pane header's one line is not enough:
+            a title line over a meta block. It scrolls with the body. */}
+        <Part.Head
+          title={<Fills id="head-title">Nightly build</Fills>}
+          hint="#412"
+          actions={<Button variant="ghost">Open logs</Button>}
+          meta={
+            <Cluster>
+              <Badge>main</Badge>
+              <Text variant="caption">Triggered by a push</Text>
+            </Cluster>
+          }
+        />
         <Part.Callout
           tone="warning"
+          icon={<span aria-hidden="true">!</span>}
           actions={<Button variant="ghost">Retry</Button>}
         >
           <Text variant="body">The last step took longer than usual.</Text>
@@ -94,13 +109,21 @@ const detail = isolatedExhibit({
             <Text variant="body">Shown on the row's label.</Text>
           </Part.Disclosure>
         </Part.Section>
+        {/* Blocks that belong together, with no label: one tight step. */}
+        <Part.Group>
+          <Text variant="body">Runs are kept for thirty days.</Text>
+          <Text variant="caption" tone="muted">
+            Change it in Settings.
+          </Text>
+        </Part.Group>
       </Part.Pane>
     </PaneStage>
   ),
   geometry: {
     dims: DIMS,
     invariants: [
-      // A section's label and the Facts list are on `text`.
+      // The head, a section's label and the Facts list are on `text`.
+      at("head-title", PANE_TEXT),
       at("section-label", PANE_TEXT),
       at("facts", PANE_TEXT),
       { kind: "noClip" },
@@ -228,9 +251,15 @@ const cardGrid = isolatedExhibit({
                 ]}
               />
             </Part.Card>
-            <Part.Card title="Mail">
+            <Part.Card
+              title="Mail"
+              hint="3 unread"
+              meta={<Text variant="caption">Synced a minute ago</Text>}
+            >
               <Part.State>Nothing new.</Part.State>
             </Part.Card>
+            {/* No body: the card is its header alone. */}
+            <Part.Card title="Archive" hint="12 apps" />
           </Grid>
         </Part.Section>
       </Part.Pane>
@@ -251,39 +280,113 @@ const cardGrid = isolatedExhibit({
   },
 });
 
-// ── Chat: Pane `reading` + a footer composer ──────────────────────────
+// ── Chat: Pane `reading` + a footer composer + an overlay ─────────────
+//
+// The footer is ONE bar holding a card over the composer: a block part takes
+// a line of its bar. Bars keep to the reading column, so the composer stands
+// under the transcript's text. Each prompt is a `Pinned` band; the jump
+// button floats in the `overlay`.
 const chat = isolatedExhibit({
   id: "surface-parts/recipe-chat",
-  label: "Recipe · chat pane: reading + a footer composer",
-  widths: WIDTHS,
+  label: "Recipe · chat pane: reading + pinned prompts + a footer composer",
+  widths: [480, 1100],
   render: () => (
-    <PaneStage height={360}>
+    <PaneStage height={420}>
       <Part.Pane
         layout="reading"
-        footer={[
-          <Text variant="caption" tone="muted">
-            2 files attached
-          </Text>,
+        overlay={
+          <Pin to="bottom" offset="md">
+            <Button variant="outline">Jump to the end</Button>
+          </Pin>
+        }
+        footer={
           <>
+            <Part.Card title="2 agents running" hint="4 min" />
             <Input
+              data-geo="composer"
               placeholder="Write a message…"
               keep={transient("an exhibit's composer")}
             />
             <Button>Send</Button>
-          </>,
-        ]}
+          </>
+        }
       >
-        <Part.Card>
-          <Text variant="body">Can you check the build?</Text>
-        </Part.Card>
+        <Part.Pinned>
+          <Text variant="label">Can you check the build?</Text>
+        </Part.Pinned>
         <Text variant="body" as="p">
-          It passed four minutes ago.
+          <Fills id="prose">It passed four minutes ago.</Fills>
         </Text>
+        <Part.Card title="Ran ./equin build" hint="3 min" maxHeight="sm">
+          <Text variant="body">Output that scrolls inside its card.</Text>
+        </Part.Card>
         <Part.State centred>No more messages.</Part.State>
       </Part.Pane>
     </PaneStage>
   ),
-  geometry: { dims: DIMS, invariants: [{ kind: "noClip" }] },
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      // The composer starts where the transcript's text does, in a narrow
+      // pane and in a wide one.
+      at("composer", 0, "prose-probe"),
+      { kind: "noClip" },
+    ],
+  },
+});
+
+// ── Detail of cards: Pane `wide` + a Head + a stack of Cards ──────────
+//
+// The detail pane built from slot contributions (a task, a run): each
+// contribution is one Card. A card's body is `fill` for a table or a
+// DataView, bounded for output, and a card in a card is a well.
+const cards = isolatedExhibit({
+  id: "surface-parts/recipe-detail-cards",
+  label: "Recipe · detail of cards: wide + a Head + collapsible Cards",
+  widths: WIDTHS,
+  render: () => (
+    <PaneStage height={640}>
+      <Part.Pane layout="wide">
+        <Part.Head
+          title="Fix the search menu padding"
+          actions={<Button variant="ghost">Launch</Button>}
+          meta={
+            <Cluster>
+              <Badge>In progress</Badge>
+              <Text variant="caption">Filed two days ago · main track</Text>
+            </Cluster>
+          }
+        />
+        <Part.Card title="Prompt" collapsible="open" data-geo="card">
+          <Text variant="body">The menu's rows are 4px too far in.</Text>
+        </Part.Card>
+        <Part.Card
+          title="Attempts"
+          hint="2 of 3 ok"
+          collapsible="open"
+          layout="fill"
+        >
+          <div className="h-16 bg-muted" data-geo="table" />
+        </Part.Card>
+        <Part.Card title="Output" collapsible="open" maxHeight="sm">
+          <Part.Card title="stderr">
+            <Text variant="body">A well inside the card.</Text>
+          </Part.Card>
+          <Text variant="body">Longer output scrolls inside the card.</Text>
+        </Part.Card>
+        <Part.Card title="Archive" hint="1 file" />
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      at("card", PANE_TEXT),
+      // A `fill` body: its child on the card's edge, inside the 1px border.
+      at("table", PANE_TEXT + 1),
+      { kind: "noClip" },
+    ],
+  },
 });
 
 // ── Form: Pane `flow` + Sections of controls and Options ──────────────
@@ -354,5 +457,6 @@ export const recipeExhibits: Exhibit[] = [
   reading,
   cardGrid,
   chat,
+  cards,
   form,
 ];

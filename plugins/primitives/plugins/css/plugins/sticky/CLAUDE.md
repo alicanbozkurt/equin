@@ -112,6 +112,7 @@ toggle, silently resetting any child component state (e.g. an inner
     - `debug/profiling/ops/op-gantt`
     - `debug/trace/pane`
     - `primitives/css/sticky/stack`
+    - `primitives/css/surface-parts`
     - `primitives/data-table`
     - `primitives/data-view`
     - `primitives/data-view/list`

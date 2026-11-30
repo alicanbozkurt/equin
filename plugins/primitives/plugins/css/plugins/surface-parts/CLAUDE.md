@@ -1,15 +1,16 @@
 # surface-parts
 
-**No app uses it yet.** Step 1 of
-[`research/2026-11-27-global-surface-parts.md`](../../../../../../research/2026-11-27-global-surface-parts.md)
-("Build the parts, change no app"): the parts exist and their claims are
-measured; that doc's "As implemented" section is the record. The pilots
-(Places, then Tasks) are separate tasks.
+The closed list of surfaces and content parts
+([`research/2026-11-27-global-surface-parts.md`](../../../../../../research/2026-11-27-global-surface-parts.md)).
+Step 1 built them ("As implemented: step 1"); the list was recut on
+2026-11-30 after twenty real panes were read against it ("Revision:
+2026-11-30"). Places is the first pilot, Tasks the second.
 
 ## What it is
 
-A closed list of surfaces and content parts, none of which can state an inset:
-no part takes `className`, a padding prop or `style`. One import:
+A closed list of surfaces and content parts, none of which can state an inset
+or a vertical distance: no part takes `className`, a padding prop, a gap prop
+or `style`. One import:
 
 ```tsx
 import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
@@ -17,15 +18,34 @@ import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web"
 
 | Surface | Slots (props) |
 | --- | --- |
-| `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `layout`: `flow` \| `reading` \| `fill`. The child of a `PaneChrome` left at its default inset; the header stays `PaneChrome`'s |
+| `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `reading` \| `wide` \| `fill`. The child of a `PaneChrome` left at its default inset; the pane header stays `PaneChrome`'s |
 | `Part.Panel` | `header`, `toolbar` (0..n), `footer` (0..n). Popover, menu, dialog, sheet, sidebar: the host floats and sizes it |
-| `Part.Card` | `title`, `actions`, `collapsible`, `media`, `toolbar`, `footer` |
+| `Part.Card` | the head (`title`, `icon`, `hint`, `actions`, `meta`, `collapsible`: `open` \| `closed` \| a held `{ open, onOpenChange }`), `media`, `toolbar`, `footer`, `layout`: `flow` \| `fill`, `maxHeight`: `sm` \| `md` \| `lg`. No children: a one-line card. A card in a card is drawn as a well |
 
-A bar prop takes one node, or an array for several stacked bars.
+**The head anatomy** is one shape wherever there is a title: a lead `icon`, the
+title, a muted `hint` and `actions` at the end of the line, then `meta`:
+lines under the title line, each child one line (a subtitle, a description, a
+`<Cluster>` of chips). `Part.Head` and `Part.Card` take exactly these;
+`Part.Section` takes `hint` and `actions`. In a `Part.Head` the lead is as
+wide as what it holds (a glyph, an avatar, a tile) and the title and the meta
+lines start on one edge beside it.
+
+**A bar** (`toolbar`, `footer`; one node, or an array for several stacked bars)
+is a strip that does not scroll: its content on `text`, its hairline on `edge`.
+Loose content sits on one line and wraps when the bar is too narrow. A block
+part placed directly in a bar (a `Head`, a `Card`, a `Callout`) takes a whole
+line, so one bar can be a multi-line header, or a card over a composer. A text
+field directly in a bar takes the line's spare room. A bar whose content
+rendered no DOM at all is not drawn (a slot-fed bar always is: it holds the
+slot's own boxes). In a `reading` or `wide` pane the bars keep to
+the column.
 
 | Content part | Sits on | Props |
 | --- | --- | --- |
-| `Part.Section` | label on `text`; adds no inset | `label`, `count`, `actions`, `collapsible` |
+| `Part.Head` | `text` | `title`, `icon`, `hint`, `actions`, `meta`. A page's heading in a body; as a `toolbar` bar it stays put |
+| `Part.Section` | label on `text`; adds no inset | `label`, `count`, `hint`, `actions`, `collapsible` |
+| `Part.Group` | `text`; adds no inset | none. Blocks that belong together, one tight step apart |
+| `Part.Pinned` | box on `edge`, content on `text`; pins to the top of the body it scrolls in | none. The one part that pins |
 | `Part.Rows` / `Part.Row` | row box on `fill`, content on `text` | Rows: `lead`. Row: `icon`, `hint`, `trailing`, `selected`, `onSelect` |
 | `Part.Disclosure` | row on `fill`, body on `label` | `label`, `hint`, `initial` |
 | `Part.Facts` | `text`; with `ruled`, item boxes on `edge` | `items`, `ruled` |
@@ -33,12 +53,46 @@ A bar prop takes one node, or an array for several stacked bars.
 | `Part.Full` | `edge` | none |
 | `Part.Strip` | box on `edge`, content from `text`, scrolls sideways | none |
 | `Part.State` | `text`, or centred | `tone`, `centred` |
-| `Part.Callout` | `text` | `tone`, `actions` |
+| `Part.Callout` | `text` | `tone`, `icon`, `actions` |
 | `Part.Option` | `text` | `title`, `description`, `trailing`, `selected`, `onSelect` |
 | `Part.Timeline` | node rail in the lead cell, content on `label` | `items` |
 
 Content the list does not know (a bare `<Input>`, a paragraph, your own
 component) goes straight in a body and lands on `text` by doing nothing.
+
+## Rhythm
+
+A surface has two vertical steps, both skin (`parts.css`), and no part takes
+one as a prop:
+
+- `--part-gap`, between the blocks of a body: a pane `md`, a card `sm`, a
+  panel 0 (a menu's rows abut);
+- `--part-gap-tight`, inside a group: a Section's label and its content, the
+  blocks of a Section, a Group or a Disclosure body, a head's lines (`xs`).
+
+So the way to say "these are closer than those" is structure: put them in a
+`Section` (labelled) or a `Group` (not). `Stack gap` is still legal in feature
+code for what happens inside your own component; between parts, do not use it.
+
+## Which part for which shape
+
+| The screen has | Use |
+| --- | --- |
+| A heading with a subtitle, a meta line or chips | `Part.Head` in the body, or as the `toolbar` when it must stay |
+| A header strip of several lines, or one that wraps | a bar: it wraps, and a block in it takes a line |
+| A footer holding cards and an editor | one `footer` bar: the cards, then the editor |
+| Something that must stay visible while the body scrolls | `Part.Pinned` in the body (it masks edge to edge); or a bar |
+| A jump button, a progress card, a scrim over the body | `Part.Pane overlay`, each piece in a `<Pin>` |
+| A card holding a table, a DataView, code, a tree | `Part.Card layout="fill"` |
+| A card whose content must not grow past a height | `Part.Card maxHeight` |
+| A box inside a card | `Part.Card` again: it is drawn as a well |
+| A card with a header and nothing else | `Part.Card` with no children |
+| A notice whose text starts past an icon | `Part.Callout icon` |
+| A dashboard or a detail that should not run the width of a large window | `Part.Pane layout="wide"` |
+| An empty, loading or failed state in a `fill` pane | `Part.State`: it stands on `text` there too |
+| A notice with several buttons | `Part.Callout actions`: they wrap, and drop under the text |
+| Cards whose open state a host remembers | `Part.Card collapsible={{ open, onOpenChange }}` |
+| A hero, a device frame, a canvas' own geometry, a marketing band | a local part (below) |
 
 ## The edges, and how they are produced
 
@@ -126,11 +180,26 @@ is counted nowhere: do not use one, declare a local part.
   `rail-follow` band adds nothing, a `rail-bleed` reaches the edge.
 - **A row under a padder has no inline padding** (its text stays level with the
   loose text beside it; its fill does not leave the padder).
-- **`reading` makes the body's scroller an inline-size container**, which is
-  also the containing block of a `position: fixed` descendant that is not
-  portaled.
-- **No part pins.** A sticky band that must mask edge to edge is not in the
-  list; `surface-parts/sticky` shows the old rail's `rail-bleed` doing it.
+- **`reading` and `wide` make the body's scroller and each group of bars an
+  inline-size container**: the containing block of a `position: fixed`
+  descendant that is not portaled, and the nearest container of an unnamed
+  `@container` query or `cq*` length inside.
+- **A card's level counts from the nearest pane or panel**: a card in a
+  popover opened from a card is a card, not a well.
+- **A folding card needs a title** (the header is the trigger); without one
+  `collapsible` does nothing.
+- **`Part.Pinned` is the part that pins.** Its box steps out to `edge` and pads
+  back, and it masks with `--chrome-mask` (a card publishes its own). It pins
+  at the top of the nearest scroller: a pane's or a panel's body, or a bounded
+  card's. Two in one body hand off: the later one covers the earlier.
+- **A block in a bar takes a line only as the bar's direct child.** Inside a
+  wrapper (a slot item's box, a `Stack`) it is one cell of the line like any
+  other content.
+- **A bar wraps.** Content that must stay on one line whatever the width goes
+  in a `<Line>`.
+- **A card's level is its nesting**, not a prop: wells and cards alternate.
+- **A bounded or `fill` card clips** on its rounded corners (`overflow: clip`);
+  any other card does not, so a focus ring inside it is never cut.
 - **Wide content in a `Full`** overflows the Full; it does not widen it. A panel
   body then scrolls sideways; a pane body cuts it (a wide table goes through
   `data-table`'s own sideways path).
@@ -142,13 +211,16 @@ Measured by `./equin check layout-geometry`; look at one with
 Geometry assertions are mostly about x: check a screenshot too.
 
 - Proofs (`exhibits/internal/proofs.tsx`): `traps`, `wrappers`, `label-edge`,
-  `nested-scroller`, `wide-full`, `classic-scrollbar`, `sticky`, `sticky-text`,
-  `virtual-rows`, `virtual-rows-scrolled`, `rail-on-edge`, and the four
-  `region-*` exhibits (the harness's own child kit in each body).
+  `nested-scroller`, `wide-full`, `classic-scrollbar`, `sticky` (a `Pinned`
+  band under two toolbars), `sticky-text`, `virtual-rows`,
+  `virtual-rows-scrolled`, `rail-on-edge`, the four `region-*` exhibits (the
+  harness's own child kit in each body), and the revision's: `head`, `bars`,
+  `card-body`, `rhythm`, `wide`, `state-in-fill`, `overlay`.
 - Recipes (`exhibits/internal/recipes.tsx`), to copy: `recipe-detail`,
-  `recipe-canvas`, `recipe-reading`, `recipe-card-grid`, `recipe-chat`,
-  `recipe-form`. The record-list recipe needs the live app:
-  `exhibits/recipe-record-list` (in `plugin-meta/exhibits`).
+  `recipe-detail-cards` (a detail pane built from slot contributions: a Head
+  over a stack of Cards), `recipe-canvas`, `recipe-reading`,
+  `recipe-card-grid`, `recipe-chat`, `recipe-form`. The record-list recipe
+  needs the live app: `exhibits/recipe-record-list` (in `plugin-meta/exhibits`).
 - The real DataView and `Loading` in a region, on both placements:
   `exhibits/in-surface-parts`, measured on a build by
   `./equin run plugins/plugin-meta/plugins/exhibits/e2e/surface-parts-compat.ts`.
@@ -157,16 +229,19 @@ Geometry assertions are mostly about x: check a screenshot too.
 
 ## Plugin reference
 
-- Description: No app uses it yet (research/2026-11-27-global-surface-parts.md): the closed list of surfaces and content parts, none of which can state an inset. Surfaces — Part.Pane (a pane's body: toolbar, footer, layout flow | reading | fill), Part.Panel (popover, menu, dialog, sidebar: header, toolbar, footer), Part.Card (title, actions, collapsible, media, toolbar, footer) — own their bars and their body's three edges (edge, fill, text). Content parts — Part.Section, Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets.
+- Description: The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar: header, toolbar, footer), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
 - Web:
   - Uses:
     - `primitives/collapsible.CollapsibleChevron`
     - `primitives/collapsible.FoldMotion`
     - `primitives/collapsible.useCollapsible`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/sticky.Sticky`
     - `primitives/css/text.Text`
     - `primitives/row-actions.RowActions`
   - Exports (types):
+    - `CardLayout`
+    - `CardMaxHeight`
     - `PaneLayout`
     - `PartBars`
     - `PartCalloutProps`
@@ -174,10 +249,14 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `PartDisclosureProps`
     - `PartFact`
     - `PartFactsProps`
+    - `PartFoldState`
     - `PartFullProps`
+    - `PartGroupProps`
+    - `PartHeadProps`
     - `PartOptionProps`
     - `PartPanelProps`
     - `PartPaneProps`
+    - `PartPinnedProps`
     - `PartRowProps`
     - `PartRowsProps`
     - `PartSectionProps`

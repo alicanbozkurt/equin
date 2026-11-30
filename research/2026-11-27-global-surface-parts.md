@@ -1,6 +1,6 @@
 # Surface parts: feature code writes no spacing
 
-Status: step 1 is built and on main (task-1795993089-bc3gol): the parts, the reset, the measured proofs, the recipes and the lint exist; no app is migrated. "As implemented: step 1" below is the record of what was built and measured, and it corrects several claims of the design sections, which are kept as written. An independent review of a first draft found five blockers; this version is the design after them ("Review findings" at the end). Open decisions close the doc.
+Status: step 1 is built and on main (task-1795993089-bc3gol): the parts, the reset, the measured proofs, the recipes and the lint exist; no app is migrated. "As implemented: step 1" below is the record of what was built and measured, and it corrects several claims of the design sections, which are kept as written. An independent review of a first draft found five blockers; this version is the design after them ("Review findings" at the end). Open decisions close the doc. The list was recut on 2026-11-30 after twenty real panes rejected four of its cuts: "Revision: 2026-11-30" is the current list, its measurements and its score on forty panes.
 
 **In short.** A closed list of surfaces and parts, none of which can state an inset, covers the app's screens well by archetype (94%, an upper bound) and a held-out quarter of the prototypes badly (43% for the frozen list). Two ways of producing the edges were built and measured; the one the brief describes loses, and the recommendation is the rail reduced to two variables and a reset. Nothing here asks for a visual decision yet.
 
@@ -488,6 +488,172 @@ Sample: deploy replay, deploy servers, events source run, file preview, home roo
 Of the 209 places those twenty panes state spacing: a part owns 79 (38%) as the list stands and 15 more (7%) with a variant; a leaf owns 74 (35%, 59 of them the Stats table cells); nothing owns 39 (19%). Counts are by hand, ±10%.
 
 Requirement 2 (a blind score on prototypes made after 2026-11-27) was not run: there is no coverage bar for prototypes any more.
+
+## Revision: 2026-11-30 (task-1796053624-5q9788)
+
+The twenty panes above rejected four cuts: the header, the bars (and what pins), Card, and vertical rhythm. This section is the recut, built in `surface-parts` before the Tasks pilot, and its score on the same twenty panes and on twenty more that nobody had read. Where it disagrees with "As implemented: step 1", this section is what is on main.
+
+### What the twenty panes showed, concretely
+
+A second reading of the same panes kept the shape behind each misfit row (the first kept only the row).
+
+| Cut | Shapes seen (panes) |
+|---|---|
+| Header | Chrome title only: 7. Chrome title plus a heading in the body: 6, each a title line and one to three more lines (a description and a badge; a badge and a caption; command, description and path; a wrapping run of chips with actions). A title row with a value at its end: 1. Two-line chrome header: 1. No `PaneChrome`: 2. Floating over the body: 3 |
+| Bars | A strip of several lines or one that wraps: 4. A hand-written fixed strip with a rule: 3. A footer holding cards and an editor in the reading column: 1. An in-flow row of controls that scrolls away: 4 |
+| What pins | A band that must mask edge to edge: the DataView's own (4), a mask cut short by a centred column (2), a band whose scroller's padding showed above it (1) |
+| Card | A box nested in a card: 5 (three levels deep in one). A body with no inset: 2. A bounded scroll in a card or box: 5, from 180px to 32rem. A header with a summary at its end: 3. A one-line card with no body: 2 |
+| Rhythm | Every step of the ramp is in use. Each role (pane top, section to section, label to content, item to item) spans three to five steps across panes, and none maps to one step. Inside one pane the roles are ordered: section > sub-group > label to content > item. Five panes state rhythm in raw px |
+
+Two readings follow. A header with more lines is the same anatomy with a second line, not a set of variants. And rhythm is not a per-pair fact of the app: the same pair is `sm` in one pane and `xl` in the next, so a token per pair would only move the hand-picking into tokens; what is stable is the order of the roles.
+
+### The revised list
+
+18 members (was 15): `Head`, `Group` and `Pinned` are new. Props beside `children`: 50 (was 37). None is a spacing prop or `className`.
+
+| Cut | Was | Is | Why this and not a variant |
+|---|---|---|---|
+| **Head** | Card: `title`, `actions`. Section: `label`, `count`, `actions`. Panel: a free `header` node. No heading in a body | One anatomy wherever there is a title: a lead `icon`, the title, a muted `hint` and `actions` at the end of the line, then `meta`: lines under the title line. `Part.Head` (new) is that anatomy as a body part; `Part.Card` takes the same five; `Part.Section` gains `hint`. In a `Head` the lead is as wide as what it holds and the title and meta lines start on one edge beside it | The six body headings, the three card summaries and the Section hint are one shape. A page heading is a body part because the pane header is `PaneChrome`'s one slot and stays so |
+| **Bars** | One line, clipped; did not follow `reading` | A strip that does not scroll, content on `text`, hairline on `edge`, in every layout: in a `reading` or `wide` pane the bars keep to the column. Loose content wraps. A block part placed in a bar takes a whole line, so one bar is a multi-line header (`toolbar={<Part.Head … />}`) or a card over a composer. A text field in a bar takes the line's spare room. A bar whose content rendered no DOM is not drawn. No new prop | "Single line" was the wrong definition: what a bar is, is that it does not scroll. Wrapping and stacking are how any line box behaves, so they need no prop |
+| **What pins** | Nothing; `rail-bleed` on a `Sticky` | `Part.Pinned`: its box on `edge` and padded back, masking with `--chrome-mask`, pinned at the top of the nearest body. No props | One part, because a band that pins inside the body and a bar are different things: a bar never scrolls, a pinned band scrolls into place. It needs no offset: a body is its own scroller, and the region is a box inside it |
+| **Card** | No body layout, no level, always a body | `layout`: `flow` \| `fill` (the pane's words: `fill` pays no inset, for a table, a DataView, code, a tree; a follower band inside pays the card's text distance). `maxHeight`: `sm` \| `md` \| `lg` (12 / 24 / 32rem): the body scrolls inside the card, between its bars, and a `Pinned` pins in it. No children: a one-line card. A card in a card is a well (the level is the nesting; wells and cards alternate). `collapsible` also takes a held `{ open, onOpenChange }` | Level as a prop would be a value feature code picks per site; nesting already says it. `fill` and `maxHeight` are the two body facts the panes stated; a free height would be a spacing prop by another name, so it is three steps |
+| **Rhythm** | `--part-gap` per surface; `space-xs` written into four parts | Two steps per surface, both skin: `--part-gap` between the blocks of a body (pane `md`, card `sm`, panel 0) and `--part-gap-tight` inside a group (`xs`): a Section's label and content, the blocks of a Section, a Group or a Disclosure body, a head's lines. `Part.Group` (new, no props) is the unlabelled group. No part states another vertical distance and none takes one as a prop | The roles are ordered inside a pane and unordered across panes, so two ordered steps owned by containers express what is stable. "Closer than" is said with structure (Section, Group), not a number |
+
+Also changed, each from a misfit row or from the scoring below:
+
+| Change | From |
+|---|---|
+| `Part.Pane overlay`: a layer over the body, between the bars, that does not scroll; pieces are placed with `<Pin>` | Floating chrome that is not a Panel: 4 panes |
+| `Part.Pane layout="wide"`: the reading layout at a wide measure (56rem) | A centred column that is not the reading measure: 4 of the first twenty, 3 of the second. Three apps, so promoted by the doc's own rule |
+| `Part.Callout icon` (the body is a cell past it); its actions wrap and drop under the text | A callout body past its icon; banners with four or five buttons |
+| `Part.State` pads by what the surface did not pay (`--part-owed`), so it stands on `text` in a `fill` body or a Full | Panes that would have switched `layout` per state: 4 of the second twenty |
+
+### Position on the other misfits
+
+| Misfit | Position |
+|---|---|
+| A header floating over the body (3) | Stays `PaneChrome`'s (`floatingHeader`, `header="card"`). Not a part: it is the pane header, which the parts do not own. A body under one cannot be a `Part.Pane` until question 1 is built |
+| Alignment on a label outside Rows (4) | Fixed where it is a head or a callout (the lead is a cell). A static block indented under a label (2 panes) stays open: only `Disclosure` gives the `label` edge, and it folds |
+| Widths in `reading` that are neither `text` nor `edge` (4) | `wide` covers the second measure. A column-wide rule is a `Separator` in the body (it lands on `text`). A bleed past the column and a third measure are local |
+| One body with two regions (2) | Later. A canvas over a docked, bounded tray was seen once more in the re-score; two sightings in one app |
+| A layout per state (2) | `layout` is a prop and may follow state; `State` no longer forces it |
+| One render slot spanning toolbar, body and footer (1) | Later, with the sidebar. A slot-fed bar works now (a block inside a slot item's box still takes a line) |
+| A toned card holding a DataView (1) | Not built. One sighting; a Callout holds blocks |
+| Timeline items that expand (1), a body exposing its scroller (2) | Later; the second is question 1 |
+| Hand-written tables, charts | Leaf work, separate tasks (decision 8) |
+| Hero and marketing pages, device frames, canvas geometry | Local parts, as decided |
+
+### Open questions 1 to 5 and 8
+
+1. **Should `Part.Pane` replace `PaneScroll`?** Yes, and not in this task. Three things need the pane's one scroller to be `Part.Pane`'s: a floating header, a body that follows its end (two panes: the shell output and the transcript), and a kept scroll offset. Naming the scroller (`keep="part-pane"`) was tried here and removed: two `Part.Pane`s in one keep scope throw, which the exhibit page itself does. Today the scroller is kept by its call site, which holds while a pane has one `Part.Pane`. The change is in `PaneChrome` (a body mode that renders no `PaneScroll` and hands its keep scope and floating header to the part) and it reaches every app's pane, so it belongs with the first pane migrated, the Tasks pilot, where a before/after can show it.
+2. **Which part pins?** `Part.Pinned`, above. Bars do not scroll at all.
+3. **The header, bar and Card cuts.** Above.
+4. **Rhythm: one `--part-gap` per surface, or a token per part pair?** Neither: two ordered steps per surface. Pair tokens are refused by the evidence (no pair maps to one step across panes). The values are today's; which values an app wants is its theme's business and is a visual choice, to be shown as before/after on the pilot's real screens, not decided here.
+5. **A Row under a padder.** Unchanged: no inline padding, so its text stays level with the text beside it. The case exists only under a padder that is no part (`Inset`, a `px-*` class), which a migrated screen does not have.
+8. **`Part.*` as the public spelling.** Kept. Places is being written against it.
+
+### Built and measured
+
+Under `./equin check layout-geometry`, with step 1's proofs unchanged except `sticky`, which now pins with `Part.Pinned` instead of `rail-bleed`:
+
+| Exhibit | Holds |
+|---|---|
+| `head` | A Head as a toolbar bar: title and meta on `text`, the meta one tight step under the title. In a body: a 40px lead on `text`, the title and the meta line on one edge 12px past it. On a card: title, meta and body text on the card's `text` |
+| `bars` | At 360 and 1100px in a `reading` pane: a card and a composer in one footer bar start where the body's text starts; the card takes a line and the composer is 4px under it; seven chips wrap in the toolbar with nothing cut |
+| `sticky` | A `Pinned` band under two toolbars with the body scrolled to its end: 72px down, box at 0, text at 16, to the far edge |
+| `card-body` | `fill`: the child 1px in (the border), a follower band's content on the card's `text`. `maxHeight="sm"`: the card is exactly its title bar plus 192px plus its border; a `Pinned` in it spans the card and its text is on `text`. A card in a card: the well on the outer card's `text`, its own text 13px further |
+| `rhythm` | Section to section 12, Group after a Section 12, items in a Section 4, in a Group 4, in a card 8 |
+| `wide` | At 1100px the text is 102px in (a 896px column); a Rule still reaches both pane edges |
+| `state-in-fill` | A State's box at 0 and its text at 16 in a `fill` pane |
+| `overlay` | A piece pinned bottom-right is 12px above the footer bar with the body scrolled to its end |
+
+Recipes: `recipe-detail` gains a Head, a Callout icon and a Group; `recipe-chat` is a `reading` pane with a pinned prompt, a bounded card, an overlay and one footer bar holding a card over the composer, which starts on the transcript's text at 480 and 1100px; `recipe-card-grid` gains a head with a hint and a meta line and a one-line card; `recipe-detail-cards` is new: a `wide` pane, a Head over a stack of collapsible Cards (one `fill`, one bounded holding a well, one with no body), the shape of a detail pane built from slot contributions.
+
+**The proofs have teeth.** Six assertions were made wrong by 1px, one per exhibit (`sticky`, `head`, `bars`, `card-body`, `rhythm`, `overlay`): exactly those six failed. That run was by hand.
+
+**Screenshots caught two things the geometry did not**, as in step 1: the named scroller that threw on a second `Part.Pane` (question 1), and a text field that took a whole line of a wrapping bar and pushed Send under it (now it takes the spare room).
+
+**No app pixel changes.** No app on main uses a part, and nothing outside `surface-parts` is edited. For the Places pilot, which is being written against the parts: the API is additive (no prop or member removed or renamed). What an existing call renders differs in these ways: a bar wraps where it used to clip, hides when it holds no DOM, and gives a block part or a text field placed directly in it a line or the spare room; bars in a `reading` pane move from the pane's inset to the column; a card inside a card takes the well's background; a callout's actions wrap and may drop under its text; a `State` gains the surface's inset in a `fill` body or a Full and, centred, fills a `fill` body; a `Section`'s and a `Disclosure`'s inner gaps read `--part-gap-tight` (the same 4px); `Part.Pane`'s scroller sits in one more box (`.part-body`).
+
+### The two scores
+
+Two independent agents, each given only the plugin's doc and source and told to find what does not fit, scored the list as it stood after the recut and before the last five changes (the Head's lead cell, `wide`, a self-hiding bar and slot-fed blocks, wrapping callout actions, a held fold, `State` in `fill`): those changes come from the two reports. Strict rule: a pane is FULL only if every box and distance is owned by a part or a leaf with no part bent.
+
+| | First twenty (in-sample) | Second twenty (held out) |
+|---|---|---|
+| Fully expressible | 5 | 9 |
+| Only if a part gains a variant | 10 | 7 |
+| Needs a local part | 5 | 4 |
+| Spacing sites: a part owns as-is / with a variant / leaf / nothing | 36% / 15% / 25% / 25% of about 171 | 38% / 7% / 34% / 21% of about 198 |
+
+The second twenty were sampled the same way (every `Pane.define` outside Debug, primitives and ui, sorted by path; the first twenty removed; 20 taken at an even stride) and fixed before the recut was designed. Three of them belong to the Debug app or the exhibit pages though they live outside `plugins/debug`.
+
+**The first twenty did not move: 5 / 10 / 5 before and after.** The five full panes are the same kind as before (four are one DataView or one viewer in a `fill` pane). What changed is the reasons: none of the ten variant panes is held back by a header with a second line, a multi-line bar, a pinning band, a card level or body, or unowned rhythm any more. They are held back by narrower things, listed below. So the recut removed the four wrong cuts and exposed the next layer, and on a strict reading that is not yet a pane that fits.
+
+**Held out: 9 of 20.** Seven of the nine are a DataView alone, a DataView with one bar, or a redirect; two exercise the parts (a detail of Cards built by a section host, and a sub-agent report: a wrapping bar, a bounded collapsible card in a second bar, a `fill` transcript). Without the two website pages, a part or a leaf owns 95% of the spacing sites (59% a part as-is, 10% with a variant, 26% a leaf).
+
+What the last five changes answer, by the scorers' own stated reason, and not re-scored:
+
+| Reason given | Panes | Now |
+|---|---|---|
+| The Head's lead is fixed at 1rem and `meta` starts under it | account, agent side, supervisors shared | The lead is a cell of its own size. Agent side also needs an editable title |
+| One measure only | plugin view, stats, sites index | `wide`. Their own measures (48rem, 56rem, 1180px) become one |
+| A callout's actions are one line | config detail | They wrap |
+| A card's fold is uncontrolled | backup run | A held state. Its three static indents remain |
+| A bar is drawn for a node that renders nothing | config nav | Not drawn when the bar holds no DOM. A bar fed by a render slot still is: the slot's own boxes are in it |
+| A slot-wrapped block does not take a line of a bar | conversation | It does. The transcript's other needs remain |
+| A State in `fill` lands on the edge | four panes that would switch `layout` per state | It stands on `text` |
+
+### Remaining misfits
+
+By recurrence across both samples. Each is a candidate for the Tasks pilot to confirm or refuse, not a decision.
+
+| Misfit | Panes | Reads as |
+|---|---|---|
+| Typography inside a Head: the title is always the `title` role and the hint always a caption (a mono command, a title-sized total, an editable title) | 4 | The head owns its type; the slots may need to be neutral |
+| A bar that is flush or quiet: no block padding, no hairline (a connected tab strip, a sidebar's footer rows) | 3 | A bar skin, or a second kind of bar |
+| The pane's scroller is not reachable (follow the end, jump to it) | 2 | Question 1 |
+| Loose controls at the end of a line with no title (a chip row, Reset / Raw, a Launch button); a bare Button in a body stretches | 4 | Missing: an action line. Today a row `Stack` |
+| A key at the start and a value at the end; a row of two lines with a lead cell; a static block on the `label` edge | 5 | `Facts`, `Row` and `Option` leave a hole between them |
+| `overlay` owns no placement: each `Pin` restates its offset, and the body reserves no room under a floating piece | 2 | The layer needs a skin |
+| `Pinned`: no off state, no offset under a floating header, masks pane-wide in a reading column | 2 | Acceptable until a pilot needs one |
+| A Rule that abuts a block (a ruled band flush on a table) | 1 | A Rule always keeps the body's step on both sides |
+| A header and a rule on the editor's block-content edge | 1 | Local to the page editor |
+| Section hosts (`detail-sections`, `section-card`) are primitives not on parts: three sampled panes go through one | 3 | The Tasks pilot's first job: the host becomes a stack of `Part.Card`s, and a contribution must be able to ask for `layout="fill"` |
+| `Section` and a Card's head both mean "titled block"; `Group` is a Section without a label | noted by both scorers | Kept: a Section adds no box, a Card does. To watch |
+| A custom leaf with its own stylesheet needs a `local-part` exemption though it is no surface shape | 1 | The census will hold leaves |
+| Hero, marketing bands, zoom scene, device frame, canvas with a docked tray | 8 | Local parts |
+| Unused in the second twenty: `Timeline`, `Option`, `Strip`, `Pinned`, a Card's `media` | | No evidence yet that they earn their place |
+
+Rhythm normalises: where a pane states `lg` or `xl` between sections it becomes the pane's `md`, `md` in a card becomes `sm`, `2xs` and `sm` inside a group become `xs`. That is a visible change on almost every migrated screen, and it is the visual choice the pilots will put to the user as before/after pairs.
+
+### Open for the Tasks pilot
+
+1. `detail-sections` and `section-card` onto `Part.Card` (held fold state, a contribution asking for `fill`), since the task detail is built from them.
+2. Question 1: `Part.Pane` as `PaneChrome`'s body scroller.
+3. The rhythm values, shown on Tasks' own screens.
+4. Whether a Head's title and hint stay typed, and whether an action line is a part.
+5. The counts of "What to count after the pilot", in particular props added to a part during the pilot: Card now has eleven.
+
+### Review of this revision
+
+An independent agent reviewed the diff against the merge base. It confirmed the counts (18 members, 50 props, Card 11), the measures, and that no prop or member was removed, renamed or made stricter. What it found and what changed:
+
+| Finding | Change |
+|---|---|
+| A centred `State` did not centre in a `fill` body (a block, not a flex column) | It is as tall as the body there; `state-centred-in-fill` asserts top and bottom |
+| "A bar that rendered nothing is not drawn" was false for a slot-fed bar | The claim is narrowed here and in the plugin doc; the rule is unchanged |
+| A callout's body wrapped under its icon in a narrow box | Icon and body are one cell that never wraps; only the actions move |
+| A card's level crossed surfaces and portals (a card in a popover opened from a card was a well) | A pane and a panel start the count again |
+| `{cond && <List />}` as a card's only child drew an empty padded body | A card with nothing to render is a one-line card |
+| A card with `collapsible` and an undefined title hid its body with no trigger | Without a title a card does not fold |
+| A one-line card with a toolbar lost the hairline between header and toolbar | Only a card with no body, media or bars is bare, and only its last bar loses the hairline |
+| A `State` under a part that pads (a Callout) in a Full would be inset twice | Parts that pad reset what is owed |
+| `Part.Head` had no heading semantics | Its title is an `h2` |
+| Two exhibit comments claimed more than they assert (that a band stays pinned in a card; that chips wrap) | The comments say what is asserted and what is only seen in the screenshot |
+| "Three behaviours differ" for an existing caller undercounted | The list above is the full one |
+
+Not acted on: the bars of a `reading` or `wide` pane are inline-size containers, so an unnamed container query inside a bar resolves against the bar (documented); `recipe-chat` asserts only where its composer starts.
 
 ## Migration
 

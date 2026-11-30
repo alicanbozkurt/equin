@@ -3,7 +3,10 @@ import {
   regionExhibit,
   type Exhibit,
 } from "@plugins/plugin-meta/plugins/exhibits/core";
+import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
+import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import {
   Inset,
@@ -11,13 +14,18 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { ScrollArea } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Button,
+  Input,
+  ScrollArea,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { VirtualRows } from "@plugins/primitives/plugins/virtual-rows/web";
 import { Part } from "../../web";
 import {
   at,
   below,
+  bottomAt,
   DIMS,
   EndProbe,
   endsAt,
@@ -540,9 +548,9 @@ const classicScrollbar = isolatedExhibit({
 //
 // A pane with two toolbars and a footer, its body scrolled to its end. A plain
 // `<Sticky>` child pins directly under the toolbars (the body is its own
-// scroller, so there is no offset to compute) and stays on `text`. A sticky
-// band that must mask edge to edge is not a part today: it reaches the edge
-// through the old rail's `rail-bleed`, which the region still publishes for.
+// scroller, so there is no offset to compute) and stays on `text`. The band
+// that masks edge to edge is `Part.Pinned`: its box on `edge`, its content on
+// `text`, with no class from the caller.
 const sticky = isolatedExhibit({
   id: "surface-parts/sticky",
   label: "Sticky children of a pane body, scrolled",
@@ -562,11 +570,11 @@ const sticky = isolatedExhibit({
           <Text variant="label">Pinned, on text</Text>
         </Sticky>
         <Tall px={200} />
-        <Sticky mask className="rail-bleed" data-geo="sticky-edge">
+        <Part.Pinned data-geo="sticky-edge">
           <Text variant="label">
             <Fills id="sticky-edge-text">Pinned, edge to edge</Fills>
           </Text>
-        </Sticky>
+        </Part.Pinned>
         <Tall px={900} />
         <Reveal />
       </Part.Pane>
@@ -810,6 +818,354 @@ const railOnEdge = isolatedExhibit({
   },
 });
 
+// ── The 2026-11-30 revision ───────────────────────────────────────────
+//
+// The cuts the twenty real panes rejected, held to numbers: a head with a
+// second line (in a body, as a bar, on a card); bars that wrap, hold blocks
+// and keep to a reading pane's column; a band pinned inside a bounded card;
+// a card's body layouts and nesting; the two rhythm steps; the overlay layer.
+
+const CARD_TEXT = PANE_TEXT + 1 + 12;
+
+// A head is a title line over a `meta` block, both on `text`: scrolling in
+// the body, fixed as a toolbar bar (a bar of several lines), and as a card's
+// header.
+const head = isolatedExhibit({
+  id: "surface-parts/head",
+  label: "A head with a second line: in a body, as a bar, on a card",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <PaneStage height={420}>
+      <Part.Pane
+        layout="flow"
+        toolbar={
+          <Part.Head
+            title={<Fills id="bar-title">$ ./equin build</Fills>}
+            meta={<Fills id="bar-meta">Started 4 minutes ago</Fills>}
+          />
+        }
+      >
+        <Part.Head
+          icon={<div className="size-10 rounded-md bg-muted" data-geo="lead" />}
+          title={<Fills id="head-title">surface-parts</Fills>}
+          hint="18 parts"
+          actions={<Button variant="ghost">Open</Button>}
+          meta={
+            <>
+              <Cluster>
+                <Badge>primitives</Badge>
+                <Badge>css</Badge>
+              </Cluster>
+              <Fills id="head-meta">
+                The closed list of surfaces and content parts.
+              </Fills>
+            </>
+          }
+        />
+        <Part.Card
+          title={<Fills id="card-title">Model call</Fills>}
+          hint="2 of 2 ok"
+          meta={<Fills id="card-meta">claude · 4 s · 1 200 tokens</Fills>}
+        >
+          <Probe id="card-text" />
+          <Text variant="body">The card's body.</Text>
+        </Part.Card>
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      at("bar-title", PANE_TEXT),
+      at("bar-meta", PANE_TEXT),
+      // The meta block is one tight step under the title line.
+      below("bar-meta", 4, "bar-title"),
+      // The lead (a 40px tile) is on `text`; the title and every meta line
+      // start on one edge beside it, 12px past the tile.
+      at("lead", PANE_TEXT),
+      at("head-title", PANE_TEXT + 40 + 12),
+      at("head-meta", PANE_TEXT + 40 + 12),
+      at("card-title", CARD_TEXT),
+      at("card-meta", CARD_TEXT),
+      at("card-text", CARD_TEXT),
+      { kind: "noClip" },
+    ],
+  },
+});
+
+// Bars. Loose content wraps onto a second line when the bar is too narrow
+// (asserted only as "nothing is cut": the wrap itself is seen in the
+// screenshot); a block part in a bar takes a whole line (a card over a
+// composer); in a reading pane a bar's content keeps to the column the body's
+// text keeps to.
+const bars = isolatedExhibit({
+  id: "surface-parts/bars",
+  label: "Bars: wrapping, holding blocks, on the reading column",
+  widths: [360, 1100],
+  render: () => (
+    <PaneStage height={420}>
+      <Part.Pane
+        layout="reading"
+        toolbar={
+          <>
+            <Badge>Workspace</Badge>
+            <Badge>Global</Badge>
+            <Badge>This machine</Badge>
+            <Badge>Defaults</Badge>
+            <Badge>Overrides</Badge>
+            <Badge>Conflicts</Badge>
+            <Badge>History</Badge>
+          </>
+        }
+        footer={
+          <>
+            <Part.Card data-geo="footer-card">
+              <Fills id="footer-card-text">2 agents running</Fills>
+            </Part.Card>
+            <Input
+              data-geo="footer-input"
+              placeholder="Write a message…"
+              keep={transient("an exhibit's composer")}
+            />
+            <Button>Send</Button>
+          </>
+        }
+      >
+        <Text variant="body" as="p">
+          <Fills id="prose">The body's text column.</Fills>
+        </Text>
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      // The footer's blocks start where the body's text does, at both widths
+      // (16px in a narrow pane, the centred column in a wide one).
+      at("footer-card", 0, "prose-probe"),
+      at("footer-input", 0, "prose-probe"),
+      at("footer-card-text", 1 + 12, "prose-probe"),
+      // The card takes a line of the bar; the composer is on the next.
+      below("footer-input", 4, "footer-card"),
+      { kind: "noClip" },
+    ],
+  },
+});
+
+// A card's body. `fill`: one child edge to edge, a follower band inside it
+// on the card's text edge. `maxHeight`: the body scrolls inside the card, so
+// the card's height is its bars plus the bound; a `Pinned` band in it spans
+// the card with its text on `text` (x only: that it stays pinned is seen in
+// the screenshot, not asserted). A card in a card is a well, one card inset
+// further in.
+const cardBody = isolatedExhibit({
+  id: "surface-parts/card-body",
+  label: "A card's body: fill, bounded with a pinned band, nested",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <PaneStage height={900}>
+      <Part.Pane layout="flow">
+        <Part.Card title="Events" layout="fill">
+          <div data-geo="fill-child">
+            <div className="rail-follow">
+              <Probe id="fill-follower" />
+            </div>
+          </div>
+        </Part.Card>
+        <Probe id="before-bounded" />
+        <Part.Card title="Output" maxHeight="sm" data-geo="bounded">
+          <Tall px={80} />
+          <Part.Pinned data-geo="card-pinned">
+            <Text variant="label">
+              <Fills id="card-pinned-text">Pinned in the card</Fills>
+            </Text>
+          </Part.Pinned>
+          <Tall px={600} />
+          <Reveal />
+        </Part.Card>
+        <Probe id="after-bounded" />
+        <Part.Card title="Run">
+          <Part.Card data-geo="well" title="Caveats">
+            <Probe id="well-text" />
+            <Text variant="body">A card in a card is a well.</Text>
+          </Part.Card>
+        </Part.Card>
+        <Part.Card data-geo="bare" title="Archive" hint="1 file" />
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      at("fill-child", PANE_TEXT + 1),
+      at("fill-follower", CARD_TEXT),
+      // 12 (the body's step) + 1 + 36 (the title bar) + 192 (the bound) + 1
+      // + 12: the card is no taller than its bars and its bound.
+      {
+        kind: "topPack",
+        after: "before-bounded",
+        slot: "after-bounded",
+        gap: 12 + 1 + BAR + 192 + 1 + 12,
+      },
+      // The band masks from the card's edge to its edge, its text on `text`.
+      at("card-pinned", PANE_TEXT + 1),
+      at("card-pinned-text", CARD_TEXT),
+      at("well", CARD_TEXT),
+      at("well-text", CARD_TEXT + 1 + 12),
+      at("bare", PANE_TEXT),
+      { kind: "noClip" },
+    ],
+  },
+});
+
+// Rhythm. A surface has two steps and no part states another: the blocks of
+// a body keep the wide one (a pane 12, a card 8), the blocks of a Section or
+// a Group the tight one (4).
+const rhythm = isolatedExhibit({
+  id: "surface-parts/rhythm",
+  label: "Rhythm: a body's step, a group's step",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <PaneStage height={420}>
+      <Part.Pane layout="flow">
+        <Part.Section label="First" data-geo="section-1">
+          <div className="h-4 bg-muted" data-geo="item-1" />
+          <div className="h-4 bg-muted" data-geo="item-2" />
+        </Part.Section>
+        <Part.Section label="Second" data-geo="section-2">
+          <Text variant="body">A second section.</Text>
+        </Part.Section>
+        <Part.Group data-geo="group">
+          <div className="h-4 bg-muted" data-geo="group-1" />
+          <div className="h-4 bg-muted" data-geo="group-2" />
+        </Part.Group>
+        <Part.Card>
+          <div className="h-4 bg-muted" data-geo="card-1" />
+          <div className="h-4 bg-muted" data-geo="card-2" />
+        </Part.Card>
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      below("section-2", 12, "section-1"),
+      below("group", 12, "section-2"),
+      below("item-2", 4, "item-1"),
+      below("group-2", 4, "group-1"),
+      below("card-2", 8, "card-1"),
+      { kind: "noClip" },
+    ],
+  },
+});
+
+// The wide layout: a centred column at the wide measure (56rem = 896px), the
+// `edge` still the pane's; and a State in a `fill` body, which stands on
+// `text` though the body pays no inset.
+const wide = isolatedExhibit({
+  id: "surface-parts/wide",
+  label: "Pane wide: a centred column at the wide measure",
+  widths: [1100],
+  render: () => (
+    <PaneStage height={200}>
+      <Part.Pane layout="wide">
+        <Text variant="body" as="p">
+          <Fills id="wide-text">A dashboard keeps to the wide column.</Fills>
+        </Text>
+        <Part.Rule data-geo="wide-rule" />
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      at("wide-text", (1100 - 896) / 2),
+      at("wide-rule", 0),
+      { kind: "pinnedRight", slot: "wide-rule" },
+      { kind: "noClip" },
+    ],
+  },
+});
+
+// Centred, the state is as tall as the `fill` body, so it centres in it.
+const stateCentredInFill = isolatedExhibit({
+  id: "surface-parts/state-centred-in-fill",
+  label: "A centred State fills a fill body",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <PaneStage height={160}>
+      <Part.Pane layout="fill">
+        <Part.State centred data-geo="state">
+          Nothing to show yet.
+        </Part.State>
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      below("state", 0),
+      bottomAt("state", "stage-end"),
+      { kind: "noClip" },
+    ],
+  },
+});
+
+const stateInFill = isolatedExhibit({
+  id: "surface-parts/state-in-fill",
+  label: "A State in a fill body stands on text",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <PaneStage height={160}>
+      <Part.Pane layout="fill">
+        <Part.State data-geo="state">
+          <Fills id="state-text">Nothing to show yet.</Fills>
+        </Part.State>
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      at("state", 0),
+      at("state-text", PANE_TEXT),
+      { kind: "noClip" },
+    ],
+  },
+});
+
+// The overlay layer: chrome pinned over the body stays between the bars
+// while the body scrolls under it.
+const overlay = isolatedExhibit({
+  id: "surface-parts/overlay",
+  label: "A pane's overlay: pinned over the body, above the footer",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <PaneStage height={300}>
+      <Part.Pane
+        layout="flow"
+        footer={<Text variant="caption">Footer</Text>}
+        overlay={
+          <Pin to="bottom-right" offset="md" data-geo="jump">
+            <Button variant="outline">Jump to the end</Button>
+          </Pin>
+        }
+      >
+        <Tall px={900} />
+        <Reveal />
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      // 12px above the footer bar (36px), with the body scrolled to its end.
+      { kind: "topPack", after: "jump", slot: "stage-end", gap: 12 + BAR },
+      { kind: "noClip" },
+    ],
+  },
+});
+
 export const proofExhibits: Exhibit[] = [
   traps,
   wrappers,
@@ -823,4 +1179,12 @@ export const proofExhibits: Exhibit[] = [
   virtualRows("surface-parts/virtual-rows-scrolled", true),
   ...regions,
   railOnEdge,
+  head,
+  bars,
+  cardBody,
+  rhythm,
+  wide,
+  stateInFill,
+  stateCentredInFill,
+  overlay,
 ];

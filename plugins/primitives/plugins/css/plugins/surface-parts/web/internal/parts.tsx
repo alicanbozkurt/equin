@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { Children, createContext, useContext, type ReactNode } from "react";
 import {
   CollapsibleChevron,
   FoldMotion,
@@ -6,6 +6,7 @@ import {
 } from "@plugins/primitives/plugins/collapsible/web";
 import { RowActions } from "@plugins/primitives/plugins/row-actions/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
+import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import "./parts.css";
 
@@ -63,7 +64,56 @@ function Bars({
   );
 }
 
+// ── The head anatomy ────────────────────────────────────────────────
+//
+// Every head — a page's (`Part.Head`), a card's — is a row with a title: a
+// lead glyph, the title, a muted hint and controls at the line's end, then an
+// optional `meta` block under the line (a description, a wrapping run of
+// chips). One anatomy, so a header with a second line is not a variant.
+
+/** What the first line of a head holds, beside its title. */
+interface HeadLine {
+  /** A leading glyph, before the title. */
+  icon?: ReactNode;
+  /** Muted text at the end of the title line (a count, a total, a state). */
+  hint?: ReactNode;
+  /** Controls at the end of the title line. */
+  actions?: ReactNode;
+}
+
+function HeadEnd({ hint, actions }: Pick<HeadLine, "hint" | "actions">) {
+  return (
+    <>
+      {hint === undefined ? null : (
+        <span className="part-row-trail">
+          <Text variant="caption">{hint}</Text>
+        </span>
+      )}
+      {actions === undefined ? null : (
+        <div className="part-bar-actions">
+          <RowActions pin={null} alwaysVisible>
+            {actions}
+          </RowActions>
+        </div>
+      )}
+    </>
+  );
+}
+
+function HeadIcon({ icon }: Pick<HeadLine, "icon">) {
+  return icon === undefined ? null : (
+    <span className="part-row-lead">{icon}</span>
+  );
+}
+
 // ── Surfaces ────────────────────────────────────────────────────────
+
+/**
+ * How many cards enclose this one, inside the nearest pane or panel: a card
+ * inside a card is drawn as a well. A pane and a panel start the count again,
+ * so a card in a popover opened from a card is a card.
+ */
+const CardDepthContext = createContext(0);
 
 /**
  * How a pane's body meets the pane edge.
@@ -72,16 +122,25 @@ function Bars({
  *   form, a dashboard).
  * - `reading`: a centred text column of at most the reading measure; the
  *   `edge` is still the pane's, so a Rule or a Full still reaches it.
+ * - `wide`: the same centred column at the wide measure, for a page that is
+ *   not prose but should not run the width of a large window (a dashboard, a
+ *   detail of cards, a settings page).
  * - `fill`: the body pays no inset; its one child fills it (a DataView, a
  *   canvas, an editor).
  */
-export type PaneLayout = "flow" | "reading" | "fill";
+export type PaneLayout = "flow" | "reading" | "wide" | "fill";
 
 export interface PartPaneProps {
   /** Bars pinned under the pane header: one, or an array of them. */
   toolbar?: PartBars;
   /** Bars pinned at the pane's bottom: one, or an array of them. */
   footer?: PartBars;
+  /**
+   * Chrome floating over the body, between the bars, that does not scroll
+   * with it: a jump button, a progress card, a scrim. Place each piece with
+   * `<Pin>`; the layer itself takes no pointer.
+   */
+  overlay?: ReactNode;
   layout: PaneLayout;
   children: ReactNode;
 }
@@ -92,15 +151,28 @@ export interface PartPaneProps {
  * title and actions come from `Pane.define`. The body scrolls in a scroller
  * of its own between the bars, so a sticky child pins directly under them.
  */
-function PartPane({ toolbar, footer, layout, children }: PartPaneProps) {
+function PartPane({
+  toolbar,
+  footer,
+  overlay,
+  layout,
+  children,
+}: PartPaneProps) {
   return (
-    <div className="part-surface part-pane" data-layout={layout}>
-      <Bars edge="top" bars={toolbar} />
-      <Scroll axis="y" fill className="part-scroll">
-        <div className="part-region">{children}</div>
-      </Scroll>
-      <Bars edge="bottom" bars={footer} />
-    </div>
+    <CardDepthContext.Provider value={0}>
+      <div className="part-surface part-pane" data-layout={layout}>
+        <Bars edge="top" bars={toolbar} />
+        <div className="part-body">
+          <Scroll axis="y" fill className="part-scroll">
+            <div className="part-region">{children}</div>
+          </Scroll>
+          {overlay === undefined ? null : (
+            <div className="part-overlay">{overlay}</div>
+          )}
+        </div>
+        <Bars edge="bottom" bars={footer} />
+      </div>
+    </CardDepthContext.Provider>
   );
 }
 
@@ -121,25 +193,33 @@ export interface PartPanelProps {
  */
 function PartPanel({ header, toolbar, footer, children }: PartPanelProps) {
   return (
-    <div className="part-surface part-panel">
-      <Bars
-        edge="top"
-        lead={
-          header === undefined ? undefined : (
-            <div className="part-bar">{header}</div>
-          )
-        }
-        bars={toolbar}
-      />
-      {/* Both axes on purpose (a base-ui ScrollArea viewport does): a part on
+    <CardDepthContext.Provider value={0}>
+      <div className="part-surface part-panel">
+        <Bars
+          edge="top"
+          lead={
+            header === undefined ? undefined : (
+              <div className="part-bar">{header}</div>
+            )
+          }
+          bars={toolbar}
+        />
+        {/* Both axes on purpose (a base-ui ScrollArea viewport does): a part on
           `edge` ends exactly on the padding edge, so it cannot create sideways
           scroll. */}
-      <Scroll axis="both" fill className="part-scroll">
-        <div className="part-region">{children}</div>
-      </Scroll>
-      <Bars edge="bottom" bars={footer} />
-    </div>
+        <Scroll axis="both" fill className="part-scroll">
+          <div className="part-region">{children}</div>
+        </Scroll>
+        <Bars edge="bottom" bars={footer} />
+      </div>
+    </CardDepthContext.Provider>
   );
+}
+
+/** A fold whose state the caller holds. */
+export interface PartFoldState {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 /**
@@ -150,21 +230,42 @@ type PartCardHead =
   | {
       /** The card's title, in its header bar. */
       title: ReactNode;
-      /** Make the header fold the card, starting `open` or `closed`. */
-      collapsible?: "open" | "closed";
+      /**
+       * Make the header fold the card: starting `open` or `closed`, or held
+       * by the caller (a host that remembers which of its cards are open).
+       */
+      collapsible?: "open" | "closed" | PartFoldState;
+      /** Lines under the title line: a description, a run of chips. */
+      meta?: ReactNode;
     }
-  | { title?: undefined; collapsible?: never };
+  | { title?: undefined; collapsible?: never; meta?: never; icon?: never };
 
-interface PartCardBase extends Measured {
-  /** Controls at the end of the header bar. */
-  actions?: ReactNode;
+/**
+ * How a card's body meets the card's edge: `flow` (the default) pads to
+ * `text`; `fill` pays no inset — its one child (a table, a DataView, a code
+ * block, a tree) runs edge to edge and keeps its own gutter. The same two
+ * words as a pane's `layout`.
+ */
+export type CardLayout = "flow" | "fill";
+
+/** The tallest a card's body grows before it scrolls inside the card. */
+export type CardMaxHeight = "sm" | "md" | "lg";
+
+interface PartCardBase extends Measured, HeadLine {
   /** One block edge to edge, above the body (an image, a preview). */
   media?: ReactNode;
   /** Bars under the header: one, or an array. */
   toolbar?: PartBars;
   /** Bars at the bottom: one, or an array. */
   footer?: PartBars;
-  children: ReactNode;
+  layout?: CardLayout;
+  /**
+   * Bound the body: past this height it scrolls inside the card, between the
+   * card's bars. Without it a card is as tall as its content.
+   */
+  maxHeight?: CardMaxHeight;
+  /** The body. Without one the card is its header alone (a one-line card). */
+  children?: ReactNode;
 }
 
 export type PartCardProps = PartCardBase & PartCardHead;
@@ -172,65 +273,104 @@ export type PartCardProps = PartCardBase & PartCardHead;
 /** A boxed surface inside another surface's body. */
 function PartCard({
   title,
+  icon,
+  hint,
   actions,
+  meta,
   collapsible,
   media,
   toolbar,
   footer,
+  layout = "flow",
+  maxHeight,
   children,
   "data-geo": geo,
 }: PartCardProps) {
-  const { open, triggerProps, contentProps } = useCollapsible({
-    defaultOpen: collapsible !== "closed",
-  });
-  const folds = collapsible !== undefined;
+  const depth = useContext(CardDepthContext);
+  const { open, triggerProps, contentProps } = useCollapsible(
+    typeof collapsible === "object"
+      ? collapsible
+      : { defaultOpen: collapsible !== "closed" },
+  );
+  // The header is the trigger: with no title there is nothing to fold with.
+  const folds = collapsible !== undefined && title !== undefined;
   const header =
-    title === undefined && actions === undefined ? undefined : (
+    title === undefined &&
+    actions === undefined &&
+    hint === undefined ? undefined : (
       <div className="part-bar">
         {folds ? (
           <button className="part-bar-trigger" {...triggerProps}>
             <CollapsibleChevron open={open} />
+            <HeadIcon icon={icon} />
             <Text variant="label">{title}</Text>
           </button>
         ) : (
           <div className="part-bar-title">
+            <HeadIcon icon={icon} />
             <Text variant="label">{title}</Text>
           </div>
         )}
-        {actions === undefined ? null : (
-          <div className="part-bar-actions">
-            <RowActions pin={null} alwaysVisible>
-              {actions}
-            </RowActions>
-          </div>
+        <HeadEnd hint={hint} actions={actions} />
+        {meta === undefined ? null : (
+          <div className="part-head-meta">{meta}</div>
         )}
       </div>
     );
+  const region =
+    // Nothing to show (no children, or a condition that rendered none): the
+    // card is its header alone.
+    Children.toArray(children).length === 0 ? null : (
+      <div className="part-region" data-surface="card" data-layout={layout}>
+        {children}
+      </div>
+    );
+  // A bounded card scrolls its body like a pane does: the bars stay, and they
+  // reserve the body's scrollbar gutter.
+  const bounded = maxHeight !== undefined && region !== null;
+  const barSurface = bounded ? undefined : "card";
+  const bare =
+    region === null &&
+    media === undefined &&
+    barList(toolbar).length === 0 &&
+    barList(footer).length === 0;
   const body = (
     <>
       {media === undefined ? null : <div className="part-media">{media}</div>}
-      <div className="part-region" data-surface="card">
-        {children}
-      </div>
-      <Bars edge="bottom" surface="card" bars={footer} />
+      {bounded ? (
+        <Scroll axis="y" className="part-scroll" data-max={maxHeight}>
+          {region}
+        </Scroll>
+      ) : (
+        region
+      )}
+      <Bars edge="bottom" surface={barSurface} bars={footer} />
     </>
   );
   return (
-    <div className="part-surface part-card" data-geo={geo}>
-      <Bars
-        edge="top"
-        surface="card"
-        lead={header}
-        bars={folds && !open ? [] : toolbar}
-      />
-      {folds ? (
-        <FoldMotion {...contentProps}>
-          <div className="part-fold">{body}</div>
-        </FoldMotion>
-      ) : (
-        body
-      )}
-    </div>
+    <CardDepthContext.Provider value={depth + 1}>
+      <div
+        className="part-surface part-card part-block"
+        data-well={depth % 2 === 1 ? "" : undefined}
+        data-clip={bounded || layout === "fill" ? "" : undefined}
+        data-bare={bare ? "" : undefined}
+        data-geo={geo}
+      >
+        <Bars
+          edge="top"
+          surface={barSurface}
+          lead={header}
+          bars={folds && !open ? [] : toolbar}
+        />
+        {folds ? (
+          <FoldMotion {...contentProps}>
+            <div className="part-fold">{body}</div>
+          </FoldMotion>
+        ) : (
+          body
+        )}
+      </div>
+    </CardDepthContext.Provider>
   );
 }
 
@@ -241,6 +381,8 @@ export interface PartSectionProps extends Measured {
   label: ReactNode;
   /** A count shown after the label. */
   count?: number;
+  /** Muted text at the end of the head (a total, a state). */
+  hint?: ReactNode;
   /** Controls at the end of the head. */
   actions?: ReactNode;
   /** Make the head fold the section, starting `open` or `closed`. */
@@ -252,6 +394,7 @@ export interface PartSectionProps extends Measured {
 function PartSection({
   label,
   count,
+  hint,
   actions,
   collapsible,
   children,
@@ -272,7 +415,7 @@ function PartSection({
     </>
   );
   return (
-    <section className="part-section" data-geo={geo}>
+    <section className="part-section part-block" data-geo={geo}>
       <div className="part-section-head">
         {folds ? (
           <button
@@ -285,13 +428,7 @@ function PartSection({
         ) : (
           <div className="part-section-label">{title}</div>
         )}
-        {actions === undefined ? null : (
-          <div className="part-bar-actions">
-            <RowActions pin={null} alwaysVisible>
-              {actions}
-            </RowActions>
-          </div>
-        )}
+        <HeadEnd hint={hint} actions={actions} />
       </div>
       {folds ? (
         <FoldMotion {...contentProps} className="part-section-fold">
@@ -301,6 +438,87 @@ function PartSection({
         <div className="part-section-body">{children}</div>
       )}
     </section>
+  );
+}
+
+export interface PartHeadProps extends Measured, HeadLine {
+  /** The heading, on `text`. */
+  title: ReactNode;
+  /**
+   * Lines under the title line, each child one line: a subtitle, a
+   * description, a `<Cluster>` of chips.
+   */
+  meta?: ReactNode;
+}
+
+/**
+ * A page's or a block's heading: a lead (a glyph, an avatar, a tile of any
+ * size), and beside it a title line (title, a muted hint and controls at its
+ * end) over optional `meta` lines, which start where the title does. In a
+ * body it scrolls with the content; as a pane's or a panel's `toolbar` bar it
+ * stays.
+ */
+function PartHead({
+  title,
+  icon,
+  hint,
+  actions,
+  meta,
+  "data-geo": geo,
+}: PartHeadProps) {
+  return (
+    <header className="part-head part-block" data-geo={geo}>
+      {icon === undefined ? null : (
+        <span className="part-head-icon">{icon}</span>
+      )}
+      <div className="part-head-text">
+        <div className="part-head-line">
+          <div className="part-bar-title">
+            <Text variant="title" as="h2">
+              {title}
+            </Text>
+          </div>
+          <HeadEnd hint={hint} actions={actions} />
+        </div>
+        {meta === undefined ? null : (
+          <div className="part-head-meta">{meta}</div>
+        )}
+      </div>
+    </header>
+  );
+}
+
+export interface PartGroupProps extends Measured {
+  children: ReactNode;
+}
+
+/**
+ * Blocks that belong together, with no label: a paragraph and its button, a
+ * field and its help text. They keep the surface's tight step between them,
+ * where the blocks of a body keep its wide one.
+ */
+function PartGroup({ children, "data-geo": geo }: PartGroupProps) {
+  return (
+    <div className="part-group part-block" data-geo={geo}>
+      {children}
+    </div>
+  );
+}
+
+export interface PartPinnedProps extends Measured {
+  children: ReactNode;
+}
+
+/**
+ * A band that pins to the top of the body it scrolls in: its box on `edge`,
+ * masking what scrolls under it edge to edge, its content on `text`. The one
+ * part that pins; a surface's bars do not scroll at all.
+ */
+function PartPinned({ children, "data-geo": geo }: PartPinnedProps) {
+  return (
+    <Sticky mask className="part-pinned" data-geo={geo}>
+      {children}
+    </Sticky>
   );
 }
 
@@ -322,7 +540,7 @@ function PartRows({ lead = false, children, "data-geo": geo }: PartRowsProps) {
   return (
     <RowsLeadContext.Provider value={lead}>
       <div
-        className="part-rows"
+        className="part-rows part-block"
         data-lead={lead ? "" : undefined}
         data-geo={geo}
       >
@@ -429,7 +647,7 @@ function PartDisclosure({
     defaultOpen: initial === "open",
   });
   return (
-    <div className="part-disclosure" data-geo={geo}>
+    <div className="part-disclosure part-block" data-geo={geo}>
       <button className="part-row part-at-fill" {...triggerProps}>
         <span className="part-row-lead">
           <CollapsibleChevron open={open} />
@@ -466,7 +684,7 @@ export interface PartFactsProps extends Measured {
 function PartFacts({ items, ruled = false, "data-geo": geo }: PartFactsProps) {
   return (
     <dl
-      className="part-facts"
+      className="part-facts part-block"
       data-ruled={ruled ? "" : undefined}
       data-geo={geo}
     >
@@ -536,7 +754,7 @@ function PartState({
 }: PartStateProps) {
   return (
     <div
-      className="part-state"
+      className="part-state part-block"
       data-tone={tone}
       data-centred={centred ? "" : undefined}
       data-geo={geo}
@@ -548,6 +766,8 @@ function PartState({
 
 export interface PartCalloutProps extends Measured {
   tone?: "neutral" | "info" | "success" | "warning" | "error";
+  /** A leading glyph; the body starts past it, on one edge at every line. */
+  icon?: ReactNode;
   /** Controls at the callout's end. */
   actions?: ReactNode;
   children: ReactNode;
@@ -556,13 +776,19 @@ export interface PartCalloutProps extends Measured {
 /** A toned box on `text`: a notice, a warning, a hint. */
 function PartCallout({
   tone = "neutral",
+  icon,
   actions,
   children,
   "data-geo": geo,
 }: PartCalloutProps) {
   return (
-    <div className="part-callout" data-tone={tone} data-geo={geo}>
-      <div className="part-callout-body">{children}</div>
+    <div className="part-callout part-block" data-tone={tone} data-geo={geo}>
+      <div className="part-callout-main">
+        {icon === undefined ? null : (
+          <span className="part-callout-icon">{icon}</span>
+        )}
+        <div className="part-callout-body">{children}</div>
+      </div>
       {actions === undefined ? null : (
         <div className="part-callout-actions">
           <RowActions pin={null} alwaysVisible>
@@ -597,7 +823,7 @@ function PartOption({
     <button
       type="button"
       role="radio"
-      className="part-option"
+      className="part-option part-block"
       aria-checked={selected}
       data-geo={geo}
       onClick={onSelect}
@@ -639,7 +865,7 @@ export interface PartTimelineProps extends Measured {
  */
 function PartTimeline({ items, "data-geo": geo }: PartTimelineProps) {
   return (
-    <ol className="part-timeline" data-geo={geo}>
+    <ol className="part-timeline part-block" data-geo={geo}>
       {items.map((item) => (
         <li
           key={item.id}
@@ -678,7 +904,10 @@ export const Part = {
   Pane: PartPane,
   Panel: PartPanel,
   Card: PartCard,
+  Head: PartHead,
   Section: PartSection,
+  Group: PartGroup,
+  Pinned: PartPinned,
   Rows: PartRows,
   Row: PartRow,
   Disclosure: PartDisclosure,
