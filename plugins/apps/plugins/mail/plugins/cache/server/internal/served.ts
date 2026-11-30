@@ -16,6 +16,7 @@ import {
   mailInboxView,
   mailMailboxes,
   mailThreads,
+  mailThreadEnrichment,
   MailThreadOpSchema,
   type MailPushStatus,
 } from "../../core";
@@ -78,6 +79,9 @@ export const mailCache = createMailCache({
   summaryCap: () => getConfig(mailCacheConfig).summaryCap,
   prefetch: { perRun: () => getConfig(mailCacheConfig).prefetchPerRun },
   enrichers: () => MailEnrichers.Enricher.getContributions(),
+  notifyEnrichment: (ids) => {
+    for (const threadId of ids) mailThreadEnrichmentServed.notify({ threadId });
+  },
   onBackgroundError,
   enqueueOp: async (job) => {
     await mailApplyOpJob.enqueue(job);
@@ -287,4 +291,24 @@ export const mailAccountStatusServed = serveValue(mailAccountStatus, {
     },
   },
   loader: () => mailCache.status(),
+});
+
+/**
+ * Where a thread's enrichment stands, per thread on screen. Its
+ * subscriptions ARE the cache's "on screen": a DataView reads it per row on
+ * screen (`rowRead`, released the moment the row leaves), so each tuple's
+ * `whileSubscribed` marks its thread shown and the enrichment run reads the
+ * shown threads first (`mailCache.shown`).
+ */
+export const mailThreadEnrichmentServed = serveValue(mailThreadEnrichment, {
+  source: "external",
+  changes: "notified",
+  reads: {
+    tables: [],
+    reason:
+      "the cache's in-memory enrichment queue, which only the cache moves and notifies this value on",
+  },
+  readCost: "memory",
+  loader: ({ threadId }) => ({ state: mailCache.enrichmentState(threadId) }),
+  whileSubscribed: ({ threadId }) => mailCache.shown(threadId),
 });

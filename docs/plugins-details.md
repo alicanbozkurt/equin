@@ -7273,11 +7273,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell/health-report.HealthReport`
             - Exports (values): `MailProviderChoice`
           - Server:
-            - Contributes: 29 contributions — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
+            - Contributes: 30 contributions — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
               - `backup-data-exclusion` ×7
               - `change-feed-exclusion` ×7
               - `fork-data-exclusion` ×7
-              - `resource.declare` ×5
+              - `resource.declare` ×6
               - `ConfigV2.Register` ×2
               - `mail.enricher` "Attachments"
             - Uses:
@@ -7333,6 +7333,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mail.account-status` (push, notified)
               - `mail.mailboxes` (keyed)
               - `mail.mailboxes:rows` (keyed, point)
+              - `mail.thread-enrichment` (push, notified)
               - `mail.threads` (keyed, window)
               - `mail.threads:groups` (push)
               - `mail.threads:rows` (keyed, point)
@@ -7365,6 +7366,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailPrimaryAction`
               - `MailPushStatus`
               - `MailRowAttachment`
+              - `MailThreadEnrichmentState`
               - `MailThreadOp`
               - `MailThreadRow`
               - `MailThreadsRefusal`
@@ -7390,6 +7392,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mailOpColumns`
               - `mailOpMoves`
               - `MailOpUndoSchema`
+              - `mailThreadEnrichment`
+              - `MailThreadEnrichmentStateSchema`
               - `MailThreadOpSchema`
               - `mailThreads`
               - `PARENT_VIEW_INCLUDES_SUB_LABELS`
@@ -7996,8 +8000,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-thread"
               - `Pane.Register` "mail-threads"
               - `thread-actions` "triage" → `RowTriage`
-            - Uses: 61 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
-              - `primitives/data-view` ×9
+            - Uses: 63 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+              - `primitives/data-view` ×11
               - `network/live/live-state` ×5
               - `primitives/css/ui-kit` ×5
               - `primitives/pane` ×4
@@ -56866,6 +56870,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resolveBodyFields`
           - `resolveCover`
           - `rowRead`
+          - `RowReadCell`
           - `rowToneClass`
           - `SectionBody`
           - `SubtitleRun`

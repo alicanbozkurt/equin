@@ -141,7 +141,11 @@ import { aliasNodeId } from "../internal/hierarchy/project-rows";
 import { defineDataViewSources } from "../internal/define-data-view-sources";
 import { useHierarchyTree } from "../internal/hierarchy/use-hierarchy-tree";
 import { withLiveParentField } from "../internal/flat-hierarchy";
-import { RowReadsHost, withRowReadCells } from "../internal/row-reads";
+import {
+  RowReadCell,
+  RowReadsHost,
+  withRowReadCells,
+} from "../internal/row-reads";
 import { DataViewSwitcher } from "../components/data-view-switcher";
 import { DataViewSlots } from "../slots";
 import { fakeViewGetter } from "@plugins/primitives/plugins/data-view/plugins/view-core/web/testing";
@@ -1096,5 +1100,71 @@ describe("rowRead over a collection row", () => {
         ),
       ).toEqual(["a", "b", ""]),
     );
+  });
+
+  it("RowReadCell draws the field as handed to the DataView, where a row renderer places it", async () => {
+    const c = nodes();
+    // The field as its author declares it (no cell): what a list's
+    // `renderRow` names, the DataView's own copy carrying the synthesized cell.
+    const declared = withLiveParentField<Node>(
+      [{ id: "title", label: "Title", primary: true, value: (r) => r.title }],
+      c as unknown as LiveCollection<unknown, unknown, string>,
+      { parent: "parentId", rank: "rank" },
+    ).find((f) => f.id === "parent")!;
+    const rowsShown = [row("a1", "a", "a0"), row("off", "b", "a1")];
+    render(
+      <PluginProvider plugins={[]}>
+        <RowReadsHost
+          fields={withRowReadCells([declared]) as FieldDef<unknown>[]}
+          rows={rowsShown}
+          rowKey={(r) => (r as Node).id}
+          onScreen={new Set(["a1"])}
+        >
+          <ul data-testid="cells">
+            {rowsShown.map((r) => (
+              <li key={r.id}>
+                <RowReadCell field={declared} row={r} />
+              </li>
+            ))}
+          </ul>
+        </RowReadsHost>
+      </PluginProvider>,
+    );
+    const idsRead = () => reads(c).find((r) => r.query.ids !== undefined);
+    await waitFor(() => expect(idsRead()).toBeDefined());
+    // Only the row on screen is read.
+    expect(idsRead()!.query.ids).toEqual(["a"]);
+    answer(idsRead(), {
+      status: "ready",
+      data: [row("a", null, "a0")],
+      refetch: async () => {},
+    });
+    await waitFor(() =>
+      expect(
+        [...screen.getByTestId("cells").querySelectorAll("li")].map(
+          (li) => li.textContent,
+        ),
+      ).toEqual(["a", ""]),
+    );
+  });
+
+  it("RowReadCell refuses a field without a row read", () => {
+    const plain: FieldDef<Node> = {
+      id: "title",
+      label: "Title",
+      value: (r) => r.title,
+    };
+    expect(() =>
+      render(
+        <RowReadsHost
+          fields={[]}
+          rows={[]}
+          rowKey={(r) => (r as Node).id}
+          onScreen={null}
+        >
+          <RowReadCell field={plain} row={row("a", null, "a0")} />
+        </RowReadsHost>,
+      ),
+    ).toThrow(/declares no `rowRead`/);
   });
 });

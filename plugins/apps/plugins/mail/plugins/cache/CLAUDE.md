@@ -283,6 +283,26 @@ message processed once by an AI model").
   body store (`fetchBody`), so opening it after is instant and it is never
   fetched twice. Every body stored or read for any reason (an open, a
   prefetch) is enriched too. A written result notifies the thread.
+- **The rows on screen first** (D16, the user's call: the idle pace kept).
+  Before every read the run picks the first queued thread ON SCREEN, else
+  the queue's head — so a scroll or another view re-prioritises from the
+  next read (the one read in flight finishes: it may be shared with a
+  prefetch's flight, so it is never cancelled). "On screen" is the
+  subscriptions of **`mail.thread-enrichment`** (`core`, `{ threadId }` →
+  `reading` | `queued` | `none`, memory only): the thread list reads it per
+  row still to enrich through DataView's `rowRead`, which holds a tuple
+  exactly while its row is on screen (released the moment it leaves), and
+  its served `whileSubscribed` calls `mailCache.shown(threadId)`
+  (refcounted, two tabs or views). An AI stage is an enricher, so it gets
+  the same order. The open thread needs none: opening it reads its body in
+  the foreground, which enriches it.
+- **Body prefetch waits for the rows on screen** (`screenFirst`): before
+  each fetch, while a thread on screen is still queued for enrichment, the
+  prefetch run waits (released on every pick, a run's end and a row leaving
+  the screen — no polling). Both share the provider's speculative queue,
+  first come first served: on the real account (2026-11-30, cold) the
+  Inbox's 25-body prefetch took ~3 of every 5 idle reads for 8 minutes while
+  "With attachments" rows waited on their file names.
 - **The row** (`mail.threads`): `enriched` (false: a full read is still to
   come), `attachments` (the first 10 files, as the reader lists them) and
   `attachmentCount`; `hasAttachment` is the settled value once known, else the
@@ -415,11 +435,11 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `shell/health-report.HealthReport`
   - Exports (values): `MailProviderChoice`
 - Server:
-  - Contributes: 29 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes: 30 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `backup-data-exclusion` ×7
     - `change-feed-exclusion` ×7
     - `fork-data-exclusion` ×7
-    - `resource.declare` ×5
+    - `resource.declare` ×6
     - `ConfigV2.Register` ×2
     - `mail.enricher` "Attachments"
   - Uses:
@@ -475,6 +495,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mail.account-status` (push, notified)
     - `mail.mailboxes` (keyed)
     - `mail.mailboxes:rows` (keyed, point)
+    - `mail.thread-enrichment` (push, notified)
     - `mail.threads` (keyed, window)
     - `mail.threads:groups` (push)
     - `mail.threads:rows` (keyed, point)
@@ -507,6 +528,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailPrimaryAction`
     - `MailPushStatus`
     - `MailRowAttachment`
+    - `MailThreadEnrichmentState`
     - `MailThreadOp`
     - `MailThreadRow`
     - `MailThreadsRefusal`
@@ -532,6 +554,8 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mailOpColumns`
     - `mailOpMoves`
     - `MailOpUndoSchema`
+    - `mailThreadEnrichment`
+    - `MailThreadEnrichmentStateSchema`
     - `MailThreadOpSchema`
     - `mailThreads`
     - `PARENT_VIEW_INCLUDES_SUB_LABELS`

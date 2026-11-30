@@ -101,6 +101,7 @@ import {
   undoMailOp,
   type MailAccountStatus,
   type MailOpUndo,
+  type MailThreadEnrichmentState,
   type MailThreadOp,
 } from "../../core";
 
@@ -239,6 +240,11 @@ export type MailCacheDeps = {
    * calls) — every row reads as enriched.
    */
   enrichers?: () => readonly MailEnricher[];
+  /**
+   * `mail.thread-enrichment` re-reads these threads' tuples: where each
+   * stands in the enrichment queue moved (picked, read, dropped).
+   */
+  notifyEnrichment?: (ids: readonly string[]) => void;
   /**
    * Hands a triage op to the durable queue (`mail.apply-op`), which calls
    * `applyAtProvider` with it — after the cache already holds its prediction.
@@ -951,6 +957,99 @@ export function createMailCache(deps: MailCacheDeps) {
   >();
 
   /**
+   * Thread id → how many readers have it on screen now (`shown`: the per-row
+   * `mail.thread-enrichment` value's subscriptions, which a DataView holds
+   * for exactly the rows on screen). What a run picks first.
+   */
+  const onScreen = new Map<string, number>();
+  /** Per account: the thread a run is reading in full now (waiting on the provider's idle quota included). */
+  const enrichReading = new Map<string, string>();
+
+  /**
+   * A reader has `id` on screen until the returned stop: the enrichment run
+   * reads the threads on screen before the rest (the order it re-picks in
+   * before every read). Refcounted (two tabs, two views of one thread).
+   */
+  function shown(id: string): () => void {
+    onScreen.set(id, (onScreen.get(id) ?? 0) + 1);
+    // A thread still to enrich: the run (running, or started now) picks it next.
+    for (const [accountId, wanted] of enrichWanted) {
+      if (wanted.some((w) => w.id === id)) enrichments.trigger(accountId);
+    }
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      const n = (onScreen.get(id) ?? 0) - 1;
+      if (n > 0) onScreen.set(id, n);
+      else onScreen.delete(id);
+      releaseScreenWaiters();
+    };
+  }
+
+  /** Whether a thread on screen is still queued for its enrichment on `accountId`. */
+  function screenPending(accountId: string): boolean {
+    return (enrichWanted.get(accountId) ?? []).some((w) => onScreen.has(w.id));
+  }
+
+  /** Per account: what waits for the rows on screen to be read first (`screenFirst`). */
+  const screenWaiters = new Map<string, (() => void)[]>();
+
+  /**
+   * Resolves once no thread on screen is queued for enrichment: the other
+   * speculative reads (body prefetch) wait on it, so the rows a person looks
+   * at take the idle budget first. Both share the provider's speculative
+   * queue, first come first served — on the real account (2026-11-30) a cold
+   * Inbox's 25-body prefetch took ~3 of every 5 idle reads for 8 minutes
+   * while "With attachments" showed rows waiting on their file names.
+   */
+  function screenFirst(accountId: string): Promise<void> {
+    if (!screenPending(accountId)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const list = screenWaiters.get(accountId) ?? [];
+      list.push(resolve);
+      screenWaiters.set(accountId, list);
+    });
+  }
+
+  /** Re-checks every waiter of `screenFirst` (a pick, a run's end, a row leaving the screen). */
+  function releaseScreenWaiters() {
+    for (const [accountId, list] of screenWaiters) {
+      if (screenPending(accountId)) continue;
+      screenWaiters.delete(accountId);
+      for (const resolve of list) resolve();
+    }
+  }
+
+  /**
+   * Where `id` stands in its enrichment: `reading` (its full read runs now,
+   * waiting on the provider's idle quota included), `queued` (waiting its
+   * turn), or `none` (nothing to do: enriched, never wanted, or given up on
+   * this version). Memory only.
+   */
+  function enrichmentState(id: string): MailThreadEnrichmentState {
+    for (const reading of enrichReading.values()) {
+      if (reading === id) return "reading";
+    }
+    for (const wanted of enrichWanted.values()) {
+      if (wanted.some((w) => w.id === id)) return "queued";
+    }
+    return "none";
+  }
+
+  /**
+   * The next thread a run reads: the first wanted one on screen, else the
+   * head (the most recently shown). Picked afresh before every read, so a
+   * scroll or another view re-prioritises from the next read on.
+   */
+  function pickWanted(
+    wanted: readonly { id: string; required: MailSettles }[],
+  ): number {
+    const i = wanted.findIndex((w) => onScreen.has(w.id));
+    return i === -1 ? 0 : i;
+  }
+
+  /**
    * `account\0thread` → the summary version a run read in full and still
    * could not enrich (its content never held the summary's messages, a
    * derive that threw): not wanted again until the thread moves, so a
@@ -977,13 +1076,19 @@ export function createMailCache(deps: MailCacheDeps) {
     if (pending.length === 0) return;
     const fresh = new Set(pending.map((p) => p.id));
     const before = enrichWanted.get(accountId) ?? [];
-    enrichWanted.set(
-      accountId,
-      [...pending, ...before.filter((p) => !fresh.has(p.id))].slice(
-        0,
-        ENRICH_WANTED_MAX,
-      ),
+    const next = [...pending, ...before.filter((p) => !fresh.has(p.id))].slice(
+      0,
+      ENRICH_WANTED_MAX,
     );
+    enrichWanted.set(accountId, next);
+    // Where each stands moved: newly queued, or cut from the queue.
+    const kept = new Set(next.map((p) => p.id));
+    const was = new Set(before.map((p) => p.id));
+    const moved = [
+      ...next.filter((p) => !was.has(p.id)).map((p) => p.id),
+      ...before.filter((p) => !kept.has(p.id)).map((p) => p.id),
+    ];
+    if (moved.length > 0) deps.notifyEnrichment?.(moved);
     enrichments.trigger(accountId);
   }
 
@@ -1074,78 +1179,108 @@ export function createMailCache(deps: MailCacheDeps) {
   }
 
   /**
-   * One enrichment run: the shown threads still pending, most recently shown
-   * first, each picked afresh. A thread whose stored body holds its current
+   * One enrichment run: the shown threads still pending, each picked afresh
+   * before its read — the first on screen, else the most recently shown
+   * (`pickWanted`). A thread whose stored body holds its current
    * messages is enriched from it (no provider call); else its body is
    * fetched at speculative priority — into the reader's body store, so
    * opening it after is instant and it is never fetched twice — and
    * enriched from that (`fetchBody` enriches every body it stores).
    */
   async function enrichRun(accountId: string) {
+    try {
+      await enrichRunInner(accountId);
+    } finally {
+      // Ended — drained, the account moved, or a read failed (reported; the
+      // next window read queues its rows again): nothing waits on its queue.
+      const dropped = (enrichWanted.get(accountId) ?? []).map((w) => w.id);
+      enrichWanted.delete(accountId);
+      if (dropped.length > 0) deps.notifyEnrichment?.(dropped);
+      releaseScreenWaiters();
+    }
+  }
+
+  async function enrichRunInner(accountId: string) {
     if (enrichers().length === 0) return;
     const a = await account();
     if (a.id !== accountId) return;
     for (;;) {
       const wanted = enrichWanted.get(accountId) ?? [];
-      const head = wanted[0];
-      if (head === undefined) return;
-      const { id: next, required } = head;
-      enrichWanted.set(accountId, wanted.slice(1));
-      await holding(a.id, async (hold) => {
-        await hold.add([next]);
-        const [r] = await db
-          .select({
-            summary: _mailThreads.summary,
-            stale: _mailThreads.stale,
-            messageIds: _mailThreadBodies.messageIds,
-            content: _mailThreadBodies.content,
-          })
-          .from(_mailThreads)
-          .leftJoin(
-            _mailThreadBodies,
-            and(
-              eq(_mailThreadBodies.accountId, _mailThreads.accountId),
-              eq(_mailThreadBodies.threadId, _mailThreads.threadId),
-            ),
-          )
-          .where(
-            and(
-              eq(_mailThreads.accountId, a.id),
-              eq(_mailThreads.threadId, next),
-            ),
-          );
-        // Gone, or not known current: re-read when it is next listed.
-        if (!r || r.stale) return;
-        const summary = loadSummary(r.summary);
-        const e = (await enrichmentsOf(a.id, [summary], required)).get(
-          summary.id,
+      if (wanted.length === 0) return;
+      const at = pickWanted(wanted);
+      const { id: next, required } = wanted[at]!;
+      enrichWanted.set(accountId, [
+        ...wanted.slice(0, at),
+        ...wanted.slice(at + 1),
+      ]);
+      releaseScreenWaiters();
+      enrichReading.set(accountId, next);
+      deps.notifyEnrichment?.([next]);
+      try {
+        await enrichOne(a, next, required);
+      } finally {
+        enrichReading.delete(accountId);
+        deps.notifyEnrichment?.([next]);
+      }
+    }
+  }
+
+  /** Reads `next` in full for the enrichers that want it (in a view requiring `required`). */
+  async function enrichOne(a: Account, next: string, required: MailSettles) {
+    await holding(a.id, async (hold) => {
+      await hold.add([next]);
+      const [r] = await db
+        .select({
+          summary: _mailThreads.summary,
+          stale: _mailThreads.stale,
+          messageIds: _mailThreadBodies.messageIds,
+          content: _mailThreadBodies.content,
+        })
+        .from(_mailThreads)
+        .leftJoin(
+          _mailThreadBodies,
+          and(
+            eq(_mailThreadBodies.accountId, _mailThreads.accountId),
+            eq(_mailThreadBodies.threadId, _mailThreads.threadId),
+          ),
+        )
+        .where(
+          and(
+            eq(_mailThreads.accountId, a.id),
+            eq(_mailThreads.threadId, next),
+          ),
         );
-        if (e?.enriched !== false) return;
-        if (
-          r.messageIds !== null &&
-          r.content !== null &&
-          bodyAnswers(r.messageIds, summary)
-        ) {
-          await enrich(a.id, summary, loadContent(r.content), required);
-          return;
-        }
-      });
-      // Outside the hold: `fetchBody` holds the thread itself, and enriches
-      // what it stores for the view's requirement too.
-      if (await stillUnenriched(a, next, required)) {
-        const read = await fetchBody(a, next, speculative, required);
-        // It may have joined another flight of the same thread (a prefetch),
-        // which enriched for no view: enrich for this one (a no-op when done).
-        if (read !== null) {
-          await enrich(a.id, read.summary, read.content, required);
-        }
-        if (read !== null && !(await enrichedNow(a, next, required))) {
-          const key = triedKey(a.id, next);
-          enrichTried.delete(key);
-          enrichTried.set(key, read.summary.version);
-          if (enrichTried.size > ENRICH_TRIED_MAX) {
-            enrichTried.delete(enrichTried.keys().next().value!);
-          }
+      // Gone, or not known current: re-read when it is next listed.
+      if (!r || r.stale) return;
+      const summary = loadSummary(r.summary);
+      const e = (await enrichmentsOf(a.id, [summary], required)).get(
+        summary.id,
+      );
+      if (e?.enriched !== false) return;
+      if (
+        r.messageIds !== null &&
+        r.content !== null &&
+        bodyAnswers(r.messageIds, summary)
+      ) {
+        await enrich(a.id, summary, loadContent(r.content), required);
+        return;
+      }
+    });
+    // Outside the hold: `fetchBody` holds the thread itself, and enriches
+    // what it stores for the view's requirement too.
+    if (await stillUnenriched(a, next, required)) {
+      const read = await fetchBody(a, next, speculative, required);
+      // It may have joined another flight of the same thread (a prefetch),
+      // which enriched for no view: enrich for this one (a no-op when done).
+      if (read !== null) {
+        await enrich(a.id, read.summary, read.content, required);
+      }
+      if (read !== null && !(await enrichedNow(a, next, required))) {
+        const key = triedKey(a.id, next);
+        enrichTried.delete(key);
+        enrichTried.set(key, read.summary.version);
+        if (enrichTried.size > ENRICH_TRIED_MAX) {
+          enrichTried.delete(enrichTried.keys().next().value!);
         }
       }
     }
@@ -2551,6 +2686,14 @@ export function createMailCache(deps: MailCacheDeps) {
       const next = (await prefetchNeed(a)).find((id) => !tried.has(id));
       if (next === undefined) return;
       tried.add(next);
+      // The rows on screen still to enrich go first (`screenFirst`); then
+      // the most wanted body is picked again, as it may have moved.
+      if (screenPending(a.id)) {
+        tried.delete(next);
+        i--;
+        await screenFirst(a.id);
+        continue;
+      }
       await fetchBody(a, next, speculative);
     }
   }
@@ -3240,6 +3383,8 @@ export function createMailCache(deps: MailCacheDeps) {
     attachment,
     sync,
     status,
+    shown,
+    enrichmentState,
     /** Test seams: run a catch-up / settle the background work. */
     catchUp: async () => catchUps.run((await account()).id),
     settled: async () => {

@@ -2193,6 +2193,14 @@ a `ResourceResult<Row | null>`, `undefined` off screen):
 - A row off screen, or whose `params` is `null`, is handed `loading`.
 - The body synthesizes the field's `cell` / `token` from `rowRead.cell`, so every
   view draws it; `rowRead` beside an own `cell` / `token` throws.
+- A view's own row renderer (a list's `renderRow`) draws it where it chooses
+  with `<RowReadCell field={declared} row={row} />` — `declared` the very
+  `FieldDef` handed to the DataView (`extraFields`), read whether or not it is a
+  visible column (Mail's Files field). A field without `rowRead` throws.
+- **The server learns what is on screen from it**: each tuple is subscribed
+  while its row is on screen, so a served value's `whileSubscribed` is a
+  per-row "shown" signal (Mail's `mail.thread-enrichment` reads the rows on
+  screen first).
 - Why: a `useLive` per cell was one subscription per row MOUNTED, held for the
   keep-alive after the row left — the file explorer sent 314 `host-fs.peek`
   subs for one scroll through /tmp. The lint `data-view/no-cell-live-read`
@@ -2902,6 +2910,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `resolveBodyFields`
     - `resolveCover`
     - `rowRead`
+    - `RowReadCell`
     - `rowToneClass`
     - `SectionBody`
     - `SubtitleRun`

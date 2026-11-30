@@ -18,6 +18,7 @@ import {
   mailAccountStatusServed,
   mailMailboxesServed,
   mailSync,
+  mailThreadEnrichmentServed,
   mailThreadsServed,
   watchProviderChoice,
 } from "./internal/served";
@@ -79,6 +80,7 @@ export default {
     ...mailThreadsServed.declare,
     ...mailMailboxesServed.declare,
     ...mailAccountStatusServed.declare,
+    ...mailThreadEnrichmentServed.declare,
     ...cacheTableExclusions,
     ConfigV2.Register({ descriptor: mailCacheConfig }),
     ConfigV2.Register({ descriptor: mailAccountConfig }),

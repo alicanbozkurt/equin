@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { RowIsland } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -10,7 +10,16 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
-import type { MailThreadRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
+import {
+  mailThreadEnrichment,
+  type MailThreadRow,
+} from "@plugins/apps/plugins/mail/plugins/cache/core";
+import {
+  RowReadCell,
+  rowRead,
+} from "@plugins/primitives/plugins/data-view/web";
+import type { FieldDef } from "@plugins/primitives/plugins/data-view/core";
+import type { LiveValueTupleRead } from "@plugins/network/plugins/live/web";
 import type { MailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { MailFileChip } from "@plugins/apps/plugins/mail/plugins/reader/web";
 import {
@@ -131,58 +140,13 @@ export function ThreadRow({
       ) : null}
     </Text>
   );
-  const file = thread.attachments[0];
-  const more = thread.attachmentCount - 1;
-  // The files, once the thread was read in full (its enrichment): the first
-  // one's name as the prototype's chip, and how many more. Before that the
-  // summary's paperclip alone, dimmed — its files are still being read (and
-  // it may turn out to have none: an inline image only).
-  //
-  // The row's body is drawn beside its link (the list's `bodyControls`), so
-  // the chip is a real link of its own (a `RowIsland`); what only carries a
-  // tooltip is an island whose presses stay the row's.
+  // The files: the row's Files field, drawn here from the read the DataView
+  // makes for the rows on screen (`MAIL_FILES_FIELD`).
   const files =
-    file !== undefined ? (
-      <Line className="gap-xs">
-        <RowIsland>
-          <MailFileChip
-            threadId={thread.id}
-            messageId={file.messageId}
-            partId={file.partId}
-            filename={file.filename}
-            size={file.size}
-          />
-        </RowIsland>
-        {more > 0 ? (
-          <RowIsland presses="row">
-            <Text
-              variant="caption"
-              tone="faint"
-              className="tabular-nums"
-              title={thread.attachments
-                .slice(1)
-                .map((a) => a.filename)
-                .join(", ")}
-            >
-              +{more}
-            </Text>
-          </RowIsland>
-        ) : null}
-      </Line>
-    ) : thread.hasAttachment ? (
-      <RowIsland presses="row">
-        <Icon
-          icon={attachIcon}
-          className={cn(
-            "size-3.5 text-faint-foreground",
-            !thread.enriched && "opacity-60",
-          )}
-          aria-label="Has attachments"
-          // Pending: its files are read in the background when Gmail's minute
-          // has room, so it says what is still to come, not that it is running.
-          title={thread.enriched ? undefined : "Attachment names still to come"}
-        />
-      </RowIsland>
+    thread.attachments.length > 0 || thread.hasAttachment ? (
+      <InRowBody.Provider value>
+        <RowReadCell field={MAIL_FILES_FIELD} row={thread} />
+      </InRowBody.Provider>
     ) : null;
   const marks =
     labels.length > 0 || files !== null ? (
@@ -237,6 +201,123 @@ export function ThreadRow({
       </div>
     </Stack>
   );
+}
+
+/**
+ * The row's Files field: once the thread was read in full (its enrichment),
+ * the first file's name as the prototype's chip, and how many more. Before
+ * that the summary's paperclip alone, dimmed — its files are still to come
+ * (and it may turn out to have none: an inline image only).
+ *
+ * A row still to enrich reads `mail.thread-enrichment` (a `rowRead`: only
+ * while it is on screen) — which is how the Mail cache knows the row is on
+ * screen, and reads it before the rows that are not. The read says whether
+ * it is being read now.
+ */
+export const MAIL_FILES_FIELD: FieldDef<MailThreadRow> = {
+  id: "files",
+  label: "Files",
+  type: "text",
+  value: (t) => t.attachments.map((a) => a.filename).join(", "),
+  sortable: false,
+  filterable: false,
+  groupable: false,
+  rowRead: rowRead({
+    value: mailThreadEnrichment,
+    params: (t: MailThreadRow) => (t.enriched ? null : { threadId: t.id }),
+    cell: (t, read) => <ThreadFiles thread={t} read={read} />,
+  }),
+};
+
+/** Whether the files are drawn in the list's row body (`ThreadRow`), where they are its `RowIsland`s. */
+const InRowBody = createContext(false);
+
+/** A table cell's stand-in for `RowIsland`: the content, as is. */
+function Bare({
+  children,
+}: {
+  children: ReactNode;
+  presses?: "row";
+}): ReactNode {
+  return children;
+}
+
+/** A thread's files, as its row shows them (see {@link MAIL_FILES_FIELD}). */
+function ThreadFiles({
+  thread,
+  read,
+}: {
+  thread: MailThreadRow;
+  read: EnrichmentRead;
+}): ReactNode {
+  // In the list's row body, the parts that take their own presses (the
+  // chip's link) or carry a tooltip are its islands; a table cell is no row
+  // body, and draws them bare.
+  const Island = useContext(InRowBody) ? RowIsland : Bare;
+  const file = thread.attachments[0];
+  const more = thread.attachmentCount - 1;
+  // The row's body is drawn beside its link (the list's `bodyControls`), so
+  // the chip is a real link of its own (a `RowIsland`); what only carries a
+  // tooltip is an island whose presses stay the row's.
+  if (file !== undefined) {
+    return (
+      <Line className="gap-xs">
+        <Island>
+          <MailFileChip
+            threadId={thread.id}
+            messageId={file.messageId}
+            partId={file.partId}
+            filename={file.filename}
+            size={file.size}
+          />
+        </Island>
+        {more > 0 ? (
+          <Island presses="row">
+            <Text
+              variant="caption"
+              tone="faint"
+              className="tabular-nums"
+              title={thread.attachments
+                .slice(1)
+                .map((a) => a.filename)
+                .join(", ")}
+            >
+              +{more}
+            </Text>
+          </Island>
+        ) : null}
+      </Line>
+    );
+  }
+  if (!thread.hasAttachment) return null;
+  return (
+    <Island presses="row">
+      <Icon
+        icon={attachIcon}
+        className={cn(
+          "size-3.5 text-faint-foreground",
+          !thread.enriched && "opacity-60",
+        )}
+        aria-label="Has attachments"
+        // Pending: its files are read in the background when the provider's
+        // minute has room, so it says what is still to come, or that it is
+        // being read now.
+        title={thread.enriched ? undefined : pendingTitle(read)}
+      />
+    </Island>
+  );
+}
+
+type EnrichmentRead = LiveValueTupleRead<typeof mailThreadEnrichment>;
+
+function pendingTitle(read: EnrichmentRead): string {
+  if (read.status === "error") {
+    return `Attachment names still to come (${read.error.message})`;
+  }
+  if (read.status === "ready" && read.data.state === "reading") {
+    return "Reading attachment names…";
+  }
+  return "Attachment names still to come";
 }
 
 /** A thread's user labels as chips, in its order (`except`: the view's own label, which would say nothing). */

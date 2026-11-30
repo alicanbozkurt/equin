@@ -112,8 +112,8 @@ overlay start), as the prototype's `.pane` does.
     - `Pane.Register` "mail-thread"
     - `Pane.Register` "mail-threads"
     - `thread-actions` "triage" → `RowTriage`
-  - Uses: 61 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×9
+  - Uses: 63 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×11
     - `network/live/live-state` ×5
     - `primitives/css/ui-kit` ×5
     - `primitives/pane` ×4

@@ -7,6 +7,11 @@ export {
   type MailThreadRow,
   type MailThreadsRefusal,
 } from "./internal/threads";
+export {
+  mailThreadEnrichment,
+  MailThreadEnrichmentStateSchema,
+  type MailThreadEnrichmentState,
+} from "./internal/thread-enrichment";
 export { mailMailboxes, type MailMailboxRow } from "./internal/mailboxes";
 export {
   mailboxViewFilter,

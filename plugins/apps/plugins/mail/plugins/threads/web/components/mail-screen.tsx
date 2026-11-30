@@ -45,6 +45,7 @@ import { mailThreadsStepper } from "../internal/stepper";
 import { MailSidebar } from "./mail-sidebar";
 import { MAIL_MEASURE, mailToolbar } from "./mail-toolbar";
 import {
+  MAIL_FILES_FIELD,
   ThreadAvatar,
   ThreadRow,
   type LabelChipInfo,
@@ -76,6 +77,9 @@ const threadsSource = liveDataSource(mailThreads, {
 const BUILT_IN_VIEWS: readonly DataViewLockedView[] = MAIL_BUILT_IN_VIEWS.map(
   ({ count: _count, ...view }) => view,
 );
+
+/** The fields the list draws besides the collection's: each row's files. */
+const EXTRA_FIELDS = [MAIL_FILES_FIELD];
 
 /** Sent and Drafts are read by who they went to. */
 const RECIPIENT_VIEWS = new Set(["sent", "drafts"]);
@@ -219,6 +223,7 @@ export function MailScreen(): ReactNode {
     <DataView<MailThreadRow>
       source={threadsSource}
       overrides={overrides}
+          extraFields={EXTRA_FIELDS}
       views={["list", "table"]}
       defaultView={MAIL_INBOX_VIEW.id}
       viewEdits={{ mode: "draft", locked: lockedViews }}

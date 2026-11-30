@@ -114,6 +114,7 @@ function harness(
   enrichers: { list: readonly MailEnricher[] } = {
     list: [attachmentsEnricher],
   },
+  prefetchPerRun = 0,
 ) {
   const f = createFakeMailProvider({
     threads: mailbox(),
@@ -121,6 +122,7 @@ function harness(
     ...opts,
   });
   const notified: string[] = [];
+  const enrichmentMoved: string[] = [];
   const background: unknown[] = [];
   const cache = createMailCache({
     db: t.db,
@@ -139,16 +141,21 @@ function harness(
     onBackgroundError: (_what, err) => background.push(err),
     enqueueOp: async () => {},
     enrichers: () => enrichers.list,
+    notifyEnrichment: (ids) => enrichmentMoved.push(...ids),
+    ...(prefetchPerRun > 0
+      ? { prefetch: { perRun: () => prefetchPerRun } }
+      : {}),
   });
   open.push({
     settle: async () => {
       await cache.settled();
       await cache.enrichSettled();
+      await cache.prefetchSettled();
     },
   });
   const contentCalls = () =>
     f.calls.filter((c) => c.method === "getThreadContent");
-  return { f, cache, notified, background, contentCalls };
+  return { f, cache, notified, enrichmentMoved, background, contentCalls };
 }
 
 const inbox: Filter = clause("mailboxes", "hasAny", [INBOX]) as Filter;
@@ -328,5 +335,154 @@ describe("mail cache: thread enrichment", () => {
     expect((await h.cache.window(win(inbox))).every((r) => r.enriched)).toBe(
       true,
     );
+  });
+
+  describe("the rows on screen first", () => {
+    /** Eight plain threads, newest last (t8 heads the list). */
+    function eight() {
+      return Array.from({ length: 8 }, (_, i) => ({
+        id: `t${i + 1}`,
+        messages: [
+          {
+            id: `m${i + 1}`,
+            date: new Date(Date.UTC(2026, 0, 1, 10, i)).toISOString(),
+            from: ana,
+            subject: `s${i + 1}`,
+            text: "x",
+          },
+        ],
+      }));
+    }
+    /** An enricher every thread wants, recording the order threads are read in. */
+    function recording() {
+      const seen: string[] = [];
+      const e = defineMailEnricher<{ n: number }>({
+        id: "test-order",
+        label: "Order",
+        wants: () => true,
+        derive: (c) => {
+          seen.push(c.id);
+          return { data: { n: c.messages.length } };
+        },
+        schema: z.object({ n: z.number() }),
+      });
+      return { seen, list: { list: [e] as readonly MailEnricher[] } };
+    }
+
+    test("without a row on screen: list order", async () => {
+      const r = recording();
+      const h = harness({ threads: eight() }, r.list);
+      await h.cache.window(win(inbox));
+      await h.cache.enrichSettled();
+      expect(r.seen).toEqual(["t8", "t7", "t6", "t5", "t4", "t3", "t2", "t1"]);
+    });
+
+    test("a thread on screen is read before the rows above it; a scroll re-prioritises from the next read", async () => {
+      const r = recording();
+      const h = harness({ threads: eight() }, r.list);
+      // The run's first read (the list's head) waits on the provider, as a
+      // speculative read waits on Gmail's idle quota.
+      const held = h.f.holdNext("getThreadContent", "speculative");
+      await h.cache.window(win(inbox));
+      await held.reached;
+      expect(h.cache.enrichmentState("t8")).toBe("reading");
+      expect(h.cache.enrichmentState("t2")).toBe("queued");
+      // Every row was queued (told so), then the head's read started.
+      expect(h.enrichmentMoved).toEqual([
+        "t8",
+        "t7",
+        "t6",
+        "t5",
+        "t4",
+        "t3",
+        "t2",
+        "t1",
+        "t8",
+      ]);
+
+      // The rows at the foot of the list come on screen.
+      const stopT2 = h.cache.shown("t2");
+      const stopT1 = h.cache.shown("t1");
+      // A second reader of t2 (another tab): it stays on screen until both leave.
+      const stopT2b = h.cache.shown("t2");
+      stopT2();
+      held.release();
+      await h.cache.enrichSettled();
+      // The read in flight finishes; then what is on screen, in list order;
+      // then the rest.
+      expect(r.seen).toEqual(["t8", "t2", "t1", "t7", "t6", "t5", "t4", "t3"]);
+      expect(h.cache.enrichmentState("t2")).toBe("none");
+      stopT1();
+      stopT2b();
+      // Each thread was told it moved as it was queued, as its read started
+      // and as it ended.
+      expect(h.enrichmentMoved.filter((id) => id === "t2")).toEqual([
+        "t2",
+        "t2",
+        "t2",
+      ]);
+    });
+
+    test("a thread that left the screen is no longer first", async () => {
+      const r = recording();
+      const h = harness({ threads: eight() }, r.list);
+      const held = h.f.holdNext("getThreadContent", "speculative");
+      await h.cache.window(win(inbox));
+      await held.reached;
+      const stop = h.cache.shown("t1");
+      stop();
+      // A stop called twice releases once.
+      stop();
+      const stopT4 = h.cache.shown("t4");
+      held.release();
+      await h.cache.enrichSettled();
+      expect(r.seen).toEqual(["t8", "t4", "t7", "t6", "t5", "t3", "t2", "t1"]);
+      stopT4();
+    });
+
+    test("body prefetch waits while a row on screen is still to enrich", async () => {
+      const seen: string[] = [];
+      // Wanted by the enricher: t1 only (the foot of the list). Every thread
+      // is unread in the Inbox, so prefetch wants all eight bodies.
+      const only = defineMailEnricher<{ n: number }>({
+        id: "test-only-t1",
+        label: "Only t1",
+        wants: (s) => s.id === "t1",
+        derive: (c) => {
+          seen.push(c.id);
+          return { data: { n: 1 } };
+        },
+        schema: z.object({ n: z.number() }),
+      });
+      const unread = eight().map((t) => ({
+        ...t,
+        messages: t.messages.map((m) => ({ ...m, unread: true })),
+      }));
+      const h = harness({ threads: unread }, { list: [only] }, 25);
+      const stop = h.cache.shown("t1");
+      const held = h.f.holdNext("getThreadContent", "speculative");
+      await h.cache.window(win(inbox));
+      await held.reached;
+      // Give a prefetch run every chance to queue its own read.
+      for (let i = 0; i < 20; i++)
+        await new Promise((res) => setImmediate(res));
+      expect(h.contentCalls()).toHaveLength(1);
+      held.release();
+      await h.cache.enrichSettled();
+      await h.cache.prefetchSettled();
+      // t1's read was the first; then prefetch read the other seven.
+      expect(seen).toEqual(["t1"]);
+      expect(h.contentCalls()).toHaveLength(8);
+      stop();
+    });
+
+    test("a thread with nothing to read stands at none", async () => {
+      const h = harness();
+      await h.cache.window(win(inbox));
+      await h.cache.enrichSettled();
+      expect(h.cache.enrichmentState("t1")).toBe("none");
+      expect(h.cache.enrichmentState("t3")).toBe("none");
+      expect(h.cache.enrichmentState("nope")).toBe("none");
+    });
   });
 });

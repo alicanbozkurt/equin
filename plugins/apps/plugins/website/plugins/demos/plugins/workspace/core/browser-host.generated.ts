@@ -1153,6 +1153,7 @@ export const hostReads: readonly {
   { key: "mail.mailboxes", needsMachine: false },
   { key: "mail.signature", needsMachine: false },
   { key: "mail.thread", needsMachine: false },
+  { key: "mail.thread-enrichment", needsMachine: false },
   { key: "mail.threads", needsMachine: false },
   { key: "mandate.definitions", needsMachine: false },
   { key: "model-provider.catalog", needsMachine: false },
