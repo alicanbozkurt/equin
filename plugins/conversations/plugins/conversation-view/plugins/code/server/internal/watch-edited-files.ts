@@ -21,3 +21,17 @@ export async function watchEditedFiles(
     return () => {};
   }
 }
+
+/**
+ * Someone is likely to open this worktree's edited files soon (its agent's
+ * turn just ended): keep it watched for a while (`editedFilesMemo`'s
+ * linger), its first pass run now rather than while they wait. A worktree
+ * that is gone has nothing to warm. Resolves once the watch is live.
+ */
+export async function warmEditedFiles(worktreePath: string): Promise<void> {
+  try {
+    await editedFilesMemo.warm(worktreePath);
+  } catch (err) {
+    if (!(err instanceof WorktreeGoneError)) throw err;
+  }
+}

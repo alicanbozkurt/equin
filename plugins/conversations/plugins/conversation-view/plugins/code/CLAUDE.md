@@ -64,6 +64,23 @@ read) and computes over those same facts on a miss — one status scan per miss.
 The value is pushed, so no ETag is minted beside it; a revalidate would have to
 return the held entry's own signature, never a fresh probe.
 
+## Warm before the open: the memo's linger
+
+Opening a conversation whose checkout nothing watches waited for the watch's
+first pass (merge-base ‖ status, then the diff — ~0.25 s quiet, 1–1.8 s at
+load 24–46; report-1795772285-py2gf3). The memo has `linger: { ms: 10 min,
+max: 8 }` (`packages/watched-memo`): the last viewer leaving keeps the checkout
+watched for 10 min (a reader coming back), and `warmEditedFiles(path)` — run by
+the `edited-files.warm` job on every `conversationTurnCompleted` (the agent
+just stopped; the person may come to look) — leases one nobody watches, its
+first pass run then. At most 8 leased checkouts beyond those on screen, the
+oldest turn-end lease evicted first (never before one a viewer just left):
+each costs a watch, its fsmonitor daemon kept up, and a pass per change. An
+agent ending turn after turn (a supervisor, an autonomous build loop) keeps
+its checkout leased while it works — the 8 bound is what limits that.
+Warming every working checkout instead, with no bound, would cost a pass per
+edit burst for 16+ lists nobody opens.
+
 ## The worktree: a followed row, and a watch that follows it
 
 The pages, the meta and the one-file value each `follows` tasks-core's
@@ -110,6 +127,7 @@ cannot be a `recomputeOn` upstream (a keyed window cascades nothing, D32).
     - `resource.declare` "edited-files"
     - `resource.declare` "edited-files.file"
     - `resource.declare` "edited-files:meta"
+    - `trigger` "edited-files.warm"
   - Uses:
     - `infra/git/checkout-watch.acquireCheckoutWatch`
     - `infra/host/host-read-pool.withHeavyReadSlot`
@@ -138,6 +156,7 @@ cannot be a `recomputeOn` upstream (a keyed window cascades nothing, D32).
     - `useEditedFiles`
 - Machine:
   - Uses: `network/live.serveValue`
+  - Register: `defineJob('edited-files.warm')`
 - Core:
   - Uses:
     - `network/live.liveValue`

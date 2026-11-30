@@ -19548,8 +19548,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `SYSTEM_CATEGORY_ID`
       - `withdrawConversationTurn`
   - Cross-plugin:
-    - Imported by: 92 plugins — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
-      - `conversations` ×61
+    - Imported by: 93 plugins — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
+      - `conversations` ×62
       - `tasks` ×12
       - `apps` ×6
       - `infra` ×3
@@ -20953,6 +20953,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` "edited-files"
               - `resource.declare` "edited-files.file"
               - `resource.declare` "edited-files:meta"
+              - `trigger` "edited-files.warm"
             - Uses:
               - `infra/git/checkout-watch.acquireCheckoutWatch`
               - `infra/host/host-read-pool.withHeavyReadSlot`
@@ -20981,6 +20982,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useEditedFiles`
           - Machine:
             - Uses: `network/live.serveValue`
+            - Register: `defineJob('edited-files.warm')`
           - Core:
             - Uses:
               - `network/live.liveValue`
@@ -40353,8 +40355,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TriggerRowSchema`
           - `TriggersPayloadSchema`
       - Cross-plugin:
-        - Imported by: 47 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
-          - `conversations` ×13
+        - Imported by: 48 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
+          - `conversations` ×14
           - `tasks` ×12
           - `apps` ×9
           - `infra` ×5
@@ -42086,9 +42088,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 102 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+        - Imported by: 103 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
           - `apps` ×27
-          - `conversations` ×18
+          - `conversations` ×19
           - `infra` ×16
           - `debug` ×13
           - `tasks` ×12

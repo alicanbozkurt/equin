@@ -40,7 +40,7 @@ const settle = () => new Promise<void>((r) => setTimeout(r, 0));
  * `dirty` what facts read (a status scan). `gateNext` holds each compute,
  * after its read, until its gate is released; `fail` makes facts throw.
  */
-function world() {
+function world(linger?: { ms: number; max: number }) {
   const w = {
     content: "c0",
     dirty: "d0",
@@ -55,6 +55,7 @@ function world() {
     trigger: null as
       ((how?: { resync: true } | { moved: string }) => void) | null,
     stops: 0,
+    opens: 0,
     open: null as Deferred<void> | null,
     openError: null as Error | null,
   };
@@ -64,6 +65,7 @@ function world() {
     string
   >({
     name: "test",
+    ...(linger !== undefined ? { linger } : {}),
     facts: async () => {
       w.facts += 1;
       if (w.fail !== null) throw w.fail;
@@ -93,6 +95,7 @@ function world() {
       return held === w.dirty;
     },
     changes: async (_key, trigger) => {
+      w.opens += 1;
       if (w.open !== null) await w.open.promise;
       if (w.openError !== null) throw w.openError;
       w.trigger = trigger;
@@ -527,5 +530,132 @@ describe("createWatchedMemo — probe path (unwatched)", () => {
     memo.evict("k");
     await memo.get("k");
     expect(w.computes).toBe(2);
+  });
+});
+
+describe("createWatchedMemo — linger", () => {
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+  test("the last watcher leaving leases the key: a reader coming back reads the held value, the one that left hears nothing", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    let heard = 0;
+    const stop = await memo.watch("k", () => {
+      heard += 1;
+    });
+    await memo.get("k");
+    stop();
+    expect(w.stops).toBe(0);
+    w.content = "c1";
+    w.trigger!();
+    await settle();
+    expect(heard).toBe(0);
+    const before = w.facts;
+    const back = await memo.watch("k", () => {});
+    expect(await memo.get("k")).toEqual({ content: "c1", dirty: "d0" });
+    expect(w.facts).toBe(before);
+    expect(w.opens).toBe(1);
+    back();
+  });
+
+  test("a lease ends after its ms, closing the key", async () => {
+    const { w, memo } = world({ ms: 20, max: 4 });
+    const stop = await memo.watch("k", () => {});
+    await memo.get("k");
+    stop();
+    expect(w.stops).toBe(0);
+    await sleep(40);
+    expect(w.stops).toBe(1);
+  });
+
+  test("a reader joining a leased key ends its lease; leaving, it leases the key anew", async () => {
+    const { w, memo } = world({ ms: 30, max: 4 });
+    const a = await memo.watch("k", () => {});
+    a();
+    await sleep(20);
+    const b = await memo.watch("k", () => {});
+    b();
+    await sleep(20);
+    // 40 ms after the first lease began, the renewed one still holds.
+    expect(w.stops).toBe(0);
+    await sleep(30);
+    expect(w.stops).toBe(1);
+  });
+
+  test("warm opens the key and starts pass 1 before any reader: the reader reads nothing", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    await memo.warm("k");
+    await settle();
+    expect(w.opens).toBe(1);
+    expect(w.facts).toBe(1);
+    const stop = await memo.watch("k", () => {});
+    expect(await memo.get("k")).toEqual({ content: "c0", dirty: "d0" });
+    expect(w.facts).toBe(1);
+    stop();
+  });
+
+  test("warm on a key a reader holds takes no lease: the reader's leaving does", async () => {
+    const { w, memo } = world({ ms: 20, max: 4 });
+    const stop = await memo.watch("k", () => {});
+    await memo.warm("k");
+    stop();
+    expect(w.stops).toBe(0);
+    await sleep(40);
+    expect(w.stops).toBe(1);
+  });
+
+  test("at most max leases: the oldest ends first", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 2 });
+    await memo.warm("a");
+    await memo.warm("b");
+    await memo.warm("a"); // renewed: b is now the oldest
+    await memo.warm("c");
+    expect(w.opens).toBe(3);
+    expect(w.stops).toBe(1);
+    const before = w.opens;
+    const stop = await memo.watch("a", () => {});
+    expect(w.opens).toBe(before);
+    stop();
+  });
+
+  test("warm whose open fails rejects and leaves no lease", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 1 });
+    w.openError = new Error("no checkout");
+    expect(memo.warm("k")).rejects.toThrow("no checkout");
+    await settle();
+    w.openError = null;
+    // Not a lease taking room: another key warms without evicting anything.
+    await memo.warm("j");
+    expect(w.opens).toBe(2);
+    expect(w.stops).toBe(0);
+  });
+
+  test("a lease is held only while nobody reads the key: a reader on a leased key frees its room", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 1 });
+    await memo.warm("a");
+    const reader = await memo.watch("a", () => {});
+    // a's lease ended when the reader joined: warming b evicts nothing.
+    await memo.warm("b");
+    expect(w.stops).toBe(0);
+    reader();
+    // The reader leaving leases a again, which takes b's room.
+    expect(w.stops).toBe(1);
+  });
+
+  test("warm leases are evicted before the keys a reader just left", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 2 });
+    const stop = await memo.watch("left", () => {});
+    stop(); // leased as "left" (the oldest)
+    await memo.warm("w1");
+    await memo.warm("w2"); // evicts w1, not the older "left"
+    expect(w.stops).toBe(1);
+    const before = w.opens;
+    const back = await memo.watch("left", () => {});
+    expect(w.opens).toBe(before);
+    back();
+  });
+
+  test("warm without linger throws", async () => {
+    const { memo } = world();
+    expect(memo.warm("k")).rejects.toThrow("needs `linger`");
   });
 });

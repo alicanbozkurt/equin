@@ -5,6 +5,9 @@
  * 1. Subscribe over the live socket to one conversation's pages (one page,
  *    limit 2000) and its meta, and time sub → first frame — cold (the first
  *    socket opens the watch), then warm (a second socket while it is held).
+ *    Then every socket leaves (unsub) and one comes back: the checkout's
+ *    watch lingers (the memo's lease), so the reopen is a held-value read —
+ *    no git pass, its first frame as fast as the warm one.
  * 2. Write `viewed` markers on OTHER conversations (a conversations-row
  *    UPDATE, every agent turn's shape): no edited-files loader runs, no frame,
  *    and no routed recompute (`_debug` notifyStats.feed flat) — the lookup's
@@ -178,6 +181,19 @@ const tuplesOf = (
 };
 
 let nextSubId = 1;
+/** Each socket's tab id, as its last `subscribe` sent it. */
+const tabOf = new Map<string, string>();
+
+/** Leave `id`'s tuples on `ws` (a view closing). */
+function unsubscribe(ws: WebSocket, socket: string, id: string): void {
+  const tabId = tabOf.get(socket);
+  if (tabId === undefined) throw new Error(`${socket} never subscribed`);
+  for (const t of tuplesOf(id)) {
+    ws.send(
+      JSON.stringify({ op: "unsub", key: t.key, params: t.params, tabId }),
+    );
+  }
+}
 /** Subscribe `id`'s tuples on `ws`; resolves with sub → first frame per key (ms). */
 async function subscribe(
   ws: WebSocket,
@@ -187,6 +203,7 @@ async function subscribe(
 ): Promise<Record<string, number | null>> {
   const started = performance.now();
   const tabId = `edited-files-cost-${socket}-${Date.now()}`;
+  tabOf.set(socket, tabId);
   const ids = new Map<number, string>();
   for (const t of tuplesOf(id)) {
     const subId = nextSubId++;
@@ -252,6 +269,33 @@ await sleep(SETTLE_MS);
 const passesOpen = (await passCount()) - passes0;
 r.note(`passes while opening (cold + warm): ${passesOpen}`);
 r.ok("one pass opens the watch", passesOpen <= 1, `${passesOpen} pass(es)`);
+
+// ── 1b. leave, then come back: the watch lingers ───────────────────────────
+
+unsubscribe(ws1, "cold", CONV);
+unsubscribe(ws2, "warm", CONV);
+phase = "left";
+await sleep(SETTLE_MS);
+const passesLeft = await passCount();
+phase = "reopen";
+const reopen = await subscribe(ws1, "cold", CONV);
+for (const key of KEYS) {
+  r.ok(
+    `${key}: reopen first frame`,
+    reopen[key] !== null,
+    `${reopen[key]} ms (cold ${cold[key]} ms)`,
+  );
+}
+// Both sockets hold the tuple again, as the file-change step expects.
+await subscribe(ws2, "warm", CONV);
+phase = "settle";
+await sleep(SETTLE_MS);
+const passesReopen = (await passCount()) - passesLeft;
+r.ok(
+  "the reopen runs no pass (the watch lingered)",
+  passesReopen === 0,
+  `${passesReopen} pass(es)`,
+);
 
 // ── 2. conversations UPDATEs on other rows: gated out ──────────────────────
 

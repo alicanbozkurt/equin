@@ -51,6 +51,19 @@ import {
 // research/2026-10-25-global-edited-files-paged-cost.md.
 const MAIN_REF = "refs/heads/main";
 
+// A checkout is kept watched for 10 min after it is likely to be opened —
+// its conversation shown and left (a reader coming back), or its agent's turn
+// ending (the person is told, and comes to look: `warmEditedFiles`) — so the
+// open reads the held list instead of waiting on the watch's first pass
+// (merge-base ‖ status, then the diff: ~0.25 s quiet, 1–1.8 s at load 24–46,
+// report-1795772285-py2gf3). At most 8 checkouts at once beyond those on
+// screen, turn-end leases evicted before the ones a viewer left: each costs a
+// watch (and its fsmonitor daemon kept up) plus one pass per change. On main
+// 2026-11-30 the person opened 34 conversations in a day while 16 agents
+// worked, so 8 covers the recent ones without watching every working
+// checkout.
+const LINGER = { ms: 10 * 60_000, max: 8 };
+
 export const editedFilesMemo = createWatchedMemo<
   EditedFile[],
   EditedFilesFacts,
@@ -58,6 +71,7 @@ export const editedFilesMemo = createWatchedMemo<
 >({
   name: "edited-files",
   passLabel: "watch-edited-files:pass",
+  linger: LINGER,
   facts: readEditedFilesFacts,
   signatureOf: editedFilesSignatureOf,
   compute: computeEditedFiles,

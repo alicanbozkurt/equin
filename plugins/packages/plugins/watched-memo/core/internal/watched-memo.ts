@@ -59,6 +59,18 @@ export interface WatchedMemoOptions<T, F, N = never> {
   equals?: (a: T, b: T) => boolean;
   /** The `bg` span each pass runs under (default `watched-memo:<name>:pass`). */
   passLabel?: string;
+  /**
+   * Keep a key watched for `ms` after it is likely to be read again: when its
+   * last watcher leaves (a reader coming back), and on `warm(key)` (a reader
+   * likely to come). Each such key holds a LEASE — a watcher like any other,
+   * with no listener — so a reader arriving within `ms` gets the held value
+   * instead of waiting on a first pass. A lease is held only while no
+   * reader watches the key. At most `max` leases at once — the oldest
+   * `warm` one dropped first, then the oldest — so what they cost (a watch
+   * and its passes per change) is bounded. Absent: the last watcher leaving
+   * closes the key.
+   */
+  linger?: { ms: number; max: number };
 }
 
 export interface WatchedMemo<T> {
@@ -76,6 +88,16 @@ export interface WatchedMemo<T> {
    * Watchers of one key share one source and one pass per change.
    */
   watch(key: string, onChange: () => void): Promise<() => void>;
+  /**
+   * A reader is likely to come for `key`: keep it watched for `linger.ms`
+   * (a lease — see `linger`), its first pass started now rather than when
+   * the reader arrives. A key already leased has its lease renewed; one a
+   * reader watches now needs none (its leaving leases it) — both resolve at
+   * once. Otherwise resolves once the watch it opens is live, and rejects
+   * with its error when it cannot be opened (the lease is then gone). Throws
+   * when the memo has no `linger`.
+   */
+  warm(key: string): Promise<void>;
   /** Drop the unwatched path's cached entry for `key`. */
   evict(key: string): void;
 }
@@ -162,8 +184,11 @@ const jsonEquals = (a: unknown, b: unknown): boolean =>
  * `key\0signature` over the PROBE's facts (one scan per miss, not two),
  * cached only when a re-probe after it still reads the same signature.
  *
- * There is no `prime` and no warm-on-close: a watcher cannot bypass the
- * single-flight or order a write by hand, and a closed key drops its value.
+ * There is no `prime`: a watcher cannot bypass the single-flight or order a
+ * write by hand, and a closed key drops its value. Keeping a key warm is
+ * keeping it WATCHED (`linger`: a lease is one more watcher, with no
+ * listener), so a warm value is always one its change source keeps fresh —
+ * never a value held past its source.
  */
 export function createWatchedMemo<T, F, N = never>(
   opts: WatchedMemoOptions<T, F, N>,
@@ -363,6 +388,141 @@ export function createWatchedMemo<T, F, N = never>(
     );
   }
 
+  /** One watcher's hold on `key`'s entry, its listener swappable (a lease has none). */
+  interface Hold {
+    entry: Entry<T, F>;
+    ready: Promise<void>;
+    /** Stop hearing changes; the hold stays (a hold handed to a lease). */
+    mute: () => void;
+    /** Give the hold back; the last one closes the entry. Idempotent. */
+    release: () => void;
+  }
+
+  function hold(
+    key: string,
+    onChange: () => void,
+  ): Hold | { failed: Promise<void> } {
+    let listener = onChange;
+    const h = hub.acquire(key, () => listener());
+    // `acquire` opened (or joined) the entry synchronously — unless it
+    // joined an open that has already failed (its entry is closed, the
+    // hub's own forgetting a microtask behind): that hold's `ready` rejects.
+    const entry = entries.get(key);
+    if (entry === undefined) {
+      return {
+        failed: h.ready.then(() => {
+          throw new Error(`[watched-memo] ${name}: ${key} has no open entry`);
+        }),
+      };
+    }
+    entry.holders += 1;
+    let released = false;
+    return {
+      entry,
+      ready: h.ready,
+      mute: () => {
+        listener = () => {};
+      },
+      release: () => {
+        if (released) return;
+        released = true;
+        entry.holders -= 1;
+        // Close at once — before the source's stop, which the hub defers
+        // until an open in flight lands — so readers awaiting a pass 1 that
+        // has not started are answered now (one that has answers them).
+        if (entry.holders === 0) close(entry);
+        h.release();
+      },
+    };
+  }
+
+  // Leases (`linger`): holds with no listener, each on a key nobody watches,
+  // ended after `linger.ms`, when a reader joins the key (its own hold keeps
+  // it), or when a newer lease needs its room. In lease order, oldest first.
+  // `left`: the last reader left (one coming back); `warm`: `warm(key)` (one
+  // likely to come) — evicted first, so a burst of warms never pushes out the
+  // keys a reader was just on.
+  type LeaseKind = "left" | "warm";
+  const leases = new Map<
+    string,
+    {
+      entry: Entry<T, F>;
+      kind: LeaseKind;
+      release: () => void;
+      timer: ReturnType<typeof setTimeout>;
+    }
+  >();
+
+  function endLease(key: string): void {
+    const held = leases.get(key);
+    if (held === undefined) return;
+    leases.delete(key);
+    clearTimeout(held.timer);
+    held.release();
+  }
+
+  /**
+   * Renew `key`'s lease (its timer restarted, made the newest) when it still
+   * holds the key's live entry; a lease left on an entry that closed under it
+   * (its open failed) is ended instead.
+   */
+  function renew(linger: { ms: number }, key: string): boolean {
+    const held = leases.get(key);
+    if (held === undefined) return false;
+    if (held.entry.closed || entries.get(key) !== held.entry) {
+      endLease(key);
+      return false;
+    }
+    leases.delete(key);
+    clearTimeout(held.timer);
+    leases.set(key, { ...held, timer: leaseTimer(linger, key) });
+    return true;
+  }
+
+  function leaseTimer(
+    linger: { ms: number },
+    key: string,
+  ): ReturnType<typeof setTimeout> {
+    const timer = setTimeout(() => {
+      if (leases.get(key)?.timer === timer) endLease(key);
+    }, linger.ms);
+    // A lease never keeps a process alive.
+    (timer as { unref?: () => void }).unref?.();
+    return timer;
+  }
+
+  /** The lease to end for room: the oldest `warm` one, else the oldest. */
+  function evictionVictim(): string | undefined {
+    let oldest: string | undefined;
+    for (const [key, held] of leases) {
+      if (held.kind === "warm") return key;
+      oldest ??= key;
+    }
+    return oldest;
+  }
+
+  /** Lease `h` (a hold already taken on `key`) for `linger.ms`. */
+  function lease(
+    linger: { ms: number; max: number },
+    key: string,
+    h: Hold,
+    kind: LeaseKind,
+  ): void {
+    endLease(key);
+    while (leases.size >= linger.max) {
+      const victim = evictionVictim();
+      if (victim === undefined) break;
+      markWait(`memo-lease-evicted:${name}`);
+      endLease(victim);
+    }
+    leases.set(key, {
+      entry: h.entry,
+      kind,
+      release: h.release,
+      timer: leaseTimer(linger, key),
+    });
+  }
+
   return {
     async get(key) {
       const entry = entries.get(key);
@@ -387,34 +547,59 @@ export function createWatchedMemo<T, F, N = never>(
       return probe(key);
     },
     async watch(key, onChange) {
-      const hold = hub.acquire(key, () => onChange());
-      // `acquire` opened (or joined) the entry synchronously — unless it
-      // joined an open that has already failed (its entry is closed, the
-      // hub's own forgetting a microtask behind): that hold's `ready` rejects.
-      const entry = entries.get(key);
-      if (entry === undefined) {
-        await hold.ready;
-        throw new Error(`[watched-memo] ${name}: ${key} has no open entry`);
-      }
-      entry.holders += 1;
-      let released = false;
-      const release = (): void => {
-        if (released) return;
-        released = true;
-        entry.holders -= 1;
-        // Close at once — before the source's stop, which the hub defers
-        // until an open in flight lands — so readers awaiting a pass 1 that
-        // has not started are answered now (one that has answers them).
-        if (entry.holders === 0) close(entry);
-        hold.release();
-      };
+      const h = hold(key, onChange);
+      // Joined an open that already failed: raise its error.
+      if ("failed" in h) return h.failed.then(() => () => {});
+      // A reader holds the key now: its lease, if any, is no longer needed
+      // (and no longer takes a lease's room). Ended after the reader's hold
+      // is taken, so the entry stays open.
+      endLease(key);
       try {
-        await hold.ready;
+        await h.ready;
       } catch (err) {
-        release();
+        h.release();
         throw err;
       }
-      return release;
+      let left = false;
+      return () => {
+        if (left) return;
+        left = true;
+        const { linger } = opts;
+        // The last reader leaving a live entry hands its hold to a lease, so
+        // one coming back within `linger.ms` reads the held value. Muted
+        // first: the watcher that left hears nothing more.
+        if (
+          linger !== undefined &&
+          h.entry.holders === 1 &&
+          !h.entry.closed &&
+          entries.get(key) === h.entry
+        ) {
+          h.mute();
+          lease(linger, key, h, "left");
+          return;
+        }
+        h.release();
+      };
+    },
+    async warm(key) {
+      const { linger } = opts;
+      if (linger === undefined) {
+        throw new Error(`[watched-memo] ${name}: warm() needs \`linger\``);
+      }
+      if (renew(linger, key)) return;
+      // A reader holds it now: its leaving leases it.
+      const entry = entries.get(key);
+      if (entry !== undefined && entry.holders > 0 && !entry.closed) return;
+      const h = hold(key, () => {});
+      if ("failed" in h) return h.failed;
+      lease(linger, key, h, "warm");
+      try {
+        await h.ready;
+      } catch (err) {
+        // The open failed: the entry is closed, and so is the lease.
+        if (leases.get(key)?.entry === h.entry) endLease(key);
+        throw err;
+      }
     },
     evict(key) {
       cache.delete(key);

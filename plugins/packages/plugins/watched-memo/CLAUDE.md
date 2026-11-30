@@ -1,7 +1,7 @@
 # watched-memo
 
-`createWatchedMemo({ name, facts, signatureOf, compute, changes, equals? })` →
-`{ get, watch, evict }`: a per-key result memo whose freshness authority is its
+`createWatchedMemo({ name, facts, signatureOf, compute, changes, equals?, linger? })` →
+`{ get, watch, warm, evict }`: a per-key result memo whose freshness authority is its
 **watch**, not a probe on every read. Nothing in it knows git — every input is
 injected. Built from `coalesce` (one pass at a time, mid-pass triggers folded
 into one trailing pass), `refcount-hub` (one change source per key) and
@@ -49,8 +49,17 @@ into one trailing pass), `refcount-hub` (one change source per key) and
 - `trigger({ resync: true })` is a resync: the source lost events (`file-watcher`'s
   `onLost`, `checkout-watch`'s `onResync`), so anything may have moved.
 - The last watcher leaving drops the key's value and its probe entry at once
-  (readers awaiting pass 1 take its answer once it started, else the probe path). There is no warm-on-close
-  and no `prime`.
+  (readers awaiting pass 1 take its answer once it started, else the probe path)
+  — unless the memo has `linger: { ms, max }`. Then that watcher's hold becomes
+  the key's **lease** (muted: the watcher that left hears nothing), keeping it
+  watched for `ms`, and `warm(key)` leases a key nobody watches yet (its pass 1
+  starts now; a leased key is renewed; one a reader holds needs none). A
+  reader within `ms` reads the held value with no wait; a reader joining ends
+  the lease (its own hold keeps the key) and its leaving leases it anew. At
+  most `max` leases, the oldest `warm` one ended first, then the oldest
+  (`memo-lease-evicted:<name>`) — so warms never push out a key a reader just
+  left. A lease is a watcher, so a
+  warm value is always one the source keeps fresh. There is no `prime`.
 
 Freshness: every change after the source is live is heard after it, pass 1
 starts after that, and the value is set before the notify — so readers see the
