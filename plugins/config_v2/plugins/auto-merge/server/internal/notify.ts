@@ -17,7 +17,7 @@ const NOTIFY_WRITER = systemOrigin("config-v2.auto-merge.notify");
 
 /**
  * Announce the merges an update applied, ONE notification for the batch: every
- * record still current that no notification announced yet (`notifiedAt`) —
+ * record in force that no notification announced yet (`notifiedAt`) —
  * whatever wrote it, the boot sweep today, a config generation's derivation
  * later. Each record is stamped notified once the row is written, and the
  * row's dedupe key is the batch's record ids, so a run interrupted between the
@@ -26,7 +26,9 @@ const NOTIFY_WRITER = systemOrigin("config-v2.auto-merge.notify");
 export async function notifyAutoMerges(): Promise<void> {
   const pending = (await listAutoMerges()).filter(
     (m) =>
-      m.status === "current" &&
+      // In force: current, or edited — a merge chained onto one the user
+      // edited between updates is news too, only its Undo is off.
+      (m.status === "current" || m.status === "edited") &&
       m.notifiedAt === undefined &&
       m.acknowledgedAt === undefined,
   );

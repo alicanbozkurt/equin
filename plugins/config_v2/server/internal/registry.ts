@@ -19,6 +19,9 @@ import {
   buildMergeRecord,
   checkPlacement,
   mergeRecordStatus,
+  recordMerges,
+  chainMergeRecord,
+  continuesMergeChain,
   placementRowKey,
   mergeReviewFields,
   parseMergeRecord,
@@ -1312,15 +1315,14 @@ async function autoMergeDocumentNow(
   const toHash = computeHash(origin.content);
   // The user undid the merge of this very update: it stays the conflict they
   // asked for. A later update (another origin hash) merges again.
-  const previous = await store.read(files.merge);
-  if (previous !== null) {
-    const record = parseMergeRecord(
-      previous.content,
-      configFileRelPath(files.merge),
-    );
-    if (record.undoneAt !== undefined && record.toHash === toHash) return false;
-  }
-  const record = buildMergeRecord({
+  const stored = await store.read(files.merge);
+  const previous =
+    stored === null
+      ? null
+      : parseMergeRecord(stored.content, configFileRelPath(files.merge));
+  if (previous?.undoneAt !== undefined && previous.toHash === toHash)
+    return false;
+  const merged = buildMergeRecord({
     id: crypto.randomUUID(),
     now: new Date(),
     fromHash: override.hash,
@@ -1336,6 +1338,17 @@ async function autoMergeDocumentNow(
       ancestor: { content: ancestor.content, hash: ancestor.hash },
     },
   });
+  // Nobody validated the previous merge: this one chains onto it, so the
+  // review and Undo still start from what the person last validated
+  // (`continuesMergeChain`, `chainMergeRecord`).
+  const record =
+    previous !== null && continuesMergeChain(previous, override.hash)
+      ? chainMergeRecord(
+          previous,
+          merged,
+          fieldsEditedSince(previous, override),
+        )
+      : merged;
   // The record first: a merge interrupted after it can still be undone, and
   // one interrupted before it wrote nothing.
   await store.edit(doc, AUTO_MERGE_WRITER, "auto-merge", async () => {
@@ -1344,7 +1357,7 @@ async function autoMergeDocumentNow(
     await store.remove(files.ancestor);
   });
   console.info(
-    `[config-v2] auto-merged "${doc.storePath}"${doc.scopeId ? ` (${doc.scopeId})` : ""} onto the new defaults (${result.decisions.length} note(s)); Undo restores the conflict.`,
+    `[config-v2] auto-merged "${doc.storePath}"${doc.scopeId ? ` (${doc.scopeId})` : ""} onto the new defaults (${result.decisions.length} note(s)${record === merged ? "" : `; merge ${recordMerges(record).length} since the last review`}); Undo restores the conflict.`,
   );
   return true;
 }
@@ -1403,14 +1416,23 @@ export async function readAutoMerge(
   return {
     record,
     status: mergeRecordStatus(record, origin, override),
-    editedFields: fieldsEditedSince(record, override),
+    // Changed after the latest merge, or between two merges of the chain:
+    // the validated value a review choice would write back is not theirs.
+    editedFields: [
+      ...new Set([
+        ...fieldsEditedSince(record, override),
+        ...recordMerges(record).flatMap((m) => m.editedFields),
+      ]),
+    ],
   };
 }
 
 /**
- * Undo the automatic merge of a document: write back the exact pre-merge
- * override and ancestor — the document is a normal conflict again, its banner
- * offering Keep / Accept / Merge — and stamp the record `undoneAt` (a
+ * Undo the automatic merges of a document: write back the exact override and
+ * ancestor from before the chain's first merge — the state a person last
+ * validated, however many merges chained since (`chainMergeRecord`): one
+ * conflict against the newest defaults, its banner offering Keep / Accept /
+ * Merge — and stamp the record `undoneAt` (a
  * tombstone the boot sweep honours for this update). Refused
  * (`AutoMergeUndoRefused`) when there is nothing to undo, when the
  * record is superseded (a later update moved the origin past it) or the user
@@ -1439,7 +1461,7 @@ export async function undoAutoMergeByPath(
     }
     if (state.status === "edited") {
       throw new AutoMergeUndoRefused(
-        `[config-v2] ${where} was changed since its automatic merge; undoing it would discard that change.`,
+        `[config-v2] ${where} was changed since its automatic merge${(state.record.merges?.length ?? 1) > 1 ? "s" : ""}; undoing would discard that change.`,
       );
     }
     const { undo } = state.record;

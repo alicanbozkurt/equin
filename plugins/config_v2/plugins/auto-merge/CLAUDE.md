@@ -11,6 +11,12 @@ Design: [`research/2026-11-24-global-config-auto-merge.md`](../../../../research
 (phases 2, 3 and 6 of 6: record, auto-apply, Undo, the notification; the
 developer review; the placement job).
 
+- **Chains**: a record covers every merge since a person last validated the
+  config (config_v2's "One record per document since a person last validated
+  it"): the review's left column is the config as last reviewed, the header
+  says how many updates merged since and lists each (its notes, a field
+  changed between), Undo puts the reviewed state back. Looks good, Undo or a
+  hand-resolved conflict validates; an edit does not.
 - **Live values** (`core/`): `config-v2.auto-merges` (every document with a
   record, as a summary: status, notes, removed fields) and
   `config-v2.auto-merge` (`{ path, scopeId? }`: the full record and where it
@@ -34,7 +40,7 @@ developer review; the placement job).
   undone or superseded, a deep path the merge made no choice at, a removed
   field's mine, or a result the schema refuses).
 - **Notification** (`server/`, the `config-auto-merge.notify` warm-up): one
-  user notification per batch (category `updates`) for every current record
+  user notification per batch (category `updates`) for every record in force (current, or edited — a merge chained onto an edit)
   no notification announced yet, each record then stamped `notifiedAt`; the
   row's dedupe key is the batch's record ids. Its action `config-auto-merge`
   is Undo for every announced merge still undoable, and draws nothing once
@@ -46,7 +52,7 @@ developer review; the placement job).
   - a developer (marked): the review (`auto-merge-review.tsx`, the approved
     proto-1795548350-4fn5k4) — where the file is, when it merged, the
     attention count, Undo merge and Looks good (the ack; "Reviewed" after),
-    then a side-by-side diff of the user's file before the update (left)
+    then a side-by-side diff of the user's file as last reviewed (left)
     against the file after the merge (right). The model is pure, in core
     (`review-diff.ts`: `prepareReviewDiff` → node tree, `reviewDiffRows` →
     rows): rows align by JSON node — object keys, list rows by the merge's

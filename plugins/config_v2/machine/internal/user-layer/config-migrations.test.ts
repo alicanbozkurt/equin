@@ -133,4 +133,36 @@ describe("rewriteConfigFiles", () => {
       content: { version: 1, fromHash: "000000000000", toHash: newHash },
     });
   });
+
+  test("a chained record's latest merge follows the new hash too, earlier ones keep theirs", () => {
+    const origin = { icon: "old" };
+    const oldHash = computeHash(origin);
+    put("c/d/config.origin.jsonc", origin, oldHash);
+    put("c/d/config.jsonc", { icon: "old", x: 1 }, oldHash);
+    put(
+      "c/d/config.merge.jsonc",
+      {
+        version: 1,
+        fromHash: "000000000000",
+        toHash: oldHash,
+        merges: [
+          { id: "a", toHash: "111111111111" },
+          { id: "b", toHash: oldHash },
+        ],
+      },
+      oldHash,
+    );
+    rewriteConfigFiles(tree, {
+      rewrite: (rel, text) =>
+        rel.endsWith(".origin.jsonc") ? text.replace('"old"', '"new"') : text,
+    });
+    const newHash = computeHash({ icon: "new" });
+    expect(get("c/d/config.merge.jsonc").content).toMatchObject({
+      toHash: newHash,
+      merges: [
+        { id: "a", toHash: "111111111111" },
+        { id: "b", toHash: newHash },
+      ],
+    });
+  });
 });

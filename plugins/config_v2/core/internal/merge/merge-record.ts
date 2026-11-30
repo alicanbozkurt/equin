@@ -11,8 +11,13 @@ import type { FieldDecision, ListPlacement } from "./deep-merge";
  * Which merge engine wrote a record: `mergeConfigDocument`'s deep merge
  * (phase 1 of `research/2026-11-24-global-config-auto-merge.md`). A later
  * engine names itself, so a record says what decided it.
+ *
+ * `deep-v3`: the same deep merge, its records chained (`merge-chain.ts`) —
+ * part of the config generation id, so a new code version derives its own
+ * generation and an older backend still draining never rewrites (and strips
+ * the `merges` of) a chained record.
  */
-export const MERGE_ENGINE = "deep-v2";
+export const MERGE_ENGINE = "deep-v3";
 
 const documentSchema = wholeRecord(z.unknown(), {
   reason: "one config document's fields — its descriptor's declared schema",
@@ -126,22 +131,60 @@ const placementSchema = z.discriminatedUnion("status", [
   }),
 ]);
 export type MergePlacement = z.infer<typeof placementSchema>;
+
+const decisionsSchema = wholeList(fieldDecisionSchema, {
+  reason: "the notable choices of one document's merge — its fields",
+});
+
+/**
+ * One automatic merge of a chain (`ConfigMergeRecord.merges`): when it ran,
+ * the origins it went from and to, its own decisions, and `editedFields` —
+ * the top-level fields the document was changed in between the merge before
+ * it and this one (by the user, a migration…): empty for the first.
+ */
+const mergeLinkSchema = z.object({
+  id: z.string(),
+  mergedAt: z.string(),
+  fromHash: z.string(),
+  toHash: z.string(),
+  decisions: decisionsSchema,
+  editedFields: wholeList(z.string(), {
+    reason: "a subset of one config document's field keys",
+  }),
+});
+export type MergeLink = z.infer<typeof mergeLinkSchema>;
 export type MergePlacementResult = z.infer<typeof placementResultSchema>;
 
 /**
- * The record of one automatic merge — `<name>.merge.jsonc` beside the
- * document (`ConfigDocumentFile` `"merge"`), one per document, a later merge
- * replacing it. Its `// @hash` header is `toHash`.
+ * The record of the automatic merges of one document since a person last
+ * validated it — `<name>.merge.jsonc` beside the document
+ * (`ConfigDocumentFile` `"merge"`), one per document. Its `// @hash` header
+ * is `toHash`.
  *
- * - `inputs`: the three documents the merge read (base = the ancestor, yours
- *   = the stale override, theirs = the new origin), and `result`, what it wrote.
- * - `undo`: the pre-merge override and ancestor (content and hash). Undo
+ * A merge over a document whose record nobody validated yet (no
+ * `acknowledgedAt`, not undone, the override still anchored on its `toHash`)
+ * CHAINS onto it (`chainMergeRecord`) instead of replacing it: the record keeps
+ * the state the person last validated (`inputs.base` / `inputs.yours`, `undo`,
+ * `fromHash`) and every merge's decisions since, and moves `inputs.theirs`,
+ * `result`, `toHash`, `id` and `placement` to the latest merge. What validates
+ * a document is in `continuesMergeChain`.
+ *
+ * - `inputs`: the documents the chain is between (base = the defaults and
+ *   yours = the override as the person last validated them; theirs = the
+ *   newest origin), and `result`, what the latest merge wrote.
+ * - `merges`: every merge of the chain, oldest first, the latest last
+ *   (`MergeLink`); absent on a record written before chains (one merge —
+ *   `recordMerges`).
+ * - `undo`: the override and ancestor (content and hash) before the chain's
+ *   first merge — the last validated state. Undo
  *   writes them back, which makes the document a normal conflict again, and
  *   stamps `undoneAt`: the record stays as a tombstone, so the next boot does
  *   not merge the same update again (it would, the conflict being exactly its
  *   input). Refused once the origin moved past `toHash` (superseded) or the
  *   override no longer holds `result` (edited since).
- * - `decisions`: what the merge chose on the user's behalf worth showing them.
+ * - `decisions`: what the chain's merges chose on the user's behalf worth
+ *   showing them, one per path, against the validated state
+ *   (`chainDecisions`).
  * - `placement`: the placement job's state (`MergePlacement`) — the lists
  *   where the merge placed rows the update added, and what the job decided.
  * - `resolutions`: the developer review's per-field choices (Keep / Use mine /
@@ -167,9 +210,11 @@ export const configMergeRecordSchema = z.object({
     override: storedFileSchema,
     ancestor: storedFileSchema,
   }),
-  decisions: wholeList(fieldDecisionSchema, {
-    reason: "the notable choices of one document's merge — its fields",
-  }),
+  decisions: decisionsSchema,
+  merges: wholeList(mergeLinkSchema, {
+    reason:
+      "the automatic merges of one config document since a person last validated it — one per update",
+  }).optional(),
   placement: placementSchema,
   resolutions: wholeList(
     z.object({
@@ -220,10 +265,16 @@ export function buildMergeRecord(input: {
 }): ConfigMergeRecord {
   const asDoc = (v: JsonValue): Record<string, unknown> =>
     typeof v === "object" && v !== null && !Array.isArray(v) ? v : {};
+  const decisions = input.decisions.map((d) =>
+    d.kind === "removed-renamed"
+      ? { ...d, path: [...d.path], to: [...d.to] }
+      : { ...d, path: [...d.path] },
+  );
+  const mergedAt = input.now.toISOString();
   return {
     version: 1,
     id: input.id,
-    mergedAt: input.now.toISOString(),
+    mergedAt,
     engine: MERGE_ENGINE,
     fromHash: input.fromHash,
     toHash: input.toHash,
@@ -234,11 +285,17 @@ export function buildMergeRecord(input: {
     },
     result: input.result,
     undo: input.undo,
-    decisions: input.decisions.map((d) =>
-      d.kind === "removed-renamed"
-        ? { ...d, path: [...d.path], to: [...d.to] }
-        : { ...d, path: [...d.path] },
-    ),
+    decisions,
+    merges: [
+      {
+        id: input.id,
+        mergedAt,
+        fromHash: input.fromHash,
+        toHash: input.toHash,
+        decisions,
+        editedFields: [],
+      },
+    ],
     placement:
       input.placements.length === 0
         ? { status: "not-needed" }
@@ -262,8 +319,9 @@ export function buildMergeRecord(input: {
  *   still holds what it wrote: Undo puts the pre-merge state back.
  * - `superseded` — the origin moved past `toHash` (a later update): the record
  *   describes a state that no longer exists, and Undo is refused.
- * - `edited` — the user changed the document since (or removed it): Undo
- *   would throw their change away, so it is refused.
+ * - `edited` — the user changed the document since (or removed it), after
+ *   the latest merge or between two merges of the chain (`MergeLink`
+ *   `editedFields`): Undo would throw their change away, so it is refused.
  */
 export type MergeRecordStatus = "current" | "superseded" | "edited" | "undone";
 
@@ -281,5 +339,23 @@ export function mergeRecordStatus(
     JSON.stringify(override.content) !== JSON.stringify(record.result)
   )
     return "edited";
+  if (recordMerges(record).some((m) => m.editedFields.length > 0))
+    return "edited";
   return "current";
+}
+
+/** A record's merges, oldest first (one for a record written before chains). */
+export function recordMerges(record: ConfigMergeRecord): MergeLink[] {
+  return (
+    record.merges ?? [
+      {
+        id: record.id,
+        mergedAt: record.mergedAt,
+        fromHash: record.fromHash,
+        toHash: record.toHash,
+        decisions: record.decisions,
+        editedFields: [],
+      },
+    ]
+  );
 }

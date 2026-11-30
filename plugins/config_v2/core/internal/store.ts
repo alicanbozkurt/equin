@@ -16,9 +16,9 @@ import type { Disposable } from "./types";
  * - `override` — `<name>.jsonc`, the user's own document;
  * - `ancestor` — `<name>.ancestor.jsonc`, the three-way-merge base `propagate`
  *   captured at the conflict transition;
- * - `merge` — `<name>.merge.jsonc`, the record of the last automatic merge
- *   (`ConfigMergeRecord`: its inputs, decisions and the exact pre-merge state
- *   Undo restores). Not part of the document's values: `documentStamp` leaves
+ * - `merge` — `<name>.merge.jsonc`, the record of the automatic merges since
+ *   a person last validated the document (`ConfigMergeRecord`: its inputs,
+ *   decisions and the exact validated state Undo restores). Not part of the document's values: `documentStamp` leaves
  *   it out, so writing the record alone moves no value, conflict or tier.
  */
 export type ConfigDocumentFile = "origin" | "override" | "ancestor" | "merge";

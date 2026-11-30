@@ -5,7 +5,7 @@ import {
   useEndpointMutation,
 } from "@plugins/infra/plugins/endpoints/web";
 import type { FieldsRecord } from "@plugins/fields/core";
-import type { MergePath } from "@plugins/config_v2/core";
+import { recordMerges, type MergePath } from "@plugins/config_v2/core";
 import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -33,7 +33,7 @@ import { useAnnounceRefused } from "./undo-refused";
 import "./auto-merge-review.css";
 
 const COLUMN_LABELS = {
-  y: "Yours, before the update",
+  y: "Yours, as last reviewed",
   r: "After the merge",
   t: "The update's new default",
   b: "Old default",
@@ -157,13 +157,24 @@ export function AutoMergeReview({
     .filter(Boolean)
     .join(" · ");
   const placement = placementSummary(record.placement);
+  // Every merge since the config was last reviewed: the diff and Undo start
+  // from before the first of them.
+  const merges = recordMerges(record);
 
   return (
     <Stack gap="sm" className={cn("amr", yieldClass("x"))}>
       <Stack direction="row" gap="md" align="start" wrap>
         <Fill>
           <Text as="div" variant="caption" tone="muted" className="amr-sub">
-            <code>{storePath}</code> · merged{" "}
+            <code>{storePath}</code> ·{" "}
+            {merges.length > 1 ? (
+              <>
+                {merges.length} updates merged since your last review, the
+                latest{" "}
+              </>
+            ) : (
+              "merged "
+            )}
             <RelativeTime date={new Date(record.mergedAt)} />
             {status === "edited" && " · edited since"}
             {attnLine && (
@@ -174,6 +185,20 @@ export function AutoMergeReview({
             )}{" "}
             <DeveloperMark />
           </Text>
+          {merges.length > 1 && (
+            <Text as="div" variant="caption" tone="muted">
+              {merges.map((m, i) => (
+                <span key={m.id}>
+                  {i > 0 && " · "}
+                  <RelativeTime date={new Date(m.mergedAt)} />
+                  {m.decisions.length > 0 &&
+                    ` (${m.decisions.length} note${m.decisions.length === 1 ? "" : "s"})`}
+                  {m.editedFields.length > 0 &&
+                    `, after you changed ${m.editedFields.join(", ")}`}
+                </span>
+              ))}
+            </Text>
+          )}
           {placement !== null && (
             <Text as="div" variant="caption" tone="muted">
               {placement}
@@ -192,7 +217,9 @@ export function AutoMergeReview({
             disabled={status !== "current"}
             tooltip={
               status === "current"
-                ? "Put the pre-merge override back: the config is a conflict again."
+                ? merges.length > 1
+                  ? `Put your file back as you last reviewed it, before these ${merges.length} updates: the config is a conflict again.`
+                  : "Put the pre-merge override back: the config is a conflict again."
                 : "You changed this config since the merge; Undo would discard that change."
             }
             onClick={() => undo.mutate({ body: { targets: [target] } })}

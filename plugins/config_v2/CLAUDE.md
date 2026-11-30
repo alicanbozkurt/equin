@@ -186,7 +186,14 @@ The capture covers `@app/<id>` scopes too (`propagateGitLayerDocument` hands eac
 
 A user should never have to click Merge for an update that merges cleanly. At boot, `initRegistry` runs `autoMergeDocumentNow` on every document (base and each app scope) BEFORE reading it: a stale override with an ancestor whose `mergeConfigDocument` result is `merged` (the descriptor's live schema passing) is applied in one `auto-merge` store edit — the record first, then the merged override under the new origin's hash, then the ancestor removed. Anything it cannot decide stays the normal conflict. User layer only; committed `config/**` merges stay manual. A new generation is derived before this sweep, by the backend running it, so the sweep merges against the schema of the code that reads the result.
 
-The record (`ConfigMergeRecord`, `core/internal/merge/merge-record.ts`; file kind `"merge"`, header = `toHash`) holds the inputs, the result, the decisions and the exact pre-merge override and ancestor. It is NOT part of `documentStamp`, so writing it alone moves no value, conflict or tier. `mergeRecordStatus` says where it stands: `undone`, `current`, `superseded` (the origin moved past `toHash`) or `edited` (the override no longer holds `result`). A plugin move's ledger rewrite re-stamps a record with its origin (header and `toHash`); a config migration supersedes it.
+The record (`ConfigMergeRecord`, `core/internal/merge/merge-record.ts`; file kind `"merge"`, header = `toHash`) holds the inputs, the result, the decisions and the exact pre-merge override and ancestor.
+
+**One record per document since a person last validated it** (`core/internal/merge/merge-chain.ts`). A merge over a document whose record nobody validated (`continuesMergeChain`: not acknowledged, not undone, the override still on its `toHash`) chains onto it (`chainMergeRecord`) instead of replacing it: `inputs.base` / `inputs.yours`, `undo` and `fromHash` stay the validated state, `decisions` are the whole chain's, one per path (`chainDecisions`: the validated base and yours, the newest theirs), `merges` lists every merge (`MergeLink`: when, from/to, its own decisions, `editedFields` — what changed between it and the one before), and `id`, `result`, `toHash`, `inputs.theirs` and `placement` are the latest's. So the review and Undo compare against the validated config however many updates merged since (the Supervisors incident: a second update replaced the record holding the user's yours-won prompt).
+- **Validates** (the next merge starts afresh): Looks good / Dismiss (`acknowledgedAt`), Undo, and resolving a conflict by hand (Keep my values / Merge re-anchor the override on a newer hash; Accept / Reset all remove the record).
+- **Does not**: an edit of a field (one value, not the merges' decisions — kept as the link's `editedFields`, which marks the record `edited`: Undo and a review choice on that field are refused, they would discard the edit), a per-field review choice (one value, carried in `resolutions`), the placement job, the notification.
+- **Undo of a chain** restores the state before its first merge — one conflict against the newest defaults, the ancestor being the validated base — never a step back to an intermediate merge.
+- The record lives in the user layer, so it travels with a generation's derive and with plugin moves and migrations (re-stamped as above). `MERGE_ENGINE` (`deep-v3` since chains) is part of the generation id, so an older backend still draining never rewrites a chained record.
+- A placement the first merge left `pending` is not carried: the latest merge's placement is the record's (the earlier job's settle names a replaced id and writes nothing). It is NOT part of `documentStamp`, so writing it alone moves no value, conflict or tier. `mergeRecordStatus` says where it stands: `undone`, `current`, `superseded` (the origin moved past `toHash`) or `edited` (the override no longer holds `result`). A plugin move's or a config migration's ledger rewrite re-stamps a record with its origin (header, `toHash`, its latest link's `toHash`), so it stays anchored; a migration that rewrote the override (or a move re-rooting reorder keys) leaves it `edited` — Undo refused until someone validates.
 
 - `undoAutoMergeByPath` writes the pre-merge files back (a normal conflict again) and stamps the record `undoneAt` — a tombstone, because the restored conflict is exactly the boot sweep's input: the sweep skips a document whose tombstone names the current origin (`toHash`), and a later update merges again over it. Refused (`AutoMergeUndoRefused`) unless `current`.
 - `stampAutoMergeByPath(path, recordId, "acknowledgedAt" | "notifiedAt")` stamps only the record it names, then runs the document fan-out (values unmoved) so record readers move.
@@ -672,6 +679,7 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `MergeConflictReason`
     - `MergeFieldChoice`
     - `MergeFieldOutcome`
+    - `MergeLink`
     - `MergePath`
     - `MergePlacement`
     - `MergePlacementResult`
@@ -695,6 +703,7 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `APP_SCOPE_DIR`
     - `appScopeId`
     - `buildMergeRecord`
+    - `chainMergeRecord`
     - `checkPlacement`
     - `codeConfigProxy`
     - `committedDocument`
@@ -732,6 +741,7 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `configV2ValidationIssueSchema`
     - `configV2ValuesSchema`
     - `configValues`
+    - `continuesMergeChain`
     - `createMemoryConfigStore`
     - `currentOrigin`
     - `declaredRetiredPaths`
@@ -775,6 +785,7 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `readonlyProxy`
     - `readTypedConfig`
     - `readTypedConfigWithLayer`
+    - `recordMerges`
     - `removeDescriptorScope`
     - `resolveGitLayer`
     - `REVIEW_MARKER`

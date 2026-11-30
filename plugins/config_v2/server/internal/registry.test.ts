@@ -100,12 +100,24 @@ const epsilon = defineConfig({
   },
 });
 
+// The Supervisors incident's shape: a prompt the user edited, and a later
+// update that only adds a field of its own.
+const zeta = defineConfig({
+  name: "zeta",
+  fields: {
+    prompt: textField({ label: "Prompt", default: "p0" }),
+    enabled: boolField({ label: "Enabled", default: true }),
+    rolesPrompt: textField({ label: "Roles prompt", default: "" }),
+  },
+});
+
 const PLUGIN = "registry-test";
 const DELTA = `${PLUGIN}/delta.jsonc`;
 const ALPHA = `${PLUGIN}/alpha.jsonc`;
 const BETA = `${PLUGIN}/beta.jsonc`;
 const GAMMA = `${PLUGIN}/gamma.jsonc`;
 const EPSILON = `${PLUGIN}/epsilon.jsonc`;
+const ZETA = `${PLUGIN}/zeta.jsonc`;
 const writer = systemOrigin("registry-test");
 
 const memory = createMemoryConfigStore();
@@ -165,6 +177,7 @@ beforeAll(async () => {
   await seed(file(GAMMA, "origin"), { enabled: true, title: "g" });
   await seed(file(DELTA, "origin"), { items: [], title: "d" });
   await seed(file(EPSILON, "origin"), { rows: [] });
+  await seed(file(ZETA, "origin"), { prompt: "p0", enabled: true });
   // A committed scope the build propagated before boot: rehydrated by init.
   await seed(file(BETA, "origin", "app:mail"), { title: "mail" });
   collectContributions([
@@ -179,6 +192,7 @@ beforeAll(async () => {
           descriptor: epsilon,
           pluginId: asPluginId(PLUGIN),
         }),
+        ConfigV2.Register({ descriptor: zeta, pluginId: asPluginId(PLUGIN) }),
       ],
     },
   ]);
@@ -673,6 +687,171 @@ describe("automatic merge at boot", () => {
       await deleteOverrideByPath(GAMMA, { writer });
       expect(await exists(file(GAMMA, "merge"))).toBe(false);
       expect(await readAutoMerge(GAMMA)).toBeNull();
+    }));
+});
+
+describe("chained automatic merges (two updates, no review between)", () => {
+  // What the user last validated: the old defaults and their override.
+  const ORIGIN_0 = { prompt: "p0", enabled: true };
+  const VALIDATED = { prompt: "mine", enabled: false };
+  // Update 1 rewrites the prompt (theirs loses to the user's: yours-won);
+  // update 2 only adds a field.
+  const ORIGIN_1 = { prompt: "p1", enabled: true };
+  const ORIGIN_2 = { prompt: "p1", enabled: true, rolesPrompt: "roles" };
+
+  async function reboot(): Promise<void> {
+    shutdownRegistry();
+    await initRegistry(OWNER);
+  }
+  // An update moves the origin under an override in sync with the previous
+  // one: propagation snapshots the previous origin as the merge base.
+  async function update(previous: JsonValue, next: JsonValue): Promise<void> {
+    await seed(file(ZETA, "ancestor"), previous);
+    await seed(file(ZETA, "origin"), next);
+    await reboot();
+  }
+  async function firstMerge(): Promise<string> {
+    await deleteOverrideByPath(ZETA, { writer });
+    await seed(file(ZETA, "origin"), ORIGIN_0);
+    await seed(file(ZETA, "override"), VALIDATED, computeHash(ORIGIN_0));
+    await update(ORIGIN_0, ORIGIN_1);
+    const state = (await readAutoMerge(ZETA))!;
+    expect(state.status).toBe("current");
+    expect(state.record.decisions).toEqual([
+      {
+        kind: "yours-won",
+        path: ["prompt"],
+        base: "p0",
+        yours: "mine",
+        theirs: "p1",
+      },
+    ]);
+    return state.record.id;
+  }
+
+  test("the second merge keeps the validated state and the first merge's decisions", () =>
+    run(async () => {
+      const first = await firstMerge();
+      await update(ORIGIN_1, ORIGIN_2);
+      expect(getConfig(zeta)).toEqual({
+        prompt: "mine",
+        enabled: false,
+        rolesPrompt: "roles",
+      });
+      const { record, status, editedFields } = (await readAutoMerge(ZETA))!;
+      expect(status).toBe("current");
+      expect(editedFields).toEqual([]);
+      expect(record.id).not.toBe(first);
+      expect(record.merges?.map((m) => [m.toHash, m.editedFields])).toEqual([
+        [computeHash(ORIGIN_1), []],
+        [computeHash(ORIGIN_2), []],
+      ]);
+      expect(record.merges?.[0]?.id).toBe(first);
+      // Compared against what the user validated, with the newest defaults.
+      expect(record.fromHash).toBe(computeHash(ORIGIN_0));
+      expect(record.toHash).toBe(computeHash(ORIGIN_2));
+      expect(record.inputs).toEqual({
+        base: ORIGIN_0,
+        yours: VALIDATED,
+        theirs: ORIGIN_2,
+      });
+      // The prompt the user kept over update 1 is still a decision.
+      expect(record.decisions).toEqual([
+        {
+          kind: "yours-won",
+          path: ["prompt"],
+          base: "p0",
+          yours: "mine",
+          theirs: "p1",
+        },
+      ]);
+      expect(
+        mergeReviewFields(record).map((f) => [f.key, f.outcome]),
+      ).toContainEqual(["prompt", "yours-won"]);
+      expect(record.undo.override).toEqual({
+        content: VALIDATED,
+        hash: computeHash(ORIGIN_0),
+      });
+    }));
+
+  test("Use update's on the first merge's decision takes the newest default", () =>
+    run(async () => {
+      await firstMerge();
+      await update(ORIGIN_1, ORIGIN_2);
+      const { record } = (await readAutoMerge(ZETA))!;
+      await resolveAutoMergeFieldByPath(
+        ZETA,
+        { recordId: record.id, path: ["prompt"], choice: "new-default" },
+        { writer },
+      );
+      expect(getConfig(zeta).prompt).toBe("p1");
+      expect((await readAutoMerge(ZETA))?.status).toBe("current");
+    }));
+
+  test("Undo restores the validated state, against the newest defaults, once", () =>
+    run(async () => {
+      await firstMerge();
+      await update(ORIGIN_1, ORIGIN_2);
+      await undoAutoMergeByPath(ZETA, { writer });
+      expect(await read(file(ZETA, "override"))).toEqual({
+        content: VALIDATED,
+        hash: computeHash(ORIGIN_0),
+      });
+      expect((await read(file(ZETA, "ancestor")))?.content).toEqual(ORIGIN_0);
+      // A conflict: the newest defaults hold until the user reconciles.
+      expect(getConfig(zeta)).toEqual({ ...ORIGIN_2 });
+      await reboot();
+      expect((await readAutoMerge(ZETA))?.status).toBe("undone");
+      expect((await read(file(ZETA, "override")))?.hash).toBe(
+        computeHash(ORIGIN_0),
+      );
+      // The manual Merge of that conflict reads the validated base too.
+      await mergeConflictByPath(ZETA, { writer });
+      expect(getConfig(zeta)).toEqual({
+        prompt: "mine",
+        enabled: false,
+        rolesPrompt: "roles",
+      });
+    }));
+
+  test("Looks good validates: the next merge starts afresh from what was reviewed", () =>
+    run(async () => {
+      const first = await firstMerge();
+      await stampAutoMergeByPath(ZETA, first, "acknowledgedAt", { writer });
+      await update(ORIGIN_1, ORIGIN_2);
+      const { record } = (await readAutoMerge(ZETA))!;
+      expect(record.merges).toHaveLength(1);
+      expect(record.inputs.yours).toEqual({ prompt: "mine", enabled: false });
+      expect(record.inputs.base).toEqual(ORIGIN_1);
+      expect(record.decisions).toEqual([]);
+      expect(record.acknowledgedAt).toBeUndefined();
+    }));
+
+  test("an edit between the merges does not validate, and refuses Undo", () =>
+    run(async () => {
+      await firstMerge();
+      await setConfig(zeta, "enabled", true, { writer });
+      await update(ORIGIN_1, ORIGIN_2);
+      const state = (await readAutoMerge(ZETA))!;
+      expect(state.record.merges?.map((m) => m.editedFields)).toEqual([
+        [],
+        ["enabled"],
+      ]);
+      expect(state.record.inputs.yours).toEqual(VALIDATED);
+      expect(state.record.decisions.map((d) => d.path)).toEqual([["prompt"]]);
+      expect(state.status).toBe("edited");
+      expect(state.editedFields).toEqual(["enabled"]);
+      expect(undoAutoMergeByPath(ZETA, { writer })).rejects.toThrow(
+        "changed since",
+      );
+      expect(
+        resolveAutoMergeFieldByPath(
+          ZETA,
+          { recordId: state.record.id, path: ["enabled"], choice: "mine" },
+          { writer },
+        ),
+      ).rejects.toThrow("changed since");
+      expect(getConfig(zeta).enabled).toBe(true);
     }));
 });
 

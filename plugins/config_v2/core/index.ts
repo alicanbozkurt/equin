@@ -96,9 +96,15 @@ export {
   mergeRecordStatus,
   parseMergeRecord,
   PLACEMENT_SKIP_REASONS,
+  recordMerges,
 } from "./internal/merge/merge-record";
+export {
+  chainMergeRecord,
+  continuesMergeChain,
+} from "./internal/merge/merge-chain";
 export type {
   ConfigMergeRecord,
+  MergeLink,
   MergePlacement,
   MergePlacementResult,
   MergeRecordStatus,

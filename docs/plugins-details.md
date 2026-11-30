@@ -18603,6 +18603,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `MergeConflictReason`
       - `MergeFieldChoice`
       - `MergeFieldOutcome`
+      - `MergeLink`
       - `MergePath`
       - `MergePlacement`
       - `MergePlacementResult`
@@ -18626,6 +18627,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `APP_SCOPE_DIR`
       - `appScopeId`
       - `buildMergeRecord`
+      - `chainMergeRecord`
       - `checkPlacement`
       - `codeConfigProxy`
       - `committedDocument`
@@ -18663,6 +18665,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `configV2ValidationIssueSchema`
       - `configV2ValuesSchema`
       - `configValues`
+      - `continuesMergeChain`
       - `createMemoryConfigStore`
       - `currentOrigin`
       - `declaredRetiredPaths`
@@ -18706,6 +18709,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `readonlyProxy`
       - `readTypedConfig`
       - `readTypedConfigWithLayer`
+      - `recordMerges`
       - `removeDescriptorScope`
       - `resolveGitLayer`
       - `REVIEW_MARKER`

@@ -172,8 +172,9 @@ export function rewriteConfigFiles(
     } else if (header !== undefined && rehash.has(header)) {
       const hash = rehash.get(header)!;
       out = withConfigTextHash(out, hash);
-      // An automatic-merge record names the origin it merged onto twice: in
-      // its header and as `toHash`, which its Undo is checked against.
+      // An automatic-merge record names the origin it merged onto in its
+      // header, as `toHash` (which its Undo is checked against) and as its
+      // latest merge's `toHash` (`merges`, a chain's last link).
       if (f.endsWith(MERGE_RECORD_SUFFIX)) {
         const record = parseConfigText(f, out);
         if (
@@ -181,8 +182,19 @@ export function rewriteConfigFiles(
           record !== null &&
           !Array.isArray(record) &&
           record.toHash === header
-        )
-          out = `// @hash ${hash}\n${JSON.stringify({ ...record, toHash: hash }, null, 2)}\n`;
+        ) {
+          const merges = Array.isArray(record.merges)
+            ? record.merges.map((link) =>
+                typeof link === "object" &&
+                link !== null &&
+                !Array.isArray(link) &&
+                link.toHash === header
+                  ? { ...link, toHash: hash }
+                  : link,
+              )
+            : undefined;
+          out = `// @hash ${hash}\n${JSON.stringify({ ...record, toHash: hash, ...(merges ? { merges } : {}) }, null, 2)}\n`;
+        }
       }
     }
     if (out !== text) next.set(f, out);
