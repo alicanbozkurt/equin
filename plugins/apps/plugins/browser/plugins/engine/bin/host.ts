@@ -145,7 +145,13 @@ async function route(
     const role = pathname === HOLD_PATH ? "hold" : "tab";
     if (
       srv.upgrade(req, {
-        data: { role, key: null, queue: Promise.resolve(), upload: null },
+        data: {
+          role,
+          key: null,
+          queue: Promise.resolve(),
+          upload: null,
+          wheel: null,
+        },
       })
     ) {
       return undefined;

@@ -74,6 +74,11 @@ export interface SocketData {
   queue: Promise<void>;
   /** The upload whose bytes this socket's binary messages carry, while one is open. */
   upload: Upload | null;
+  /**
+   * The last queued message, while it is a wheel not dispatched yet: a wheel
+   * arriving meanwhile adds its deltas to it instead of queueing behind it.
+   */
+  wheel: Extract<ClientMessage, { t: "wheel" }> | null;
 }
 export type ClientSocket = ServerWebSocket<SocketData>;
 
@@ -1030,32 +1035,77 @@ export function onMessage(ws: ClientSocket, raw: string | Buffer): void {
     ws.close(1008, "a lease sends nothing");
     return;
   }
-  ws.data.queue = ws.data.queue.then(async () => {
-    if (ws.readyState !== WebSocket.OPEN) return;
-    if (typeof raw !== "string") {
+  if (typeof raw !== "string") {
+    ws.data.wheel = null;
+    enqueue(ws, async () => {
       try {
         await onUploadChunk(ws, raw);
       } catch (err) {
         console.error("[browser-engine] upload failed:", err);
         send(ws, { t: "error", message: `Upload failed: ${errorOf(err)}` });
       }
-      return;
-    }
-    let msg: ClientMessage;
-    try {
-      msg = ClientMessageSchema.parse(JSON.parse(raw));
-    } catch (err) {
+    });
+    return;
+  }
+  let msg: ClientMessage;
+  try {
+    msg = ClientMessageSchema.parse(JSON.parse(raw));
+  } catch (err) {
+    ws.data.wheel = null;
+    enqueue(ws, () => {
       send(ws, { t: "error", message: `Bad message: ${errorOf(err)}` });
       ws.close(1008, "bad message");
+      return Promise.resolve();
+    });
+    return;
+  }
+  if (msg.t === "wheel") {
+    // Chromium answers a dispatched wheel only once the renderer handled it
+    // (about a frame), while a trackpad sends one every ~8 ms: dispatched one
+    // by one they queue up and the page scrolls further and further behind
+    // the finger (measured: 120 wheels took 1.4 s to get through). A wheel
+    // arriving while the last queued one still waits folds into it, so the
+    // scroll keeps Chromium's pace and no distance is lost.
+    const tail = ws.data.wheel;
+    if (tail && tail.modifiers === msg.modifiers) {
+      tail.x = msg.x;
+      tail.y = msg.y;
+      tail.deltaX += msg.deltaX;
+      tail.deltaY += msg.deltaY;
       return;
     }
-    try {
-      await handle(ws, msg);
-    } catch (err) {
-      console.error(`[browser-engine] ${msg.t} failed:`, err);
-      send(ws, { t: "error", message: `${msg.t}: ${errorOf(err)}` });
-    }
+    const wheel = msg;
+    ws.data.wheel = wheel;
+    enqueue(ws, () => {
+      // Dispatching now: a later wheel starts the next one.
+      if (ws.data.wheel === wheel) ws.data.wheel = null;
+      return handleReported(ws, wheel);
+    });
+    return;
+  }
+  // Anything else is ordered after the queued wheel: nothing folds past it.
+  ws.data.wheel = null;
+  enqueue(ws, () => handleReported(ws, msg));
+}
+
+/** A socket's messages run one at a time, in arrival order. */
+function enqueue(ws: ClientSocket, run: () => Promise<void>): void {
+  ws.data.queue = ws.data.queue.then(async () => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    await run();
   });
+}
+
+async function handleReported(
+  ws: ClientSocket,
+  msg: ClientMessage,
+): Promise<void> {
+  try {
+    await handle(ws, msg);
+  } catch (err) {
+    console.error(`[browser-engine] ${msg.t} failed:`, err);
+    send(ws, { t: "error", message: `${msg.t}: ${errorOf(err)}` });
+  }
 }
 
 async function attach(
