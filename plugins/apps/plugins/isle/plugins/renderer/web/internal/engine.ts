@@ -3565,8 +3565,9 @@ export class IsleEngine {
     }
     g.globalAlpha = 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.drawChatter(t, z);
+    // map labels under the speech bubbles: a line being said is read over the district name it passes
     this.drawLabels(dt, z, night);
+    this.drawChatter(t, z);
     if (!this.opts.reducedMotion && isSnowSeason(new Date()))
       drawSnow(g, vw, vh, t, cam.x * z, cam.y * z);
     const vg = g.createRadialGradient(
