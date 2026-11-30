@@ -9,6 +9,7 @@ import {
   placeResidents,
   plotById,
   signHalfWidth,
+  unplacedResidents,
   type Placement,
   type Resident,
 } from "./placement";
@@ -286,6 +287,28 @@ describe("moving a building", () => {
       expect(near.plot.id).toBe(from.id);
       expect(applyMove(M, P, rs, r.id, near)).toBe(P);
     }
+  });
+
+  test("after any move every resident is still placed: nothing left to place", () => {
+    expect(unplacedResidents(P, rs)).toEqual([]);
+    for (const r of rs.slice(0, 4))
+      for (const t of [
+        ...moveTargets(M, P, rs, r.id),
+        ...drops(r.id).slice(0, 3),
+      ]) {
+        const N = applyMove(M, P, rs, r.id, t);
+        expect(unplacedResidents(N, rs)).toEqual([]);
+        expect(placeResidents(M, N, rs)).toEqual(N);
+      }
+    // a resident with no plot, or sharing one, is still to place
+    const [a, b] = rs;
+    const { [a!.id]: _, ...rest } = P.occupant;
+    expect(unplacedResidents({ ...P, occupant: rest }, rs)).toEqual([a!]);
+    const shared = {
+      ...P,
+      occupant: { ...P.occupant, [b!.id]: P.occupant[a!.id]! },
+    };
+    expect(unplacedResidents(shared, rs)).toEqual([b!]);
   });
 
   test("no target it takes alone overlaps the plot it leaves", () => {

@@ -7242,6 +7242,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Slot`
               - `smoothstep`
               - `spline`
+              - `unplacedResidents`
               - `vnoise`
               - `WALK_CELL`
               - `walkable`

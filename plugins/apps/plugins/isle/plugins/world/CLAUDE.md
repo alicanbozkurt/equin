@@ -148,6 +148,7 @@ never moves a plot (40 → 41, 14 → 142 one by one); no plot clashes at 14 / 4
     - `Slot`
     - `smoothstep`
     - `spline`
+    - `unplacedResidents`
     - `vnoise`
     - `WALK_CELL`
     - `walkable`

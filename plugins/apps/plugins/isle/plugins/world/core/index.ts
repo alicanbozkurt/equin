@@ -60,6 +60,7 @@ export {
   plotBoxes,
   plotById,
   signHalfWidth,
+  unplacedResidents,
 } from "./internal/placement";
 export type { Placement, Plot, Resident } from "./internal/placement";
 export { residentOf } from "./internal/resident";

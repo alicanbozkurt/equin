@@ -212,6 +212,24 @@ export function islandsInPlay(
   );
 }
 
+/**
+ * The residents `placeResidents` would place: those without a plot of their
+ * own — none, a retired one, or one an earlier resident already holds. Empty
+ * means the placement already holds every resident as it is.
+ */
+export function unplacedResidents(
+  placement: Placement,
+  residents: readonly Resident[],
+): Resident[] {
+  const taken = new Set<string>();
+  return residents.filter((a) => {
+    const p = plotById(placement, placement.occupant[a.id]);
+    if (!p || p.retired || taken.has(p.id)) return true;
+    taken.add(p.id);
+    return false;
+  });
+}
+
 /** Places every resident that has no plot yet. Pure: returns a new placement. */
 export function placeResidents(
   M: WorldModel,
@@ -262,12 +280,11 @@ export function placeResidents(
     return null;
   };
 
+  const unplaced = new Set(unplacedResidents(placement, residents));
   const taken = new Map<string, string>();
-  for (const a of residents) {
-    const p = plotById(state(), occupant[a.id]);
-    if (p && !p.retired && !taken.has(p.id)) taken.set(p.id, a.id);
-    else delete occupant[a.id];
-  }
+  for (const a of residents)
+    if (unplaced.has(a)) delete occupant[a.id];
+    else taken.set(occupant[a.id]!, a.id);
   // in one batch, the landmarks that want a particular spot (the coast, a
   // hill…) choose first, the one with the fewest spots it suits first — a
   // scarce setting, or a building hard to fit there — then the biggest

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   placeResidents,
+  unplacedResidents,
   type Placement,
   type Resident,
   type WorldModel,
@@ -35,13 +36,22 @@ export function usePlacedResidents(
       M && stored && residents ? { M, stored, residents } : null,
     [M, stored, residents],
   );
+  // every resident already on a plot of its own (a move, a restore, another
+  // tab's claim): the stored placement is the answer, known now — a worker
+  // round trip would show the world loading for a frame
+  const settled = useMemo(
+    () =>
+      inputs !== null &&
+      unplacedResidents(inputs.stored, inputs.residents).length === 0,
+    [inputs],
+  );
   const workers = bakeWorkersAvailable();
   const onPage = useMemo(
     () =>
-      inputs && !workers
+      inputs && !settled && !workers
         ? placeResidents(inputs.M, inputs.stored, inputs.residents)
         : null,
-    [inputs, workers],
+    [inputs, settled, workers],
   );
   const [placed, setPlaced] = useState<{
     readonly for: Inputs;
@@ -51,7 +61,7 @@ export function usePlacedResidents(
   if (error) throw error;
 
   useEffect(() => {
-    if (!inputs || !workers) return;
+    if (!inputs || settled || !workers) return;
     const lease = leaseBakePool();
     if (!lease) throw new Error("isle placement: bake workers vanished");
     let live = true;
@@ -72,9 +82,10 @@ export function usePlacedResidents(
       live = false;
       lease.release();
     };
-  }, [inputs, workers]);
+  }, [inputs, settled, workers]);
 
   if (!inputs) return null;
+  if (settled) return inputs.stored;
   if (onPage) return onPage;
   return placed?.for === inputs ? placed.placement : "loading";
 }
