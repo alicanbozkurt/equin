@@ -61,6 +61,16 @@ export interface TestStatus {
    * the leader's `opId`. `runners` is then the leader's, copied.
    */
   adoptedFrom?: string;
+  /**
+   * New paths each test file made under its own TMPDIR, counted from FSEvents
+   * (cli/tmp-churn.ts), heaviest first; files that made none left out. Absent
+   * where not counted (off darwin, an adopted run, records written before).
+   */
+  tmpChurn?: {
+    /** False: fseventsd had not delivered every event in time — lower bounds. */
+    complete: boolean;
+    files: { label: string; paths: number; events: number }[];
+  };
 }
 
 /**

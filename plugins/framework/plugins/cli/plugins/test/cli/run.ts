@@ -59,6 +59,7 @@ import {
   statSync,
 } from "@plugins/packages/plugins/timed-fs/core";
 import { tmpdirEnv, withRunTmpdir } from "./run-tmpdir";
+import { tmpChurnLines, watchTmpChurn, type TmpChurnWatch } from "./tmp-churn";
 import { finishHarvest, startHarvest, type HarvestRunner } from "./harvest";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 
@@ -198,6 +199,8 @@ async function runBunFiles(
     reportPath: string;
     lanes: number;
     samplePath: (index: number) => string;
+    /** Counts each file's temp-dir churn (tmp-churn.ts); null where not watched. */
+    churn: TmpChurnWatch | null;
   },
 ): Promise<RunnerRun> {
   const lanes = Math.max(1, Math.min(o.lanes, files.length));
@@ -219,6 +222,12 @@ async function runBunFiles(
     const report = join(dir, `${index}.xml`);
     const output = join(dir, `${index}.log`);
     const heartbeatPath = join(dir, `${index}.heartbeat`);
+    // Its own TMPDIR inside the run's root, so what it makes there is its
+    // own to count (tmp-churn.ts) — and still removed with the run.
+    const tmpName = `file-${index}`;
+    const fileTmp = join(o.scratch, tmpName);
+    mkdirSync(fileTmp);
+    o.churn?.track(tmpName, file);
     const armed: { watch: LoopWatch | null } = { watch: null };
     let result: { exitCode: number; leftBehind: LeftBehindProcess[] };
     try {
@@ -237,6 +246,7 @@ async function runBunFiles(
           // believe it holds all of it (a nested op would spend N² units).
           env: {
             ...o.env,
+            ...tmpdirEnv(fileTmp),
             [envName("HOST_GRANT")]: "1",
             [envName("TEST_HEARTBEAT")]: heartbeatPath,
           },
@@ -686,144 +696,178 @@ const run: CliAction<[string[]], object> = async (paths) => {
               runners: [],
             };
             writeTestStatus(slug, status);
-            const bunReport = worktreeArtifacts.testReport(
-              slug,
-              ctx.opId,
-              "bun",
-            );
-            const domReport = worktreeArtifacts.testReport(
-              slug,
-              ctx.opId,
-              "vitest",
-            );
-
-        const bunRun =
-          bun.length > 0
-                ? await runBunFiles(bun, {
-                root,
-                env,
-                    scratch,
-                    reportPath: bunReport,
-                    lanes: grant.units,
-                    samplePath: (index) =>
-                      join(
-                    worktreeDataDir(slug),
-                        `test-wedged-${ctx.opId}-bun-${index}-sample.txt`,
-                  ),
-                  })
-            : null;
-        const bunExit = bunRun?.exitCode ?? null;
-        // `bun x vitest` resolves the repo's own vitest and honors its
-        // `#!/usr/bin/env node` shebang — the same runtime `bun run test:dom`
-        // gives it. `vitest run` picks up the root `vitest.config.ts` from `cwd`.
-        // vitest has no exact-path argument: its files go in as the config's
-        // `include`, from a list in the run's scratch root.
-        const domList = join(scratch, "vitest-files.txt");
-        if (dom.length > 0) writeFileSync(domList, formatDomTestFiles(dom));
-        const domRun =
-          dom.length > 0
-            ? await runRunner(
+            // Started before either runner, so no file's first paths are missed.
+            const churn = await watchTmpChurn(scratch);
+            if (churn === null)
+              console.log(
+                `(temp-dir churn is not counted on ${process.platform}: it measures macOS's FSEvents)`,
+              );
+            try {
+              const bunReport = worktreeArtifacts.testReport(
+                slug,
+                ctx.opId,
+                "bun",
+              );
+              const domReport = worktreeArtifacts.testReport(
+                slug,
+                ctx.opId,
                 "vitest",
-                [
-                  process.execPath,
-                  "x",
+              );
+
+              const bunRun =
+                bun.length > 0
+                  ? await runBunFiles(bun, {
+                      root,
+                      env,
+                      scratch,
+                      reportPath: bunReport,
+                      lanes: grant.units,
+                      churn,
+                      samplePath: (index) =>
+                        join(
+                          worktreeDataDir(slug),
+                          `test-wedged-${ctx.opId}-bun-${index}-sample.txt`,
+                        ),
+                    })
+                  : null;
+              const bunExit = bunRun?.exitCode ?? null;
+              // `bun x vitest` resolves the repo's own vitest and honors its
+              // `#!/usr/bin/env node` shebang — the same runtime `bun run test:dom`
+              // gives it. `vitest run` picks up the root `vitest.config.ts` from `cwd`.
+              // vitest has no exact-path argument: its files go in as the config's
+              // `include`, from a list in the run's scratch root.
+              const domList = join(scratch, "vitest-files.txt");
+              if (dom.length > 0)
+                writeFileSync(domList, formatDomTestFiles(dom));
+              // vitest's workers share one process pool, so its files share one
+              // TMPDIR and are counted together.
+              const domTmp = join(scratch, "vitest-tmp");
+              if (dom.length > 0) {
+                mkdirSync(domTmp);
+                churn?.track(
+                  "vitest-tmp",
+                  `vitest (${dom.length} file${dom.length === 1 ? "" : "s"}, one dir)`,
+                );
+              }
+              const domRun =
+                dom.length > 0
+                  ? await runRunner(
+                      "vitest",
+                      [
+                        process.execPath,
+                        "x",
+                        "vitest",
+                        "run",
+                        `--maxWorkers=${grant.units}`,
+                        // `default` first: naming any reporter replaces vitest's
+                        // console output unless it is named too.
+                        "--reporter=default",
+                        "--reporter=junit",
+                        `--outputFile.junit=${domReport}`,
+                      ],
+                      root,
+                      {
+                        ...env,
+                        ...tmpdirEnv(domTmp),
+                        [envName("TEST_DOM_FILES")]: domList,
+                      },
+                    )
+                  : null;
+              const domExit = domRun?.exitCode ?? null;
+
+              // The summary names BOTH buckets, always — an empty one is stated, never
+              // implied by silence. That line is the whole reason this command exists:
+              // `bun test <plugin-dir>` is green and partial in exactly the case where
+              // this prints "no jsdom tests under this path".
+              const where = targets.length > 1 ? "these paths" : "this path";
+              const report = (
+                label: string,
+                exit: number | null,
+                count: number,
+                empty: string,
+              ) =>
+                console.log(
+                  exit === null
+                    ? `${label.padEnd(10)}${empty} under ${where}`
+                    : `${label.padEnd(10)}${count} ${count === 1 ? "file " : "files"}   exit ${exit}`,
+                );
+              console.log("");
+              report("bun:test", bunExit, bun.length, "no bun:test files");
+              report("vitest", domExit, dom.length, "no jsdom tests");
+              if (churn !== null) {
+                const counted = await churn.finish();
+                for (const line of tmpChurnLines(counted)) console.log(line);
+                status.tmpChurn = {
+                  complete: counted.complete,
+                  files: counted.entries,
+                };
+              }
+
+              const failed = [
+                bunExit !== null && bunExit !== 0 ? "bun:test" : null,
+                domExit !== null && domExit !== 0 ? "vitest" : null,
+              ].filter((name): name is string => name !== null);
+              const harvested: HarvestRunner[] = [];
+              if (bunRun !== null) {
+                const r = runnerOutcome(
+                  "bun:test",
+                  bunRun.exitCode,
+                  bun,
+                  bunReport,
+                  bunRun,
+                );
+                status.runners.push(r.outcome);
+                // A wedged file's process was killed before it could report: it is
+                // left out of the per-file attribution, every other file kept.
+                const wedgedFiles = new Set(bunRun.wedgedFiles);
+                harvested.push({
+                  runner: "bun:test",
+                  files: bun.filter((file) => !wedgedFiles.has(file)),
+                  exitCode: bunRun.exitCode,
+                  wedged: false,
+                  report: r.report,
+                });
+              }
+              if (domRun !== null) {
+                const r = runnerOutcome(
                   "vitest",
-                  "run",
-                  `--maxWorkers=${grant.units}`,
-                  // `default` first: naming any reporter replaces vitest's
-                  // console output unless it is named too.
-                  "--reporter=default",
-                  "--reporter=junit",
-                  `--outputFile.junit=${domReport}`,
-                ],
-                root,
-                { ...env, [envName("TEST_DOM_FILES")]: domList },
-              )
-            : null;
-        const domExit = domRun?.exitCode ?? null;
-
-        // The summary names BOTH buckets, always — an empty one is stated, never
-        // implied by silence. That line is the whole reason this command exists:
-        // `bun test <plugin-dir>` is green and partial in exactly the case where
-        // this prints "no jsdom tests under this path".
-        const where = targets.length > 1 ? "these paths" : "this path";
-        const report = (
-          label: string,
-          exit: number | null,
-          count: number,
-          empty: string,
-        ) =>
-          console.log(
-            exit === null
-              ? `${label.padEnd(10)}${empty} under ${where}`
-              : `${label.padEnd(10)}${count} ${count === 1 ? "file " : "files"}   exit ${exit}`,
-          );
-        console.log("");
-        report("bun:test", bunExit, bun.length, "no bun:test files");
-        report("vitest", domExit, dom.length, "no jsdom tests");
-
-        const failed = [
-          bunExit !== null && bunExit !== 0 ? "bun:test" : null,
-          domExit !== null && domExit !== 0 ? "vitest" : null,
-        ].filter((name): name is string => name !== null);
-        const harvested: HarvestRunner[] = [];
-        if (bunRun !== null) {
-          const r = runnerOutcome(
-            "bun:test",
-            bunRun.exitCode,
-            bun,
-            bunReport,
-            bunRun,
-          );
-          status.runners.push(r.outcome);
-              // A wedged file's process was killed before it could report: it is
-              // left out of the per-file attribution, every other file kept.
-              const wedgedFiles = new Set(bunRun.wedgedFiles);
-          harvested.push({
-            runner: "bun:test",
-                files: bun.filter((file) => !wedgedFiles.has(file)),
-            exitCode: bunRun.exitCode,
-                wedged: false,
-            report: r.report,
-          });
-        }
-        if (domRun !== null) {
-          const r = runnerOutcome(
-            "vitest",
-            domRun.exitCode,
-            dom,
-            domReport,
-            domRun,
-          );
-          status.runners.push(r.outcome);
-          harvested.push({
-            runner: "vitest",
-            files: dom,
-            exitCode: domRun.exitCode,
-                wedged: domRun.wedged.length > 0,
-            report: r.report,
-          });
-        }
-        status.status = failed.length === 0 ? "passed" : "failed";
-        status.finishedAt = new Date().toISOString();
-        writeTestStatus(slug, status);
-        // The harvest record, by the LEADER only: a run that joined an
-        // identical in-flight run (`testFlight`'s adopt) never gets here.
-        if (harvest.ok)
-          await finishHarvest({
-            start: harvest.start,
-            root,
-            slug,
-            opId: ctx.opId,
-            treeHashBefore: treeHash,
-            treeHashAfter: () => computeTreeHash(root),
-            runners: harvested,
-          });
-        if (failed.length === 0) return "success";
-        console.error(`\nFAILED: ${failed.join(", ")}`);
-            await printStanding(root, slug, harvested);
-        return "failed";
-      }),
+                  domRun.exitCode,
+                  dom,
+                  domReport,
+                  domRun,
+                );
+                status.runners.push(r.outcome);
+                harvested.push({
+                  runner: "vitest",
+                  files: dom,
+                  exitCode: domRun.exitCode,
+                  wedged: domRun.wedged.length > 0,
+                  report: r.report,
+                });
+              }
+              status.status = failed.length === 0 ? "passed" : "failed";
+              status.finishedAt = new Date().toISOString();
+              writeTestStatus(slug, status);
+              // The harvest record, by the LEADER only: a run that joined an
+              // identical in-flight run (`testFlight`'s adopt) never gets here.
+              if (harvest.ok)
+                await finishHarvest({
+                  start: harvest.start,
+                  root,
+                  slug,
+                  opId: ctx.opId,
+                  treeHashBefore: treeHash,
+                  treeHashAfter: () => computeTreeHash(root),
+                  runners: harvested,
+                });
+              if (failed.length === 0) return "success";
+              console.error(`\nFAILED: ${failed.join(", ")}`);
+              await printStanding(root, slug, harvested);
+              return "failed";
+            } finally {
+              await churn?.stop();
+            }
+          }),
         { units: grant.units },
       ),
   );

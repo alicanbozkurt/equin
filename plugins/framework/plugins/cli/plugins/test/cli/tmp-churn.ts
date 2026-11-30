@@ -1,0 +1,187 @@
+import { writeFileSync } from "fs";
+import { realpathSync } from "@plugins/packages/plugins/timed-fs/core";
+import { join, relative } from "path";
+import {
+  watchForCommand,
+  type FileWatcher,
+} from "@plugins/infra/plugins/file-watcher/cli";
+
+/**
+ * How many NEW paths each test file made in its own scratch dir, counted from
+ * the FSEvents macOS records for them — the work fseventsd does for a test.
+ *
+ * Why it exists (2026-11-30): fseventsd ran at 60–106 % CPU and grew to 4–5 GB,
+ * fed by test temp-dir churn from parallel push test runs; one file,
+ * regen-pipeline.test.ts (a `git clone` of the checkout per run), made 20k of
+ * 30k FSEvents in a 60 s sample. A root sample of the stuck daemon showed it
+ * scanning a growing list of path strings on every event, never pruned — so
+ * what costs it is the number of DISTINCT paths created, more than the raw
+ * event count. Nothing said which test made them until fseventsd broke.
+ *
+ * Every path under a run's scratch root is new by construction (the root is
+ * `<pid>-<random>`, see run-tmpdir.ts), and each bun:test file gets a subdir
+ * of its own as TMPDIR, so the distinct paths FSEvents reports under that
+ * subdir are the new paths that file made — its subprocesses' included (a
+ * `git clone`), and those it deleted again. Ranked by that, events beside it.
+ * Paths a test writes OUTSIDE os.tmpdir() (the checkout, ~/.equin) are not
+ * seen here.
+ *
+ * A guard, not the fix. Compensates for: nothing in the test API stops a suite
+ * from building a fresh tree per run (a clone or copy under mkdtemp); the fix
+ * for that shape is a shared fixture (task-1796078307-mczsj6). This only makes
+ * the cost visible in every `./equin test`, so a new heavy suite is seen when
+ * it lands rather than when fseventsd falls over.
+ */
+
+export interface TmpChurnEntry {
+  /** A test file, or `vitest (N files)` for the jsdom runner's one shared dir. */
+  label: string;
+  /** Distinct paths FSEvents reported under its dir: every one a new path. */
+  paths: number;
+  /** FSEvents reported under its dir (a path can have several). */
+  events: number;
+}
+
+export interface TmpChurnResult {
+  /** Highest first; dirs with no event left out. */
+  entries: TmpChurnEntry[];
+  /**
+   * Whether every event of the run had arrived when it was read: fseventsd
+   * delivered the flush cookie within FLUSH_BOUND_MS. False is itself the
+   * signal that fseventsd is behind — the counts are then lower bounds.
+   */
+  complete: boolean;
+  /** FSEvents reported dropped events: the counts are lower bounds. */
+  dropped: boolean;
+  flushMs: number;
+}
+
+export interface TmpChurnWatch {
+  /** Count events under `<root>/<subdir>/` for `label`. */
+  track(subdir: string, label: string): void;
+  /** Wait (bounded) for every event so far to arrive, then stop watching. */
+  finish(): Promise<TmpChurnResult>;
+  stop(): Promise<void>;
+}
+
+// A bound on a peer we do not control (fseventsd's delivery). A healthy
+// daemon answers in ~1 s; a stuck one in minutes (145 s measured on
+// 2026-11-30), and a test run must not wait on it.
+const FLUSH_BOUND_MS = 10_000;
+const COOKIE = ".tmp-churn-flush";
+
+/**
+ * Watch `root` (a run's scratch root) recursively, with the repo's watch
+ * engine (FSEvents on darwin). darwin only: fseventsd is what this measures;
+ * elsewhere null, said once by the caller.
+ *
+ * The engine hands over parcel's batches, which fold a path's events within
+ * one batch: a path created and removed inside one batch window can go
+ * unreported, so the count is of paths that lived long enough to be seen
+ * (a fixture tree lives until its suite's teardown) — a lower bound.
+ */
+export async function watchTmpChurn(
+  root: string,
+): Promise<TmpChurnWatch | null> {
+  if (process.platform !== "darwin") return null;
+  const tracked = new Map<
+    string,
+    { label: string; paths: Set<string>; events: number }
+  >();
+  // FSEvents names paths by their real path (/private/var/… for /var/…).
+  const roots = [...new Set([root, realpathSync(root)])];
+  let cookieSeen: (() => void) | null = null;
+  const take = (path: string): void => {
+    for (const r of roots) {
+      const rel = relative(r, path);
+      if (rel.startsWith("..") || rel === "") continue;
+      if (rel === COOKIE) {
+        cookieSeen?.();
+        return;
+      }
+      const slash = rel.indexOf("/");
+      if (slash === -1) return;
+      const entry = tracked.get(rel.slice(0, slash));
+      if (entry === undefined) return;
+      entry.events += 1;
+      entry.paths.add(rel);
+      return;
+    }
+  };
+  const watcher: FileWatcher = await watchForCommand({
+    name: "test.tmp-churn",
+    dirs: [root],
+    debounceMs: 0,
+    onChange: (events) => {
+      for (const e of events) take(e.path);
+    },
+  });
+  return {
+    track(subdir, label) {
+      if (subdir.includes("/"))
+        throw new Error(`tmp-churn: a tracked dir is one segment: ${subdir}`);
+      tracked.set(subdir, { label, paths: new Set(), events: 0 });
+    },
+    async finish() {
+      const started = performance.now();
+      const complete = await new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), FLUSH_BOUND_MS);
+        cookieSeen = () => {
+          clearTimeout(timer);
+          resolve(true);
+        };
+        writeFileSync(join(root, COOKIE), "");
+      });
+      cookieSeen = null;
+      await watcher.stop();
+      const entries = [...tracked.values()]
+        .filter((e) => e.events > 0)
+        .map((e) => ({ label: e.label, paths: e.paths.size, events: e.events }))
+        .sort((a, b) => b.paths - a.paths || b.events - a.events);
+      return {
+        entries,
+        complete,
+        // Dropped events (FSEvents' MustScanSubDirs) make it a lower bound too.
+        dropped: watcher.losses() > 0,
+        flushMs: performance.now() - started,
+      };
+    },
+    stop: () => watcher.stop(),
+  };
+}
+
+const SHOWN = 5;
+
+/** The summary lines `./equin test` prints for a run's churn. */
+export function tmpChurnLines(result: TmpChurnResult): string[] {
+  const { entries, complete, dropped, flushMs } = result;
+  const n = (v: number) => v.toLocaleString("en-US");
+  const lines = [
+    "",
+    "Temp-dir churn — new paths each test file made under its TMPDIR (FSEvents), heaviest first:",
+  ];
+  if (entries.length === 0) lines.push("  none");
+  for (const e of entries.slice(0, SHOWN))
+    lines.push(
+      `  ${n(e.paths).padStart(8)} paths ${`(${n(e.events)} events)`.padEnd(18)} ${e.label}`,
+    );
+  if (entries.length > SHOWN) {
+    const rest = entries.slice(SHOWN);
+    const paths = rest.reduce((s, e) => s + e.paths, 0);
+    lines.push(
+      `  ${n(paths).padStart(8)} paths across ${rest.length} more file${rest.length === 1 ? "" : "s"}`,
+    );
+  }
+  if (!complete)
+    lines.push(
+      `  (incomplete: fseventsd had not delivered this run's events after ${Math.round(flushMs / 1000)} s — it is behind, so these are lower bounds)`,
+    );
+  if (dropped)
+    lines.push(
+      "  (incomplete: FSEvents reported dropped events — these are lower bounds)",
+    );
+  lines.push(
+    "  A guard: it shows the cost and stops nothing. A suite that builds a fresh tree per run (a clone or copy under mkdtemp) wants a shared fixture instead.",
+  );
+  return lines;
+}

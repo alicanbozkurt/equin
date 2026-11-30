@@ -146,6 +146,24 @@ outlive the run, and a runner killed mid-file leaks nothing. A run whose CLI
 died before its `finally` is reclaimed by the next run's sweep (a root whose pid
 is gone). A test that hardcodes `/tmp` escapes this — use `os.tmpdir()`.
 
+Each bun:test file's `TMPDIR` is a subdir of its own (`file-<n>`); vitest's
+pool shares `vitest-tmp`.
+
+## Each file's temp-dir churn is counted
+
+`cli/tmp-churn.ts`: one recursive `fs.watch` (FSEvents) on the run's root
+counts, per file subdir, the **distinct new paths** (and the events). The
+summary prints the heaviest five, and the run's record keeps all of them
+(`tmpChurn`). Every path there is new (the root is unique per run), and new
+paths are what fseventsd pays for: on 2026-11-30 test clones per run pinned it
+at 100 % CPU and 4–5 GB.
+
+- A flush cookie waits ≤10 s at the end. If it is late, fseventsd is behind:
+  the counts are printed as lower bounds.
+- darwin only. Paths outside `os.tmpdir()` are not seen.
+- A guard: it shows the cost and stops nothing. The fix for a per-run tree is
+  a shared fixture (task-1796078307-mczsj6).
+
 ## Where a failure stands on main
 
 Under a failing run (outside main's own checkout) the command prints, per
@@ -222,6 +240,8 @@ queueing for a grant, writes its own record (the leader's runners,
     - `framework/cli/test/main-standing.mainSlug`
     - `framework/cli/test/main-standing.standingLines`
     - `framework/cli/test/main-standing.standingOnMain`
+    - `infra/file-watcher.FileWatcher`
+    - `infra/file-watcher.watchForCommand`
     - `plugin-meta/plugin-records.openRecordStore`
 - Cross-plugin:
   - Imported by:
