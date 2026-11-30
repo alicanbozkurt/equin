@@ -6971,6 +6971,10 @@
       "name": "@equin/plugin-primitives-file-viewer",
       "version": "0.0.1",
     },
+    "plugins/primitives/plugins/file-viewer/plugins/calendar": {
+      "name": "@equin/plugin-primitives-file-viewer-calendar",
+      "version": "0.0.1",
+    },
     "plugins/primitives/plugins/file-viewer/plugins/code": {
       "name": "@equin/plugin-primitives-file-viewer-code",
       "version": "0.0.1",
@@ -11990,6 +11994,8 @@
     "@equin/plugin-primitives-file-type": ["@equin/plugin-primitives-file-type@workspace:plugins/primitives/plugins/file-type"],
 
     "@equin/plugin-primitives-file-viewer": ["@equin/plugin-primitives-file-viewer@workspace:plugins/primitives/plugins/file-viewer"],
+
+    "@equin/plugin-primitives-file-viewer-calendar": ["@equin/plugin-primitives-file-viewer-calendar@workspace:plugins/primitives/plugins/file-viewer/plugins/calendar"],
 
     "@equin/plugin-primitives-file-viewer-code": ["@equin/plugin-primitives-file-viewer-code@workspace:plugins/primitives/plugins/file-viewer/plugins/code"],
 

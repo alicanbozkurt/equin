@@ -15,6 +15,8 @@
  *     (not "not available here"); its forwarded reservation (an attached
  *     `.eml`) opens beside the thread as a message — its HTML body framed,
  *     its own text file opening in the file viewer;
+ *  3d. opens the dentist's reminder: its calendar invite opens in the file
+ *     viewer's Event tab (title, when, organizer), not as raw text;
  *  4. marks a thread Done: it leaves the Inbox, and the Done view holds it;
  *  5. composes and sends a message to a `.example` address: once the
  *     undo-send delay passes, the outbox says "Message sent" and Sent lists it;
@@ -113,10 +115,19 @@ const PDF_THREAD = threadWith(
 const EML = "Reservation confirmed - Tasca da Lua.eml";
 /** The attached message's own file. */
 const EML_FILE = "How to find us.txt";
+/** The dentist's reminder, its appointment attached as a calendar invite. */
+const INVITE = "invite.ics";
+const INVITE_THREAD = threadWith(
+  (m) => (m.attachments ?? []).some((a) => a.filename === INVITE),
+  INVITE,
+);
 /** The thread marked Done: the newest plain Inbox thread no other step opens. */
 const DONE_THREAD = (() => {
   const id = INBOX.find(
-    (tid) => tid !== HTML_THREAD.id && tid !== PDF_THREAD.id,
+    (tid) =>
+      tid !== HTML_THREAD.id &&
+      tid !== PDF_THREAD.id &&
+      tid !== INVITE_THREAD.id,
   );
   if (id === undefined)
     throw new Error("DEMO_MAIL's Inbox has no thread to mark Done");
@@ -315,6 +326,29 @@ await withBrowser(async (h) => {
     () => attached.count(),
     (n) => n === 0,
   );
+
+  // ── 3d. the dentist's invite opens as an event card ─────────────────────
+  await embedRoot(page).locator(`[data-row-key="${INVITE_THREAD.id}"]`).click();
+  await embedRoot(page)
+    .locator(`[data-mail-thread="${INVITE_THREAD.id}"]`)
+    // The chip opens the file pane (a button); the link beside it downloads.
+    .getByRole("button", { name: /invite\.ics/ })
+    .first()
+    .click();
+  await renders(
+    `${INVITE} opens as an event: its title, when and organizer`,
+    async () => {
+      // innerText follows CSS case: the section labels read in capitals.
+      const text = (await embedRoot(page).innerText()).toLowerCase();
+      return [
+        "Dental check-up with Dr. Lefort",
+        "Dec 8, 2026",
+        "Organizer",
+      ].filter((s) => !text.includes(s.toLowerCase()));
+    },
+    (missing) => missing.length === 0,
+  );
+  await snap(page, OUT, "3d-invite");
 
   // ── 4. Done: the thread leaves the Inbox ────────────────────────────────
   await embedRoot(page).getByRole("button", { name: "Close" }).first().click();

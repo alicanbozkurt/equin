@@ -20,6 +20,7 @@ const CONTENT_TYPES: Record<string, string> = {
   json: "application/json",
   md: "text/markdown",
   txt: "text/plain",
+  ics: "text/calendar",
   svg: "image/svg+xml",
   png: "image/png",
   jpg: "image/jpeg",

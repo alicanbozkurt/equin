@@ -717,6 +717,7 @@ export const browserHost = {
     "primitives.file-links",
     "primitives.file-type",
     "primitives.file-viewer",
+    "primitives.file-viewer.calendar",
     "primitives.file-viewer.code",
     "primitives.file-viewer.diff",
     "primitives.file-viewer.fallback",

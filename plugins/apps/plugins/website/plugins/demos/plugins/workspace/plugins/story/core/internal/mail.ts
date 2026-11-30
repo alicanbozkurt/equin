@@ -32,6 +32,29 @@ const HELENE = {
   address: "helene@garnier-piano.example",
 };
 
+/** The dentist's reminder carries the appointment as a calendar invite (the file viewer's Event tab). */
+const DENTIST_INVITE = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//Cabinet dentaire Voltaire//Rendez-vous//FR",
+  "METHOD:REQUEST",
+  "BEGIN:VEVENT",
+  "UID:rdv-demo-20261208-0915@dentaire-voltaire.example",
+  "DTSTAMP:20261125T080000Z",
+  "DTSTART;TZID=Europe/Paris:20261208T091500",
+  "DTEND;TZID=Europe/Paris:20261208T100000",
+  "SUMMARY:Dental check-up with Dr. Lefort",
+  "LOCATION:Cabinet dentaire Voltaire\\, 12 boulevard Voltaire\\, 75011 Paris",
+  "DESCRIPTION:Yearly check-up and cleaning.\\nPlease bring your carte Vitale.\\n",
+  " To move or cancel\\, reply at least 48 hours ahead.",
+  "ORGANIZER;CN=Cabinet dentaire Voltaire:mailto:rdv@dentaire-voltaire.example",
+  "ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;CN=Demo:mailto:demo@equin.example",
+  "STATUS:CONFIRMED",
+  "END:VEVENT",
+  "END:VCALENDAR",
+  "",
+].join("\r\n");
+
 const LISBON = "Travel/Lisbon";
 const TOKYO = "Travel/Tokyo";
 const PIANO = "Piano";
@@ -606,6 +629,13 @@ const THREADS: MailFixtureThread[] = [
       to: [DEMO],
       subject: "Reminder: appointment on Tuesday 8 December, 9:15",
       text: "Hello,\n\nThis is a reminder of your check-up with Dr. Lefort on Tuesday 8 December at 9:15.\n\nTo move or cancel, reply to this message at least 48 hours ahead.\n\nCabinet dentaire Voltaire",
+      attachments: [
+        {
+          filename: "invite.ics",
+          mimeType: "text/calendar",
+          source: { bytes: new TextEncoder().encode(DENTIST_INVITE) },
+        },
+      ],
     },
   ]),
 

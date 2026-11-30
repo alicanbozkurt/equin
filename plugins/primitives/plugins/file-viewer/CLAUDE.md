@@ -60,6 +60,7 @@ text (`<Markdown untrusted>`).
   - Slots: `FileViewer.Renderer`
   - Slot contributors:
     - `FileViewer.Renderer` ← `apps.sonata.sources.midi.file-preview`
+    - `FileViewer.Renderer` ← `primitives.file-viewer.calendar`
     - `FileViewer.Renderer` ← `primitives.file-viewer.code`
     - `FileViewer.Renderer` ← `primitives.file-viewer.diff`
     - `FileViewer.Renderer` ← `primitives.file-viewer.fallback`
@@ -132,6 +133,7 @@ text (`<Markdown untrusted>`).
     - `conversations/conversation-view/code/file-pane`
     - `conversations/conversation-view/jsonl-viewer/tool-call/read`
     - `conversations/conversation-view/markdown-extensions`
+    - `primitives/file-viewer/calendar`
     - `primitives/file-viewer/code`
     - `primitives/file-viewer/diff`
     - `primitives/file-viewer/fallback`
@@ -149,6 +151,7 @@ text (`<Markdown untrusted>`).
     - `isBinaryPath`
     - `locationForPath`
 - Sub-plugins:
+  - **`calendar`** — Calendar preview for .ics files in any file system (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs)…
   - **`code`** — Code renderer: the file's text as a syntax-highlighted, line-numbered listing. The fallback tab for any file not known to be binary.
   - **`diff`** — Side-by-side diff of a changed file vs its checkout's base — a contextual tab, offered only when the host passes git context (checkout, path, status) with a non-clean status, wherever the file's…
   - **`fallback`** — Last-resort renderer for a file no other renderer offers to show (binary formats): a large file icon, "No preview for <kind> files", and Open with default app for a host file.

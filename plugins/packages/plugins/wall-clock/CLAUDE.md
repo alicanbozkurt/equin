@@ -104,6 +104,7 @@ not state: the same arguments give the same answer with or without it.
     - `apps/website/promo-film/seed`
     - `integrations/google-maps/usage`
     - `network/live`
+    - `primitives/file-viewer/calendar`
     - `primitives/metrics`
 - Exemptions:
   - Exempts itself from: `date-format/no-raw-date-format` — `core/internal/wall-clock.ts` (sanctioned)

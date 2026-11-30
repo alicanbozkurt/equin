@@ -32645,12 +32645,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatterFor`
               - `prefsOf`
           - Cross-plugin:
-            - Imported by: 55 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
+            - Imported by: 56 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
               - `apps` ×19
               - `debug` ×8
               - `conversations` ×7
               - `infra` ×6
-              - `primitives` ×3
+              - `primitives` ×4
               - `tasks` ×3
               - `backup`
               - `build`
@@ -43891,8 +43891,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `snapEdge`
               - `writeFileLocations`
           - Cross-plugin:
-            - Imported by: 28 plugins — full list in [`plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md)
-              - `primitives` ×10
+            - Imported by: 29 plugins — full list in [`plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md)
+              - `primitives` ×11
               - `apps` ×7
               - `conversations` ×4
               - `infra` ×3
@@ -49044,6 +49044,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/website/promo-film/seed`
           - `integrations/google-maps/usage`
           - `network/live`
+          - `primitives/file-viewer/calendar`
           - `primitives/metrics`
       - Exemptions:
         - Exempts itself from: `date-format/no-raw-date-format` — `core/internal/wall-clock.ts` (sanctioned)
@@ -54788,10 +54789,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/density --pad-card`
-            - Imported by: 30 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
+            - Imported by: 31 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
               - `apps` ×14
+              - `primitives` ×4
               - `page` ×3
-              - `primitives` ×3
               - `tasks` ×3
               - `conversations` ×2
               - `debug` ×2
@@ -55506,10 +55507,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-body`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-body`
-            - Imported by: 102 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
+            - Imported by: 103 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
               - `apps` ×30
               - `debug` ×19
-              - `primitives` ×12
+              - `primitives` ×13
               - `conversations` ×6
               - `page` ×6
               - `tasks` ×5
@@ -55830,10 +55831,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 487 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 488 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×122
               - `conversations` ×79
-              - `primitives` ×57
+              - `primitives` ×58
               - `debug` ×39
               - `ui` ×32
               - `page` ×26
@@ -56190,10 +56191,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 461 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 462 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×120
               - `conversations` ×84
-              - `primitives` ×50
+              - `primitives` ×51
               - `debug` ×39
               - `page` ×26
               - `tasks` ×21
@@ -56651,9 +56652,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/pending-turn`
         - **`yield`** — Yielding-cell layout primitive: yieldClass(axis) is the flex child that falls below its own content width (min-w-0) but never takes slack. The half of <Fill> that gives, without the half that grows.
           - Cross-plugin:
-            - Imported by: 51 plugins — full list in [`plugins/primitives/plugins/css/plugins/yield/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/yield/REFERENCE.md)
+            - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/css/plugins/yield/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/yield/REFERENCE.md)
+              - `primitives` ×12
               - `apps` ×11
-              - `primitives` ×11
               - `conversations` ×9
               - `debug` ×5
               - `tasks` ×3
@@ -59042,6 +59043,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots: `FileViewer.Renderer`
         - Slot contributors:
           - `FileViewer.Renderer` ← `apps.sonata.sources.midi.file-preview`
+          - `FileViewer.Renderer` ← `primitives.file-viewer.calendar`
           - `FileViewer.Renderer` ← `primitives.file-viewer.code`
           - `FileViewer.Renderer` ← `primitives.file-viewer.diff`
           - `FileViewer.Renderer` ← `primitives.file-viewer.fallback`
@@ -59114,6 +59116,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-view/code/file-pane`
           - `conversations/conversation-view/jsonl-viewer/tool-call/read`
           - `conversations/conversation-view/markdown-extensions`
+          - `primitives/file-viewer/calendar`
           - `primitives/file-viewer/code`
           - `primitives/file-viewer/diff`
           - `primitives/file-viewer/fallback`
@@ -59131,6 +59134,46 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `isBinaryPath`
           - `locationForPath`
       - Plugins:
+        - **`calendar`** — Calendar preview for .ics files in any file system (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes. Read-only: no RSVP, no calendar sync.
+          - Web:
+            - Contributes: `FileViewer.Renderer` "Event" → `CalendarView`
+            - Uses:
+              - `fields/date/format.useDateFormatter`
+              - `infra/paths/file-systems.fileTextUnavailableMessage`
+              - `infra/paths/file-systems.useFileText`
+              - `primitives/css/card.Card`
+              - `primitives/css/placeholder.Placeholder`
+              - `primitives/css/spacing.FirstLine`
+              - `primitives/css/spacing.Inset`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/text.SectionLabel`
+              - `primitives/css/text.Text`
+              - `primitives/css/yield.yieldClass`
+              - `primitives/file-viewer.FileRendererProps`
+              - `primitives/file-viewer.FileViewer`
+              - `primitives/loading.Loading`
+              - `primitives/pane.PaneMessage`
+              - `ui/icons.Icon`
+          - Core:
+            - Uses:
+              - `packages/wall-clock.isRealWallClock`
+              - `packages/wall-clock.WallClock`
+              - `packages/wall-clock.wallClockToInstant`
+              - `packages/wall-clock.zoneOffsetMs`
+            - Exports (types):
+              - `IcsCalendar`
+              - `IcsDate`
+              - `IcsEvent`
+              - `IcsParseResult`
+              - `IcsPerson`
+              - `IcsTime`
+              - `Recurrence`
+              - `When`
+            - Exports (values):
+              - `describeDay`
+              - `describeRecurrence`
+              - `describeWhen`
+              - `parseIcs`
         - **`code`** — Code renderer: the file's text as a syntax-highlighted, line-numbered listing. The fallback tab for any file not known to be binary.
           - Web:
             - Contributes: `FileViewer.Renderer` "Code" → `CodeView`
@@ -59896,12 +59939,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 248 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+        - Imported by: 249 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
           - `apps` ×76
           - `conversations` ×26
           - `ui` ×24
+          - `primitives` ×21
           - `debug` ×20
-          - `primitives` ×20
           - `tasks` ×19
           - `page` ×11
           - `build` ×6
@@ -61478,13 +61521,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 223 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Imported by: 224 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `apps` ×81
           - `conversations` ×33
           - `debug` ×29
           - `active-data` ×14
           - `tasks` ×12
-          - `primitives` ×8
+          - `primitives` ×9
           - `apps-core` ×7
           - `plugin-meta` ×6
           - `companions` ×4
@@ -71541,10 +71584,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 627 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 628 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×161
           - `conversations` ×123
-          - `primitives` ×58
+          - `primitives` ×59
           - `page` ×51
           - `fields` ×45
           - `debug` ×30

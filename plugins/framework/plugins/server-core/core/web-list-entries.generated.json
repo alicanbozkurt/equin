@@ -1494,6 +1494,7 @@
   {"list":"primitives.dom.web-storage.root","plugin":"primitives.dom.web-storage.health","fact":{"companion":true,"component":{"$code":true},"scope":"page"}},
   {"list":"primitives.error-boundary.action","plugin":"reports.launch-fix","fact":{"component":{"$code":true}}},
   {"list":"primitives.file-viewer.renderer","plugin":"apps.sonata.sources.midi.file-preview","fact":{"component":{"$code":true},"id":"sonata-midi","label":"MIDI","supports":{"$code":true}}},
+  {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.calendar","fact":{"component":{"$code":true},"id":"calendar","label":"Event","supports":{"$code":true}}},
   {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.code","fact":{"component":{"$code":true},"id":"code","label":"Code","supports":{"$code":true}}},
   {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.diff","fact":{"component":{"$code":true},"id":"diff","label":"Diff","supports":{"$code":true}}},
   {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.fallback","fact":{"component":{"$code":true},"id":"fallback","label":"Info","supports":{"$code":true}}},
