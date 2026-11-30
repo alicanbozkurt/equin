@@ -56,6 +56,16 @@ export const THREE_COLUMNS: readonly ReviewColumn[] = [
   ...PAIR_COLUMNS,
   { side: "t", vs: "r", role: "info" },
 ];
+/**
+ * The pair, then the update's own change: its old default against its new
+ * one, so a merge that left your file as it was (the update made the same
+ * change you had) still shows what the update did.
+ */
+export const UPDATE_COLUMNS: readonly ReviewColumn[] = [
+  ...PAIR_COLUMNS,
+  { side: "b", vs: "t", role: "del" },
+  { side: "t", vs: "b", role: "add" },
+];
 
 /**
  * One of the two attention states: both sides changed a value differently

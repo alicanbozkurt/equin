@@ -12,6 +12,7 @@ import {
   prepareReviewDiff,
   reviewDiffRows,
   THREE_COLUMNS,
+  UPDATE_COLUMNS,
   type ReviewCell,
   type ReviewRow,
 } from "./review-diff";
@@ -302,6 +303,38 @@ describe("the review diff", () => {
       'model: "opus" | model: "opus" | model: "haiku"',
     );
     expect(rows.some((r) => r.kind === "subhead")).toBe(false);
+  });
+
+  test("a merge that left your file as it was shows the update itself", () => {
+    // The update made the change you had already made: yours and the result
+    // agree, so only the update's own columns hold a difference.
+    const rec = record({
+      inputs: {
+        base: { prompt: "Then exit." },
+        yours: { prompt: "Then exit. Otherwise, flag." },
+        theirs: { prompt: "Then exit. Otherwise, flag." },
+      },
+      result: { prompt: "Then exit. Otherwise, flag." },
+      decisions: [],
+    });
+    const prepared = prepareReviewDiff(rec, {});
+    const pair = reviewDiffRows(prepared, PAIR_COLUMNS, auto);
+    expect(
+      pair.every(
+        (r) =>
+          r.kind === "line" &&
+          r.cells.every((c) => c.kind !== "value" || !c.tint),
+      ),
+    ).toBe(true);
+    const rows = reviewDiffRows(prepared, UPDATE_COLUMNS, auto);
+    expect(lines(rows)).toEqual([
+      'prompt: "Then exit. Otherwise, flag." | prompt: "Then exit. Otherwise, flag." | prompt: "Then exit." | prompt: "Then exit. Otherwise, flag."',
+    ]);
+    const cells = rows[0]?.kind === "line" ? rows[0].cells : [];
+    expect(cells.map((c) => (c.kind === "value" ? c.tint : undefined))).toEqual(
+      // The old default lost no words: only the new default is marked.
+      [undefined, undefined, undefined, "add"],
+    );
   });
 
   test("a both-changed value the review took the update's for reads adopted", () => {

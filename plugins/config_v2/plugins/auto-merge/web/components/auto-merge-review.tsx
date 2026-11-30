@@ -24,6 +24,7 @@ import {
   reviewDiffRows,
   THREE_COLUMNS,
   undoAutoMerge,
+  UPDATE_COLUMNS,
   type AutoMergeStateView,
   type ReviewAttention,
   type ReviewCell,
@@ -41,6 +42,18 @@ const COLUMN_LABELS = {
 
 type BothAttention = Extract<ReviewAttention, { kind: "both" }>;
 
+/**
+ * What the diff shows beside your file before and after: nothing more, the
+ * update's new default (diffed against the result), or the update itself
+ * (its old default against its new one).
+ */
+type Extra = "none" | "new-default" | "update";
+const EXTRA_COLUMNS = {
+  none: PAIR_COLUMNS,
+  "new-default": THREE_COLUMNS,
+  update: UPDATE_COLUMNS,
+} as const;
+
 const EDITED_SINCE =
   "You changed this field since the merge; a review choice would discard that change.";
 
@@ -53,7 +66,8 @@ const EDITED_SINCE =
  * folds; unchanged ones start folded. A value both sides changed carries the
  * update's own change under it with Use update's / Keep mine; a value the
  * update dropped says why. Optionally a third column, the update's new
- * default.
+ * default, or two, the update's own change (old default → new default) —
+ * which is how a merge that left your file as it was explains itself.
  *
  * Shown for a current merge and one the user edited since (whose edited
  * fields refuse a choice); nothing once undone or superseded.
@@ -82,7 +96,7 @@ export function AutoMergeReview({
   const resolve = useEndpointMutation(resolveAutoMergeField, {
     meta: { suppressError: true },
   });
-  const [three, setThree] = useState(false);
+  const [extra, setExtra] = useState<Extra>("none");
   const [mode, setMode] = useState<"auto" | "all" | "none">("auto");
   const [opened, setOpened] = useState<Record<string, boolean>>({});
 
@@ -90,7 +104,10 @@ export function AutoMergeReview({
     () => prepareReviewDiff(record, fields),
     [record, fields],
   );
-  const cols = three ? THREE_COLUMNS : PAIR_COLUMNS;
+  const cols = EXTRA_COLUMNS[extra];
+  // With the new default shown, the attention row carries its choice on it.
+  const choiceColumn =
+    cols.length > 2 ? cols.findIndex((c) => c.side === "t") : -1;
   const rows = useMemo(
     () =>
       reviewDiffRows(
@@ -242,9 +259,18 @@ export function AutoMergeReview({
         <button
           type="button"
           className="amr-tool"
-          onClick={() => setThree((v) => !v)}
+          onClick={() =>
+            setExtra((v) => (v === "new-default" ? "none" : "new-default"))
+          }
         >
-          {three ? "Hide new default" : "Show new default"}
+          {extra === "new-default" ? "Hide new default" : "Show new default"}
+        </button>
+        <button
+          type="button"
+          className="amr-tool"
+          onClick={() => setExtra((v) => (v === "update" ? "none" : "update"))}
+        >
+          {extra === "update" ? "Hide the update" : "Show the update"}
         </button>
         <button
           type="button"
@@ -276,7 +302,7 @@ export function AutoMergeReview({
               <DiffRow
                 key={r.key}
                 row={r}
-                columns={cols.length}
+                choiceColumn={choiceColumn}
                 toggle={toggle}
                 choice={choiceButton}
               />
@@ -303,12 +329,13 @@ const Chevron = () => (
 
 function DiffRow({
   row,
-  columns,
+  choiceColumn,
   toggle,
   choice,
 }: {
   row: ReviewRow;
-  columns: number;
+  /** The column holding the update's new default, -1 when none is shown. */
+  choiceColumn: number;
   toggle: (id: string, open: boolean) => void;
   choice: (attn: BothAttention, className: string) => ReactNode;
 }) {
@@ -324,9 +351,9 @@ function DiffRow({
         </div>
       </div>
     );
-  // Three columns: the attention row carries its own choice, on the update's cell.
+  // The new default shown: the attention row carries its own choice, on the update's cell.
   const inline =
-    columns === 3 && row.attn?.kind === "both" ? row.attn : undefined;
+    choiceColumn >= 0 && row.attn?.kind === "both" ? row.attn : undefined;
   const t = row.toggle;
   return (
     <div
@@ -353,7 +380,11 @@ function DiffRow({
           cell={c}
           style={depth}
           label={row.label}
-          action={inline && ci === 2 ? choice(inline, "amr-inline-act") : null}
+          action={
+            inline && ci === choiceColumn
+              ? choice(inline, "amr-inline-act")
+              : null
+          }
         />
       ))}
     </div>

@@ -69,7 +69,10 @@ developer review; the placement job).
     under it and Use update's / Keep mine (`/resolve-field` at its path),
     and a value of the user's the update dropped, with its reason. "Show new
     default" adds the update's new default as a third column, diffed
-    against the result.
+    against the result; "Show the update" instead adds the update's own
+    change, its old default against its new one — how a merge that left
+    your file as it was (the update made the change you had made) explains
+    why it happened.
 - **Nav** (`ConfigNavSlots`): one split of the merges in force (current or
   edited) by review, `autoMergeReview` (core), read by everything below so
   the list and the count cannot disagree. The `autoMerged` field — configs
@@ -222,6 +225,7 @@ instead of at boot (5).
     - `startsOpen`
     - `THREE_COLUMNS`
     - `undoAutoMerge`
+    - `UPDATE_COLUMNS`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --border`

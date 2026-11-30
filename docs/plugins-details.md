@@ -19198,6 +19198,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `startsOpen`
           - `THREE_COLUMNS`
           - `undoAutoMerge`
+          - `UPDATE_COLUMNS`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --border`

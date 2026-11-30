@@ -28,6 +28,7 @@ export {
   reviewDiffRows,
   startsOpen,
   THREE_COLUMNS,
+  UPDATE_COLUMNS,
 } from "./internal/review-diff";
 export type {
   PreparedReview,
