@@ -6,7 +6,8 @@ stays free of the deploy UI and of SSH:
 
 - `intake` — ships inside the deployed site: the table, the public endpoint,
   the abuse limits, the notification email, the spam sweep, and the
-  `site_messages` mirror set (`ip_hash` omitted, the salt never mirrored).
+  `site_messages` mirror set (`ip_hash` omitted). The abuse rules themselves
+  (rate windows, spam classifier, salted IP hash) are `apps/deploy/visitor-guard`'s.
 - `inbox` — ships in the local app: the site page's Messages tab and the
   Overview's messages card, a live window over this computer's copy of the
   site's messages (`apps/deploy/site-mirror`).

@@ -64,6 +64,8 @@ plugin ships on the box, and SSH must not.
     - `apps/deploy/site-mirror/box`
     - `apps/deploy/site-mirror/pull`
     - `apps/deploy/site-reports/intake`
+    - `apps/deploy/site-subscribers/intake`
+    - `apps/deploy/visitor-guard`
     - `framework/cli/deploy`
 - Server:
   - Exports (values):

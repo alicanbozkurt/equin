@@ -222,6 +222,7 @@ Design: `research/2026-08-25-database-mapped-sql-projections.md`.
     - `apps/chord/video-availability`
     - `apps/deploy/deployments/runs-arm`
     - `apps/deploy/site-messages/inbox`
+    - `apps/deploy/site-subscribers/list`
     - `backup/runs-arm`
     - `build/runs-arm`
     - `conversations/agents`

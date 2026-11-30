@@ -9,6 +9,7 @@ import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import {
   Button,
   Input,
@@ -19,7 +20,10 @@ import {
   EndpointError,
   getEndpointErrorMessage,
 } from "@plugins/infra/plugins/endpoints/web";
+import type { SiteMessageBody } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/core";
 import { useSendSiteMessage } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/web";
+import { useSubscribe } from "@plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake/web";
+import { track } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/web";
 import { WebsiteArrow } from "@plugins/apps/plugins/website/plugins/shell/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import {
@@ -32,14 +36,17 @@ import {
 } from "@plugins/primitives/plugins/kept-state/web";
 import { z } from "zod";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import { retryWaitText } from "@plugins/apps/plugins/deploy/plugins/visitor-guard/core";
 import {
   EMPTY_DRAFT,
   canSend,
   messageBody,
   phaseAfter,
-  waitText,
+  subscribeBodyFor,
+  updatesAfter,
   type ContactDraft,
   type ContactPhase,
+  type UpdatesOutcome,
 } from "../internal/draft";
 
 const checkIcon = symbol("check");
@@ -56,6 +63,7 @@ const contactDraft = defineKept({
 });
 
 const COMPOSING: ContactPhase = { kind: "compose", notice: null };
+const NOT_ASKED: UpdatesOutcome = { kind: "not-asked" };
 
 /**
  * Scroll just enough to show the form's action (and, through its scroll
@@ -75,9 +83,14 @@ function revealAction(el: HTMLElement | null): void {
  *
  * The draft survives Cancel / Esc; a message is never lost silently — a
  * refusal or a failed request is said inline with the text kept.
+ *
+ * "Send me product updates and news", ticked, signs the reply address up once
+ * the message has landed (Send pends through both); the sent note says
+ * whether that worked — the message was sent either way.
  */
 export function ContactReach() {
   const sendSiteMessage = useSendSiteMessage();
+  const subscribe = useSubscribe();
   const formId = useId();
   const [open, setOpen] = useState(false);
   // The message and the address are the visitor's work, kept across a reload
@@ -94,6 +107,9 @@ export function ContactReach() {
   // Who the last thank-you named — kept past "Send another", so the note
   // still reads right while it folds away.
   const [sentTo, setSentTo] = useState("");
+  /** The product-updates box: asked only when the message is sent. */
+  const [wantsUpdates, setWantsUpdates] = useState(false);
+  const [updates, setUpdates] = useState<UpdatesOutcome>(NOT_ASKED);
   /** When the form (or "Send another") opened — the server's pace check reads it. */
   const openedAt = useRef(0);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -145,29 +161,28 @@ export function ContactReach() {
       // `location.host`: the gateway rewrites the Host header the server sees.
       { host: window.location.host, page: currentRoutePath() },
     );
-    try {
-      const response = await sendSiteMessage(body);
-      setPhase(phaseAfter(response, body.replyTo));
-      if (response.kind === "sent") {
-        setSentTo(body.replyTo);
-        clearWritten();
-        setHoneypot(EMPTY_DRAFT.honeypot);
-      }
-    } catch (err) {
+    const outcome = await deliver(
+      sendSiteMessage,
+      subscribe,
+      body,
+      wantsUpdates,
+    );
+    if (outcome.kind === "error") {
       // No answer (offline) or a refusal: said inline, the text kept.
-      if (!(err instanceof EndpointError || err instanceof TypeError))
-        throw err;
       setPhase({
         kind: "compose",
-        notice: {
-          kind: "error",
-          message:
-            err instanceof TypeError
-              ? "The message could not be sent — check your connection and try again."
-              : `The message could not be sent (${getEndpointErrorMessage(err)}). Try again, or write to the address above.`,
-        },
+        notice: { kind: "error", message: outcome.message },
       });
+      return;
     }
+    if (outcome.response.kind === "sent") {
+      setUpdates(outcome.updates);
+      setSentTo(body.replyTo);
+      clearWritten();
+      setHoneypot(EMPTY_DRAFT.honeypot);
+      setWantsUpdates(false);
+    }
+    setPhase(phaseAfter(outcome.response, body.replyTo));
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -256,11 +271,32 @@ export function ContactReach() {
                   role="alert"
                 >
                   {notice.kind === "rate-limited"
-                    ? `You've sent several messages in a short while. Please try again in ${waitText(notice.retryAfterS)}.`
+                    ? `You've sent several messages in a short while. Please try again in ${retryWaitText(notice.retryAfterS)}.`
                     : notice.message}
                 </Text>
               )}
-              <Stack direction="row" gap="lg" align="center" justify="end">
+              <Stack direction="row" gap="lg" align="center">
+                {/* The sanctioned native checkbox (see fields/bool filter);
+                    the label takes the row's slack, so the buttons stay at
+                    its end. */}
+                <Stack
+                  as="label"
+                  direction="row"
+                  gap="sm"
+                  align="center"
+                  className={cn(fillClasses("x"), "select-none")}
+                >
+                  <input
+                    type="checkbox"
+                    name="updates"
+                    checked={wantsUpdates}
+                    onChange={(e) => setWantsUpdates(e.target.checked)}
+                    className={cn(rigidClass(), "accent-primary size-4")}
+                  />
+                  <Text variant="caption" tone="muted">
+                    Send me product updates and news
+                  </Text>
+                </Stack>
                 <Button
                   type="button"
                   variant="ghost"
@@ -285,7 +321,11 @@ export function ContactReach() {
             </Stack>
           </FoldMotion>
           <FoldMotion open={phase.kind === "sent"} kind="state">
-            <SentNote replyTo={sentTo} onAnother={sendAnother} />
+            <SentNote
+              replyTo={sentTo}
+              updates={updates}
+              onAnother={sendAnother}
+            />
           </FoldMotion>
         </form>
       </FoldMotion>
@@ -295,9 +335,11 @@ export function ContactReach() {
 
 function SentNote({
   replyTo,
+  updates,
   onAnother,
 }: {
   replyTo: string;
+  updates: UpdatesOutcome;
   onAnother: () => void;
 }) {
   return (
@@ -317,7 +359,14 @@ function SentNote({
         </Text>
         <Text as="p" variant="body" tone="muted">
           Thanks — a copy is on its way to {replyTo}, and we'll reply there.
+          {updates.kind === "subscribed" &&
+            " You're also subscribed to product updates and news."}
         </Text>
+        {updates.kind === "failed" && (
+          <Text as="p" variant="caption" tone="destructive" role="alert">
+            {updates.message}
+          </Text>
+        )}
         <Button
           type="button"
           variant="link"
@@ -330,4 +379,69 @@ function SentNote({
       </Stack>
     </Stack>
   );
+}
+
+type SendMessage = ReturnType<typeof useSendSiteMessage>;
+type Subscribe = ReturnType<typeof useSubscribe>;
+
+/** What one Send came to: the intake's answer (and, for a ticked box, the
+ *  signup's), or a send that got no answer / a refusal, worded for the form. */
+type DeliverOutcome =
+  | {
+      kind: "answered";
+      response: Awaited<ReturnType<SendMessage>>;
+      updates: UpdatesOutcome;
+    }
+  | { kind: "error"; message: string };
+
+/**
+ * Sends the message, then — once it landed and the box is ticked — signs the
+ * reply address up. Module-level, not in the component: the React Compiler
+ * does not compile a component holding a try/catch with value blocks.
+ */
+async function deliver(
+  sendSiteMessage: SendMessage,
+  subscribe: Subscribe,
+  body: SiteMessageBody,
+  wantsUpdates: boolean,
+): Promise<DeliverOutcome> {
+  let response: Awaited<ReturnType<SendMessage>>;
+  try {
+    response = await sendSiteMessage(body);
+  } catch (err) {
+    if (!(err instanceof EndpointError || err instanceof TypeError)) throw err;
+    return {
+      kind: "error",
+      message:
+        err instanceof TypeError
+          ? "The message could not be sent — check your connection and try again."
+          : `The message could not be sent (${getEndpointErrorMessage(err)}). Try again, or write to the address above.`,
+    };
+  }
+  const updates =
+    response.kind === "sent" && wantsUpdates
+      ? await subscribeAfterSend(subscribe, body)
+      : NOT_ASKED;
+  return { kind: "answered", response, updates };
+}
+
+/** The ticked box's signup, after the message landed: never throws for a
+ *  signup that did not land — the message was sent, so that is said in the
+ *  note instead. */
+async function subscribeAfterSend(
+  subscribe: Subscribe,
+  body: SiteMessageBody,
+): Promise<UpdatesOutcome> {
+  try {
+    const outcome = updatesAfter(await subscribe(subscribeBodyFor(body)));
+    if (outcome.kind === "subscribed") track("contact_subscribe");
+    return outcome;
+  } catch (err) {
+    if (!(err instanceof EndpointError || err instanceof TypeError)) throw err;
+    return {
+      kind: "failed",
+      message:
+        "We couldn't add you to product updates just now — your message was sent. You can subscribe from the field at the bottom of the page.",
+    };
+  }
 }

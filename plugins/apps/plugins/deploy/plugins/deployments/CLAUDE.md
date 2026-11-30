@@ -424,12 +424,12 @@ default, a left rail revealing each (`useRevealSection`).
     - `sitesIndexPane.Actions`
     - `sitePane.Actions`
     - `deploy-deployment-detail.actions`
-  - Slot contributors: 26 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `SiteTabs.View` ×5
+  - Slot contributors: 28 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `SiteTabs.View` ×6
+    - `SiteOverview.Card` ×4
     - `DeploymentDetail.Section` ×3
     - `SiteBanner` ×3
     - `SiteCheck` ×3
-    - `SiteOverview.Card` ×3
     - `DeploymentItemActions` ×2
     - `SiteHeader.Action` ×2
     - `SiteStrip.Cell` ×2
@@ -702,6 +702,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `apps/deploy/site-feeds/editor`
     - `apps/deploy/site-messages/inbox`
     - `apps/deploy/site-mirror/pull`
+    - `apps/deploy/site-subscribers/list`
     - `framework/cli/deploy`
   - Extended by:
     - `apps/deploy/box-link/link` (table `deploy_deployments_ext_box_link`)

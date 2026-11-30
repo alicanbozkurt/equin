@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-deploy-visitor-guard",
+  "description": "The abuse rules a deployed site's public forms share: per-visitor sliding rate windows (rateDecision over the caller's own windows), the spam classifier (honeypot, a send under three seconds, a bot user agent) and ipHash — sha256 of the install's salt and the visitor's IP, the salt one row of visitor_guard_salt that never leaves the box.",
+  "private": true,
+  "version": "0.0.1"
+}

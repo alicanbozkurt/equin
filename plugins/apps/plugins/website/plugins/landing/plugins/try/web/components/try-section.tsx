@@ -3,9 +3,14 @@ import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import {
   Button,
   ControlSizeProvider,
+  cn,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
-import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import {
+  Inset,
+  Stack,
+  insetClass,
+} from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { linkProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { useNavigate } from "@plugins/apps-core/plugins/tabs/web";
@@ -16,6 +21,7 @@ import { WebsiteBand } from "@plugins/apps/plugins/website/plugins/shell/web";
 import { demoPagePath } from "@plugins/apps/plugins/website/plugins/live-demo/core";
 import { morphDemoFrame } from "@plugins/apps/plugins/website/plugins/landing/plugins/screenshot/plugins/chrome/web";
 import { downloadPane } from "@plugins/apps/plugins/website/plugins/pages/plugins/download/web";
+import { SubscribeField } from "@plugins/apps/plugins/website/plugins/subscribe/web";
 
 const playIcon = symbol("play-arrow");
 
@@ -54,6 +60,9 @@ export function PageEndTrySection() {
  * Plain words and two buttons on the section's rule, nothing boxed: the
  * sticky header offers the same two all along, so this must invite rather
  * than push.
+ *
+ * On the homepage only, the way to hear about equin later sits under them
+ * (`HomeUpdates`) — never at a page's end, where Try it is the whole ask.
  */
 function TrySection({ placement }: { placement: TryPlacement }) {
   const openPane = useOpenPane();
@@ -107,7 +116,32 @@ function TrySection({ placement }: { placement: TryPlacement }) {
             </Button>
           </Cluster>
         </ControlSizeProvider>
+        {placement === "home" && <HomeUpdates />}
       </Stack>
     </WebsiteBand>
+  );
+}
+
+/**
+ * "Get product updates and news" and the signup field, under Try it's two
+ * buttons — set apart by space and a short rule (the column's own top
+ * border), its label small and faint, so the buttons keep their weight.
+ */
+function HomeUpdates() {
+  return (
+    // The band's gap and this inset together hold it ~52px under the
+    // buttons; the rule is the column's top border, 360px at most.
+    <Inset t="2xl" className="w-full max-w-90">
+      <Stack
+        gap="sm"
+        align="center"
+        className={cn(insetClass({ t: "2xl" }), "border-border border-t")}
+      >
+        <Text as="p" variant="caption" tone="faint">
+          Get product updates and news
+        </Text>
+        <SubscribeField source="home" />
+      </Stack>
+    </Inset>
   );
 }

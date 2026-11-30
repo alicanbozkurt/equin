@@ -197,6 +197,7 @@ drop and sweep.
     - `apps/deploy/analytics/sessions`
     - `apps/deploy/site-messages/inbox`
     - `apps/deploy/site-mirror/pull`
+    - `apps/deploy/site-subscribers/list`
 - Exemptions:
   - Exempts itself from:
     - `sql-writes:fit:hand-written` — `server/internal/schema-sink.ts` (sanctioned)

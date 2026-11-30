@@ -31,6 +31,13 @@ Prototype `proto-1788797350-gqju`, variant `contact: expand`.
   intake's confirmation email) with "Send another"; `rate-limited`
   and a failed request are said inline under the fields, the typed text kept.
   A message is never lost silently.
+- **"Send me product updates and news"** — a native checkbox beside Cancel.
+  Ticked, once the message answers `sent` the form signs the reply address up
+  (`site-subscribers/intake`'s `useSubscribe()`, `source: "contact"`, the
+  message's own honeypot / `elapsedMs` / page — `subscribeBodyFor`); Send pends
+  through both. The sent note adds "You're also subscribed to product updates
+  and news.", or says inline that the signup failed — the message was sent
+  either way. `track("contact_subscribe")` on success.
 
 The backend is `apps/deploy/site-messages/intake`, reached through its `web`
 barrel's `useSendSiteMessage()` — importing the web barrel is what puts the
@@ -47,23 +54,26 @@ form either: it hands the visitor's idea off to GitHub as a prefilled issue.
 
 ## Plugin reference
 
-- Description: Getting in touch: the homepage's closing band — for anyone who wants to support the vision, the address in the sentence (copy on hover) and a Get in touch button that grows the card into a message form the site's server stores and emails on (sent, rate-limited and failed states said inline); for bug reports, feature requests and questions, GitHub issues.
+- Description: Getting in touch: the homepage's closing band — for anyone who wants to support the vision, the address in the sentence (copy on hover) and a Get in touch button that grows the card into a message form the site's server stores and emails on (sent, rate-limited and failed states said inline), with a box to also get product updates and news; for bug reports, feature requests and questions, GitHub issues.
 - Web:
   - Contributes: `Website.Section` "Contact" → `ContactSection`
-  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×4
     - `apps/website/shell` ×3
     - `infra/endpoints` ×2
     - `primitives/dom/scroll-reveal` ×2
     - `primitives/hover-reveal` ×2
     - `primitives/kept-state` ×2
+    - `apps/deploy/analytics/collect.track`
     - `apps/deploy/site-messages/intake.useSendSiteMessage`
+    - `apps/deploy/site-subscribers/intake.useSubscribe`
     - `primitives/collapsible.FoldMotion`
     - `primitives/copy-to-clipboard.CopyButton`
     - `primitives/css/card.Card`
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
     - `primitives/css/coords.Placed`
+    - `primitives/css/fill.fillClasses`
     - `primitives/css/grid.Grid`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
@@ -74,6 +84,7 @@ form either: it hands the visitor's idea off to GitHub as a prefilled issue.
   - Uses tokens:
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --primary`
     - `ui/tokens/color-palette --success`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`

@@ -551,12 +551,28 @@
       "name": "@equin/plugin-apps-deploy-site-reports-intake",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/deploy/plugins/site-subscribers": {
+      "name": "@equin/plugin-apps-deploy-site-subscribers",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake": {
+      "name": "@equin/plugin-apps-deploy-site-subscribers-intake",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/list": {
+      "name": "@equin/plugin-apps-deploy-site-subscribers-list",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/deploy/plugins/ssh-setup": {
       "name": "@equin/plugin-apps-deploy-ssh-setup",
       "version": "0.0.1",
     },
     "plugins/apps/plugins/deploy/plugins/ssh-setup/plugins/hetzner": {
       "name": "@equin/plugin-apps-deploy-ssh-setup-hetzner",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/deploy/plugins/visitor-guard": {
+      "name": "@equin/plugin-apps-deploy-visitor-guard",
       "version": "0.0.1",
     },
     "plugins/apps/plugins/desktop": {
@@ -1752,6 +1768,10 @@
     },
     "plugins/apps/plugins/website/plugins/shell": {
       "name": "@equin/plugin-apps-website-shell",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/website/plugins/subscribe": {
+      "name": "@equin/plugin-apps-website-subscribe",
       "version": "0.0.1",
     },
     "plugins/audience": {
@@ -8911,9 +8931,17 @@
 
     "@equin/plugin-apps-deploy-site-reports-intake": ["@equin/plugin-apps-deploy-site-reports-intake@workspace:plugins/apps/plugins/deploy/plugins/site-reports/plugins/intake"],
 
+    "@equin/plugin-apps-deploy-site-subscribers": ["@equin/plugin-apps-deploy-site-subscribers@workspace:plugins/apps/plugins/deploy/plugins/site-subscribers"],
+
+    "@equin/plugin-apps-deploy-site-subscribers-intake": ["@equin/plugin-apps-deploy-site-subscribers-intake@workspace:plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake"],
+
+    "@equin/plugin-apps-deploy-site-subscribers-list": ["@equin/plugin-apps-deploy-site-subscribers-list@workspace:plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/list"],
+
     "@equin/plugin-apps-deploy-ssh-setup": ["@equin/plugin-apps-deploy-ssh-setup@workspace:plugins/apps/plugins/deploy/plugins/ssh-setup"],
 
     "@equin/plugin-apps-deploy-ssh-setup-hetzner": ["@equin/plugin-apps-deploy-ssh-setup-hetzner@workspace:plugins/apps/plugins/deploy/plugins/ssh-setup/plugins/hetzner"],
+
+    "@equin/plugin-apps-deploy-visitor-guard": ["@equin/plugin-apps-deploy-visitor-guard@workspace:plugins/apps/plugins/deploy/plugins/visitor-guard"],
 
     "@equin/plugin-apps-desktop": ["@equin/plugin-apps-desktop@workspace:plugins/apps/plugins/desktop"],
 
@@ -9486,6 +9514,8 @@
     "@equin/plugin-apps-website-readme": ["@equin/plugin-apps-website-readme@workspace:plugins/apps/plugins/website/plugins/readme"],
 
     "@equin/plugin-apps-website-shell": ["@equin/plugin-apps-website-shell@workspace:plugins/apps/plugins/website/plugins/shell"],
+
+    "@equin/plugin-apps-website-subscribe": ["@equin/plugin-apps-website-subscribe@workspace:plugins/apps/plugins/website/plugins/subscribe"],
 
     "@equin/plugin-audience": ["@equin/plugin-audience@workspace:plugins/audience"],
 

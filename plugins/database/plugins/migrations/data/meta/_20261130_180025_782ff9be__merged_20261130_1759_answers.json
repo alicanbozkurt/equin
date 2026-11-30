@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "answers": [
+    {
+      "key": "table:site_subscribers",
+      "entityType": "table",
+      "entityName": "site_subscribers",
+      "action": "create"
+    },
+    {
+      "key": "table:visitor_guard_salt",
+      "entityType": "table",
+      "entityName": "visitor_guard_salt",
+      "action": "create"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The site's Try it band: a title, one line and two pill buttons — Open the demo (the live demo page, its box growing out of the button as the demo's Maximize grows the frame) and Download (the download page). On the homepage between the hero and the layers, and at the end of every other reading page (Website.PageEnd).
+- Description: The site's Try it band: a title, one line and two pill buttons — Open the demo (the live demo page, its box growing out of the button as the demo's Maximize grows the frame) and Download (the download page). On the homepage between the hero and the layers, with the product-updates field under its buttons (apps/website/subscribe), and at the end of every other reading page (Website.PageEnd).
 - Web:
   - Contributes:
     - `Website.Section` "Try it" → `HomeTrySection`
@@ -16,16 +16,21 @@
     - `apps/website/pages/download.downloadPane`
     - `apps/website/shell.Website`
     - `apps/website/shell.WebsiteBand`
+    - `apps/website/subscribe.SubscribeField`
     - `primitives/css/cluster.Cluster`
+    - `primitives/css/spacing.Inset`
+    - `primitives/css/spacing.insetClass`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`
+    - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/link-gesture.linkProps`
     - `primitives/pane.useOpenPane`
     - `ui/icons.Icon`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --primary-text`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-semibold`

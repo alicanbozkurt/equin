@@ -33,8 +33,10 @@ and the three chrome pieces a page is built out of.
   under its heading.
 - **`WebsiteChrome`** — what a pane renders instead of `PaneChrome`: the header,
   the page's bands, then the footer. Going through it is what makes "one footer
-  per page" structural rather than remembered. The footer carries the wordmark, the
-  email and the GitHub and Discord links; the address and the Discord invite are
+  per page" structural rather than remembered. The footer carries the wordmark,
+  then `Website.FooterLead` (the updates field: 40px tall like the rings, its
+  own full-width line on a phone — the shell never names it), and on the
+  trailing side the email and the GitHub and Discord links; the address and the Discord invite are
   site-level facts in `core/site.ts` (the contact band's cards read the same
   ones), so neither is declared twice.
 - **`WebsiteHeader`** — ONE pane-header slot, borrowed by all four panes via
@@ -85,7 +87,7 @@ hover.
 
 ## Plugin reference
 
-- Description: App shell for the Website (equin public site). Registers the /about app entry, owns the shared site header (wordmark, the Learn menu over the Website.LearnEntry slot, the GitHub and Discord links) and the band/page/footer chrome every page wears, defines the Website.Section landing slot, the Website.Layer slot for what floats over every page and the Website.Resident slot for what must outlive a page switch (both rendered by the app's surface) and the Website.FooterLink slot for the footer's small print (beside the address and the GitHub and Discord links), and contributes the site's own theme (equin: palette, chart ramp, font), which the website app selects, plus the equin-document sub-theme (type scale, density, shape) every page wears and the equin-page-hero sub-theme an inner page's heading wears. The website's landing page on the server: its sitemap entry (WebsitePages.Page).
+- Description: App shell for the Website (equin public site). Registers the /about app entry, owns the shared site header (wordmark, the Learn menu over the Website.LearnEntry slot, the GitHub and Discord links) and the band/page/footer chrome every page wears, defines the Website.Section landing slot, the Website.Layer slot for what floats over every page and the Website.Resident slot for what must outlive a page switch (both rendered by the app's surface) the Website.FooterLead slot for what follows the footer's wordmark (the updates field) and the Website.FooterLink slot for the footer's small print (beside the address and the GitHub and Discord links), and contributes the site's own theme (equin: palette, chart ramp, font), which the website app selects, plus the equin-document sub-theme (type scale, density, shape) every page wears and the equin-page-hero sub-theme an inner page's heading wears. The website's landing page on the server: its sitemap entry (WebsitePages.Page).
 - Web:
   - Slots:
     - `Website.Section`
@@ -93,12 +95,14 @@ hover.
     - `Website.Resident`
     - `Website.LearnEntry`
     - `Website.PageEnd`
+    - `Website.FooterLead`
     - `Website.FooterLink`
     - `WebsiteHeader`
-  - Slot contributors: 21 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+  - Slot contributors: 22 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `WebsiteHeader` ×7
     - `Website.Section` ×6
     - `Website.LearnEntry` ×4
+    - `Website.FooterLead` ← `apps.website.subscribe`
     - `Website.FooterLink` ← `apps.website.pages.privacy`
     - `Website.Layer` ← `apps.website.pages.privacy`
     - `Website.PageEnd` ← `apps.website.landing.try`
@@ -217,8 +221,8 @@ hover.
     - `ui/tokens/type-scale --font-weight-bold`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --font-weight-semibold`
-  - Imported by: 25 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×23
+  - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×24
     - `companions/browser-extension/equin-site`
     - `hints/help-menu`
 

@@ -1,0 +1,82 @@
+// @hash 6ec84829688d
+{
+  // The addresses visitors signed up for product updates with, newest first.
+  // "Subscribed" is the list a broadcast goes to. "Unsubscribed" is who left
+  // through an email's unsubscribe link. "Spam" is what the intake filed away
+  // (honeypot, too fast, a bot), kept 30 days so a false positive can still be
+  // found.
+  "views": [
+    {
+      "id": "subscribed",
+      "name": "Subscribed",
+      "icon": "groups",
+      "view": {
+        "type": "table",
+        "sort": [{ "fieldId": "createdAt", "direction": "desc" }],
+        "filter": {
+          "kind": "group",
+          "id": "f-subscribed",
+          "conjunction": "and",
+          "children": [
+            {
+              "kind": "rule",
+              "id": "r-subscribed",
+              "fieldId": "status",
+              "operatorId": "is",
+              "value": "subscribed",
+            },
+          ],
+        },
+      },
+    },
+    {
+      "id": "unsubscribed",
+      "name": "Unsubscribed",
+      "icon": "logout",
+      "view": {
+        "type": "table",
+        "sort": [{ "fieldId": "createdAt", "direction": "desc" }],
+        "filter": {
+          "kind": "group",
+          "id": "f-unsubscribed",
+          "conjunction": "and",
+          "children": [
+            {
+              "kind": "rule",
+              "id": "r-unsubscribed",
+              "fieldId": "status",
+              "operatorId": "is",
+              "value": "unsubscribed",
+            },
+          ],
+        },
+      },
+    },
+    {
+      "id": "spam",
+      "name": "Spam",
+      "icon": "report",
+      "view": {
+        "type": "table",
+        "sort": [{ "fieldId": "createdAt", "direction": "desc" }],
+        "filter": {
+          "kind": "group",
+          "id": "f-spam",
+          "conjunction": "and",
+          "children": [
+            {
+              "kind": "rule",
+              "id": "r-spam",
+              "fieldId": "status",
+              "operatorId": "is",
+              "value": "spam",
+            },
+          ],
+        },
+      },
+    },
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": [],
+}

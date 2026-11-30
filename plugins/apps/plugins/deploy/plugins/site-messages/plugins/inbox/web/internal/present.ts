@@ -1,6 +1,6 @@
-import type { SpamReason } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/core";
+import type { VisitorSpamReason } from "@plugins/apps/plugins/deploy/plugins/visitor-guard/core";
 
-export const SPAM_REASON_LABEL: Record<SpamReason, string> = {
+export const SPAM_REASON_LABEL: Record<VisitorSpamReason, string> = {
   honeypot: "filled the hidden field a person never sees",
   "too-fast": "sent less than three seconds after the form opened",
   "bot-user-agent": "sent by a crawler or an HTTP library",

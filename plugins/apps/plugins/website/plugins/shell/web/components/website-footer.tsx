@@ -20,7 +20,8 @@ const discordIcon = brand("discord");
  * (via `WebsitePage`) so it scrolls with the page like a real site footer.
  *
  * Two ends. The wordmark signs the document off at the leading edge, small and
- * in the tertiary grey. The trailing edge is where the site can be reached: the
+ * in the tertiary grey, followed by what leads the footer (`Website.FooterLead`:
+ * the field to get product updates). The trailing edge is where the site can be reached: the
  * one address, the source on GitHub and the community on Discord — after the small print a page
  * contributes (`Website.FooterLink`: Privacy). There is nothing to sell and nothing to
  * download, so there is no reason for a footer with columns — and because every
@@ -35,8 +36,15 @@ export function WebsiteFooter() {
   return (
     <WebsiteBand section="footer" as="footer" divider rhythm="footer">
       <Cluster justify="between" gap="md">
-        <WordmarkText variant="body" className="text-faint-foreground" />
+        {/* The leading side: the wordmark, then what leads the footer
+            (`Website.FooterLead`: the updates field). On a phone it takes
+            the whole line, so a lead can drop under the wordmark. */}
+        <Cluster gap="2xl" className="max-md:w-full">
+          <WordmarkText variant="body" className="text-faint-foreground" />
+          <Website.FooterLead.Render />
+        </Cluster>
         <Inline gap="lg">
+          {/* eslint-disable-next-line spacer/no-split-slot-row -- two kinds of thing, not one at two ends: FooterLead is a form (the updates field) beside the wordmark, FooterLink the small print among the address and the rings; one slot with a spacer would drag the form into the links' row. */}
           <Website.FooterLink.Render />
           {/* A real `mailto:` link, so the reader can copy the address or read
               it off the status bar before committing to anything. In the small

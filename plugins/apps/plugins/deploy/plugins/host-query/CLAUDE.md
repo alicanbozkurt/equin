@@ -160,6 +160,7 @@ Run the tests with `./equin test plugins/apps/plugins/deploy/plugins/host-query`
     - `apps/deploy/site-feeds/editor`
     - `apps/deploy/site-messages/inbox`
     - `apps/deploy/site-mirror/pull`
+    - `apps/deploy/site-subscribers/list`
 - Machine:
   - Exports (types): `BoxUploadAnswer`
   - Exports (values): `uploadToBoxDataDir`

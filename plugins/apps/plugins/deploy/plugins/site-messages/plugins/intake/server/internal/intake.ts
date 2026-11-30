@@ -1,15 +1,34 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import {
+  rateDecision,
+  rateLookbackMs,
+  type RateWindow,
+} from "@plugins/apps/plugins/deploy/plugins/visitor-guard/core";
+import {
+  classifyVisitor,
+  ipHash,
+} from "@plugins/apps/plugins/deploy/plugins/visitor-guard/server";
+import {
   siteMessageIdKind,
   type SiteMessageBody,
   type SiteMessageId,
   type SiteMessageResponse,
 } from "../../core";
-import { classifySiteMessage } from "./classify";
 import type { SiteMessagesDb, SiteMessagesTx } from "./db";
-import { ipHash } from "./ip-hash";
-import { RATE_LOOKBACK_MS, rateDecision } from "./rate-limit";
 import { siteMessages } from "./tables";
+
+const MINUTE = 60_000;
+
+/**
+ * Per visitor (`ip_hash`): 3 messages in any 10 minutes, 10 in any day. Every
+ * stored message counts, spam included — a bot hammering the form fills its
+ * own window, not the table.
+ */
+export const SITE_MESSAGE_RATE_WINDOWS: readonly RateWindow[] = [
+  { ms: 10 * MINUTE, max: 3 },
+  { ms: 24 * 60 * MINUTE, max: 10 },
+];
+const RATE_LOOKBACK_MS = rateLookbackMs(SITE_MESSAGE_RATE_WINDOWS);
 
 /** What the request itself says about the sender. Used in memory, never stored as-is. */
 export interface IntakeContext {
@@ -64,11 +83,12 @@ export async function recordSiteMessage(
     const rate = rateDecision(
       prior.map((r) => r.createdAt),
       ctx.now,
+      SITE_MESSAGE_RATE_WINDOWS,
     );
     if (!rate.ok)
       return { kind: "rate-limited", retryAfterS: rate.retryAfterS };
 
-    const verdict = classifySiteMessage({
+    const verdict = classifyVisitor({
       honeypot: body.honeypot,
       elapsedMs: body.elapsedMs,
       userAgent: ctx.userAgent,

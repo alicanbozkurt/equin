@@ -4,7 +4,8 @@ import {
   canSend,
   messageBody,
   phaseAfter,
-  waitText,
+  subscribeBodyFor,
+  updatesAfter,
 } from "./draft";
 
 describe("canSend", () => {
@@ -57,11 +58,36 @@ describe("phaseAfter", () => {
   });
 });
 
-describe("waitText", () => {
-  test("rounds up to a minute, then to hours", () => {
-    expect(waitText(5)).toBe("a minute");
-    expect(waitText(420)).toBe("7 minutes");
-    expect(waitText(3600)).toBe("an hour");
-    expect(waitText(14 * 3600 - 30)).toBe("14 hours");
+describe("the product-updates signup after a message", () => {
+  test("is the reply address with the message's own signals and page", () => {
+    expect(
+      subscribeBodyFor({
+        message: "hi",
+        replyTo: "ada@example.com",
+        honeypot: "",
+        elapsedMs: 9000,
+        host: "equin.ai",
+        page: "/about",
+      }),
+    ).toEqual({
+      email: "ada@example.com",
+      source: "contact",
+      honeypot: "",
+      elapsedMs: 9000,
+      host: "equin.ai",
+      page: "/about",
+    });
+  });
+
+  test("a rate limit is a failure that names the wait and the sent message", () => {
+    expect(updatesAfter({ kind: "subscribed" })).toEqual({
+      kind: "subscribed",
+    });
+    const failed = updatesAfter({ kind: "rate-limited", retryAfterS: 420 });
+    expect(failed.kind).toBe("failed");
+    expect(failed.kind === "failed" && failed.message).toContain("7 minutes");
+    expect(failed.kind === "failed" && failed.message).toContain(
+      "Your message was sent",
+    );
   });
 });

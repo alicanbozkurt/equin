@@ -11,8 +11,8 @@ import {
 import {
   NOTIFY_STATES,
   SITE_MESSAGE_VERDICTS,
-  SPAM_REASONS,
 } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/core";
+import { VISITOR_SPAM_REASONS } from "@plugins/apps/plugins/deploy/plugins/visitor-guard/core";
 
 // The fields of one message, as the inbox lists, filters and searches them.
 // `deploymentId` is the scope every read states
@@ -51,7 +51,7 @@ const SITE_MESSAGE_CARRIED = {
   host: textField(),
   page: textField(),
   /** Set exactly when `verdict` is `spam`. */
-  spamReason: nullable(enumTextField(SPAM_REASONS)),
+  spamReason: nullable(enumTextField(VISITOR_SPAM_REASONS)),
   /** The provider's (or the network's) last error; null once sent. */
   notifyError: nullable(textField()),
   notifiedAt: nullable(dateField()),

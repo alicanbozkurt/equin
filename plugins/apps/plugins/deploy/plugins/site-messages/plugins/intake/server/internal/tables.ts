@@ -1,10 +1,10 @@
 import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { parsedText } from "@plugins/database/plugins/sql-column/server";
 import { idColumn } from "@plugins/ids/server";
+import { VisitorSpamReasonSchema } from "@plugins/apps/plugins/deploy/plugins/visitor-guard/core";
 import {
   NotifyStateSchema,
   SiteMessageVerdictSchema,
-  SpamReasonSchema,
   siteMessageIdKind,
 } from "../../core";
 
@@ -14,7 +14,7 @@ import {
  * `SPAM_RETENTION_DAYS` (`retention.ts`); accepted ones are kept.
  *
  * The visitor's IP is never stored: `ip_hash` is `sha256(install salt ‖ ip)`
- * (`ip-hash.ts`), read only by the rate limiter.
+ * (`apps/deploy/visitor-guard`'s `ipHash`), read only by the rate limiter.
  *
  * Mirrored to the deploy app (`mirror.ts`) without `ip_hash`, which never
  * leaves the box. The intake always writes one; the column is nullable only
@@ -35,7 +35,7 @@ export const siteMessages = pgTable(
     // What the intake decided.
     verdict: parsedText("verdict", SiteMessageVerdictSchema).notNull(),
     /** Set exactly when `verdict` is `spam`. */
-    spamReason: parsedText("spam_reason", SpamReasonSchema),
+    spamReason: parsedText("spam_reason", VisitorSpamReasonSchema),
     // The notification email.
     notifyState: parsedText("notify_state", NotifyStateSchema).notNull(),
     /** The provider's (or the network's) last error; null once sent. */
@@ -58,13 +58,3 @@ export const siteMessages = pgTable(
     index("site_messages_confirm_state_idx").on(t.confirmState, t.confirmedAt),
   ],
 );
-
-/**
- * The install's random salt for `ip_hash`, created on first use. One row:
- * a fixed `name`, so concurrent first messages converge on one salt.
- */
-export const siteMessagesSalt = pgTable("site_messages_salt", {
-  name: text("name").primaryKey(),
-  /** 32 random bytes, hex. */
-  salt: text("salt").notNull(),
-});

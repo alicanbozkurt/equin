@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-deploy-site-subscribers",
+  "description": "Umbrella for a deployed site's product-updates subscribers: the intake half that ships inside the site (table, public signup endpoint, abuse limits, the site_subscribers mirror set) and the list half in the local deploy app.",
+  "private": true,
+  "version": "0.0.1"
+}

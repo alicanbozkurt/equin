@@ -491,25 +491,12 @@ See `research/2026-09-29-global-scoped-change-routing.md`.
     - `relationBases`
     - `routeChange`
 - Cross-plugin:
-  - Imported by:
-    - `apps/chord/song-index`
-    - `apps/chord/video-availability`
-    - `apps/deploy/analytics/collect`
-    - `apps/deploy/site-messages/intake`
-    - `apps/deploy/site-reports/intake`
-    - `apps/mail/cache`
-    - `apps/mail/providers/gmail`
-    - `conversations/runtime-sdk`
-    - `conversations/usage`
-    - `database/table-mirror/replica`
-    - `database/table-mirror/source`
-    - `debug/latency-ledger`
-    - `debug/op-rate`
-    - `debug/queue-health`
-    - `debug/slow-ops`
-    - `debug/trace/engine`
-    - `infra/jobs/in-process`
-    - `infra/retention`
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×8
+    - `debug` ×5
+    - `conversations` ×2
+    - `database` ×2
+    - `infra` ×2
     - `network/live/live-state-snapshot`
     - `reports/engine`
 - Test helpers:

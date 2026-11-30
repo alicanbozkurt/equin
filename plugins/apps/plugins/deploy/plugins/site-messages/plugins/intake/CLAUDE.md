@@ -22,14 +22,19 @@ for `website`.
 
 ## Abuse protection (all server-side)
 
-1. **Rate limit** per visitor (`rate-limit.ts`): 3 per 10 minutes, 10 per day,
-   per `ip_hash = sha256(install salt ‖ ip)` (`ip-hash.ts`, Web Crypto; the
-   salt is one row of `site_messages_salt`, created on first use). The IP comes
-   from `requestClientIp` and is never stored. Every stored message counts,
-   spam included. Checked under a transaction-scoped advisory lock on the hash,
-   so a burst cannot race past it. Over → `rate-limited`, nothing stored.
-2. **Spam** (`classify.ts`): honeypot filled, `elapsedMs < 3000`, or
-   `isBotUserAgent` → stored `verdict: spam` with its `spam_reason`,
+The rules are [`apps/deploy/visitor-guard`](../../../visitor-guard/CLAUDE.md)'s,
+shared with the site's other public forms; this plugin owns only its windows
+and its table.
+
+1. **Rate limit** per visitor (`SITE_MESSAGE_RATE_WINDOWS` in `intake.ts`,
+   checked by visitor-guard's `rateDecision`): 3 per 10 minutes, 10 per day,
+   per `ip_hash` (visitor-guard's `ipHash`: `sha256(install salt ‖ ip)`, the
+   salt in `visitor_guard_salt`). The IP comes from `requestClientIp` and is
+   never stored. Every stored message counts, spam included. Checked under a
+   transaction-scoped advisory lock on the hash, so a burst cannot race past
+   it. Over → `rate-limited`, nothing stored.
+2. **Spam** (visitor-guard's `classifyVisitor`): honeypot filled,
+   `elapsedMs < 3000`, or `isBotUserAgent` → stored `verdict: spam` with its `spam_reason`,
    `notify_state` / `confirm_state: skipped`, and still answered `sent`, so a bot learns nothing.
 3. **Retention** (`retention.ts`): spam is swept after 30 days
    (`defineRetention`, `perWorktree: true` — a deployed release is never main).
@@ -78,8 +83,8 @@ before confirmations read `skipped`). Same job shape and the same
 
 `server/internal/mirror.ts` declares the table-mirror set
 `SITE_MESSAGES_MIRROR_SET_ID` (`site_messages`) = `site_messages` with
-`omit: [ip_hash]`, and `site_messages_salt` `NeverMirrored`
-(`database/table-mirror/source`): the deploy app (`apps/deploy/site-mirror`)
+`omit: [ip_hash]` (`database/table-mirror/source`; the salt is visitor-guard's,
+declared `NeverMirrored` there): the deploy app (`apps/deploy/site-mirror`)
 copies every message, the notify / confirm jobs' updates as changes and the
 spam sweep's deletes as tombstones, while the salted IP hash and the salt
 never leave the box. `ip_hash` is nullable only because an omitted column must
@@ -91,9 +96,9 @@ barrel), so its SQL names the intake's own columns.
 ## Tests
 
 - `core/internal/message.test.ts` — the body's zod limits.
-- `server/internal/classify.test.ts`, `rate-limit.test.ts` — pure rules.
 - `server/internal/mirror.test.ts` — the set mirrors `site_messages` without
-  `ip_hash`, and listing the salt in a set throws.
+  `ip_hash`.
+- The classifier and rate-limit rules are tested in `visitor-guard`.
 - `server/internal/site-messages.db.test.ts` — real Postgres: intake (stored,
   spam, rate limit), notify (not-configured, sent, retry then failed, the
   cap and the held count), confirm (sent, not-configured, retry then failed,
@@ -105,7 +110,7 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
 
 ## Plugin reference
 
-- Description: useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message id kind (smsg) with the web id registry — the server barrel registers the same kind. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted, the salt never mirrored).
+- Description: useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message id kind (smsg) with the web id registry — the server barrel registers the same kind. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted).
 - Web:
   - Contributes: `IdKinds.Kind` "smsg"
   - Uses:
@@ -117,17 +122,16 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
     - `ids.kind` "smsg"
     - `change-feed-exclusion` "site_messages"
     - `table-mirror-set` "site_messages"
-    - `table-mirror-never` "site_messages_salt"
   - Uses:
     - `apps/deploy/analytics/host-only.capBodySize`
-    - `apps/deploy/analytics/host-only.isBotUserAgent`
     - `apps/deploy/analytics/host-only.requestClientIp`
     - `apps/deploy/deploy-secrets.readDeploySecret`
+    - `apps/deploy/visitor-guard.classifyVisitor`
+    - `apps/deploy/visitor-guard.ipHash`
     - `database.db`
     - `database/sql-column.parsedText`
     - `database/table-mirror/source.defineMirrorSet`
     - `database/table-mirror/source.MirrorSet`
-    - `database/table-mirror/source.NeverMirrored`
     - `ids.idColumn`
     - `ids.IdKinds`
     - `infra/endpoints.implement`
@@ -150,6 +154,8 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
     - `apps/deploy/analytics/collect.PagePathSchema`
     - `apps/deploy/analytics/collect.SiteHostSchema`
     - `apps/deploy/deploy-secrets.defineDeploySecret`
+    - `apps/deploy/visitor-guard.VisitorElapsedMsSchema`
+    - `apps/deploy/visitor-guard.VisitorHoneypotSchema`
     - `ids.defineIdKind`
     - `ids.IdOf`
     - `infra/endpoints.defineEndpoint`
@@ -159,12 +165,10 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
     - `SiteMessageId`
     - `SiteMessageResponse`
     - `SiteMessageVerdict`
-    - `SpamReason`
   - Exports (values):
     - `MAX_MESSAGE_LENGTH`
     - `MAX_REPLY_TO_LENGTH`
     - `MAX_SITE_MESSAGE_BODY_BYTES`
-    - `MIN_HUMAN_ELAPSED_MS`
     - `NOTIFY_STATES`
     - `NotifyStateSchema`
     - `RESEND_API_KEY`
@@ -175,9 +179,7 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
     - `siteMessageIdKind`
     - `SiteMessageResponseSchema`
     - `SiteMessageVerdictSchema`
-    - `SPAM_REASONS`
     - `SPAM_RETENTION_DAYS`
-    - `SpamReasonSchema`
 - Cross-plugin:
   - Imported by:
     - `apps/deploy/fixtures`

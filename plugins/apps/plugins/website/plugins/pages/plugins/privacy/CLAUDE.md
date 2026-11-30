@@ -15,7 +15,8 @@ The privacy page at `/about/privacy`, and the consent prompt that links to it.
   (`answer: accept | reject`).
 - **The page** (`components/privacy-policy.tsx`): this browser's choice (where
   the answer is changed), what a visit records, the two ways a return is
-  recognised, retention, and where to ask. Linked from the footer's small
+  recognised, retention, what a product-updates signup keeps (the address,
+  where it was entered, a salted IP hash; how to leave), and where to ask. Linked from the footer's small
   print (`Website.FooterLink`), not from the header.
 
 What accepting does is collect's, not this plugin's: a random key kept in the

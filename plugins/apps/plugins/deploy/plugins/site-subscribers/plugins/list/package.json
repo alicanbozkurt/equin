@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-deploy-site-subscribers-list",
+  "description": "Subscribers tab of a site's page, shown only when the deployment's composition ships the site-subscribers intake: every address visitors signed up for product updates with, from this computer's copy of the site's subscribers (site-mirror), as a live DataView paged, searched and filtered in SQL, with the copy's freshness line.",
+  "private": true,
+  "version": "0.0.1"
+}

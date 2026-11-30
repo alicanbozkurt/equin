@@ -67,6 +67,8 @@ export const dataViews: DataViewEntry[] = [
   { id: "deploy.site-feed-items", pluginId: "apps.deploy.site-feeds.editor" },
   { id: "deploy.site-messages", pluginId: "apps.deploy.site-messages.inbox" },
   { id: "deploy.site-messages.overview", pluginId: "apps.deploy.site-messages.inbox" },
+  { id: "deploy.site-subscribers", pluginId: "apps.deploy.site-subscribers.list" },
+  { id: "deploy.site-subscribers.overview", pluginId: "apps.deploy.site-subscribers.list" },
   { id: "deploy.sites", pluginId: "apps.deploy.deployments" },
   { id: "events-test.log", pluginId: "infra.events-test" },
   { id: "events-test.triggers", pluginId: "infra.events-test" },

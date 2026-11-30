@@ -4,11 +4,6 @@ export const SITE_MESSAGE_VERDICTS = ["accepted", "spam"] as const;
 export const SiteMessageVerdictSchema = z.enum(SITE_MESSAGE_VERDICTS);
 export type SiteMessageVerdict = z.infer<typeof SiteMessageVerdictSchema>;
 
-/** Why a message was filed as spam. */
-export const SPAM_REASONS = ["honeypot", "too-fast", "bot-user-agent"] as const;
-export const SpamReasonSchema = z.enum(SPAM_REASONS);
-export type SpamReason = z.infer<typeof SpamReasonSchema>;
-
 /**
  * Where a message's notification email stands.
  *

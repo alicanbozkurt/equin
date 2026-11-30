@@ -1,0 +1,17 @@
+// @hash 6ec84829688d
+{
+  // The Overview tab's Subscribers card: the newest subscribed addresses.
+  "views": [
+    {
+      "id": "recent",
+      "name": "Recent",
+      "view": {
+        "type": "list",
+        "sort": [{ "fieldId": "createdAt", "direction": "desc" }],
+      },
+    },
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": [],
+}

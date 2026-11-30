@@ -2319,27 +2319,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `visitorShare`
                   - `ZERO_ADDITIVE_METRICS`
               - Cross-plugin:
-                - Imported by:
-                  - `apps/deploy/analytics/dashboard`
-                  - `apps/deploy/analytics/sessions`
-                  - `apps/deploy/fixtures`
-                  - `apps/deploy/site-messages/intake`
-                  - `apps/deploy/site-reports/channel/slow-load`
-                  - `apps/website/improve`
-                  - `apps/website/landing/contact`
-                  - `apps/website/landing/hero`
-                  - `apps/website/landing/layers`
-                  - `apps/website/landing/screenshot`
-                  - `apps/website/landing/try`
-                  - `apps/website/live-demo`
-                  - `apps/website/pages/apps`
-                  - `apps/website/pages/download`
-                  - `apps/website/pages/foundations`
-                  - `apps/website/pages/plugin-system`
-                  - `apps/website/pages/privacy`
-                  - `apps/website/pages/tips`
-                  - `apps/website/pages/vision`
-                  - `apps/website/shell`
+                - Imported by: 22 plugins — full list in [`plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/REFERENCE.md)
+                  - `apps` ×22
               - Exemptions:
                 - Exempts itself from:
                   - `ids:pk-declared` — `server/internal/tables.ts` (debt)
@@ -2469,6 +2450,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/deploy/site-mirror/box`
                   - `apps/deploy/site-mirror/pull`
                   - `apps/deploy/site-reports/intake`
+                  - `apps/deploy/site-subscribers/intake`
+                  - `apps/deploy/visitor-guard`
                   - `framework/cli/deploy`
               - Server:
                 - Exports (values):
@@ -3076,12 +3059,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `sitesIndexPane.Actions`
               - `sitePane.Actions`
               - `deploy-deployment-detail.actions`
-            - Slot contributors: 26 contributors — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
-              - `SiteTabs.View` ×5
+            - Slot contributors: 28 contributors — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
+              - `SiteTabs.View` ×6
+              - `SiteOverview.Card` ×4
               - `DeploymentDetail.Section` ×3
               - `SiteBanner` ×3
               - `SiteCheck` ×3
-              - `SiteOverview.Card` ×3
               - `DeploymentItemActions` ×2
               - `SiteHeader.Action` ×2
               - `SiteStrip.Cell` ×2
@@ -3354,6 +3337,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/site-feeds/editor`
               - `apps/deploy/site-messages/inbox`
               - `apps/deploy/site-mirror/pull`
+              - `apps/deploy/site-subscribers/list`
               - `framework/cli/deploy`
             - Extended by:
               - `apps/deploy/box-link/link` (table `deploy_deployments_ext_box_link`)
@@ -3583,6 +3567,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/site-feeds/editor`
               - `apps/deploy/site-messages/inbox`
               - `apps/deploy/site-mirror/pull`
+              - `apps/deploy/site-subscribers/list`
           - Machine:
             - Exports (types): `BoxUploadAnswer`
             - Exports (values): `uploadToBoxDataDir`
@@ -4476,7 +4461,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/deploy/site-messages/intake.NOTIFY_STATES`
                   - `apps/deploy/site-messages/intake.SITE_MESSAGE_VERDICTS`
-                  - `apps/deploy/site-messages/intake.SPAM_REASONS`
+                  - `apps/deploy/visitor-guard.VISITOR_SPAM_REASONS`
                   - `fields.nullable`
                   - `fields/date/config.dateField`
                   - `fields/text/config.enumTextField`
@@ -4498,7 +4483,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `markSiteMessagesSeen`
                   - `messagesSeenShape`
                   - `siteMessagesSeen`
-            - **`intake`** — useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message id kind (smsg) with the web id registry — the server barrel registers the same kind. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted, the salt never mirrored).
+            - **`intake`** — useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message id kind (smsg) with the web id registry — the server barrel registers the same kind. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted).
               - Web:
                 - Contributes: `IdKinds.Kind` "smsg"
                 - Uses:
@@ -4510,17 +4495,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ids.kind` "smsg"
                   - `change-feed-exclusion` "site_messages"
                   - `table-mirror-set` "site_messages"
-                  - `table-mirror-never` "site_messages_salt"
                 - Uses:
                   - `apps/deploy/analytics/host-only.capBodySize`
-                  - `apps/deploy/analytics/host-only.isBotUserAgent`
                   - `apps/deploy/analytics/host-only.requestClientIp`
                   - `apps/deploy/deploy-secrets.readDeploySecret`
+                  - `apps/deploy/visitor-guard.classifyVisitor`
+                  - `apps/deploy/visitor-guard.ipHash`
                   - `database.db`
                   - `database/sql-column.parsedText`
                   - `database/table-mirror/source.defineMirrorSet`
                   - `database/table-mirror/source.MirrorSet`
-                  - `database/table-mirror/source.NeverMirrored`
                   - `ids.idColumn`
                   - `ids.IdKinds`
                   - `infra/endpoints.implement`
@@ -4543,6 +4527,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/deploy/analytics/collect.PagePathSchema`
                   - `apps/deploy/analytics/collect.SiteHostSchema`
                   - `apps/deploy/deploy-secrets.defineDeploySecret`
+                  - `apps/deploy/visitor-guard.VisitorElapsedMsSchema`
+                  - `apps/deploy/visitor-guard.VisitorHoneypotSchema`
                   - `ids.defineIdKind`
                   - `ids.IdOf`
                   - `infra/endpoints.defineEndpoint`
@@ -4552,12 +4538,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `SiteMessageId`
                   - `SiteMessageResponse`
                   - `SiteMessageVerdict`
-                  - `SpamReason`
                 - Exports (values):
                   - `MAX_MESSAGE_LENGTH`
                   - `MAX_REPLY_TO_LENGTH`
                   - `MAX_SITE_MESSAGE_BODY_BYTES`
-                  - `MIN_HUMAN_ELAPSED_MS`
                   - `NOTIFY_STATES`
                   - `NotifyStateSchema`
                   - `RESEND_API_KEY`
@@ -4568,9 +4552,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `siteMessageIdKind`
                   - `SiteMessageResponseSchema`
                   - `SiteMessageVerdictSchema`
-                  - `SPAM_REASONS`
                   - `SPAM_RETENTION_DAYS`
-                  - `SpamReasonSchema`
               - Cross-plugin:
                 - Imported by:
                   - `apps/deploy/fixtures`
@@ -4702,6 +4684,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/deploy/analytics/sessions`
                   - `apps/deploy/site-messages/inbox`
                   - `apps/deploy/site-reports/import`
+                  - `apps/deploy/site-subscribers/list`
         - **`site-reports`** — Umbrella for the error reports a deployed site's visitors' browsers send: the intake that ships inside the site (public bounded endpoint, aggregated table, mirror set) and the page channel that sends them (deduped, capped, batched).
           - Plugins:
             - **`channel`** (excluded) — The website's report channel: registers itself as reports' reportChannel at register time, so report() on a site page — the page's collectors, which also catch what the live demo raises — sends to the site's own public intake (POST /api/site-reports) instead of a reports engine the site does not have: deduped by fingerprint (a repeat only counted), at most 20 fingerprints and 10 POSTs per visit, batched 5 s, backed off on failure (stopping after 5), anonymous (no client id or user agent, the pathname only, fitted to the intake's bounds — an oversized report trimmed and saying so, never dropped — and a batch kept under its body bound). Excluded from every composition by default (base-exclusions); the website names it.
@@ -4883,6 +4866,134 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/deploy/site-reports/channel/slow-load`
                   - `apps/deploy/site-reports/import`
                 - Endpoint callers: `channel`
+        - **`site-subscribers`** — Umbrella for a deployed site's product-updates subscribers: the intake half that ships inside the site (table, public signup endpoint, abuse limits, the site_subscribers mirror set) and the list half in the local deploy app.
+          - Plugins:
+            - **`intake`** — useSubscribe() — a signup field's send (subscribed or rate-limited); a site takes signups by importing this barrel, which pulls the intake's server half into its composition. Registers the site-subscriber id kind (sub) with the web id registry — the server barrel registers the same kind. Owns site_subscribers: the public POST /api/site-subscribers endpoint (body capped at 2 KB; the address trimmed and lower-cased; honeypot, a send under three seconds or a bot user agent stored as spam and still answered subscribed; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored; an address already on the list answered subscribed with nothing changed, or re-subscribed if it had left), each address's unsubscribe token, the 30-day spam sweep, and the site_subscribers mirror set the deploy app copies (ip_hash and unsubscribe_token omitted). No email is sent.
+              - Web:
+                - Contributes: `IdKinds.Kind` "sub"
+                - Uses:
+                  - `ids.IdKinds`
+                  - `infra/endpoints.useFetchEndpoint`
+                - Exports (values): `useSubscribe`
+              - Server:
+                - Contributes:
+                  - `ids.kind` "sub"
+                  - `change-feed-exclusion` "site_subscribers"
+                  - `table-mirror-set` "site_subscribers"
+                - Uses:
+                  - `apps/deploy/analytics/host-only.capBodySize`
+                  - `apps/deploy/analytics/host-only.requestClientIp`
+                  - `apps/deploy/visitor-guard.classifyVisitor`
+                  - `apps/deploy/visitor-guard.ipHash`
+                  - `database.db`
+                  - `database/sql-column.parsedText`
+                  - `database/table-mirror/source.defineMirrorSet`
+                  - `database/table-mirror/source.MirrorSet`
+                  - `ids.idColumn`
+                  - `ids.IdKinds`
+                  - `infra/endpoints.implement`
+                  - `infra/endpoints.rawEndpointHandler`
+                  - `infra/retention.defineRetention`
+                  - `network/live/change-feed.ExcludeFromChangeFeed`
+                - DB schema: `plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake/server/internal/tables.ts`
+                - Exports (values): `siteSubscribers`
+                - Register: `defineJob('retention.site_subscribers')`
+                - Routes: `POST /api/site-subscribers`
+              - Core:
+                - Uses:
+                  - `apps/deploy/analytics/collect.PagePathSchema`
+                  - `apps/deploy/analytics/collect.SiteHostSchema`
+                  - `apps/deploy/visitor-guard.VisitorElapsedMsSchema`
+                  - `apps/deploy/visitor-guard.VisitorHoneypotSchema`
+                  - `ids.defineIdKind`
+                  - `ids.IdOf`
+                  - `infra/endpoints.defineEndpoint`
+                - Exports (types):
+                  - `SiteSubscriberId`
+                  - `SubscribeBody`
+                  - `SubscribeResponse`
+                  - `SubscriberVerdict`
+                  - `SubscribeSource`
+                - Exports (values):
+                  - `MAX_SUBSCRIBE_BODY_BYTES`
+                  - `MAX_SUBSCRIBER_EMAIL_LENGTH`
+                  - `SITE_SUBSCRIBERS_MIRROR_SET_ID`
+                  - `siteSubscriberIdKind`
+                  - `SUBSCRIBE_SOURCES`
+                  - `SubscribeBodySchema`
+                  - `subscribeEndpoint`
+                  - `SUBSCRIBER_SPAM_RETENTION_DAYS`
+                  - `SUBSCRIBER_VERDICTS`
+                  - `SubscribeResponseSchema`
+                  - `SubscriberVerdictSchema`
+                  - `SubscribeSourceSchema`
+              - Cross-plugin:
+                - Imported by:
+                  - `apps/deploy/site-subscribers/list`
+                  - `apps/website/landing/contact`
+                  - `apps/website/subscribe`
+            - **`list`** — Subscribers tab of a site's page, shown only when the deployment's composition ships the site-subscribers intake: every address visitors signed up for product updates with, from this computer's copy of the site's subscribers (site-mirror), as a live DataView paged, searched by address and filtered in SQL (email as a mail link, source, page, subscribed, status, spam reason; views Subscribed / Unsubscribed / Spam), under the copy's freshness line; the Overview's Subscribers card (how many are subscribed, and the newest three) reads the same copy. Serves deploy-site-subscribers.list: a deployed site's product-updates subscribers as a live window over this computer's copy of the site's site_subscribers (site-mirror's replica of the intake's mirror set, without ip_hash and unsubscribe_token) — newest first, each with its status (subscribed / unsubscribed / spam, derived in SQL), filtered, searched, grouped and counted in SQL on the copy, re-read whenever a sync applies a page.
+              - Web:
+                - Contributes:
+                  - `SiteTabs.View` "Subscribers" → `SubscribersSection`
+                  - `SiteOverview.Card` "subscribers" → `SubscribersCard`
+                - Uses: 26 symbols — full list in [`plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/list/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/list/REFERENCE.md)
+                  - `apps/deploy/deployments` ×7
+                  - `primitives/data-view` ×4
+                  - `apps/deploy/host-query` ×3
+                  - `apps/deploy/site-mirror/pull.MirrorFreshness`
+                  - `network/live/live-state.ResourceErrorInline`
+                  - `network/live.useLive`
+                  - `primitives/css/fill.Fill`
+                  - `primitives/css/line.Line`
+                  - `primitives/css/spacing.Stack`
+                  - `primitives/css/text.Text`
+                  - `primitives/css/ui-kit.Button`
+                  - `primitives/link-gesture.linkProps`
+                  - `primitives/loading.Loading`
+                  - `primitives/relative-time.RelativeTime`
+                  - `ui/icons.Icon`
+              - Server:
+                - Contributes:
+                  - `resource.declare` "deploy-site-subscribers.list"
+                  - `resource.declare` "deploy-site-subscribers.list:count"
+                  - `resource.declare` "deploy-site-subscribers.list:groups"
+                  - `resource.declare` "deploy-site-subscribers.list:rows"
+                - Uses:
+                  - `apps/deploy/site-mirror/pull.onSiteMirrorApplied`
+                  - `apps/deploy/site-mirror/pull.readSiteMirror`
+                  - `apps/deploy/site-subscribers/intake.siteSubscribers`
+                  - `database/sql-projection.nullable`
+                  - `database/sql-projection.parsed`
+                  - `database/table-mirror/replica.ReplicaTx`
+                  - `database/table-mirror/replica.tableMirrorReplicas`
+                  - `network/live.serveCollection`
+                  - `network/live/filter.filterSql`
+                - Resources:
+                  - `deploy-site-subscribers.list` (keyed, window)
+                  - `deploy-site-subscribers.list:count` (push)
+                  - `deploy-site-subscribers.list:groups` (push)
+                  - `deploy-site-subscribers.list:rows` (keyed, point)
+              - Core:
+                - Uses:
+                  - `apps/deploy/site-subscribers/intake.SUBSCRIBE_SOURCES`
+                  - `apps/deploy/site-subscribers/intake.SUBSCRIBER_VERDICTS`
+                  - `apps/deploy/visitor-guard.VISITOR_SPAM_REASONS`
+                  - `fields.nullable`
+                  - `fields/date/config.dateField`
+                  - `fields/text/config.enumTextField`
+                  - `fields/text/config.textField`
+                  - `network/live.liveCollection`
+                  - `network/live.LiveRowsCollection`
+                - Exports (types): `SiteSubscriberRow`
+                - Exports (values):
+                  - `parseSiteSubscriberRowId`
+                  - `SITE_SUBSCRIBERS_LIST_MAX_LIMIT`
+                  - `siteSubscriberRowId`
+                  - `siteSubscribersList`
+                  - `SUBSCRIBER_STATUSES`
+              - Cross-plugin:
+                - Uses tokens: `ui/tokens/color-palette --border`
         - **`ssh-setup`** — SSH setup for deploy servers: owns the whole key flow (generate / paste-and-derive / fingerprint / install command / verify the connection / replace) as a collapsible section that always renders, and decorates it with the matched SshProvider's console prose when the server's console URL identifies one.
           - Web:
             - Slots: `SshProvider`
@@ -4934,6 +5045,42 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/deploy/ssh-setup.SshProvider`
                   - `primitives/css/text.Text`
                   - `primitives/setup-steps.StepNote`
+        - **`visitor-guard`** — classifyVisitor({ honeypot, elapsedMs, userAgent }) — accepted, or spam with its reason (honeypot filled, sent under three seconds, a crawler or HTTP library's user agent); ipHash(db, ip) — sha256 of the install's salt and the IP, the salt one row of visitor_guard_salt (created on first use, declared NeverMirrored so it never leaves the box).
+          - Server:
+            - Contributes: `table-mirror-never` "visitor_guard_salt"
+            - Uses:
+              - `apps/deploy/analytics/host-only.isBotUserAgent`
+              - `database/table-mirror/source.NeverMirrored`
+            - DB schema: `plugins/apps/plugins/deploy/plugins/visitor-guard/server/internal/tables.ts`
+            - Exports (types): `VisitorGuardDb`
+            - Exports (values):
+              - `classifyVisitor`
+              - `ipHash`
+          - Cross-plugin:
+            - Imported by:
+              - `apps/deploy/site-messages/inbox`
+              - `apps/deploy/site-messages/intake`
+              - `apps/deploy/site-subscribers/intake`
+              - `apps/deploy/site-subscribers/list`
+              - `apps/website/landing/contact`
+              - `apps/website/subscribe`
+          - Core:
+            - Exports (types):
+              - `RateDecision`
+              - `RateWindow`
+              - `VisitorClassification`
+              - `VisitorSpamReason`
+            - Exports (values):
+              - `MAX_HONEYPOT_LENGTH`
+              - `MAX_VISITOR_ELAPSED_MS`
+              - `MIN_HUMAN_ELAPSED_MS`
+              - `rateDecision`
+              - `rateLookbackMs`
+              - `retryWaitText`
+              - `VISITOR_SPAM_REASONS`
+              - `VisitorElapsedMsSchema`
+              - `VisitorHoneypotSchema`
+              - `VisitorSpamReasonSchema`
     - **`desktop`** — Desktop — the floating-window desktop mode as an app: windows over a wallpaper, one bottom shelf (launcher, pinned apps, running windows, tray), virtual desktops, overview and a window switcher.
       - Cross-plugin:
         - Imported by: `apps/desktop/wallpaper`
@@ -14262,23 +14409,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shopfront`
         - **`landing`** — Landing-page bands of the public website: the hero, the live demo, the three layers of equin, the story link, and the contact block.
           - Plugins:
-            - **`contact`** — Getting in touch: the homepage's closing band — for anyone who wants to support the vision, the address in the sentence (copy on hover) and a Get in touch button that grows the card into a message form the site's server stores and emails on (sent, rate-limited and failed states said inline); for bug reports, feature requests and questions, GitHub issues.
+            - **`contact`** — Getting in touch: the homepage's closing band — for anyone who wants to support the vision, the address in the sentence (copy on hover) and a Get in touch button that grows the card into a message form the site's server stores and emails on (sent, rate-limited and failed states said inline), with a box to also get product updates and news; for bug reports, feature requests and questions, GitHub issues.
               - Web:
                 - Contributes: `Website.Section` "Contact" → `ContactSection`
-                - Uses: 28 symbols — full list in [`plugins/apps/plugins/website/plugins/landing/plugins/contact/REFERENCE.md`](../plugins/apps/plugins/website/plugins/landing/plugins/contact/REFERENCE.md)
+                - Uses: 31 symbols — full list in [`plugins/apps/plugins/website/plugins/landing/plugins/contact/REFERENCE.md`](../plugins/apps/plugins/website/plugins/landing/plugins/contact/REFERENCE.md)
                   - `primitives/css/ui-kit` ×4
                   - `apps/website/shell` ×3
                   - `infra/endpoints` ×2
                   - `primitives/dom/scroll-reveal` ×2
                   - `primitives/hover-reveal` ×2
                   - `primitives/kept-state` ×2
+                  - `apps/deploy/analytics/collect.track`
                   - `apps/deploy/site-messages/intake.useSendSiteMessage`
+                  - `apps/deploy/site-subscribers/intake.useSubscribe`
                   - `primitives/collapsible.FoldMotion`
                   - `primitives/copy-to-clipboard.CopyButton`
                   - `primitives/css/card.Card`
                   - `primitives/css/center.Center`
                   - `primitives/css/cluster.Cluster`
                   - `primitives/css/coords.Placed`
+                  - `primitives/css/fill.fillClasses`
                   - `primitives/css/grid.Grid`
                   - `primitives/css/rigid.rigidClass`
                   - `primitives/css/spacing.Stack`
@@ -14289,6 +14439,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses tokens:
                   - `ui/tokens/color-palette --foreground`
                   - `ui/tokens/color-palette --muted-foreground`
+                  - `ui/tokens/color-palette --primary`
                   - `ui/tokens/color-palette --success`
                   - `ui/tokens/shape --radius`
                   - `ui/tokens/shape --spacing`
@@ -14426,7 +14577,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/color-palette --foreground`
                   - `ui/tokens/color-palette --muted-foreground`
                   - `ui/tokens/type-scale --font-weight-normal`
-            - **`try`** — The site's Try it band: a title, one line and two pill buttons — Open the demo (the live demo page, its box growing out of the button as the demo's Maximize grows the frame) and Download (the download page). On the homepage between the hero and the layers, and at the end of every other reading page (Website.PageEnd).
+            - **`try`** — The site's Try it band: a title, one line and two pill buttons — Open the demo (the live demo page, its box growing out of the button as the demo's Maximize grows the frame) and Download (the download page). On the homepage between the hero and the layers, with the product-updates field under its buttons (apps/website/subscribe), and at the end of every other reading page (Website.PageEnd).
               - Web:
                 - Contributes:
                   - `Website.Section` "Try it" → `HomeTrySection`
@@ -14438,16 +14589,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/website/pages/download.downloadPane`
                   - `apps/website/shell.Website`
                   - `apps/website/shell.WebsiteBand`
+                  - `apps/website/subscribe.SubscribeField`
                   - `primitives/css/cluster.Cluster`
+                  - `primitives/css/spacing.Inset`
+                  - `primitives/css/spacing.insetClass`
                   - `primitives/css/spacing.Stack`
                   - `primitives/css/text.Text`
                   - `primitives/css/ui-kit.Button`
+                  - `primitives/css/ui-kit.cn`
                   - `primitives/css/ui-kit.ControlSizeProvider`
                   - `primitives/link-gesture.linkProps`
                   - `primitives/pane.useOpenPane`
                   - `ui/icons.Icon`
               - Cross-plugin:
                 - Uses tokens:
+                  - `ui/tokens/color-palette --border`
                   - `ui/tokens/color-palette --primary-text`
                   - `ui/tokens/shape --spacing`
                   - `ui/tokens/type-scale --font-weight-semibold`
@@ -15113,7 +15269,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `README_ASSET_DIR`
               - `README_FILES`
               - `readmeGlyphs`
-        - **`shell`** — App shell for the Website (equin public site). Registers the /about app entry, owns the shared site header (wordmark, the Learn menu over the Website.LearnEntry slot, the GitHub and Discord links) and the band/page/footer chrome every page wears, defines the Website.Section landing slot, the Website.Layer slot for what floats over every page and the Website.Resident slot for what must outlive a page switch (both rendered by the app's surface) and the Website.FooterLink slot for the footer's small print (beside the address and the GitHub and Discord links), and contributes the site's own theme (equin: palette, chart ramp, font), which the website app selects, plus the equin-document sub-theme (type scale, density, shape) every page wears and the equin-page-hero sub-theme an inner page's heading wears. The website's landing page on the server: its sitemap entry (WebsitePages.Page).
+        - **`shell`** — App shell for the Website (equin public site). Registers the /about app entry, owns the shared site header (wordmark, the Learn menu over the Website.LearnEntry slot, the GitHub and Discord links) and the band/page/footer chrome every page wears, defines the Website.Section landing slot, the Website.Layer slot for what floats over every page and the Website.Resident slot for what must outlive a page switch (both rendered by the app's surface) the Website.FooterLead slot for what follows the footer's wordmark (the updates field) and the Website.FooterLink slot for the footer's small print (beside the address and the GitHub and Discord links), and contributes the site's own theme (equin: palette, chart ramp, font), which the website app selects, plus the equin-document sub-theme (type scale, density, shape) every page wears and the equin-page-hero sub-theme an inner page's heading wears. The website's landing page on the server: its sitemap entry (WebsitePages.Page).
           - Web:
             - Slots:
               - `Website.Section`
@@ -15121,12 +15277,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Website.Resident`
               - `Website.LearnEntry`
               - `Website.PageEnd`
+              - `Website.FooterLead`
               - `Website.FooterLink`
               - `WebsiteHeader`
-            - Slot contributors: 21 contributors — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
+            - Slot contributors: 22 contributors — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
               - `WebsiteHeader` ×7
               - `Website.Section` ×6
               - `Website.LearnEntry` ×4
+              - `Website.FooterLead` ← `apps.website.subscribe`
               - `Website.FooterLink` ← `apps.website.pages.privacy`
               - `Website.Layer` ← `apps.website.pages.privacy`
               - `Website.PageEnd` ← `apps.website.landing.try`
@@ -15245,10 +15403,46 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-weight-bold`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --font-weight-semibold`
-            - Imported by: 25 plugins — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
-              - `apps` ×23
+            - Imported by: 26 plugins — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
+              - `apps` ×24
               - `companions/browser-extension/equin-site`
               - `hints/help-menu`
+        - **`subscribe`** — The website's product-updates signup: <SubscribeField source /> — one rounded address field and a quiet Subscribe (enabled only for a valid address, pending while it sends; honeypot and time-on-field as the contact form), turning into 'Thanks for subscribing, <address>!' with Use another address, a rate limit or a failure said inline. Contributes it to the footer of every page (Website.FooterLead); the homepage's Try it renders it under its buttons.
+          - Web:
+            - Contributes: `Website.FooterLead` "Product updates" → `FooterSubscribeField`
+            - Uses:
+              - `apps/deploy/analytics/collect.track`
+              - `apps/deploy/site-subscribers/intake.useSubscribe`
+              - `apps/website/shell.Website`
+              - `infra/endpoints.EndpointError`
+              - `infra/endpoints.getEndpointErrorMessage`
+              - `primitives/css/center.Center`
+              - `primitives/css/fill.fillClasses`
+              - `primitives/css/rigid.rigidClass`
+              - `primitives/css/spacing.insetClass`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/text.Text`
+              - `primitives/css/text.textVariantClass`
+              - `primitives/css/ui-kit.Button`
+              - `primitives/css/ui-kit.cn`
+              - `primitives/css/ui-kit.ControlSizeProvider`
+              - `primitives/css/ui-kit.Input`
+              - `primitives/dom/scroll-reveal.focusElement`
+              - `primitives/pane.currentRoutePath`
+              - `ui/icons.Icon`
+            - Exports (types): `SubscribeFieldSource`
+            - Exports (values): `SubscribeField`
+          - Cross-plugin:
+            - Uses tokens:
+              - `ui/tokens/color-palette --border`
+              - `ui/tokens/color-palette --faint-foreground`
+              - `ui/tokens/color-palette --foreground`
+              - `ui/tokens/color-palette --primary`
+              - `ui/tokens/color-palette --success`
+              - `ui/tokens/shape --spacing`
+              - `ui/tokens/type-scale --font-weight-medium`
+              - `ui/tokens/type-scale --font-weight-semibold`
+            - Imported by: `apps/website/landing/try`
 
 - **`apps-core`** — App switcher rail. Wraps per-app shells; plugins contribute via Apps.App. Every app the browser registers, readable on the server: declaredApps() — each Apps.App contribution of the plugins the backend's composition loads: whole AppRef (id, name, base path, icon, tile colour) and its launch kind (tab or surface mode), generated at build time from the web contributions; declaredAppPlugins() — the same, each with the web plugin that contributes it; addressRoot() — the home app's base path when the composition serves it at / (homeAtRoot), the prefix every address it hands out drops.
   - Web:
@@ -26747,8 +26941,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 195 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×53
+    - Imported by: 196 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×54
       - `tasks` ×25
       - `conversations` ×22
       - `infra` ×19
@@ -27720,8 +27914,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`sql-column`** — Decoded columns: `parsedText` / `parsedJson` derive a column's type from a zod schema that really decodes it — on every read and every write — so a column can no longer declare a string-literal union, or a jsonb shape, that nothing verifies. `withWire` declares a column type's JSON wire form (a codec applied in JS by whatever projects the column onto the wire), carried on the built column's type so a row schema must match it.
       - Cross-plugin:
-        - Imported by: 39 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
-          - `apps` ×11
+        - Imported by: 40 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
+          - `apps` ×12
           - `fields` ×6
           - `infra` ×6
           - `conversations` ×3
@@ -27763,6 +27957,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/chord/video-availability`
           - `apps/deploy/deployments/runs-arm`
           - `apps/deploy/site-messages/inbox`
+          - `apps/deploy/site-subscribers/list`
           - `backup/runs-arm`
           - `build/runs-arm`
           - `conversations/agents`
@@ -27945,6 +28140,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/analytics/sessions`
               - `apps/deploy/site-messages/inbox`
               - `apps/deploy/site-mirror/pull`
+              - `apps/deploy/site-subscribers/list`
           - Exemptions:
             - Exempts itself from:
               - `sql-writes:fit:hand-written` — `server/internal/schema-sink.ts` (sanctioned)
@@ -28001,6 +28197,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/site-mirror/box`
               - `apps/deploy/site-mirror/pull`
               - `apps/deploy/site-reports/intake`
+              - `apps/deploy/site-subscribers/intake`
+              - `apps/deploy/visitor-guard`
               - `database/table-mirror/replica`
           - Exemptions:
             - Exempts itself from: `sql-writes:fit:hand-written` — `server/internal/triggers.ts` (sanctioned)
@@ -31892,9 +32090,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Fields.Identity` ×37
     - Exports (values): `Fields`
   - Cross-plugin:
-    - Imported by: 153 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
+    - Imported by: 154 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
       - `fields` ×68
-      - `apps` ×28
+      - `apps` ×29
       - `conversations` ×12
       - `tasks` ×9
       - `infra` ×6
@@ -32334,8 +32532,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `DateFieldDef`
             - Exports (values): `dateField`
           - Cross-plugin:
-            - Imported by: 74 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
-              - `apps` ×20
+            - Imported by: 75 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
+              - `apps` ×21
               - `conversations` ×12
               - `tasks` ×9
               - `infra` ×7
@@ -34301,8 +34499,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 124 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
-              - `apps` ×36
+            - Imported by: 125 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+              - `apps` ×37
               - `conversations` ×22
               - `tasks` ×18
               - `infra` ×8
@@ -35446,9 +35644,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `UNDOCUMENTED_RUNTIME_FOLDERS`
           - `VERIFYING_FOLDERS`
       - Cross-plugin:
-        - Imported by: 107 plugins — full list in [`plugins/framework/plugins/plugin-id/REFERENCE.md`](../plugins/framework/plugins/plugin-id/REFERENCE.md)
+        - Imported by: 108 plugins — full list in [`plugins/framework/plugins/plugin-id/REFERENCE.md`](../plugins/framework/plugins/plugin-id/REFERENCE.md)
           - `plugin-meta` ×21
-          - `apps` ×18
+          - `apps` ×19
           - `tasks` ×13
           - `framework` ×11
           - `conversations` ×9
@@ -38271,8 +38469,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Slots:
       - `IdKinds.Kind`
       - `IdKinds.Presenter`
-    - Slot contributors: 51 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `IdKinds.Kind` ×40
+    - Slot contributors: 52 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `IdKinds.Kind` ×41
       - `IdKinds.Presenter` ×11
     - Exports (types):
       - `IdPresenter`
@@ -38327,8 +38525,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `parseKindLabel`
       - `storedIdSchema`
   - Cross-plugin:
-    - Imported by: 65 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `apps` ×23
+    - Imported by: 66 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `apps` ×24
       - `conversations` ×8
       - `tasks` ×8
       - `infra` ×4
@@ -40083,8 +40281,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 295 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
-          - `apps` ×90
+        - Imported by: 297 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+          - `apps` ×92
           - `conversations` ×37
           - `infra` ×24
           - `tasks` ×24
@@ -43822,8 +44020,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `getTableGrowthBounds`
           - `markCascadeBounded`
       - Cross-plugin:
-        - Imported by: 30 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
-          - `apps` ×9
+        - Imported by: 31 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
+          - `apps` ×10
           - `debug` ×6
           - `infra` ×4
           - `page` ×3
@@ -46675,8 +46873,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 378 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×97
+        - Imported by: 379 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×98
           - `conversations` ×75
           - `debug` ×36
           - `tasks` ×36
@@ -46866,25 +47064,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `relationBases`
               - `routeChange`
           - Cross-plugin:
-            - Imported by:
-              - `apps/chord/song-index`
-              - `apps/chord/video-availability`
-              - `apps/deploy/analytics/collect`
-              - `apps/deploy/site-messages/intake`
-              - `apps/deploy/site-reports/intake`
-              - `apps/mail/cache`
-              - `apps/mail/providers/gmail`
-              - `conversations/runtime-sdk`
-              - `conversations/usage`
-              - `database/table-mirror/replica`
-              - `database/table-mirror/source`
-              - `debug/latency-ledger`
-              - `debug/op-rate`
-              - `debug/queue-health`
-              - `debug/slow-ops`
-              - `debug/trace/engine`
-              - `infra/jobs/in-process`
-              - `infra/retention`
+            - Imported by: 21 plugins — full list in [`plugins/network/plugins/live/plugins/change-feed/REFERENCE.md`](../plugins/network/plugins/live/plugins/change-feed/REFERENCE.md)
+              - `apps` ×8
+              - `debug` ×5
+              - `conversations` ×2
+              - `database` ×2
+              - `infra` ×2
               - `network/live/live-state-snapshot`
               - `reports/engine`
           - Test helpers:
@@ -46911,6 +47096,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/analytics/collect`
               - `apps/deploy/analytics/sessions`
               - `apps/deploy/site-messages/inbox`
+              - `apps/deploy/site-subscribers/list`
               - `apps/mail/cache`
               - `apps/mail/provider`
               - `apps/mail/providers/gmail`
@@ -47119,8 +47305,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 335 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
-              - `apps` ×88
+            - Imported by: 336 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+              - `apps` ×89
               - `conversations` ×49
               - `debug` ×31
               - `tasks` ×30
@@ -54620,8 +54806,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 151 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
-              - `apps` ×48
+            - Imported by: 152 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+              - `apps` ×49
               - `primitives` ×31
               - `page` ×18
               - `conversations` ×12
@@ -54921,8 +55107,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 197 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
-              - `apps` ×54
+            - Imported by: 200 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+              - `apps` ×57
               - `primitives` ×34
               - `conversations` ×28
               - `debug` ×18
@@ -55113,8 +55299,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 149 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
-              - `apps` ×47
+            - Imported by: 150 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+              - `apps` ×48
               - `primitives` ×22
               - `conversations` ×20
               - `debug` ×10
@@ -55407,8 +55593,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Rigid`
               - `rigidClass`
           - Cross-plugin:
-            - Imported by: 158 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
-              - `apps` ×40
+            - Imported by: 159 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
+              - `apps` ×41
               - `conversations` ×29
               - `primitives` ×22
               - `debug` ×14
@@ -55644,8 +55830,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 485 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×120
+            - Imported by: 487 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×122
               - `conversations` ×79
               - `primitives` ×57
               - `debug` ×39
@@ -56004,8 +56190,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 459 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
-              - `apps` ×118
+            - Imported by: 461 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+              - `apps` ×120
               - `conversations` ×84
               - `primitives` ×50
               - `debug` ×39
@@ -56330,8 +56516,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 494 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×118
+            - Imported by: 496 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×120
               - `primitives` ×115
               - `conversations` ×53
               - `page` ×27
@@ -56651,8 +56837,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 118 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×108
+        - Contributes: 120 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×110
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -56944,8 +57130,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useViewRowCounts`
           - `wearsTimeInk`
       - Server:
-        - Contributes: 110 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×108
+        - Contributes: 112 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×110
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -57159,9 +57345,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×6
           - `ui/tokens/shadow` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 132 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Imported by: 133 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `fields` ×40
-          - `apps` ×29
+          - `apps` ×30
           - `debug` ×17
           - `primitives` ×10
           - `conversations` ×9
@@ -58393,8 +58579,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `revealElement`
               - `useRevealOnActive`
           - Cross-plugin:
-            - Imported by: 61 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
-              - `apps` ×24
+            - Imported by: 62 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
+              - `apps` ×25
               - `primitives` ×17
               - `page` ×7
               - `conversations` ×4
@@ -59365,8 +59551,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `writeDraft`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --input`
-        - Imported by: 139 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
-          - `apps` ×40
+        - Imported by: 140 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
+          - `apps` ×41
           - `primitives` ×28
           - `conversations` ×13
           - `fields` ×11
@@ -59625,10 +59811,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `linkProps`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 89 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+        - Imported by: 90 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
           - `conversations` ×22
           - `primitives` ×19
-          - `apps` ×17
+          - `apps` ×18
           - `tasks` ×8
           - `page` ×4
           - `apps-core` ×3
@@ -59710,8 +59896,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 247 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
-          - `apps` ×75
+        - Imported by: 248 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+          - `apps` ×76
           - `conversations` ×26
           - `ui` ×24
           - `debug` ×20
@@ -61292,8 +61478,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 222 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `apps` ×80
+        - Imported by: 223 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `apps` ×81
           - `conversations` ×33
           - `debug` ×29
           - `active-data` ×14
@@ -61769,8 +61955,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
     - **`relative-time`** — Formats a Date as a human-readable relative string (just now, Nm ago, Nh ago, Nd ago — or the short now / Nm / Nh / Nd), and a running duration as a clock (m:ss). Exposes formatRelativeTime(), <RelativeTime date={…} />, formatElapsed(), useNow() and <ElapsedTime since={…} />.
       - Cross-plugin:
-        - Imported by: 78 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
-          - `apps` ×26
+        - Imported by: 79 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
+          - `apps` ×27
           - `debug` ×15
           - `conversations` ×11
           - `tasks` ×6
@@ -63853,8 +64039,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 318 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×318
+    - Contributes: 319 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×319
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -63878,8 +64064,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 317 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×317
+    - Contributes: 318 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×318
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
@@ -71355,8 +71541,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 625 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
-          - `apps` ×159
+        - Imported by: 627 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+          - `apps` ×161
           - `conversations` ×123
           - `primitives` ×58
           - `page` ×51
@@ -72704,8 +72890,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 580 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×130
+            - Tokens used by: 582 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×132
               - `conversations` ×94
               - `primitives` ×86
               - `debug` ×43
@@ -73328,9 +73514,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 434 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 435 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
-              - `apps` ×84
+              - `apps` ×85
               - `primitives` ×66
               - `page` ×36
               - `debug` ×28
@@ -73531,8 +73717,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 251 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
-              - `apps` ×67
+            - Tokens used by: 252 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+              - `apps` ×68
               - `primitives` ×40
               - `conversations` ×39
               - `debug` ×15

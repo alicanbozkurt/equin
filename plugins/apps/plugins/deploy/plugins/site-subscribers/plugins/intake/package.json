@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-deploy-site-subscribers-intake",
+  "description": "Product-updates signup on a deployed site: the site_subscribers table, the public POST /api/site-subscribers endpoint (honeypot, timing and bot checks filed as spam, per-visitor rate limits, an address already on the list answered like a new one), a 30-day spam sweep, and the site_subscribers mirror set the deploy app copies (ip_hash and unsubscribe_token omitted).",
+  "private": true,
+  "version": "0.0.1"
+}

@@ -1,4 +1,4 @@
-// @hash 96ab1c997a2c
+// @hash f75289aa8460
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -11,6 +11,7 @@
     "apps.deploy.analytics.dashboard:top",
     "apps.deploy.analytics.dashboard:owner-devices",
     "apps.deploy.deploy-history:deployments",
-    "apps.deploy.site-messages.inbox:messages"
+    "apps.deploy.site-messages.inbox:messages",
+    "apps.deploy.site-subscribers.list:subscribers"
   ]
 }

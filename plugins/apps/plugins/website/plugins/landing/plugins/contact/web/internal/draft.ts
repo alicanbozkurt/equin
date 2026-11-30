@@ -3,6 +3,11 @@ import {
   type SiteMessageBody,
   type SiteMessageResponse,
 } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/core";
+import type {
+  SubscribeBody,
+  SubscribeResponse,
+} from "@plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake/core";
+import { retryWaitText } from "@plugins/apps/plugins/deploy/plugins/visitor-guard/core";
 
 /** What the visitor has typed. Kept across closing and reopening the form. */
 export interface ContactDraft {
@@ -67,11 +72,33 @@ export function phaseAfter(
       };
 }
 
-/** "a minute", "5 minutes", "2 hours" — how long a rate-limited visitor waits. */
-export function waitText(retryAfterS: number): string {
-  const minutes = Math.ceil(retryAfterS / 60);
-  if (minutes <= 1) return "a minute";
-  if (minutes < 60) return `${minutes} minutes`;
-  const hours = Math.ceil(minutes / 60);
-  return hours === 1 ? "an hour" : `${hours} hours`;
+/**
+ * The product-updates signup a ticked box sends once its message landed: the
+ * reply address, and the message's own abuse signals and page — one visitor,
+ * one form, one send.
+ */
+export function subscribeBodyFor(message: SiteMessageBody): SubscribeBody {
+  return {
+    email: message.replyTo,
+    source: "contact",
+    honeypot: message.honeypot,
+    elapsedMs: message.elapsedMs,
+    host: message.host,
+    page: message.page,
+  };
+}
+
+/** What became of the "Send me product updates and news" box. */
+export type UpdatesOutcome =
+  | { kind: "not-asked" }
+  | { kind: "subscribed" }
+  | { kind: "failed"; message: string };
+
+export function updatesAfter(response: SubscribeResponse): UpdatesOutcome {
+  return response.kind === "subscribed"
+    ? { kind: "subscribed" }
+    : {
+        kind: "failed",
+        message: `We couldn't add you to product updates just now — try again in ${retryWaitText(response.retryAfterS)}. Your message was sent.`,
+      };
 }

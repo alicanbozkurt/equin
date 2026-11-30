@@ -193,6 +193,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps.website.pages.guide.section","plugin":"apps.website.pages.guide","key":"section","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.website.pages.story.section","plugin":"apps.website.pages.story","key":"section","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.website.pages.vision.section","plugin":"apps.website.pages.vision","key":"section","meta":{"kind":"render","reorderable":true},"inMain":true},
+  {"id":"apps.website.shell.footer-lead","plugin":"apps.website.shell","key":"footer-lead","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.website.shell.footer-link","plugin":"apps.website.shell","key":"footer-link","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.website.shell.header","plugin":"apps.website.shell","key":"header","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.website.shell.layer","plugin":"apps.website.shell","key":"layer","meta":{"kind":"render","reorderable":true},"inMain":true},

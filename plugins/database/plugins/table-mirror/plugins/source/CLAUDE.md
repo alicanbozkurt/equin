@@ -150,6 +150,8 @@ caller may ask for less (site-reports' 50 rows a page).
     - `apps/deploy/site-mirror/box`
     - `apps/deploy/site-mirror/pull`
     - `apps/deploy/site-reports/intake`
+    - `apps/deploy/site-subscribers/intake`
+    - `apps/deploy/visitor-guard`
     - `database/table-mirror/replica`
 - Exemptions:
   - Exempts itself from: `sql-writes:fit:hand-written` — `server/internal/triggers.ts` (sanctioned)

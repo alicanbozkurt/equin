@@ -92,6 +92,8 @@ export const DEFERRED_PLUGIN_PATHS: ReadonlySet<string> = new Set([
   "apps/plugins/deploy/plugins/site-messages/plugins/intake",
   "apps/plugins/deploy/plugins/site-mirror/plugins/pull",
   "apps/plugins/deploy/plugins/site-reports/plugins/import",
+  "apps/plugins/deploy/plugins/site-subscribers/plugins/intake",
+  "apps/plugins/deploy/plugins/site-subscribers/plugins/list",
   "apps/plugins/deploy/plugins/ssh-setup",
   "apps/plugins/deploy/plugins/ssh-setup/plugins/hetzner",
   "apps/plugins/desktop/plugins/isle-building",
@@ -278,6 +280,7 @@ export const DEFERRED_PLUGIN_PATHS: ReadonlySet<string> = new Set([
   "apps/plugins/website/plugins/pages/plugins/story/plugins/skills-graph",
   "apps/plugins/website/plugins/pages/plugins/tips",
   "apps/plugins/website/plugins/pages/plugins/vision",
+  "apps/plugins/website/plugins/subscribe",
 ]);
 
 // Deferred plugins whose code is ANOTHER app's than their folder's: every

@@ -721,27 +721,8 @@ dropped and re-copied.
     - `visitorShare`
     - `ZERO_ADDITIVE_METRICS`
 - Cross-plugin:
-  - Imported by:
-    - `apps/deploy/analytics/dashboard`
-    - `apps/deploy/analytics/sessions`
-    - `apps/deploy/fixtures`
-    - `apps/deploy/site-messages/intake`
-    - `apps/deploy/site-reports/channel/slow-load`
-    - `apps/website/improve`
-    - `apps/website/landing/contact`
-    - `apps/website/landing/hero`
-    - `apps/website/landing/layers`
-    - `apps/website/landing/screenshot`
-    - `apps/website/landing/try`
-    - `apps/website/live-demo`
-    - `apps/website/pages/apps`
-    - `apps/website/pages/download`
-    - `apps/website/pages/foundations`
-    - `apps/website/pages/plugin-system`
-    - `apps/website/pages/privacy`
-    - `apps/website/pages/tips`
-    - `apps/website/pages/vision`
-    - `apps/website/shell`
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×22
 - Exemptions:
   - Exempts itself from:
     - `ids:pk-declared` — `server/internal/tables.ts` (debt)

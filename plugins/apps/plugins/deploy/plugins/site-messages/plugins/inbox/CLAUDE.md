@@ -142,7 +142,7 @@ search, count, groups, `:rows`, an unscoped read refused).
   - Uses:
     - `apps/deploy/site-messages/intake.NOTIFY_STATES`
     - `apps/deploy/site-messages/intake.SITE_MESSAGE_VERDICTS`
-    - `apps/deploy/site-messages/intake.SPAM_REASONS`
+    - `apps/deploy/visitor-guard.VISITOR_SPAM_REASONS`
     - `fields.nullable`
     - `fields/date/config.dateField`
     - `fields/text/config.enumTextField`

@@ -83,6 +83,16 @@ export const Website = {
     docLabel: (p) => p.label,
   }),
   /**
+   * What leads the footer, right after the wordmark on its leading side —
+   * the product-updates field. A contribution stands 40px tall, as the
+   * footer's GitHub / Discord rings, and owns its width; on a phone the
+   * leading side takes the whole line, so a contribution may take its own
+   * full-width line under the wordmark (`max-md:w-full`).
+   */
+  FooterLead: defineRenderSlot<{ label: string; component: ComponentType }>({
+    docLabel: (p) => p.label,
+  }),
+  /**
    * The footer's quiet links, beside the address and the source — a page that
    * belongs in the small print rather than in the header (Privacy). Each
    * renders one `WebsiteFooterLink`.

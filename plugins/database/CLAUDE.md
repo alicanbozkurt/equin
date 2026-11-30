@@ -588,8 +588,8 @@ Edit `plugins/{name}/server/internal/tables.ts` → run `./equin build`. The bui
     - `loadedDatabaseConfig`
     - `readDatabaseConfigSync`
 - Cross-plugin:
-  - Imported by: 195 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×53
+  - Imported by: 196 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×54
     - `tasks` ×25
     - `conversations` ×22
     - `infra` ×19

@@ -11,13 +11,16 @@ import "./privacy.css";
  * The privacy policy: this browser's choice first (where the prompt's answer
  * is changed), then what a visit records, the two ways a return visit is
  * recognised — with the key the visitor allowed, or by the daily hash without
- * one — how long it is kept, and where to ask.
+ * one — how long it is kept, what a product-updates signup keeps, and where to
+ * ask.
  *
  * Every fact here is the analytics plugin's (`apps/deploy/analytics/collect`:
  * its recorded fields, `RAW_RETENTION_DAYS`, `IDENTITY_WINDOW_DAYS`,
  * `CONSENT_KEY_DAYS`) and the site's problem reports' (`apps/deploy/site-reports`:
- * errors, freezes and slow loads, with the coarse browser and network class);
- * a change there is a change to this page.
+ * errors, freezes and slow loads, with the coarse browser and network class)
+ * and the updates signup's (`apps/deploy/site-subscribers/intake`: the address,
+ * its source and page, a salted IP hash for the rate limit, an unsubscribe
+ * token); a change there is a change to this page.
  */
 export function PrivacyPolicy() {
   return (
@@ -96,6 +99,24 @@ export function PrivacyPolicy() {
         <p>
           Rejecting removes the id from this browser straight away. After 13
           months, you are asked again.
+        </p>
+
+        <h2>Product updates and news</h2>
+        <p>
+          If you sign up for product updates &mdash; in the footer, on the
+          homepage or with a message &mdash; we keep your email address, where
+          you entered it, and a code made from your network&rsquo;s address
+          mixed with a secret, used only to stop too many signups from one
+          place. The network address itself is never stored.
+        </p>
+        <p>
+          Your address is used only to send equin&rsquo;s product updates and
+          news, and is never shared. Every email has a link to unsubscribe, or
+          write to{" "}
+          <a className="consent-link" href={CONTACT_MAILTO}>
+            {CONTACT_EMAIL}
+          </a>{" "}
+          and we&rsquo;ll take you off the list.
         </p>
 
         <h2>Questions</h2>

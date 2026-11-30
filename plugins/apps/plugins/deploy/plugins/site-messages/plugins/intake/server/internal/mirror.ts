@@ -1,16 +1,16 @@
 import {
   defineMirrorSet,
   MirrorSet,
-  NeverMirrored,
 } from "@plugins/database/plugins/table-mirror/plugins/source/server";
 import { SITE_MESSAGES_MIRROR_SET_ID } from "../../core";
-import { siteMessages, siteMessagesSalt } from "./tables";
+import { siteMessages } from "./tables";
 
 /**
  * The `site_messages` mirror set: what the deploy app copies from a deployed
  * site's box (`apps/deploy/site-mirror`) so its inbox reads every message
  * locally. The notify and confirm jobs' updates reach the copy as changes,
- * the spam sweep's deletes as tombstones. The salted IP hash stays on the box.
+ * the spam sweep's deletes as tombstones. The salted IP hash stays on the box
+ * (its salt is visitor-guard's, never mirrored either).
  */
 export const siteMessagesMirror = defineMirrorSet({
   id: SITE_MESSAGES_MIRROR_SET_ID,
@@ -18,11 +18,4 @@ export const siteMessagesMirror = defineMirrorSet({
   omit: [siteMessages.ipHash],
 });
 
-export const siteMessagesMirrorContributions = [
-  MirrorSet(siteMessagesMirror),
-  NeverMirrored({
-    tables: [siteMessagesSalt],
-    reason:
-      "the install's salt is what makes a visitor's ip_hash reproducible from their IP; it never leaves the box",
-  }),
-];
+export const siteMessagesMirrorContributions = [MirrorSet(siteMessagesMirror)];
