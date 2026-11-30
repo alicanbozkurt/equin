@@ -5,7 +5,7 @@
 // December. Pure drawing and state; the engine says when and where.
 
 import type { Pt } from "@plugins/apps/plugins/isle/plugins/world/core";
-import type { Ctx, Rnd } from "./kit";
+import { canvas, ctx2d, type Ctx, type Rnd } from "./kit";
 
 // ---------------------------------------------------------------- sea serpent
 
@@ -308,35 +308,91 @@ export class Pokes {
 
 // ---------------------------------------------------------------- snow
 
-/** Snowflakes over the whole view (screen px), drifting with the camera. */
+// Snow lies in the world, not on the glass: each flake belongs to a cell of
+// the map, is sized in world px and falls on the ground under it, so it pans
+// and zooms with everything else. A flake fades in, drifts down its cell
+// swaying, and melts away where it lands; cells hash their own flakes, so
+// only the cells in view are drawn and density holds at every zoom.
+
+const SNOW_CELL = 160;
+const SNOW_PER_CELL = 3;
+/** The flake sprite's radius in its own px (drawn scaled to the flake's world size). */
+const FLAKE_R = 64;
+
+let flakeSprite: HTMLCanvasElement | null = null;
+
+/** A round flake: a solid core with a short soft edge, drawn large so it stays crisp zoomed in. */
+function flake(): HTMLCanvasElement {
+  if (flakeSprite) return flakeSprite;
+  const c = canvas(FLAKE_R * 2, FLAKE_R * 2);
+  const g = ctx2d(c);
+  const gr = g.createRadialGradient(
+    FLAKE_R,
+    FLAKE_R,
+    0,
+    FLAKE_R,
+    FLAKE_R,
+    FLAKE_R,
+  );
+  gr.addColorStop(0, "rgba(255,255,255,1)");
+  gr.addColorStop(0.55, "rgba(248,251,255,.95)");
+  gr.addColorStop(0.78, "rgba(235,242,252,.45)");
+  gr.addColorStop(1, "rgba(225,235,250,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, FLAKE_R * 2, FLAKE_R * 2);
+  flakeSprite = c;
+  return c;
+}
+
+/**
+ * Snowflakes over the world rect [x0, x1] × [y0, y1], drawn on `g` under the
+ * world transform (world px), `z` the zoom (screen px per world px).
+ */
 export function drawSnow(
   g: Ctx,
-  vw: number,
-  vh: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  z: number,
   t: number,
-  camX: number,
-  camY: number,
 ): void {
+  const sp = flake();
+  const cx0 = Math.floor(x0 / SNOW_CELL) - 1;
+  const cx1 = Math.floor(x1 / SNOW_CELL) + 1;
+  const cy0 = Math.floor(y0 / SNOW_CELL) - 1;
+  const cy1 = Math.floor(y1 / SNOW_CELL) + 1;
+  // zoomed far out the flakes are specks: thin them rather than paint a grey haze
+  const far = Math.min(1, Math.max(0, (z - 0.3) / 0.5));
   g.save();
-  g.fillStyle = "rgba(255,255,255,.85)";
-  const n = Math.round((vw * vh) / 9000);
-  for (let i = 0; i < n; i++) {
-    const h1 = frac(Math.sin(i * 12.9898) * 43758.5453);
-    const h2 = frac(Math.sin(i * 78.233) * 12543.1234);
-    const depth = 0.4 + frac(h1 * 7.1) * 0.6;
-    const r = 1 + depth * 1.8;
-    const x = mod(
-      h1 * vw - camX * 0.25 * depth + Math.sin(t * 0.8 + i) * 14 + t * 8,
-      vw + 20,
-    );
-    const y = mod(h2 * vh - camY * 0.25 * depth + t * 30 * depth, vh + 20);
-    g.globalAlpha = 0.45 + depth * 0.5;
-    g.beginPath();
-    g.arc(x - 10, y - 10, r, 0, Math.PI * 2);
-    g.fill();
-  }
+  for (let cy = cy0; cy <= cy1; cy++)
+    for (let cx = cx0; cx <= cx1; cx++)
+      for (let i = 0; i < SNOW_PER_CELL; i++) {
+        const k = cx * 7919 + cy * 104729 + i * 31337;
+        const h1 = frac(Math.sin(k * 12.9898) * 43758.5453);
+        const h2 = frac(Math.sin(k * 78.233) * 12543.1234);
+        const h3 = frac(Math.sin(k * 39.425) * 24634.6345);
+        if (h3 > 0.35 + 0.65 * far) continue;
+        // near flakes (big, quick) and far ones (small, slow, faint)
+        const depth = 0.35 + h3 * 0.65;
+        const r = 1.6 + depth * 2.6 + h1 * 1.2;
+        if (r * z < 0.5) continue;
+        const fall = 22 + depth * 26;
+        // a flake's life: one fall through its cell, then it melts and starts again at the top
+        const span = SNOW_CELL * 1.6;
+        const life = frac((t * fall) / span + h2);
+        const x =
+          (cx + h1) * SNOW_CELL +
+          Math.sin(t * (0.6 + h2 * 0.6) + h1 * 20) * (6 + depth * 8) +
+          life * span * 0.18;
+        const y = (cy + h2) * SNOW_CELL - span * 0.5 + life * span;
+        const a =
+          Math.min(1, life / 0.15, (1 - life) / 0.2) * (0.35 + depth * 0.55);
+        if (a <= 0.01) continue;
+        g.globalAlpha = a;
+        g.drawImage(sp, x - r, y - r, r * 2, r * 2);
+      }
   g.restore();
 }
 
 const frac = (v: number) => v - Math.floor(v);
-const mod = (v: number, m: number) => ((v % m) + m) % m;
