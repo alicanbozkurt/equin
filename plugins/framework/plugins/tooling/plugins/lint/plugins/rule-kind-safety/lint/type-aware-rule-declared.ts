@@ -3,6 +3,12 @@ import type { TSESTree } from "@typescript-eslint/utils";
 
 const createRule = lintRuleCreator(import.meta.url);
 
+/** A non-spread member of an object literal (typescript-eslint 8.74 widened `Property` to object patterns too). */
+type ObjectProperty = Exclude<
+  TSESTree.ObjectLiteralElement,
+  TSESTree.SpreadElement
+>;
+
 /** Keys that name the parser services: a call's callee, a member, a binding. */
 const SERVICES_CALL = "getParserServices";
 const SERVICES_MEMBER = "parserServices";
@@ -16,9 +22,9 @@ function keyName(key: TSESTree.Node): string | undefined {
 function property(
   obj: TSESTree.ObjectExpression,
   name: string,
-): TSESTree.Property | undefined {
+): ObjectProperty | undefined {
   return obj.properties.find(
-    (p): p is TSESTree.Property =>
+    (p): p is ObjectProperty =>
       p.type === "Property" && !p.computed && keyName(p.key) === name,
   );
 }

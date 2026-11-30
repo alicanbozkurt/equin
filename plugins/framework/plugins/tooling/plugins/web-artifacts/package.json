@@ -11,11 +11,11 @@
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^5.2.0",
     "cjs-module-lexer": "^2.3.0",
-    "es-module-lexer": "^3.0.4",
+    "es-module-lexer": "^3.0.5",
     "esbuild": "^0.28.2",
-    "rolldown": "~1.3.2",
+    "rolldown": "~1.3.4",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "devDependencies": {
     "@types/babel__core": "^7.20.5"

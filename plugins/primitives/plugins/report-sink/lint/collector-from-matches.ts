@@ -4,12 +4,18 @@ import { declaringPlugin } from "./sink-owner";
 
 const createRule = lintRuleCreator(import.meta.url);
 
+/** A non-spread member of an object literal (typescript-eslint 8.74 widened `Property` to object patterns too). */
+type ObjectProperty = Exclude<
+  TSESTree.ObjectLiteralElement,
+  TSESTree.SpreadElement
+>;
+
 function prop(
   obj: TSESTree.ObjectExpression,
   name: string,
-): TSESTree.Property | undefined {
+): ObjectProperty | undefined {
   return obj.properties.find(
-    (p): p is TSESTree.Property =>
+    (p): p is ObjectProperty =>
       p.type === "Property" &&
       !p.computed &&
       p.key.type === "Identifier" &&
