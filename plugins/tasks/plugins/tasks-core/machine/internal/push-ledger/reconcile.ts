@@ -22,6 +22,7 @@ import { ensureMainWorktreeRoot } from "@plugins/infra/plugins/worktree/server";
 import { insertPush } from "../../../server/internal/mutations/pushes";
 import { planLedger } from "../../../server/internal/push-ledger/plan";
 import { readMainCommits } from "./read-main";
+import type { TrailerCommit } from "../../../core";
 import { ledgerWalkStart } from "../../../server/internal/push-ledger/walk-bound";
 import {
   attemptIdsByConversation,
@@ -39,8 +40,17 @@ export interface ReconcileResult {
   deferred: number;
 }
 
+/** A reconcile's result, and the commits it left deferred — what an
+ * attribution change can make attributable later (see `reofferDeferred`). */
+export interface ReconcileRun {
+  readonly result: ReconcileResult;
+  readonly deferred: readonly TrailerCommit[];
+}
+
 /**
- * Re-derive the ledger from `main`, bounded by a COVERAGE frontier.
+ * Re-derive the ledger from `main` at `tip` (a sha the caller read once, so
+ * the walk covers exactly the tip its freshness signature names), bounded by
+ * a COVERAGE frontier.
  *
  * Two bounds, and the earlier wins: the ledger's own high-water mark minus a day
  * (what a backend that was down for a month must catch up on) and a fixed window
@@ -58,12 +68,46 @@ export interface ReconcileResult {
  * "retry on the next read" rather than a half-applied walk cached as settled
  * truth.
  */
-export async function reconcilePushLedger(): Promise<ReconcileResult> {
+export async function reconcilePushLedger(tip: string): Promise<ReconcileRun> {
   const mainRepoRoot = await ensureMainWorktreeRoot();
   const newest = await newestPushCommittedAt();
   const since = ledgerWalkStart(newest, new Date());
-  const commits = await readMainCommits(mainRepoRoot, since);
-  if (commits.length === 0) return { scanned: 0, inserted: 0, deferred: 0 };
+  const commits = await readMainCommits(mainRepoRoot, since, tip);
+  return planAndInsert(commits);
+}
+
+/**
+ * Re-offer the commits a walk of the SAME tip left deferred, after this
+ * database's attribution set moved (a conversation inserted or moved) — no git.
+ *
+ * Why it writes what a full re-walk of the same tip would: the walk would read
+ * the same commits (or fewer — its window only moves forward, so a deferred
+ * commit is re-offered here a little past the horizon a walk stops at, which
+ * only errs towards completeness), and every one it did not defer is either
+ * already a row (`have`) or was inserted by that walk; attribution only grows
+ * a deferred commit into a row. The one way a covered commit leaves `have` is
+ * its row being deleted — by its attempt's delete cascade, which takes the
+ * attempt's conversations with it, so the commit is no longer attributable to
+ * a walk either. (A conversation MOVED off that attempt first would keep it
+ * attributable; `moveConversationToAttempt` has no production caller today,
+ * and if it gains one, the ledger rows it strands are its to re-derive.) So
+ * re-planning the deferred alone writes the rows a re-walk would — at the cost of three indexed reads over a few dozen ids instead of a
+ * month of `git log` (2,251 commits on Nov 30, 0.65–0.9 s under load), which
+ * every conversation insert used to put on the next reader's path
+ * (report-1796054426-8x6g2u).
+ */
+export async function reofferDeferred(
+  deferred: readonly TrailerCommit[],
+): Promise<ReconcileRun> {
+  return planAndInsert(deferred);
+}
+
+async function planAndInsert(
+  commits: readonly TrailerCommit[],
+): Promise<ReconcileRun> {
+  if (commits.length === 0) {
+    return { result: { scanned: 0, inserted: 0, deferred: 0 }, deferred: [] };
+  }
 
   const have = await existingPushShas(commits.map((c) => c.sha));
   const attemptByConversation = await attemptIdsByConversation([
@@ -86,5 +130,12 @@ export async function reconcilePushLedger(): Promise<ReconcileResult> {
   for (const row of rows) {
     if (await insertPush(row)) inserted += 1;
   }
-  return { scanned: commits.length, inserted, deferred: deferred.length };
+  return {
+    result: {
+      scanned: commits.length,
+      inserted,
+      deferred: deferred.length,
+    },
+    deferred,
+  };
 }

@@ -12,7 +12,8 @@ import {
 } from "../../../core";
 
 /**
- * `main`'s trailer-bearing commits, newest first.
+ * `main`'s trailer-bearing commits, newest first, as of `tip` (a sha or a
+ * ref name).
  *
  * `since` bounds the walk; `null` walks the whole history, which is only the
  * right answer for an empty ledger. Throws on any git failure — a failed read
@@ -22,6 +23,7 @@ import {
 export async function readMainCommits(
   mainRepoRoot: string,
   since: Date | null,
+  tip: string,
 ): Promise<TrailerCommit[]> {
   const raw = await runGit(
     [
@@ -29,7 +31,7 @@ export async function readMainCommits(
       "--no-color",
       ...(since ? [`--since=${since.toISOString()}`] : []),
       `--format=${TRAILER_LOG_FORMAT}`,
-      "refs/heads/main",
+      tip,
     ],
     mainRepoRoot,
   );

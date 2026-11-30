@@ -97,7 +97,7 @@ test("reads a trailer-bearing commit, newest first", async () => {
     await commit(repo, "first", { conv: "conv-1", push: "push-a" });
     await commit(repo, "second", { conv: "conv-1", push: "push-b" });
 
-    const commits = await readMainCommits(repo, null);
+    const commits = await readMainCommits(repo, null, "refs/heads/main");
 
     expect(commits.map((c) => c.subject)).toEqual(["second", "first"]);
     expect(commits[0]?.conversationId).toBe("conv-1");
@@ -111,7 +111,7 @@ test("reads commits stamped under the legacy and the current keys alike", async 
     await commit(repo, "old", { conv: "conv-1", push: "push-a", legacy: true });
     await commit(repo, "new", { conv: "conv-2", push: "push-b" });
 
-    const commits = await readMainCommits(repo, null);
+    const commits = await readMainCommits(repo, null, "refs/heads/main");
 
     expect(commits.map((c) => [c.subject, c.conversationId, c.pushId])).toEqual(
       [
@@ -129,7 +129,7 @@ test("skips a commit that carries no trailers", async () => {
     await commit(repo, "untrailered");
     await commit(repo, "trailered", { conv: "conv-1", push: "push-a" });
 
-    const commits = await readMainCommits(repo, null);
+    const commits = await readMainCommits(repo, null, "refs/heads/main");
 
     expect(commits.map((c) => c.subject)).toEqual(["trailered"]);
   });
@@ -151,10 +151,11 @@ test("`since` bounds the walk to recent commits", async () => {
       "2026-08-17T00:00:00Z",
     );
 
-    const all = await readMainCommits(repo, null);
+    const all = await readMainCommits(repo, null, "refs/heads/main");
     const bounded = await readMainCommits(
       repo,
       new Date("2026-06-01T00:00:00Z"),
+      "refs/heads/main",
     );
 
     expect(all.map((c) => c.subject)).toEqual(["recent", "ancient"]);
@@ -164,14 +165,16 @@ test("`since` bounds the walk to recent commits", async () => {
 
 test("a repo with no trailer-bearing commits reads as empty, not as a failure", async () => {
   await withRepo(async (repo) => {
-    expect(await readMainCommits(repo, null)).toEqual([]);
+    expect(await readMainCommits(repo, null, "refs/heads/main")).toEqual([]);
   });
 });
 
 test("an unreadable repo THROWS rather than resolving to no commits", async () => {
   const root = mkdtempSync(join(tmpdir(), "sg-push-ledger-nogit-"));
   try {
-    expect(readMainCommits(root, null)).rejects.toBeInstanceOf(Error);
+    expect(
+      readMainCommits(root, null, "refs/heads/main"),
+    ).rejects.toBeInstanceOf(Error);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

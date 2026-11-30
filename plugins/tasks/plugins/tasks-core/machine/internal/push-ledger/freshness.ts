@@ -20,7 +20,12 @@ import { lastKnownMainSha } from "@plugins/infra/plugins/git/plugins/git-watcher
 import { withHeavyReadSlot } from "@plugins/infra/plugins/host/plugins/host-read-pool/server";
 import { createSignedMemo } from "@plugins/infra/plugins/git/plugins/git-read-cache/server";
 import { attributionGeneration } from "../../../server/internal/push-ledger/attribution";
-import { reconcilePushLedger, type ReconcileResult } from "./reconcile";
+import type { TrailerCommit } from "../../../core";
+import {
+  reconcilePushLedger,
+  reofferDeferred,
+  type ReconcileResult,
+} from "./reconcile";
 
 // The ledger is one global projection of one ref, so the memo has one key. (The
 // memo is keyed per-worktree for its usual git-state callers; here the "state"
@@ -54,7 +59,8 @@ async function mainTip(tip: LedgerTip): Promise<string> {
 
 /**
  * The memo's fingerprint, over BOTH of the reconcile's inputs: `main`'s history
- * and this database's attributable conversation set (see ./attribution.ts).
+ * (the tip, resolved once by the caller) and this database's attributable
+ * conversation set (see ./attribution.ts).
  *
  * A signature over the tip alone is not a fingerprint of the compute — it is a
  * fingerprint of half of it, and the memo's contract is the whole. That half was
@@ -62,10 +68,26 @@ async function mainTip(tip: LedgerTip): Promise<string> {
  * attributable arrived, the tip had not moved, so the memo answered from cache
  * and the ledger stayed incomplete until some unrelated push advanced `main`.
  */
-async function ledgerSignature(tip: LedgerTip): Promise<string> {
-  const sha = await mainTip(tip);
-  return `${sha}:${attributionGeneration()}`;
+function ledgerSignature(tip: string): string {
+  return `${tip}:${attributionGeneration()}`;
 }
+
+/**
+ * The last re-derivation: the tip it covered and the commits it left deferred.
+ * The two inputs move at very different costs, so a miss pays for the one
+ * that moved: a new tip walks `main` (git, a month of history), a new
+ * attribution generation over the SAME tip only re-offers these commits (three
+ * indexed reads, no git — `reofferDeferred` says why that is exact). A
+ * conversation is inserted at every agent launch (13–16/h on main, Nov 30),
+ * against a few `main` advances an hour, and the advances are re-derived by the
+ * ref reaction off the read path — so before this split nearly every miss a
+ * reader paid was a full walk for an attribution change
+ * (report-1796054426-8x6g2u: attempt-work opens waiting 0.8–1.0 s on it).
+ *
+ * Written only by the memo's compute, which runs one at a time for the one
+ * key; a throw leaves it as the last successful run left it.
+ */
+let lastRun: { tip: string; deferred: readonly TrailerCommit[] } | null = null;
 
 // A signature hit short-circuits before any heavy slot is acquired, concurrent
 // callers collapse onto one execution, and — the part that matters here — the
@@ -73,14 +95,23 @@ async function ledgerSignature(tip: LedgerTip): Promise<string> {
 // signature unadvanced, so the next call retries rather than inheriting a
 // half-applied walk as settled truth.
 //
-// The two tips share ONE entry: a reconcile walks git's `main` whichever tip
-// asked, so an entry signed on the git tip is exactly as covering as one signed
-// on the watched tip when they agree — and when they do not, the stale one
-// misses and re-runs a reconcile that inserts nothing.
-const ledgerMemo = createSignedMemo<ReconcileResult, LedgerTip>({
+// The input is the resolved tip, so the walk reads exactly the sha its
+// signature names. Every caller's tip shares ONE entry: an entry signed on the
+// git tip is exactly as covering as one signed on the watched tip when they
+// agree — and when they do not, the stale one misses and re-runs a reconcile
+// that inserts nothing.
+const ledgerMemo = createSignedMemo<ReconcileResult, string>({
   name: "push-ledger",
-  signature: (_key, tip) => ledgerSignature(tip),
-  compute: () => withHeavyReadSlot(() => reconcilePushLedger()),
+  signature: async (_key, tip) => ledgerSignature(tip),
+  compute: async (_key, tip) => {
+    const last = lastRun;
+    const run =
+      last?.tip === tip
+        ? await reofferDeferred(last.deferred)
+        : await withHeavyReadSlot(() => reconcilePushLedger(tip));
+    lastRun = { tip, deferred: run.deferred };
+    return run.result;
+  },
 });
 
 /**
@@ -89,12 +120,12 @@ const ledgerMemo = createSignedMemo<ReconcileResult, LedgerTip>({
  *
  * Free when neither `main` nor this database's conversation set has moved since
  * the last one — which, with the ref reaction running, is the overwhelmingly
- * common case. Throws when git or the
- * database is unreadable: a caller must never be handed a ledger that silently
- * failed to catch up.
+ * common case; a conversation set that moved alone costs a few indexed reads.
+ * Throws when git or the database is unreadable: a caller must never be handed
+ * a ledger that silently failed to catch up.
  */
-export function ensurePushLedgerFresh(
+export async function ensurePushLedgerFresh(
   tip: LedgerTip,
 ): Promise<ReconcileResult> {
-  return ledgerMemo.get(LEDGER_KEY, { input: tip });
+  return ledgerMemo.get(LEDGER_KEY, { input: await mainTip(tip) });
 }

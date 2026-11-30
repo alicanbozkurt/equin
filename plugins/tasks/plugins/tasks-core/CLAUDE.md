@@ -95,7 +95,10 @@ seeded rows ARE the ledger.
 - `freshness.ts` (machine) — `ensurePushLedgerFresh()`, one `createSignedMemo` signed on
   `main`'s tip AND the attribution generation. A signature hit costs a string
   compare; a failed reconcile leaves the signature unadvanced so the next call
-  retries.
+  retries. A miss pays only for the input that moved: a new tip walks `main`
+  at that sha; a new generation over the same tip re-offers only the last
+  run's deferred commits (`reofferDeferred`, no git). Every agent launch
+  bumps the generation, so never send that path back through a walk.
 - `raw-reads.ts` — the ungated reads the reconcile itself needs, kept in their own
   file so re-entering the gate from inside a reconcile has no spelling.
 - `reaction.ts` (machine) — the push half, a `defineRefReaction` on `refs/heads/main`.
