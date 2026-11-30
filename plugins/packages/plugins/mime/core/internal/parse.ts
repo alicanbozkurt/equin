@@ -46,7 +46,22 @@ export type ParsedMimeMessage = {
 
 type Part = { headers: Map<string, string>; body: string };
 
+/** Text in an unknown parameter charset: read as Latin-1 (WHATWG's windows-1252). */
 const latin1 = new TextDecoder("latin1");
+
+/**
+ * `bytes` as a string of one char per byte (char code = byte), so a part's
+ * bytes come back exactly (`binary`). Not `TextDecoder("latin1")`: WHATWG
+ * maps that label to windows-1252, which turns bytes 0x80–0x9F into other
+ * code points — an 8-bit UTF-8 body (`€` is E2 82 AC) would not round-trip.
+ */
+function byteString(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return out;
+}
 
 /** A header block (unfolded) as lower-cased name → its first value. */
 function readHeaders(block: string): Map<string, string> {
@@ -60,7 +75,7 @@ function readHeaders(block: string): Map<string, string> {
   return out;
 }
 
-/** A part's header block and body; the text is the bytes read as latin1, one char per byte. */
+/** A part's header block and body; the text is the bytes, one char per byte (`byteString`). */
 function splitPart(raw: string): Part {
   const m = /\r?\n\r?\n/.exec(raw);
   if (m === null) return { headers: readHeaders(raw), body: "" };
@@ -179,7 +194,7 @@ function textOf(p: Part): ParsedMimeBody {
  * are not attachments are its bodies; every other leaf is an attachment.
  */
 export function parseMimeMessage(mime: Uint8Array): ParsedMimeMessage {
-  const parsed = splitPart(latin1.decode(mime));
+  const parsed = splitPart(byteString(mime));
   // A single-part message's body ends with the message's own line break, as
   // a multipart's part ends with the delimiter's (which `leaves` drops).
   const root = mainValue(parsed.headers.get("content-type")).startsWith(

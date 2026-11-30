@@ -51,8 +51,8 @@ export const ReaderMessageSchema = z.object({
   cc: AddressListSchema,
   replyTo: AddressListSchema,
   subject: z.string(),
-  /** ISO instant. */
-  date: z.string(),
+  /** ISO instant; null for an attached message that names no (readable) date. */
+  date: z.string().nullable(),
   unread: z.boolean(),
   starred: z.boolean(),
   isDraft: z.boolean(),
@@ -123,6 +123,19 @@ export type MailThreadRefusal = (typeof MAIL_THREAD_REFUSALS)[number];
 export const mailThread = liveValue("mail.thread", {
   schema: ReaderThreadSchema,
   params: ["id"],
+  refusals: MAIL_THREAD_REFUSALS,
+});
+
+/**
+ * One message as the reader draws it, by thread and message id — a message
+ * of the thread, or one attached to another (`attachedMessageId`: a
+ * forwarded mail, read from its part's bytes). What the attachment pane
+ * reads: the file it shows, and an attached message whole. Re-pushed when
+ * the cache learns the thread moved.
+ */
+export const mailMessage = liveValue("mail.message", {
+  schema: ReaderMessageSchema,
+  params: ["threadId", "messageId"],
   refusals: MAIL_THREAD_REFUSALS,
 });
 

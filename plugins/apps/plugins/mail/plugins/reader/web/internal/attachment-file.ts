@@ -2,13 +2,17 @@ import { assetPath } from "@plugins/infra/plugins/endpoints/core";
 import type { AssetFile } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import {
   attachmentType,
+  isAttachedMessage,
   mailAttachment,
   type ReaderAttachment,
 } from "../../core";
 
 /** The name a file of a message is shown and saved under. */
-export function attachmentName(a: Pick<ReaderAttachment, "filename">): string {
-  return a.filename === "" ? "Attachment" : a.filename;
+export function attachmentName(
+  a: Pick<ReaderAttachment, "filename" | "mimeType">,
+): string {
+  if (a.filename !== "") return a.filename;
+  return isAttachedMessage(a) ? "Attached message.eml" : "Attachment";
 }
 
 /**
@@ -19,7 +23,7 @@ export function attachmentName(a: Pick<ReaderAttachment, "filename">): string {
 export function attachmentFile(
   threadId: string,
   messageId: string,
-  a: Pick<ReaderAttachment, "partId" | "filename">,
+  a: Pick<ReaderAttachment, "partId" | "filename" | "mimeType">,
 ): AssetFile {
   return {
     fs: "asset",

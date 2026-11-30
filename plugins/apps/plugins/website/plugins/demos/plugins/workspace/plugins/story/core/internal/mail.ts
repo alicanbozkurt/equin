@@ -144,6 +144,71 @@ ${rows([
     "Casa do Beco · Beco das Flores 7, Alfama, Lisbon · reservas@casadobeco.example",
 });
 
+// ── The fado house's reservation, forwarded by the guesthouse as a message ──
+
+/** The text file the fado house attached to its confirmation. */
+const TASCA_DIRECTIONS = [
+  "Tasca da Lua, how to find us",
+  "",
+  "Rua da Rosa 41, Bairro Alto, first floor. There is no sign:",
+  "look for the green door between the bakery and the barber,",
+  "and ring the bell marked LUA.",
+  "",
+  "Nearest stop: Elevador da Gloria (top), 4 minutes on foot.",
+].join("\n");
+
+/**
+ * The fado house's confirmation as the guesthouse got it, forwarded on to
+ * Demo attached whole (`message/rfc822`): its own HTML body and its own file.
+ */
+const TASCA_RESERVATION_EML = new TextEncoder().encode(
+  [
+    "From: Tasca da Lua <reservas@tascadalua.example>",
+    "To: Casa do Beco <reservas@casadobeco.example>",
+    "Subject: Reservation confirmed: Saturday 12 December, 2 seats",
+    "Date: Mon, 30 Nov 2026 18:42:00 +0000",
+    "Message-ID: <reservation-1212-6@tascadalua.example>",
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="tasca-mixed"',
+    "",
+    "--tasca-mixed",
+    'Content-Type: multipart/alternative; boundary="tasca-alt"',
+    "",
+    "--tasca-alt",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "Your reservation is confirmed: Saturday 12 December, doors 21:00, singing from 21:30. Table 6, 2 seats, under the name Demo.",
+    "--tasca-alt",
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    card({
+      brand: "Tasca da Lua · Bairro Alto",
+      accent: "#7c3aed",
+      body: `<p style="margin:0 0 16px">Boa noite Mariana,</p>
+<p style="margin:0 0 16px">Your guests' seats are kept. We sing from 21:30; please arrive by 21:15, the door closes when the first fado begins.</p>
+${rows([
+  ["Date", "Saturday 12 December"],
+  ["Doors", "21:00"],
+  ["Table", "6"],
+  ["Seats", "2, under the name Demo"],
+  ["Minimum", "€15 per person (food and wine)"],
+])}
+<p style="margin:16px 0 0">How to find us is attached.</p>`,
+      footer:
+        "Tasca da Lua · Rua da Rosa 41, Bairro Alto · reservas@tascadalua.example",
+    }),
+    "--tasca-alt--",
+    "--tasca-mixed",
+    'Content-Type: text/plain; charset=utf-8; name="How to find us.txt"',
+    'Content-Disposition: attachment; filename="How to find us.txt"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    btoa(TASCA_DIRECTIONS),
+    "--tasca-mixed--",
+    "",
+  ].join("\r\n"),
+);
+
 // ── The concert hall's newsletter, its picture inline (cid:) ──
 
 const HALL = {
@@ -513,12 +578,17 @@ const THREADS: MailFixtureThread[] = [
       from: GUESTHOUSE,
       to: [DEMO],
       subject: "Re: Booking confirmed: Casa do Beco, 11–15 December",
-      text: "Olá Demo,\n\nYour friend has good taste — that must be Tasca da Lua, upstairs in Bairro Alto, and it has never had a sign. We reserved two seats for Saturday at 21:30 (doors at 21:00, table 6). The ticket is attached: show it on your phone at the door.\n\nAté breve,\nMariana, Casa do Beco",
+      text: "Olá Demo,\n\nYour friend has good taste — that must be Tasca da Lua, upstairs in Bairro Alto, and it has never had a sign. We reserved two seats for Saturday at 21:30 (doors at 21:00, table 6). The ticket is attached: show it on your phone at the door. I forwarded you their confirmation too, it says how to find the door.\n\nAté breve,\nMariana, Casa do Beco",
       attachments: [
         {
           filename: "Fado night ticket.pdf",
           mimeType: "application/pdf",
           source: { dataPath: "home/Fado night ticket.pdf" },
+        },
+        {
+          filename: "Reservation confirmed - Tasca da Lua.eml",
+          mimeType: "message/rfc822",
+          source: { bytes: TASCA_RESERVATION_EML },
         },
       ],
       mailboxes: ["inbox", LISBON],

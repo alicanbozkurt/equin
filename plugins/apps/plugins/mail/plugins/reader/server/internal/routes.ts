@@ -11,7 +11,12 @@ import {
   mailCache,
   MailThreadUnavailableError,
 } from "@plugins/apps/plugins/mail/plugins/cache/server";
-import { attachmentType } from "../../core";
+import { parseMimeMessage } from "@plugins/packages/plugins/mime/core";
+import {
+  attachedMessageParent,
+  attachmentType,
+  isAttachedMessage,
+} from "../../core";
 import { verifyMail } from "./sign";
 import { refused, UNTRUSTED_HEADERS } from "./untrusted";
 
@@ -45,18 +50,24 @@ async function partUuid(parts: readonly string[]): Promise<string> {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+type Part = { bytes: Uint8Array; filename: string; mime: string };
+
 /**
  * A part's bytes and description: from infra/attachments when this part was
  * imported (its id derived from the part), else from the provider through
  * the Mail cache, then imported. Unlinked, an import is reclaimed by the
- * attachments sweep — the next open fetches it again. Throws the cache's
- * `MailThreadUnavailableError` when the provider cannot answer.
+ * attachments sweep — the next open fetches it again. A part of an attached
+ * message (`attachedMessageId`) is read from the part holding that message,
+ * parsed. Throws the cache's `MailThreadUnavailableError` when the provider
+ * cannot answer, `gone` when there is no such part.
  */
 export async function readPart(
   threadId: string,
   messageId: string,
   partId: string,
-): Promise<{ bytes: Uint8Array; filename: string; mime: string }> {
+): Promise<Part> {
+  const parent = attachedMessageParent(messageId);
+  if (parent !== null) return attachedPart(threadId, parent, partId);
   const id = await partUuid([threadId, messageId, partId]);
   const held = await getAttachment(id);
   if (held !== null) {
@@ -83,12 +94,37 @@ export async function readPart(
   return { bytes, filename, mime };
 }
 
+/** Part `partId` (its index) of the message held in part `parent.partId` of `parent.messageId`. */
+async function attachedPart(
+  threadId: string,
+  parent: { messageId: string; partId: string },
+  partId: string,
+): Promise<Part> {
+  const holder = await readPart(threadId, parent.messageId, parent.partId);
+  const leaf =
+    /^\d+$/.test(partId) &&
+    isAttachedMessage({ mimeType: holder.mime, filename: holder.filename })
+      ? parseMimeMessage(holder.bytes).attachments[Number(partId)]
+      : undefined;
+  if (leaf === undefined) {
+    throw new MailThreadUnavailableError(
+      "gone",
+      `No part ${partId} in the message attached as part ${parent.partId} of message ${parent.messageId}`,
+    );
+  }
+  return {
+    bytes: leaf.bytes,
+    filename: leaf.filename || `attachment-${partId}`,
+    mime: leaf.mimeType || "application/octet-stream",
+  };
+}
+
 /** {@link readPart}, a provider that cannot answer as the route's refusal. */
 async function partBytes(
   threadId: string,
   messageId: string,
   partId: string,
-): Promise<{ bytes: Uint8Array; filename: string; mime: string } | Response> {
+): Promise<Part | Response> {
   try {
     return await readPart(threadId, messageId, partId);
   } catch (err) {

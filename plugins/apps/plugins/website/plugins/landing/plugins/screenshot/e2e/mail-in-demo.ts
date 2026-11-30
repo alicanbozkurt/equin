@@ -12,7 +12,9 @@
  *  2. opens the concert hall's newsletter: its HTML body renders in the
  *     reader's frame, its inline (`cid:`) picture drawn from the worker;
  *  3. opens the Lisbon guesthouse thread: its PDF ticket is offered as a file
- *     (not "not available here");
+ *     (not "not available here"); its forwarded reservation (an attached
+ *     `.eml`) opens beside the thread as a message — its HTML body framed,
+ *     its own text file opening in the file viewer;
  *  4. marks a thread Done: it leaves the Inbox, and the Done view holds it;
  *  5. composes and sends a message to a `.example` address: once the
  *     undo-send delay passes, the outbox says "Message sent" and Sent lists it;
@@ -107,6 +109,10 @@ const PDF_THREAD = threadWith(
   (m) => (m.attachments ?? []).some((a) => a.filename === PDF),
   PDF,
 );
+/** The fado house's reservation, forwarded in the guesthouse thread as an attached message. */
+const EML = "Reservation confirmed - Tasca da Lua.eml";
+/** The attached message's own file. */
+const EML_FILE = "How to find us.txt";
 /** The thread marked Done: the newest plain Inbox thread no other step opens. */
 const DONE_THREAD = (() => {
   const id = INBOX.find(
@@ -255,6 +261,60 @@ await withBrowser(async (h) => {
     (await ticket.getAttribute("href")) ?? "none",
   );
   await snap(page, OUT, "3-pdf-thread");
+
+  // ── 3b. the forwarded reservation, an attached message ──────────────────
+  await embedRoot(page)
+    .locator(`[data-mail-thread="${PDF_THREAD.id}"]`)
+    .getByRole("button", { name: new RegExp(EML.replace(/\./g, "\\.")) })
+    .first()
+    .click();
+  const attached = embedRoot(page).locator("[data-mail-attached-message]");
+  const attachedFrame = attached.locator("iframe").first();
+  await renders(
+    `${EML} opens as a message, its HTML body framed`,
+    async () =>
+      (await attachedFrame.count()) === 0
+        ? ""
+        : await attachedFrame.contentFrame().locator("body").innerText(),
+    (text) => text.includes("Table") && text.includes("21:00"),
+  );
+  await renders(
+    "the attached message shows its subject and its own file",
+    async () => ({
+      subject: await attached
+        .getByText("Reservation confirmed: Saturday 12 December, 2 seats")
+        .count(),
+      file: await attached
+        .getByRole("button", {
+          name: new RegExp(EML_FILE.replace(/\./g, "\\.")),
+        })
+        .count(),
+    }),
+    (v) => v.subject > 0 && v.file > 0,
+  );
+  await snap(page, OUT, "3b-attached-message");
+  // The site's cookie prompt sits over the pane's foot, where the file is.
+  const reject = page.getByRole("button", { name: "Reject" });
+  if ((await reject.count()) > 0) await reject.first().click();
+  await attached
+    .getByRole("button", { name: new RegExp(EML_FILE.replace(/\./g, "\\.")) })
+    .first()
+    .click();
+  await renders(
+    `its ${EML_FILE} opens in the file viewer, read from inside the message`,
+    () => embedRoot(page).getByText("green door").count(),
+    (n) => n > 0,
+  );
+  await snap(page, OUT, "3c-attached-message-file");
+  // Close the two attachment panes (rightmost first), back to the thread.
+  for (let i = 0; i < 2; i++) {
+    await embedRoot(page).getByRole("button", { name: "Close" }).last().click();
+  }
+  await renders(
+    "the attachment panes close, the thread stays",
+    () => attached.count(),
+    (n) => n === 0,
+  );
 
   // ── 4. Done: the thread leaves the Inbox ────────────────────────────────
   await embedRoot(page).getByRole("button", { name: "Close" }).first().click();

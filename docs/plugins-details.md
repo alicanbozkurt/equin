@@ -7826,7 +7826,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `localMail`
               - Cross-plugin:
                 - Imported by: `apps/mail/fixtures`
-        - **`reader`** — The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files: an image as a thumbnail chip opening the image viewer (the thread's images one gallery), a file the file viewer previews (PDF, media, text, markdown, HTML…) opening the attachment pane beside the thread (/mail/attachment/<thread>/<message>/<part>: the file viewer over the attachment route's bytes as an untrusted endpoint-served file, its renderer tabs in the header), anything else downloaded — each with a Download beside it. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened in a tab. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
+        - **`reader`** — The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files: an image as a thumbnail chip opening the image viewer (the thread's images one gallery), a file the file viewer previews (PDF, media, text, markdown, HTML…) opening the attachment pane beside the thread (/mail/attachment/<thread>/<message>/<part>: the file viewer over the attachment route's bytes as an untrusted endpoint-served file, its renderer tabs in the header), anything else downloaded — each with a Download beside it. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened in a tab. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved; mail.message — one message of a thread or one attached to another (a forwarded mail, message/rfc822, addressed <message>~<part> and parsed from that part, its own parts served through the same routes) — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
           - Web:
             - Slots: `mail-attachment.actions`
             - Slot contributors:
@@ -7869,6 +7869,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Server:
             - Contributes:
               - `resource.declare` "mail.inline-images"
+              - `resource.declare` "mail.message"
               - `resource.declare` "mail.thread"
             - Uses:
               - `apps/mail/cache.mailCache`
@@ -7889,6 +7890,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `verifyMail`
             - Resources:
               - `mail.inline-images` (push, notified, capped: MAIL_INLINE_IMAGES_MAX)
+              - `mail.message` (push, notified, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
               - `mail.thread` (push, notified, whole: the mailboxes one thread is in: a handful of labels, capped: READER_MESSAGES_MAX, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
             - Routes:
               - `GET /api/mail/inline/:sig`
@@ -7911,14 +7913,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ReaderMessage`
               - `ReaderThread`
             - Exports (values):
+              - `assertThreadMessageId`
+              - `attachedMessageId`
+              - `attachedMessageParent`
               - `attachmentType`
               - `inlineImageToken`
+              - `isAttachedMessage`
               - `MAIL_INLINE_IMAGES_MAX`
               - `MAIL_THREAD_REFUSALS`
               - `mailAttachment`
               - `mailImageProxy`
               - `mailInlineImages`
               - `mailInlinePart`
+              - `mailMessage`
               - `mailThread`
               - `READER_MESSAGES_MAX`
               - `ReaderAttachmentSchema`
@@ -48025,6 +48032,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/mail/compose`
           - `apps/mail/providers/gmail`
           - `apps/mail/providers/local`
+          - `apps/mail/reader`
       - Exemptions:
         - Exempts itself from:
           - `endpoints/no-raw-content-disposition` — `core/internal/build.ts` (sanctioned)

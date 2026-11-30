@@ -1151,6 +1151,7 @@ export const hostReads: readonly {
   { key: "mail.draft", needsMachine: false },
   { key: "mail.inline-images", needsMachine: false },
   { key: "mail.mailboxes", needsMachine: false },
+  { key: "mail.message", needsMachine: false },
   { key: "mail.signature", needsMachine: false },
   { key: "mail.thread", needsMachine: false },
   { key: "mail.thread-enrichment", needsMachine: false },

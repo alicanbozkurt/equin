@@ -20,15 +20,31 @@ import {
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { mailApp } from "@plugins/apps/plugins/mail/plugins/shell/core";
-import { mailThread, type ReaderAttachment, type ReaderThread } from "../core";
+import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
+import {
+  Inset,
+  Stack,
+} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { ImageGallery } from "@plugins/primitives/plugins/overlay/plugins/image-viewer/web";
+import {
+  attachedMessageId,
+  isAttachedMessage,
+  mailMessage,
+  type ReaderAttachment,
+  type ReaderMessage,
+} from "../core";
 import { attachmentFile, attachmentName } from "./internal/attachment-file";
+import { OpenMessage } from "./components/thread-reader";
 
 /**
- * One file of a message in the file viewer, beside the thread:
+ * One file of a message, beside the thread:
  * `/mail/attachment/<thread>/<message>/<part>`. Its whole address is its own (no
- * parent route): it reads the thread for the file's name and opens the
- * attachment route's bytes as an endpoint-served file (a stranger's: nothing
- * in it runs). The renderer tabs sit in the pane's header.
+ * parent route): it reads the message (`mailMessage` — one of the thread's,
+ * or one attached to another) for the file. An attached message (a forwarded
+ * mail) is drawn as the reader draws a message; any other file in the file
+ * viewer, over the attachment route's bytes as an endpoint-served file (a
+ * stranger's: nothing in it runs), its renderer tabs in the pane's header.
  */
 export const mailAttachmentPane = Pane.define({
   route: defineRoute({
@@ -47,27 +63,26 @@ type AttachmentParams = {
   partId: string;
 };
 
-/** The file `params` names in a thread as read (`null`: not in it any more). */
+/** The file `partId` names in a message as read (`null`: not in it any more). */
 function findAttachment(
-  thread: ReaderThread,
-  { messageId, partId }: AttachmentParams,
+  message: ReaderMessage,
+  partId: string,
 ): ReaderAttachment | null {
-  return (
-    thread.messages
-      .find((m) => m.id === messageId)
-      ?.attachments.find((a) => a.partId === partId) ?? null
-  );
+  return message.attachments.find((a) => a.partId === partId) ?? null;
 }
 
 function useAttachmentTitle(params: AttachmentParams): string | undefined {
-  const read = useLive(mailThread, { id: params.threadId });
-  // Unknown until the thread is read (or when it cannot be): the pane's own
+  const read = useLive(mailMessage, {
+    threadId: params.threadId,
+    messageId: params.messageId,
+  });
+  // Unknown until the message is read (or when it cannot be): the pane's own
   // body says which; the title waits.
   return foldResource(read, {
     loading: () => undefined,
     error: () => undefined,
-    ready: (thread) => {
-      const attachment = findAttachment(thread, params);
+    ready: (message) => {
+      const attachment = findAttachment(message, params.partId);
       return attachment === null ? undefined : attachmentName(attachment);
     },
   });
@@ -90,7 +105,10 @@ export function MailAttachmentTabs(): ReactNode {
 
 function MailAttachmentPaneView() {
   const params = mailAttachmentPane.useParams();
-  const read = useLive(mailThread, { id: params.threadId });
+  const read = useLive(mailMessage, {
+    threadId: params.threadId,
+    messageId: params.messageId,
+  });
   let body: ReactNode;
   switch (read.status) {
     case "loading":
@@ -107,7 +125,15 @@ function MailAttachmentPaneView() {
       );
       break;
     case "ready": {
-      const attachment = findAttachment(read.data, params);
+      const attachment = findAttachment(read.data, params.partId);
+      if (attachment !== null && isAttachedMessage(attachment)) {
+        return (
+          <AttachedMessage
+            threadId={params.threadId}
+            messageId={attachedMessageId(params.messageId, attachment.partId)}
+          />
+        );
+      }
       if (attachment !== null) {
         return (
           <AttachmentViewer
@@ -149,4 +175,68 @@ function AttachmentViewer({
       </PaneChrome>
     </RenderersContext.Provider>
   );
+}
+
+/**
+ * A message attached to another (a forwarded mail), read whole and drawn as
+ * the reader draws a message — its subject, who, when, its body framed, its
+ * own files (opening beside it as the thread's do).
+ */
+function AttachedMessage({
+  threadId,
+  messageId,
+}: {
+  threadId: string;
+  /** The attached message's own id (`attachedMessageId`). */
+  messageId: string;
+}): ReactNode {
+  const read = useLive(mailMessage, { threadId, messageId });
+  const now = useMemo(() => new Date(), []);
+  let body: ReactNode;
+  switch (read.status) {
+    case "loading":
+      body = (
+        <PaneMessage>
+          <Loading />
+        </PaneMessage>
+      );
+      break;
+    case "error":
+      body = (
+        <PaneMessage>
+          <ResourceErrorInline
+            variant="block"
+            subject="this attached message"
+            error={read.error}
+            refetch={read.refetch}
+          />
+        </PaneMessage>
+      );
+      break;
+    case "ready": {
+      const m = read.data;
+      body = (
+        // Its image files are one gallery: ← / → steps between them.
+        <ImageGallery>
+          <Scroll fill data-mail-attached-message={m.id}>
+            <Inset x="xl" t="lg" b="xl">
+              <Stack gap="md">
+                <Text as="h2" variant="title" className="tracking-tight">
+                  {m.subject === "" ? "(no subject)" : m.subject}
+                </Text>
+                <OpenMessage
+                  threadId={threadId}
+                  message={m}
+                  now={now}
+                  onFold={undefined}
+                />
+              </Stack>
+            </Inset>
+          </Scroll>
+        </ImageGallery>
+      );
+      break;
+    }
+  }
+  return <PaneChrome pane={mailAttachmentPane}>{body}</PaneChrome>;
 }

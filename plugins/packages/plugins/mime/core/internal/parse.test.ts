@@ -92,3 +92,20 @@ test("a charset no decoder knows is named, its bytes read as UTF-8", () => {
   );
   expect(m.text).toEqual({ content: "hello", unknownCharset: "x-nope" });
 });
+
+test("an 8-bit UTF-8 body round-trips every byte (0x80–0x9F included)", () => {
+  const mime = new TextEncoder().encode(
+    [
+      "From: a@x.test",
+      "Subject: price",
+      "Content-Type: text/html; charset=utf-8",
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      "<p>Minimum €15 — “quoted”</p>",
+      "",
+    ].join("\r\n"),
+  );
+  expect(parseMimeMessage(mime).html?.content).toBe(
+    "<p>Minimum €15 — “quoted”</p>",
+  );
+});

@@ -30,6 +30,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ico: "image/x-icon",
   bmp: "image/bmp",
   pdf: "application/pdf",
+  eml: "message/rfc822",
   woff2: "font/woff2",
   mp3: "audio/mpeg",
   wav: "audio/wav",

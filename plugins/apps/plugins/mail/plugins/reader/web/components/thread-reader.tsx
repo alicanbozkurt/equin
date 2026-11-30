@@ -48,6 +48,7 @@ import {
   listTime,
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
 import {
+  isAttachedMessage,
   mailAttachment,
   mailThread,
   type MailThreadRefusal,
@@ -300,14 +301,20 @@ function FoldedMessage({
       </Fill>
       <Rigid>
         <Text variant="caption" tone="faint" className="tabular-nums">
-          {listTime(new Date(m.date), now, fmt)}
+          {m.date === null ? null : listTime(new Date(m.date), now, fmt)}
         </Text>
       </Rigid>
     </Line>
   );
 }
 
-function OpenMessage({
+/**
+ * One message open: who, to whom, when, its body and its files. The thread
+ * draws each open message with it, and the attachment pane an attached
+ * message (a forwarded mail) — so a message reads the same wherever it is.
+ * Wrap it in an `ImageGallery` (its image files step through it).
+ */
+export function OpenMessage({
   threadId,
   message: m,
   now,
@@ -316,7 +323,7 @@ function OpenMessage({
   threadId: string;
   message: ReaderMessage;
   now: Date;
-  /** Absent for the last message, which stays open. */
+  /** Folds it back to a line; absent for a message that stays open. */
   onFold: (() => void) | undefined;
 }): ReactNode {
   const fmt = useDateFormatter();
@@ -335,16 +342,18 @@ function OpenMessage({
           </Text>
         </Stack>
       </Fill>
-      <Rigid>
-        <Text
-          variant="caption"
-          tone="faint"
-          className="tabular-nums"
-          title={fmt.numeric(new Date(m.date), { time: true, seconds: true })}
-        >
-          {listTime(new Date(m.date), now, fmt)}
-        </Text>
-      </Rigid>
+      {m.date === null ? null : (
+        <Rigid>
+          <Text
+            variant="caption"
+            tone="faint"
+            className="tabular-nums"
+            title={fmt.numeric(new Date(m.date), { time: true, seconds: true })}
+          >
+            {listTime(new Date(m.date), now, fmt)}
+          </Text>
+        </Rigid>
+      )}
     </Line>
   );
   return (
@@ -462,10 +471,10 @@ function MessageBody({
 
 /**
  * A file of a message, opened in the app: an image as a thumbnail chip (the
- * image viewer, the thread's images one gallery), a file the file viewer
- * previews (PDF, media, text, markdown, HTML…) as a chip opening it in the
- * attachment pane beside the thread, anything else as a download — each with
- * a Download beside it.
+ * image viewer, the thread's images one gallery), an attached message (a
+ * forwarded mail) or a file the file viewer previews (PDF, media, text,
+ * markdown, HTML…) as a chip opening it in the attachment pane beside the
+ * thread, anything else as a download — each with a Download beside it.
  */
 function AttachmentChip({
   threadId,
@@ -521,7 +530,7 @@ function AttachmentChip({
         image={{ name, sourceLabel: "Attached" }}
       />
     );
-  } else if (previews) {
+  } else if (previews || isAttachedMessage(a)) {
     open = (
       <button
         type="button"

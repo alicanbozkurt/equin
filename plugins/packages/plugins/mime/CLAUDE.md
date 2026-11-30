@@ -10,6 +10,7 @@
     - `apps/mail/compose`
     - `apps/mail/providers/gmail`
     - `apps/mail/providers/local`
+    - `apps/mail/reader`
 - Exemptions:
   - Exempts itself from:
     - `endpoints/no-raw-content-disposition` — `core/internal/build.ts` (sanctioned)
