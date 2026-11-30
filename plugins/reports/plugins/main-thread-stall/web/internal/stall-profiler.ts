@@ -11,6 +11,7 @@ import {
 import { LOG_CHANNEL } from "./log-channel";
 import {
   reduceStallStacks,
+  traceFilled,
   type KeptTrace,
   type ProfilerTrace,
 } from "./stack-profile";
@@ -201,7 +202,7 @@ export function createProfilerPool(deps: {
           clocks,
           startedAt: run.startedAt,
           stoppedAt,
-          full: run.full,
+          bufferSamples: PROFILE.MAX_BUFFER_SAMPLES,
         });
         prune();
         return null;
@@ -273,7 +274,10 @@ export function createProfilerPool(deps: {
       full: false,
       supersededAt: null,
     };
-    // Fires once the thread is back: the buffer is spent, start a fresh one.
+    // Fires once the thread is back (dispatched on it): the buffer is spent,
+    // start a fresh one. A hint for the live run only — through a freeze it
+    // has not fired yet when the trace is read, so a built trace says whether
+    // it filled itself (`traceFilled`).
     profiler.addEventListener("samplebufferfull", () => {
       run.full = true;
       if (current === run) rollOver();
@@ -321,7 +325,13 @@ export function createProfilerPool(deps: {
     endedAt: number,
   ): { id: number; from: number }[] | null => {
     const items = [
-      ...[...kept, ...stopping].map((s) => ({
+      ...kept.map((s) => ({
+        id: s.id,
+        at: s.startedAt,
+        reach: reachOf(s.startedAt, traceFilled(s), s.stoppedAt),
+        run: null as Run | null,
+      })),
+      ...[...stopping].map((s) => ({
         id: s.id,
         at: s.startedAt,
         reach: reachOf(s.startedAt, s.full, s.stoppedAt),

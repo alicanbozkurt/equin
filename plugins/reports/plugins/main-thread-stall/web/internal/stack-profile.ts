@@ -46,8 +46,17 @@ export interface KeptTrace {
   startedAt: EpochMs;
   /** When it was stopped. */
   stoppedAt: EpochMs;
-  /** Its buffer filled: sampling stopped at its last sample, not at its stop. */
-  full: boolean;
+  /**
+   * The sample buffer it was started with (`maxBufferSize`). A trace holding
+   * that many samples filled it: sampling stopped at its last sample, not at
+   * its stop (`traceFilled`). Read from the trace, never from the
+   * `samplebufferfull` event: that is dispatched on the main thread, so
+   * through a freeze — the very time it fills — it has not run yet when the
+   * trace is read (report-1795436129-p17ttz: a 320 s stall sampled 278 s
+   * from a profiler begun 29 s before it, 15 000 samples, filed `truncated:
+   * false`, so its no-JS verdict asked for 90% of the stall).
+   */
+  bufferSamples: number;
   /**
    * Only the part of it from here is wanted (an earlier trace owns the
    * instants before): its samples before are skipped.
@@ -69,6 +78,13 @@ export const STACKS = {
    */
   GAP_INTERVALS: 4,
 } as const;
+
+/** Its buffer filled: the trace holds as many samples as it could. */
+export function traceFilled(
+  kept: Pick<KeptTrace, "trace" | "bufferSamples">,
+): boolean {
+  return kept.trace.samples.length >= kept.bufferSamples;
+}
 
 const cap = (t: string): string =>
   t.length > STALL.STRING_CAP ? `${t.slice(0, STALL.STRING_CAP)}…` : t;
@@ -184,7 +200,7 @@ export function reduceStallStacks(opts: {
     // Its buffer filled while the stall was still running, and no later
     // trace took over before the stall ended: the tail went unsampled.
     if (
-      kept.full &&
+      traceFilled(kept) &&
       lastAt < endedAt &&
       until > lastAt &&
       lastAt >= startedAt - gap

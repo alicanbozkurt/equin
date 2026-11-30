@@ -49,7 +49,7 @@ function kept(
     clocks: CLOCKS,
     startedAt: asEpochMs(ORIGIN + from),
     stoppedAt: asEpochMs(ORIGIN + to),
-    full: false,
+    bufferSamples: 15_000,
     ...over,
   };
 }
@@ -138,8 +138,11 @@ describe("reduceStallStacks", () => {
   });
 
   test("a buffer that filled before the stall ended marks it truncated", () => {
+    // Read from the trace (it holds its buffer's worth: 350 samples), never
+    // from the main-thread `samplebufferfull` event, which a frozen thread
+    // has not dispatched yet when the trace is read (report-1795436129-p17ttz).
     const t = kept(0, 7000, () => 2, {
-      full: true,
+      bufferSamples: 350,
       stoppedAt: asEpochMs(ORIGIN + 30_000),
     });
     const r = reduceStallStacks({
@@ -151,6 +154,21 @@ describe("reduceStallStacks", () => {
     if (r.kind !== "sampled") throw new Error(r.reason);
     expect(r.truncated).toBe(true);
     expect(r.sampledMs).toBe(6000);
+  });
+
+  test("a trace short of its buffer is not truncated", () => {
+    const t = kept(0, 7000, () => 2, {
+      bufferSamples: 351,
+      stoppedAt: asEpochMs(ORIGIN + 30_000),
+    });
+    const r = reduceStallStacks({
+      traces: [t],
+      startedAt: asEpochMs(ORIGIN + 1000),
+      endedAt: asEpochMs(ORIGIN + 20_000),
+      sampleIntervalMs: IV,
+    });
+    if (r.kind !== "sampled") throw new Error(r.reason);
+    expect(r.truncated).toBe(false);
   });
 
   test("a gap in sampling counts one interval, not the gap", () => {
@@ -185,7 +203,7 @@ describe("reduceStallStacks", () => {
           clocks: CLOCKS,
           startedAt: asEpochMs(ORIGIN),
           stoppedAt: asEpochMs(ORIGIN + samples.length * IV),
-          full: false,
+          bufferSamples: 15_000,
         },
       ],
       startedAt: asEpochMs(ORIGIN),

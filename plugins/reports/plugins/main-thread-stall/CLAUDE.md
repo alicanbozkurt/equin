@@ -186,7 +186,15 @@ when the thread froze samples THROUGH the freeze.
 - **Reduction** (`web/internal/stack-profile.ts`, pure and tested): samples
   inside `[startedAt, endedAt)` aggregated by exact stack (innermost first,
   `name (url:line:col)`), the top 5 stacks and top 8 self-time frames, no-JS
-  time, `truncated` when the buffer filled before the stall ended.
+  time, `truncated` when the buffer filled before the stall ended — read
+  from the trace (it holds as many samples as its buffer), never from the
+  `samplebufferfull` event: that is dispatched on the main thread, so a
+  buffer that fills during a freeze has not announced it when the trace is
+  read. It had not for a visitor's 320 s /foundations stall
+  (report-1795436129-p17ttz). The profiler began 29 s before it and sampled
+  278 s of it, all no JS, at full pace. Filed `truncated: false`, that is 87%
+  of the stall, under the 90% bar, so the no-JS verdict failed and LoAF's
+  `Ji (BODY.onanimationiteration)` was blamed.
 - **Never identity**: the fingerprint and summary take `MainThreadStallIdentity`
   (the draft plus the coarse `ranNoScript` verdict), so they cannot read
   `stacks` (tsc) — the same freeze stays one row.

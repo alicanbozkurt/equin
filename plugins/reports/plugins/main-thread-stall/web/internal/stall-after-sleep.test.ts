@@ -173,7 +173,7 @@ describe("a stall after the device slept", () => {
           clocks,
           startedAt: profilerStartedAt,
           stoppedAt,
-          full: false,
+          bufferSamples: 15_000,
         },
       ],
       startedAt: asEpochMs(draft.startedAt),
@@ -219,7 +219,7 @@ describe("a stall after the device slept", () => {
       clocks,
       startedAt,
       stoppedAt,
-      full: false,
+      bufferSamples: 15_000,
     };
 
     // The 3 s before the sleep hold the spin, where it ran.

@@ -53,7 +53,12 @@ function fakeProfiler(): { Ctor: ProfilerCtor; made: Fake[] } {
       if (this.me.stopped) throw new Error("stopped twice");
       this.me.stopped = true;
       const samples: ProfilerTrace["samples"] = [];
-      for (let t = this.me.startedPerf; t < clock.perf; t += 20)
+      // Like V8: once the buffer is full, no more samples are kept.
+      for (
+        let t = this.me.startedPerf;
+        t < clock.perf && samples.length < PROFILE.MAX_BUFFER_SAMPLES;
+        t += 20
+      )
         samples.push({ timestamp: t, stackId: 0 });
       return Promise.resolve({
         resources: ["http://x/app.js"],
@@ -132,6 +137,26 @@ describe("rolling over", () => {
 });
 
 describe("evidence", () => {
+  // report-1795436129-p17ttz: the buffer filled during the freeze, and the
+  // `samplebufferfull` event (dispatched on the frozen thread) had not run
+  // when the trace was read — the stall was filed `truncated: false`.
+  test("a buffer that filled during a freeze is truncated though its event never fired", async () => {
+    const { pool } = setup();
+    run(pool, 29); // a profiler since 1 s
+    const startedAt = clock.wall;
+    clock.wall += 320_000; // frozen: no pulse, no event
+    clock.perf += 320_000;
+    const stacks = await pool.stacksIn({
+      startedAt: asEpochMs(startedAt),
+      endedAt: asEpochMs(clock.wall),
+    });
+    if (stacks.kind !== "sampled") throw new Error(stacks.reason);
+    expect(stacks.truncated).toBe(true);
+    expect(stacks.sampledMs).toBe(
+      PROFILE.MAX_BUFFER_SAMPLES * PROFILE.SAMPLE_INTERVAL_MS - 28_000,
+    );
+  });
+
   test("a window inside the current profiler stops exactly it, and sampling goes on", async () => {
     const { pool, made } = setup();
     run(pool, 40); // profilers at 1 s and 31 s
