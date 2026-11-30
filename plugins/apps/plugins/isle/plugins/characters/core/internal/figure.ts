@@ -27,7 +27,7 @@ import type { Look } from "./looks";
  * How much of a leg's reach toward (or away from) the viewer is drawn, of what the ground's own
  * depth would give: all of it puts the far foot at the other knee, which reads as a limp.
  */
-const FORESHORTEN = 0.7;
+const FORESHORTEN = 0.6;
 
 export type View = "front" | "back" | "side";
 

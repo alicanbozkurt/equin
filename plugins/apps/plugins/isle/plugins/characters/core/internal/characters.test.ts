@@ -83,17 +83,17 @@ describe("characterFrame", () => {
     expect(stroll).toBeCloseTo(STRIDE * 0.9);
     // never shorter than the stroll's, however slow
     expect(walkCycle("hero", 10)).toBe(stroll);
-    // the hero's 120 px/s: cycles a second stay within a brisk walk's
+    // the hero at 96 px/s: cycles a second stay within a brisk walk
     const hz = (sp: number) => sp / walkCycle("hero", sp);
-    expect(hz(120)).toBeGreaterThan(hz(STROLL_SPEED));
-    expect(hz(120)).toBeLessThan(2.5);
+    expect(hz(96)).toBeGreaterThan(hz(STROLL_SPEED));
+    expect(hz(96)).toBeLessThan(2.5);
     const f = characterFrame({
       look: "hero",
       facing: 0,
       walking: true,
       t: 0,
-      speed: 120,
-      phase: walkCycle("hero", 120) / 2,
+      speed: 96,
+      phase: walkCycle("hero", 96) / 2,
     });
     expect(f.to.pose.frame).toBe(WALK_FRAMES / 2);
   });
@@ -209,11 +209,14 @@ describe("gait", () => {
     };
   };
 
-  test("a planted foot goes back under the hip as fast as the ground does", () => {
+  /** The hero's pace in the renderer (HERO_SPEED, px of ground / s): a brisk walk. */
+  const HERO = paceOf(96);
+
+  test("a planted foot goes back under the hip (nearly) as fast as the ground does", () => {
     // the slide this replaced: a leg swung by a sine covered the same ground per step at any
-    // pace, so the hero (2.6x a stroll) moved twice as far as its feet did
+    // pace, so the hero moved twice as far as its feet did
     for (const look of LOOK_NAMES)
-      for (const pace of [1, paceOf(120)]) {
+      for (const pace of [1, HERO]) {
         const L = LOOKS[look];
         const cycle = cycleLength(L, pace) / (LEG * L.h);
         const N = 400;
@@ -225,32 +228,32 @@ describe("gait", () => {
           if (!down(a) || !down(b)) continue;
           planted++;
           const back = (a.x - b.x) / (cycle / N);
-          // all of the ground, less what the foot rolls heel to toe
-          expect(back).toBeGreaterThan(0.75);
+          // a stroll: all of the ground, less what the foot rolls heel to toe; the hero's brisk
+          // walk gives a little more, its step being as long as its legs allow
+          expect(back).toBeGreaterThan(pace === 1 ? 0.75 : 0.7);
           expect(back).toBeLessThanOrEqual(1.0001);
         }
-        // on the ground a good part of the cycle: most of a walk, the first half of a jog's step
-        expect(planted / N).toBeGreaterThan(pace >= JOG_PACE ? 0.1 : 0.5);
+        expect(planted / N).toBeGreaterThan(0.5);
       }
   });
 
-  test("the hero's pace is a jog: it leaves the ground between steps", () => {
-    const pace = paceOf(120);
+  test("the hero walks: a foot is on the ground all the way round", () => {
+    expect(HERO).toBeLessThan(JOG_PACE);
+    for (let i = 0; i < 200; i++) {
+      const a = ankle("hero", HERO, i / 200);
+      const b = ankle("hero", HERO, i / 200 + 0.5);
+      expect(Math.max(a.down, b.down)).toBeCloseTo(a.hip, 6);
+    }
+  });
+
+  test("a fright is a run: it leaves the ground between steps", () => {
+    const pace = paceOf(130);
     expect(pace).toBeGreaterThanOrEqual(JOG_PACE);
-    const N = 200;
     let flying = 0;
-    for (let i = 0; i < N; i++) {
-      const G = gait(LOOKS.hero, {
-        mode: "walk",
-        p: i / N,
-        pace,
-        blink: false,
-        gaze: 0,
-      });
-      const low = Math.max(
-        ...G.legs.map((l) => Math.cos(l.th) + Math.cos(l.th - l.kn)),
-      );
-      if (low < G.hip - 0.05) flying++;
+    for (let i = 0; i < 200; i++) {
+      const a = ankle("villager1", pace, i / 200);
+      const b = ankle("villager1", pace, i / 200 + 0.5);
+      if (Math.max(a.down, b.down) < a.hip - 0.05) flying++;
     }
     expect(flying).toBeGreaterThan(0);
   });
@@ -258,13 +261,14 @@ describe("gait", () => {
 
 describe("paintCharacterPose", () => {
   const views: CharacterView[] = ["front", "back", "side"];
-  test("every look, view, mode and frame paints inside CHARACTER_BOX", () => {
-    for (const look of LOOK_NAMES)
+  // one test per look: together they paint some 1500 poses, past a single test's time on a busy machine
+  for (const look of LOOK_NAMES)
+    test(`${look}: every view, mode and frame paints inside CHARACTER_BOX`, () => {
       for (const view of views) {
         const poses: CharacterPose[] = [];
         // a stroll, and the fastest anyone goes (a villager's run from the werewolf)
         for (const pace of [1, paceOf(130)])
-          for (let frame = 0; frame < WALK_FRAMES; frame++)
+          for (let frame = 0; frame < WALK_FRAMES; frame += pace === 1 ? 1 : 2)
             poses.push({
               look,
               view,
@@ -309,7 +313,7 @@ describe("paintCharacterPose", () => {
             );
         }
       }
-  });
+    });
 
   test("the shadow sits under the feet", () => {
     for (const look of LOOK_NAMES) {

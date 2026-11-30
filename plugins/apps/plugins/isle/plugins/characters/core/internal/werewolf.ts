@@ -1,4 +1,4 @@
-// The werewolf: a hunched, long-armed wolf on two digitigrade legs, in the
+// The werewolf: an upright, long-armed wolf on two digitigrade legs, in the
 // villagers' ink and cel shading. Painted facing right with its feet at the
 // origin, in world px; the caller mirrors it. Its legs are placed by their
 // paws like the people's (gait.ts), so a planted paw stays on its ground.
@@ -46,9 +46,9 @@ const MOUTH = "#4a1c22";
 const LW = 0.85;
 
 /** Px of ground one full cycle (two steps) covers. */
-const CYCLE = { stand: 28, prowl: 28, run: 62 } as const;
+const CYCLE = { stand: 28, prowl: 28, run: 96 } as const;
 /** The share of a cycle a paw spends on the ground. */
-const DUTY = { stand: 0.62, prowl: 0.62, run: 0.28 } as const;
+const DUTY = { stand: 0.62, prowl: 0.62, run: 0.24 } as const;
 const THIGH = 9.5;
 const SHIN = 9.5;
 /** From the hock (the raised heel) down to the ball of the paw. */
@@ -101,10 +101,10 @@ function skeleton(p: WerewolfPose): Skeleton {
   const breath = Math.sin(p.t * 2.2);
   // the hip: a prowl dips between steps; a run sinks onto the paw and flies
   const hipH =
-    21.5 +
+    22.6 +
     moving *
       (run
-        ? -1.6 * Math.cos(2 * TAU * (cyc - duty / 2))
+        ? 0.2 - 1.8 * Math.cos(2 * TAU * (cyc - duty / 2))
         : 0.5 * Math.cos(2 * TAU * (cyc - 0.05))) +
     p.howl * 1.5;
   const hip: Point = [-3 - p.howl * 1.5, -hipH];
@@ -157,9 +157,9 @@ function skeleton(p: WerewolfPose): Skeleton {
       up,
     };
   };
-  // hunched over its hands; flat out in a run; drawn up tall in a howl
+  // upright, its head carried forward; leaning into a run; drawn up tall in a howl
   const lean =
-    lerp(p.pace === "stand" ? 0.5 : 0.6, 0.95, run) * (1 - p.howl) -
+    lerp(p.pace === "stand" ? 0.1 : 0.18, 0.36, run) * (1 - p.howl) -
     0.14 * p.howl;
   const up: Point = [Math.sin(lean), -Math.cos(lean)];
   const front: Point = [Math.cos(lean), Math.sin(lean)];
@@ -173,11 +173,11 @@ function skeleton(p: WerewolfPose): Skeleton {
     const c = Math.cos(q * TAU) * moving;
     // hands held ready in front; pumping in a run; thrown back and open in a howl
     const a = lerp(
-      run ? 0.25 - 0.95 * c : rest - 0.32 * c,
+      run ? 0.1 - 0.9 * c : rest - 0.32 * c,
       -0.3 - rest * 0.5,
       p.howl,
     );
-    const el = lerp(run ? 1.05 : 0.85 + 0.1 * c, 0.55, p.howl);
+    const el = lerp(run ? 0.95 : 0.7 + 0.1 * c, 0.55, p.howl);
     const elbow: Point = [
       joint[0] + Math.sin(a) * UPPER,
       joint[1] + Math.cos(a) * UPPER,
@@ -201,8 +201,8 @@ function skeleton(p: WerewolfPose): Skeleton {
     legs: [leg(cyc, 2.5), leg(cyc + 0.5, -3.5)],
     arms: [arm(cyc, 0.3), arm(cyc + 0.5, 0.55)],
     head,
-    tilt: lerp(lerp(0.26, 0.12, run), -1.08, p.howl),
-    jaw: Math.max(p.howl, run * 0.35),
+    tilt: lerp(lerp(0.14, 0.08, run), -1.08, p.howl),
+    jaw: Math.max(p.howl, run * 0.12),
     run,
   };
 }
@@ -410,7 +410,7 @@ export function paintWerewolf(g: Ctx2D, pose: WerewolfPose): void {
   part(
     g,
     poly([
-      ...spikes(at(1.2, -3.5), at(0.3, -5.4), 5, -4.4),
+      ...spikes(at(1.2, -3), at(0.3, -4.6), 5, -3.8),
       at(0.5, -2),
       at(1.1, 1),
     ]),
@@ -419,8 +419,8 @@ export function paintWerewolf(g: Ctx2D, pose: WerewolfPose): void {
   );
   const torso = smooth([
     at(1.1, -2.5),
-    at(0.98, -7.6),
-    at(0.6, -7.2),
+    at(0.98, -6.3),
+    at(0.6, -6.2),
     at(0.22, -5.6),
     at(-0.06, -5),
     at(-0.1, 0),

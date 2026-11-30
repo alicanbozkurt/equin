@@ -24,6 +24,8 @@ const WOOD_LINK = 140;
 const WOOD_MIN = 6;
 /** The fewest open spots its prowl goes through; fewer, and the wood is too thick to be seen in. */
 const SPOTS_MIN = 3;
+/** A prowl through this many spots is long enough: past it, the wood nearest home wins, not the biggest. */
+const PROWL_ENOUGH = 6;
 /** The most spots its prowl goes through. */
 const WOOD_PATH_MAX = 40;
 /** How far apart (px) two spots of its prowl may be. */
@@ -51,17 +53,19 @@ export interface WoodTree {
 /**
  * The werewolf's wood: of the stands of trees (≤ {@link WOOD_LINK} apart)
  * whose every tree is at least {@link WOOD_CLEAR} from every house and
- * square, the one with the most open spots — a step just in front of one of
- * its trees, on walkable ground, that the trees drawn in front of it cover at
- * most {@link SPOT_COVER} of. Its prowl chains those spots (each the nearest
- * one not yet taken, from the one farthest from any house), so it is seen
- * among the trees, and slips behind a trunk one step in {@link TUCK_EVERY}.
- * Null when the island has no such wood.
+ * square, the one whose open spots — a step just in front of one of its
+ * trees, on walkable ground, that the trees drawn in front of it cover at most
+ * {@link SPOT_COVER} of — chain into a long enough prowl ({@link PROWL_ENOUGH}
+ * spots, each the nearest one not yet taken; fewer when no wood has as many)
+ * nearest `home`, so it is somewhere the hero can walk to. It is seen among
+ * the trees, and slips behind a trunk one step in {@link TUCK_EVERY}. Null
+ * when the island has no such wood.
  */
 export function wolfWood(
   trees: readonly WoodTree[],
   houses: readonly Pt[],
   walkable: (x: number, y: number) => boolean,
+  home: Pt,
 ): { readonly key: string; readonly path: readonly Pt[] } | null {
   const clear = (x: number, y: number) => {
     let d = Infinity;
@@ -103,7 +107,7 @@ export function wolfWood(
   const grid = bucket(far);
   const seen = new Uint8Array(far.length);
   type Spot = { x: number; y: number; c: number; tree: WoodTree };
-  let best: Spot[] = [];
+  const open: Spot[] = [];
   for (let s = 0; s < far.length; s++) {
     if (seen[s]) continue;
     seen[s] = 1;
@@ -132,28 +136,48 @@ export function wolfWood(
       if (cover(x, y) > SPOT_COVER) continue;
       spots.push({ x, y, c: f.c, tree: f.t });
     }
-    if (spots.length > best.length) best = spots;
+    open.push(...spots);
   }
-  if (best.length < SPOTS_MIN) return null;
-  const left = [...best];
-  let at = left.reduce((a, b) => (b.c > a.c ? b : a));
-  const chain = [at];
-  left.splice(left.indexOf(at), 1);
-  while (left.length && chain.length < WOOD_PATH_MAX) {
-    let ni = -1;
-    let nd = Infinity;
-    left.forEach((o, i) => {
-      const d = Math.hypot(o.x - at.x, o.y - at.y);
-      if (d < nd) {
-        nd = d;
-        ni = i;
-      }
-    });
-    // the nearest open spot left is across a clearing: the prowl ends here
-    if (nd > SPOT_LINK) break;
-    at = left[ni]!;
-    chain.push(at);
-    left.splice(ni, 1);
+  // a prowl: from an open spot, on to the nearest one not yet taken, until the next is across a
+  // clearing. The longest such walk from each spot; of the woods long enough, the one nearest home.
+  const walkFrom = (start: Spot): Spot[] => {
+    const left = open.filter((o) => o !== start);
+    let at = start;
+    const chain = [at];
+    while (left.length && chain.length < WOOD_PATH_MAX) {
+      let ni = -1;
+      let nd = Infinity;
+      left.forEach((o, i) => {
+        const d = Math.hypot(o.x - at.x, o.y - at.y);
+        if (d < nd) {
+          nd = d;
+          ni = i;
+        }
+      });
+      if (nd > SPOT_LINK) break;
+      at = left[ni]!;
+      chain.push(at);
+      left.splice(ni, 1);
+    }
+    return chain;
+  };
+  let chain: Spot[] = [];
+  let chainD = Infinity;
+  for (const start of open) {
+    const c = walkFrom(start);
+    if (c.length < SPOTS_MIN) continue;
+    const enough = Math.min(c.length, PROWL_ENOUGH);
+    const d = Math.hypot(start.x - home[0], start.y - home[1]);
+    const has = Math.min(chain.length, PROWL_ENOUGH);
+    if (
+      enough > has ||
+      (enough === has &&
+        (d < chainD - WOOD_LINK ||
+          (Math.abs(d - chainD) <= WOOD_LINK && c.length > chain.length)))
+    ) {
+      chain = c;
+      chainD = d;
+    }
   }
   if (chain.length < SPOTS_MIN) return null;
   const path: Pt[] = [];
@@ -171,7 +195,7 @@ const FLEE_NEAR = 170;
 /** How far it runs before it melts into the dark. */
 const FLEE_GONE = 520;
 const PROWL_SPEED = 34;
-const RUN_SPEED = 200;
+const RUN_SPEED = 170;
 const HOWL_S = 3.4;
 const FADE_S = 0.6;
 

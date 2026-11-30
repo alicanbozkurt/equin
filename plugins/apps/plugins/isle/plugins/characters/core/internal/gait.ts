@@ -4,8 +4,8 @@
 // on the ground it travels back under the hip at exactly the pace the figure
 // moves over the ground, and the knee follows (two-bone IK). An angle swung by
 // a sine covers a fixed distance per step whatever the pace, so a figure moving
-// faster than that slid over the ground (the hero, at 2.6× a stroll, slid by
-// half of every step).
+// faster than that slid over the ground (the hero, then at 2.6× a stroll, slid
+// by half of every step).
 
 import type { Look } from "./looks";
 import { TAU } from "./draw-parts";
@@ -19,9 +19,13 @@ export const STRIDE = 30;
  */
 export const STROLL_SPEED = 46;
 /** How much of a faster pace goes into a longer stride (the rest into cadence). */
-const STRIDE_SHARE = 0.8;
-/** From this pace (× a stroll) a figure jogs: its steps are longer than its legs reach, so it leaves the ground between them. */
-export const JOG_PACE = 1.7;
+const STRIDE_SHARE = 0.65;
+/**
+ * From this pace (× a stroll) a figure runs: its steps are far longer than its legs reach, so it
+ * leaves the ground between them. Only a fright is that fast (a villager fleeing the werewolf);
+ * the hero walks.
+ */
+export const JOG_PACE = 2.5;
 /** A thigh's (and a shin's) length in world px at height 1: the unit the gait works in. */
 export const LEG = 9.6;
 /**
@@ -29,7 +33,7 @@ export const LEG = 9.6;
  * above at an angle, so someone walking up or down the screen covers this
  * many px of ground per px of screen — and moves that much slower on screen.
  */
-export const GROUND_DEPTH = 1.3;
+export const GROUND_DEPTH = 1.15;
 
 /** A pace as a multiple of the stroll, in the steps a pose is drawn at. */
 export function paceOf(speed: number | undefined): number {
@@ -78,6 +82,8 @@ export interface Gait {
   readonly hairLag: number;
 }
 
+/** The farthest ahead of (and behind) the hip a walking foot is planted, in leg segments. */
+const WALK_REACH = 1.1;
 /** A leg never locks dead straight (two segments of 1). */
 const REACH = 1.985;
 /** How much of a step the foot rolls heel to toe, in leg segments: ground the ankle does not have to travel. */
@@ -118,12 +124,16 @@ export function gait(L: Look, pose: FigurePose): Gait {
   const jog = pose.pace >= JOG_PACE;
   // the cycle's ground in leg segments, and the share of it a foot spends on the ground
   const cycle = cycleLength(L, pose.pace) / (LEG * L.h);
-  const duty = jog ? 0.24 : 0.6;
+  const duty = jog ? 0.24 : 0.62;
   // how far ahead of the hip the ankle lands, and how far behind it leaves: a walk's step is
   // even; a jog lands nearly under the body and pushes off far behind, the heel rising
   const travel = Math.max(0.2, duty * cycle - ROLL);
-  const land = jog ? Math.min(0.5, travel * 0.34) : Math.min(0.9, travel / 2);
-  const leave = Math.min(0.9, travel - land);
+  // a brisk walk's step is as long as the legs allow (WALK_REACH each way): past that the foot
+  // gives a little ground rather than the legs spinning
+  const land = jog
+    ? Math.min(0.5, travel * 0.34)
+    : Math.min(WALK_REACH, travel / 2);
+  const leave = Math.min(jog ? 0.9 : WALK_REACH, travel - land);
   const heel = jog ? 0.25 : 0;
   // the hip: a walk rises over the standing leg; a jog sinks onto it and flies between steps
   const hip = jog
@@ -148,7 +158,7 @@ export function gait(L: Look, pose: FigurePose): Gait {
     const up = jog
       ? heel * (1 - s) * (1 - s) +
         0.5 * Math.pow(Math.sin(Math.PI * Math.pow(s, 0.72)), 0.9)
-      : 0.26 * Math.sin(Math.PI * Math.pow(s, 0.8));
+      : (0.2 + 0.12 * land) * Math.sin(Math.PI * Math.pow(s, 0.8));
     return legTo(fx, hip - up);
   };
   // an arm swings against its leg: back as the foot lands ahead

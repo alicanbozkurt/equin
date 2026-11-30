@@ -33,6 +33,8 @@ const covered = (trees: readonly WoodTree[], [x, y]: Pt) => {
   return c / ((bx1 - bx0) * -by0);
 };
 
+const HOME: Pt = [0, 0];
+
 describe("wolfWood", () => {
   const houses: Pt[] = [
     [0, 0],
@@ -44,6 +46,7 @@ describe("wolfWood", () => {
       [...stand(-100, -100, 6), ...stand(900, 900, 4)],
       houses,
       everywhere,
+      HOME,
     );
     expect(wood).not.toBeNull();
     for (const [x, y] of wood!.path) {
@@ -53,7 +56,7 @@ describe("wolfWood", () => {
   });
 
   test("every step of its prowl is far from every house", () => {
-    const wood = wolfWood(stand(-500, -500, 12), houses, everywhere)!;
+    const wood = wolfWood(stand(-500, -500, 12), houses, everywhere, HOME)!;
     for (const [x, y] of wood.path)
       for (const [hx, hy] of houses)
         expect(Math.hypot(x - hx, y - hy)).toBeGreaterThanOrEqual(380);
@@ -61,31 +64,59 @@ describe("wolfWood", () => {
 
   test("it is seen most of the way: hidden only on its tucks behind a trunk", () => {
     const trees = stand(900, 900, 6);
-    const { path } = wolfWood(trees, houses, everywhere)!;
+    const { path } = wolfWood(trees, houses, everywhere, HOME)!;
     const open = path.filter((p) => covered(trees, p) <= 0.25);
     expect(open.length).toBeGreaterThanOrEqual(3);
     expect(open.length / path.length).toBeGreaterThan(0.6);
   });
 
   test("its open spots are all on walkable ground", () => {
-    const { path } = wolfWood(stand(900, 900, 5), houses, (x) => x < 1050)!;
+    const { path } = wolfWood(
+      stand(900, 900, 5),
+      houses,
+      (x) => x < 1050,
+      HOME,
+    )!;
     // a spot stands 22 px in front of its tree (a tuck, 8 px behind one)
     const spots = path.filter(([, y]) => (y - 900) % 60 === 22);
     expect(spots.length).toBeGreaterThanOrEqual(3);
     for (const [x] of spots) expect(x).toBeLessThan(1050);
   });
 
+  test("a lone open spot off to one side does not cost it its wood", () => {
+    // the wood's most remote spot stands across a clearing from the rest: the prowl used to start
+    // there, end at once, and the island had no werewolf at all
+    const wood = wolfWood(
+      [...stand(900, 900, 5), tree(1160, 1400), ...stand(1100, 1500, 6)],
+      houses,
+      (x, y) => y < 1250 || (x > 1150 && y < 1450),
+      HOME,
+    );
+    expect(wood).not.toBeNull();
+    expect(wood!.path.length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("of two woods long enough, the one nearer home", () => {
+    const wood = wolfWood(
+      [...stand(900, 900, 8), ...stand(4000, 4000, 12)],
+      houses,
+      everywhere,
+      HOME,
+    )!;
+    for (const [x] of wood.path) expect(x).toBeLessThan(2000);
+  });
+
   test("no wood far enough from the houses: none", () => {
-    expect(wolfWood(stand(-100, -100, 5), houses, everywhere)).toBeNull();
+    expect(wolfWood(stand(-100, -100, 5), houses, everywhere, HOME)).toBeNull();
     expect(
-      wolfWood([tree(2000, 2000), tree(2050, 2000)], houses, everywhere),
+      wolfWood([tree(2000, 2000), tree(2050, 2000)], houses, everywhere, HOME),
     ).toBeNull();
   });
 
   test("the same trees give the same wood", () => {
     const trees = stand(900, 900, 4);
-    expect(wolfWood(trees, houses, everywhere)!.key).toBe(
-      wolfWood(trees, houses, everywhere)!.key,
+    expect(wolfWood(trees, houses, everywhere, HOME)!.key).toBe(
+      wolfWood(trees, houses, everywhere, HOME)!.key,
     );
   });
 });

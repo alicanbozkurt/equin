@@ -2,5 +2,5 @@
   "name": "@equin/plugin-apps-isle-characters",
   "private": true,
   "version": "0.0.1",
-  "description": "Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle whose planted foot keeps to its ground (legs placed by the foot; a jog from 1.7× a stroll) — characterFrame decides the pose (view, walk/idle frame, pace, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context; and the werewolf (paintWerewolf: prowling, bolting, howling)."
+  "description": "Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle whose planted foot keeps to its ground (legs placed by the foot; a run only from 2.5× a stroll, in a fright) — characterFrame decides the pose (view, walk/idle frame, pace, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context; and the werewolf (paintWerewolf: prowling, bolting, howling)."
 }

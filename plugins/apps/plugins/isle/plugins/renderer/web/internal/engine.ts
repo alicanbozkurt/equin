@@ -355,8 +355,12 @@ const FIRESIDE_NEAR = 170;
 /** How often (s) the fire re-reads the clock. */
 const FIRE_CLOCK_S = 5;
 
-/** The hero's pace, px of ground / s: 2.6× a villager's stroll, so it jogs. */
-const HERO_SPEED = 120;
+/**
+ * The hero's pace, px of ground / s: about twice a villager's stroll — a brisk walk. Faster than
+ * that no walk keeps up (the legs would have to spin, or the feet slide), and a run is not the
+ * island's mood.
+ */
+const HERO_SPEED = 96;
 
 /**
  * How far on screen (px) someone heading along the unit vector (ux, uy) gets in
@@ -1297,6 +1301,10 @@ export class IsleEngine {
           ...layout.squares.map((q) => [q.x, q.y] as const),
         ],
         (x, y) => this.walkableAt(x, y),
+        // home: the first square (the campfire), so the wood is one the hero can walk to
+        layout.squares[0]
+          ? [layout.squares[0].x, layout.squares[0].y]
+          : [this.hero.x, this.hero.y],
       ),
     );
     const rnd = this.rnd;
