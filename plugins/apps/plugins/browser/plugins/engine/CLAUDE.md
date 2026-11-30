@@ -75,6 +75,14 @@ pid, `launchedBy` namespace, page/socket counts, idle deadline), and
   gives 1x frames in headless, and the `viewport` override that forces device
   pixels pins the captured region to the document's top (scrolled-to content
   never drawn) — do not reintroduce it.
+- **1x while scrolling**: a wheel, or a frame whose scroll offset moved,
+  restarts the screencast at 1x; 200 ms still, it restarts at the client's
+  scale (a restart costs a few ms and sends a fresh frame). Chromium's JPEG
+  encode caps the frame rate and grows with the frame's bytes: a text-dense
+  page at 2x streamed at ~16 fps, at 1x at 60 fps (measured 2026-11-30).
+- **Wheels fold**: a wheel arriving while the socket's last queued message is
+  a wheel not dispatched yet adds its deltas to it — Chromium answers a wheel
+  only once the renderer handled it (~a frame), slower than a trackpad sends.
 - **Page helpers** (`bin/page-script.ts`, an init script + `exposeBinding`,
   top frame only): CSS cursor under the pointer, title + favicon (a
   MutationObserver), `<select>` popups reported as options + rect (the native

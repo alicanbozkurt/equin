@@ -59,6 +59,15 @@ export const FREEZE_AFTER_MS = 60_000;
 const MAX_DPR = 2;
 /** JPEG quality of a screencast frame. */
 const FRAME_QUALITY = 70;
+/**
+ * A scrolling page streams at 1x until it has been still this long, then at
+ * full scale again. Chromium's JPEG encode is what caps the frame rate, and
+ * it grows with the frame's bytes: a text-dense page at 2x streamed at ~16 fps
+ * (357 KB frames, Wikipedia, 2026-11-30; quality 70 → 40 barely moved it),
+ * at 1x at 60 fps (131 KB). A restart costs a few ms and sends a fresh frame,
+ * so the page is sharp again as soon as it stops.
+ */
+const SETTLE_MS = 200;
 /** Past this many bytes queued on a socket, a frame is dropped rather than queued. */
 const MAX_BUFFERED = 512 * 1024;
 
@@ -116,6 +125,14 @@ interface RemotePage {
   viewed: boolean;
   orphanTimer: ReturnType<typeof setTimeout> | null;
   freezeTimer: ReturnType<typeof setTimeout> | null;
+  /** Whether the page is scrolling, so frames stream at 1x (`markMoving`). */
+  moving: boolean;
+  /** Ends `moving` once the page has been still for `SETTLE_MS`. */
+  settleTimer: ReturnType<typeof setTimeout> | null;
+  /** The scroll offset (CSS px) of the last frame: a change is a scroll. */
+  scrolledTo: { x: number; y: number } | null;
+  /** Screencast restarts, one at a time, each at the size current when it runs. */
+  cast: Promise<void>;
 }
 
 const pages = new Map<string, RemotePage>();
@@ -462,6 +479,10 @@ async function register(key: string, page: Page): Promise<RemotePage> {
     viewed: false,
     orphanTimer: null,
     freezeTimer: null,
+    moving: false,
+    settleTimer: null,
+    scrolledTo: null,
+    cast: Promise.resolve(),
   };
   pages.set(key, rp);
   byPage.set(page, rp);
@@ -476,6 +497,11 @@ async function register(key: string, page: Page): Promise<RemotePage> {
 function wirePage(rp: RemotePage): void {
   const { page, cdp } = rp;
   cdp.on("Page.screencastFrame", (frame) => {
+    const { scrollOffsetX: x, scrollOffsetY: y } = frame.metadata;
+    const was = rp.scrolledTo;
+    rp.scrolledTo = { x, y };
+    // Keys, a scrollbar drag, a smooth-scroll animation: no wheel says so.
+    if (was && (was.x !== x || was.y !== y)) markMoving(rp);
     onFrame(rp, frame.data, frame.sessionId);
   });
   cdp.on("Page.frameStartedLoading", ({ frameId }) => {
@@ -526,6 +552,7 @@ function forget(rp: RemotePage, why: string): void {
   byPage.delete(rp.page);
   if (rp.orphanTimer) clearTimeout(rp.orphanTimer);
   if (rp.freezeTimer) clearTimeout(rp.freezeTimer);
+  stopMoving(rp);
   if (lastInput === rp) lastInput = null;
   if (rp.uploadsDir !== null) void removeUploads(rp.uploadsDir);
   if (rp.client) {
@@ -919,16 +946,56 @@ async function applyViewport(rp: RemotePage, v: EngineViewport): Promise<void> {
     deviceScaleFactor: 0,
     mobile: false,
   });
-  if (!rp.client) return;
   // The frame size follows the viewport: restart at the new size.
-  await rp.cdp.send("Page.stopScreencast");
-  await rp.cdp.send("Page.startScreencast", {
-    format: "jpeg",
-    quality: FRAME_QUALITY,
-    maxWidth: Math.round(v.width * dpr),
-    maxHeight: Math.round(v.height * dpr),
-    everyNthFrame: 1,
-  });
+  await restartCast(rp);
+}
+
+/**
+ * Restart the screencast at the size the page wants now: its viewport at the
+ * client's scale, or at 1x while it scrolls. Restarts run in order and each
+ * reads the state when it runs, so the last one always wins.
+ */
+function restartCast(rp: RemotePage): Promise<void> {
+  const run = async () => {
+    const v = rp.viewport;
+    if (!rp.client || !v || rp.page.isClosed()) return;
+    const scale = rp.moving ? 1 : v.dpr;
+    await rp.cdp.send("Page.stopScreencast");
+    await rp.cdp.send("Page.startScreencast", {
+      format: "jpeg",
+      quality: FRAME_QUALITY,
+      maxWidth: Math.round(v.width * scale),
+      maxHeight: Math.round(v.height * scale),
+      everyNthFrame: 1,
+    });
+  };
+  // A failed restart is its caller's to report; the next still runs.
+  const next = rp.cast.then(run, run);
+  rp.cast = next;
+  return next;
+}
+
+/** The page scrolls: stream at 1x until it has been still for `SETTLE_MS`. */
+function markMoving(rp: RemotePage): void {
+  const v = rp.viewport;
+  if (!rp.client || !v || v.dpr <= 1) return;
+  if (rp.settleTimer) clearTimeout(rp.settleTimer);
+  rp.settleTimer = setTimeout(() => {
+    rp.settleTimer = null;
+    rp.moving = false;
+    void restartCast(rp).catch(ignoreGone(rp.page));
+  }, SETTLE_MS);
+  if (rp.moving) return;
+  rp.moving = true;
+  void restartCast(rp).catch(ignoreGone(rp.page));
+}
+
+/** No one views the page (or it is gone): no scroll in progress. */
+function stopMoving(rp: RemotePage): void {
+  if (rp.settleTimer) clearTimeout(rp.settleTimer);
+  rp.settleTimer = null;
+  rp.moving = false;
+  rp.scrolledTo = null;
 }
 
 // ── Visibility / freezing / orphan close ─────────────────────────────────
@@ -1020,6 +1087,7 @@ export function onClose(ws: ClientSocket): void {
   if (rp && rp.client === ws) {
     rp.client = null;
     rp.held = null;
+    stopMoving(rp);
     if (!rp.page.isClosed()) {
       void rp.cdp.send("Page.stopScreencast").catch(ignoreGone(rp.page));
       void setViewed(rp, false).catch(ignoreGone(rp.page));
@@ -1260,6 +1328,7 @@ async function handle(ws: ClientSocket, msg: ClientMessage): Promise<void> {
       return;
     case "wheel":
       lastInput = rp;
+      markMoving(rp);
       await cdp.send("Input.dispatchMouseEvent", {
         type: "mouseWheel",
         x: msg.x,
