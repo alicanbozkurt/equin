@@ -5,6 +5,7 @@ import {
   flagRaise,
   pushPolicy,
 } from "@plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/capabilities/core";
+import { tasksFile } from "@plugins/tasks/plugins/tasks-core/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { defineAutomation } from "@plugins/tasks/plugins/automations/server";
 import {
@@ -52,6 +53,11 @@ export const upstreamMergeAutomation = defineAutomation({
   // it calls exit_clean only when a person asks it to.
   mandate: (settings) =>
     mandatePolicy([
+      // Work it meets that is not this merge's goes to add_task, off the
+      // critical path: sidequests waiting for the user, or a supervisor role's
+      // backlog (the Supervisor roles prompt section lists them), where it
+      // waits unlaunched until a session of that role adopts it.
+      tasksFile.grant({ sidequest: { start: ["manual"] }, backlog: true }),
       pushPolicy.grant(settings.push),
       flagRaise.grant(true),
       exitClean.grant("on-request"),
