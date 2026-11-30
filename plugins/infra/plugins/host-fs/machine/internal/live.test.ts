@@ -32,7 +32,7 @@ import { dirPeek, holdListingOver, listingMeta, listingPage } from "./listing";
 import { computerVolumeServed } from "./reads";
 import { computerFileStatServed, computerFileTextServed } from "./file-system";
 import { completions } from "./complete";
-import { watchHostPathOver } from "./version";
+import { armBehind, watchHostPathOver } from "./version";
 import {
   watchHostDirOver,
   type AcquireDirWatch,
@@ -531,5 +531,80 @@ describe("watchHostPath", () => {
     expect(heard).toBeGreaterThanOrEqual(2);
     release();
     expect(dirs.live.size).toBe(0);
+  });
+});
+
+describe("armBehind", () => {
+  /** An arm the test opens by hand, counting the watches it closed. */
+  function heldArm() {
+    let open!: () => void;
+    let fail!: (err: Error) => void;
+    let closed = 0;
+    const arm = () =>
+      new Promise<() => void>((resolve, reject) => {
+        open = () => resolve(() => closed++);
+        fail = reject;
+      });
+    return {
+      arm,
+      open: () => open(),
+      fail: (e: Error) => fail(e),
+      closed: () => closed,
+    };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  test("resolves before the watch is open, and tells nothing when the path did not move meanwhile", async () => {
+    const file = join(root, "arm-quiet.txt");
+    writeFileSync(file, "a");
+    const held = heldArm();
+    let heard = 0;
+    const release = await armBehind(held.arm, asUserPath(file), () => heard++);
+    held.open();
+    await settle();
+    expect(heard).toBe(0);
+    release();
+    expect(held.closed()).toBe(1);
+  });
+
+  test("a change before the watch opened is told once it is open", async () => {
+    const file = join(root, "arm-moved.txt");
+    writeFileSync(file, "a");
+    const held = heldArm();
+    let heard = 0;
+    const release = await armBehind(held.arm, asUserPath(file), () => heard++);
+    writeFileSync(file, "a longer body");
+    await settle();
+    expect(heard).toBe(0);
+    held.open();
+    await settle();
+    expect(heard).toBe(1);
+    release();
+  });
+
+  test("a path created before the watch opened is told", async () => {
+    const file = join(root, "arm-created.txt");
+    const held = heldArm();
+    let heard = 0;
+    const release = await armBehind(held.arm, asUserPath(file), () => heard++);
+    writeFileSync(file, "new");
+    held.open();
+    await settle();
+    expect(heard).toBe(1);
+    release();
+  });
+
+  test("released before it opened, the watch is closed as it opens and tells nothing", async () => {
+    const file = join(root, "arm-released.txt");
+    writeFileSync(file, "a");
+    const held = heldArm();
+    let heard = 0;
+    const release = await armBehind(held.arm, asUserPath(file), () => heard++);
+    release();
+    writeFileSync(file, "changed after release");
+    held.open();
+    await settle();
+    expect(held.closed()).toBe(1);
+    expect(heard).toBe(0);
   });
 });

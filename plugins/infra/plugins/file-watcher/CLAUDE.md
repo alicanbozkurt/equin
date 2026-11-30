@@ -414,7 +414,10 @@ restart. Write-up: `research/2026-11-08-infra-file-watcher-close-stall.md`.
 Every FSEvents stream is work fseventsd does on every file event of the
 machine, and every open or close is a synchronous RPC to it — 0.05 s idle,
 20–30 s while it is stuck at one full core (2026-11-09: the
-`file-watcher.dir-entries:stop` spans of a busy worktree). So on macOS every
+`file-watcher.dir-entries:stop` spans of a busy worktree). Every native open
+and close is metered as an `io` wait (`watch-subscribe:<backend>` /
+`watch-unsubscribe:<backend>`, `getParcelWatcher`), so a caller awaiting a
+watch reads as waiting on it, never as its own time. So on macOS every
 watch with no `ignore` — any declaration; a `children` one only when it is
 past kqueue's budget (above) — rides the process's **stream pool**
 (`shared/fsevents-pool.ts`) rather than opening its own:

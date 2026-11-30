@@ -45,11 +45,16 @@ research/2026-10-11-global-endpoint-reads-onto-live.md (B5).
 A children-scope watch never opens a recursive one: it rides a folder-tree
 watch already open above the folder (a checkout's), or opens a
 single-directory watch of the folder alone (`infra/file-watcher`'s
-`file-watcher.dir-entries`), so viewing `~` or `/` costs one handle. Every
-value is read only once its watch is open (`whileSubscribed` is awaited first),
-so nothing is re-read at arm time. The watch is live by then, a
-single-directory one included (on macOS; see `infra/file-watcher`'s CLAUDE.md),
-so no change after the read is missed.
+`file-watcher.dir-entries`), so viewing `~` or `/` costs one handle. A
+folder read (list, peek, complete) is read only once its watch is open
+(`whileSubscribed` is awaited first), so nothing is re-read at arm time. A
+path read (stat, text, bytes — `watchHostPath`) does not wait for its watch:
+`whileSubscribed` resolves once the path is stamped (one `stat`) and the watch
+arms behind it (`armBehind`); once armed the path is stamped again, and a
+moved stamp is one notify. Opening a watch can take as long as fseventsd
+does (a `/private/tmp` entry rides FSEvents, the folder past kqueue's budget:
+53 s while fseventsd was stuck, report-1796079057-aqgx5f), and a stat is one
+`stat` away.
 
 | Value | Question → answer | Bound · freshness |
 |---|---|---|

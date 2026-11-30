@@ -13,6 +13,7 @@ import {
   createKeyedCoalescer,
 } from "@plugins/packages/plugins/coalesce/core";
 import {
+  beginWait,
   runInRootContext,
   runTracked,
 } from "@plugins/infra/plugins/runtime-profiler/core";
@@ -99,11 +100,38 @@ export function getParcelWatcher(): Promise<ParcelWatcherApi> {
       const { createRequire } = await import("node:module");
       const requireFn = createRequire(import.meta.url);
       const binding = requireFn(nodePath); // absolute path → no base-dir resolution needed
-      return createWrapper(binding);
+      return meteredParcel(createWrapper(binding));
     }
-    return import("@parcel/watcher"); // dev / non-compiled: unchanged
+    // dev / non-compiled: the package itself
+    return meteredParcel(await import("@parcel/watcher"));
   })();
   return parcelWatcherPromise;
+}
+
+/**
+ * The parcel API with every native open and close metered as a wait
+ * (`watch-subscribe:<backend>` / `watch-unsubscribe:<backend>`, `io`). On
+ * macOS an FSEvents open or close is a synchronous RPC to fseventsd — 0.05 s
+ * idle, 53 s while it was stuck (report-1796079057-aqgx5f) — so whoever awaits
+ * a watch reads as waiting on it, never as its own work.
+ */
+function meteredParcel(api: ParcelWatcherApi): ParcelWatcherApi {
+  return {
+    ...api,
+    subscribe(dir, fn, opts) {
+      const backend = opts?.backend ?? "native";
+      const opening = beginWait(`watch-subscribe:${backend}`, "io");
+      return api
+        .subscribe(dir, fn, opts)
+        .finally(opening)
+        .then((sub) => ({
+          unsubscribe() {
+            const closing = beginWait(`watch-unsubscribe:${backend}`, "io");
+            return sub.unsubscribe().finally(closing);
+          },
+        }));
+    },
+  };
 }
 
 /**

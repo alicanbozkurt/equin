@@ -60,16 +60,78 @@ export async function hostPathVersion(path: UserPath): Promise<FileVersion> {
  *   modified time) moves when an entry is created, removed or renamed over
  *   in it — and only then: a write inside an entry is not heard.
  *
- * Every read serving through it (stat, text, bytes, version) is loaded only
- * once its watch is live — the runtime awaits `whileSubscribed` before the
- * first read — so no change between the two can be missed, and nothing is
- * re-read at arm time.
+ * It resolves once the path is stamped (one `stat`), never waiting for the
+ * native watch: that arms behind it ({@link armBehind}), so a read serving
+ * through it (stat, text, bytes, version) answers from disk at once, however
+ * long opening the watch takes — an FSEvents stream open is an RPC to
+ * fseventsd, 53 s while it was stuck (report-1796079057-aqgx5f). A change in
+ * between is still heard: once armed, the path is stamped again, and a
+ * different stamp is a change.
  */
 export function watchHostPath(
   path: UserPath,
   onChange: () => void,
 ): Promise<DirWatchRelease> {
-  return watchHostPathOver(acquireDirWatch, path, onChange);
+  return armBehind(
+    () => watchHostPathOver(acquireDirWatch, path, onChange),
+    path,
+    onChange,
+  );
+}
+
+/**
+ * What a read of `path` answers can have moved since another stamp when this
+ * one differs: the entry (or its archive) — through a symlink, its target —
+ * by inode, size, modified and changed time, or its absence. A folder's
+ * modified time follows its entries.
+ */
+async function pathStamp(path: UserPath): Promise<string> {
+  try {
+    const st = await stat(await anchorOf(path));
+    return `${st.ino}:${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.mode}`;
+  } catch (err) {
+    return classifyFsError(err);
+  }
+}
+
+/**
+ * Run `arm` (a watch of `path` that is live once it resolves) in the
+ * background, resolving as soon as `path` is stamped: a reader may read right
+ * after, without waiting for the watch. Once armed, `path` is stamped again;
+ * if it moved, `onChange` runs once — the change landed before the watch could
+ * hear it. Released before it armed, the watch is closed as it arms. An arm
+ * that fails is reported (`reportServerError`): the reader keeps the answer
+ * it read, unwatched until it subscribes again.
+ */
+export async function armBehind(
+  arm: () => Promise<DirWatchRelease>,
+  path: UserPath,
+  onChange: () => void,
+): Promise<DirWatchRelease> {
+  const before = await pathStamp(path);
+  let released = false;
+  let release: DirWatchRelease | null = null;
+  const armed = async (watch: DirWatchRelease): Promise<void> => {
+    if (released) {
+      watch();
+      return;
+    }
+    release = watch;
+    if ((await pathStamp(path)) !== before && !released) onChange();
+  };
+  void arm()
+    .then(armed)
+    .then(undefined, (err: unknown) => {
+      const error = err instanceof Error ? err : new Error(String(err));
+      reportServerError({
+        message: `[host-fs] watching ${path} failed: ${error.message}`,
+        ...crashFieldsOf(error),
+      });
+    });
+  return () => {
+    released = true;
+    release?.();
+  };
 }
 
 /** {@link watchHostPath} over the given directory watches. */
