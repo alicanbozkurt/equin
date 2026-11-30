@@ -179,7 +179,7 @@ function DeletedBanner({ name }: { name: string }): ReactNode {
         <Surface level="float">
           <Inset pad="sm">
             <Stack direction="row" gap="sm" align="center">
-              <Badge variant="destructive" icon={<Icon icon={deleteIcon} />}>
+              <Badge variant="failed" icon={<Icon icon={deleteIcon} />}>
                 Deleted <RelativeTime date={deletedAt} />
               </Badge>
               <ControlSizeProvider size="sm">
@@ -214,7 +214,7 @@ function ProblemBanner({ meta }: { meta: PrototypeMeta }): ReactElement | null {
     <Surface level="float">
         <Inset pad="sm">
           <Stack direction="col" gap="2xs">
-            <Badge variant="warning" icon={<Icon icon={warningIcon} />}>
+          <Badge variant="attention" icon={<Icon icon={warningIcon} />}>
               {meta.problems.length === 1
                 ? "1 problem with this folder"
                 : `${String(meta.problems.length)} problems with this folder`}

@@ -159,7 +159,7 @@ describe("defineExtensionShape — exposes", () => {
           default: "main",
           options: {
             main: { label: "Main", variant: "primary" },
-            sidequest: { label: "Sidequest", variant: "info" },
+            sidequest: { label: "Sidequest", variant: "categorical-5" },
           },
         }),
       },
@@ -177,7 +177,7 @@ describe("defineExtensionShape — exposes", () => {
     // The options come from the field's own meta.
     expect(track.options).toEqual({
       main: { label: "Main", variant: "primary" },
-      sidequest: { label: "Sidequest", variant: "info" },
+      sidequest: { label: "Sidequest", variant: "categorical-5" },
     });
     expect(track.wire).toBe(shape.fields.track.schema);
     expect(track.wire.safeParse(null).success).toBe(false);

@@ -18,7 +18,7 @@ export function ReportStormSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.collapsedKind}
       </Badge>
       <span>

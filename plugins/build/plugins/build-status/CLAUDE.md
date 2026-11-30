@@ -7,21 +7,21 @@ paints its dot and badge) or a label. Consumers branch on the
 `BuildStatus` string, never on a number. Mirrors `tasks/attempt-status` — pure
 derivation in `core`, display metadata in `web`.
 
-## Only `failed` is destructive
+## Only `failed` is the failed tone
 
 Five of the seven statuses are not code defects. Three are muted, so they never
-draw the eye the way a real failure must; `out-of-memory` is a warning, because
+draw the eye the way a real failure must; `out-of-memory` is attention, because
 the user (not only a developer) must see that nothing deployed and why:
 
 | status | meaning | colour |
 |---|---|---|
-| `running` | no `finishedAt` yet | live — info blue (pulsing) |
+| `running` | no `finishedAt` yet | live — blue (moving: the working glyph) |
 | `success` | exit 0 | success |
 | `superseded` | exit 75 — its tree was replaced mid-run, so it never had a subject | muted |
 | `interrupted` | exit -1 — its owner was hard-killed by a newer build's restart | muted |
 | `killed` | exit > 128 — a signal arrived from outside the build | muted |
-| `out-of-memory` | exit 71 (EX_OSERR) — only SIGKILLed steps, and the host's OOM-kill counter moved during the build, or systemd-oomd killed the build's scope: the computer ran out of memory | warning |
-| `failed` | any other nonzero code: it ran to a verdict and gave a bad one | destructive |
+| `out-of-memory` | exit 71 (EX_OSERR) — only SIGKILLed steps, and the host's OOM-kill counter moved during the build, or systemd-oomd killed the build's scope: the computer ran out of memory | attention |
+| `failed` | any other nonzero code: it ran to a verdict and gave a bad one | failed |
 
 `killed` needs no new exit-code constant: `128 + signo` is the POSIX encoding the
 CLI's own fatal-signal handlers already produce (SIGHUP → 129, SIGINT → 130,
@@ -48,9 +48,7 @@ OOM-killed build stays `killed`.
     - `primitives/css/badge.Badge`
     - `primitives/css/badge.BadgeVariant`
     - `primitives/css/inline.Inline`
-    - `primitives/css/status-dot.STATUS_TONE_BADGE`
     - `primitives/css/status-dot.StatusDot`
-    - `primitives/css/status-dot.StatusTone`
   - Exports (values):
     - `BUILD_STATUS_META`
     - `BUILD_STATUS_OPTIONS`

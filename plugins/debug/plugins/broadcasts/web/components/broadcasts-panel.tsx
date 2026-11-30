@@ -101,9 +101,9 @@ const fields: FieldDef<BroadcastRow>[] = [
     label: "Severity",
     type: "enum",
     options: [
-      { value: "error", label: "error", variant: "destructive" },
-      { value: "warning", label: "warning", variant: "warning" },
-      { value: "info", label: "info", variant: "info" },
+      { value: "error", label: "error", variant: "failed" },
+      { value: "warning", label: "warning", variant: "attention" },
+      { value: "info", label: "info", variant: "neutral" },
     ],
     value: (r) => r.entry.severity,
     sortable: false,

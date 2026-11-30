@@ -34,8 +34,8 @@ const STATE_LABEL: Record<UsageState, string> = {
 };
 const STATE_VARIANT = {
   ok: "success",
-  near: "warning",
-  spent: "destructive",
+  near: "attention",
+  spent: "failed",
   free: "muted",
 } as const satisfies Record<UsageState, string>;
 

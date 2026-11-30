@@ -80,10 +80,10 @@ export type SiteFeedPublicationState =
 export const SITE_FEED_PUBLICATION_STATE_META: {
   readonly [S in SiteFeedPublicationState]: FieldOptionMeta;
 } = {
-  publishing: { label: "Publishing…", variant: "info" },
+  publishing: { label: "Publishing…", variant: "live" },
   published: { label: "Published", variant: "success" },
-  unpublishing: { label: "Unpublishing…", variant: "info" },
-  failed: { label: "Failed", variant: "destructive" },
+  unpublishing: { label: "Unpublishing…", variant: "live" },
+  failed: { label: "Failed", variant: "failed" },
 };
 
 /** One item on one destination. */

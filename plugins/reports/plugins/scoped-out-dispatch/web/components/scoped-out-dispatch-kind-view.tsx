@@ -11,7 +11,7 @@ export function ScopedOutDispatchKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.scope}
       </Badge>
       <span className="truncate" title={d.slotId}>

@@ -58,12 +58,13 @@ const PROVENANCE: readonly {
 /**
  * The colour a Conventional Commit type wears; an unlisted type is muted.
  * Closed and local: it says how this header draws a type, not what one means.
+ * A type is a kind, not a status: categorical hues, never success / failed.
  */
 const TYPE_VARIANT: Record<string, BadgeVariant> = {
-  feat: "success",
-  fix: "warning",
-  perf: "info",
-  revert: "destructive",
+  feat: "categorical-7",
+  fix: "categorical-5",
+  perf: "primary",
+  revert: "categorical-10",
 };
 
 /**

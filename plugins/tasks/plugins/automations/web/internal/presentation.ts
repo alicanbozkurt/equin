@@ -27,7 +27,7 @@ function toOptions(
     ...automations.map((a): LiveFieldOption => ({
       value: a.id,
       label: a.label,
-      variant: "info",
+      variant: "primary",
       hint: "Filed by an automation",
     })),
     BY_HAND,

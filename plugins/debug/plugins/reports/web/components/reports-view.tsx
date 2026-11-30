@@ -134,7 +134,7 @@ const overrides = fieldOverrides(reportsList, {
   source: {
     cell: (r) =>
       isUntrustedReportSource(r.source) ? (
-        <Badge variant="warning">website visitor</Badge>
+        <Badge variant="attention">website visitor</Badge>
       ) : (
         <Badge variant="muted" className="font-mono">
           {r.source}
@@ -143,12 +143,12 @@ const overrides = fieldOverrides(reportsList, {
     width: "10rem",
   },
   noise: {
-    cell: (r) => (r.noise ? <Badge variant="warning">noise</Badge> : null),
+    cell: (r) => (r.noise ? <Badge variant="attention">noise</Badge> : null),
     width: "6rem",
   },
   rateLimited: {
     cell: (r) =>
-      r.rateLimited ? <Badge variant="destructive">rate-limited</Badge> : null,
+      r.rateLimited ? <Badge variant="failed">rate-limited</Badge> : null,
     width: "8rem",
   },
   // The lifetime total, beside the recent count (`extraFields`): sortable,
@@ -231,7 +231,7 @@ function AttributionBadges({ report: c }: { report: Report }) {
       {c.lastBuildId != null &&
         serverGraph != null &&
         c.lastBuildId !== serverGraph && (
-          <Badge variant="warning">outdated tab</Badge>
+          <Badge variant="attention">outdated tab</Badge>
         )}
     </>
   );

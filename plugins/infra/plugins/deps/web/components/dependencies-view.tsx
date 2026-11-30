@@ -27,9 +27,9 @@ const STATE_LABEL: Record<DepState["kind"], string> = {
 
 const STATE_BADGE = {
   absent: "muted",
-  installing: "info",
+  installing: "live",
   ready: "success",
-  failed: "destructive",
+  failed: "failed",
 } as const satisfies Record<DepState["kind"], string>;
 
 /** The measured size on disk, once installed; unknown (null) before. */

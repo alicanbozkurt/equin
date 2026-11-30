@@ -2,10 +2,7 @@ import type { ToolViewProps } from "@plugins/conversations/plugins/conversation-
 import type { TaskUpdateInput } from "../../core";
 import { ToolCallCard } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import {
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 
@@ -32,9 +29,7 @@ export function TaskUpdateToolView({
       <Line as="span" className="gap-sm">
         {taskId && <span className="font-mono text-2xs">{taskId}</span>}
         {input.status && (
-          <Badge variant={STATUS_TONE_BADGE[statusTone(input.status)]}>
-            {input.status}
-          </Badge>
+          <Badge variant={statusTone(input.status)}>{input.status}</Badge>
         )}
       </Line>
     ) : undefined;

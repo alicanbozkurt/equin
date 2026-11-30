@@ -57,7 +57,7 @@ export function useAppleSigningStatus():
       !!cfg.ascKeyId ||
       !!cfg.ascIssuerId;
     return anySet
-      ? { tone: "warning", label: "Incomplete" }
+      ? { tone: "attention", label: "Incomplete" }
       : { tone: "muted", label: "Not configured" };
   });
 }

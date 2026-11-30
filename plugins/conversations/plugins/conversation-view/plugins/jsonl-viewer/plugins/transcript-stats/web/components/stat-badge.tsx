@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
-import {
-  STATUS_TONE_TEXT,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { STATUS_TONE_TEXT } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { Passthrough } from "@plugins/primitives/plugins/passthrough/core";
 import type { Tooltipped } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";

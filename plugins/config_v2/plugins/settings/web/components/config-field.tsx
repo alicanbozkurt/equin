@@ -181,7 +181,7 @@ export function ConfigField({
           <Badge
             as="button"
             type="button"
-            variant="warning"
+            variant="attention"
             className={cn("hover:bg-warning/30", rigidClass())}
             onClick={handleAcceptOrigin}
           >

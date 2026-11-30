@@ -130,7 +130,7 @@ export function CarrierBadge({
   if (otherBytes) {
     return (
       <Badge
-        variant="warning"
+        variant="attention"
         icon={<Icon icon={differenceIcon} />}
         tooltip={`${label} is at this commit (${distance}), but running a different bundle than the one now served — the same tree can compose different bytes. Reload to pick up the served one.`}
       >

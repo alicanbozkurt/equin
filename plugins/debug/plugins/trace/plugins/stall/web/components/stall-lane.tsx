@@ -33,7 +33,7 @@ export function StallLane({ payload, trace }: TraceLaneProps): ReactElement {
     <Stack gap="sm" className="border-b px-lg py-sm">
       <Stack direction="row" align="center" gap="sm">
         <SectionLabel>Stall stacks</SectionLabel>
-        <Badge variant="destructive" mono>
+        <Badge variant="failed" mono>
           froze {formatDuration(trace.trigger.durationMs)}
         </Badge>
         <Badge variant="muted" mono>
@@ -41,7 +41,7 @@ export function StallLane({ payload, trace }: TraceLaneProps): ReactElement {
           {spanMs !== undefined && ` · ${formatDuration(spanMs)}`}
         </Badge>
         {scope && (
-          <Badge variant={scope === "block" ? "muted" : "warning"} mono>
+          <Badge variant={scope === "block" ? "muted" : "attention"} mono>
             {scope === "block"
               ? "the block's samples"
               : "whole window's samples"}

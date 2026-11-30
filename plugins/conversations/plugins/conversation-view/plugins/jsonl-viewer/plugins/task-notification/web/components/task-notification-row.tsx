@@ -5,10 +5,8 @@ import { FieldsCard } from "@plugins/conversations/plugins/conversation-view/plu
 import { useJsonlConversationId } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
-import {
-  StatusDot,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import {
   TaskNotification,
   type TaskNotificationClaim,

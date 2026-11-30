@@ -4,6 +4,7 @@ export {
   Badge,
   type BadgeProps,
   type BadgeVariant,
+  type StatusTone,
   type BadgeShape,
 } from "./internal/badge";
 export { formatStatusLabel } from "./internal/format-label";

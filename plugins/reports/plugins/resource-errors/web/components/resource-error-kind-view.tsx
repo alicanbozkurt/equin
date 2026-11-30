@@ -11,7 +11,7 @@ export function ResourceErrorKindView({ report }: { report: Report }) {
   const d = parsed.data;
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.errorKind}
       </Badge>
       <span className="truncate font-mono" title={d.key}>

@@ -77,7 +77,7 @@ export function TaskManageGrantControl({ taskId }: { taskId: string }) {
         onCheckedChange={onChange}
       />
       {on ? (
-        <Badge variant="warning">May manage tasks it doesn’t own</Badge>
+        <Badge variant="attention">May manage tasks it doesn’t own</Badge>
       ) : (
         <Text as="span" variant="caption" tone="muted">
           May manage tasks it doesn’t own

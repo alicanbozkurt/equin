@@ -39,7 +39,7 @@ export const TRIAGE_STATE_META: Record<TriageState, FieldOptionMeta> = {
   },
   running: {
     label: "Triaging",
-    variant: "info",
+    variant: "live",
     hint: "A read-only agent is reading the task now.",
   },
   done: {
@@ -49,12 +49,12 @@ export const TRIAGE_STATE_META: Record<TriageState, FieldOptionMeta> = {
   },
   stale: {
     label: "Stale",
-    variant: "warning",
+    variant: "attention",
     hint: "The latest read is old, or the task was edited since. Re-run it.",
   },
   failed: {
     label: "Triage failed",
-    variant: "destructive",
+    variant: "failed",
     hint: "The latest run ended without a read. Re-run it.",
   },
 };
@@ -94,17 +94,17 @@ export type TriagePriority = (typeof TRIAGE_PRIORITIES)[number];
 export const TRIAGE_PRIORITY_META: Record<TriagePriority, FieldOptionMeta> = {
   must: {
     label: "Must",
-    variant: "destructive",
+    variant: "failed",
     hint: "Without it, the release is not viable.",
   },
   should: {
     label: "Should",
-    variant: "warning",
+    variant: "attention",
     hint: "Important and painful to leave out, but there is a workaround.",
   },
   could: {
     label: "Could",
-    variant: "info",
+    variant: "primary",
     hint: "Desirable, small impact if left out: the first thing cut.",
   },
   wont: {
@@ -132,7 +132,7 @@ export const TRIAGE_TASK_TYPE_META: Record<TriageTaskType, FieldOptionMeta> = {
   },
   bugfix: {
     label: "Bugfix",
-    variant: "destructive",
+    variant: "categorical-5",
     hint: "Something is actually broken.",
   },
   cleanup: {
@@ -142,7 +142,7 @@ export const TRIAGE_TASK_TYPE_META: Record<TriageTaskType, FieldOptionMeta> = {
   },
   testing: {
     label: "Testing",
-    variant: "info",
+    variant: "categorical-6",
     hint: "Tests, checks or verification.",
   },
   other: { label: "Other", variant: "muted", hint: "None of the above." },
@@ -173,12 +173,12 @@ export const TRIAGE_VERDICT_META: Record<TriageVerdict, FieldOptionMeta> = {
   },
   decide: {
     label: "Decide",
-    variant: "warning",
+    variant: "attention",
     hint: "Doable, but one call is yours to make.",
   },
   split: {
     label: "Split",
-    variant: "info",
+    variant: "primary",
     hint: "Too big for one session; split it first.",
   },
   obsolete: {
@@ -200,12 +200,12 @@ export const TRIAGE_RISK_META: Record<TriageRisk, FieldOptionMeta> = {
   },
   medium: {
     label: "Medium risk",
-    variant: "warning",
+    variant: "attention",
     hint: "A contained behaviour change.",
   },
   high: {
     label: "High risk",
-    variant: "destructive",
+    variant: "failed",
     hint: "Changes behaviour a person relies on, a shared primitive, a schema, auth or the gateway.",
   },
 };

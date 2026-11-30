@@ -19,7 +19,7 @@ export function SlowInteractionKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant={d.durationMs >= 800 ? "destructive" : "warning"} mono>
+      <Badge variant={d.durationMs >= 800 ? "failed" : "attention"} mono>
         {d.durationMs} ms
       </Badge>
       <span className="truncate font-mono" title={d.url}>

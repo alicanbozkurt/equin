@@ -1,10 +1,7 @@
 import type { ReactElement } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import {
-  StatusDot,
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { SITE_STATUSES, type SiteStatus } from "../internal/site-status";
 
 /**
@@ -54,14 +51,9 @@ export function SiteStatusPill({
   const { tone, label } = SITE_STATUS_PRESENTATION[status];
   return (
     <Badge
-      variant={STATUS_TONE_BADGE[tone]}
+      variant={tone}
       shape="pill"
-      icon={
-        <StatusDot
-          tone={tone}
-          className={status === "deploying" ? "animate-pulse" : undefined}
-        />
-      }
+      icon={<StatusDot tone={tone} moving={status === "deploying"} />}
     >
       {label}
     </Badge>

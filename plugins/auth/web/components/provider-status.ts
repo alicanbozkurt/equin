@@ -51,7 +51,7 @@ export function accountStatus(status: AuthAccountState): IntegrationStatus {
         return { tone: "muted", label: "Setup required" };
       }
       if (status.needsReconsent) {
-        return { tone: "warning", label: "Needs reconsent", ...summary };
+        return { tone: "attention", label: "Needs reconsent", ...summary };
       }
       if (status.connected) {
         return { tone: "success", label: "Connected", ...summary };

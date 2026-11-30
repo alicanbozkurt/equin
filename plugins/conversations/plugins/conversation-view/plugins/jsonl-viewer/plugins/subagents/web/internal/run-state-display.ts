@@ -40,7 +40,7 @@ export function subagentStateDisplay(
         label: "Running",
         openLabel: "Watch",
         icon: visibilityIcon,
-        variant: "info",
+        variant: "live",
         notable: false,
       };
     case "finished":
@@ -49,7 +49,7 @@ export function subagentStateDisplay(
             label: "Failed",
             openLabel: "View error",
             icon: errorIcon,
-            variant: "destructive",
+            variant: "failed",
             notable: false,
           }
         : {
@@ -64,7 +64,7 @@ export function subagentStateDisplay(
         label: "Ended without reporting",
         openLabel: "View transcript",
         icon: historyIcon,
-        variant: "warning",
+        variant: "attention",
         notable: true,
       };
   }

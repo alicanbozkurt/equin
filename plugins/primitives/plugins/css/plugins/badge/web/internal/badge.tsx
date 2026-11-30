@@ -6,7 +6,7 @@ import {
   type DensityControlled,
   type Tooltipped,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import type { BadgeVariant, PaintClass } from "../../core";
+import type { BadgeVariant, PaintClass, StatusTone } from "../../core";
 import type { Passthrough } from "@plugins/primitives/plugins/passthrough/core";
 import { copiesAsOwnText } from "@plugins/primitives/plugins/dom/plugins/copy-source-text/web";
 import type React from "react";
@@ -14,18 +14,33 @@ import type React from "react";
 // Re-exported so every existing `import { BadgeVariant } from ".../badge/web"`
 // keeps working: the name lives in `core` (a data declaration in another
 // plugin's `core` has to be able to spell it), the classes live here.
-export type { BadgeVariant };
+export type { BadgeVariant, StatusTone };
 
 /** Corner treatment. "rect" = status-label rounded rectangle; "pill" = filter/toggle pill. */
 export type BadgeShape = "rect" | "pill";
 
+// The one place a status tone becomes a chip's colour (status-dot's
+// `STATUS_TONE_*` is the same for a dot, an icon, a word).
 const VARIANT_CLASS: Record<BadgeVariant, string> = {
   muted: "bg-muted text-muted-foreground",
   primary: "bg-primary/15 text-primary-text",
-  warning: "bg-warning/15 text-warning",
-  destructive: "bg-destructive/15 text-destructive",
+  live: "bg-info/15 text-info",
+  attention: "bg-warning/15 text-warning",
   success: "bg-success/15 text-success",
-  info: "bg-info/15 text-info",
+  failed: "bg-destructive/15 text-destructive",
+  neutral: "bg-muted text-muted-foreground",
+  faint: "bg-muted text-muted-foreground",
+  // Spelled out per hue: Tailwind only sees literal class names.
+  "categorical-1": "bg-categorical-1/15 text-categorical-1",
+  "categorical-2": "bg-categorical-2/15 text-categorical-2",
+  "categorical-3": "bg-categorical-3/15 text-categorical-3",
+  "categorical-4": "bg-categorical-4/15 text-categorical-4",
+  "categorical-5": "bg-categorical-5/15 text-categorical-5",
+  "categorical-6": "bg-categorical-6/15 text-categorical-6",
+  "categorical-7": "bg-categorical-7/15 text-categorical-7",
+  "categorical-8": "bg-categorical-8/15 text-categorical-8",
+  "categorical-9": "bg-categorical-9/15 text-categorical-9",
+  "categorical-10": "bg-categorical-10/15 text-categorical-10",
   absent: "text-faint-foreground line-through ring-1 ring-border ring-inset",
 };
 
@@ -37,7 +52,11 @@ const VARIANT_CLASS: Record<BadgeVariant, string> = {
  * the label centres and ellipsizes. See {@link Passthrough}.
  */
 export interface BadgeProps extends DensityControlled, Tooltipped, Passthrough {
-  /** Semantic color variant. Default "muted". Ignored when `colorClass` is set. */
+  /**
+   * Color variant: a status tone (`live`, `attention`, `success`, `failed`,
+   * `neutral`, `faint`) for a chip that IS a status, a `categorical-N` hue for
+   * a kind, else `muted` (default), `primary` or `absent`. Ignored when `colorClass` is set.
+   */
   variant?: BadgeVariant;
   /** Corner treatment. Default "rect" (rounded rectangle); "pill" → fully rounded. */
   shape?: BadgeShape;
@@ -45,7 +64,7 @@ export interface BadgeProps extends DensityControlled, Tooltipped, Passthrough {
    * Color-only escape hatch for a chip whose colour is NOT a status (a
    * categorical series, a tag colour): replaces the variant bg/text classes.
    * Made with `paintClass(…)`, which refuses a status colour — a status chip
-   * takes its `variant` from its tone (`STATUS_TONE_BADGE`).
+   * takes its tone as its `variant`.
    */
   colorClass?: PaintClass;
   /** Leading icon or StatusDot, rendered before the label (stays rigid; never truncates). */

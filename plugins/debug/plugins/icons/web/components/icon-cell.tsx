@@ -66,7 +66,9 @@ export function IconCell({
               : "opacity-50",
           )}
         />
-        {badge !== undefined ? <Badge variant="warning">{badge}</Badge> : null}
+        {badge !== undefined ? (
+          <Badge variant="attention">{badge}</Badge>
+        ) : null}
       </Stack>
     </IconFamilyPreview>
   );

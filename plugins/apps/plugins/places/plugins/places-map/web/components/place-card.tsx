@@ -622,7 +622,7 @@ function ClosedLine({
   if (status === "CLOSED_PERMANENTLY") {
     return (
       <Cluster>
-        <Badge variant="destructive" shape="pill">
+        <Badge variant="failed" shape="pill">
           Permanently closed
         </Badge>
       </Cluster>
@@ -631,7 +631,7 @@ function ClosedLine({
   if (status === "CLOSED_TEMPORARILY") {
     return (
       <Cluster>
-        <Badge variant="warning" shape="pill">
+        <Badge variant="attention" shape="pill">
           Temporarily closed
         </Badge>
       </Cluster>

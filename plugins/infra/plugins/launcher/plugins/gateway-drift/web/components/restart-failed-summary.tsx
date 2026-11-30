@@ -18,7 +18,7 @@ export function GatewayRestartFailedSummary({ report }: { report: Report }) {
           : "failed";
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {how}
       </Badge>
       <span>{d.differences.join("; ")}</span>

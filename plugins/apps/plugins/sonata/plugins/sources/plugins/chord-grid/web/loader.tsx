@@ -162,7 +162,7 @@ export function ChordGridLoader({
         <Badge>{plural(bars, "bar")}</Badge>
         {skipped.length > 0 ? (
           <Badge
-            variant="destructive"
+            variant="failed"
             role="alert"
             tooltip={`Skipped: ${skipped.join(", ")}`}
           >

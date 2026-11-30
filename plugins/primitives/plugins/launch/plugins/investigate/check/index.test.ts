@@ -25,7 +25,7 @@ const LIVE = `${NPM}import { liveCollection, liveArm } from "@plugins/network/pl
 const INV = `import { Investigate } from "@plugins/primitives/plugins/launch/plugins/investigate/web";\n`;
 
 const META =
-  'export const OUTCOME_META = {\n  ok: { label: "Ok", variant: "success" },\n  failed: { label: "Failed", variant: "destructive" },\n};\n';
+  'export const OUTCOME_META = {\n  ok: { label: "Ok", variant: "success" },\n  failed: { label: "Failed", variant: "failed" },\n};\n';
 const FIELDS =
   NPM +
   'import { OUTCOME_META } from "./meta";\nexport const runFields = {\n  outcome: enumTextField(OUTCOMES, { label: "Outcome", options: OUTCOME_META }),\n};\n';
@@ -92,7 +92,7 @@ describe("investigate:failures-registered", () => {
   test("the spellings the regexes missed: a tint constant, a spread, a namespace re-export, an aliased factory", async () => {
     const r = await run({
       "fx/a/core/tints.ts":
-        'export const DESTRUCTIVE = "destructive";\nexport const FAILED = { label: "Failed", variant: DESTRUCTIVE };\n',
+        'export const DESTRUCTIVE = "failed";\nexport const FAILED = { label: "Failed", variant: DESTRUCTIVE };\n',
       "fx/a/core/barrel.ts": 'export * as tints from "./tints";\n',
       "fx/a/core/index.ts": `${LIVE}import { tints } from "./barrel";\nimport * as T from "./tints";\nconst BASE = { failed: tints.FAILED };\nexport const viaSpread = liveCollection("a.x", {\n  fields: { s: enumTextField(S, { options: { ...BASE } }) },\n  default: { limit: 10 },\n});\nexport const viaNs = liveCollection("a.y", {\n  fields: { s: enumTextField(S, { options: { bad: { variant: T.DESTRUCTIVE } } }) },\n  all: { orderBy: [] },\n});\n`,
       "fx/b/core/live.ts":
@@ -108,7 +108,7 @@ describe("investigate:failures-registered", () => {
   test("untinted, lookup-only, a same-named local and a field named `variant` are not flagged", async () => {
     const r = await run({
       ...A_CORE,
-      "fx/a/core/index.ts": `${LIVE}export const quiet = liveCollection("a.quiet", {\n  fields: { s: enumTextField(S, { options: { x: { label: "X", variant: "muted" } } }), variant: z.string() },\n  default: { limit: 10 },\n});\nexport const byId = liveCollection("a.by-id", {\n  fields: { s: enumTextField(S, { options: { failed: { variant: "destructive" } } }) },\n  id: "id",\n});\n`,
+      "fx/a/core/index.ts": `${LIVE}export const quiet = liveCollection("a.quiet", {\n  fields: { s: enumTextField(S, { options: { x: { label: "X", variant: "muted" } } }), variant: z.string() },\n  default: { limit: 10 },\n});\nexport const byId = liveCollection("a.by-id", {\n  fields: { s: enumTextField(S, { options: { failed: { variant: "failed" } } }) },\n  id: "id",\n});\n`,
       // `runFields` here is ITS OWN local constant, not the tinted export.
       "fx/b/core/index.ts": `${LIVE}const runFields = { n: intField() };\nexport const other = liveCollection("b.other", { fields: runFields, default: { limit: 10 } });\n`,
     });

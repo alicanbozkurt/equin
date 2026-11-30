@@ -87,10 +87,10 @@ function lineChip(
     case "aligned":
       return { variant: "success", label: percent(state.score) };
     case "weak":
-      return { variant: "warning", label: `Weak ${percent(state.score)}` };
+      return { variant: "attention", label: `Weak ${percent(state.score)}` };
     case "failed":
       if (state.videoId === videoId) {
-        return { variant: "destructive", label: "Failed" };
+        return { variant: "failed", label: "Failed" };
       }
       break;
     case "out-of-date":

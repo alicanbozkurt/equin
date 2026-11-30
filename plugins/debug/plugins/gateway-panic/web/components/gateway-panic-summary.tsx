@@ -11,7 +11,7 @@ export function GatewayPanicSummary({ report }: { report: Report }) {
   const d = parsed.data;
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.site.replace(/^equin\/gateway\./, "")}
       </Badge>
       <span>

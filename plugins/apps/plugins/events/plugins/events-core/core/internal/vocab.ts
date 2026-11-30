@@ -59,8 +59,8 @@ export const SOURCE_STATUS_META: {
   readonly [S in SourceStatus]: FieldOptionMeta;
 } = {
   idle: { label: "Idle", variant: "muted" },
-  running: { label: "Running", variant: "info" },
-  error: { label: "Error", variant: "destructive" },
+  running: { label: "Running", variant: "live" },
+  error: { label: "Error", variant: "failed" },
 };
 
 /**
@@ -82,7 +82,7 @@ export const RUN_OUTCOME_META: { readonly [O in RunOutcome]: FieldOptionMeta } =
     // headline.
     unchanged: { label: "Unchanged", variant: "muted" },
     extracted: { label: "Extracted", variant: "success" },
-    failed: { label: "Failed", variant: "destructive" },
+    failed: { label: "Failed", variant: "failed" },
   };
 
 /**

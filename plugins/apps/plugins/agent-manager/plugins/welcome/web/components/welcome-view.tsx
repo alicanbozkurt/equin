@@ -28,10 +28,8 @@ import {
 import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
 import { keptField } from "@plugins/primitives/plugins/kept-state/core";
 import { z } from "zod";
-import {
-  StatusDot,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";

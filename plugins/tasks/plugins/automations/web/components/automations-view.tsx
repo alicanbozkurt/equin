@@ -153,6 +153,6 @@ function ScheduleWords({ entry }: { entry: AutomationEntry }): ReactElement {
 /** Its open task: the one it filed that is neither done nor dropped. */
 function BusyBadge({ entry }: { entry: AutomationEntry }): ReactElement | null {
   return entry.openTaskId === null ? null : (
-    <Badge variant="info">Task open</Badge>
+    <Badge variant="live">Task open</Badge>
   );
 }

@@ -8,8 +8,6 @@
 - Web:
   - Uses:
     - `primitives/css/badge.Badge`
-    - `primitives/css/status-dot.STATUS_TONE_BADGE`
-    - `primitives/css/status-dot.StatusTone`
     - `primitives/css/ui-kit.cn`
   - Exports (values): `HeaderChip`
 - Cross-plugin:

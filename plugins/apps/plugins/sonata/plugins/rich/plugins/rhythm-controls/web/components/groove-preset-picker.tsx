@@ -160,7 +160,7 @@ function PresetPicker({
                   </Text>
                 </Line>
               </Fill>
-              {edited && <Badge variant="warning">edited</Badge>}
+              {edited && <Badge variant="attention">edited</Badge>}
               <Icon icon={openIcon} />
             </Button>
           }

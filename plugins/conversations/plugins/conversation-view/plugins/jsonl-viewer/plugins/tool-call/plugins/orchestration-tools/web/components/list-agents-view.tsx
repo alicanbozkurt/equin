@@ -110,7 +110,7 @@ export function ListAgentsView({
                   {word}
                 </Text>
                 {line.self && (
-                  <Badge variant="info" className={rigidClass()}>
+                  <Badge variant="primary" className={rigidClass()}>
                     you
                   </Badge>
                 )}

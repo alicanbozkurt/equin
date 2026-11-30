@@ -26,7 +26,7 @@ export function SpanStuckSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="destructive">stuck</Badge>
+      <Badge variant="failed">stuck</Badge>
       <span>{stuckSpanSummaryLead(d)}</span>
       <Badge mono>
         {!d.gate

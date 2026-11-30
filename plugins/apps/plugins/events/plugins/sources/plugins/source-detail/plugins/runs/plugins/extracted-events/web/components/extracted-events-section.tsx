@@ -48,7 +48,7 @@ const ACTION_VARIANT: Record<RunEventAction, BadgeVariant> = {
   // Not `destructive`: an event dropping off a page is the ordinary end of its
   // life, not a fault. Warning is the honest weight — worth noticing, and the
   // one thing on this list that removed something the user could see.
-  disappeared: "warning",
+  disappeared: "attention",
 };
 
 // Each option carries its variant, so the action is a state: the list draws it

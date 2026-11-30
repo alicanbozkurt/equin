@@ -45,10 +45,10 @@ export type ProposalState = (typeof PROPOSAL_STATES)[number];
 export const PROPOSAL_STATE_META: {
   readonly [S in ProposalState]: FieldOptionMeta;
 } = {
-  open: { label: "Proposed", variant: "info" },
+  open: { label: "Proposed", variant: "attention" },
   accepted: { label: "Accepted", variant: "success" },
   rejected: { label: "Rejected", variant: "muted" },
-  "changes-requested": { label: "Changes requested", variant: "warning" },
+  "changes-requested": { label: "Changes requested", variant: "live" },
   superseded: { label: "Replaced", variant: "muted" },
 };
 

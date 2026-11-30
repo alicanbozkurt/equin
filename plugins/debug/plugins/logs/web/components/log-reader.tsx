@@ -115,7 +115,7 @@ export function LogReader({
         // Only stderr is worth a mark: the others label the filter, quietly.
         options: [
           { value: "stdout", label: "stdout", quiet: true },
-          { value: "stderr", label: "stderr", variant: "destructive" },
+          { value: "stderr", label: "stderr", variant: "categorical-5" },
           { value: "none", label: "—", quiet: true },
         ],
         filterable: true,

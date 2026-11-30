@@ -20,7 +20,7 @@ export function BacklogSummary({ report }: { report: Report }) {
         {formatDurationMs(d.oldestAwakeOverdueMs ?? d.oldestOverdueMs)} ·{" "}
         {d.lockedCount} running
       </span>
-      {d.stalled ? <Badge variant="destructive">stalled</Badge> : null}
+      {d.stalled ? <Badge variant="failed">stalled</Badge> : null}
       {d.topReady?.map((j) => (
         <Badge key={j.jobName} mono>
           {j.jobName} ×{j.readyCount}

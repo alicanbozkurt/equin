@@ -76,8 +76,8 @@ export const EXTRACTION_STATUS_VARIANT: Record<ExtractionStatus, BadgeVariant> =
   {
     never: "muted",
     ok: "success",
-    empty: "warning",
-    failed: "destructive",
+    empty: "attention",
+    failed: "failed",
   };
 
 /**

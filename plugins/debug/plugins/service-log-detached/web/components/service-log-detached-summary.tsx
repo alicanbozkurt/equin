@@ -11,7 +11,7 @@ export function ServiceLogDetachedSummary({ report }: { report: Report }) {
   const d = parsed.data;
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.service}
       </Badge>
       <span>

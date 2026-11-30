@@ -58,8 +58,8 @@ const BUSINESS_STATUS_META: {
   readonly [S in BusinessStatus]: FieldOptionMeta;
 } = {
   OPERATIONAL: { label: "Open", variant: "success" },
-  CLOSED_TEMPORARILY: { label: "Temporarily closed", variant: "warning" },
-  CLOSED_PERMANENTLY: { label: "Permanently closed", variant: "destructive" },
+  CLOSED_TEMPORARILY: { label: "Temporarily closed", variant: "attention" },
+  CLOSED_PERMANENTLY: { label: "Permanently closed", variant: "failed" },
 };
 
 /**

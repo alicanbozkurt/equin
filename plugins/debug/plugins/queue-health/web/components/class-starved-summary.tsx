@@ -17,7 +17,7 @@ export function ClassStarvedSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="destructive">starved</Badge>
+      <Badge variant="failed">starved</Badge>
       <Badge mono>{d.hold}</Badge>
       <span>
         nothing drained for {formatDurationMs(d.starvedForMs)} · {d.readyCount}{" "}

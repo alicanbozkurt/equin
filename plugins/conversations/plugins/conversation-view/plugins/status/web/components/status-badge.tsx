@@ -3,7 +3,7 @@ import { useConversationById } from "@plugins/conversations/web";
 import type { ConversationStatus } from "@plugins/tasks/plugins/tasks-core/core";
 import { formatStatusLabel } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { HeaderChip } from "@plugins/conversations/plugins/conversation-view/plugins/header/web";
-import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { useOptimisticConversationStatus } from "@plugins/conversations/plugins/conversation-view/plugins/pending-turn/web";
 import {
   STUCK_TURN_WAITING_FOR,

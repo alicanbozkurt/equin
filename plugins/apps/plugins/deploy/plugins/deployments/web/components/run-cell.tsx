@@ -23,7 +23,7 @@ export function RunCell({
 
   if (run.status === "running") {
     return (
-      <Badge variant="info" icon={<BouncingDots />}>
+      <Badge variant="live" icon={<BouncingDots />}>
         {run.verb}
       </Badge>
     );
@@ -34,7 +34,7 @@ export function RunCell({
   const ok = run.status === "succeeded";
   return (
     <Badge
-      variant={ok ? "success" : "destructive"}
+      variant={ok ? "success" : "failed"}
       tooltip={run.message ?? undefined}
     >
       {run.verb} {ok ? "ok" : "failed"}
@@ -50,7 +50,7 @@ export function RunCell({
  */
 function HeldRunCell({ run }: { run: DeployRun }): ReactElement {
   return (
-    <Badge variant="warning" tooltip={run.message ?? undefined}>
+    <Badge variant="attention" tooltip={run.message ?? undefined}>
       {run.verb} needs approval
     </Badge>
   );

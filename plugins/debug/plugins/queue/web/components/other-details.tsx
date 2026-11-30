@@ -32,7 +32,7 @@ export function DeadJobDetail({ job }: { job: DeadJobRow }) {
       <DetailHeader
         name={job.jobName}
         badges={
-          <Badge variant="destructive" icon={<StatusDot tone="failed" />}>
+          <Badge variant="failed" icon={<StatusDot tone="failed" />}>
             Dead
           </Badge>
         }
@@ -128,8 +128,8 @@ export function TriggerDetail({ trigger }: { trigger: TriggerRow }) {
             ) : (
               <Badge>disabled</Badge>
             )}
-            {trigger.dangling && <Badge variant="destructive">dangling</Badge>}
-            {trigger.oneShot && <Badge variant="info">one-shot</Badge>}
+            {trigger.dangling && <Badge variant="failed">dangling</Badge>}
+            {trigger.oneShot && <Badge variant="primary">one-shot</Badge>}
           </>
         }
         buttons={

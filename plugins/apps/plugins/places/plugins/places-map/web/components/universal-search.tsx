@@ -239,7 +239,7 @@ function YourPlaces({
                   flags.been ? (
                     <Badge variant="success">Been</Badge>
                   ) : flags.want ? (
-                    <Badge variant="info">Want</Badge>
+                    <Badge variant="primary">Want</Badge>
                   ) : null
                 }
                 onSelect={() => onOpenPlace(place)}

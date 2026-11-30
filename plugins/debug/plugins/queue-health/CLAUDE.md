@@ -428,18 +428,21 @@ them to include 1, which would put the warning on the same instant as the abort.
     - `Reports.KindView` → `ClassStarvedSummary`
     - `Reports.KindView` → `WedgedSummary`
     - `HealthReport.Row` "Job queue" → `QueueDetail`
-  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `network/live/live-state` ×3
-    - `primitives/css/status-dot` ×3
+  - Uses:
     - `apps-core/tabs.useAppLinkProps`
     - `config_v2.ConfigV2`
     - `network/live.useLive`
+    - `network/live/live-state.foldResource`
+    - `network/live/live-state.ResourceResult`
+    - `network/live/live-state.useNotificationsChannelStatuses`
     - `primitives/css/badge.Badge`
     - `primitives/css/fill.Fill`
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/status-dot.STATUS_TONE_TEXT`
+    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
     - `primitives/icon-button.IconButton`

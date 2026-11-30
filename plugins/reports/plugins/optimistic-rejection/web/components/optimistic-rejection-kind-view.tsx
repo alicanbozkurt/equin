@@ -13,7 +13,7 @@ export function OptimisticRejectionKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.status}
       </Badge>
       <span className="truncate font-mono" title={what}>

@@ -30,7 +30,7 @@ export const deployRunPresentation = FieldPresentation.Register({
     },
     phaseFailed: {
       cell: (phase) =>
-        phase === null ? null : <Badge variant="destructive">{phase}</Badge>,
+        phase === null ? null : <Badge variant="failed">{phase}</Badge>,
       visible: false,
       width: "8rem",
     },

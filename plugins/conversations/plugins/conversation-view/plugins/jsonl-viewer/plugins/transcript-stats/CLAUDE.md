@@ -28,7 +28,6 @@
     - `primitives/css/pin.Pin`
     - `primitives/css/spacing.Stack`
     - `primitives/css/status-dot.STATUS_TONE_TEXT`
-    - `primitives/css/status-dot.StatusTone`
     - `primitives/css/ui-kit.cn`
     - `primitives/outline/scroll-spy.useActiveInView`
     - `primitives/overlay/hover-card.HoverCardContent`

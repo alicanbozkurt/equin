@@ -14,7 +14,7 @@ export function OpRateSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.kind}:{d.label}
       </Badge>
       <span>×{d.callsInWindow}</span>

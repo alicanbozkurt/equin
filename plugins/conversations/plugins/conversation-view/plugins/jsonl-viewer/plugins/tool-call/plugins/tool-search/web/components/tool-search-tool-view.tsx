@@ -23,7 +23,7 @@ function ToolChip({ tool, missing }: { tool: ToolName; missing?: boolean }) {
   return (
     <Badge
       mono
-      variant={missing ? "warning" : "primary"}
+      variant={missing ? "attention" : "primary"}
       tooltip={missing ? `${tool.id} — not found` : tool.id}
     >
       <ToolNameLabel tool={tool} />

@@ -20,7 +20,7 @@ export function WedgedSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="destructive">wedged</Badge>
+      <Badge variant="failed">wedged</Badge>
       <span>
         {d.holders.length}/{d.concurrency} slots held ≥
         {formatDurationMs(d.heldForMs)} · {d.readyCount} ready

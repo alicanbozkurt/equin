@@ -14,7 +14,7 @@ export function NoopSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.resourceKey}
       </Badge>
       <span>{describeNoopWaste(d)}</span>

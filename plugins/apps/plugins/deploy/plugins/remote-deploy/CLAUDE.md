@@ -152,12 +152,12 @@ remote health gate.
     - `SiteCheck` "bundle"
     - `ClientFields.Resolve` "client:deploy.deployments:release" → `ReleaseFieldResolver`
     - `FieldPresentation.Register` "client:deploy.deployments:release"
-  - Uses: 42 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/deploy/deployments` ×7
     - `network/live/live-state` ×6
-    - `primitives/css/status-dot` ×5
     - `apps/deploy/health` ×3
     - `network/live` ×3
+    - `primitives/css/status-dot` ×3
     - `primitives/css/ui-kit` ×3
     - `primitives/css/spacing` ×2
     - `primitives/relative-time` ×2

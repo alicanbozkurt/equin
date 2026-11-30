@@ -12,7 +12,7 @@ export function ReloadLossKindView({ report }: { report: Report }) {
   if (d.origin === "scroll")
     return (
       <Inline gap="xs">
-        <Badge variant="warning" mono>
+        <Badge variant="attention" mono>
           {d.origin}
         </Badge>
         <span className="truncate" title={d.source}>
@@ -23,7 +23,7 @@ export function ReloadLossKindView({ report }: { report: Report }) {
     );
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.origin}
       </Badge>
       <span className="truncate" title={d.owners.join(" › ")}>

@@ -7,11 +7,9 @@ export {
   type StatusDotPaint,
 } from "./internal/status-dot";
 export {
-  STATUS_TONE_BADGE,
   STATUS_TONE_FILL,
   STATUS_TONE_RING,
   STATUS_TONE_TEXT,
-  type StatusTone,
 } from "./internal/status-tone";
 
 export default {

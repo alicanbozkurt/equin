@@ -99,7 +99,7 @@ export const serverHealthShape = defineExtensionShape({
         label: "Status",
         options: {
           true: { label: "Online", variant: "success" },
-          false: { label: "Offline", variant: "destructive" },
+          false: { label: "Offline", variant: "failed" },
           null: { label: "Unknown", hint: "Never checked" },
         },
       },

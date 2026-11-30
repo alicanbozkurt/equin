@@ -57,25 +57,25 @@ interface LineSpec {
 
 // One coalesced slow-op spike line: a 10s bucket on the shared time axis, the
 // worst severity in the bucket, and the op naming the worst offender (used only
-// to label destructive lines).
+// to label severe lines).
 interface SpikeMarker {
   key: string;
   x: number; // bucket time in epoch ms — same scale as the sampledAt axis
-  severity: "muted" | "warning" | "destructive";
+  severity: "muted" | "attention" | "failed";
   label: string;
 }
 
 // Severity → stroke color (presentational, local to the charts).
 const SEVERITY_STROKE: Record<SpikeMarker["severity"], string> = {
   muted: "var(--muted-foreground)",
-  warning: "var(--warning)",
-  destructive: "var(--destructive)",
+  attention: "var(--warning)",
+  failed: "var(--destructive)",
 };
 
 const SEVERITY_RANK: Record<SpikeMarker["severity"], number> = {
   muted: 0,
-  warning: 1,
-  destructive: 2,
+  attention: 1,
+  failed: 2,
 };
 
 function MetricChart({
@@ -115,7 +115,7 @@ function MetricChart({
               labelFormatter={(v) => fmtTime(Number(v))}
             />
             {/* Slow-op spike lines, drawn BEFORE the data lines so the metric
-                series paint on top. The op name labels only the destructive
+                series paint on top. The op name labels only the severe
                 lines, naming the worst offenders without cluttering the rest. */}
             {markers?.map((m) => (
               <ReferenceLine
@@ -126,7 +126,7 @@ function MetricChart({
                 strokeOpacity={0.7}
                 ifOverflow="hidden"
               >
-                {m.severity === "destructive" ? (
+                {m.severity === "failed" ? (
                   <Label
                     value={m.label}
                     position="insideTopRight"
@@ -329,7 +329,7 @@ function BackendRow({
       </Fill>
       <Stack as={Rigid} direction="row" align="center" gap="sm">
         <Badge
-          variant={depth > 0 ? "warning" : "muted"}
+          variant={depth > 0 ? "attention" : "muted"}
           tooltip="Host-wide heavy-read gate queue depth"
         >
           {`heavy-read ${depth}`}

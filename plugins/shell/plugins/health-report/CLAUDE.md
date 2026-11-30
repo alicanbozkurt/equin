@@ -225,12 +225,12 @@ probes, is mounted per page.
     - `HealthReport.Row` ← `tasks.worktree-identity`
     - `HealthReport.Row` ← `upstream`
   - Contributes: `ActionBar.Lead` → `HealthReportButton`
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/slot-render` ×6
     - `primitives/collapsible` ×4
     - `primitives/css/activity-ring` ×3
-    - `primitives/css/status-dot` ×3
     - `primitives/css/ui-kit` ×3
+    - `primitives/css/status-dot` ×2
     - `primitives/error-boundary` ×2
     - `network/live/live-state.ResourceErrorInline`
     - `primitives/css/center.Center`

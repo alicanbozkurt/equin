@@ -23,8 +23,8 @@ import {
 
 const SEVERITY_BADGE = {
   info: "muted",
-  warning: "warning",
-  error: "destructive",
+  warning: "attention",
+  error: "failed",
 } as const;
 
 const EVENT_COLUMNS: ColumnDef<TimelineReportEvent>[] = [

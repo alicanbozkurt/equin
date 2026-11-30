@@ -12,7 +12,7 @@ export function ServiceDownSummary({ report }: { report: Report }) {
   const up = upTimeOf(d);
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.service}
       </Badge>
       <span>

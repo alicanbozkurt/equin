@@ -32,7 +32,7 @@ const trackShape = defineExtensionShape({
       default: "main",
       options: {
         main: { label: "Main" },
-        sidequest: { label: "Sidequest", variant: "info" },
+        sidequest: { label: "Sidequest", variant: "categorical-5" },
       },
     }),
   },

@@ -46,7 +46,7 @@ export function TagChip({
   const title = tagPathLabel(tag.id, tags, " › ");
   return (
     <Badge
-      variant={excluded ? "destructive" : "muted"}
+      variant={excluded ? "absent" : "muted"}
       shape="pill"
       tooltip={
         auto && tinted ? `${title} — set from the Google place type` : title
@@ -74,7 +74,7 @@ export function TagChip({
           <Icon icon={autoIcon} className="size-3 opacity-60" />
         ) : auto ? (
           <Badge
-            variant="warning"
+            variant="primary"
             tooltip="Set automatically from the Google place type"
           >
             AUTO

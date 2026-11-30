@@ -17,7 +17,7 @@ export function SlowOpKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.operationKind}:{d.operation}
       </Badge>
       {d.burst &&

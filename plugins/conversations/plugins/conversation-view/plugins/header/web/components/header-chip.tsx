@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import type { PaintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
-import {
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { Passthrough } from "@plugins/primitives/plugins/passthrough/core";
 
@@ -44,9 +41,7 @@ export function HeaderChip({
   children: ReactNode;
 } & Passthrough) {
   const paint =
-    tone !== undefined
-      ? { variant: STATUS_TONE_BADGE[tone] }
-      : { colorClass: colorClass };
+    tone !== undefined ? { variant: tone } : { colorClass: colorClass };
   return (
     <Badge
       shape="pill"

@@ -30,7 +30,7 @@ export function BootWedgeSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.worktree}
       </Badge>
       <span>

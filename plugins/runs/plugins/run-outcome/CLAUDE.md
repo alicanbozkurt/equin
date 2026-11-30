@@ -27,9 +27,7 @@ Own plugin, not `runs/core`, so `runs/web` can import the chip without
     - `primitives/css/badge.Badge`
     - `primitives/css/badge.BadgeVariant`
     - `primitives/css/inline.Inline`
-    - `primitives/css/status-dot.STATUS_TONE_BADGE`
     - `primitives/css/status-dot.StatusDot`
-    - `primitives/css/status-dot.StatusTone`
   - Exports (values):
     - `RUN_OUTCOME_META`
     - `RUN_OUTCOME_OPTIONS`

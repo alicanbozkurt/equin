@@ -573,7 +573,7 @@ function LinkPreviewSurface({
               {identity.name}
             </Text>
             <Badge
-              variant="warning"
+              variant="attention"
               shape="pill"
               tooltip="This shared song is not in your library: what you change here is lost when you leave. Add it to keep it."
             >

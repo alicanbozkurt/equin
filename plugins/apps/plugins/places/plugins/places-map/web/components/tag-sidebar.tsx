@@ -302,7 +302,7 @@ function GoogleTypes({ types }: { types: readonly string[] }): ReactNode {
       ) : (
         <Cluster gap="2xs">
           {types.map((type) => (
-            <Badge key={type} variant="warning" mono>
+            <Badge key={type} variant="categorical-6" mono>
               {type}
             </Badge>
           ))}

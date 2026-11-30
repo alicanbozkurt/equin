@@ -176,7 +176,7 @@ function FailedThumbnail({
     <Overlay behind={fallback} fill className="h-full w-full">
       <Pin to="bottom-right" offset="xs">
         <WithHoverCard card={{ title: "Preview failed", description: message }}>
-          <Badge variant="warning" icon={<Icon icon={warningIcon} />}>
+          <Badge variant="attention" icon={<Icon icon={warningIcon} />}>
             Preview failed
           </Badge>
         </WithHoverCard>

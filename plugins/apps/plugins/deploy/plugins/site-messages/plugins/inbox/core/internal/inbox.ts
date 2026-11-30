@@ -31,11 +31,11 @@ const SITE_MESSAGE_FIELDS = {
   notifyState: enumTextField(NOTIFY_STATES, {
     label: "Notification",
     options: {
-      pending: { label: "Sending", variant: "info" },
+      pending: { label: "Sending", variant: "live" },
       sent: { label: "Emailed", variant: "success" },
-      failed: { label: "Email failed", variant: "destructive" },
-      "not-configured": { label: "No email key", variant: "warning" },
-      throttled: { label: "Held (daily cap)", variant: "warning" },
+      failed: { label: "Email failed", variant: "failed" },
+      "not-configured": { label: "No email key", variant: "attention" },
+      throttled: { label: "Held (daily cap)", variant: "attention" },
       skipped: { label: "Not emailed", variant: "muted" },
     },
   }),

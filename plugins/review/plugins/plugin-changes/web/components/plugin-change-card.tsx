@@ -65,7 +65,7 @@ export function PluginChangeCard({
         <Badge
           // A kind of change, worn like a git status chip (added green,
           // modified blue) — the badge variants' look, not a status tone.
-          variant={plugin.status === "added" ? "success" : "info"}
+          variant={plugin.status === "added" ? "categorical-7" : "primary"}
           className={cn(rigidClass(), "font-semibold")}
         >
           {formatStatusLabel(plugin.status)}

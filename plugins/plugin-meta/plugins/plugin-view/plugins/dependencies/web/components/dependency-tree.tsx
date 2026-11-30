@@ -161,7 +161,7 @@ function DepRow({ node, depth }: { node: DepTreeNode; depth: number }) {
         title={String(node.id)}
       >
         <Text>{label}</Text>
-        {node.kind === "soft" && <Badge variant="info">soft</Badge>}
+        {node.kind === "soft" && <Badge variant="muted">soft</Badge>}
         {node.duplicate && (
           <Text tone="muted" title="already shown above">
             ↑

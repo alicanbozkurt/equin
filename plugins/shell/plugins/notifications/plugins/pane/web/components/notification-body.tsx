@@ -11,10 +11,8 @@ import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { DeveloperMark } from "@plugins/audience/plugins/developer-mark/web";
-import {
-  STATUS_TONE_TEXT,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { STATUS_TONE_TEXT } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import type { Notification } from "@plugins/shell/plugins/notifications/web";
 
 /**

@@ -55,7 +55,7 @@ export function EventsView({
 /** How many triggers an emission reached: a destructive "unmatched" at zero. */
 export function MatchedBadge({ count }: { count: number }) {
   return count === 0 ? (
-    <Badge variant="destructive">unmatched</Badge>
+    <Badge variant="failed">unmatched</Badge>
   ) : (
     <Badge>
       {count} {count === 1 ? "trigger" : "triggers"}

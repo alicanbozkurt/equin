@@ -77,9 +77,9 @@ const RELEASE_RUN_LISTED = {
     label: "Status",
     default: "running",
     options: {
-      running: { label: "Running", variant: "warning" },
+      running: { label: "Running", variant: "live" },
       succeeded: { label: "Succeeded", variant: "success" },
-      failed: { label: "Failed", variant: "destructive" },
+      failed: { label: "Failed", variant: "failed" },
     },
   }),
   platform: nullable(textField({ label: "Platform" })),

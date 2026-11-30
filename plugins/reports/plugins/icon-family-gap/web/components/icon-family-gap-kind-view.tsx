@@ -12,7 +12,7 @@ export function IconFamilyGapKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.family}
       </Badge>
       <span className="truncate">no glyph for {d.name}</span>

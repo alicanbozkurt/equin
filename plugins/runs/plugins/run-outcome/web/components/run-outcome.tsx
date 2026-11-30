@@ -8,27 +8,9 @@ import {
   Badge,
   type BadgeVariant,
 } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import {
-  StatusDot,
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
-
-/**
- * What each outcome means, as a status tone (`status-dot`'s vocabulary) — the
- * browser's one fact beside the vocabulary's label. The dot and the badge
- * derive from it; core's option tint (`RUN_OUTCOME_OPTIONS_META`) names the
- * same variants.
- */
-const OUTCOME_TONE: Record<RunOutcome, StatusTone> = {
-  running: "live",
-  succeeded: "success",
-  partial: "attention",
-  failed: "failed",
-  canceled: "faint",
-  "needs-approval": "attention",
-};
 
 type RunOutcomeMeta = {
   label: string;
@@ -39,8 +21,9 @@ type RunOutcomeMeta = {
 
 /**
  * Run-outcome display metadata — the shape `BUILD_STATUS_META` established, for
- * the vocabulary every kind shares. The label is the vocabulary's own
- * (`RUN_OUTCOME_OPTIONS_META`, core); the tone is the browser's.
+ * the vocabulary every kind shares. The label and the tone are the
+ * vocabulary's own (`RUN_OUTCOME_OPTIONS_META`, core — its `variant` is the
+ * tone).
  */
 export const RUN_OUTCOME_META: Record<RunOutcome, RunOutcomeMeta> =
   Object.fromEntries(
@@ -48,8 +31,8 @@ export const RUN_OUTCOME_META: Record<RunOutcome, RunOutcomeMeta> =
       o,
       {
         label: RUN_OUTCOME_OPTIONS_META[o].label,
-        tone: OUTCOME_TONE[o],
-        badgeVariant: STATUS_TONE_BADGE[OUTCOME_TONE[o]],
+        tone: RUN_OUTCOME_OPTIONS_META[o].variant,
+        badgeVariant: RUN_OUTCOME_OPTIONS_META[o].variant,
       },
     ]),
   ) as Record<RunOutcome, RunOutcomeMeta>;
@@ -71,7 +54,7 @@ export function RunOutcomeDot({ outcome }: { outcome: RunOutcome }): ReactNode {
   return (
     <StatusDot
       tone={RUN_OUTCOME_META[outcome].tone}
-      className={outcome === "running" ? "animate-pulse" : undefined}
+      moving={outcome === "running"}
     />
   );
 }

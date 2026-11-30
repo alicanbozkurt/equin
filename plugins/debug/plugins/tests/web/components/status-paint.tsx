@@ -6,8 +6,8 @@ import {
   STATUS_TONE_FILL,
   StatusDot,
   type StatusDotPaint,
-  type StatusTone,
 } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import type { StatusHistoryEntry, TestOutcome, TestStatus } from "../../core";
 

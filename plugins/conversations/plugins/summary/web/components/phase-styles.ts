@@ -3,10 +3,7 @@ import {
   type BadgeVariant,
   type PaintClass,
 } from "@plugins/primitives/plugins/css/plugins/badge/core";
-import {
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import type { Phase } from "../../core";
 
 export const PHASE_LABEL: Record<Phase, string> = {
@@ -51,5 +48,5 @@ export function phaseBadgePaint(
   phase: Phase,
 ): { variant: BadgeVariant } | { colorClass: PaintClass } {
   const paint = PHASE_PAINT[phase];
-  return "tone" in paint ? { variant: STATUS_TONE_BADGE[paint.tone] } : paint;
+  return "tone" in paint ? { variant: paint.tone } : paint;
 }

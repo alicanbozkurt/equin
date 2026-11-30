@@ -32,8 +32,8 @@ import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import {
   StatusDot,
   STATUS_TONE_TEXT,
-  type StatusTone,
 } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import {
   Fill,
   fillClasses,

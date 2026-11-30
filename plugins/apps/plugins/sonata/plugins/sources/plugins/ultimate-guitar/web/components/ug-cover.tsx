@@ -78,7 +78,7 @@ export function UgVideoCover({
         <UgSheetCover keyName={keyName} />
         <Pin to="top-left" offset="sm">
           <Badge
-            variant="destructive"
+            variant="failed"
             icon={<Icon icon={errorIcon} />}
             tooltip={`The video thumbnail did not load (${src}).`}
           >

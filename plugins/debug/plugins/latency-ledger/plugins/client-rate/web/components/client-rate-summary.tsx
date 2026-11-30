@@ -11,13 +11,13 @@ export function ClientRateSummary({ report }: { report: Report }) {
   const d = parsed.data;
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.interaction} {d.route}
       </Badge>
       <span>
         ×{d.count} this hour from one tab — usually ≤{d.usual} per client-hour
       </span>
-      {d.automated && <Badge variant="info">automated</Badge>}
+      {d.automated && <Badge variant="primary">automated</Badge>}
     </Inline>
   );
 }

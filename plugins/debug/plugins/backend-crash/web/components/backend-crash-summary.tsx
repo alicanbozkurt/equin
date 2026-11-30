@@ -12,7 +12,7 @@ export function BackendCrashSummary({ report }: { report: Report }) {
   const { panic } = bunPanicOf(d);
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.worktree}
       </Badge>
       <span>

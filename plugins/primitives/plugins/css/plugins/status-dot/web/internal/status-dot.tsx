@@ -6,12 +6,14 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { stateIcons } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
-import type { PaintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
+import type {
+  PaintClass,
+  StatusTone,
+} from "@plugins/primitives/plugins/css/plugins/badge/core";
 import {
   STATUS_TONE_FILL,
   STATUS_TONE_RING,
   STATUS_TONE_TEXT,
-  type StatusTone,
 } from "./status-tone";
 
 /**

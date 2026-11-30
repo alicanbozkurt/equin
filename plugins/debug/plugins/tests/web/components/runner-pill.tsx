@@ -4,10 +4,7 @@ import { ConfigGearButton } from "@plugins/config_v2/plugins/config-link/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
-import {
-  STATUS_TONE_BADGE,
-  StatusDot,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { testRunnerConfig } from "../../core";
 
@@ -34,7 +31,7 @@ export function RunnerPill(): ReactElement {
     <Inline gap="xs">
       <Badge
         shape="pill"
-        variant={STATUS_TONE_BADGE[tone]}
+        variant={tone}
         icon={<StatusDot tone={tone} />}
         tooltip={RULE}
       >

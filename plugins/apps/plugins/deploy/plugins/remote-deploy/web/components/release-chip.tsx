@@ -1,11 +1,8 @@
 import type { ReactNode } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { BouncingDots } from "@plugins/primitives/plugins/css/plugins/bouncing-dots/web";
-import {
-  StatusDot,
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { bundleRefusalMessage } from "@plugins/release/plugins/bundles/core";
@@ -89,7 +86,7 @@ function ResolvedChip({ info }: { info: Resolved }): ReactNode {
   if (state === "building") {
     return (
       <Badge
-        variant={STATUS_TONE_BADGE[STATE_TONE[state]]}
+        variant={STATE_TONE[state]}
         icon={<BouncingDots />}
         tooltip={tooltipFor(info)}
       >

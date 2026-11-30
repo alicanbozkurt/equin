@@ -60,7 +60,7 @@ export function DeployingSection({ site }: SiteLiveProps): ReactNode {
                       ? "live"
                       : "faint"
                 }
-                className={state === "active" ? "animate-pulse" : undefined}
+                moving={state === "active"}
               />
               <Text
                 as="span"

@@ -11,7 +11,7 @@ export function ToolInputDriftKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.tool}
       </Badge>
       <span className="text-muted-foreground truncate" title={d.issues}>

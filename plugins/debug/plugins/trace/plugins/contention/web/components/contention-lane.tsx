@@ -13,7 +13,7 @@ import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder
 import type { TraceLaneProps } from "@plugins/debug/plugins/trace/plugins/engine/web";
 
 // Cluster-wide contention at the trip: OS load average vs core count (tinted by
-// the shared loadSeverity ramp — the same muted→warning→destructive scale the
+// the shared loadSeverity ramp — the same muted→attention→failed scale the
 // cluster timeline and health-monitor use) plus Postgres backend counts and the
 // hottest databases. A footer card, not time bars — a single instant.
 export function ContentionLane({ payload }: TraceLaneProps): ReactElement {
@@ -44,7 +44,7 @@ export function ContentionLane({ payload }: TraceLaneProps): ReactElement {
             {c.cpuCount} cores
           </Badge>
           <Badge
-            variant={c.pgActiveBackends > c.cpuCount ? "warning" : "muted"}
+            variant={c.pgActiveBackends > c.cpuCount ? "attention" : "muted"}
             mono
           >
             pg {c.pgActiveBackends} active / {c.pgTotalBackends} total

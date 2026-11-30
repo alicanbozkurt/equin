@@ -44,6 +44,6 @@ export const TRACK_META: Record<
   sidequest: {
     label: "Sidequest",
     hint: "Sidequest: off the critical path. Never spliced into the chain, never auto-started by an agent.",
-    variant: "info",
+    variant: "categorical-5",
   },
 };

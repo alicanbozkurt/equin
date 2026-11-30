@@ -16,7 +16,7 @@ export function MainDeployFailedSummary({ report }: { report: Report }) {
         : `exit ${d.exitCode}`;
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {how}
       </Badge>
       <span>{d.causes.join(", ")}</span>

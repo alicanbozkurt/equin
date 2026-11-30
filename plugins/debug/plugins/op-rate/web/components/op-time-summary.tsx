@@ -18,7 +18,7 @@ export function OpTimeSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.label ? `${d.kind}:${d.label}` : `rollup:${d.kind}`}
       </Badge>
       <span>

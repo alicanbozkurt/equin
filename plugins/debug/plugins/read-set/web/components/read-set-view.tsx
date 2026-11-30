@@ -313,7 +313,7 @@ function ChipRow({
   /** Right-aligned meta: a count, or a short summary. */
   aside: string | number;
   chips: { key: string; text: string }[];
-  variant?: "warning";
+  variant?: "attention";
   /** Shown in place of the chips when there are none. */
   empty?: string;
 }): ReactElement {
@@ -395,8 +395,8 @@ function NotifyRow({ entry }: { entry: NotifyEntry }): ReactElement {
         {entry.key}
       </Text>
       <Cluster gap="2xs">
-        {entry.gap ? <Badge variant="destructive">read-set gap</Badge> : null}
-        <Badge variant={entry.gap ? "warning" : "muted"} mono>
+        {entry.gap ? <Badge variant="failed">read-set gap</Badge> : null}
+        <Badge variant={entry.gap ? "attention" : "muted"} mono>
           hand {entry.hand}
         </Badge>
         <Badge variant={entry.feed > 0 ? "success" : "muted"} mono>
@@ -566,7 +566,7 @@ function DriftSection({ entries }: { entries: DriftEntry[] }): ReactElement {
               label={d.key}
               tag={d.policy === "routed" ? undefined : d.policy}
               aside={d.tables.length}
-              variant="warning"
+              variant="attention"
               chips={d.tables.map((t) => ({ key: t, text: t }))}
             />
           ))}
@@ -720,7 +720,7 @@ function ShapeSection({ entries }: { entries: ShapeEntry[] }): ReactElement {
               </Cluster>
               <Cluster gap="2xs">
                 {e.shape.bare.map((path) => (
-                  <Badge key={`bare:${path}`} variant="destructive" mono>
+                  <Badge key={`bare:${path}`} variant="failed" mono>
                     {path} bare
                   </Badge>
                 ))}

@@ -25,8 +25,8 @@ const HOOK_LABEL: Record<HookKind, string> = {
 
 // external-store (the live-state/useQuery culprit) stands out; context is info.
 function hookVariant(kind: HookKind): BadgeVariant {
-  if (kind === "external-store") return "warning";
-  if (kind === "context") return "info";
+  if (kind === "external-store") return "attention";
+  if (kind === "context") return "primary";
   return "muted";
 }
 

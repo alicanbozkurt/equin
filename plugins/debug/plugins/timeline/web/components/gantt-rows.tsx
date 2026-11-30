@@ -253,7 +253,7 @@ export function DuressBadgeRow({
           <Badge
             as="button"
             type="button"
-            variant="warning"
+            variant="attention"
             tooltip={duressBandTitle(band)}
             onClick={() => onSelect(band.id)}
           >

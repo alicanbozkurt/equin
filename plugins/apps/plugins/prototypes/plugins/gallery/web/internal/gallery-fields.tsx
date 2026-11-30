@@ -102,7 +102,7 @@ export function galleryFields(
       value: (p) => (p.problems.length === 0 ? undefined : p.problems.length),
       cell: (p) =>
         p.problems.length === 0 ? null : (
-          <Badge variant="warning" icon={<Icon icon={warningIcon} />}>
+          <Badge variant="attention" icon={<Icon icon={warningIcon} />}>
             {p.problems.length}
           </Badge>
         ),

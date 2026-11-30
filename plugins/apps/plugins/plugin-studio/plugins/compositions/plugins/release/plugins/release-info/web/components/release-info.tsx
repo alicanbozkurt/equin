@@ -2,11 +2,8 @@ import type { ReactNode } from "react";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import {
-  StatusDot,
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
@@ -24,13 +21,8 @@ function StatusBadge({ run }: { run: ReleaseRun }): ReactNode {
   const tone = STATUS_TONE[run.status];
   return (
     <Badge
-      variant={STATUS_TONE_BADGE[tone]}
-      icon={
-        <StatusDot
-          tone={tone}
-          className={run.status === "running" ? "animate-pulse" : undefined}
-        />
-      }
+      variant={tone}
+      icon={<StatusDot tone={tone} moving={run.status === "running"} />}
     >
       {run.status === "running"
         ? "Running"

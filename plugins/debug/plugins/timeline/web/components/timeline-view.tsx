@@ -300,8 +300,8 @@ function TimelineFrame({
                     </Badge>
                   ),
                 )}
-                <Badge variant="warning">warning</Badge>
-                <Badge variant="destructive">error</Badge>
+                <Badge variant="attention">warning</Badge>
+                <Badge variant="failed">error</Badge>
               </Cluster>
               <Text as="span" variant="caption" tone="muted">
                 Sources keep their own retention — traces ≈ 7 d, health ≈ 2 d.

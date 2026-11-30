@@ -49,8 +49,8 @@ export const songTranscriptionShape = defineExtensionShape({
       status: {
         label: "Transcription",
         options: {
-          transcribing: { label: "Transcribing", variant: "info" },
-          failed: { label: "Transcription failed", variant: "destructive" },
+          transcribing: { label: "Transcribing", variant: "live" },
+          failed: { label: "Transcription failed", variant: "failed" },
           ready: { label: "Transcribed", quiet: true },
           null: { label: "Not transcribed", quiet: true },
         },

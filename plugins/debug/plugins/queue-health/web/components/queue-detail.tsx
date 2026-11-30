@@ -10,8 +10,8 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   STATUS_TONE_TEXT,
   StatusDot,
-  type StatusTone,
 } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";

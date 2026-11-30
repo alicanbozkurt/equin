@@ -9,10 +9,8 @@ import type { Activation } from "@plugins/primitives/plugins/link-gesture/core";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
-import {
-  StatusDot,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import {
   paintClass,
   type PaintClass,
@@ -506,7 +504,7 @@ function OpRow({
         {lastStatus ? (
           <StatusDot
             tone={STATUS_TONE[lastStatus]}
-            className={lastStatus === "running" ? "animate-pulse" : undefined}
+            moving={lastStatus === "running"}
           />
         ) : (
           <StatusDot tone="neutral" />

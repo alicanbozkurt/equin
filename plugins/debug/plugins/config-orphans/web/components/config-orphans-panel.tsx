@@ -52,7 +52,7 @@ export function ConfigOrphansPanel() {
           {
             value: "stranded-data",
             label: "Stranded user data",
-            variant: "warning",
+            variant: "attention",
           },
         ],
         sortable: true,

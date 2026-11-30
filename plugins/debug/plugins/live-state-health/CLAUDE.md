@@ -25,10 +25,9 @@ instrumentation of its own.
   - Contributes:
     - `Pane.Register` "live-state-health"
     - `DebugApp.Sidebar` "Live State"
-  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/live-state` ×8
     - `primitives/pane` ×3
-    - `primitives/css/status-dot` ×2
     - `primitives/css/text` ×2
     - `primitives/css/ui-kit` ×2
     - `apps/debug/shell.DebugApp`
@@ -39,6 +38,7 @@ instrumentation of its own.
     - `primitives/css/line.Line`
     - `primitives/css/rigid.Rigid`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/yield.yieldClass`
     - `primitives/loading.Loading`
     - `primitives/relative-time.RelativeTime`

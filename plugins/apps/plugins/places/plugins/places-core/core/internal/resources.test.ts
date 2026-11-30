@@ -21,7 +21,7 @@ test("the places list derives its stored field ids from the place entity", () =>
   expect(places.fields.createdAt).toMatchObject({ label: "Saved" });
   expect(places.fields.tags).toMatchObject({ label: "Tags", typeId: "tags" });
   expect(places.fields.businessStatus.options).toMatchObject({
-    CLOSED_PERMANENTLY: { label: "Permanently closed", variant: "destructive" },
+    CLOSED_PERMANENTLY: { label: "Permanently closed", variant: "failed" },
   });
 });
 

@@ -11,7 +11,7 @@ export function HostIoDegradedSummary({ report }: { report: Report }) {
   const f = parsed.data;
   return (
     <Inline gap="xs">
-      <Badge variant={f.severity === "critical" ? "destructive" : "warning"}>
+      <Badge variant={f.severity === "critical" ? "failed" : "attention"}>
         {f.rule}
       </Badge>
       <Badge mono>{f.subject}</Badge>

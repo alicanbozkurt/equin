@@ -11,7 +11,7 @@ const FIELD: FieldDef<Row> = {
   type: "enum",
   value: (r) => r.status,
   options: [
-    { value: "failed", label: "Failed", variant: "destructive" },
+    { value: "failed", label: "Failed", variant: "failed" },
     {
       value: "empty",
       label: "Empty",
@@ -143,7 +143,7 @@ describe("EnumCell, quiet (a row view's term)", () => {
     label: "Source",
     type: "enum",
     options: [
-      { value: "web", label: "Web", tint: "--categorical-3", variant: "info" },
+      { value: "web", label: "Web", tint: "--categorical-3", variant: "live" },
     ],
   };
 

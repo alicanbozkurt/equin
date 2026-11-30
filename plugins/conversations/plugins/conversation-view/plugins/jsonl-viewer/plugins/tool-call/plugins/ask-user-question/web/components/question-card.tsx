@@ -15,14 +15,14 @@ export function summaryFor(questions: Question[], firstAnswerParts: string[]) {
         questions.map((q, i) => (
           <Badge
             key={i}
-            variant="info"
+            variant="primary"
             className={cn(rigidClass(), "font-mono")}
           >
             {q.header}
           </Badge>
         ))
       ) : (
-        <Badge variant="info" className={cn(rigidClass(), "font-mono")}>
+        <Badge variant="primary" className={cn(rigidClass(), "font-mono")}>
           question
         </Badge>
       )}

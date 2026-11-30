@@ -178,7 +178,7 @@ export function StatusCell({ deployment }: SiteProps): ReactNode {
     const phase = PHASES.find((p) => p.id === live.phase);
     return (
       <>
-        <StatusDot tone="live" className="animate-pulse" />
+        <StatusDot tone="live" moving />
         <Text as="span" variant="label">
           {phase ? phase.title : `Running ${live.verb}`}
           {live.commitSha ? ` · ${shortSha(live.commitSha)}` : ""}
@@ -197,7 +197,7 @@ export function StatusCell({ deployment }: SiteProps): ReactNode {
     case "running":
       return (
         <>
-          <StatusDot tone="live" className="animate-pulse" />
+          <StatusDot tone="live" moving />
           <Text as="span" variant="label">
             Running
           </Text>

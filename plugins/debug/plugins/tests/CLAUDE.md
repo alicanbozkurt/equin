@@ -84,10 +84,10 @@ files a task about the `test-file` subject under the Tests category.
     - `DataViewSlots.CollectionItemAction` "tests.file-status:investigate" → `CollectionInvestigate`
     - `DataViewSlots.CollectionItemAction` "tests.file-runs:investigate" → `CollectionInvestigate`
     - `DebugApp.Sidebar` "Tests"
-  - Uses: 44 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 42 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×6
     - `primitives/pane` ×6
-    - `primitives/css/status-dot` ×5
+    - `primitives/css/status-dot` ×3
     - `config_v2` ×2
     - `network/live` ×2
     - `primitives/css/spacing` ×2

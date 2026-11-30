@@ -11,7 +11,7 @@ import {
   type LiveFieldOption,
   type LiveFieldOptionsRead,
 } from "@plugins/network/plugins/live/web";
-import { STATUS_TONE_BADGE } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+
 import { STATUS_META } from "./status";
 
 const HOLD_OPTIONS: readonly LiveFieldOption[] = HOLD_CLASSES.map((hold) => ({
@@ -25,7 +25,7 @@ const statusOptions = (
   statuses.map((value) => ({
     value,
     label: STATUS_META[value].label,
-    variant: STATUS_TONE_BADGE[STATUS_META[value].tone],
+    variant: STATUS_META[value].tone,
   }));
 
 const STATE_OPTIONS = statusOptions(JOB_STATES);

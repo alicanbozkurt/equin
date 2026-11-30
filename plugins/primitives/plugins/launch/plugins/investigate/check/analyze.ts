@@ -43,7 +43,7 @@ export const REGISTER_TARGET = {
 } as const satisfies ExportRef;
 
 /** The failure tint: the badge variant reserved for "the one outcome someone must act on". */
-const FAILURE_VARIANT = "destructive";
+const FAILURE_VARIANT = "failed";
 
 export interface Missing {
   site: SourceSite;

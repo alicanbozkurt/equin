@@ -38,8 +38,8 @@ const MCP_TOOLS_VIEW = defineDataView("debug.mcp-tools");
 const NO_TOOLS: McpCatalogTool[] = [];
 const VISIBILITY_VARIANT = {
   everywhere: "muted",
-  gated: "warning",
-  profile: "info",
+  gated: "attention",
+  profile: "primary",
 } as const satisfies Record<ToolVisibility, string>;
 
 const VISIBILITIES: ToolVisibility[] = ["everywhere", "gated", "profile"];
@@ -219,11 +219,11 @@ export function ToolBadges({ tool }: { tool: McpCatalogTool }): ReactElement {
   return (
     <>
       {tool.profiles?.map((p) => (
-        <Badge key={p} variant="info" mono>
+        <Badge key={p} variant="primary" mono>
           {p}
         </Badge>
       ))}
-      {tool.gated ? <Badge variant="warning">gated</Badge> : null}
+      {tool.gated ? <Badge variant="attention">gated</Badge> : null}
       {tool.unattached ? <Badge variant="muted">unattached</Badge> : null}
       {tool.hasLiveDescription ? <Badge variant="success">live</Badge> : null}
     </>

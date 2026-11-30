@@ -50,7 +50,7 @@ export function QueuedChipAction({ row }: ItemActionProps<TaskListItem>) {
     return (
       <Badge
         as="button"
-        variant="destructive"
+        variant="failed"
         // eslint-disable-next-line layout/no-adhoc-layout -- same rigidity as the queued chip below
         className="shrink-0"
         tooltip={`${label} is ${resolution.reason === "retired" ? "retired" : "not a model this machine knows"} — this task will not auto-start. Pick another model on the task, or click to cancel.`}
@@ -67,7 +67,7 @@ export function QueuedChipAction({ row }: ItemActionProps<TaskListItem>) {
   return (
     <Badge
       as="button"
-      variant="warning"
+      variant="attention"
       // eslint-disable-next-line layout/no-adhoc-layout -- shrink-0 keeps this rigid action chip whole inside the data-view item-actions flex cluster (owned by Row, not this file)
       className="shrink-0 hover:bg-warning/20"
       tooltip="Auto-start when parent is done — click to cancel"

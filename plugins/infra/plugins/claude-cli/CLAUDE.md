@@ -183,9 +183,7 @@ block keep taking a plain `ClaudeCliCall`.
     - `claude-cli-calls:rows` (keyed, point)
     - `claude-cli.calls-for` (push, capped: RECENT_CALLS_LIMIT, whole: the caller's label for the call — a few named values it chose (a source id, a url))
 - Web:
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/status-dot` ×3
-    - `primitives/css/spacing` ×2
+  - Uses:
     - `conversations/model-provider.familyClass`
     - `fields/date/format.useDateFormatter`
     - `network/live.useLive`
@@ -197,6 +195,9 @@ block keep taking a plain `ClaudeCliCall`.
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/spacing.Inset`
+    - `primitives/css/spacing.Stack`
+    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`

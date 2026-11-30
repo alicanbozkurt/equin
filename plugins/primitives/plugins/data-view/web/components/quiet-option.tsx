@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 import type { BadgeVariant } from "@plugins/primitives/plugins/css/plugins/badge/core";
+import {
+  STATUS_TONE_FILL,
+  STATUS_TONE_TEXT,
+} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
@@ -7,16 +11,24 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import type { FieldOption } from "../../core";
 
-/** A variant's ink as a dot fill. `muted` / `absent` say nothing about the
- *  value, so their dot is the faint one an option with no colour gets. */
+/** A variant's ink as a dot fill — a status tone's is the status dot's own
+ *  (`STATUS_TONE_FILL`). `muted` / `absent` say nothing about the value, so
+ *  their dot is the faint one an option with no colour gets. */
 const VARIANT_DOT: Record<BadgeVariant, string> = {
+  ...STATUS_TONE_FILL,
   muted: "bg-faint-foreground",
   primary: "bg-primary",
-  warning: "bg-warning",
-  destructive: "bg-destructive",
-  success: "bg-success",
-  info: "bg-info",
   absent: "bg-faint-foreground",
+  "categorical-1": "bg-categorical-1",
+  "categorical-2": "bg-categorical-2",
+  "categorical-3": "bg-categorical-3",
+  "categorical-4": "bg-categorical-4",
+  "categorical-5": "bg-categorical-5",
+  "categorical-6": "bg-categorical-6",
+  "categorical-7": "bg-categorical-7",
+  "categorical-8": "bg-categorical-8",
+  "categorical-9": "bg-categorical-9",
+  "categorical-10": "bg-categorical-10",
 };
 
 /**
@@ -61,13 +73,20 @@ export function QuietOption({
 
 /** A variant's ink as a glyph colour, beside {@link VARIANT_DOT}. */
 const VARIANT_INK: Record<BadgeVariant, string> = {
+  ...STATUS_TONE_TEXT,
   muted: "text-faint-foreground",
   primary: "text-primary-text",
-  warning: "text-warning",
-  destructive: "text-destructive",
-  success: "text-success",
-  info: "text-info",
   absent: "text-faint-foreground",
+  "categorical-1": "text-categorical-1",
+  "categorical-2": "text-categorical-2",
+  "categorical-3": "text-categorical-3",
+  "categorical-4": "text-categorical-4",
+  "categorical-5": "text-categorical-5",
+  "categorical-6": "text-categorical-6",
+  "categorical-7": "text-categorical-7",
+  "categorical-8": "text-categorical-8",
+  "categorical-9": "text-categorical-9",
+  "categorical-10": "text-categorical-10",
 };
 
 /**

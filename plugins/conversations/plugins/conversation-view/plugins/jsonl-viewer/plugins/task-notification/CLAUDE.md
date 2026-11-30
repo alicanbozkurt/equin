@@ -44,7 +44,6 @@ so a claim that resolves late does not close a card the reader opened.
     - `conversations/conversation-view/jsonl-viewer/fields-card.FieldsCard`
     - `conversations/conversation-view/jsonl-viewer/file-path.FilePath`
     - `primitives/css/status-dot.StatusDot`
-    - `primitives/css/status-dot.StatusTone`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.activationProps`
   - Exports (types):

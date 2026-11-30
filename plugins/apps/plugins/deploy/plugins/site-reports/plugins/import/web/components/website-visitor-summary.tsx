@@ -20,7 +20,7 @@ export function WebsiteVisitorSummary({ report }: { report: Report }) {
   const late = parsed.success ? visitorLateDeliveryLabel(parsed.data) : null;
   return (
     <Cluster gap="sm">
-      <Badge variant="warning">Website visitors</Badge>
+      <Badge variant="attention">Website visitors</Badge>
       {parsed.success && parsed.data.codeOrigin === "foreign" && (
         <Badge variant="muted">Not our code</Badge>
       )}

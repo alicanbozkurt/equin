@@ -56,9 +56,9 @@ const SITE_SUBSCRIBER_FIELDS = {
     enumTextField(VISITOR_SPAM_REASONS, {
       label: "Spam reason",
       options: {
-        honeypot: { label: "Hidden field filled", variant: "warning" },
-        "too-fast": { label: "Too fast", variant: "warning" },
-        "bot-user-agent": { label: "Bot", variant: "warning" },
+        honeypot: { label: "Hidden field filled", variant: "attention" },
+        "too-fast": { label: "Too fast", variant: "attention" },
+        "bot-user-agent": { label: "Bot", variant: "attention" },
       },
     }),
   ),

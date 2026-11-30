@@ -9,28 +9,9 @@ import {
   Badge,
   type BadgeVariant,
 } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import {
-  StatusDot,
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
-
-/**
- * What each status means, as a status tone (`status-dot`'s vocabulary) — the
- * one web-only fact beside its label. The dot and the badge derive from it;
- * core's option tint (`BUILD_STATUS_OPTIONS_META`) names the same variant.
- */
-const STATUS_TONE: Record<BuildStatus, StatusTone> = {
-  running: "live",
-  success: "success",
-  failed: "failed",
-  // Not a defect: the run stopped being the answer (run-outcome's `canceled`).
-  superseded: "faint",
-  interrupted: "faint",
-  killed: "faint",
-  "out-of-memory": "attention",
-};
 
 type BuildStatusMeta = {
   label: string;
@@ -40,9 +21,9 @@ type BuildStatusMeta = {
 };
 
 /**
- * Build-run status display metadata: the label is core's
+ * Build-run status display metadata: the label and the tone are core's
  * (`BUILD_STATUS_OPTIONS_META`, which the build arm's field declares its
- * options with), the tone the web's.
+ * options with — its `variant` is the tone).
  *
  * Declaration order is the order the filter dropdown offers
  * (`BUILD_STATUS_OPTIONS` is derived from it, never hand-written).
@@ -58,18 +39,18 @@ export const BUILD_STATUS_META: Record<BuildStatus, BuildStatusMeta> =
       status,
       {
         label: o.label,
-        tone: STATUS_TONE[status],
-        badgeVariant: STATUS_TONE_BADGE[STATUS_TONE[status]],
+        tone: o.variant,
+        badgeVariant: o.variant,
       },
     ]),
   ) as Record<BuildStatus, BuildStatusMeta>;
 
-/** A running build's dot pulses. */
+/** A running build's dot is moving (the working glyph). */
 function BuildDot({ status }: { status: BuildStatus }) {
   return (
     <StatusDot
       tone={BUILD_STATUS_META[status].tone}
-      className={status === "running" ? "animate-pulse" : undefined}
+      moving={status === "running"}
     />
   );
 }

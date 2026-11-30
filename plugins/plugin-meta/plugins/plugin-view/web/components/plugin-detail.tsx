@@ -42,7 +42,7 @@ export function PluginDetail({ node, plugins }: PluginDetailProps) {
                 plugins={plugins}
                 actions={
                   node.loadBearing ? (
-                    <Badge variant="warning" icon={<Icon icon={boltIcon} />}>
+                    <Badge variant="attention" icon={<Icon icon={boltIcon} />}>
                       Load-bearing
                     </Badge>
                   ) : undefined

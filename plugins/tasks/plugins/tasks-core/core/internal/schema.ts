@@ -60,12 +60,12 @@ export const TASK_STATUS_OPTIONS = {
   },
   in_progress: {
     label: "In progress",
-    variant: "info",
+    variant: "live",
     icon: stateIcons.working,
   },
   need_action: {
     label: "Need action",
-    variant: "warning",
+    variant: "attention",
     icon: stateIcons.needsYou,
   },
   attempted: {
@@ -74,12 +74,12 @@ export const TASK_STATUS_OPTIONS = {
     icon: stateIcons.partial,
   },
   done: { label: "Done", variant: "success", icon: stateIcons.done },
-  held: { label: "Held", variant: "warning", icon: stateIcons.paused },
+  held: { label: "Held", variant: "attention", icon: stateIcons.paused },
   dropped: { label: "Dropped", variant: "muted", icon: stateIcons.canceled },
   blocked: { label: "Blocked", variant: "muted", icon: stateIcons.paused },
   in_progress_blocked: {
     label: "In progress (blocked)",
-    variant: "info",
+    variant: "live",
     icon: stateIcons.working,
   },
 } as const satisfies Record<TaskStatus, FieldOptionMeta>;

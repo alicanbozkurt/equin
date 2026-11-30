@@ -229,7 +229,7 @@ function PinList({
             </Text>
           )}
           {hasOtherBytes(c, served) && (
-            <Badge variant="warning">other bytes</Badge>
+            <Badge variant="attention">other bytes</Badge>
           )}
         </Line>
       ))}

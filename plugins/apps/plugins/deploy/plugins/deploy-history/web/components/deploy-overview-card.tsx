@@ -15,10 +15,8 @@ import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import {
-  StatusDot,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
@@ -190,7 +188,7 @@ function RunLine({
       <Stack direction="row" align="center" gap="sm">
         <StatusDot
           tone={STATUS_TONE[run.status]}
-          className={run.status === "running" ? "animate-pulse" : undefined}
+          moving={run.status === "running"}
         />
         <Fill>
           <Stack gap="2xs">

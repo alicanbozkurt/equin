@@ -60,7 +60,7 @@ export function WorktreeGroup({
       )}
       {group.errors.map((err) => (
         <Line key={err.source} className="gap-sm">
-          <Badge variant="warning" mono>
+          <Badge variant="attention" mono>
             {err.source}
           </Badge>
           <Text as="span" variant="caption" className="text-warning" title={err.error}>

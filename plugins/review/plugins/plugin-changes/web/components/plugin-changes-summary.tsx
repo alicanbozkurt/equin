@@ -5,7 +5,7 @@ import { useWorktreePluginChanges, usePushPluginChanges } from "../use-plugin-ch
 function CountBadge({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <Badge variant="info" className="font-semibold">
+    <Badge variant="primary" className="font-semibold">
       {count} {count === 1 ? "plugin" : "plugins"}
     </Badge>
   );

@@ -12,7 +12,7 @@ export function IconMissingGlyphKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.sprite}
       </Badge>
       <span className="truncate">no symbol {d.id}</span>

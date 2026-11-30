@@ -18,7 +18,7 @@ export const RUNTIME_BADGE: Record<
   { label: string; variant: BadgeVariant }
 > = {
   isolated: { label: "isolated", variant: "muted" },
-  "isolated-region": { label: "region", variant: "info" },
+  "isolated-region": { label: "region", variant: "categorical-6" },
   app: { label: "app", variant: "primary" },
 };
 

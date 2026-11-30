@@ -30,10 +30,10 @@ export function entryStatus(entry: BackgroundEntry): EntryStatus {
 export const ENTRY_STATUS_OPTIONS = {
   running: {
     label: "Running",
-    variant: "info",
+    variant: "live",
     icon: stateIcons.working,
   },
-  failed: { label: "Failed", variant: "destructive", icon: stateIcons.failed },
+  failed: { label: "Failed", variant: "failed", icon: stateIcons.failed },
   succeeded: {
     label: "Succeeded",
     variant: "success",

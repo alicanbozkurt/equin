@@ -14,7 +14,7 @@ export function CaretFlightKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant={lost ? "destructive" : "warning"} mono>
+      <Badge variant={lost ? "failed" : "attention"} mono>
         {d.reason}
       </Badge>
       <span className="tabular-nums">{d.buffered} keystrokes</span>

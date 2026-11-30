@@ -32,7 +32,7 @@ export const releaseRunPresentation = FieldPresentation.Register({
         const dirty = releaseRunArm.read(run)?.commitDirty ?? null;
         return (
           <Badge
-            variant={dirty === true ? "warning" : "muted"}
+            variant={dirty === true ? "attention" : "muted"}
             mono
             tooltip={dirty === true ? `${sha} (tree was dirty)` : sha}
           >

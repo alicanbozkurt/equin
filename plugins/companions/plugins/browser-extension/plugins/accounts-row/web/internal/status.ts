@@ -31,7 +31,7 @@ const STATUS: Record<ExtensionStanding["kind"], IntegrationStatus> = {
   "not-built": { tone: "muted", label: "Not built" },
   "not-connected": { tone: "muted", label: "Not connected" },
   "up-to-date": { tone: "success", label: "Connected · up to date" },
-  "update-pending": { tone: "warning", label: "Update pending" },
+  "update-pending": { tone: "attention", label: "Update pending" },
 };
 
 /** The Accounts row's badge. */

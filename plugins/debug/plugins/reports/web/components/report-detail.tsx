@@ -179,13 +179,13 @@ function HeaderBadges({
         {c.source}
       </Badge>
       <FixStateBadge report={c} />
-      {c.noise && <Badge variant="warning">noise</Badge>}
-      {c.rateLimited && <Badge variant="destructive">rate-limited</Badge>}
+      {c.noise && <Badge variant="attention">noise</Badge>}
+      {c.rateLimited && <Badge variant="failed">rate-limited</Badge>}
       <TabOriginBadge stamp={{ clientId: c.lastClientId, url: c.url }} />
       {c.lastBuildId != null &&
         serverGraph != null &&
         c.lastBuildId !== serverGraph && (
-          <Badge variant="warning">outdated tab</Badge>
+          <Badge variant="attention">outdated tab</Badge>
         )}
       <span className="tabular-nums text-muted-foreground">
         {formatReportActivity(reportActivity(c, now))}

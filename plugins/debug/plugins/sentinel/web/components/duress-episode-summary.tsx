@@ -14,7 +14,7 @@ export function DuressEpisodeSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {cause}
       </Badge>
       <span>— {Math.round(d.durationMs / 1000)}s</span>

@@ -12,7 +12,7 @@ export function BackendCrashLoopSummary({ report }: { report: Report }) {
   const d = parsed.data;
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.worktree}
       </Badge>
       <span>

@@ -14,7 +14,7 @@ export function RenderLoopKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.mutationClass}
       </Badge>
       <span className="truncate font-mono" title={d.signature}>

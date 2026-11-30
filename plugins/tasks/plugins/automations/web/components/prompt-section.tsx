@@ -105,7 +105,7 @@ export function PromptTemplateBlock({
   return (
     <ControlPanel.Block
       label={label}
-      status={customized ? <Badge variant="info">Customized</Badge> : null}
+      status={customized ? <Badge variant="primary">Customized</Badge> : null}
       actions={
         customized ? (
           <Button

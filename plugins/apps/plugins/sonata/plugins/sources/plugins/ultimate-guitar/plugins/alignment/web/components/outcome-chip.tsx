@@ -22,7 +22,7 @@ export function outcomeChip(candidate: AlignmentCandidate): Chip {
       };
     case "weak":
       return {
-        variant: "warning",
+        variant: "attention",
         label:
           candidate.score === null
             ? "Weak"
@@ -30,13 +30,13 @@ export function outcomeChip(candidate: AlignmentCandidate): Chip {
       };
     case "failed":
       return {
-        variant: "destructive",
+        variant: "failed",
         label: "Failed",
         title: candidate.error ?? undefined,
       };
     case "not-embeddable":
       return {
-        variant: "destructive",
+        variant: "failed",
         label: "Can't embed",
         title: "YouTube does not let this video play inside the app",
       };

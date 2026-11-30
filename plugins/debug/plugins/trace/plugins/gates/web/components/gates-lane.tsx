@@ -49,7 +49,7 @@ export function GatesLane({ payload }: TraceLaneProps): ReactElement {
           {gates.map(([layer, g]) => {
             const saturated = g.max > 0 && g.active >= g.max;
             const variant =
-              g.queued > 0 ? "destructive" : saturated ? "warning" : "muted";
+              g.queued > 0 ? "failed" : saturated ? "attention" : "muted";
             return (
               <Badge key={layer} variant={variant} mono>
                 {layer} {g.active}/{g.max}

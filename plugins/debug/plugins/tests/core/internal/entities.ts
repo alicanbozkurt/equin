@@ -36,8 +36,8 @@ const runnerField = () =>
 
 const outcomeOptions = {
   passed: { label: "Passed", variant: "success" },
-  failed: { label: "Failed", variant: "destructive" },
-  "not-loaded": { label: "Did not load", variant: "destructive" },
+  failed: { label: "Failed", variant: "failed" },
+  "not-loaded": { label: "Did not load", variant: "failed" },
 } as const;
 
 const originOptions = {
@@ -192,8 +192,8 @@ export const testFileStatusFields = {
     label: "Status",
     ordered: true,
     options: {
-      failing: { label: "Failing", variant: "destructive" },
-      flaky: { label: "Flaky", variant: "warning" },
+      failing: { label: "Failing", variant: "failed" },
+      flaky: { label: "Flaky", variant: "attention" },
       stale: { label: "Stale", variant: "muted" },
       passing: { label: "Passing", variant: "success" },
       never: { label: "Never run", variant: "muted" },

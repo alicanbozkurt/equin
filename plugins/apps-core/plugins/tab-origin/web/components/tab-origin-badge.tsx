@@ -16,6 +16,8 @@ export function TabOriginBadge({
   const label = tabOriginLabel(origin);
   if (label === null) return null;
   return (
-    <Badge variant={origin.kind === "this" ? "info" : "muted"}>{label}</Badge>
+    <Badge variant={origin.kind === "this" ? "primary" : "muted"}>
+      {label}
+    </Badge>
   );
 }

@@ -41,7 +41,7 @@ export function SshSetupActions({ server }: { server: Server }) {
           <CopyButton text={key.fingerprint} tooltip="Copy fingerprint" />
         </>
       ) : (
-        <Badge variant="warning">No key</Badge>
+        <Badge variant="attention">No key</Badge>
       )}
     </Inline>
   );

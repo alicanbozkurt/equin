@@ -26,7 +26,7 @@ export function pushIntegrationStatus(s: GmailPushStatus): IntegrationStatus {
     case "not-set-up":
       return { tone: "muted", label: "Connecting…" };
     case "down":
-      return { tone: "warning", label: "Down", summary: s.state.message };
+      return { tone: "attention", label: "Down", summary: s.state.message };
   }
 }
 

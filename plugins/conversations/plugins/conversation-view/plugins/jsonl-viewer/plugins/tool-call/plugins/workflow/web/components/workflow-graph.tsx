@@ -135,7 +135,7 @@ export function WorkflowGraph({
       {(graph.truncated || graph.dynamic) && (
         <Stack gap="xs">
           {graph.truncated && (
-            <Badge variant="warning" icon={<Icon icon={warningIcon} />}>
+            <Badge variant="attention" icon={<Icon icon={warningIcon} />}>
               Graph truncated at the preview cap — see full script below.
             </Badge>
           )}

@@ -44,13 +44,13 @@ export function useUsageStatus(): ResourceResult<IntegrationStatus> {
     const spent = rows.filter((r) => r.state === "spent").length;
     if (spent > 0) {
       return {
-        tone: "warning",
+        tone: "attention",
         label: `${spent} downgraded`,
         summary: "Some calls step down until the month resets",
       };
     }
     return rows.some((r) => r.state === "near")
-      ? { tone: "warning", label: "Near budget" }
+      ? { tone: "attention", label: "Near budget" }
       : { tone: "success", label: "Within budget" };
   });
 }

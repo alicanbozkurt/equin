@@ -13,9 +13,7 @@
     - `network/live/live-state.ResourceErrorInline`
     - `primitives/css/badge.Badge`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/status-dot.STATUS_TONE_BADGE`
     - `primitives/css/status-dot.StatusDot`
-    - `primitives/css/status-dot.StatusTone`
     - `primitives/css/text.Text`
     - `primitives/loading.Loading`
     - `primitives/relative-time.RelativeTime`

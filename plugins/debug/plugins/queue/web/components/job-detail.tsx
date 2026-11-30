@@ -89,7 +89,7 @@ function Badges({ row }: { row: JobListRow }) {
       {row.problem !== null && <ProblemBadge problem={row.problem} />}
       {row.hold !== null && <HoldBadge hold={row.hold} />}
       {row.kind === "run" && isOverCeiling(row) && (
-        <Badge variant="warning">over ceiling</Badge>
+        <Badge variant="attention">over ceiling</Badge>
       )}
     </>
   );
@@ -207,8 +207,8 @@ function WorkerLiveness({
     ) : (
       <Note key="gone" tone="destructive">
         <Text>
-          <Badge variant="destructive">gone</Badge> No advisory lock on this
-          job: the stuck-lock sweeper will reclaim the row (or dispatch is still
+          <Badge variant="failed">gone</Badge> No advisory lock on this job: the
+          stuck-lock sweeper will reclaim the row (or dispatch is still
           acquiring it).
         </Text>
       </Note>
@@ -218,10 +218,10 @@ function WorkerLiveness({
     notes.push(
       <Note key="forfeited" tone="destructive">
         <Text>
-          <Badge variant="destructive">forfeited</Badge> The worker passed its
-          hold class&apos;s deadline and ignored the abort; the pool stopped
-          counting its slot. The row is untouched and its lock still held, so
-          the sweeper will not reclaim it.
+          <Badge variant="failed">forfeited</Badge> The worker passed its hold
+          class&apos;s deadline and ignored the abort; the pool stopped counting
+          its slot. The row is untouched and its lock still held, so the sweeper
+          will not reclaim it.
         </Text>
       </Note>,
     );

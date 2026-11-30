@@ -30,7 +30,7 @@ export function AdaptiveBarKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.fault}
       </Badge>
       <span className="truncate" title={d.originPath ?? name}>

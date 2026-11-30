@@ -12,10 +12,9 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import {
   StatusDot,
-  STATUS_TONE_BADGE,
   STATUS_TONE_TEXT,
-  type StatusTone,
 } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
@@ -68,9 +67,7 @@ export const STATUS_META: Record<
         iconClassName: cn(STATUS_TONE_TEXT[tone]),
         // Colour on a badge is reserved for what needs the user; the rest
         // recede to a muted chip.
-        badgeVariant: ATTENTION_STATUSES.has(status)
-          ? STATUS_TONE_BADGE[tone]
-          : "muted",
+        badgeVariant: ATTENTION_STATUSES.has(status) ? tone : "muted",
         badgeClassName:
           status === "dropped"
             ? cn("text-muted-foreground/60 italic")

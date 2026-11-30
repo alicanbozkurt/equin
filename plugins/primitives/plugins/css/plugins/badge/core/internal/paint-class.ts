@@ -37,7 +37,7 @@ export type PaintClass = string & { readonly [paintClassBrand]: true };
 /**
  * Mint a {@link PaintClass}. (A cast — `as PaintClass` — skips the check; don't.) `paintClass("bg-categorical-3/15 text-categorical-3")`
  * compiles; `paintClass("bg-success")` does not — paint a status by its tone
- * (`<StatusDot tone="success" />`, `STATUS_TONE_BADGE`).
+ * (`<StatusDot tone="success" />`, `<Badge variant="success">`).
  */
 export function paintClass<const S extends string>(
   cls: S & NonStatusClass<S>,

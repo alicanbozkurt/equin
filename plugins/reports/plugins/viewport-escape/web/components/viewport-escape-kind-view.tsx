@@ -24,7 +24,7 @@ export function ViewportEscapeKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {LABEL[d.fault]}
       </Badge>
       <span className="truncate" title={d.subject}>

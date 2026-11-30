@@ -145,7 +145,7 @@ export function SongCover({ song, answer }: SongCoverProps): ReactNode {
       {failure !== null ? (
         <Pin to="top-left" offset="sm">
           <Badge
-            variant="destructive"
+            variant="failed"
             icon={<Icon icon={errorIcon} />}
             tooltip={`Cover failed — ${failure}`}
             aria-label="Cover failed"

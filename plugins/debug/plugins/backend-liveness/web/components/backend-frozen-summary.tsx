@@ -11,7 +11,7 @@ export function BackendFrozenSummary({ report }: { report: Report }) {
   const d = parsed.data;
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.worktree}
       </Badge>
       <span>no answer for {humanMs(d.unansweredMs)}</span>

@@ -112,7 +112,7 @@ function Criteria({ summary }: { summary: Summary }) {
                   c.verdict === "pass"
                     ? "success"
                     : c.verdict === "fail"
-                      ? "destructive"
+                      ? "failed"
                       : "muted"
                 }
               >

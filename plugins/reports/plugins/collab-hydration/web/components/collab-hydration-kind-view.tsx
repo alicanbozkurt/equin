@@ -13,7 +13,7 @@ export function CollabHydrationKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.reason}
       </Badge>
       <span className="tabular-nums">

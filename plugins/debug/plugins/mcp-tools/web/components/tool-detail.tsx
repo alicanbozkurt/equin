@@ -199,7 +199,7 @@ function Param({ param }: { param: ToolParam }): ReactElement {
         <Text variant="code" tone="muted">
           {param.type}
         </Text>
-        {param.required ? <Badge variant="destructive">required</Badge> : null}
+        {param.required ? <Badge variant="primary">required</Badge> : null}
       </Stack>
       {param.description !== null ? (
         <Text variant="caption" tone="muted" className="whitespace-pre-wrap">

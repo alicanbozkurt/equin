@@ -210,18 +210,18 @@ Mockup: `proto-1794566734-a58es0`.
     - `Pane.Register` "deploy-session-replay"
     - `SiteTabs.View` "Sessions" → `SessionsSection`
     - `sources` "Visits" → `VisitsSource`
-  - Uses: 64 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 63 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×8
     - `primitives/css/ui-kit` ×6
     - `primitives/pane` ×6
     - `primitives/css/coords` ×4
     - `apps/deploy/host-query` ×3
-    - `primitives/css/status-dot` ×3
     - `apps/deploy/deployments` ×2
     - `network/live/live-state` ×2
     - `network/live` ×2
     - `primitives/css/clip` ×2
     - `primitives/css/spacing` ×2
+    - `primitives/css/status-dot` ×2
     - `primitives/css/toggle-chip` ×2
     - `apps-core.Apps`
     - `apps/deploy/site-mirror/pull.MirrorFreshness`

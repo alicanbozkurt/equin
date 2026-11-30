@@ -13,7 +13,7 @@ export function BootBudgetSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.spanName}
       </Badge>
       <span>

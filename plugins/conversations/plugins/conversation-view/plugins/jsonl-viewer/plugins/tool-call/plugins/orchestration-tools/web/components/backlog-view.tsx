@@ -96,7 +96,7 @@ export function BacklogView({
                     {line.title}
                   </Fill>
                   {line.status !== null && (
-                    <Badge variant="warning" className={rigidClass()}>
+                    <Badge variant="attention" className={rigidClass()}>
                       {line.status}
                     </Badge>
                   )}

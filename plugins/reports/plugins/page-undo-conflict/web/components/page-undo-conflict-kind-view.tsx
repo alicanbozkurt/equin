@@ -14,7 +14,7 @@ export function PageUndoConflictKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.reason}
       </Badge>
       {d.direction && <Badge mono>{d.direction}</Badge>}

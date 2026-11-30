@@ -13,7 +13,8 @@ no-provider default is `md`.
 
 ## Status tones: one meaning, one colour
 
-A status is painted by what it MEANS — a `StatusTone` (`web/internal/status-tone.ts`):
+A status is painted by what it MEANS — a `StatusTone` (declared in `badge/core`, so a
+data declaration in any `core` names it; turned into colours in `web/internal/status-tone.ts`):
 
 | tone | means | colour |
 | --- | --- | --- |
@@ -24,9 +25,10 @@ A status is painted by what it MEANS — a `StatusTone` (`web/internal/status-to
 | `neutral` | at rest (blocked, attempted, unknown) | muted |
 | `faint` | not started, or over and out of the way | faint |
 
-`STATUS_TONE_FILL` / `_RING` / `_TEXT` / `_BADGE` turn a tone into the dot's
-fill, its ring, an icon's colour and a `Badge` variant — the only place those
-colours are chosen. A status vocabulary maps its statuses to tones, never to
+`STATUS_TONE_FILL` / `_RING` / `_TEXT` turn a tone into the dot's fill, its
+ring and an icon's colour; a tone IS a `Badge` variant (`<Badge variant="live">`,
+`badge/core`'s `BadgeVariant`), so a chip and its dot cannot disagree. These
+and the Badge's variant classes are the only place those colours are chosen. A status vocabulary maps its statuses to tones, never to
 classes; before this, green meant "done" on a task chip and "working" on a
 conversation dot. Every status table is on tones (task, attempt, conversation,
 background shell, agent thread, summary phase, build, run outcome, queue, tests,
@@ -43,8 +45,19 @@ cannot paint itself raw: the raw arms are left for colours that are not a
 status — a categorical series, a tag's colour, the primary accent. A colour map
 feeding them is written with `paintClass(…)` per value.
 
-Not covered: `Badge`'s `variant` still names `success` / `info` / … directly,
-and `className` takes any class.
+`Badge`'s `variant` names no status colour either: its status variants are the
+tones themselves (`info` / `warning` / `destructive` are gone), and a chip that
+is not a status takes `primary`, `muted` or a `categorical-N` hue.
+
+Not covered: `className` takes any class, so a status colour can still be
+written there by hand. Closing it in general would need a broad lint over every
+class string; the known sites derive their colour from a tone instead
+(`STATUS_TONE_TEXT` — the queue's in-flight stripes draw in `currentColor`).
+
+### A state in motion is `moving`, never a hand-written pulse
+
+A running build, run, release, deploy or op passes `moving` (the working glyph),
+never `className="animate-pulse"`.
 
 ## Paint: tone, filled or hollow (`StatusDotPaint`)
 
@@ -77,9 +90,7 @@ same paint through `statusDotPaintClass(paint)`.
   - Exports (types):
     - `StatusDotPaint`
     - `StatusDotProps`
-    - `StatusTone`
   - Exports (values):
-    - `STATUS_TONE_BADGE`
     - `STATUS_TONE_FILL`
     - `STATUS_TONE_RING`
     - `STATUS_TONE_TEXT`
@@ -98,15 +109,15 @@ same paint through `statusDotPaintClass(paint)`.
     - `ui/tokens/density --status-dot-sm`
     - `ui/tokens/density --status-dot-xs`
     - `ui/tokens/shape --spacing`
-  - Imported by: 58 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 55 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×13
-    - `conversations` ×13
-    - `debug` ×10
-    - `tasks` ×6
+    - `conversations` ×11
+    - `debug` ×9
+    - `tasks` ×5
     - `active-data` ×3
+    - `primitives` ×3
     - `shell` ×3
     - `build` ×2
-    - `primitives` ×2
     - `companions/panel`
     - `config_v2/settings`
     - `hints/ask`

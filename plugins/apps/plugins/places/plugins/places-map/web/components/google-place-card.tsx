@@ -170,8 +170,8 @@ export function GooglePlaceCard({
                     <Badge
                       variant={
                         result.businessStatus === "CLOSED_PERMANENTLY"
-                          ? "destructive"
-                          : "warning"
+                          ? "failed"
+                          : "attention"
                       }
                       shape="pill"
                     >

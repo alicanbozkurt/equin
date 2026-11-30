@@ -1,9 +1,9 @@
-import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import type { JobListStatus, JobProblem } from "./job-rows";
 
 /**
  * How one Jobs status presents: its label and its status tone. The dot
- * (`<StatusDot tone>`), badge tint (`STATUS_TONE_BADGE`) and text colour
+ * (`<StatusDot tone>`), badge variant (the tone itself) and text colour
  * (`STATUS_TONE_TEXT`) all derive from the tone.
  */
 export interface StatusMeta {

@@ -3,10 +3,7 @@ import {
   Badge,
   formatStatusLabel,
 } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import {
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 
 /**
  * Single source of truth for Attempt status display metadata — the status TONE
@@ -49,7 +46,7 @@ export const attemptStatusLabel = (status: Attempt["status"]): string =>
 
 export function AttemptStatusBadge({ status }: { status: Attempt["status"] }) {
   return (
-    <Badge variant={STATUS_TONE_BADGE[ATTEMPT_STATUS_META[status].tone]}>
+    <Badge variant={ATTEMPT_STATUS_META[status].tone}>
       {formatStatusLabel(status)}
     </Badge>
   );

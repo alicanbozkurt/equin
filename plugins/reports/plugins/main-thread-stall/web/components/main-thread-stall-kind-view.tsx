@@ -17,7 +17,7 @@ export function MainThreadStallKindView({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant={d.ended === "recovered" ? "warning" : "destructive"} mono>
+      <Badge variant={d.ended === "recovered" ? "attention" : "failed"} mono>
         {d.ended}
       </Badge>
       <span className="tabular-nums">

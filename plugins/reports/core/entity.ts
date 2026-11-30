@@ -190,11 +190,11 @@ export const reportFields = {
     ordered: true,
     options: {
       open: { label: REPORT_FIX_STATE_LABELS.open },
-      pending: { label: REPORT_FIX_STATE_LABELS.pending, variant: "info" },
+      pending: { label: REPORT_FIX_STATE_LABELS.pending, variant: "live" },
       fixed: { label: REPORT_FIX_STATE_LABELS.fixed, variant: "success" },
       regressed: {
         label: REPORT_FIX_STATE_LABELS.regressed,
-        variant: "destructive",
+        variant: "failed",
       },
     },
   }),

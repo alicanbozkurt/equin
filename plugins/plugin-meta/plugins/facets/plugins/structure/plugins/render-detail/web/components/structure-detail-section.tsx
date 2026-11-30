@@ -38,11 +38,13 @@ export function StructureDetailSection({ node }: { node: PluginNode }) {
 
   return (
     <Stack direction="row" wrap gap="xs">
-      {data.compositionRoot && <Badge variant="info">composition root</Badge>}
+      {data.compositionRoot && (
+        <Badge variant="primary">composition root</Badge>
+      )}
       {nonStandard.map((f) => (
         <Badge
           key={`folder:${f.name}`}
-          variant="warning"
+          variant="attention"
           icon={<Icon icon={warningIcon} />}
         >
           {f.name}/
@@ -51,7 +53,7 @@ export function StructureDetailSection({ node }: { node: PluginNode }) {
       {data.looseFiles.map((name) => (
         <Badge
           key={`file:${name}`}
-          variant="warning"
+          variant="attention"
           icon={<Icon icon={warningIcon} />}
         >
           {name}

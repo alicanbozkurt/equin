@@ -33,8 +33,8 @@ export function PageWriteReport({
   return (
     <Cluster>
       {created > 0 && <Badge variant="success">+{created} added</Badge>}
-      {rewritten > 0 && <Badge variant="info">{rewritten} rewritten</Badge>}
-      {deleted > 0 && <Badge variant="destructive">−{deleted} deleted</Badge>}
+      {rewritten > 0 && <Badge variant="primary">{rewritten} rewritten</Badge>}
+      {deleted > 0 && <Badge variant="muted">−{deleted} deleted</Badge>}
       {moved > 0 && <Badge variant="muted">{moved} moved</Badge>}
       {/* "no change" already says the whole thing; pairing it with a survivor
           count would read as two answers to one question. */}

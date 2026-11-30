@@ -119,7 +119,7 @@ function ServerResourceRow({ r }: { r: ResourceDebug }): ReactElement {
         <Inline gap="sm">
           <Stat label="subs" value={r.subscribers} />
           {fanOut > 1 ? (
-            <Badge variant="warning">×{fanOut}</Badge>
+            <Badge variant="attention">×{fanOut}</Badge>
           ) : (
             <Stat label="fan" value={`×${fanOut}`} />
           )}

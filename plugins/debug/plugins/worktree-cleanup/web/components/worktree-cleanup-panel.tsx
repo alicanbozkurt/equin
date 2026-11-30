@@ -84,12 +84,12 @@ function relativeAge(iso: string): string {
 const TASK_STATUS_OPTIONS: FieldOption[] = [
   { value: "done", label: "done", variant: "success" },
   { value: "dropped", label: "dropped", variant: "muted" },
-  { value: "in_progress", label: "in_progress", variant: "info" },
-  { value: "need_action", label: "need_action", variant: "warning" },
+  { value: "in_progress", label: "in_progress", variant: "live" },
+  { value: "need_action", label: "need_action", variant: "attention" },
   { value: "attempted", label: "attempted", variant: "muted" },
   // A worktree dir on disk with no attempt row behind it — nothing but the
   // checkout itself is left to describe it.
-  { value: "orphan", label: "orphan", variant: "warning" },
+  { value: "orphan", label: "orphan", variant: "attention" },
   { value: "unknown", label: "unknown", variant: "muted" },
 ];
 
@@ -202,13 +202,13 @@ export function WorktreeCleanupPanel() {
           {
             value: "uncommitted",
             label: "uncommitted",
-            variant: "warning",
+            variant: "attention",
             icon: warningIcon,
           },
           {
             value: "stranded-commits",
             label: "commits on no branch",
-            variant: "warning",
+            variant: "attention",
             icon: warningIcon,
           },
           { value: "clean", label: "clean", variant: "muted" },

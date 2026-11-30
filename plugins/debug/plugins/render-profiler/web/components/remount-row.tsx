@@ -16,8 +16,8 @@ const CAUSE_LABEL: Record<RemountCause, string> = {
 
 // element-type flips are the actionable destroy-and-rebuild; key changes info.
 function causeVariant(cause: RemountCause): BadgeVariant {
-  if (cause === "element-type") return "warning";
-  if (cause === "key-change") return "info";
+  if (cause === "element-type") return "attention";
+  if (cause === "key-change") return "primary";
   return "muted";
 }
 

@@ -720,11 +720,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "welcome"
               - `Shell.Sidebar` "New conversation"
-            - Uses: 29 symbols — full list in [`plugins/apps/plugins/agent-manager/plugins/welcome/REFERENCE.md`](../plugins/apps/plugins/agent-manager/plugins/welcome/REFERENCE.md)
+            - Uses: 28 symbols — full list in [`plugins/apps/plugins/agent-manager/plugins/welcome/REFERENCE.md`](../plugins/apps/plugins/agent-manager/plugins/welcome/REFERENCE.md)
               - `primitives/kept-state` ×4
               - `primitives/pane` ×3
               - `network/live/live-state` ×2
-              - `primitives/css/status-dot` ×2
               - `tasks/launch-options` ×2
               - `conversations.useConversations`
               - `fields/date/format.useDateFormatter`
@@ -735,6 +734,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.ControlSizeProvider`
               - `primitives/dom/web-storage.defineStore`
@@ -2500,18 +2500,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `Pane.Register` "deploy-session-replay"
                   - `SiteTabs.View` "Sessions" → `SessionsSection`
                   - `sources` "Visits" → `VisitsSource`
-                - Uses: 64 symbols — full list in [`plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md)
+                - Uses: 63 symbols — full list in [`plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions/REFERENCE.md)
                   - `primitives/data-view` ×8
                   - `primitives/css/ui-kit` ×6
                   - `primitives/pane` ×6
                   - `primitives/css/coords` ×4
                   - `apps/deploy/host-query` ×3
-                  - `primitives/css/status-dot` ×3
                   - `apps/deploy/deployments` ×2
                   - `network/live/live-state` ×2
                   - `network/live` ×2
                   - `primitives/css/clip` ×2
                   - `primitives/css/spacing` ×2
+                  - `primitives/css/status-dot` ×2
                   - `primitives/css/toggle-chip` ×2
                   - `apps-core.Apps`
                   - `apps/deploy/site-mirror/pull.MirrorFreshness`
@@ -2855,13 +2855,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SiteTabs.View` "Deployments" → `DeployHistorySection`
               - `SiteOverview.Card` "deployments" → `DeployOverviewCard`
               - `SiteLive.Action` "open-run" → `SiteOpenRunAction`
-            - Uses: 40 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deploy-history/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deploy-history/REFERENCE.md)
+            - Uses: 39 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deploy-history/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deploy-history/REFERENCE.md)
               - `apps/deploy/deployments` ×10
               - `primitives/data-view` ×6
               - `network/live/live-state` ×3
               - `primitives/pane` ×3
               - `primitives/css/spacing` ×2
-              - `primitives/css/status-dot` ×2
               - `apps-core/tabs.useAppLinkProps`
               - `apps/deploy/box-link/site-row.SiteLive`
               - `apps/deploy/shell.Deploy`
@@ -2870,6 +2869,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/badge.Badge`
               - `primitives/css/fill.Fill`
               - `primitives/css/line.Line`
+              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.Button`
               - `primitives/link-gesture.linkProps`
@@ -3084,7 +3084,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DeploymentDetail.Section` "Danger zone" → `DangerZone`
               - `DeploymentItemActions` "deploy" → `DeployAction`
               - `DeploymentItemActions` "delete" → `DeleteDeploymentAction`
-            - Uses: 88 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
+            - Uses: 86 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
               - `primitives/css/ui-kit` ×14
               - `primitives/data-view` ×7
               - `network/live/live-state` ×6
@@ -3092,7 +3092,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/servers` ×5
               - `primitives/slot-render` ×4
               - `infra/endpoints` ×3
-              - `primitives/css/status-dot` ×3
               - `auth` ×2
               - `network/live` ×2
               - `primitives/app-shell` ×2
@@ -3114,6 +3113,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/rigid.Rigid`
+              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/sticky.Sticky`
               - `primitives/css/surface.Surface`
               - `primitives/css/text.Text`
@@ -3412,17 +3412,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ServerHeader.Meta` "platform" → `ServerHeaderPlatform`
               - `ServerHeader.Action` "check-now" → `CheckNowAction`
               - `Deploy.Sidebar` "Servers" → `ServersSidebarSection`
-            - Uses: 34 symbols — full list in [`plugins/apps/plugins/deploy/plugins/health/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/health/REFERENCE.md)
+            - Uses: 33 symbols — full list in [`plugins/apps/plugins/deploy/plugins/health/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/health/REFERENCE.md)
               - `apps/deploy/servers` ×6
               - `network/live/live-state` ×6
               - `network/live` ×4
               - `primitives/css/ui-kit` ×4
-              - `primitives/css/status-dot` ×2
               - `primitives/setup-steps` ×2
               - `apps/deploy/shell.Deploy`
               - `infra/endpoints.useEndpointMutation`
               - `primitives/app-shell.SidebarPaneSection`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
               - `primitives/loading.Loading`
@@ -3600,12 +3600,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SiteCheck` "bundle"
               - `ClientFields.Resolve` "client:deploy.deployments:release" → `ReleaseFieldResolver`
               - `FieldPresentation.Register` "client:deploy.deployments:release"
-            - Uses: 42 symbols — full list in [`plugins/apps/plugins/deploy/plugins/remote-deploy/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/remote-deploy/REFERENCE.md)
+            - Uses: 40 symbols — full list in [`plugins/apps/plugins/deploy/plugins/remote-deploy/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/remote-deploy/REFERENCE.md)
               - `apps/deploy/deployments` ×7
               - `network/live/live-state` ×6
-              - `primitives/css/status-dot` ×5
               - `apps/deploy/health` ×3
               - `network/live` ×3
+              - `primitives/css/status-dot` ×3
               - `primitives/css/ui-kit` ×3
               - `primitives/css/spacing` ×2
               - `primitives/relative-time` ×2
@@ -9673,9 +9673,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `network/live/live-state.ResourceErrorInline`
                       - `primitives/css/badge.Badge`
                       - `primitives/css/spacing.Stack`
-                      - `primitives/css/status-dot.STATUS_TONE_BADGE`
                       - `primitives/css/status-dot.StatusDot`
-                      - `primitives/css/status-dot.StatusTone`
                       - `primitives/css/text.Text`
                       - `primitives/loading.Loading`
                       - `primitives/relative-time.RelativeTime`
@@ -17535,9 +17533,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/badge.Badge`
           - `primitives/css/badge.BadgeVariant`
           - `primitives/css/inline.Inline`
-          - `primitives/css/status-dot.STATUS_TONE_BADGE`
           - `primitives/css/status-dot.StatusDot`
-          - `primitives/css/status-dot.StatusTone`
         - Exports (values):
           - `BUILD_STATUS_META`
           - `BUILD_STATUS_OPTIONS`
@@ -21230,9 +21226,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `editedFiles`
               - `EditedFileSchema`
           - Cross-plugin:
-            - Uses tokens:
-              - `ui/tokens/categorical --categorical-3`
-              - `ui/tokens/categorical --categorical-5`
             - Imported by:
               - `code-explorer/code-api`
               - `conversations/conversation-view/code/file-pane`
@@ -21518,8 +21511,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Uses:
               - `primitives/css/badge.Badge`
-              - `primitives/css/status-dot.STATUS_TONE_BADGE`
-              - `primitives/css/status-dot.StatusTone`
               - `primitives/css/ui-kit.cn`
             - Exports (values): `HeaderChip`
           - Cross-plugin:
@@ -22906,7 +22897,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `conversations/conversation-view/jsonl-viewer/fields-card.FieldsCard`
                   - `conversations/conversation-view/jsonl-viewer/file-path.FilePath`
                   - `primitives/css/status-dot.StatusDot`
-                  - `primitives/css/status-dot.StatusTone`
                   - `primitives/icon-button.IconButton`
                   - `primitives/link-gesture.activationProps`
                 - Exports (types):
@@ -23533,13 +23523,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `renderer` "TaskOutput" → `ParsedToolView`
                       - `renderer` "TaskStop" → `ParsedToolView`
                       - `JsonlViewer.Overlay` "task-progress" → `TaskProgressOverlay`
-                    - Uses: 22 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/REFERENCE.md)
-                      - `conversations/conversation-view/jsonl-viewer/tool-call` ×3
-                      - `conversations/conversation-view/jsonl-viewer` ×2
-                      - `primitives/collapsible` ×2
-                      - `primitives/css/badge` ×2
-                      - `primitives/css/status-dot` ×2
+                    - Uses:
+                      - `conversations/conversation-view/jsonl-viewer.JsonlViewer`
+                      - `conversations/conversation-view/jsonl-viewer.useWholeTranscript`
+                      - `conversations/conversation-view/jsonl-viewer/tool-call.JsonlViewerTool`
+                      - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`
+                      - `conversations/conversation-view/jsonl-viewer/tool-call.ToolOutput`
                       - `network/live/live-state.matchResource`
+                      - `primitives/collapsible.FoldMotion`
+                      - `primitives/collapsible.useCollapsible`
+                      - `primitives/css/badge.Badge`
+                      - `primitives/css/badge.formatStatusLabel`
                       - `primitives/css/center.Center`
                       - `primitives/css/fill.Fill`
                       - `primitives/css/line.Line`
@@ -23771,7 +23765,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/pin.Pin`
                   - `primitives/css/spacing.Stack`
                   - `primitives/css/status-dot.STATUS_TONE_TEXT`
-                  - `primitives/css/status-dot.StatusTone`
                   - `primitives/css/ui-kit.cn`
                   - `primitives/outline/scroll-spy.useActiveInView`
                   - `primitives/overlay/hover-card.HoverCardContent`
@@ -26149,10 +26142,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `IdKinds.Kind` "summary"
           - `Pane.Register` "conv-summary"
-        - Uses: 27 symbols — full list in [`plugins/conversations/plugins/summary/REFERENCE.md`](../plugins/conversations/plugins/summary/REFERENCE.md)
+        - Uses: 25 symbols — full list in [`plugins/conversations/plugins/summary/REFERENCE.md`](../plugins/conversations/plugins/summary/REFERENCE.md)
           - `primitives/pane` ×5
           - `network/live/live-state` ×4
-          - `primitives/css/status-dot` ×3
           - `infra/endpoints` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
@@ -26160,6 +26152,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ids.IdKinds`
           - `network/live.useLive`
           - `primitives/css/badge.Badge`
+          - `primitives/css/status-dot.STATUS_TONE_TEXT`
           - `primitives/css/text.Text`
           - `primitives/link-gesture.linkProps`
           - `primitives/loading.Loading`
@@ -29317,10 +29310,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Pane.Register` "live-state-health"
           - `DebugApp.Sidebar` "Live State"
-        - Uses: 28 symbols — full list in [`plugins/debug/plugins/live-state-health/REFERENCE.md`](../plugins/debug/plugins/live-state-health/REFERENCE.md)
+        - Uses: 27 symbols — full list in [`plugins/debug/plugins/live-state-health/REFERENCE.md`](../plugins/debug/plugins/live-state-health/REFERENCE.md)
           - `network/live/live-state` ×8
           - `primitives/pane` ×3
-          - `primitives/css/status-dot` ×2
           - `primitives/css/text` ×2
           - `primitives/css/ui-kit` ×2
           - `apps/debug/shell.DebugApp`
@@ -29331,6 +29323,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/line.Line`
           - `primitives/css/rigid.Rigid`
           - `primitives/css/spacing.Stack`
+          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/yield.yieldClass`
           - `primitives/loading.Loading`
           - `primitives/relative-time.RelativeTime`
@@ -29965,13 +29958,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Profiling.Section` → `OpSection`
               - `Pane.Register` "debug-profiling-op-detail"
-            - Uses: 43 symbols — full list in [`plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md)
+            - Uses: 41 symbols — full list in [`plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md)
               - `debug/profiling/ops/op-gantt` ×8
               - `debug/profiling` ×8
               - `primitives/pane` ×4
               - `primitives/css/badge` ×2
               - `primitives/css/spacing` ×2
-              - `primitives/css/status-dot` ×2
               - `primitives/css/text` ×2
               - `conversations/conversation-view.conversationPane`
               - `conversations.useConversationTitleBySlug`
@@ -30026,7 +30018,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/coords.Placed`
                   - `primitives/css/spacing.Stack`
                   - `primitives/css/status-dot.StatusDot`
-                  - `primitives/css/status-dot.StatusTone`
                   - `primitives/css/sticky.Sticky`
                   - `primitives/css/text.Text`
                   - `primitives/css/ui-kit.cn`
@@ -30260,12 +30251,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `trigger-actions` "enabled" → `TriggerEnabledAction`
           - `trigger-actions` "delete" → `DeleteTriggerAction`
           - `DebugApp.Sidebar` "Queue"
-        - Uses: 56 symbols — full list in [`plugins/debug/plugins/queue/REFERENCE.md`](../plugins/debug/plugins/queue/REFERENCE.md)
+        - Uses: 55 symbols — full list in [`plugins/debug/plugins/queue/REFERENCE.md`](../plugins/debug/plugins/queue/REFERENCE.md)
           - `primitives/pane` ×7
           - `network/live/live-state` ×6
           - `network/live` ×5
           - `primitives/data-view` ×5
-          - `primitives/css/status-dot` ×4
+          - `primitives/css/status-dot` ×3
           - `infra/endpoints` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
@@ -30301,7 +30292,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --border`
           - `ui/tokens/color-palette --destructive`
           - `ui/tokens/color-palette --foreground`
-          - `ui/tokens/color-palette --info`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/color-palette --warning`
@@ -30328,18 +30318,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Reports.KindView` → `ClassStarvedSummary`
           - `Reports.KindView` → `WedgedSummary`
           - `HealthReport.Row` "Job queue" → `QueueDetail`
-        - Uses: 21 symbols — full list in [`plugins/debug/plugins/queue-health/REFERENCE.md`](../plugins/debug/plugins/queue-health/REFERENCE.md)
-          - `network/live/live-state` ×3
-          - `primitives/css/status-dot` ×3
+        - Uses:
           - `apps-core/tabs.useAppLinkProps`
           - `config_v2.ConfigV2`
           - `network/live.useLive`
+          - `network/live/live-state.foldResource`
+          - `network/live/live-state.ResourceResult`
+          - `network/live/live-state.useNotificationsChannelStatuses`
           - `primitives/css/badge.Badge`
           - `primitives/css/fill.Fill`
           - `primitives/css/inline.Inline`
           - `primitives/css/line.Line`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/spacing.Stack`
+          - `primitives/css/status-dot.STATUS_TONE_TEXT`
+          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.cn`
           - `primitives/icon-button.IconButton`
@@ -31311,10 +31304,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.CollectionItemAction` "tests.file-status:investigate" → `CollectionInvestigate`
           - `DataViewSlots.CollectionItemAction` "tests.file-runs:investigate" → `CollectionInvestigate`
           - `DebugApp.Sidebar` "Tests"
-        - Uses: 44 symbols — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
+        - Uses: 42 symbols — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
           - `primitives/data-view` ×6
           - `primitives/pane` ×6
-          - `primitives/css/status-dot` ×5
+          - `primitives/css/status-dot` ×3
           - `config_v2` ×2
           - `network/live` ×2
           - `primitives/css/spacing` ×2
@@ -31532,10 +31525,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`timeline`** — Timeline tab for the Slow Events pane: the unified cross-worktree wall-clock Gantt — per-worktree lanes of traces / slow-ops / reports / builds / boots with health heat strips and cross-worktree incident bands, read live from the debug.timeline.scan value as the fan-out resolves. Cross-worktree unified timeline: fans out over every live worktree DB fork (traces, slow-op samples, reports, builds) plus the per-worktree disk logs (boot events, health series), normalizes everything to wall-clock TimelineEvents, and serves it as the debug.timeline.scan live value — one scan per window, pushed as each cell resolves.
       - Web:
         - Contributes: `SlowEvents.View` "Timeline" → `TimelineView`
-        - Uses: 43 symbols — full list in [`plugins/debug/plugins/timeline/REFERENCE.md`](../plugins/debug/plugins/timeline/REFERENCE.md)
+        - Uses: 41 symbols — full list in [`plugins/debug/plugins/timeline/REFERENCE.md`](../plugins/debug/plugins/timeline/REFERENCE.md)
           - `debug/profiling` ×7
-          - `primitives/css/status-dot` ×6
           - `debug/trace/pane` ×5
+          - `primitives/css/status-dot` ×4
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
@@ -39040,9 +39033,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `claude-cli-calls:rows` (keyed, point)
           - `claude-cli.calls-for` (push, capped: RECENT_CALLS_LIMIT, whole: the caller's label for the call — a few named values it chose (a source id, a url))
       - Web:
-        - Uses: 22 symbols — full list in [`plugins/infra/plugins/claude-cli/REFERENCE.md`](../plugins/infra/plugins/claude-cli/REFERENCE.md)
-          - `primitives/css/status-dot` ×3
-          - `primitives/css/spacing` ×2
+        - Uses:
           - `conversations/model-provider.familyClass`
           - `fields/date/format.useDateFormatter`
           - `network/live.useLive`
@@ -39054,6 +39045,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/line.Line`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/scroll.Scroll`
+          - `primitives/css/spacing.Inset`
+          - `primitives/css/spacing.Stack`
+          - `primitives/css/status-dot.StatusDot`
           - `primitives/css/surface.Surface`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.cn`
@@ -54754,20 +54748,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `BadgeProps`
               - `BadgeShape`
               - `BadgeVariant`
+              - `StatusTone`
             - Exports (values):
               - `Badge`
               - `formatStatusLabel`
           - Cross-plugin:
-            - Uses tokens: 26 vars — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+            - Uses tokens: 36 vars — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+              - `ui/tokens/categorical` ×10
               - `ui/tokens/color-palette` ×10
               - `ui/tokens/density` ×6
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 206 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+            - Imported by: 205 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
               - `apps` ×42
               - `debug` ×42
-              - `conversations` ×32
+              - `conversations` ×31
               - `reports` ×20
               - `tasks` ×14
               - `primitives` ×11
@@ -54792,9 +54788,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Exports (types):
               - `BadgeVariant`
+              - `CategoricalVariant`
               - `NonStatusClass`
               - `PaintClass`
               - `StatusColorName`
+              - `StatusTone`
             - Exports (values): `paintClass`
         - **`bouncing-dots`** — Three-dot bouncing activity indicator for 'working'/'pending' states. Renders three animate-bounce dots with staggered delays; size sm (size-1) or md (size-1.5, default).
           - Web:
@@ -55940,9 +55938,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `StatusDotPaint`
               - `StatusDotProps`
-              - `StatusTone`
             - Exports (values):
-              - `STATUS_TONE_BADGE`
               - `STATUS_TONE_FILL`
               - `STATUS_TONE_RING`
               - `STATUS_TONE_TEXT`
@@ -55961,15 +55957,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 58 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
+            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
               - `apps` ×13
-              - `conversations` ×13
-              - `debug` ×10
-              - `tasks` ×6
+              - `conversations` ×11
+              - `debug` ×9
+              - `tasks` ×5
               - `active-data` ×3
+              - `primitives` ×3
               - `shell` ×3
               - `build` ×2
-              - `primitives` ×2
               - `companions/panel`
               - `config_v2/settings`
               - `hints/ask`
@@ -56886,7 +56882,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 152 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 154 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
@@ -56905,6 +56901,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/overlay` ×2
           - `primitives/css/row` ×2
           - `primitives/css/spacing` ×2
+          - `primitives/css/status-dot` ×2
           - `primitives/css/sticky` ×2
           - `primitives/cursor-pagination` ×2
           - `primitives/dom/auto-scroll` ×2
@@ -57382,10 +57379,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `valuePosition`
           - `visibleSections`
       - Cross-plugin:
-        - Uses tokens: 96 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses tokens: 103 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `ui/tokens/data-view` ×53
           - `ui/tokens/density` ×15
-          - `ui/tokens/color-palette` ×14
+          - `ui/tokens/color-palette` ×11
+          - `ui/tokens/categorical` ×10
           - `ui/tokens/type-scale` ×6
           - `ui/tokens/shadow` ×5
           - `ui/tokens/shape` ×3
@@ -65724,13 +65722,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `ReviewSlots.Section` "Code Review" → `CodeReviewSection`
           - `ConfigV2.WebRegister` "config"
-        - Uses: 34 symbols — full list in [`plugins/review/plugins/code-review/REFERENCE.md`](../plugins/review/plugins/code-review/REFERENCE.md)
+        - Uses: 33 symbols — full list in [`plugins/review/plugins/code-review/REFERENCE.md`](../plugins/review/plugins/code-review/REFERENCE.md)
           - `primitives/collapsible` ×7
           - `network/live/live-state` ×3
           - `config_v2` ×2
           - `conversations/conversation-view/code` ×2
           - `network/live` ×2
-          - `primitives/css/status-dot` ×2
           - `conversations.useConversationById`
           - `primitives/copy-to-clipboard.CopyButton`
           - `primitives/css/badge.Badge`
@@ -65740,6 +65737,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/scroll.Scroll`
           - `primitives/css/spacing.Stack`
+          - `primitives/css/status-dot.STATUS_TONE_TEXT`
           - `primitives/css/sticky.Sticky`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.cn`
@@ -66018,9 +66016,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/badge.Badge`
           - `primitives/css/badge.BadgeVariant`
           - `primitives/css/inline.Inline`
-          - `primitives/css/status-dot.STATUS_TONE_BADGE`
           - `primitives/css/status-dot.StatusDot`
-          - `primitives/css/status-dot.StatusTone`
         - Exports (values):
           - `RUN_OUTCOME_META`
           - `RUN_OUTCOME_OPTIONS`
@@ -66471,12 +66467,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `HealthReport.Row` ← `tasks.worktree-identity`
           - `HealthReport.Row` ← `upstream`
         - Contributes: `ActionBar.Lead` → `HealthReportButton`
-        - Uses: 35 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+        - Uses: 34 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `primitives/slot-render` ×6
           - `primitives/collapsible` ×4
           - `primitives/css/activity-ring` ×3
-          - `primitives/css/status-dot` ×3
           - `primitives/css/ui-kit` ×3
+          - `primitives/css/status-dot` ×2
           - `primitives/error-boundary` ×2
           - `network/live/live-state.ResourceErrorInline`
           - `primitives/css/center.Center`
@@ -66588,15 +66584,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Item` → `BellButton`
           - `Notifications.Action` "open"
           - `Notifications.Action` "reload"
-        - Uses: 51 symbols — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
+        - Uses: 50 symbols — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
           - `apps-core/tab-origin` ×4
           - `infra/endpoints` ×3
-          - `primitives/css/status-dot` ×3
           - `primitives/css/ui-kit` ×3
           - `ids` ×2
           - `network/live/live-state` ×2
           - `primitives/css/coords` ×2
           - `primitives/css/fill` ×2
+          - `primitives/css/status-dot` ×2
           - `primitives/cursor-pagination` ×2
           - `shell/toast` ×2
           - `apps-core/tabs.useAppLink`
@@ -66804,11 +66800,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DebugApp.Sidebar` "Notifications"
               - `notification-actions` "open" → `OpenNotificationAction`
               - `notification-actions` "dismiss" → `DismissNotificationAction`
-            - Uses: 32 symbols — full list in [`plugins/shell/plugins/notifications/plugins/pane/REFERENCE.md`](../plugins/shell/plugins/notifications/plugins/pane/REFERENCE.md)
+            - Uses: 31 symbols — full list in [`plugins/shell/plugins/notifications/plugins/pane/REFERENCE.md`](../plugins/shell/plugins/notifications/plugins/pane/REFERENCE.md)
               - `primitives/data-view` ×5
               - `shell/notifications` ×5
-              - `primitives/css/status-dot` ×3
               - `apps-core/tab-origin` ×2
+              - `primitives/css/status-dot` ×2
               - `primitives/css/ui-kit` ×2
               - `primitives/pane` ×2
               - `apps-core/tabs.useAppLink`
@@ -67662,8 +67658,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `primitives/css/badge.Badge`
           - `primitives/css/badge.formatStatusLabel`
-          - `primitives/css/status-dot.STATUS_TONE_BADGE`
-          - `primitives/css/status-dot.StatusTone`
         - Exports (values):
           - `ATTEMPT_STATUS_META`
           - `AttemptStatusBadge`
@@ -70697,10 +70691,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/center.Center`
           - `primitives/css/inline.Inline`
           - `primitives/css/rigid.rigidClass`
-          - `primitives/css/status-dot.STATUS_TONE_BADGE`
           - `primitives/css/status-dot.STATUS_TONE_TEXT`
           - `primitives/css/status-dot.StatusDot`
-          - `primitives/css/status-dot.StatusTone`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.cn`
           - `ui/icons.Icon`
@@ -72943,12 +72935,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `CategoricalTokenValues`
             - Exports (values): `categoricalGroup`
           - Cross-plugin:
-            - Tokens used by: 34 plugins — full list in [`plugins/ui/plugins/tokens/plugins/categorical/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/categorical/REFERENCE.md)
+            - Tokens used by: 35 plugins — full list in [`plugins/ui/plugins/tokens/plugins/categorical/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/categorical/REFERENCE.md)
               - `debug` ×10
-              - `conversations` ×7
               - `apps` ×6
+              - `conversations` ×6
               - `plugin-meta` ×4
-              - `primitives` ×2
+              - `primitives` ×4
               - `build/build-profiling`
               - `companions/panel`
               - `page/place/map-layer`

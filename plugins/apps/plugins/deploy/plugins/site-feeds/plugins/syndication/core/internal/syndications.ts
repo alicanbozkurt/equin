@@ -38,9 +38,9 @@ export type SyndicationState = (typeof SYNDICATION_STATES)[number];
 export const SYNDICATION_STATE_META: {
   readonly [S in SyndicationState]: FieldOptionMeta;
 } = {
-  pending: { label: "Sending…", variant: "info" },
+  pending: { label: "Sending…", variant: "live" },
   posted: { label: "Posted", variant: "success" },
-  failed: { label: "Failed", variant: "destructive" },
+  failed: { label: "Failed", variant: "failed" },
 };
 
 /** One feed item on one target. */

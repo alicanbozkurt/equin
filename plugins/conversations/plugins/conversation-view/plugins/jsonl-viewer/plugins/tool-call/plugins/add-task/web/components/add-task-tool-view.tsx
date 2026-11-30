@@ -94,7 +94,7 @@ export function AddTaskToolView({ event, input }: ToolViewProps<AddTaskInput>) {
           auto-launch {modelDisplayLabel(autostart)}
         </Badge>
       ) : (
-        <Badge variant="warning" className={rigidClass()}>
+        <Badge variant="attention" className={rigidClass()}>
           no auto-launch
         </Badge>
       )}

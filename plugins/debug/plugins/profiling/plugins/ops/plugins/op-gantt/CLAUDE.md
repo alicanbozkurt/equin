@@ -110,7 +110,6 @@ kind dispatch.
     - `primitives/css/coords.Placed`
     - `primitives/css/spacing.Stack`
     - `primitives/css/status-dot.StatusDot`
-    - `primitives/css/status-dot.StatusTone`
     - `primitives/css/sticky.Sticky`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`

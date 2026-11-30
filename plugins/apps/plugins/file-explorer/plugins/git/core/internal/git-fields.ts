@@ -21,12 +21,14 @@ export const GIT_BADGES = [
 export type GitBadge = (typeof GIT_BADGES)[number];
 
 export const GIT_BADGE_OPTIONS = {
-  modified: { label: "Modified", variant: "warning" },
-  added: { label: "Added", variant: "success" },
-  deleted: { label: "Deleted", variant: "destructive" },
-  renamed: { label: "Renamed", variant: "info" },
-  copied: { label: "Copied", variant: "info" },
-  untracked: { label: "Untracked", variant: "success" },
+  // A git change is a kind, not a status: the accent and categorical hues,
+  // as the conversation's changed-file chips (code/git-status-colors).
+  modified: { label: "Modified", variant: "primary" },
+  added: { label: "Added", variant: "categorical-7" },
+  deleted: { label: "Deleted", variant: "categorical-10" },
+  renamed: { label: "Renamed", variant: "categorical-5" },
+  copied: { label: "Copied", variant: "categorical-6" },
+  untracked: { label: "Untracked", variant: "categorical-7" },
   "contains-changes": { label: "Contains changes", variant: "muted" },
 } as const;
 

@@ -153,7 +153,7 @@ export const claudeCliCalls = liveCollection("claude-cli-calls", {
       label: "Status",
       options: {
         ok: { label: "Succeeded", variant: "success" },
-        error: { label: "Failed", variant: "destructive" },
+        error: { label: "Failed", variant: "failed" },
       },
     }),
   },

@@ -110,7 +110,7 @@ const EMISSION_OWN_FIELDS = {
     label: "Match",
     options: {
       matched: { label: "Matched", variant: "success" },
-      unmatched: { label: "Unmatched", variant: "destructive" },
+      unmatched: { label: "Unmatched", variant: "failed" },
     },
   }),
 };

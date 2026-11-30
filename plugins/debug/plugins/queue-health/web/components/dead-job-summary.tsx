@@ -13,7 +13,7 @@ export function DeadJobSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.jobName}
       </Badge>
       <span>×{d.deadCount}</span>

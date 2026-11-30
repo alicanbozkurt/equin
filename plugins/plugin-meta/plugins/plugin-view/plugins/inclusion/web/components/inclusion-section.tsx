@@ -36,7 +36,7 @@ const STATE_BADGE: Record<
   required: { variant: "primary", label: "Required" },
   contributor: { variant: "success", label: "Contributor" },
   "via-contributor": { variant: "success", label: "Via contributor" },
-  available: { variant: "info", label: "Available" },
+  available: { variant: "categorical-6", label: "Available" },
   excluded: { variant: "muted", label: "Excluded" },
 };
 
@@ -158,7 +158,7 @@ function EdgeChip({ step }: { step: InclusionStep }) {
         {shortName(step.from)}
       </LinkChip>
       <Icon icon={arrowForwardIcon} className="size-3 text-muted-foreground" />
-      <Badge variant={step.kind === "hard" ? "primary" : "info"}>
+      <Badge variant={step.kind === "hard" ? "primary" : "muted"}>
         {stepLabel(step)}
       </Badge>
       <Icon icon={arrowForwardIcon} className="size-3 text-muted-foreground" />

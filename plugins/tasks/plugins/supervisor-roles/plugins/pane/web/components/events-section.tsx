@@ -95,13 +95,13 @@ const OUTCOME: Record<
   MessageOutcome | "gathering",
   { label: string; variant: BadgeVariant }
 > = {
-  gathering: { label: "Gathering", variant: "warning" },
-  sending: { label: "Sending", variant: "warning" },
+  gathering: { label: "Gathering", variant: "live" },
+  sending: { label: "Sending", variant: "live" },
   sent: { label: "Sent", variant: "success" },
   dropped: { label: "Dropped", variant: "muted" },
-  filed: { label: "Filed in backlog", variant: "info" },
-  launched: { label: "Launched a session", variant: "info" },
-  failed: { label: "Failed", variant: "destructive" },
+  filed: { label: "Filed in backlog", variant: "success" },
+  launched: { label: "Launched a session", variant: "success" },
+  failed: { label: "Failed", variant: "failed" },
 };
 
 /** A row of the message log: a message sent, or the one being gathered. */

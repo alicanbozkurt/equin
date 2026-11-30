@@ -16,13 +16,17 @@ Renders Claude Code's native task tools (TaskCreate, TaskUpdate, TaskGet, TaskLi
     - `renderer` "TaskOutput" → `ParsedToolView`
     - `renderer` "TaskStop" → `ParsedToolView`
     - `JsonlViewer.Overlay` "task-progress" → `TaskProgressOverlay`
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations/conversation-view/jsonl-viewer/tool-call` ×3
-    - `conversations/conversation-view/jsonl-viewer` ×2
-    - `primitives/collapsible` ×2
-    - `primitives/css/badge` ×2
-    - `primitives/css/status-dot` ×2
+  - Uses:
+    - `conversations/conversation-view/jsonl-viewer.JsonlViewer`
+    - `conversations/conversation-view/jsonl-viewer.useWholeTranscript`
+    - `conversations/conversation-view/jsonl-viewer/tool-call.JsonlViewerTool`
+    - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`
+    - `conversations/conversation-view/jsonl-viewer/tool-call.ToolOutput`
     - `network/live/live-state.matchResource`
+    - `primitives/collapsible.FoldMotion`
+    - `primitives/collapsible.useCollapsible`
+    - `primitives/css/badge.Badge`
+    - `primitives/css/badge.formatStatusLabel`
     - `primitives/css/center.Center`
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`

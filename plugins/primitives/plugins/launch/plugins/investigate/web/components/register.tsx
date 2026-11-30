@@ -49,7 +49,7 @@ function registrationId(owner: InvestigateRegistration<unknown>["owner"]) {
  * `Investigate.Register({ owner, failed, … })` — the Investigate action on every
  * failed row of `owner`, in every list of it. The
  * `investigate:failures-registered` check holds every collection (and arm)
- * declaring a failure option (`variant: "destructive"`) to registering here.
+ * declaring a failure option (`variant: "failed"`) to registering here.
  */
 function register<Row>(
   registration: InvestigateRegistration<Row>,

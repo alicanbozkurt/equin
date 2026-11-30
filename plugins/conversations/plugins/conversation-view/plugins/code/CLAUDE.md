@@ -174,9 +174,6 @@ cannot be a `recomputeOn` upstream (a keyed window cascades nothing, D32).
     - `editedFiles`
     - `EditedFileSchema`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/categorical --categorical-3`
-    - `ui/tokens/categorical --categorical-5`
   - Imported by:
     - `code-explorer/code-api`
     - `conversations/conversation-view/code/file-pane`

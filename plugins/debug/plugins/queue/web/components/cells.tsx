@@ -1,7 +1,6 @@
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import {
-  STATUS_TONE_BADGE,
   STATUS_TONE_TEXT,
   StatusDot,
 } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
@@ -113,17 +112,14 @@ export function StatusLabel({ status }: { status: JobListStatus }) {
 export function StatusBadge({ status }: { status: JobListStatus }) {
   const meta = STATUS_META[status];
   return (
-    <Badge
-      variant={STATUS_TONE_BADGE[meta.tone]}
-      icon={<StatusDot tone={meta.tone} />}
-    >
+    <Badge variant={meta.tone} icon={<StatusDot tone={meta.tone} />}>
       {meta.label}
     </Badge>
   );
 }
 
 export function ProblemBadge({ problem }: { problem: JobProblem }) {
-  return <Badge variant="destructive">{PROBLEM_LABEL[problem]}</Badge>;
+  return <Badge variant="failed">{PROBLEM_LABEL[problem]}</Badge>;
 }
 
 export function HoldBadge({ hold }: { hold: HoldClass }) {

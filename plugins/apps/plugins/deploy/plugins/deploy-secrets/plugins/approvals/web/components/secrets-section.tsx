@@ -29,12 +29,12 @@ const NO_ITEMS: SecretItem[] = [];
 
 const STATUS_BADGE: Record<
   DeploySecretStatus,
-  "success" | "warning" | "destructive" | "muted"
+  "success" | "attention" | "failed" | "muted"
 > = {
   approved: "success",
-  new: "warning",
-  changed: "warning",
-  "missing-value": "destructive",
+  new: "attention",
+  changed: "attention",
+  "missing-value": "failed",
   "not-set": "muted",
 };
 

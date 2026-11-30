@@ -39,17 +39,17 @@ verdict is loading, and the SSH-setup card seeds open.
     - `ServerHeader.Meta` "platform" → `ServerHeaderPlatform`
     - `ServerHeader.Action` "check-now" → `CheckNowAction`
     - `Deploy.Sidebar` "Servers" → `ServersSidebarSection`
-  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/deploy/servers` ×6
     - `network/live/live-state` ×6
     - `network/live` ×4
     - `primitives/css/ui-kit` ×4
-    - `primitives/css/status-dot` ×2
     - `primitives/setup-steps` ×2
     - `apps/deploy/shell.Deploy`
     - `infra/endpoints.useEndpointMutation`
     - `primitives/app-shell.SidebarPaneSection`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
     - `primitives/loading.Loading`

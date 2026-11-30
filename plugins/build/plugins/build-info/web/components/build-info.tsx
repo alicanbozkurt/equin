@@ -151,7 +151,7 @@ export function BuildInfo({ runId }: { runId: string }) {
     <Stack gap="md">
       <Stack direction="row" align="center" gap="sm">
         <BuildStatusBadge run={run} />
-        <Badge variant={run.trigger === "auto" ? "info" : "muted"}>
+        <Badge variant={run.trigger === "auto" ? "primary" : "muted"}>
           {run.trigger}
         </Badge>
       </Stack>
@@ -162,7 +162,7 @@ export function BuildInfo({ runId }: { runId: string }) {
             {run.targets.map((t) => (
               <Badge
                 key={t}
-                variant={t === MAIN_COMPOSITION_ID ? "muted" : "info"}
+                variant={t === MAIN_COMPOSITION_ID ? "muted" : "primary"}
               >
                 {t}
               </Badge>

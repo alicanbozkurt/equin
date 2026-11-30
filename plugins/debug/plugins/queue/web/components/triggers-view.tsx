@@ -151,7 +151,7 @@ function buildFields(rows: readonly TriggerRow[]): FieldDef<TriggerRow>[] {
       cell: (r) => (
         <Inline gap="xs">
           <JobBadge name={r.jobName} />
-          {r.dangling && <Badge variant="destructive">dangling</Badge>}
+          {r.dangling && <Badge variant="failed">dangling</Badge>}
         </Inline>
       ),
       primary: true,
@@ -189,7 +189,8 @@ function buildFields(rows: readonly TriggerRow[]): FieldDef<TriggerRow>[] {
       header: false,
       type: "bool",
       value: (r) => r.oneShot,
-      cell: (r) => (r.oneShot ? <Badge variant="info">one-shot</Badge> : null),
+      cell: (r) =>
+        r.oneShot ? <Badge variant="primary">one-shot</Badge> : null,
       sortable: false,
       filterable: true,
       width: "max-content",

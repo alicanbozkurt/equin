@@ -1,4 +1,8 @@
-export type { BadgeVariant } from "./internal/variant";
+export type {
+  BadgeVariant,
+  CategoricalVariant,
+  StatusTone,
+} from "./internal/variant";
 export {
   paintClass,
   type PaintClass,

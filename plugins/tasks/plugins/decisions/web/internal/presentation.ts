@@ -19,14 +19,14 @@ export function decisionPresentation(
     return { label: "Sent", variant: "muted" };
   switch (d.state) {
     case "decision":
-      return { label: "Decision needed", variant: "warning" };
+      return { label: "Decision needed", variant: "attention" };
     case "action":
-      return { label: "Action needed", variant: "destructive" };
+      return { label: "Action needed", variant: "attention" };
     case "fyi":
-      return { label: "FYI", variant: "info" };
+      return { label: "FYI", variant: "neutral" };
     case "other":
       return { label: d.stateLabel ?? "Other", variant: "muted" };
     case "closed":
-      return { label: "Closed", variant: "success" };
+      return { label: "Closed", variant: "faint" };
   }
 }

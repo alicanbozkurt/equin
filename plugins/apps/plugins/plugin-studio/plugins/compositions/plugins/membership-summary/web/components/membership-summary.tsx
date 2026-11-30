@@ -11,7 +11,7 @@ const SUMMARY_ROWS: { state: MembershipState; label: string; variant: BadgeVaria
   { state: "required", label: "Required", variant: "primary" },
   { state: "contributor", label: "Contributor", variant: "success" },
   { state: "via-contributor", label: "Via contributor", variant: "success" },
-  { state: "available", label: "Available", variant: "info" },
+  { state: "available", label: "Available", variant: "categorical-6" },
   { state: "excluded", label: "Excluded", variant: "muted" },
 ];
 

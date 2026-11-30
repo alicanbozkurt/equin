@@ -12,7 +12,7 @@ export function BackendHeldSummary({ report }: { report: Report }) {
   const c = d.connection;
   return (
     <Inline gap="xs">
-      <Badge variant="warning" mono>
+      <Badge variant="attention" mono>
         {d.reason}
       </Badge>
       <span className="text-muted-foreground">{c.kind}</span>

@@ -53,9 +53,9 @@ const fields: FieldDef<MemoryFile>[] = [
     type: "enum",
     options: [
       { value: "index", label: "Index", variant: "muted" },
-      { value: "feedback", label: "Feedback", variant: "warning" },
-      { value: "project", label: "Project", variant: "info" },
-      { value: "user", label: "User", variant: "success" },
+      { value: "feedback", label: "Feedback", variant: "categorical-5" },
+      { value: "project", label: "Project", variant: "categorical-6" },
+      { value: "user", label: "User", variant: "categorical-7" },
       { value: "reference", label: "Reference", variant: "primary" },
       { value: "other", label: "Other", variant: "muted" },
     ],

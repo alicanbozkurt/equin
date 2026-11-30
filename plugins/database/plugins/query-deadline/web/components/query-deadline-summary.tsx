@@ -26,7 +26,7 @@ export function QueryDeadlineSummary({ report }: { report: Report }) {
         {d.pool}
       </Badge>
       <Badge
-        variant={d.phase === "connect" ? "warning" : "muted"}
+        variant={d.phase === "connect" ? "attention" : "muted"}
         tooltip={
           d.phase === "connect"
             ? "Opening the connection got no reply"
@@ -36,7 +36,7 @@ export function QueryDeadlineSummary({ report }: { report: Report }) {
         {d.phase === "connect" ? "connect" : "query"}
       </Badge>
       {d.phase === "query" && (
-        <Badge variant="destructive" mono tooltip={d.sql}>
+        <Badge variant="failed" mono tooltip={d.sql}>
           {d.sql}
         </Badge>
       )}
@@ -46,7 +46,7 @@ export function QueryDeadlineSummary({ report }: { report: Report }) {
       )}
       {isInTransaction(d.transaction) && (
         <Badge
-          variant="warning"
+          variant="attention"
           tooltip="Sent inside a transaction, which closing the connection rolled back"
         >
           in tx

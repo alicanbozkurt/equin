@@ -295,10 +295,10 @@ export const deployRunFields = {
     label: "Outcome",
     primary: true,
     options: {
-      running: { label: "Running", variant: "warning" },
+      running: { label: "Running", variant: "live" },
       succeeded: { label: "Succeeded", variant: "success" },
-      failed: { label: "Failed", variant: "destructive" },
-      "needs-approval": { label: "Needs approval", variant: "warning" },
+      failed: { label: "Failed", variant: "failed" },
+      "needs-approval": { label: "Needs approval", variant: "attention" },
     },
   }),
   /** Which leg of an `update` died. Null on a success, and on a single-verb run. */

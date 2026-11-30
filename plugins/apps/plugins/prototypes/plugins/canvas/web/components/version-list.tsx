@@ -71,7 +71,7 @@ export const VersionListFrameContext = createContext<VersionListFrame>({
 const KIND_LABELS: Record<PrototypeVersion["kind"], FieldOption> = {
   baseline: { value: "baseline", label: "Baseline", variant: "muted" },
   turn: { value: "turn", label: "Agent turn", variant: "muted" },
-  restore: { value: "restore", label: "Restore", variant: "info" },
+  restore: { value: "restore", label: "Restore", variant: "primary" },
   manual: { value: "manual", label: "Checkpoint", variant: "primary" },
 };
 

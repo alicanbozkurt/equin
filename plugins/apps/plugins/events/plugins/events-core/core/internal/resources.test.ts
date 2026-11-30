@@ -27,7 +27,7 @@ test("the run ledger derives its field ids from the run entity", () => {
     primary: true,
   });
   expect(eventSourceRuns.fields.outcome.options).toMatchObject({
-    failed: { label: "Failed", variant: "destructive" },
+    failed: { label: "Failed", variant: "failed" },
   });
   expect(eventSourceRuns.filterable.sourceId.domain).toBe("text");
   expect(eventSourceRuns.scopedColumns).toBe(true);
@@ -50,6 +50,6 @@ test("the sources list derives its field ids from the source entity", () => {
     weekly: { label: "Weekly" },
   });
   expect(eventSources.fields.status.options).toMatchObject({
-    error: { label: "Error", variant: "destructive" },
+    error: { label: "Error", variant: "failed" },
   });
 });

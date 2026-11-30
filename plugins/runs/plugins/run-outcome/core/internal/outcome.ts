@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FieldOptionMeta } from "@plugins/fields/core";
 import { stateIcons } from "@plugins/ui/plugins/icons/core";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/core";
 
 /**
  * The shared outcome vocabulary every run kind maps its own status into.
@@ -54,21 +55,22 @@ export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 export const RunOutcomeSchema = z.enum(RUN_OUTCOMES);
 
 /**
- * How each outcome presents — its label and chip tint, declared once beside
+ * How each outcome presents — its label and status tone, declared once beside
  * the vocabulary so the field (`runs`' `outcome`), its filter options and its
- * group headers read the same words the dot / chip / badge do.
+ * group headers read the same words and colour the dot / chip / badge do: the
+ * `variant` IS the tone (a `StatusTone` is a badge variant), and the web's
+ * `RUN_OUTCOME_META` reads it as the dot's tone, repeating nothing.
  *
- * Colour follows meaning (`status-dot`'s tones; the web's `RUN_OUTCOME_META`
- * names the same variants): `running` is info, running right now. `failed` is
- * destructive because it is the one outcome someone must act on. `partial` is a warning — it needs
- * a look, not a fix. `canceled` is muted: nothing went wrong, the run simply
- * stopped being the answer. `needs-approval` is a warning: someone has to act,
- * but nothing is broken.
+ * Colour follows meaning: `running` is live, running right now. `failed` is
+ * the failed tone because it is the one outcome someone must act on.
+ * `partial` is attention — it needs a look, not a fix. `canceled` is faint:
+ * nothing went wrong, the run simply stopped being the answer.
+ * `needs-approval` is attention: someone has to act, but nothing is broken.
  */
 export const RUN_OUTCOME_OPTIONS_META = {
   running: {
     label: "Running",
-    variant: "info",
+    variant: "live",
     icon: stateIcons.working,
   },
   succeeded: {
@@ -78,17 +80,19 @@ export const RUN_OUTCOME_OPTIONS_META = {
   },
   partial: {
     label: "Partial",
-    variant: "warning",
+    variant: "attention",
     icon: stateIcons.partial,
   },
-  failed: { label: "Failed", variant: "destructive", icon: stateIcons.failed },
-  canceled: { label: "Canceled", variant: "muted", icon: stateIcons.canceled },
+  failed: { label: "Failed", variant: "failed", icon: stateIcons.failed },
+  canceled: { label: "Canceled", variant: "faint", icon: stateIcons.canceled },
   "needs-approval": {
     label: "Needs approval",
-    variant: "warning",
+    variant: "attention",
     icon: stateIcons.needsYou,
   },
-} as const satisfies { readonly [O in RunOutcome]: FieldOptionMeta };
+} as const satisfies {
+  readonly [O in RunOutcome]: FieldOptionMeta & { variant: StatusTone };
+};
 
 /** Is this run still in flight? The one predicate several surfaces need. */
 export function isRunInFlight(outcome: RunOutcome): boolean {

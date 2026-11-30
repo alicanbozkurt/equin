@@ -295,7 +295,7 @@ function StatusView({
           {status.key ?? "—"}
         </Badge>
         <Badge variant="muted">{status.rate}/s</Badge>
-        <Badge variant={noSubscribers ? "warning" : "info"}>
+        <Badge variant={noSubscribers ? "attention" : "muted"}>
           {`${status.lastSubscriberCount} subscriber${status.lastSubscriberCount === 1 ? "" : "s"}`}
         </Badge>
       </Stack>

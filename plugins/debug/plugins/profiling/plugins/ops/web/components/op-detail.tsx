@@ -1,8 +1,5 @@
 import { useMemo, useState, type ReactElement } from "react";
-import {
-  STATUS_TONE_BADGE,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import {
   GanttContainer,
   MultiSpanLane,
@@ -328,7 +325,7 @@ function OpDetailView({
         <Text as="span" variant="body" className="truncate font-mono">
           {branchShort}
         </Text>
-        <Badge variant={STATUS_TONE_BADGE[outcomeTone(data.outcome)]}>
+        <Badge variant={outcomeTone(data.outcome)}>
           {formatStatusLabel(data.outcome)}
         </Badge>
         {/* The lane explains WHY the op waited: interactive draws from a
@@ -337,9 +334,9 @@ function OpDetailView({
           <Badge variant="muted">{formatStatusLabel(data.lane)} lane</Badge>
         )}
         {data.mode === "from-main" && (
-          <Badge variant="warning">from main</Badge>
+          <Badge variant="attention">from main</Badge>
         )}
-        {data.interrupted && <Badge variant="destructive">interrupted</Badge>}
+        {data.interrupted && <Badge variant="failed">interrupted</Badge>}
       </Cluster>
 
       <div

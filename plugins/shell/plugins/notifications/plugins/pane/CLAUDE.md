@@ -17,11 +17,11 @@
     - `DebugApp.Sidebar` "Notifications"
     - `notification-actions` "open" → `OpenNotificationAction`
     - `notification-actions` "dismiss" → `DismissNotificationAction`
-  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×5
     - `shell/notifications` ×5
-    - `primitives/css/status-dot` ×3
     - `apps-core/tab-origin` ×2
+    - `primitives/css/status-dot` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/pane` ×2
     - `apps-core/tabs.useAppLink`

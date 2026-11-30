@@ -14,7 +14,7 @@ export function StallSummary({ report }: { report: Report }) {
 
   return (
     <Inline gap="xs">
-      <Badge variant="destructive" mono>
+      <Badge variant="failed" mono>
         {d.hotFrame}
       </Badge>
       <span>— {Math.round(d.durationMs)}ms</span>

@@ -9,11 +9,8 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import {
-  STATUS_TONE_BADGE,
-  StatusDot,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import { formatDuration } from "@plugins/debug/plugins/profiling/web";
@@ -53,7 +50,7 @@ export function DetailStrip({
     <Inset x="md" y="sm" className="border-t bg-muted/50">
       <Stack gap="xs">
         <Line className="gap-sm">
-          <Badge variant={STATUS_TONE_BADGE[SEVERITY_TONE[event.severity]]}>
+          <Badge variant={SEVERITY_TONE[event.severity]}>
             {event.severity}
           </Badge>
           <Badge

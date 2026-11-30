@@ -10,7 +10,7 @@ import { unregisteredFailures } from "./analyze";
 
 // ── investigate:failures-registered ────────────────────────────────────────
 // A collection (or a union arm) whose rows can be FAILED — one of its fields
-// declares an option tinted `variant: "destructive"`, the tint reserved for
+// declares an option tinted `variant: "failed"`, the tint reserved for
 // "the one outcome someone must act on" — gets the Investigate action in every
 // list of it only once something registers it (`Investigate.Register({ owner
 // })`, or a helper built on it such as runs' `investigateRuns(arm, …)`). Without
@@ -39,11 +39,11 @@ const failuresRegistered: Check = {
   // INPUT-KEYED: a pure read of tracked sources (through ctx.repo()).
   inputKeyed: true,
   exemptable: {
-    [ID]: 'declares a collection (or union arm) with a failure-tinted option (`variant: "destructive"`) whose failed rows offer no Investigate action — sanctioned only where that tint does not mean a failure someone must act on',
+    [ID]: 'declares a collection (or union arm) with a failure-tinted option (`variant: "failed"`) whose failed rows offer no Investigate action — sanctioned only where that tint does not mean a failure someone must act on',
   },
   outOfScope: ["test"],
   description:
-    'Every collection or union arm (`liveCollection` / `liveArm`) declaring a field option tinted `variant: "destructive"` — directly or through constants — is registered for the Investigate action: an `Investigate.Register({ owner })` (primitives/launch/investigate), or a helper built on it such as runs\' `investigateRuns(arm, …)`, names it. Otherwise its failed rows offer no way to launch an agent on them. Read from the syntax tree, fail-closed: what cannot be read is a violation.',
+    'Every collection or union arm (`liveCollection` / `liveArm`) declaring a field option tinted `variant: "failed"` — directly or through constants — is registered for the Investigate action: an `Investigate.Register({ owner })` (primitives/launch/investigate), or a helper built on it such as runs\' `investigateRuns(arm, …)`, names it. Otherwise its failed rows offer no way to launch an agent on them. Read from the syntax tree, fail-closed: what cannot be read is a violation.',
   async run(ctx) {
     const root = await getWorktreeRoot();
     const [ts, analysis, exempt] = await Promise.all([
@@ -65,7 +65,7 @@ const failuresRegistered: Check = {
     return {
       ok: false,
       message: `${missing.length} failure-bearing collection(s) offer no Investigate action, ${unreadable.length} spot(s) could not be read:\n    ${lines.join("\n    ")}`,
-      hint: "From the collection's (or arm's) web barrel, contribute `Investigate.Register({ owner, failed, noun, categoryId, subject, description, brief })` (primitives/launch/investigate/web) — or for a run arm `investigateRuns(arm, …)` (runs/web). An `unreadable:` line is code the check cannot read — rewrite it as the reason says (a literal `variant`, a `const` the declaration names). If the destructive tint there does not mean a failure someone must act on, exempt the file in the plugin's `exempt/index.ts` (rule `investigate:failures-registered`, kind `sanctioned`, with the reason).",
+      hint: "From the collection's (or arm's) web barrel, contribute `Investigate.Register({ owner, failed, noun, categoryId, subject, description, brief })` (primitives/launch/investigate/web) — or for a run arm `investigateRuns(arm, …)` (runs/web). An `unreadable:` line is code the check cannot read — rewrite it as the reason says (a literal `variant`, a `const` the declaration names). If the failed tint there does not mean a failure someone must act on, exempt the file in the plugin's `exempt/index.ts` (rule `investigate:failures-registered`, kind `sanctioned`, with the reason).",
     };
   },
 };

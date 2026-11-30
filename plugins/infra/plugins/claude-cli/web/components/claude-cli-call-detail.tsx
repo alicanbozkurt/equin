@@ -13,11 +13,8 @@ import {
   Inset,
   Stack,
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import {
-  STATUS_TONE_BADGE,
-  StatusDot,
-  type StatusTone,
-} from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
+import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -56,10 +53,7 @@ export function ClaudeCliCallDetail({ call }: { call: ClaudeCliCall }) {
           {call.sourceName}
         </Text>
         <Badge colorClass={familyClass(meta.family)}>{meta.label}</Badge>
-        <Badge
-          variant={STATUS_TONE_BADGE[outcomeTone]}
-          icon={<StatusDot tone={outcomeTone} />}
-        >
+        <Badge variant={outcomeTone} icon={<StatusDot tone={outcomeTone} />}>
           {isError ? "Failed" : "Succeeded"}
         </Badge>
       </Cluster>

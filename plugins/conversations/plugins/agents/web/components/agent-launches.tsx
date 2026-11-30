@@ -35,19 +35,19 @@ const STATUS_OPTIONS: FieldOption[] = [
   {
     value: "starting",
     label: "Starting",
-    variant: "info",
+    variant: "live",
     icon: stateIcons.working,
   },
   {
     value: "working",
     label: "Working",
-    variant: "info",
+    variant: "live",
     icon: stateIcons.working,
   },
   {
     value: "waiting",
     label: "Waiting",
-    variant: "warning",
+    variant: "attention",
     icon: stateIcons.needsYou,
   },
   { value: "gone", label: "Gone", variant: "muted", icon: stateIcons.canceled },

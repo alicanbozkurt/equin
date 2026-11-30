@@ -1,31 +1,23 @@
-import {
-  paintClass,
-  type BadgeVariant,
-  type PaintClass,
-} from "@plugins/primitives/plugins/css/plugins/badge/core";
+import type { BadgeVariant } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import type { EditedFileStatus } from "../../core";
 
 /**
  * Chip paint per git status. A git status is a kind of change, not a status
- * tone, but its chips wear the badge variants' tinted look (added green,
- * deleted red, modified blue); rename and copy take categorical hues.
+ * tone, so its chips wear the accent (modified) and categorical hues — never
+ * green / red / blue, which say how something went.
  */
 const GIT_STATUS_BADGE: Record<EditedFileStatus, GitStatusBadgePaint> = {
-  modified: { variant: "info" },
-  added: { variant: "success" },
-  untracked: { variant: "success" },
-  deleted: { variant: "destructive" },
-  renamed: {
-    colorClass: paintClass("bg-categorical-5/15 text-categorical-5"),
-  },
-  copied: { colorClass: paintClass("bg-categorical-3/15 text-categorical-3") },
+  modified: { variant: "primary" },
+  added: { variant: "categorical-7" },
+  untracked: { variant: "categorical-7" },
+  deleted: { variant: "categorical-10" },
+  renamed: { variant: "categorical-5" },
+  copied: { variant: "categorical-6" },
   clean: { variant: "muted" },
 };
 
 /** The `Badge` props that paint a git status's chip — spread onto `<Badge>`. */
-export type GitStatusBadgePaint =
-  | { variant: BadgeVariant; colorClass?: never }
-  | { colorClass: PaintClass; variant?: never };
+export type GitStatusBadgePaint = { variant: BadgeVariant };
 
 /**
  * Git-status → chip paint lookup. Statuses cross plugin boundaries as plain strings

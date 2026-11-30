@@ -19,7 +19,7 @@ export const sourceMissingPresentation = FieldPresentation.Register({
   fields: {
     sourceMissing: {
       cell: (missing) =>
-        missing ? <Badge variant="destructive">File missing</Badge> : null,
+        missing ? <Badge variant="failed">File missing</Badge> : null,
     },
   },
 });

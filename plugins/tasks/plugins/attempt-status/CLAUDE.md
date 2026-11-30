@@ -29,8 +29,6 @@ Two stylings look under-done and must stay that way:
   - Uses:
     - `primitives/css/badge.Badge`
     - `primitives/css/badge.formatStatusLabel`
-    - `primitives/css/status-dot.STATUS_TONE_BADGE`
-    - `primitives/css/status-dot.StatusTone`
   - Exports (values):
     - `ATTEMPT_STATUS_META`
     - `AttemptStatusBadge`
