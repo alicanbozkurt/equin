@@ -3,9 +3,10 @@ import { db, type DbExecutor } from "@plugins/database/server";
 import {
   turnIdKind,
   type TurnId,
-  type TurnKind,
 } from "@plugins/conversations/plugins/turn-ledger/core";
 import type {
+  AutomaticSubmitOutcome,
+  AutomaticTurnKind,
   HeldTurn,
   PendingTurnEntry,
   TurnReadiness,
@@ -18,17 +19,26 @@ export interface CompactionPorts {
   /** Whether an automatic turn may be typed into the conversation now
    * (conversations/automatic-turn), our own pending turn excepted. */
   readiness(conversationId: string, exec: DbExecutor): Promise<TurnReadiness>;
-  /** Submit one turn (idempotent on `turnId`). */
+  /** Submit one turn (idempotent on `turnId`); a conversation that stopped
+   * since `readiness` is an outcome (`submitAutomaticTurn`). */
   submit(
     conversationId: string,
-    turn: { id: TurnId; kind: TurnKind; text: string },
-  ): Promise<void>;
+    turn: { id: TurnId; kind: AutomaticTurnKind; text: string },
+  ): Promise<
+    | { kind: "submitted" }
+    | Exclude<AutomaticSubmitOutcome, { kind: "submitted" }>
+  >;
 }
 
 export type CompactionOutcome =
   | { kind: "none" }
-  /** The agent cannot take a turn now; its next status change re-runs this. */
+  /** The agent cannot take a turn now; its next status change re-runs this
+   * (a `gone` one by its resume). */
   | HeldTurn
+  /** The conversation closed (`done`, final) or no longer exists: the request
+   * is deleted — no agent will ever take it, and one reopened later must not
+   * be handed a stale `/compact`. */
+  | { kind: "dropped"; reason: "closed" | "not-found" }
   | { kind: "sent" };
 
 /** The turn the agent continues with, after the compaction. */
@@ -87,8 +97,10 @@ export async function hasPendingCompaction(
  * `/compact` turn, then the continuation, which the agent's CLI queues until
  * the compaction is done. Held while the agent cannot take an automatic turn
  * (`ports.readiness`): busy (its own turn is still running), waiting on the
- * user (a turn would answer their question), or another plugin's turn is
- * pending for it.
+ * user (a turn would answer their question), another plugin's turn is
+ * pending for it, or it is `gone` (until its resume). Dropped once it is
+ * `done` (closed: final) or deleted — readiness said so, or the ledger
+ * refused a turn because it stopped after readiness said `ready`.
  */
 export async function sendCompaction(
   conversationId: string,
@@ -102,26 +114,72 @@ export async function sendCompaction(
     .limit(1);
   if (row === undefined) return { kind: "none" };
   const readiness = await ports.readiness(conversationId, exec);
-  if (readiness.kind === "not-found") return { kind: "none" };
-  if (readiness.kind === "held") return readiness;
-  await ports.submit(conversationId, {
-    id: turnIdKind.parse(row.compactTurnId),
-    kind: "compact",
-    text: `/compact ${row.keep}`,
-  });
-  await ports.submit(conversationId, {
-    id: turnIdKind.parse(row.nextTurnId),
-    kind: "event",
-    text: continuationText(row.next),
-  });
-  // Only this request: one made while these turns went out is the next one.
+  if (readiness.kind !== "ready")
+    return settleUnsent(exec, conversationId, readiness);
+  for (const turn of [
+    {
+      id: turnIdKind.parse(row.compactTurnId),
+      kind: "compact",
+      text: `/compact ${row.keep}`,
+    },
+    {
+      id: turnIdKind.parse(row.nextTurnId),
+      kind: "event",
+      text: continuationText(row.next),
+    },
+  ] as const) {
+    // Stopped after `readiness` (it closed as its turn ended): the same
+    // answer readiness gives now. A `gone` one re-sends both on its resume,
+    // where a turn the ledger already has is a no-op — even one that failed
+    // (its agent died with `/compact` queued); not handled here.
+    const out = await ports.submit(conversationId, turn);
+    if (out.kind !== "submitted")
+      return settleUnsent(exec, conversationId, out);
+  }
+  await deleteRequest(exec, conversationId, row.compactTurnId);
+  return { kind: "sent" };
+}
+
+/** Not sent: hold it, or drop the request when no agent will ever take it. */
+async function settleUnsent(
+  exec: DbExecutor,
+  conversationId: string,
+  out: Exclude<TurnReadiness, { kind: "ready" }>,
+): Promise<CompactionOutcome> {
+  if (out.kind === "not-found") {
+    await dropRequests(exec, conversationId);
+    return { kind: "dropped", reason: "not-found" };
+  }
+  if (out.reason === "stopped" && out.status === "done") {
+    await dropRequests(exec, conversationId);
+    return { kind: "dropped", reason: "closed" };
+  }
+  return out;
+}
+
+/** Whatever it holds, a replacement made meanwhile included: no status change
+ * re-runs this for a closed or deleted conversation. */
+async function dropRequests(
+  exec: DbExecutor,
+  conversationId: string,
+): Promise<void> {
+  await exec
+    .delete(_conversationCompactions)
+    .where(eq(_conversationCompactions.conversationId, conversationId));
+}
+
+/** Only this request: one made while its turns went out is the next one. */
+async function deleteRequest(
+  exec: DbExecutor,
+  conversationId: string,
+  compactTurnId: string,
+): Promise<void> {
   await exec
     .delete(_conversationCompactions)
     .where(
       and(
         eq(_conversationCompactions.conversationId, conversationId),
-        eq(_conversationCompactions.compactTurnId, row.compactTurnId),
+        eq(_conversationCompactions.compactTurnId, compactTurnId),
       ),
     );
-  return { kind: "sent" };
 }

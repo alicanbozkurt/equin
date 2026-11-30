@@ -3,9 +3,10 @@ import { db, type DbExecutor } from "@plugins/database/server";
 import {
   turnIdKind,
   type TurnId,
-  type TurnKind,
 } from "@plugins/conversations/plugins/turn-ledger/core";
 import type {
+  AutomaticSubmitOutcome,
+  AutomaticTurnKind,
   HeldTurn,
   TurnReadiness,
 } from "@plugins/conversations/plugins/automatic-turn/server";
@@ -47,11 +48,15 @@ export interface BackstopPorts {
   decide(conversationId: string): Promise<StopGateResponse>;
   /** Whether an automatic turn may be typed now (conversations/automatic-turn). */
   readiness(conversationId: string, exec: DbExecutor): Promise<TurnReadiness>;
-  /** Submit one turn (idempotent on `turnId`). */
+  /** Submit one turn (idempotent on `turnId`); a conversation that stopped
+   * since `readiness` is an outcome (`submitAutomaticTurn`). */
   submit(
     conversationId: string,
-    turn: { id: TurnId; kind: TurnKind; text: string },
-  ): Promise<void>;
+    turn: { id: TurnId; kind: AutomaticTurnKind; text: string },
+  ): Promise<
+    | { kind: "submitted" }
+    | Exclude<AutomaticSubmitOutcome, { kind: "submitted" }>
+  >;
   /** Tell the user the conversation stopped with `reason` unmet. */
   flag(conversation: StoppedConversation, reason: string): Promise<void>;
 }
@@ -78,7 +83,7 @@ export function reminderText(reason: string): string {
  *   unmet: flag. Not run since → the reminder may not have gone out (a
  *   retried job): re-submit the same turn, which no-ops if it did.
  * - `gone` / `done` (no agent to type into — an event turn resumes none):
- *   flag.
+ *   flag. Also when it stops between readiness and the reminder's submit.
  * - Busy (`starting` / `working`): nothing — it has not stopped.
  */
 export async function backstopStop(
@@ -127,10 +132,17 @@ export async function backstopStop(
     }
     turnId = existing.turnId;
   }
-  await ports.submit(conversationId, {
+  const out = await ports.submit(conversationId, {
     id: turnIdKind.parse(turnId),
     kind: "event",
     text: reminderText(reason),
   });
+  if (out.kind === "not-found") return { kind: "none" };
+  // It stopped (`gone` / `done`) after readiness said `ready`: no agent to
+  // remind, as for one found stopped above — flag it.
+  if (out.kind === "held") {
+    await ports.flag(conversation, reason);
+    return { kind: "flagged" };
+  }
   return { kind: "reminded" };
 }

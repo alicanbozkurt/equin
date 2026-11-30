@@ -43,10 +43,9 @@ export async function sendSectionNotice(
   const out = await submitTurn(id, { kind: "event", text, typedText: text });
   if (out.kind === "not-found")
     throw new Error(`section notice: conversation ${id} not found`);
-  if (out.kind === "stopped")
-    throw new Error(
-      `section notice: conversation ${id} stopped (${out.status}) before the notice reached it`,
-    );
+  // Stopped since `isRunning` (it closed as its turn ended): as for an agent
+  // not running, nobody to tell — a resume's spawn renders the sections anew.
+  if (out.kind === "stopped") return;
 }
 
 /** Types `text` into a live agent this backend runs, as an event turn; one it
@@ -60,8 +59,6 @@ export async function sendNote(
   const out = await submitTurn(id, { kind: "event", text, typedText: text });
   if (out.kind === "not-found")
     throw new Error(`note: conversation ${id} not found`);
-  if (out.kind === "stopped")
-    throw new Error(
-      `note: conversation ${id} stopped (${out.status}) before the note reached it`,
-    );
+  // Stopped since `isRunning`: as for an agent not running, it gets nothing.
+  if (out.kind === "stopped") return;
 }

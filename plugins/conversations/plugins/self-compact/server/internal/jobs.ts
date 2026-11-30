@@ -3,8 +3,10 @@ import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { isMain } from "@plugins/infra/plugins/runtime-identity/core";
 import { ConversationStatusSchema } from "@plugins/tasks/plugins/tasks-core/core";
 import { isAgentBusy } from "@plugins/conversations/core";
-import { submitTurn } from "@plugins/conversations/server";
-import { automaticTurnReadiness } from "@plugins/conversations/plugins/automatic-turn/server";
+import {
+  automaticTurnReadiness,
+  submitAutomaticTurn,
+} from "@plugins/conversations/plugins/automatic-turn/server";
 import {
   compactionTurn,
   sendCompaction,
@@ -14,18 +16,8 @@ import {
 const productionPorts: CompactionPorts = {
   readiness: (conversationId, exec) =>
     automaticTurnReadiness(conversationId, { own: compactionTurn, exec }),
-  async submit(conversationId, turn) {
-    const out = await submitTurn(conversationId, {
-      ...turn,
-      typedText: turn.text,
-    });
-    if (out.kind === "not-found")
-      throw new Error(`compaction: conversation ${conversationId} not found`);
-    if (out.kind === "stopped")
-      throw new Error(
-        `compaction: conversation ${conversationId} is ${out.status}`,
-      );
-  },
+  submit: (conversationId, turn) =>
+    submitAutomaticTurn(conversationId, { ...turn, typedText: turn.text }),
 };
 
 export const sendCompactionJob = defineJob({

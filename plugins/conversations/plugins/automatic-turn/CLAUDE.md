@@ -8,8 +8,21 @@ cannot type into each other's turn.
 ```ts
 automaticTurnReadiness(conversationId, { own?, exec? })
   // → ready | not-found | held: stopped (status) | busy | waiting-for | pending-turn (by)
+submitAutomaticTurn(conversationId, { kind: "event" | "compact", … })
+  // → submitted | not-found | held: stopped (status)
 PendingTurn({ id, pending: (conversationId, exec) => … })
 ```
+
+**A `ready` can be overtaken.** Readiness and the submit are two steps, and
+the conversation can stop in between — an agent that closes as its turn ends
+(`exit_clean`) is `waiting` for a moment, then `done`. The ledger then refuses
+the turn. `submitAutomaticTurn` answers that refusal as the same `held:
+stopped` readiness gives, so a sender handles it where it already handles a
+stopped conversation. Every automatic sender submits through it (self-compact,
+the stop-gate backstop, watch). Before, each sender's submit port returned
+`void` and threw on the refusal, and its job retried the same throw five times
+(self-compact.send, report-1796004191-t61yu7; watch.deliver earlier,
+report-1795719040-48osuf).
 
 - **stopped** — `gone` / `done`: no agent to type into, and no automatic
   turn brings one back (turn-ledger's `resumesStopped`), so the ledger would
@@ -41,19 +54,25 @@ a waiting question for it). This plugin names no sender and no contributor.
 
 ## Plugin reference
 
-- Description: Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an automatic turn never resumes one), the agent is busy, waits on the user (waitingFor), or another plugin's PendingTurn contribution says a turn of its own goes first; ready otherwise. Every automatic sender asks it, so two senders woken by the same status change cannot type into each other's turn. Names no sender.
+- Description: Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an automatic turn never resumes one), the agent is busy, waits on the user (waitingFor), or another plugin's PendingTurn contribution says a turn of its own goes first; ready otherwise; and submitAutomaticTurn, the send after a `ready`, which answers a conversation that stopped in between as the same held: stopped (never a throw). Every automatic sender asks it, so two senders woken by the same status change cannot type into each other's turn. Names no sender.
 - Server:
   - Uses:
+    - `conversations.submitTurn`
+    - `conversations.TurnSubmission`
     - `database.db`
     - `database.DbExecutor`
     - `tasks/tasks-core._conversations`
   - Exports (types):
+    - `AutomaticSubmitOutcome`
+    - `AutomaticTurnKind`
     - `HeldTurn`
     - `PendingTurnEntry`
+    - `StoppedTurn`
     - `TurnReadiness`
   - Exports (values):
     - `automaticTurnReadiness`
     - `PendingTurn`
+    - `submitAutomaticTurn`
 - Cross-plugin:
   - Imported by:
     - `conversations/self-compact`

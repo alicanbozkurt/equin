@@ -54,6 +54,8 @@ function fake(state: {
   status: ConversationStatus;
   statusSince: Date;
   decision: StopGateResponse;
+  /** The conversation stops after readiness said `ready`, before the submit. */
+  stopsAtSubmit?: "gone" | "done";
 }) {
   const turns: string[] = [];
   const flags: string[] = [];
@@ -69,9 +71,12 @@ function fake(state: {
     decide: async () => state.decision,
     readiness: async () => ({ kind: "ready" }),
     submit: async (_id, turn) => {
-      if (seen.has(turn.id)) return;
+      if (seen.has(turn.id)) return { kind: "submitted" };
+      if (state.stopsAtSubmit !== undefined)
+        return { kind: "held", reason: "stopped", status: state.stopsAtSubmit };
       seen.add(turn.id);
       turns.push(turn.text);
+      return { kind: "submitted" };
     },
     flag: async (_c, reason) => {
       flags.push(reason);
@@ -115,6 +120,21 @@ describe("stop backstop", () => {
     );
     expect(out.kind).toBe("flagged");
     expect(agent.turns).toEqual([]);
+  });
+
+  test("stopped between readiness and the reminder: flagged, never thrown", async () => {
+    const agent = fake({
+      status: "waiting",
+      statusSince: new Date(),
+      decision: BLOCK,
+      stopsAtSubmit: "done",
+    });
+    const out = await worktreeDbScenario(async (tx) =>
+      backstopStop(await conversation(tx), agent.ports, tx),
+    );
+    expect(out.kind).toBe("flagged");
+    expect(agent.turns).toEqual([]);
+    expect(agent.flags).toEqual(["report first"]);
   });
 
   test("an allowed stop, or a busy agent, is left alone", async () => {

@@ -9,8 +9,10 @@ import {
   TaskStatusSchema,
 } from "@plugins/tasks/plugins/tasks-core/core";
 import { isActiveStatus, isAgentBusy } from "@plugins/conversations/core";
-import { submitTurn } from "@plugins/conversations/server";
-import { automaticTurnReadiness } from "@plugins/conversations/plugins/automatic-turn/server";
+import {
+  automaticTurnReadiness,
+  submitAutomaticTurn,
+} from "@plugins/conversations/plugins/automatic-turn/server";
 import { treeDigest } from "@plugins/tasks/plugins/orchestration/plugins/tree-digest/server";
 import {
   grantOf,
@@ -54,7 +56,7 @@ const productionPorts: DeliverPorts = {
     // Set inside the recording transaction, so it is true only when this call
     // wrote the ledger row (a duplicate id runs no hook).
     let recorded = false;
-    const out = await submitTurn(conversationId, {
+    const out = await submitAutomaticTurn(conversationId, {
       id: turnId,
       kind: "event",
       text,
@@ -68,7 +70,7 @@ const productionPorts: DeliverPorts = {
       throw new Error(`event turn: conversation ${conversationId} not found`);
     // An event never reopens a stopped agent: nothing was recorded, so the
     // rows stay undelivered for the re-run (see sendClaimedTurn).
-    if (out.kind === "stopped") return { kind: "stopped" };
+    if (out.kind === "held") return { kind: "stopped" };
     return { kind: recorded ? "recorded" : "duplicate" };
   },
   async digest(conversationId) {

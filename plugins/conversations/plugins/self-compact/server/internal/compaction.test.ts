@@ -52,15 +52,23 @@ async function conversation(tx: DbExecutor): Promise<string> {
 
 /** A fake agent recording every submitted turn; a set of seen ids models
  * the ledger's no-op on a known turn id. */
-function fakeAgent(state: { readiness: TurnReadiness }) {
+function fakeAgent(state: {
+  readiness: TurnReadiness;
+  /** The conversation stops after readiness said `ready`, at this submit (0-based). */
+  stopsAt?: { submit: number; status: "gone" | "done" };
+}) {
   const turns: { kind: string; text: string }[] = [];
   const seen = new Set<string>();
   const ports: CompactionPorts = {
     readiness: async () => state.readiness,
     submit: async (_id, turn) => {
-      if (seen.has(turn.id)) return;
+      if (seen.has(turn.id)) return { kind: "submitted" };
+      const stops = state.stopsAt;
+      if (stops !== undefined && seen.size >= stops.submit)
+        return { kind: "held", reason: "stopped", status: stops.status };
       seen.add(turn.id);
       turns.push({ kind: turn.kind, text: turn.text });
+      return { kind: "submitted" };
     },
   };
   return { ports, turns, state };
@@ -112,5 +120,69 @@ describe("self-compact", () => {
       { kind: "compact", text: "/compact the plan" },
       { kind: "event", text: continuationText("file wave 2") },
     ]);
+  });
+
+  test("closed after readiness said ready: dropped, never thrown", async () => {
+    // report-1796004191-t61yu7: the agent closed as its turn ended, the
+    // ledger refused the `/compact`, and the job threw and retried.
+    const agent = fakeAgent({
+      readiness: { kind: "ready" },
+      stopsAt: { submit: 0, status: "done" },
+    });
+    const got = await worktreeDbScenario(async (tx) => {
+      const id = await conversation(tx);
+      await requestCompaction(id, { keep: "k", next: "n" }, tx);
+      const out = await sendCompaction(id, agent.ports, tx);
+      return { out, pending: await hasPendingCompaction(id, tx) };
+    });
+    expect(got.out).toEqual({ kind: "dropped", reason: "closed" });
+    expect(got.pending).toBe(false);
+    expect(agent.turns).toEqual([]);
+  });
+
+  test("gone between its two turns: held, then both sent once on resume", async () => {
+    const agent = fakeAgent({
+      readiness: { kind: "ready" },
+      stopsAt: { submit: 1, status: "gone" },
+    });
+    const got = await worktreeDbScenario(async (tx) => {
+      const id = await conversation(tx);
+      await requestCompaction(id, { keep: "k", next: "n" }, tx);
+      const held = await sendCompaction(id, agent.ports, tx);
+      const pending = await hasPendingCompaction(id, tx);
+      agent.state.stopsAt = undefined;
+      const sent = await sendCompaction(id, agent.ports, tx);
+      return { held, pending, sent };
+    });
+    expect(got.held).toEqual({
+      kind: "held",
+      reason: "stopped",
+      status: "gone",
+    });
+    expect(got.pending).toBe(true);
+    expect(got.sent).toEqual({ kind: "sent" });
+    expect(agent.turns).toEqual([
+      { kind: "compact", text: "/compact k" },
+      { kind: "event", text: continuationText("n") },
+    ]);
+  });
+
+  test("found closed or deleted: the request is dropped", async () => {
+    const agent = fakeAgent({
+      readiness: { kind: "held", reason: "stopped", status: "done" },
+    });
+    const got = await worktreeDbScenario(async (tx) => {
+      const id = await conversation(tx);
+      await requestCompaction(id, { keep: "k", next: "n" }, tx);
+      const closed = await sendCompaction(id, agent.ports, tx);
+      await requestCompaction(id, { keep: "k", next: "n" }, tx);
+      agent.state.readiness = { kind: "not-found" };
+      const missing = await sendCompaction(id, agent.ports, tx);
+      return { closed, missing, pending: await hasPendingCompaction(id, tx) };
+    });
+    expect(got.closed).toEqual({ kind: "dropped", reason: "closed" });
+    expect(got.missing).toEqual({ kind: "dropped", reason: "not-found" });
+    expect(got.pending).toBe(false);
+    expect(agent.turns).toEqual([]);
   });
 });

@@ -20002,19 +20002,25 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `active-data/conv`
           - `conversations/conversations-view/data-view`
           - `conversations/conversations-view/data-view/history`
-    - **`automatic-turn`** — Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an automatic turn never resumes one), the agent is busy, waits on the user (waitingFor), or another plugin's PendingTurn contribution says a turn of its own goes first; ready otherwise. Every automatic sender asks it, so two senders woken by the same status change cannot type into each other's turn. Names no sender.
+    - **`automatic-turn`** — Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an automatic turn never resumes one), the agent is busy, waits on the user (waitingFor), or another plugin's PendingTurn contribution says a turn of its own goes first; ready otherwise; and submitAutomaticTurn, the send after a `ready`, which answers a conversation that stopped in between as the same held: stopped (never a throw). Every automatic sender asks it, so two senders woken by the same status change cannot type into each other's turn. Names no sender.
       - Server:
         - Uses:
+          - `conversations.submitTurn`
+          - `conversations.TurnSubmission`
           - `database.db`
           - `database.DbExecutor`
           - `tasks/tasks-core._conversations`
         - Exports (types):
+          - `AutomaticSubmitOutcome`
+          - `AutomaticTurnKind`
           - `HeldTurn`
           - `PendingTurnEntry`
+          - `StoppedTurn`
           - `TurnReadiness`
         - Exports (values):
           - `automaticTurnReadiness`
           - `PendingTurn`
+          - `submitAutomaticTurn`
       - Cross-plugin:
         - Imported by:
           - `conversations/self-compact`
@@ -25710,9 +25716,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations.pending-turn` "self-compact"
           - `trigger` "self-compact.send"
         - Uses:
-          - `conversations.submitTurn`
           - `conversations/automatic-turn.automaticTurnReadiness`
           - `conversations/automatic-turn.PendingTurn`
+          - `conversations/automatic-turn.submitAutomaticTurn`
           - `conversations/stop-gate.StopWaiver`
           - `database.db`
           - `database.DbExecutor`
