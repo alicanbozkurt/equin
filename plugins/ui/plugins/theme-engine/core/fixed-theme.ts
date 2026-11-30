@@ -82,3 +82,40 @@ export function resolveFixedTheme(
   };
   return resolveTheme(fixed.id, new Map([[fixed.id, theme]]), groups);
 }
+
+/**
+ * A fixed theme that is `base` with a few tokens changed: `fragments` laid
+ * over `base`'s, group by group (a token they name replaces `base`'s, every
+ * other token of `base` stays). For a region that is `base`'s look but for a
+ * detail — and so must keep it in its popups too, which a sub-theme over
+ * `base` would not (a sub-theme stops at the region's edge).
+ */
+export function extendFixedTheme(
+  base: FixedTheme,
+  def: { id: string; label: string; fragments: TokenGroupFragment[] },
+): FixedTheme {
+  const dup = duplicateGroupId(def.fragments);
+  if (dup !== undefined) {
+    throw new Error(
+      `extendFixedTheme("${def.id}"): two fragments for token group "${dup}" — at most one per group.`,
+    );
+  }
+  const over = new Map(def.fragments.map((f) => [f.groupId, f]));
+  const merged = base.fragments.map((f): TokenGroupFragment => {
+    const o = over.get(f.groupId);
+    if (o === undefined) return f;
+    over.delete(f.groupId);
+    return {
+      groupId: f.groupId,
+      light: { ...f.light, ...o.light },
+      dark: { ...f.dark, ...o.dark },
+    };
+  });
+  return defineFixedTheme({
+    id: def.id,
+    label: def.label,
+    scheme: base.scheme,
+    fragments: [...merged, ...over.values()],
+    colorAdjust: base.colorAdjust,
+  });
+}

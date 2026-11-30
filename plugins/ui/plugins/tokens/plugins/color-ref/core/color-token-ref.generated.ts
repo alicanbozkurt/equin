@@ -80,6 +80,7 @@ export type ColorTokenRef =
   | "--primary-foreground"
   | "--primary-text"
   | "--ring"
+  | "--scrim"
   | "--secondary"
   | "--secondary-foreground"
   | "--selected"

@@ -64,7 +64,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     <SheetPrimitive.Backdrop
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-popover bg-black/10 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
+        "fixed inset-0 z-popover bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
         className,
       )}
       {...props}
@@ -86,7 +86,9 @@ function SheetContent({
   return (
     <MenuSurfaceProvider value={false}>
       <SheetPortal>
-        <SheetOverlay />
+        {/* The backdrop is part of the popup: it wears the theme the popup
+            opens in (its `--scrim`), not the page root's. */}
+        <SheetOverlay {...forwarded} />
         <SheetPrimitive.Popup
           data-slot="sheet-content"
           data-side={side}

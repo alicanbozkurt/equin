@@ -232,6 +232,13 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     default: "var(--popover-hover)",
     label: "Popover selected row",
   },
+  // The backdrop a modal lays over the page under it (a sheet's, a dialog's).
+  // Default = the faint 10% black they always drew; a theme sets a deeper
+  // one (the phone action button's sheets dim the page to 60%).
+  scrim: {
+    default: "oklch(0 0 0 / 0.1)",
+    label: "Modal backdrop",
+  },
   // A slider's knob (`css/slider`) and the halo ring drawn round it. Defaults
   // = the primary knob with no halo it always wore; a theme sets a text-colour
   // knob in a soft accent ring. The track and fill stay `border` / `primary`.

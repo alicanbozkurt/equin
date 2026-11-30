@@ -15810,13 +15810,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors:
           - `PhoneActions.Action` ← `apps-core.app-launcher`
           - `PhoneActions.Action` ← `wish`
-        - Contributes: `Apps.Overlay` "Overlay" → `PhoneActionButton`
-        - Uses: 26 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
+        - Contributes:
+          - `Apps.Overlay` "Overlay" → `PhoneActionButton`
+          - `ThemeEngine.FixedTheme` "Phone action button"
+        - Uses: 27 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
           - `primitives/css/ui-kit` ×5
           - `primitives/slot-render` ×4
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
-          - `apps-core/chrome-theme.chromeThemeScope`
+          - `apps-core/chrome-theme.chromeTheme`
           - `apps-core/tabs.useTabs`
           - `apps-core.Apps`
           - `network/live/live-state.foldResource`
@@ -15829,6 +15831,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`
           - `ui/icons.Icon`
+          - `ui/theme-engine.ThemeEngine`
         - Exports (types):
           - `PhoneActionContribution`
           - `PhoneActionSheetProps`
@@ -15840,6 +15843,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --popover-foreground`
           - `ui/tokens/color-palette --primary`
           - `ui/tokens/color-palette --primary-foreground`
+          - `ui/tokens/color-palette --scrim`
           - `ui/tokens/density --space-lg`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/density --space-xl`
@@ -55221,6 +55225,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pin`
               - `pinClasses`
           - Cross-plugin:
+            - Uses tokens: `ui/tokens/color-palette --scrim`
             - Imported by: 70 plugins — full list in [`plugins/primitives/plugins/css/plugins/pin/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/pin/REFERENCE.md)
               - `primitives` ×22
               - `apps` ×18
@@ -56226,10 +56231,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 397 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses tokens: 398 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `ui/tokens/data-view` ×106
               - `ui/tokens/density` ×92
-              - `ui/tokens/color-palette` ×62
+              - `ui/tokens/color-palette` ×63
               - `ui/tokens/type-scale` ×44
               - `ui/tokens/overlay` ×16
               - `ui/tokens/shape` ×16
@@ -72055,12 +72060,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ThemeEngine.SubTheme`
           - `ThemeEngine.FixedTheme`
           - `ThemeEngine.ThemeSource`
-        - Slot contributors: 57 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Slot contributors: 58 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ThemeEngine.TokenGroup` ×20
           - `ThemeEngine.Theme` ×16
           - `ThemeEngine.SubTheme` ×9
           - `ThemeEngine.VariantGroup` ×6
-          - `ThemeEngine.FixedTheme` ×4
+          - `ThemeEngine.FixedTheme` ×5
           - `ThemeEngine.ThemeSource` ×2
         - Contributes:
           - `Core.Root` → `ColorSchemePublisher`
@@ -72186,6 +72191,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defineTheme`
           - `defineTokenGroup`
           - `effectiveColorMode`
+          - `extendFixedTheme`
           - `fixedThemeGroupValues`
           - `isBuiltInThemeId`
           - `mergeGroupValues`
@@ -72210,10 +72216,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tokenGroupMatchesSearch`
           - `transformValues`
       - Cross-plugin:
-        - Imported by: 78 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Imported by: 79 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ui` ×51
           - `apps` ×21
-          - `apps-core/chrome-theme`
+          - `apps-core` ×2
           - `companions/panel`
           - `hints`
           - `map`
@@ -72615,10 +72621,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 580 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 581 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×130
               - `conversations` ×94
-              - `primitives` ×84
+              - `primitives` ×85
               - `debug` ×43
               - `page` ×34
               - `plugin-meta` ×27
@@ -72656,10 +72662,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker`
               - `upstream`
               - `wish`
-            - Imported by: 21 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Imported by: 22 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×15
+              - `apps-core` ×2
               - `ui` ×2
-              - `apps-core/chrome-theme`
               - `companions/panel`
               - `hints`
               - `media/player`

@@ -7,7 +7,6 @@ import {
   type RefObject,
 } from "react";
 import { useTabs } from "@plugins/apps-core/plugins/tabs/web";
-import { chromeThemeScope } from "@plugins/apps-core/plugins/chrome-theme/web";
 import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import {
@@ -36,6 +35,8 @@ import {
   type Viewport,
 } from "../internal/place";
 import { useTuckOnScroll } from "../internal/use-tuck-on-scroll";
+import { usePhoneButtonOwner } from "../internal/owner";
+import { phoneActionsThemeScope } from "../internal/theme";
 import { BottomSheet } from "./bottom-sheet";
 import { ViewportOverlay } from "@plugins/primitives/plugins/css/plugins/viewport-overlay/web";
 import { layerClasses } from "@plugins/primitives/plugins/css/plugins/layer/web";
@@ -75,15 +76,19 @@ type Action = SealContributions<PhoneActionContribution>;
 const NO_ACTIONS: readonly Action[] = [];
 
 /**
- * The phone action button, mounted at `Apps.Overlay`: drawn only on a phone,
- * on the page itself — never inside an `AppEmbed` (it has its own box, inside
- * a page that already has the button) nor in a chromeless document (a
- * companion's panel).
+ * The phone action button, mounted at `Apps.Overlay` — by the page's layout
+ * and by every `AppEmbed`: drawn only on a phone, never in a chromeless
+ * document (a companion's panel), and by ONE of the tab sets that mount it —
+ * the outermost (`usePhoneButtonOwner`). So an embed inside a page that draws
+ * the button draws none, and one on a page that draws none (the website's
+ * demo) draws it.
  */
 export function PhoneActionButton() {
   const isMobile = useIsMobile();
-  const { contained } = useTabs();
-  if (!isMobile || contained || isChromelessDocument()) return null;
+  const { id, depth } = useTabs();
+  const candidate = isMobile && !isChromelessDocument();
+  const owns = usePhoneButtonOwner(candidate ? id : null, depth);
+  if (!owns) return null;
   return <PhoneActionHost />;
 }
 
@@ -107,7 +112,7 @@ function PhoneActionHost() {
   const fabRef = useRef<HTMLElement>(null);
   if (vp === null || actions.length === 0) return null;
   return (
-    <Theme name={chromeThemeScope} surface="none">
+    <Theme name={phoneActionsThemeScope} surface="none">
       <Fab
         ref={fabRef}
         vp={vp}
@@ -187,7 +192,7 @@ function Fab({
         aria-hidden
         className={cn(
           layerClasses(),
-          "bg-black/60 transition-opacity duration-250",
+          "bg-scrim transition-opacity duration-250",
           open ? "pointer-events-auto opacity-100" : "opacity-0",
         )}
         onClick={closeMenu}

@@ -33,7 +33,11 @@ export {
 export type { ColorAdjustment, Theme, ThemeId, ThemeSource } from "./theme";
 export { defineSubTheme, subThemeBlockValues } from "./sub-theme";
 export type { SubTheme } from "./sub-theme";
-export { defineFixedTheme, resolveFixedTheme } from "./fixed-theme";
+export {
+  defineFixedTheme,
+  extendFixedTheme,
+  resolveFixedTheme,
+} from "./fixed-theme";
 export type { FixedTheme } from "./fixed-theme";
 export { mergeGroupValues } from "./merge-group-values";
 export { paintedTokenGroups } from "./painted-token-groups";

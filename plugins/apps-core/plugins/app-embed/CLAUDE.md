@@ -41,7 +41,9 @@ around nothing the real instance. Designs:
 - **Its own overlays** (`Apps.Overlay`, mounted as the page's layout mounts
   them, inside its tab state): the floating launcher stands in for the rail
   and tab bar an embed never draws, so an app that draws no brand of its own
-  is never a dead end in the box.
+  is never a dead end in the box. On a phone, the phone action button
+  (`phone-actions`) is drawn by the outermost tab set that mounts it: the
+  embed's own only when no enclosing page draws one.
 - **Keyboard.** Its tabs register their surface shortcuts (`mod+z`) like any
   tab; pointing at the embed claims the page's focused surface and tab set
   (`claimTabSet`), so shortcuts — the desktop's included — act on it.

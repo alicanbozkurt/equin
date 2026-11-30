@@ -180,6 +180,7 @@
     --color-strong-foreground: var(--strong-foreground);
     --color-subtle-foreground: var(--subtle-foreground);
     --color-chip: var(--chip);
+    --color-scrim: var(--scrim);
     --color-message-card: var(--message-card);
     --color-message-card-border: var(--message-card-border);
     --color-thread-card: var(--thread-card);

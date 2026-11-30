@@ -102,6 +102,13 @@ export interface TabsApi {
    * fills the viewport (solo) fills the box, and the set does not boot into it.
    */
   contained: boolean;
+  /**
+   * How many tab sets enclose this one in the React tree: 0 for an outermost
+   * set (the page's, or an embed on a page with no tab set of its own), 1 for
+   * an embed inside it, and so on. What chrome that exactly one tab set may
+   * draw on the page (the phone action button) ranks its candidates by.
+   */
+  depth: number;
   tabs: Tab[];
   /**
    * The focused tab — `undefined` exactly when `tabs` is empty, which only a
@@ -907,6 +914,8 @@ export function TabsProvider({
   // from its first render on (the seed is read once, like `app`/`route` of
   // `AppEmbed`).
   const [page] = useState(() => embedded === undefined);
+  const enclosing = useContext(TabsContext);
+  const depth = enclosing === null ? 0 : enclosing.depth + 1;
   const reactId = useId();
   const id = page ? PAGE_TAB_SET_ID : `embed:${reactId}`;
   const apps = Apps.App.useContributions();
@@ -1817,6 +1826,7 @@ export function TabsProvider({
     () => ({
       id,
       contained: !page,
+      depth,
       tabs,
       focusedTabId,
       titles,
@@ -1836,6 +1846,7 @@ export function TabsProvider({
     [
       id,
       page,
+      depth,
       tabs,
       focusedTabId,
       titles,

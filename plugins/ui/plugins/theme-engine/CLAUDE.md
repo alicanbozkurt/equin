@@ -330,12 +330,12 @@ the `""` entry.
     - `ThemeEngine.SubTheme`
     - `ThemeEngine.FixedTheme`
     - `ThemeEngine.ThemeSource`
-  - Slot contributors: 57 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+  - Slot contributors: 58 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `ThemeEngine.TokenGroup` ×20
     - `ThemeEngine.Theme` ×16
     - `ThemeEngine.SubTheme` ×9
     - `ThemeEngine.VariantGroup` ×6
-    - `ThemeEngine.FixedTheme` ×4
+    - `ThemeEngine.FixedTheme` ×5
     - `ThemeEngine.ThemeSource` ×2
   - Contributes:
     - `Core.Root` → `ColorSchemePublisher`
@@ -461,6 +461,7 @@ the `""` entry.
     - `defineTheme`
     - `defineTokenGroup`
     - `effectiveColorMode`
+    - `extendFixedTheme`
     - `fixedThemeGroupValues`
     - `isBuiltInThemeId`
     - `mergeGroupValues`
@@ -485,10 +486,10 @@ the `""` entry.
     - `tokenGroupMatchesSearch`
     - `transformValues`
 - Cross-plugin:
-  - Imported by: 78 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 79 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui` ×51
     - `apps` ×21
-    - `apps-core/chrome-theme`
+    - `apps-core` ×2
     - `companions/panel`
     - `hints`
     - `map`

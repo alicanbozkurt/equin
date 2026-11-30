@@ -103,6 +103,7 @@ offsets expressible on the semantic ramp.
     - `Pin`
     - `pinClasses`
 - Cross-plugin:
+  - Uses tokens: `ui/tokens/color-palette --scrim`
   - Imported by: 70 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×22
     - `apps` ×18

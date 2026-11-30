@@ -2,6 +2,8 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { Apps } from "@plugins/apps-core/web";
 import { PhoneActionButton } from "./components/phone-action-button";
 import { PhoneActions } from "./slots";
+import { ThemeEngine } from "@plugins/ui/plugins/theme-engine/web";
+import { phoneActionsTheme } from "./internal/theme";
 
 export { PhoneActions } from "./slots";
 export type { PhoneActionContribution, PhoneActionSheetProps } from "./slots";
@@ -12,5 +14,6 @@ export default {
   slots: PhoneActions,
   contributions: [
     Apps.Overlay({ id: "phone-action-button", component: PhoneActionButton }),
+    ThemeEngine.FixedTheme(phoneActionsTheme),
   ],
 } satisfies PluginDefinition;

@@ -65,7 +65,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-popover bg-black/10 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
+        "fixed inset-0 z-popover bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
         className,
       )}
       {...props}
@@ -144,7 +144,9 @@ function DialogContent({
   return (
     <MenuSurfaceProvider value={false}>
       <DialogPortal>
-        <DialogOverlay />
+        {/* The backdrop is part of the popup: it wears the theme the popup
+            opens in (its `--scrim`), not the page root's. */}
+        <DialogOverlay {...forwarded} />
         {/* The popup's box IS the panel's box — never a full-viewport wrapper.
           base-ui dismisses on an outside press by asking "is the press target
           inside the floating element?", and the floating element is THIS node.

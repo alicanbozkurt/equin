@@ -5,9 +5,18 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
 `proto-1794375712-lso8wv` (switcher `fab`, fab-menu `stack`, fab-icon `dots`).
 
 - **Mounted at `Apps.Overlay`** (inside the tab state, which switching apps
-  needs), drawn only on the page itself: not inside an `AppEmbed`
-  (`useTabs().contained`) nor in a chromeless document (a companion panel).
+  needs) — by the page's layout and by every `AppEmbed` — and drawn by ONE of
+  them: each tab set mounting it claims the button on a phone, and the
+  outermost claim draws it (`internal/owner.ts`: fewest enclosing tab sets,
+  `useTabs().depth`, then the earliest claim). So an embed inside a page that
+  draws the button draws none, an embed on a page that mounts no `Apps.Overlay`
+  (the website's `/about/demo` on its own composition) draws it, and two
+  never show at once. Never in a chromeless document (a companion panel).
   Desktop draws nothing.
+- **Its look** is `phoneActionsTheme` (`internal/theme.ts`): a fixed theme
+  extending the chrome's graphite (`extendFixedTheme`) with the mock's
+  periwinkle `primary` and dark glyph, and its 60% black `scrim` behind the
+  open menu and the sheets — a fixed theme, so the sheets (popups) keep it.
 - **The sub-actions are `PhoneActions.Action`** — `{ id, label, icon,
   component }`, a render slot ordered by
   `config/apps-core/phone-actions/action.jsonc`. The button names no
@@ -38,13 +47,15 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
   - Slot contributors:
     - `PhoneActions.Action` ← `apps-core.app-launcher`
     - `PhoneActions.Action` ← `wish`
-  - Contributes: `Apps.Overlay` "Overlay" → `PhoneActionButton`
-  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes:
+    - `Apps.Overlay` "Overlay" → `PhoneActionButton`
+    - `ThemeEngine.FixedTheme` "Phone action button"
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×5
     - `primitives/slot-render` ×4
     - `primitives/css/coords` ×2
     - `primitives/css/spacing` ×2
-    - `apps-core/chrome-theme.chromeThemeScope`
+    - `apps-core/chrome-theme.chromeTheme`
     - `apps-core/tabs.useTabs`
     - `apps-core.Apps`
     - `network/live/live-state.foldResource`
@@ -57,6 +68,7 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
     - `primitives/dom/web-storage.defineStore`
     - `primitives/embed.isChromelessDocument`
     - `ui/icons.Icon`
+    - `ui/theme-engine.ThemeEngine`
   - Exports (types):
     - `PhoneActionContribution`
     - `PhoneActionSheetProps`
@@ -68,6 +80,7 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
     - `ui/tokens/color-palette --popover-foreground`
     - `ui/tokens/color-palette --primary`
     - `ui/tokens/color-palette --primary-foreground`
+    - `ui/tokens/color-palette --scrim`
     - `ui/tokens/density --space-lg`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/density --space-xl`
