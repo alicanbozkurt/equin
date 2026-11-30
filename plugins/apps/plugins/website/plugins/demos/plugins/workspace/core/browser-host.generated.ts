@@ -96,6 +96,7 @@ export const browserHost = {
     "apps.mail.providers.local",
     "apps.mail.reader",
     "apps.mail.shell",
+    "apps.mail.thread-chip",
     "apps.mail.threads",
     "apps.pages",
     "apps.pages.agent-origin",

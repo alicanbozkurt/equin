@@ -25,15 +25,26 @@ export type IdOf<K> = K extends IdKind<infer P, IdShape> ? Id<P> : never;
  *   client-side mints (page blocks) and high-rate plumbing.
  * - `hash` — `<prefix>-<caller-supplied hex digest>`: content-addressed ids;
  *   `mint(digest)`.
+ * - `external` — `<prefix>-<an id someone else minted>` (a mail provider's
+ *   thread id): no mint. The kind declares the closed grammar of the bodies it
+ *   accepts (`body`), and recognises ONLY those — not the generic bodies, since
+ *   it never minted one, and so its inline pattern is no wider than what its
+ *   minters produce.
  */
-export type IdShape = "stamped" | "uuid" | "hash";
+export type IdShape = "stamped" | "uuid" | "hash" | "external";
 
-export const ID_SHAPES: readonly IdShape[] = ["stamped", "uuid", "hash"];
+export const ID_SHAPES: readonly IdShape[] = [
+  "stamped",
+  "uuid",
+  "hash",
+  "external",
+];
 
 /** A prefix (or alias): lowercase, 2–10 chars, no hyphen — the hyphen is the separator. */
 export const ID_PREFIX_RE = /^[a-z][a-z0-9]{1,9}$/;
 
-const UUID_BODY =
+/** A uuid body — for an `external` kind whose minter mints uuids. */
+export const UUID_BODY =
   "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 // Every stamped body the repo has ever minted: epoch seconds (10 digits) or
 // milliseconds (13), and a 4–8 char base36 suffix (att/conv/proto minted 4,
@@ -52,10 +63,37 @@ const LEGACY_EPOCH_BODY = "\\d{9,13}";
  * the `<prefix>-<uuid>` a bare-uuid rewrite produces are all recognised with no
  * kind declaring a legacy regex of its own.
  */
-function bodyFor(shape: IdShape): string {
+function bodyFor(shape: IdShape, external: string | undefined): string {
+  if (shape === "external") return `(?:${external!})`;
   return shape === "hash"
     ? `(?:${UUID_BODY}|${STAMPED_BODY}|${HASH_BODY})`
     : `(?:${UUID_BODY}|${STAMPED_BODY})`;
+}
+
+/**
+ * An `external` kind's declared body, checked at define time: a valid regex
+ * source with no capture group (the kind composes it into larger patterns
+ * whose groups callers read) that cannot match the empty string.
+ */
+function assertExternalBody(prefix: string, body: string): void {
+  let re: RegExp;
+  try {
+    re = new RegExp(`(?:${body})|`);
+  } catch (err) {
+    throw new Error(
+      `[ids] "${prefix}"'s external body ${JSON.stringify(body)} is not a valid regex: ${String(err)}`,
+    );
+  }
+  if (re.exec("")!.length !== 1) {
+    throw new Error(
+      `[ids] "${prefix}"'s external body ${JSON.stringify(body)} has a capture group — use (?:…).`,
+    );
+  }
+  if (new RegExp(`^(?:${body})$`).test("")) {
+    throw new Error(
+      `[ids] "${prefix}"'s external body ${JSON.stringify(body)} matches the empty string.`,
+    );
+  }
 }
 
 /** Thrown by {@link IdKind.parse} for a string that is not an id of the kind. */
@@ -72,10 +110,36 @@ export class IdParseError extends Error {
   }
 }
 
-/** What `mint` takes: nothing, or the digest a `hash` kind names. */
-type MintFn<P extends string, S extends IdShape> = S extends "hash"
-  ? (digest: string) => Id<P>
-  : () => Id<P>;
+/**
+ * What `mint` takes: nothing, or the digest a `hash` kind names. An `external`
+ * kind mints nothing — its ids come from someone else — so its `mint` is
+ * `never` and a call does not compile.
+ */
+type MintFn<P extends string, S extends IdShape> = S extends "external"
+  ? never
+  : S extends "hash"
+    ? (digest: string) => Id<P>
+    : () => Id<P>;
+
+/**
+ * What an `external` kind declares beyond the common spec; every other shape
+ * declares none of it.
+ */
+type ExternalSpec<S extends IdShape> = S extends "external"
+  ? {
+      /**
+       * The closed grammar of the bodies the kind accepts, as a regex source
+       * (no anchors, no capture groups) — one alternative per minter.
+       */
+      body: string;
+      /**
+       * Whether `parse` / `schema` / `key` upgrade a BARE body (the id as its
+       * minter spells it, from before the kind existed — an old URL) to
+       * `<prefix>-<body>`.
+       */
+      legacyBareBody?: boolean;
+    }
+  : { body?: never; legacyBareBody?: never };
 
 /** One declared id kind. Build it with {@link defineIdKind}. */
 export interface IdKind<P extends string, S extends IdShape = IdShape> {
@@ -99,6 +163,11 @@ export interface IdKind<P extends string, S extends IdShape = IdShape> {
   readonly prefixes: readonly string[];
   /** Whether {@link parse} upgrades a bare uuid to `<prefix>-<uuid>`. */
   readonly legacyBareUuid: boolean;
+  /**
+   * Whether {@link parse} upgrades a bare body to `<prefix>-<body>` (an
+   * `external` kind's legacy ids, spelled as their minter spells them).
+   */
+  readonly legacyBareBody: boolean;
   /**
    * The kind's INLINE shape, unanchored and with no `g` flag — a fragment to
    * compose, not a matcher: the kind's own prefix with the generic body,
@@ -197,17 +266,27 @@ const DIGEST_RE = new RegExp(`^${HASH_BODY}$`);
 export function defineIdKind<
   const P extends string,
   S extends IdShape = "stamped",
->(spec: {
-  prefix: P;
-  label: string;
-  shape?: S;
-  aliases?: readonly string[];
-  legacyBareUuid?: boolean;
-}): IdKind<P, S> {
+>(
+  spec: {
+    prefix: P;
+    label: string;
+    shape?: S;
+    aliases?: readonly string[];
+    legacyBareUuid?: boolean;
+  } & ExternalSpec<S>,
+): IdKind<P, S> {
   const { prefix, label } = spec;
   const shape = (spec.shape ?? "stamped") as S;
   const aliases = spec.aliases ?? [];
   const legacyBareUuid = spec.legacyBareUuid ?? false;
+  const external: string | undefined = spec.body;
+  const legacyBareBody = spec.legacyBareBody ?? false;
+  if ((shape === "external") !== (external !== undefined)) {
+    throw new Error(
+      `[ids] "${prefix}": a \`body\` is declared by, and only by, an external kind.`,
+    );
+  }
+  if (external !== undefined) assertExternalBody(prefix, external);
 
   assertPrefix("prefix", prefix);
   for (const alias of aliases) {
@@ -217,7 +296,17 @@ export function defineIdKind<
     }
   }
 
-  const body = bodyFor(shape);
+  const body = bodyFor(shape, external);
+  const bareBody =
+    legacyBareBody && external !== undefined
+      ? new RegExp(`^(?:${external})$`)
+      : null;
+  /** A bare legacy spelling the kind upgrades, as `<prefix>-<value>`; else null. */
+  const upgradeBare = (value: string): Id<P> | null =>
+    (legacyBareUuid && BARE_UUID_RE.test(value)) ||
+    (bareBody !== null && bareBody.test(value))
+      ? (`${prefix}-${value}` as Id<P>)
+      : null;
   const own = `${prefix}-${body}`;
   const legacy =
     aliases.length === 0
@@ -232,9 +321,8 @@ export function defineIdKind<
 
   const parse = (value: string): Id<P> => {
     if (is(value)) return value;
-    if (legacyBareUuid && BARE_UUID_RE.test(value)) {
-      return `${prefix}-${value}` as Id<P>;
-    }
+    const upgraded = upgradeBare(value);
+    if (upgraded !== null) return upgraded;
     throw new IdParseError(prefix, label, value);
   };
 
@@ -249,15 +337,25 @@ export function defineIdKind<
     }
     return `${prefix}-${digest}` as Id<P>;
   };
+  const mintNone = (): never => {
+    throw new Error(
+      `[ids] ${label} ids are minted elsewhere — parse one, never mint it.`,
+    );
+  };
   const mint = (
-    shape === "hash" ? mintHash : shape === "uuid" ? mintUuid : mintStamped
+    shape === "external"
+      ? mintNone
+      : shape === "hash"
+        ? mintHash
+        : shape === "uuid"
+          ? mintUuid
+          : mintStamped
   ) as MintFn<P, S>;
 
   const schema: z.ZodType<Id<P>> = z.string().transform((value, ctx) => {
     if (is(value)) return value;
-    if (legacyBareUuid && BARE_UUID_RE.test(value)) {
-      return `${prefix}-${value}` as Id<P>;
-    }
+    const upgraded = upgradeBare(value);
+    if (upgraded !== null) return upgraded;
     ctx.addIssue({
       code: "custom",
       message: `not a ${label} id (expected \`${prefix}-<id>\`)`,
@@ -273,10 +371,7 @@ export function defineIdKind<
     return digits.length <= 11 ? n * 1000 : n;
   };
 
-  const key = (value: string): Id<P> =>
-    legacyBareUuid && BARE_UUID_RE.test(value)
-      ? (`${prefix}-${value}` as Id<P>)
-      : (value as Id<P>);
+  const key = (value: string): Id<P> => upgradeBare(value) ?? (value as Id<P>);
 
   return Object.freeze({
     prefix,
@@ -285,6 +380,7 @@ export function defineIdKind<
     aliases,
     prefixes: [prefix, ...aliases],
     legacyBareUuid,
+    legacyBareBody,
     pattern,
     recognitionPattern,
     mint,

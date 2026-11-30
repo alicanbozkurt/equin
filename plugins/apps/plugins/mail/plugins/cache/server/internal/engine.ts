@@ -47,7 +47,7 @@ import {
   providerQuery,
   messageId as toMessageId,
   MailRefusedError,
-  threadId as toThreadId,
+  threadIdKind,
   type AttachmentMeta,
   type ChangeCursor,
   type ConnectedMailAccount,
@@ -2267,7 +2267,7 @@ export function createMailCache(deps: MailCacheDeps) {
       );
     if (r && !r.stale) return loadSummary(r.summary);
     try {
-      const fetched = await fetchSummaries(a, [toThreadId(id)], o, hold);
+      const fetched = await fetchSummaries(a, [threadIdKind.key(id)], o, hold);
       return fetched.get(id) ?? null;
     } catch (err) {
       // Offline, a summary not known current still answers (a cached
@@ -2309,14 +2309,14 @@ export function createMailCache(deps: MailCacheDeps) {
     {
       let summary = await currentSummary(a, id, o, hold);
       if (summary === null) return null;
-      const r = await a.provider.getThreadContent(toThreadId(id), o);
+      const r = await a.provider.getThreadContent(threadIdKind.key(id), o);
       if (r.kind === "gone") {
         await deleteThreads(a.id, [id]);
         return null;
       }
       const ids = r.content.messages.map((m) => m.id as string);
       if (!bodyAnswers(ids, summary)) {
-        const fresh = await fetchSummaries(a, [toThreadId(id)], o, hold);
+        const fresh = await fetchSummaries(a, [threadIdKind.key(id)], o, hold);
         summary = fresh.get(id) ?? null;
         if (summary === null) return null;
         // The list showed the thread as it was: it re-reads it.
@@ -2509,6 +2509,30 @@ export function createMailCache(deps: MailCacheDeps) {
     lastOpened.set(a.id, id);
     prefetches.trigger(a.id);
     return read;
+  }
+
+  /**
+   * `id`'s subject, for a reader that only names the thread (an id chip): the
+   * cached summary while it is current, else the provider's summary — never
+   * its body, and not an open (no neighbour prefetch). Null: no such thread.
+   * Throws MailThreadUnavailableError as the reader would (not connected, …).
+   *
+   * One account (v1), so a thread id names no account. With several, this
+   * looks the id up in each and throws on an id more than one holds (Gmail's
+   * are unique in practice, a 44-bit ms stamp and 20 more bits; a provider
+   * whose ids collide puts its account in the body).
+   */
+  async function threadSubject(id: string): Promise<string | null> {
+    try {
+      const a = await account();
+      return await holding(
+        a.id,
+        async (hold) =>
+          (await currentSummary(a, id, fg, hold))?.subject ?? null,
+      );
+    } catch (err) {
+      throw unavailable(err);
+    }
   }
 
   /** One attachment of a message of `id`: its description from the body, its bytes from the provider. */
@@ -2946,7 +2970,9 @@ export function createMailCache(deps: MailCacheDeps) {
           )
       ).map((r) => r.threadId),
     );
-    const missing = ids.filter((id) => !cachedIds.has(id)).map(toThreadId);
+    const missing = ids
+      .filter((id) => !cachedIds.has(id))
+      .map(threadIdKind.key);
     if (missing.length > 0) {
       await orRefuse("the threads", () => fetchSummaries(a, missing, fg, hold));
     }
@@ -3175,7 +3201,7 @@ export function createMailCache(deps: MailCacheDeps) {
     const a = await account();
     if (a.id !== job.accountId) return;
     const targets: MailWriteTarget[] = job.targets.map((t) => ({
-      thread: toThreadId(t.thread),
+      thread: threadIdKind.key(t.thread),
       messages: t.messages.map(toMessageId),
     }));
     const op = job.op;
@@ -3380,6 +3406,7 @@ export function createMailCache(deps: MailCacheDeps) {
     rows,
     mailboxes,
     thread,
+    threadSubject,
     attachment,
     sync,
     status,

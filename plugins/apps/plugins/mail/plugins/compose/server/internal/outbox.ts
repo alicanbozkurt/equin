@@ -14,7 +14,7 @@ import {
   MailUnreachableError,
   draftId as toDraftId,
   messageId as toMessageId,
-  threadId as toThreadId,
+  threadIdKind,
   type MailProvider,
   type MessageContent,
   type Participant,
@@ -569,9 +569,9 @@ export function createOutbox(deps: OutboxDeps) {
           }),
           threadId:
             r.providerThreadId !== null
-              ? toThreadId(r.providerThreadId)
+              ? threadIdKind.key(r.providerThreadId)
               : r.threadId !== null
-                ? toThreadId(r.threadId)
+                ? threadIdKind.key(r.threadId)
                 : null,
           rfc822MessageId: r.draftMessageId,
         },
@@ -699,7 +699,7 @@ export function createOutbox(deps: OutboxDeps) {
       try {
         sent = await sender.provider.send({
           mime: bytes,
-          threadId: r.threadId === null ? null : toThreadId(r.threadId),
+          threadId: r.threadId === null ? null : threadIdKind.key(r.threadId),
           rfc822MessageId: sendMessageId,
         });
       } catch (err) {

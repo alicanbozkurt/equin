@@ -19,7 +19,6 @@ import {
   MailRefusedError,
   MailUnreachableError,
   messageId,
-  threadId,
   type DraftId,
   type Mailbox,
   type MailboxId,
@@ -30,6 +29,7 @@ import {
   type OutgoingMessage,
   type ThreadId,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { gmailThreadOf, threadOfGmail } from "./thread-id";
 import { withCut } from "./compile-query";
 import { contentOfThread, inlinePartBytes, inlinePartOf } from "./content";
 import {
@@ -353,7 +353,7 @@ export function createGmailMailProvider(
       return {
         kind: "found" as const,
         messageId: messageId(hit.id),
-        threadId: threadId(hit.threadId),
+        threadId: threadOfGmail(hit.threadId),
       };
     }
     // Sent or saved from here: Gmail renamed it, and the name it had is in
@@ -379,7 +379,7 @@ export function createGmailMailProvider(
         return {
           kind: "found" as const,
           messageId: messageId(refs[i]!.id),
-          threadId: threadId(refs[i]!.threadId),
+          threadId: threadOfGmail(refs[i]!.threadId),
         };
       }
     }
@@ -403,7 +403,7 @@ export function createGmailMailProvider(
         );
         return {
           hits: (r.messages ?? []).map((m) => ({
-            thread: threadId(m.threadId),
+            thread: threadOfGmail(m.threadId),
             message: messageId(m.id),
           })),
           next: r.nextPageToken ? listCursor(r.nextPageToken) : null,
@@ -413,7 +413,7 @@ export function createGmailMailProvider(
     getThreads: (ids, o) =>
       neutral("threads.get", async () => {
         const results = await client.getThreads(
-          ids,
+          ids.map(gmailThreadOf),
           { format: "metadata", metadataHeaders: SUMMARY_HEADERS },
           gmailOpts(o),
         );
@@ -434,7 +434,11 @@ export function createGmailMailProvider(
       neutral(`threads.get ${id}`, async () => {
         let t;
         try {
-          t = await client.getThread(id, { format: "full" }, gmailOpts(o));
+          t = await client.getThread(
+            gmailThreadOf(id),
+            { format: "full" },
+            gmailOpts(o),
+          );
         } catch (err) {
           if (isNotFound(err)) return { kind: "gone" as const };
           throw err;
@@ -518,7 +522,7 @@ export function createGmailMailProvider(
             for (const rec of r.history) {
               lastRecord = rec.id;
               for (const m of rec.messages ?? [])
-                changed.add(threadId(m.threadId));
+                changed.add(threadOfGmail(m.threadId));
               for (const list of [
                 rec.messagesAdded,
                 rec.messagesDeleted,
@@ -526,7 +530,7 @@ export function createGmailMailProvider(
                 rec.labelsRemoved,
               ])
                 for (const c of list ?? [])
-                  changed.add(threadId(c.message.threadId));
+                  changed.add(threadOfGmail(c.message.threadId));
             }
             if (r.nextPageToken === null) {
               return {
@@ -746,7 +750,7 @@ export function createGmailMailProvider(
         assertOutgoingMessageId(m);
         const outgoing = {
           rfc822: withSentIdHeader(m.mime, m.rfc822MessageId),
-          threadId: m.threadId ?? undefined,
+          threadId: m.threadId === null ? undefined : gmailThreadOf(m.threadId),
         };
         let d = null;
         if (existing !== null) {
@@ -780,7 +784,7 @@ export function createGmailMailProvider(
         return {
           draftId: draftId(d.id),
           messageId: messageId(d.message.id),
-          threadId: threadId(d.message.threadId),
+          threadId: threadOfGmail(d.message.threadId),
         };
       }),
 
@@ -809,13 +813,14 @@ export function createGmailMailProvider(
           const sent = await client.sendMessage(
             {
               rfc822: withSentIdHeader(m.mime, m.rfc822MessageId),
-              threadId: m.threadId ?? undefined,
+              threadId:
+                m.threadId === null ? undefined : gmailThreadOf(m.threadId),
             },
             gmailOpts(o),
           );
           return {
             messageId: messageId(sent.id),
-            threadId: threadId(sent.threadId),
+            threadId: threadOfGmail(sent.threadId),
           };
         } catch (err) {
           if (!(err instanceof GmailOutcomeUnknownError)) throw asRefused(err);

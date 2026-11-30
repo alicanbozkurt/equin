@@ -13,7 +13,7 @@ import {
   messageId as toMessageId,
   nativeMailboxId,
   roleMailboxId,
-  threadId as toThreadId,
+  threadIdKind,
   threadVersion,
   type CompiledMailQuery,
   type Mailbox,
@@ -245,7 +245,7 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
 
   /** Adds a message to a thread (a new one when `thread` is null); records the change. */
   function deliver(thread: string | null, input: FakeMessageInput) {
-    const id = toThreadId(thread ?? mint("t"));
+    const id = threadIdKind.key(thread ?? mint("t"));
     let t = threads.get(id);
     if (!t) {
       t = { id, version: clock, messages: [] };

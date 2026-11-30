@@ -35,7 +35,10 @@ import {
   MAIL_BUILT_IN_VIEWS,
   MAIL_INBOX_VIEW,
 } from "../../core";
-import type { Mailbox } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import {
+  threadIdKind,
+  type Mailbox,
+} from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { mailboxLabel, useMailboxes, userLabels } from "../internal/mailboxes";
 import { mailThreadPane } from "../panes";
 import { ThreadItemActions } from "../slots";
@@ -97,7 +100,9 @@ export function MailScreen(): ReactNode {
   const viewParam = usePaneViewParam(THREADS_VIEW)?.value;
   // The thread open beside the list is the selected row; a row opens its thread.
   const openPane = useOpenPane();
-  const openThreadId = mailThreadPane.useRouteEntry()?.params.threadId;
+  const openParam = mailThreadPane.useRouteEntry()?.params.threadId;
+  const openThreadId =
+    openParam === undefined ? undefined : threadIdKind.key(openParam);
   const activeViewId = viewParam?.split("~")[0] ?? MAIL_INBOX_VIEW.id;
 
   // The label views change only when a label does (name, nesting, colour) —

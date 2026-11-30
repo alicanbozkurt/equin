@@ -1,6 +1,7 @@
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import {
   MAILBOX_ROLES,
+  threadIdKind,
   roleMailboxId,
   type MailboxId,
   type MailboxRole,
@@ -66,7 +67,7 @@ export async function writeMailFixture(
       previousAt = date.getTime();
       const rfc = `<${message.id}@${domain}>`;
       await localMail.deliver({
-        threadId: thread.id,
+        threadId: threadIdKind.parse(thread.id),
         id: message.id,
         date,
         from: message.from,

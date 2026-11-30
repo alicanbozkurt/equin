@@ -3,7 +3,7 @@ import { and, clause } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   nativeMailboxId,
   roleMailboxId,
-  threadId,
+  threadIdKind,
   type MailQuery,
 } from "../../core";
 import type { ProviderQuery } from "../../core/internal/ids";
@@ -65,7 +65,7 @@ describe("fake mail provider", () => {
     );
     const r = await f.provider.listMessages(q, page);
     // t1 has an unread message (bo's) and a message from ana, but not one message that is both.
-    expect(r.hits.map((x) => x.thread)).toEqual([threadId("t2")]);
+    expect(r.hits.map((x) => x.thread)).toEqual([threadIdKind.key("t2")]);
   });
 
   test("messages newest first, each naming its thread, paged by cursor, cut per message", async () => {
@@ -74,22 +74,22 @@ describe("fake mail provider", () => {
     const first = await f.provider.listMessages(all, { ...page, limit: 2 });
     // t1's Jan 3 reply, then t2's Jan 2 message: t1 placed by its latest message.
     expect(first.hits.map((x) => x.thread)).toEqual([
-      threadId("t1"),
-      threadId("t2"),
+      threadIdKind.key("t1"),
+      threadIdKind.key("t2"),
     ]);
     const second = await f.provider.listMessages(all, {
       ...page,
       limit: 2,
       cursor: first.next,
     });
-    expect(second.hits.map((x) => x.thread)).toEqual([threadId("t1")]);
+    expect(second.hits.map((x) => x.thread)).toEqual([threadIdKind.key("t1")]);
     expect(second.next).toBeNull();
     // Strictly before Jan 2 10:00:00: only t1's Jan 1 message.
     const cut = await f.provider.listMessages(all, {
       ...page,
       olderThan: new Date("2026-01-02T10:00:00Z"),
     });
-    expect(cut.hits.map((x) => x.thread)).toEqual([threadId("t1")]);
+    expect(cut.hits.map((x) => x.thread)).toEqual([threadIdKind.key("t1")]);
   });
 
   test("a provider skew moves the list order and the cut, not the date", async () => {
@@ -114,7 +114,10 @@ describe("fake mail provider", () => {
       ],
     });
     const r = await f.provider.listMessages(compiled(f, undefined), page);
-    expect(r.hits.map((x) => x.thread)).toEqual([threadId("a"), threadId("b")]);
+    expect(r.hits.map((x) => x.thread)).toEqual([
+      threadIdKind.key("a"),
+      threadIdKind.key("b"),
+    ]);
     expect(f.definition.capabilities.listOrderSlackMs).toBe(60_000);
   });
 
@@ -150,7 +153,7 @@ describe("fake mail provider", () => {
 
   test("summaries are unions over messages; versions move on change; changes and reset", async () => {
     const f = fixture();
-    const [s] = await f.provider.getThreads([threadId("t1")]);
+    const [s] = await f.provider.getThreads([threadIdKind.key("t1")]);
     if (!s || s.kind !== "found") throw new Error("t1 not found");
     expect(s.summary.unread).toBe(true);
     expect(s.summary.participants.map((p) => p.address)).toEqual([
@@ -160,14 +163,14 @@ describe("fake mail provider", () => {
     // Per-message facts: bo's reply is the unread one.
     expect(s.summary.messages.map((m) => m.unread)).toEqual([false, true]);
     const cursor = await f.provider.currentCursor();
-    await f.provider.archive(f.targets([threadId("t1")]));
+    await f.provider.archive(f.targets([threadIdKind.key("t1")]));
     const changes = await f.provider.changesSince(cursor);
     expect(changes).toMatchObject({
       kind: "changes",
-      threads: [threadId("t1")],
+      threads: [threadIdKind.key("t1")],
       more: false,
     });
-    const [after] = await f.provider.getThreads([threadId("t1")]);
+    const [after] = await f.provider.getThreads([threadIdKind.key("t1")]);
     if (!after || after.kind !== "found") throw new Error("t1 not found");
     expect(after.summary.mailboxes).not.toContain(INBOX);
     expect(after.summary.version).not.toBe(s.summary.version);

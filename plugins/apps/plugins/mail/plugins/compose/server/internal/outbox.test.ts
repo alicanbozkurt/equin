@@ -21,7 +21,7 @@ import {
   MailUnreachableError,
   roleMailboxId,
   providerQuery,
-  threadId,
+  threadIdKind,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
   DraftContentSchema,
@@ -104,7 +104,7 @@ function harness(o: Pick<FakeMailProviderOptions, "identity"> = {}) {
       provider,
     }),
     thread: async (id) => {
-      const c = await f.provider.getThreadContent(threadId(id));
+      const c = await f.provider.getThreadContent(threadIdKind.key(id));
       if (c.kind !== "found") throw new Error(`no thread ${id}`);
       return { content: c.content };
     },

@@ -30,6 +30,7 @@ A kind picks one of three closed SHAPES for what it mints:
 | `stamped` (default) | `<prefix>-<epochSeconds>-<6 base36, zero-padded>` | an entity a person or agent names — short, sortable, readable in prose |
 | `uuid` | `<prefix>-<uuid v4>` | bulk / client-side mints (page blocks), high-rate plumbing |
 | `hash` | `mint(digest)` → `<prefix>-<hex>` | content-addressed ids |
+| `external` | none (`mint` is `never`) | an id someone else minted (a mail provider's thread id), wrapped as `<prefix>-<their id>` |
 
 But RECOGNITION is the same body for every kind: a stamped body
 (`\d{9,13}-[a-z0-9]{4,8}`, i.e. epoch seconds or millis with a 4–8 char suffix)
@@ -71,6 +72,17 @@ rows going dark.
 - **`stampedAtMs(id)`** is the one reading of a stamp. The mint moved from
   epoch millis to seconds, so a hand `split("-")[1]` would rank every new id as
   the oldest; the kind reads both.
+
+## External kinds
+
+An `external` kind (`shape: "external"`) names ids minted OUTSIDE equin, as
+`<prefix>-<their id>`. It declares `body`, the closed grammar of what its minters
+produce (a regex source, no anchors or capture groups — asserted at define time),
+and recognises exactly that: never the generic bodies, so its inline pattern is
+no wider than its minters. `legacyBareBody: true` makes `parse` / `schema` / `key`
+upgrade a bare body (an old URL from before the kind) the way `legacyBareUuid`
+does. Mail's `thread` kind (`mail/provider/core`) is the first: the provider
+adds its prefix at its own edge, so the rest of the app holds one id.
 
 ## The registry (open set ⇒ slots)
 
@@ -134,9 +146,9 @@ is reported by the schema file that exports it, which is where its plugin's
   - Slots:
     - `IdKinds.Kind`
     - `IdKinds.Presenter`
-  - Slot contributors: 52 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `IdKinds.Kind` ×41
-    - `IdKinds.Presenter` ×11
+  - Slot contributors: 54 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `IdKinds.Kind` ×42
+    - `IdKinds.Presenter` ×12
   - Exports (types):
     - `IdPresenter`
     - `IdReferentState`
@@ -189,9 +201,10 @@ is reported by the schema file that exports it, which is where its plugin's
     - `kindLabel`
     - `parseKindLabel`
     - `storedIdSchema`
+    - `UUID_BODY`
 - Cross-plugin:
-  - Imported by: 66 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×24
+  - Imported by: 67 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×25
     - `conversations` ×8
     - `tasks` ×8
     - `infra` ×4

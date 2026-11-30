@@ -26,7 +26,7 @@ import {
   MailUnreachableError,
   nativeMailboxId,
   roleMailboxId,
-  threadId,
+  threadIdKind,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { mailThreads, type MailThreadRow } from "../../core";
 import {
@@ -346,7 +346,7 @@ describe("mail cache: catch-up", () => {
     const h = harness({ threads: inboxThreads(4) });
     await h.cache.window(win({ limit: 10 }));
     await settle(h);
-    await h.f.provider.archive(h.f.targets([threadId("t3")]));
+    await h.f.provider.archive(h.f.targets([threadIdKind.key("t3")]));
     h.f.deliver("t9", {
       id: "m9",
       date: "2026-01-02T08:00:00Z",
@@ -435,7 +435,7 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     await h.cache.window(win({ limit: 10 }));
     await settle(h);
     const boxes = h.mailboxesNotified();
-    await h.f.provider.archive(h.f.targets([threadId("t2")]));
+    await h.f.provider.archive(h.f.targets([threadIdKind.key("t2")]));
     h.f.deliver("t9", {
       id: "m9",
       date: "2026-01-02T08:00:00Z",
@@ -476,7 +476,7 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     const view = win({ where: unread, limit: 10 });
     expect(ids(await h.cache.window(view))).toEqual(["t3", "t2", "t1"]);
     await settle(h);
-    await h.f.provider.setFlags(h.f.targets([threadId("t2")]), {
+    await h.f.provider.setFlags(h.f.targets([threadIdKind.key("t2")]), {
       unread: false,
     });
     await h.cache.sync();
@@ -484,7 +484,7 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     expect(ids(await h.cache.window(view))).toEqual(["t3", "t1"]);
     expect(h.count("listMessages")).toBe(0);
     await settle(h);
-    await h.f.provider.setFlags(h.f.targets([threadId("t2")]), {
+    await h.f.provider.setFlags(h.f.targets([threadIdKind.key("t2")]), {
       unread: true,
     });
     await h.cache.sync();
@@ -498,7 +498,7 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     const h = harness({ threads: inboxThreads(3) });
     await h.cache.window(win({ limit: 10 }));
     await settle(h);
-    await h.f.provider.archive(h.f.targets([threadId("t1")]));
+    await h.f.provider.archive(h.f.targets([threadIdKind.key("t1")]));
     h.f.failNext("listMailboxes", new Error("labels down"));
     h.notifiedIds.splice(0);
     await h.cache.sync();
@@ -529,7 +529,7 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     const before = h.notified();
     await h.cache.sync();
     expect(h.notified()).toBeGreaterThan(before);
-    await h.f.provider.archive(h.f.targets([threadId("t3")]));
+    await h.f.provider.archive(h.f.targets([threadIdKind.key("t3")]));
     // The read answers the cache, the re-list it starts fixes it.
     await h.cache.window(win({ limit: 10 }));
     await settle(h);
@@ -928,7 +928,7 @@ describe("mail cache: triage (apply)", () => {
     await h.cache.apply(["t1"], { kind: "archive" });
     // Something else changes t1 at the provider (a read elsewhere): the
     // sync step re-reads it — still in the inbox there.
-    await h.f.provider.setFlags(h.f.targets([threadId("t1")]), {
+    await h.f.provider.setFlags(h.f.targets([threadIdKind.key("t1")]), {
       unread: true,
     });
     await h.cache.sync();

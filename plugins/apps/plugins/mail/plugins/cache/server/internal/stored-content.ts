@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   messageId,
-  threadId,
+  threadIdKind,
   threadVersion,
   type MailboxId,
   type ThreadContent,
@@ -70,7 +70,7 @@ export function storeContent(c: ThreadContent): StoredContent {
 
 export function loadContent(c: StoredContent): ThreadContent {
   return {
-    id: threadId(c.id),
+    id: threadIdKind.key(c.id),
     version: threadVersion(c.version),
     messages: c.messages.map((m) => ({
       ...m,

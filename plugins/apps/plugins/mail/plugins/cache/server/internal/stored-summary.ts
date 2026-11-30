@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   messageId,
-  threadId,
+  threadIdKind,
   threadVersion,
   type MailboxId,
   type ThreadSummary,
@@ -54,7 +54,7 @@ export function storeSummary(s: ThreadSummary): StoredSummary {
 export function loadSummary(s: StoredSummary): ThreadSummary {
   return {
     ...s,
-    id: threadId(s.id),
+    id: threadIdKind.key(s.id),
     version: threadVersion(s.version),
     lastMessageAt: new Date(s.lastMessageAt),
     mailboxes: s.mailboxes as MailboxId[],

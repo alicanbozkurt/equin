@@ -7,12 +7,12 @@ import {
 import {
   messageId,
   THREAD_PARTICIPANTS_MAX,
-  threadId,
   threadVersion,
   type MailboxId,
   type Participant,
   type ThreadSummary,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { threadOfGmail } from "./thread-id";
 import {
   decodeEncodedWords,
   parseAddressList,
@@ -80,7 +80,7 @@ export function summaryOfThread(t: GmailThread): ThreadSummary {
   const has = (label: string) =>
     messages.some((m) => m.labelIds?.includes(label) ?? false);
   return {
-    id: threadId(t.id),
+    id: threadOfGmail(t.id),
     version: threadVersion(t.historyId),
     subject: decodeEncodedWords(
       header(messages[0]!.payload?.headers, "Subject") ?? "",

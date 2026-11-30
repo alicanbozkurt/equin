@@ -11,8 +11,8 @@ import {
   providerQuery,
   roleMailboxId,
   messageId,
-  threadId,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { threadOfGmail } from "./thread-id";
 import { HISTORY_PAGES_PER_CALL, createGmailMailProvider } from "./provider";
 
 // Gmail answers in Google's wire shape (int64s as strings, batch multipart with
@@ -154,12 +154,12 @@ const msg = (o: {
 });
 
 const THREAD_A = {
-  id: "ta",
+  id: "00000000000000a1",
   historyId: "501",
   messages: [
     msg({
       id: "a1",
-      thread: "ta",
+      thread: "00000000000000a1",
       labels: ["INBOX", "CATEGORY_PERSONAL"],
       at: "1767312000000",
       from: "=?UTF-8?B?w4lsaWU=?= <elie@x.test>",
@@ -168,7 +168,7 @@ const THREAD_A = {
     }),
     msg({
       id: "a2",
-      thread: "ta",
+      thread: "00000000000000a1",
       labels: ["INBOX", "UNREAD", "Label_7"],
       at: "1767315600000",
       from: "bo@x.test",
@@ -177,7 +177,7 @@ const THREAD_A = {
     }),
     msg({
       id: "a3",
-      thread: "ta",
+      thread: "00000000000000a1",
       labels: ["DRAFT"],
       at: "1767399999000",
       from: "me@x.test",
@@ -188,7 +188,7 @@ const THREAD_A = {
 describe("Gmail provider: reads", () => {
   test("getThreads: one metadata batch; labels become mailboxes and flags; a deleted thread is gone", async () => {
     const g = gmail((r) => {
-      if (r.path === `${ME}/threads/ta`) {
+      if (r.path === `${ME}/threads/00000000000000a1`) {
         expect(r.query.get("format")).toBe("metadata");
         expect(r.query.getAll("metadataHeaders")).toEqual([
           "From",
@@ -198,13 +198,16 @@ describe("Gmail provider: reads", () => {
         ]);
         return json(200, THREAD_A);
       }
-      if (r.path === `${ME}/threads/gone`) return err(404, "notFound");
+      if (r.path === `${ME}/threads/00000000000000f0`) return err(404, "notFound");
     });
     const [a, gone] = await g.provider.getThreads([
-      threadId("ta"),
-      threadId("gone"),
+      threadOfGmail("00000000000000a1"),
+      threadOfGmail("00000000000000f0"),
     ]);
-    expect(gone).toEqual({ id: threadId("gone"), kind: "gone" });
+    expect(gone).toEqual({
+      id: threadOfGmail("00000000000000f0"),
+      kind: "gone",
+    });
     if (!a || a.kind !== "found") throw new Error("not found");
     expect(a.summary).toMatchObject({
       version: "501",
@@ -261,7 +264,7 @@ describe("Gmail provider: reads", () => {
     const g = gmail((r) => {
       if (r.path === `${ME}/messages`) {
         return json(200, {
-          messages: [{ id: "ma", threadId: "ta" }],
+          messages: [{ id: "ma", threadId: "00000000000000a1" }],
           nextPageToken: "p2",
           resultSizeEstimate: 9,
         });
@@ -276,7 +279,9 @@ describe("Gmail provider: reads", () => {
       },
     );
     expect(page).toEqual({
-      hits: [{ thread: threadId("ta"), message: "ma" as never }],
+      hits: [
+        { thread: threadOfGmail("00000000000000a1"), message: "ma" as never },
+      ],
       next: "p2" as never,
     });
     const q = g.sent[0]!.query;
@@ -289,12 +294,12 @@ describe("Gmail provider: reads", () => {
   test("getThreadContent: bodies in their charset, attachments by id or inline, a large body fetched", async () => {
     const latin1 = Uint8Array.from([0x43, 0x61, 0x66, 0xe9]); // "Café" in ISO-8859-1
     const full = {
-      id: "tc",
+      id: "00000000000000c1",
       historyId: "77",
       messages: [
         msg({
           id: "c1",
-          thread: "tc",
+          thread: "00000000000000c1",
           labels: ["INBOX", "STARRED"],
           at: "1767312000000",
           from: '"Doe, Ana" <ana@x.test>',
@@ -372,7 +377,7 @@ describe("Gmail provider: reads", () => {
       ],
     };
     const g = gmail((r) => {
-      if (r.path === `${ME}/threads/tc`) return json(200, full);
+      if (r.path === `${ME}/threads/00000000000000c1`) return json(200, full);
       if (r.path === `${ME}/messages/c1/attachments/BIGHTML`)
         return json(200, {
           size: 9,
@@ -380,7 +385,9 @@ describe("Gmail provider: reads", () => {
         });
       if (r.path === `${ME}/messages/c1`) return json(200, full.messages[0]);
     });
-    const r = await g.provider.getThreadContent(threadId("tc"));
+    const r = await g.provider.getThreadContent(
+      threadOfGmail("00000000000000c1"),
+    );
     if (r.kind !== "found") throw new Error("gone");
     const m = r.content.messages[0]!;
     expect(m.text).toEqual({ content: "Café", unknownCharset: null });
@@ -413,12 +420,12 @@ describe("Gmail provider: reads", () => {
     const enc = (t: string) => encodeBase64Url(new TextEncoder().encode(t));
     const part = (o: object) => ({ filename: "", body: { size: 0 }, ...o });
     const full = {
-      id: "tm",
+      id: "00000000000000e1",
       historyId: "9",
       messages: [
         msg({
           id: "m1",
-          thread: "tm",
+          thread: "00000000000000e1",
           labels: ["INBOX"],
           at: "1767312000000",
           from: "a@x.test",
@@ -465,9 +472,11 @@ describe("Gmail provider: reads", () => {
       ],
     };
     const g = gmail((r) =>
-      r.path === `${ME}/threads/tm` ? json(200, full) : undefined,
+      r.path === `${ME}/threads/00000000000000e1` ? json(200, full) : undefined,
     );
-    const r = await g.provider.getThreadContent(threadId("tm"));
+    const r = await g.provider.getThreadContent(
+      threadOfGmail("00000000000000e1"),
+    );
     if (r.kind !== "found") throw new Error("gone");
     const m = r.content.messages[0]!;
     expect(m.html?.content).toBe("<p>a</p>\n<p>b</p>");
@@ -526,15 +535,24 @@ describe("Gmail provider: changes", () => {
       if (r.path !== `${ME}/history`) return undefined;
       return r.query.get("pageToken") === null
         ? json(200, {
-            history: [rec("11", "t1"), rec("12", "t2")],
+            history: [
+              rec("11", "0000000000000001"),
+              rec("12", "0000000000000002"),
+            ],
             nextPageToken: "n",
             historyId: "20",
           })
-        : json(200, { history: [rec("13", "t1")], historyId: "20" });
+        : json(200, {
+            history: [rec("13", "0000000000000001")],
+            historyId: "20",
+          });
     });
     expect(await g.provider.changesSince(changeCursor("10"))).toEqual({
       kind: "changes",
-      threads: [threadId("t1"), threadId("t2")],
+      threads: [
+        threadOfGmail("0000000000000001"),
+        threadOfGmail("0000000000000002"),
+      ],
       mailboxes: "changed",
       next: changeCursor("20"),
       more: false,
@@ -556,7 +574,7 @@ describe("Gmail provider: changes", () => {
       if (r.path !== `${ME}/history`) return undefined;
       n++;
       return json(200, {
-        history: [rec(String(100 + n), `t${n}`)],
+        history: [rec(String(100 + n), n.toString(16).padStart(16, "0"))],
         nextPageToken: `p${n}`,
         historyId: "999",
       });
@@ -580,8 +598,14 @@ describe("Gmail provider: writes", () => {
       r.path.endsWith("/messages/batchModify") ? json(200, {}) : undefined,
     );
     await g.provider.archive([
-      { thread: threadId("t1"), messages: [messageId("m1"), messageId("m2")] },
-      { thread: threadId("t2"), messages: [messageId("m3")] },
+      {
+        thread: threadOfGmail("0000000000000001"),
+        messages: [messageId("m1"), messageId("m2")],
+      },
+      {
+        thread: threadOfGmail("0000000000000002"),
+        messages: [messageId("m3")],
+      },
     ]);
     expect(g.sent.map((s) => [s.path, JSON.parse(s.body)])).toEqual([
       [
@@ -595,7 +619,12 @@ describe("Gmail provider: writes", () => {
     const g = gmail((r) =>
       r.path.endsWith("/messages/batchModify") ? json(200, {}) : undefined,
     );
-    const t = [{ thread: threadId("t1"), messages: [messageId("m1")] }];
+    const t = [
+      {
+        thread: threadOfGmail("0000000000000001"),
+        messages: [messageId("m1")],
+      },
+    ];
     await g.provider.trash(t);
     await g.provider.moveToInbox(t);
     expect(g.sent.map((s) => JSON.parse(s.body))).toEqual([
@@ -614,7 +643,7 @@ describe("Gmail provider: writes", () => {
       if (r.path === `${ME}/messages`) {
         expect(r.query.get("q")).toBe("rfc822msgid:s1@x.test");
         return json(200, {
-          messages: [{ id: "m9", threadId: "t9" }],
+          messages: [{ id: "m9", threadId: "0000000000000009" }],
           resultSizeEstimate: 1,
         });
       }
@@ -625,7 +654,10 @@ describe("Gmail provider: writes", () => {
         threadId: null,
         rfc822MessageId: "<s1@x.test>",
       }),
-    ).toEqual({ messageId: "m9" as never, threadId: threadId("t9") });
+    ).toEqual({
+      messageId: "m9" as never,
+      threadId: threadOfGmail("0000000000000009"),
+    });
     expect(found.sent.filter((s) => s.path.endsWith("/send"))).toHaveLength(1);
 
     const lost = gmail((r) => {
@@ -660,8 +692,8 @@ describe("Gmail provider: writes", () => {
         expect(r.query.get("q")).toBe("(in:sent OR in:drafts) newer_than:2d");
         return json(200, {
           messages: [
-            { id: "m7", threadId: "t7" },
-            { id: "m8", threadId: "t8" },
+            { id: "m7", threadId: "0000000000000007" },
+            { id: "m8", threadId: "0000000000000008" },
           ],
           resultSizeEstimate: 2,
         });
@@ -689,7 +721,10 @@ describe("Gmail provider: writes", () => {
         threadId: null,
         rfc822MessageId: "<s4@x.test>",
       }),
-    ).toEqual({ messageId: "m8" as never, threadId: threadId("t8") });
+    ).toEqual({
+      messageId: "m8" as never,
+      threadId: threadOfGmail("0000000000000008"),
+    });
     expect(uploaded).toContain(
       "X-Equin-Message-Id: <s4@x.test>\r\nMessage-ID: <s4@x.test>",
     );
@@ -719,7 +754,7 @@ describe("Gmail provider: writes", () => {
       if (r.method === "POST" && r.path.endsWith("/drafts"))
         return json(200, {
           id: "r-new",
-          message: { id: "m-new", threadId: "t-new" },
+          message: { id: "m-new", threadId: "00000000000000b1" },
         });
     });
     expect(
@@ -734,7 +769,7 @@ describe("Gmail provider: writes", () => {
     ).toEqual({
       draftId: "r-new" as never,
       messageId: "m-new" as never,
-      threadId: threadId("t-new"),
+      threadId: threadOfGmail("00000000000000b1"),
     });
   });
 

@@ -22,7 +22,7 @@ import { createFakeMailProvider } from "@plugins/apps/plugins/mail/plugins/provi
 import {
   MailUnreachableError,
   roleMailboxId,
-  threadId,
+  threadIdKind,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { mailThreads } from "../../core";
 import {
@@ -148,7 +148,7 @@ describe("mail cache: thread content", () => {
     expect(h.count("getThreadContent")).toBe(1);
     await h.cache.settled();
 
-    await h.f.provider.setFlags(h.f.targets([threadId("t3")]), {
+    await h.f.provider.setFlags(h.f.targets([threadIdKind.key("t3")]), {
       unread: false,
     });
     await h.cache.catchUp();

@@ -3,6 +3,7 @@ export {
   IdParseError,
   ID_PREFIX_RE,
   ID_SHAPES,
+  UUID_BODY,
 } from "./internal/id-kind";
 export type { AnyIdKind, Id, IdKind, IdOf, IdShape } from "./internal/id-kind";
 export { inlineBoundary } from "./internal/inline-boundary";

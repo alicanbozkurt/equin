@@ -1007,8 +1007,8 @@ out of the way: **what it opens takes its column**.
     - `logChannelPane.Actions` "title" → `PaneTitleItem`
     - `logsPane.Actions` "title" → `PaneTitleItem`
     - `mail-attachment.actions` "title" → `PaneTitleItem`
-    - `mail-thread.actions` "title" → `PaneTitleItem`
     - `mail.actions` "title" → `PaneTitleItem`
+    - `mailThreadPane.Actions` "title" → `PaneTitleItem`
     - `mcp-tool.actions` "title" → `PaneTitleItem`
     - `mcp-tools.actions` "title" → `PaneTitleItem`
     - `memoryPane.Actions` "title" → `PaneTitleItem`
@@ -1243,8 +1243,8 @@ out of the way: **what it opens takes its column**.
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/shape --spacing`
-  - Imported by: 224 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×81
+  - Imported by: 225 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×82
     - `conversations` ×33
     - `debug` ×29
     - `active-data` ×14

@@ -4,7 +4,7 @@ export {
   listCursor,
   messageId,
   providerQuery,
-  threadId,
+  threadIdKind,
   threadVersion,
   type ChangeCursor,
   type DraftId,

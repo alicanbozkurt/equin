@@ -6,13 +6,13 @@ import {
 } from "@plugins/integrations/plugins/gmail/plugins/api/core";
 import {
   messageId,
-  threadId,
   threadVersion,
   type AttachmentMeta,
   type MessageBody,
   type MessageContent,
   type ThreadContent,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { threadOfGmail } from "./thread-id";
 import {
   decodeEncodedWords,
   decoderFor,
@@ -203,7 +203,7 @@ export async function contentOfThread(
   fetchPart: FetchPart,
 ): Promise<ThreadContent> {
   return {
-    id: threadId(t.id),
+    id: threadOfGmail(t.id),
     version: threadVersion(t.historyId),
     messages: await Promise.all(
       t.messages.map((m) => messageContent(m, fetchPart)),

@@ -168,21 +168,35 @@ The cache and e2e tests run on it, never on Gmail.
 
 ## Plugin reference
 
-- Description: Mail providers, web half: the MailProviderUi.Connect slot — each provider kind's connect surface, drawn in place of a mail list or thread its account cannot answer (not connected) — MailProviderConnect renders the registered ones (several: each, one under the other). Registers mail providers: MailProviders.Provider(definition) — a provider kind's id, capabilities, its pure compileQuery and open(accountId), which answers the account's one provider in this process, and the Postgres tables its own I/O reads (reads, required: the cache declares them as its loaders' reads) — and mailProviderById, the one lookup the cache uses by the id an account names.
+- Description: Mail providers, web half: the MailProviderUi.Connect slot — each provider kind's connect surface, drawn in place of a mail list or thread its account cannot answer (not connected) — MailProviderConnect renders the registered ones (several: each, one under the other). Registers the mail thread id kind (thread-<provider id>). Registers mail providers: MailProviders.Provider(definition) — a provider kind's id, capabilities, its pure compileQuery and open(accountId), which answers the account's one provider in this process, and the Postgres tables its own I/O reads (reads, required: the cache declares them as its loaders' reads) — and mailProviderById, the one lookup the cache uses by the id an account names.
 - Web:
   - Slots: `MailProviderUi.Connect`
   - Slot contributors:
     - `MailProviderUi.Connect` ← `apps.mail.providers.gmail`
     - `MailProviderUi.Connect` ← `apps.mail.providers.local`
+  - Contributes: `IdKinds.Kind` "thread"
   - Uses:
+    - `ids.IdKinds`
     - `primitives/css/spacing.Stack`
     - `primitives/slot-render.renderIsolated`
   - Exports (types): `MailProviderConnectContribution`
   - Exports (values):
     - `MailProviderConnect`
     - `MailProviderUi`
+- Server:
+  - Contributes: `ids.kind` "thread"
+  - Uses: `ids.IdKinds`
+  - Exports (types):
+    - `MailProviderReads`
+    - `ServerMailProvider`
+  - Exports (values):
+    - `mailProviderById`
+    - `MailProviders`
 - Core:
   - Uses:
+    - `ids.defineIdKind`
+    - `ids.IdOf`
+    - `ids.UUID_BODY`
     - `network/live/filter.canonicalizeFilter`
     - `network/live/filter.decodeFilter`
     - `network/live/filter.encodeFilter`
@@ -261,7 +275,7 @@ The cache and e2e tests run on it, never on Gmail.
     - `providerQuery`
     - `roleMailboxId`
     - `THREAD_PARTICIPANTS_MAX`
-    - `threadId`
+    - `threadIdKind`
     - `threadVersion`
 - Cross-plugin:
   - Imported by:
@@ -271,14 +285,8 @@ The cache and e2e tests run on it, never on Gmail.
     - `apps/mail/providers/gmail`
     - `apps/mail/providers/local`
     - `apps/mail/reader`
+    - `apps/mail/thread-chip`
     - `apps/mail/threads`
-- Server:
-  - Exports (types):
-    - `MailProviderReads`
-    - `ServerMailProvider`
-  - Exports (values):
-    - `mailProviderById`
-    - `MailProviders`
 - Test helpers:
   - Server: `@plugins/apps/plugins/mail/plugins/provider/server/testing`
     - `createFakeMailProvider`

@@ -25,7 +25,7 @@ import {
   MailRefusedError,
   messageId,
   roleMailboxId,
-  threadId,
+  threadIdKind,
   type MailboxId,
   type MailProvider,
   type MailQuery,
@@ -204,7 +204,7 @@ async function seedBoth() {
     ];
     fake.deliver(m.thread, { ...m, attachments: files });
     await local.deliver({
-      threadId: m.thread,
+      threadId: threadIdKind.key(m.thread),
       ...m,
       date: new Date(m.date),
       rfc822MessageId: `<${m.id}@x.test>`,
@@ -305,7 +305,7 @@ describe("the local provider", () => {
 
   test("summaries, content and attachments are the fake's", async () => {
     const fake = await seedBoth();
-    const ids = ["t1", "t2", "t3", "t6", "gone"].map(threadId);
+    const ids = ["t1", "t2", "t3", "t6", "gone"].map(threadIdKind.key);
     const mine = await p.getThreads(ids);
     const theirs = await fake.provider.getThreads(ids);
     const strip = (r: (typeof mine)[number]) =>
@@ -325,7 +325,7 @@ describe("the local provider", () => {
     );
     if (withFiles.kind !== "query") throw new Error("not compiled");
     expect(await list(p, withFiles.providerQuery)).toEqual(["t3/m4", "t1/m1"]);
-    const content = await p.getThreadContent(threadId("t3"));
+    const content = await p.getThreadContent(threadIdKind.key("t3"));
     if (content.kind !== "found") throw new Error("gone");
     const [msg] = content.content.messages;
     expect(msg!.attachments.map((a) => [a.filename, a.size])).toEqual([
@@ -348,12 +348,15 @@ describe("the local provider", () => {
       state: () => {},
     });
     const cursor = await p.currentCursor();
-    const [before] = await p.getThreads([threadId("t1")]);
-    const target = { thread: threadId("t1"), messages: [messageId("m1")] };
+    const [before] = await p.getThreads([threadIdKind.key("t1")]);
+    const target = {
+      thread: threadIdKind.key("t1"),
+      messages: [messageId("m1")],
+    };
     await p.archive([target]);
     await p.archive([target]); // a replay is harmless
     await p.setFlags([target], { unread: false, starred: true });
-    const [after] = await p.getThreads([threadId("t1")]);
+    const [after] = await p.getThreads([threadIdKind.key("t1")]);
     if (before?.kind !== "found" || after?.kind !== "found") throw new Error();
     expect(after.summary.version).not.toBe(before.summary.version);
     expect(after.summary.messages[0]).toMatchObject({
@@ -371,7 +374,7 @@ describe("the local provider", () => {
     });
     await p.trash([target]);
     await p.moveToInbox([target]);
-    const [back] = await p.getThreads([threadId("t1")]);
+    const [back] = await p.getThreads([threadIdKind.key("t1")]);
     if (back?.kind !== "found") throw new Error();
     expect(back.summary.messages[0]!.mailboxes).toEqual([INBOX]);
     expect(await p.changesSince(changeCursor("999999"))).toEqual({
@@ -390,7 +393,7 @@ describe("the local provider", () => {
       p.createMailbox({ name: "Lisbon", parentId: travel.id }),
     ).rejects.toThrow(MailRefusedError);
     await p.setMailboxes(
-      [{ thread: threadId("t1"), messages: [messageId("m1")] }],
+      [{ thread: threadIdKind.key("t1"), messages: [messageId("m1")] }],
       { add: [lisbon.id], remove: [] },
     );
     expect(p.moveMailbox(travel.id, lisbon.id)).rejects.toThrow(
@@ -415,7 +418,7 @@ describe("the local provider", () => {
     boxes = await p.listMailboxes();
     expect(boxes.find((b) => b.id === lisbon.id)!.parentId).toBeNull();
     await p.deleteMailbox(lisbon.id);
-    const [t1] = await p.getThreads([threadId("t1")]);
+    const [t1] = await p.getThreads([threadIdKind.key("t1")]);
     if (t1?.kind !== "found") throw new Error();
     expect(t1.summary.mailboxes).not.toContain(lisbon.id as MailboxId);
   });
@@ -431,7 +434,7 @@ describe("the local provider", () => {
     await p.deleteMailbox(gone.id);
     expect(
       p.setMailboxes(
-        [{ thread: threadId("t1"), messages: [messageId("m1")] }],
+        [{ thread: threadIdKind.key("t1"), messages: [messageId("m1")] }],
         { add: [gone.id], remove: [] },
       ),
     ).rejects.toThrow(MailRefusedError);
@@ -441,14 +444,14 @@ describe("the local provider", () => {
     await seedBoth();
     const cursor = await p.currentCursor();
     const targets = CORPUS.map((c) => ({
-      thread: threadId(c.thread),
+      thread: threadIdKind.key(c.thread),
       messages: [messageId(c.id)],
     }));
     await Promise.all(targets.map((t) => p.setFlags([t], { starred: true })));
     const changes = await p.changesSince(cursor);
     if (changes.kind !== "changes") throw new Error("reset");
     expect([...changes.threads].sort()).toEqual(
-      [...new Set(CORPUS.map((c) => c.thread))].sort().map(threadId),
+      [...new Set(CORPUS.map((c) => c.thread))].sort().map(threadIdKind.key),
     );
   });
 
@@ -517,7 +520,7 @@ describe("the local provider", () => {
       threadId: null,
       rfc822MessageId: "<r1@x.test>",
     });
-    expect(sent.threadId).toBe(threadId("t1"));
+    expect(sent.threadId).toBe(threadIdKind.key("t1"));
     // A replay answers the message it stored.
     expect(
       await p.send({
@@ -526,7 +529,7 @@ describe("the local provider", () => {
         rfc822MessageId: "<r1@x.test>",
       }),
     ).toEqual(sent);
-    const content = await p.getThreadContent(threadId("t1"));
+    const content = await p.getThreadContent(threadIdKind.key("t1"));
     if (content.kind !== "found") throw new Error();
     const last = content.content.messages.at(-1)!;
     expect(last).toMatchObject({

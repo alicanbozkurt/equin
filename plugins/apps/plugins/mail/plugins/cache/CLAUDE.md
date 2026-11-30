@@ -566,6 +566,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
   - Imported by:
     - `apps/mail/compose`
     - `apps/mail/reader`
+    - `apps/mail/thread-chip`
     - `apps/mail/threads`
   - Endpoint callers:
     - `gmail`

@@ -64,7 +64,8 @@ const thread = (
   n: number,
   messages: MailFixtureMessage[],
 ): MailFixtureThread => ({
-  id: `mthread-demo${String(n).padStart(2, "0")}`,
+  // A Gmail-shaped thread id (the `thread` kind's grammar): 16 hex.
+  id: `thread-0000000000000d${String(n).padStart(2, "0")}`,
   messages,
 });
 const msgId = (n: number, part: string) =>

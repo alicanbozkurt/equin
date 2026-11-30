@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { defineIdKind, IdParseError, type AnyIdKind } from "./id-kind";
+import {
+  defineIdKind,
+  IdParseError,
+  UUID_BODY,
+  type AnyIdKind,
+} from "./id-kind";
 import { inlineBoundary } from "./inline-boundary";
 import { detectIds } from "./detect";
 
@@ -118,6 +123,64 @@ describe("hash shape", () => {
 
   test("only hash kinds recognise a digest body", () => {
     expect(song.is(`song-${digest}`)).toBe(false);
+  });
+});
+
+describe("external shape", () => {
+  const thread = defineIdKind({
+    prefix: "xthr",
+    label: "External thread",
+    shape: "external",
+    body: `[0-9a-f]{12,16}|${UUID_BODY}`,
+    legacyBareBody: true,
+  });
+  const gmail = "1a22d5390372e40b";
+  const uuid = "0b8f2e1c-6a1d-4c39-9e4f-1c2d3e4f5a6b";
+
+  test("recognises only its declared bodies", () => {
+    expect(thread.is(`xthr-${gmail}`)).toBe(true);
+    expect(thread.is(`xthr-${uuid}`)).toBe(true);
+    expect(thread.is("xthr-1785758168-jdr04d")).toBe(false);
+    expect(thread.is("xthr-pool")).toBe(false);
+    expect(thread.is(`xthr-${gmail}0`)).toBe(false);
+  });
+
+  test("inline: a whole id, never a longer token or a path segment", () => {
+    expect(inline(`see xthr-${gmail}.`, thread)).toEqual([`xthr-${gmail}`]);
+    expect(inline(`xthr-${gmail}0123`, thread)).toEqual([]);
+    expect(inline(`/mail/xthr-${gmail}/x`, thread)).toEqual([]);
+  });
+
+  test("a bare body upgrades through parse, schema and key", () => {
+    expect<string>(thread.parse(gmail)).toBe(`xthr-${gmail}`);
+    expect<string>(thread.schema.parse(gmail)).toBe(`xthr-${gmail}`);
+    expect<string>(thread.key(gmail)).toBe(`xthr-${gmail}`);
+    expect(() => thread.parse("nope")).toThrow(IdParseError);
+  });
+
+  test("mints nothing", () => {
+    // @ts-expect-error — an external kind's mint is `never`.
+    expect(() => thread.mint()).toThrow();
+    expect(thread.stampedAtMs(`xthr-${gmail}`)).toBeUndefined();
+  });
+
+  test("the body is refused when it has a group or matches empty", () => {
+    expect(() =>
+      defineIdKind({
+        prefix: "xbad",
+        label: "Bad",
+        shape: "external",
+        body: "([0-9a-f]{16})",
+      }),
+    ).toThrow(/capture group/);
+    expect(() =>
+      defineIdKind({
+        prefix: "xbad",
+        label: "Bad",
+        shape: "external",
+        body: "[0-9a-f]*",
+      }),
+    ).toThrow(/empty string/);
   });
 });
 

@@ -1,3 +1,4 @@
+import { threadIdKind } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -19,9 +20,11 @@ const ROLES = new Set([
 const minutesAgo = (ago: { days?: number; hours?: number; minutes?: number }) =>
   (ago.days ?? 0) * 1440 + (ago.hours ?? 0) * 60 + (ago.minutes ?? 0);
 
-test("every thread and message id carries demo and is unique", () => {
+test("every thread id is a mail thread id, every message id carries demo, all unique", () => {
+  // A thread id is the `thread` kind's (Gmail-shaped hex): it is in the URL.
+  expect(threads.filter((t) => !threadIdKind.is(t.id))).toEqual([]);
+  expect(messages.filter((m) => !m.id.includes("demo"))).toEqual([]);
   const ids = [...threads.map((t) => t.id), ...messages.map((m) => m.id)];
-  expect(ids.filter((id) => !id.includes("demo"))).toEqual([]);
   expect(new Set(ids).size).toBe(ids.length);
 });
 

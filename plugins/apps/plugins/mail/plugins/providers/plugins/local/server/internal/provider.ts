@@ -35,7 +35,7 @@ import {
   messageId as toMessageId,
   nativeMailboxId,
   roleMailboxId,
-  threadId as toThreadId,
+  threadIdKind,
   threadVersion,
   type ConnectedMailAccount,
   type Mailbox,
@@ -131,7 +131,7 @@ type DeliveredParticipant = { name?: string | null; address: string };
 /** One message delivered into the mailbox (`deliver`): what arrived, as the account received it. */
 export type LocalDelivery = {
   /** The thread it joins (a new one when no message holds this id yet). */
-  threadId: string;
+  threadId: ThreadId;
   id: string;
   date: Date;
   from: DeliveredParticipant;
@@ -382,7 +382,7 @@ export function createLocalMail({ db }: { db: Db }) {
       .where(inArray(m.rfc822MessageId, [...ids]));
     for (const id of ids) {
       const hit = rows.find((r) => r.rfc === id);
-      if (hit) return toThreadId(hit.threadId);
+      if (hit) return threadIdKind.key(hit.threadId);
     }
     return null;
   }
@@ -463,7 +463,7 @@ export function createLocalMail({ db }: { db: Db }) {
           (x): x is string => x !== null,
         ),
       )) ??
-      toThreadId(mint("thread"));
+      threadIdKind.parse(mint("thread"));
     return {
       threadId: thread,
       id: mint("msg"),
@@ -542,7 +542,7 @@ export function createLocalMail({ db }: { db: Db }) {
       const last = hits[hits.length - 1];
       return {
         hits: hits.map((r) => ({
-          thread: toThreadId(r.threadId),
+          thread: threadIdKind.key(r.threadId),
           message: toMessageId(r.id),
         })),
         next:
@@ -763,7 +763,7 @@ export function createLocalMail({ db }: { db: Db }) {
         ? {
             kind: "found",
             messageId: toMessageId(row.id),
-            threadId: toThreadId(row.threadId),
+            threadId: threadIdKind.key(row.threadId),
           }
         : { kind: "absent" };
     },
@@ -790,7 +790,7 @@ export function createLocalMail({ db }: { db: Db }) {
         ...new Set(
           page.flatMap((r) => (r.threadId === null ? [] : [r.threadId])),
         ),
-      ].map(toThreadId);
+      ].map(threadIdKind.key);
       return {
         kind: "changes",
         threads,
@@ -992,7 +992,9 @@ export function createLocalMail({ db }: { db: Db }) {
             ...o,
             threadId:
               o.threadId ??
-              (prior[0] === undefined ? null : toThreadId(prior[0].threadId)),
+              (prior[0] === undefined
+                ? null
+                : threadIdKind.key(prior[0].threadId)),
           },
           { mailboxes: [DRAFTS], isDraft: true, unread: false },
         );
@@ -1011,7 +1013,7 @@ export function createLocalMail({ db }: { db: Db }) {
       return {
         draftId: draft,
         messageId: toMessageId(saved.id),
-        threadId: toThreadId(saved.threadId),
+        threadId: threadIdKind.key(saved.threadId),
       };
     },
 
@@ -1079,7 +1081,7 @@ export function createLocalMail({ db }: { db: Db }) {
       });
       return {
         messageId: toMessageId(sent.messageId),
-        threadId: toThreadId(sent.threadId),
+        threadId: threadIdKind.key(sent.threadId),
       };
     },
 

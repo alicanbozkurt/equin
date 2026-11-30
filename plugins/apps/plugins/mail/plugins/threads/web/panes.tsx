@@ -18,6 +18,7 @@ import {
   mailThreadsRoute,
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
 import { mailThread } from "@plugins/apps/plugins/mail/plugins/reader/core";
+import { threadIdKind } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { ThreadReader } from "@plugins/apps/plugins/mail/plugins/reader/web";
 import { ReplyBox } from "@plugins/apps/plugins/mail/plugins/compose/web";
 import { mailAccountStatus } from "@plugins/apps/plugins/mail/plugins/cache/core";
@@ -60,12 +61,8 @@ export const mailThreadPane = Pane.define({
   component: MailThreadPaneView,
 });
 
-function useThreadTitle({
-  threadId,
-}: {
-  threadId: string;
-}): string | undefined {
-  const read = useLive(mailThread, { id: threadId });
+function useThreadTitle(params: { threadId: string }): string | undefined {
+  const read = useLive(mailThread, { id: threadIdKind.key(params.threadId) });
   if (read.status === "ready") {
     return read.data.subject === "" ? "(no subject)" : read.data.subject;
   }
@@ -74,7 +71,9 @@ function useThreadTitle({
 }
 
 function MailThreadPaneView() {
-  const { threadId } = mailThreadPane.useParams();
+  // A lookup key (an old `/mail/thread/<bare gmail id>` URL upgrades to
+  // `thread-<id>`); an unknown one reads as gone.
+  const threadId = threadIdKind.key(mailThreadPane.useParams().threadId);
   // Null for the frame a swap to another thread is in flight (the route's
   // head is moving): the reader then draws no Close.
   const close = mailThreadPane.useClose();
