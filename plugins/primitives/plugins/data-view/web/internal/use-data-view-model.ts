@@ -243,9 +243,18 @@ function readGroupBy(view: VariantValue | undefined): GroupByRule | undefined {
 function readFold(view: VariantValue | undefined): FoldRule | undefined {
   const raw = view?.fold;
   if (!raw || typeof raw !== "object") return undefined;
-  const { keep, limit } = raw as { keep?: unknown; limit?: unknown };
+  const { keep, limit, by } = raw as {
+    keep?: unknown;
+    limit?: unknown;
+    by?: unknown;
+  };
   const validKeep =
     keep !== undefined && isFilterGroup(keep) ? keep : undefined;
+  // A fold by a field: a non-empty field id, with its `keep`; no `limit`.
+  if (typeof by === "string" && by !== "") {
+    if (validKeep === keep && limit === undefined) return raw as FoldRule;
+    return validKeep ? { by, keep: validKeep } : { by };
+  }
   const validLimit = isFoldLimit(limit) ? limit : undefined;
   if (validKeep === keep && validLimit === limit) {
     return validKeep || validLimit !== undefined

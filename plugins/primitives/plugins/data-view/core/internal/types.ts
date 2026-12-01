@@ -1109,8 +1109,24 @@ export interface ViewState {
  * `keep` nor a `limit` — has no spelling.
  */
 export type FoldRule =
-  | { keep: FilterGroup; limit?: FoldLimit }
-  | { keep?: undefined; limit: FoldLimit };
+  | { keep: FilterGroup; limit?: FoldLimit; by?: undefined }
+  | { keep?: undefined; limit: FoldLimit; by?: undefined }
+  | FoldByRule;
+
+/**
+ * A fold BY A FIELD: the rows `keep` does not keep (absent: none is kept) that
+ * hold a value of field `by` fold into ONE fold row per value — placed at the
+ * value's first loaded row in the view's order (window-wide: later members,
+ * whatever their section, join it), opening in place onto its members. A row
+ * holding no value stays a row of its own, so nothing goes behind a "… N more"
+ * line and there is no `limit`. Drawn by a view type declaring `foldsBy` (the
+ * list); elsewhere the rule does not apply.
+ */
+export interface FoldByRule {
+  by: string;
+  keep?: FilterGroup;
+  limit?: undefined;
+}
 
 /**
  * How many rows a fold keeps per section (`FoldRule.limit`): a positive whole
@@ -1292,6 +1308,65 @@ export interface DataViewRowEntry<TRow> {
    * attach. They take no section slot: the section counts this entry once.
    */
   children?: readonly DataViewRowEntry<TRow>[];
+  /**
+   * Present on a FOLD ROW (`ViewState.fold.by`): this entry stands for every
+   * loaded row holding one value of the fold's field, and `children` are those
+   * rows' entries, in the view's order. `row` is the first of them (the
+   * newest under a date-desc read) and `key` is `foldGroupKey(fieldId,
+   * valueKey)` — never a row's key. A view drawing fold rows draws the value
+   * (its identity, label and count) in the entry's place, and its children
+   * beneath it while open (`foldGroupExpandKey`).
+   */
+  foldGroup?: DataViewFoldGroup<TRow>;
+}
+
+/**
+ * What a fold row stands for: one value of the fold's field and its loaded
+ * rows (see {@link DataViewRowEntry.foldGroup}).
+ */
+export interface DataViewFoldGroup<TRow = unknown> {
+  /** The fold's field (`FoldByRule.by`). */
+  fieldId: string;
+  /** The value's bucket key — what its grouping keys it by. */
+  valueKey: string;
+  /** The value in words (an option's label, a tag's name). */
+  label: string;
+  /** The value's glyph and colour, when it declares any. */
+  identity?: DataViewSectionIdentity;
+  /** Its loaded rows — a lower bound while the read can still grow. */
+  count: SectionCount;
+  /** Every loaded row of the value, in the view's order (aggregates and
+   *  attached rows included). */
+  rows: readonly TRow[];
+}
+
+/** The entry key of a fold row: prefixed with a control char, so it never
+ *  collides with a row's key. */
+export function foldGroupKey(fieldId: string, valueKey: string): string {
+  return `\u0000fold:${fieldId}:${valueKey}`;
+}
+
+/** The expand-map key of a fold row's members (the view's expand map, like
+ *  `attach`): keyed by the field and value, so it outlives the rows. */
+export function foldGroupExpandKey(fieldId: string, valueKey: string): string {
+  return `fold:${fieldId}:${valueKey}`;
+}
+
+/**
+ * A surface's say about its fold rows (`DataViewProps.foldBy`): what more a
+ * fold row draws, and where "Open as a view" goes. Both optional — a fold row
+ * draws its value and count without either.
+ */
+export interface DataViewFoldByConfig<TRow> {
+  /** More for the fold row, after its label and count (Mail's peek and
+   *  senders): drawn as the row's muted subtitle run. */
+  renderSummary?: (group: DataViewFoldGroup<TRow>) => ReactNode;
+  /**
+   * Open the value as a view of its own (`where ∧ by = value`, paging its own
+   * members). Offered at the end of an open fold row while the read can still
+   * grow (its loaded members are then a lower bound). Absent: not offered.
+   */
+  openAsView?: (group: DataViewFoldGroup<TRow>) => void;
 }
 
 /**
@@ -1629,6 +1704,12 @@ export interface DataViewRenderProps<TRow> {
    * and draws each entry's `children` under it.
    */
   attach?: DataViewAttachConfig<TRow>;
+  /**
+   * The surface's fold-row config (`DataViewProps.foldBy`), handed to a view
+   * declaring `foldsBy`. Fold rows themselves come from `ViewState.fold.by`
+   * through `useDataViewSections`; this only says what more they draw.
+   */
+  foldBy?: DataViewFoldByConfig<TRow>;
   /** Present → the view enables checkbox multi-select (the nested table and
    *  the list). */
   selection?: ViewSelection;
@@ -2793,6 +2874,13 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * with `manualOrder` (collapse the rank-ordered entries) and group-by.
    */
   aggregate?: DataViewAggregateConfig<TRow>;
+  /**
+   * What a fold row draws beyond its value and count, and where "Open as a
+   * view" goes — for a view folding by a field (`ViewState.fold.by`). See
+   * {@link DataViewFoldByConfig}. Works over a live source: a fold row is a
+   * view of the loaded rows.
+   */
+  foldBy?: DataViewFoldByConfig<TRow>;
   /** Present → checkbox multi-select: honoured by the nested table and the
    *  list (see {@link SelectionConfig}). */
   selection?: SelectionConfig;

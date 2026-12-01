@@ -456,6 +456,7 @@ function DataViewBodyInner<TRow>(
     viewOptions,
     manualOrder,
     aggregate,
+    foldBy,
     attach: consumerAttach,
     selection,
     rowSelection,
@@ -751,7 +752,16 @@ function DataViewBodyInner<TRow>(
   // hold its live paging for rows it never set aside.
   const activeSupportsFold =
     activeInstance.viewType.supportsFold !== false && !activeNests;
-  const fold = activeSupportsFold ? effectiveFold(activeState) : undefined;
+  // A fold by a field applies only on a view type drawing fold rows
+  // (`foldsBy`, the list): elsewhere its `keep` alone would fold the rest
+  // behind a line, which the rule never asked for.
+  const storedFold = activeSupportsFold
+    ? effectiveFold(activeState)
+    : undefined;
+  const fold =
+    storedFold?.by !== undefined && activeInstance.viewType.foldsBy !== true
+      ? undefined
+      : storedFold;
   // Which sections' fold lines are open. Ephemeral on purpose — in memory, keyed
   // by the view it was opened in, so switching views or reloading re-closes
   // every fold (a fold is a standing narrowing; an open one is a glance).
@@ -1176,8 +1186,12 @@ function DataViewBodyInner<TRow>(
     const end = shown.findIndex((e) => e.key === tail.key);
     return end < 0 ? [tail] : shown.slice(0, end + 1);
   }, [tail, fold, tailSections, loadedRows, rowKey, matchesView]);
+  // A fold by a field sets no row behind a line — a folded tail is inside a
+  // fold row, so the next page still lands where it can be seen (as its
+  // members, or a row of its own): paging goes on.
   const tailFolded =
     tail !== null &&
+    fold?.by === undefined &&
     isTailFolded(tailFoldEntries, {
       fold,
       openCount: openFolds.size,
@@ -1362,7 +1376,10 @@ function DataViewBodyInner<TRow>(
       // Pruning `keep` away keeps a `limit`.
       const stored = activeState.fold;
       const keep = stored?.keep ? pruneRules(stored.keep, ids) : null;
-      viewModel.setFold(activeViewId, foldRuleOf(keep, stored?.limit));
+      viewModel.setFold(
+        activeViewId,
+        foldRuleOf(keep, stored?.limit, stored?.by),
+      );
     },
     [viewModel, activeViewId, activeState],
   );
@@ -1431,7 +1448,8 @@ function DataViewBodyInner<TRow>(
         resolveOperatorSet,
       )
     : null;
-  const foldLines: DataViewFoldLines | undefined = fold
+  const foldLines: DataViewFoldLines | undefined =
+    fold && fold.by === undefined
     ? {
         open: openFolds,
         setOpen: setFoldOpen,
@@ -1816,6 +1834,10 @@ function DataViewBodyInner<TRow>(
           attach: (activeAttaches
             ? attach
             : undefined) as DataViewRenderProps<unknown>["attach"],
+          // Only to a view drawing fold rows.
+          foldBy: (activeInstance.viewType.foldsBy === true
+            ? foldBy
+            : undefined) as DataViewRenderProps<unknown>["foldBy"],
           selection: viewSelection,
           rowSelection,
           rowDrag: rowDrag as DataViewRenderProps<unknown>["rowDrag"],
@@ -1884,6 +1906,8 @@ function DataViewBodyInner<TRow>(
           viewModel,
           activeSupportsGroupBy,
           activeSupportsFold,
+          activeFoldsBy:
+            activeSupportsFold && activeInstance.viewType.foldsBy === true,
           placement,
           activeSlots: activeInstance.viewType.slots,
           groupableField,

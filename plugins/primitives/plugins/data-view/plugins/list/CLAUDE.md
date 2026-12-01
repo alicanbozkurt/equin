@@ -196,6 +196,20 @@ painted at rest on every parent row, pin and `⋯` included. Under
 `rowChrome: "tree"` the attached rows fold through `TreeRowChrome`'s own
 disclosure.
 
+## Fold rows
+
+The list declares `foldsBy`: an entry carrying `foldGroup` (a fold by a
+field, data-view CLAUDE.md "Fold by a field") is drawn by `FoldRow`
+(`web/components/fold-row.tsx`) — an ordinary `Row`, told apart by the
+value's glyph (`DataViewIdentityGlyph`) in the glyph place, its quieter label,
+its count (`n+` while the read can grow), the surface's
+`foldBy.renderSummary`, the first member's trailing fields (the list's aligned
+slots) and a chevron. A press toggles `foldGroupExpandKey(…)` in the view's
+expand map; open, its members are drawn beneath it, indented and folding
+with `FoldMotion` like attached rows (no rank, no drag), ending in "Open
+<value> as a view" when `foldBy.openAsView` is given and the count is a lower
+bound. A fold row is no row to select, step to (j / k), rank or drop on.
+
 ## Grouping
 
 Under group-by the grouped branch renders through the shared **`<GroupedSections>`**
@@ -334,8 +348,8 @@ conditional hook.
 - Description: List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
 - Web:
   - Contributes: `DataViewSlots.View` "List" → `ListView`
-  - Uses: 99 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×50
+  - Uses: 103 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×54
     - `primitives/rank-reorder` ×9
     - `primitives/multi-select` ×6
     - `primitives/shortcuts` ×5
@@ -394,6 +408,7 @@ conditional hook.
     - `ui/tokens/shadow --shadow-md`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
+    - `ui/tokens/type-scale --font-weight-medium`
   - Imported by:
     - `apps/mail/threads`
     - `tasks/decisions/inbox`

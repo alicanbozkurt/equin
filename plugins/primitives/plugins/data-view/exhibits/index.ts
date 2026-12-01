@@ -1,0 +1,13 @@
+import { appExhibit } from "@plugins/plugin-meta/plugins/exhibits/core";
+
+// App exhibits: a real DataView reads the field-type slots (cells, groupings,
+// filter operators), so it needs the running app. Fixture rows, no writes:
+// view edits are drafts and open fold rows are device-local.
+export default [
+  appExhibit({
+    id: "data-view/fold-by",
+    label: "Fold by a field (one row per bundle, inside day sections)",
+    widths: [420, 720, 1080],
+    load: () => import("./internal/fold-by"),
+  }),
+];

@@ -42,6 +42,7 @@ import {
   FieldCell,
   attachExpandKey,
   attachedChildrenOpen,
+  entryHolds,
   FieldPresentationProvider,
   GroupedSections,
   PrimaryOverThumbnail,
@@ -69,6 +70,7 @@ import {
   type CoverContent,
   type DataViewAggregateConfig,
   type DataViewAttachConfig,
+  type DataViewFoldByConfig,
   type DataViewRowEntry,
   type DataViewRenderProps,
   type DataViewSection,
@@ -117,6 +119,7 @@ import {
   DATA_VIEW_HEADER_OFFSET_VAR,
   DATA_VIEW_SECTION_OFFSET_VAR,
   dataPart,
+  foldGroupExpandKey,
   type LinkedHover,
   type ViewSelection,
 } from "@plugins/primitives/plugins/data-view/core";
@@ -133,6 +136,7 @@ import {
 import type { ListDetailControls, ListViewOptions } from "../../core";
 import { slotWidthVar, useSlotWidths, type SlotRef } from "./use-slot-widths";
 import { stepOrder, useStepKeys } from "./use-step-keys";
+import { FoldRow } from "./fold-row";
 
 /**
  * Wraps one list row with its sortable drag wiring: the whole row is the drag
@@ -437,6 +441,8 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   // Attach arrives type-erased; present only while the view's Sub-items
   // setting draws attached rows under their parent.
   const attach = props.attach as DataViewAttachConfig<unknown> | undefined;
+  // Fold rows' surface config, type-erased like the rest.
+  const foldBy = props.foldBy as DataViewFoldByConfig<unknown> | undefined;
   const computedSections = useDataViewSections(
     props.rows,
     props.fields,
@@ -693,8 +699,14 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   // Whether any entry holds attached rows: only then do the rows lead with a
   // disclosure — a column variant reserves its box on EVERY row, which a list
   // with nothing to fold would pay for nothing.
+  // A fold row's members are no attached rows — it draws its own
+  // disclosure — but a member may carry attached rows of its own.
   const anyAttached = sections.some((s) =>
-    s.entries.some((e) => (e.children?.length ?? 0) > 0),
+    s.entries.some((e) =>
+      e.foldGroup
+        ? (e.children ?? []).some((m) => (m.children?.length ?? 0) > 0)
+        : (e.children?.length ?? 0) > 0,
+    ),
   );
   const config = useMemo<ListRowConfig>(() => {
     const { leadingField, thumbnail } = layout;
@@ -873,6 +885,43 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     group: string | null,
     attached = false,
   ): ReactNode => {
+    const foldGroup = entry.foldGroup;
+    if (foldGroup) {
+      const expandKey = foldGroupExpandKey(
+        foldGroup.fieldId,
+        foldGroup.valueKey,
+      );
+      // Open by the view's expand map — and always while a member is the
+      // selected row, which must be on screen to be seen.
+      const selectedId = props.selectedRowId;
+      const open =
+        props.expanded?.[expandKey] === true ||
+        (selectedId !== undefined &&
+          (entry.children ?? []).some((m) =>
+            entryHolds(m, selectedId, (row) => rowKeyOf(row, 0)),
+          ));
+      return (
+        <FoldRow
+          key={entry.key}
+          entry={entry}
+          group={foldGroup}
+          open={open}
+          onToggle={() =>
+            config.setExpanded([{ id: expandKey, expanded: !open }])
+          }
+          foldBy={foldBy}
+          // The newest member's trailing fields, in the aligned slots: when
+          // the value last had a row (a feed's time).
+          trailing={
+            config.trailingFields.length > 0
+              ? renderTrailing(config, entry.row, undefined)
+              : null
+          }
+          size={rowSize}
+          renderMember={(member) => renderEntry(member, group, true)}
+        />
+      );
+    }
     const open = childrenOpen(entry);
     const node = (
       <ListEntry
@@ -2121,6 +2170,8 @@ function manualOrderItems(
 ): RankReorderItem[] {
   return sections.flatMap((section) =>
     section.entries.flatMap((entry) => {
+      // A fold row has no rank of its own (its row is a member's).
+      if (entry.foldGroup) return [];
       const rank = getRank(entry.row);
       return rank != null ? [{ id: entry.key, rank, group: section.key }] : [];
     }),
@@ -2136,6 +2187,7 @@ function paintedSequence(
   for (const section of sections) {
     let prev: string | null = null;
     for (const entry of section.entries) {
+      if (entry.foldGroup) continue;
       above.set(entry.key, prev);
       rows.set(entry.key, entry.row);
       prev = entry.key;
@@ -2153,7 +2205,8 @@ function paintedKeys(sections: readonly DataViewSection<unknown>[]): string[] {
   const keys: string[] = [];
   const walk = (entries: readonly DataViewRowEntry<unknown>[]): void => {
     for (const entry of entries) {
-      keys.push(entry.key);
+      // A fold row stands for its members; it is no row to select.
+      if (!entry.foldGroup) keys.push(entry.key);
       if (entry.children) walk(entry.children);
     }
   };

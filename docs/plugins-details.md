@@ -57072,8 +57072,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 121 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×111
+        - Contributes: 122 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×112
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -57159,6 +57159,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewControlsContextValue`
           - `DataViewControlSummary`
           - `DataViewDensity`
+          - `DataViewFoldByConfig`
+          - `DataViewFoldGroup`
           - `DataViewFoldLines`
           - `DataViewId`
           - `DataViewLoadedFrameProps`
@@ -57206,6 +57208,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FilterPreset`
           - `FilterRule`
           - `FilterValueInputProps`
+          - `FoldByRule`
           - `FoldRule`
           - `GlobalRowOrderContribution`
           - `GlobalRowOrderProps`
@@ -57278,6 +57281,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataView`
           - `DataViewFilterChips`
           - `DataViewGroupHeader`
+          - `DataViewIdentityGlyph`
           - `DataViewSlots`
           - `DataViewSwitcher`
           - `DataViewViewChip`
@@ -57295,6 +57299,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `dropOrderOf`
           - `EditableCell`
           - `EditableTreeLabel`
+          - `entryHolds`
           - `fieldAlign`
           - `FieldCell`
           - `fieldOverrides`
@@ -57367,8 +57372,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useViewRowCounts`
           - `wearsTimeInk`
       - Server:
-        - Contributes: 113 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×111
+        - Contributes: 114 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×112
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -57401,6 +57406,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewDataOrigin`
           - `DataViewDeclaredSection`
           - `DataViewDensity`
+          - `DataViewFoldByConfig`
+          - `DataViewFoldGroup`
           - `DataViewFoldLines`
           - `DataViewId`
           - `DataViewInMemoryOrigin`
@@ -57459,6 +57466,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FilterScope`
           - `FilterScopeAccessors`
           - `FilterValueInputProps`
+          - `FoldByRule`
           - `FoldLimit`
           - `FoldRule`
           - `GroupBucket`
@@ -57552,6 +57560,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `filterNodeIdKind`
           - `FilterNodeSchema`
           - `FilterRuleSchema`
+          - `foldGroupExpandKey`
+          - `foldGroupKey`
           - `formatSectionCount`
           - `IDENTITY_CODEC`
           - `isFoldLimit`
@@ -57843,8 +57853,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 99 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
-              - `primitives/data-view` ×50
+            - Uses: 103 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+              - `primitives/data-view` ×54
               - `primitives/rank-reorder` ×9
               - `primitives/multi-select` ×6
               - `primitives/shortcuts` ×5
@@ -57903,6 +57913,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shadow --shadow-md`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
+              - `ui/tokens/type-scale --font-weight-medium`
             - Imported by:
               - `apps/mail/threads`
               - `tasks/decisions/inbox`
@@ -74212,9 +74223,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 252 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+            - Tokens used by: 253 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
               - `apps` ×68
-              - `primitives` ×40
+              - `primitives` ×41
               - `conversations` ×39
               - `debug` ×15
               - `plugin-meta` ×14

@@ -93,6 +93,32 @@ function identityMark(section: DataViewSection<unknown>): ReactNode {
 }
 
 /**
+ * A value's identity as a bare glyph — no tile: its icon inked in its colour
+ * (or the text's own), else its colour dot; nothing for an identity with
+ * neither. Where a group header draws the identity chip, a fold row
+ * (`fold.by`) draws this, quieter, in a row's glyph place.
+ */
+export function DataViewIdentityGlyph({
+  identity,
+}: {
+  identity: DataViewSectionIdentity | undefined;
+}): ReactNode {
+  if (identity === undefined) return null;
+  const color = identityColor(identity);
+  if (identity.icon !== undefined) {
+    return (
+      <Icon
+        icon={identity.icon}
+        aria-hidden
+        className={rigidClass()}
+        style={color === undefined ? undefined : { color }}
+      />
+    );
+  }
+  return color === undefined ? null : <SectionSwatch color={color} />;
+}
+
+/**
  * The `groupHeaderStyle` token, read by container style queries: the rule
  * shows only under `rule`, and the label wears a soft pill only under `pill`.
  * A style query reads the property off the element's parent, and the token is

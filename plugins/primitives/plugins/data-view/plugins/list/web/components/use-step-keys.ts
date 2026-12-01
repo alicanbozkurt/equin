@@ -32,12 +32,19 @@ export function stepOrder(
   return visibleSections(sections, collapsed).flatMap((s) =>
     s.key !== null && collapsed?.has(s.key) === true
       ? []
-      : s.entries.map((e) => ({
-          key: e.key,
-          row: e.row,
-          section: s.key,
-          ...(s.paging === undefined ? {} : { paging: s.paging }),
-        })),
+      : // A fold row's members are opened from it, like attached rows.
+        s.entries.flatMap((e) =>
+          e.foldGroup
+            ? []
+            : [
+                {
+                  key: e.key,
+                  row: e.row,
+                  section: s.key,
+                  ...(s.paging === undefined ? {} : { paging: s.paging }),
+                },
+              ],
+        ),
   );
 }
 

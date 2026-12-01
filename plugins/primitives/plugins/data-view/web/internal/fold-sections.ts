@@ -15,17 +15,24 @@ export function foldKeyOf(section: { key: string | null }): string {
 }
 
 /**
- * The fold rule made of a `keep` and a `limit`, either possibly absent: an
- * empty `keep` group is no `keep` (it keeps everything), and with neither left
- * there is no rule — `null`, what `setFold` clears with. The one place the two
- * halves are put together, so editing one never drops the other.
+ * The fold rule made of a `keep`, a `limit` and a `by`, each possibly absent:
+ * an empty `keep` group is no `keep` (it keeps everything), and with none left
+ * there is no rule — `null`, what `setFold` clears with. A `by` folds into
+ * rows per value, which has no "first N": with a `by`, `limit` is dropped
+ * (the Fold rows setting offers one or the other). The one place the halves
+ * are put together, so editing one never drops another.
  */
 export function foldRuleOf(
   keep: FilterGroup | null | undefined,
   limit: FoldLimit | undefined,
+  by?: string,
 ): FoldRule | null {
-  if (keep && keep.children.length > 0) {
-    return limit === undefined ? { keep } : { keep, limit };
+  const keepGroup = keep && keep.children.length > 0 ? keep : undefined;
+  if (by !== undefined) return keepGroup ? { by, keep: keepGroup } : { by };
+  if (keepGroup) {
+    return limit === undefined
+      ? { keep: keepGroup }
+      : { keep: keepGroup, limit };
   }
   return limit === undefined ? null : { limit };
 }

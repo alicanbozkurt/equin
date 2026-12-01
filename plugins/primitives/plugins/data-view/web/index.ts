@@ -156,7 +156,11 @@ export {
   isGroupableField,
 } from "./internal/use-data-view-sections";
 export type { PartitionOptions } from "./internal/use-data-view-sections";
-export { attachExpandKey, attachedChildrenOpen } from "./internal/attach";
+export {
+  attachExpandKey,
+  attachedChildrenOpen,
+  entryHolds,
+} from "./internal/attach";
 export { useResolveGroupings, useGroupingRegistry } from "./grouping-slot";
 export type { GroupingRegistry } from "./grouping-slot";
 export {
@@ -165,7 +169,10 @@ export {
 } from "./internal/identity-grouping";
 export { useGroupingClock } from "./internal/use-grouping-clock";
 export { GroupedSections } from "./internal/grouped-sections";
-export { DataViewGroupHeader } from "./internal/group-header";
+export {
+  DataViewGroupHeader,
+  DataViewIdentityGlyph,
+} from "./internal/group-header";
 export { PillsToolbar } from "./components/toolbar/pills-toolbar";
 export { ToolbarLine } from "./components/toolbar/toolbar-line";
 export { NestedSectionIndent } from "./internal/nested-section-indent";
@@ -242,6 +249,9 @@ export type {
   FilterPreset,
   ViewState,
   FoldRule,
+  FoldByRule,
+  DataViewFoldGroup,
+  DataViewFoldByConfig,
   DataViewFoldLines,
   DataViewSection,
   DataViewRowEntry,
@@ -320,7 +330,8 @@ export default {
       id: "data-view.fold",
       scope: "view",
       isApplicable: (ctx) =>
-        ctx.activeSupportsFold && ctx.filter.filterableFields.length > 0,
+        ctx.activeSupportsFold &&
+        (ctx.filter.filterableFields.length > 0 || ctx.activeFoldsBy),
       component: FoldControl,
     }),
     // Expand all / Collapse all: over the active view's reported expand-all

@@ -94,6 +94,7 @@ export const dataViews: DataViewEntry[] = [
   { id: "places.panel", pluginId: "apps.places.places-map" },
   { id: "places.presets", pluginId: "apps.places.places-map" },
   { id: "plugin-meta.exhibits.catalog", pluginId: "plugin-meta.exhibits" },
+  { id: "primitives.data-view.exhibit.fold-by", pluginId: "primitives.data-view" },
   { id: "prototypes.gallery", pluginId: "apps.prototypes.gallery" },
   { id: "prototypes.versions", pluginId: "apps.prototypes.canvas" },
   { id: "release.run-logs", pluginId: "apps.plugin-studio.compositions.release.release-logs" },

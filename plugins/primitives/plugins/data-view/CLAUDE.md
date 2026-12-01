@@ -1040,6 +1040,53 @@ Keep row (the filter builder over `fold.keep`) and a "Show first" number field
 - Sub-pages must go through `useFilterPanelStack()` (`filter-scope.tsx`) or a
   nested group would edit the view's filter instead.
 
+### Fold by a field (`fold.by`)
+
+`{ by: FieldId; keep?: FilterGroup }` (`FoldByRule`, the third arm of
+`FoldRule`; no `limit`): the rows `keep` does not keep (no `keep`: none is
+kept) that hold a value of `by` gather into **one fold row per value**. A row
+with no value, and a kept row, stay rows of their own — nothing goes behind a
+fold line.
+
+- **Placement is window-wide** (`foldByValue`, `web/internal/fold-by.ts`, run
+  where `foldSections` runs): the value's first such entry in the view's order
+  (sections, then entries) becomes its fold row, inside that entry's section;
+  every later one — any section — joins it. Under a date-desc read that is the
+  value's newest row; rows loaded later join it, never a second one.
+- **The value** is bucketed by the field type's one-bucket-per-value grouping
+  (`foldGroupingOf`, else the identity one): its key, label and identity
+  (icon / tint / swatch) — the same words a group header uses.
+- **The entry**: `entry.foldGroup = { fieldId, valueKey, label, identity?,
+  count, rows }`, `entry.children` = the members' entries (aggregates and
+  attached rows inside), `entry.row` = the first member, `entry.key =
+  foldGroupKey(fieldId, valueKey)` (never a row key). `count` is the loaded
+  rows, `n+` while the read can grow (`rowsComplete !== true`).
+- **Counts**: a fold row counts once; a section's count drops the entries that
+  left it. A section all of whose rows joined an earlier fold row is dropped
+  (unless it pages its own read or heads nested sections).
+- **Open state**: the view's expand map under `foldGroupExpandKey(fieldId,
+  valueKey)` (device-local, like `attach`); a fold row holding the selected row
+  is drawn open.
+- **Paging goes on**: a folded tail is inside a fold row, so the host's
+  `isTailFolded` gate does not apply — sparse folded pages grow the window
+  while the sentinel is in view.
+- **Search suspends it** (`effectiveFold`), like every fold.
+- **Only a view declaring `foldsBy`** (the list) gets it: elsewhere the host
+  drops the rule (its `keep` alone would fold the rest behind a line) and
+  withholds `DataViewProps.foldBy`.
+- **`DataViewProps.foldBy`** (`DataViewFoldByConfig`, live sources too):
+  `renderSummary(group)` — more on the fold row (Mail's peek and senders);
+  `openAsView(group)` — the "Open <value> as a view" row at the end of an open
+  fold row while its count is a lower bound (absent: not offered).
+- **The setting**: the Fold rows section's "One row per" row (a pushed radio
+  list of groupable fields, "Every row" first) — offered on a `foldsBy` view;
+  picking a field drops `limit`, and "Show first" hides while `by` is set.
+- A locked view authors it in `view.fold` like any fold rule.
+
+Drawing (list): see the list CLAUDE.md, "Fold rows". Exhibit:
+`data-view/fold-by`. Pinned by `web/internal/fold-by.test.ts` and the list's
+`web/__tests__/fold-by.test.tsx`.
+
 ## Hidden by the view (`revealHidden`)
 
 `revealHidden` (in-memory rows held whole — a tsc error beside `paging` or a
@@ -2706,8 +2753,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ← `primitives.data-view`
     - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
     - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-  - Contributes: 121 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.WebRegister` ×111
+  - Contributes: 122 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.WebRegister` ×112
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
@@ -2793,6 +2840,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewControlsContextValue`
     - `DataViewControlSummary`
     - `DataViewDensity`
+    - `DataViewFoldByConfig`
+    - `DataViewFoldGroup`
     - `DataViewFoldLines`
     - `DataViewId`
     - `DataViewLoadedFrameProps`
@@ -2840,6 +2889,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `FilterPreset`
     - `FilterRule`
     - `FilterValueInputProps`
+    - `FoldByRule`
     - `FoldRule`
     - `GlobalRowOrderContribution`
     - `GlobalRowOrderProps`
@@ -2912,6 +2962,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataView`
     - `DataViewFilterChips`
     - `DataViewGroupHeader`
+    - `DataViewIdentityGlyph`
     - `DataViewSlots`
     - `DataViewSwitcher`
     - `DataViewViewChip`
@@ -2929,6 +2980,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `dropOrderOf`
     - `EditableCell`
     - `EditableTreeLabel`
+    - `entryHolds`
     - `fieldAlign`
     - `FieldCell`
     - `fieldOverrides`
@@ -3001,8 +3053,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `useViewRowCounts`
     - `wearsTimeInk`
 - Server:
-  - Contributes: 113 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.Register` ×111
+  - Contributes: 114 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.Register` ×112
     - `ids.kind` ×2
   - Uses:
     - `config_v2.getAllDescriptors`
@@ -3035,6 +3087,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewDataOrigin`
     - `DataViewDeclaredSection`
     - `DataViewDensity`
+    - `DataViewFoldByConfig`
+    - `DataViewFoldGroup`
     - `DataViewFoldLines`
     - `DataViewId`
     - `DataViewInMemoryOrigin`
@@ -3093,6 +3147,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `FilterScope`
     - `FilterScopeAccessors`
     - `FilterValueInputProps`
+    - `FoldByRule`
     - `FoldLimit`
     - `FoldRule`
     - `GroupBucket`
@@ -3186,6 +3241,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `filterNodeIdKind`
     - `FilterNodeSchema`
     - `FilterRuleSchema`
+    - `foldGroupExpandKey`
+    - `foldGroupKey`
     - `formatSectionCount`
     - `IDENTITY_CODEC`
     - `isFoldLimit`

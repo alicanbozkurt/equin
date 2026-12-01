@@ -1,0 +1,10 @@
+// @hash 6ec84829688d
+// The fold-by exhibit (primitives/data-view exhibits: data-view/fold-by).
+// Its one view is the surface's locked Inbox (list, grouped by day, folded by
+// Bundle) — defined in code, so this row is only its placeholder.
+{
+  "views": [{ "id": "inbox", "name": "Inbox", "view": { "type": "list" } }],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

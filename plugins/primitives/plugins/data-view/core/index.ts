@@ -38,6 +38,8 @@ export {
 export {
   IDENTITY_CODEC,
   UNGROUPED_FOLD_KEY,
+  foldGroupKey,
+  foldGroupExpandKey,
   isFoldLimit,
 } from "./internal/types";
 export { RECIPES, SLOTS, SLOT_RANK } from "./internal/placement";
@@ -152,7 +154,10 @@ export type {
   ViewState,
   PropertyEntry,
   FoldRule,
+  FoldByRule,
   FoldLimit,
+  DataViewFoldGroup,
+  DataViewFoldByConfig,
   DataViewFoldLines,
   DataViewSection,
   DataViewSectionIdentity,

@@ -12,11 +12,15 @@ import {
 } from "../controls/controls-context";
 import { FilterEditorPanel } from "../filter/filter-control-panel";
 import { FilterScopeProvider } from "../filter/filter-scope";
+import { useGroupingRegistry } from "../../grouping-slot";
+import { isGroupableField } from "../../internal/use-data-view-sections";
+import { FieldSections } from "../../internal/field-sections";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
 const closeIcon = symbol("close");
 const unfoldLessIcon = symbol("unfold-less");
+const foldByIcon = symbol("stacks");
 
 /**
  * "Fold rows" setting (a `view`-scope settings contribution, modelled on
@@ -35,18 +39,42 @@ const unfoldLessIcon = symbol("unfold-less");
  * sets rows aside behind a fold line.
  */
 export function FoldControl(): ReactNode {
-  const { fields, activeState, activeViewId, viewModel, filter } =
-    useDataViewControls();
+  const {
+    fields,
+    activeState,
+    activeViewId,
+    viewModel,
+    filter,
+    activeFoldsBy,
+  } = useDataViewControls();
   const fold = activeState.fold;
   const summary = fold
     ? summarizeFilter(fold.keep ?? null, fields, filter.resolveOperatorSet)
     : null;
+  // The fields a fold can gather rows by: each value one row — the ones a
+  // group-by could bucket (a value, and a type that says how it buckets).
+  const hasGrouping = useGroupingRegistry().has;
+  const byFields = activeFoldsBy
+    ? fields.filter((f) => isGroupableField(f, hasGrouping))
+    : [];
+  const byField =
+    fold?.by === undefined ? undefined : fields.find((f) => f.id === fold.by);
+  const setBy = (by: string | undefined): void =>
+    viewModel.setFold(
+      activeViewId,
+      // A fold by a field has no "first N": picking one drops the limit.
+      foldRuleOf(fold?.keep, by === undefined ? fold?.limit : undefined, by),
+    );
 
   return (
     <ControlPanel.Section label="Fold rows">
       <ControlPanel.Row
         icon={<Icon icon={unfoldLessIcon} />}
-        hint="Rows that don't match fold behind “… N more” at the end of their group. Searching shows every match."
+        hint={
+          fold?.by === undefined
+            ? "Rows that don't match fold behind “… N more” at the end of their group. Searching shows every match."
+            : "Rows that don't match fold into one row per value. Searching shows every match."
+        }
         trailing={summary?.more ? `+${summary.more}` : undefined}
         push={{
           key: "fold-rows",
@@ -62,8 +90,48 @@ export function FoldControl(): ReactNode {
           ? `Keep ${summary.label}`
           : fold?.limit !== undefined
             ? "Keep every row"
-            : "Off"}
+            : fold?.by !== undefined
+              ? "Keep none"
+              : "Off"}
       </ControlPanel.Row>
+      {byFields.length > 0 ? (
+        <ControlPanel.Row
+          icon={<Icon icon={foldByIcon} />}
+          hint="Fold the rows that don't match into one row per value of a field, at its newest row; each opens in place."
+          push={{
+            key: "fold-by",
+            title: "One row per",
+            render: () => (
+              <ControlPanel.Section label="One row per">
+                <ControlPanel.Row
+                  select="radio"
+                  checked={fold?.by === undefined}
+                  onSelect={() => setBy(undefined)}
+                >
+                  Every row
+                </ControlPanel.Row>
+                <FieldSections fields={byFields}>
+                  {(sectionFields) =>
+                    sectionFields.map((field) => (
+                      <ControlPanel.Row
+                        key={field.id}
+                        select="radio"
+                        checked={fold?.by === field.id}
+                        onSelect={() => setBy(field.id)}
+                      >
+                        {field.label}
+                      </ControlPanel.Row>
+                    ))
+                  }
+                </FieldSections>
+              </ControlPanel.Section>
+            ),
+          }}
+        >
+          {byField ? `One row per ${byField.label}` : "Every row"}
+        </ControlPanel.Row>
+      ) : null}
+      {fold?.by !== undefined ? null : (
       <ControlPanel.Setting
         label="Show first"
         hint="Show only each group's first rows, in the view's order; the rest fold behind “… N more”. Empty shows every row."
@@ -77,6 +145,7 @@ export function FoldControl(): ReactNode {
           />
         }
       />
+      )}
       {fold ? (
         <ControlPanel.Row
           icon={<Icon icon={closeIcon} />}
@@ -108,9 +177,14 @@ function FoldFilterScope({ children }: { children: ReactNode }): ReactNode {
     (keep: FilterGroup | null) =>
       viewModel.setFold(
         activeViewId,
-        foldRuleOf(keep, ctx.activeState.fold?.limit),
+        foldRuleOf(keep, ctx.activeState.fold?.limit, ctx.activeState.fold?.by),
       ),
-    [viewModel, activeViewId, ctx.activeState.fold?.limit],
+    [
+      viewModel,
+      activeViewId,
+      ctx.activeState.fold?.limit,
+      ctx.activeState.fold?.by,
+    ],
   );
   const foldFilter = useFilterController(
     ctx.fields,

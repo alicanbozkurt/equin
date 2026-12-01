@@ -201,5 +201,6 @@ export function fieldsReadByView<TRow>(
   };
   walk(state.filter);
   walk(fold?.keep);
+  if (fold?.by !== undefined) ids.add(fold.by);
   return fields.filter((f) => ids.has(f.id));
 }

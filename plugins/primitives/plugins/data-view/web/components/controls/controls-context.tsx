@@ -62,6 +62,9 @@ export interface DataViewControlsContextValue {
   activeSupportsGroupBy: boolean;
   /** Whether the active view draws fold lines (false → the fold setting hides). */
   activeSupportsFold: boolean;
+  /** Whether the active view draws fold rows (`foldsBy`) — the fold setting
+   *  then offers "One row per" a field. */
+  activeFoldsBy: boolean;
   /** The surface's placement say (recipe / place / emphasis). */
   placement: PlacementSpec;
   /** The slots the active view draws (`DataViewContribution.slots`);
@@ -145,6 +148,7 @@ export function DataViewControlsProvider({
   viewModel,
   activeSupportsGroupBy,
   activeSupportsFold,
+  activeFoldsBy,
   placement,
   activeSlots,
   groupableField,
@@ -168,6 +172,7 @@ export function DataViewControlsProvider({
       viewModel,
       activeSupportsGroupBy,
       activeSupportsFold,
+      activeFoldsBy,
       placement,
       activeSlots,
       groupableField,
@@ -190,6 +195,7 @@ export function DataViewControlsProvider({
       viewModel,
       activeSupportsGroupBy,
       activeSupportsFold,
+      activeFoldsBy,
       placement,
       activeSlots,
       groupableField,

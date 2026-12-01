@@ -365,6 +365,27 @@ of representative and the count badge.
   the fold editor edits the view's filter instead of `fold.keep`.
 - **Naming.** "Fold line" is unrelated to the nested table's fold-children
   header action, which collapses subtrees.
+- **Why a fold by a field generalises the fold, not `aggregate`.** Both
+  collapse rows sharing a value, but `aggregate` is the surface's code (a key
+  function, per section, no expansion) while a fold by a field is the VIEW's
+  setting (a field the user picks, persisted with the view, offered in
+  Display). It is "the rows not kept" again, only gathered per value instead
+  of behind one line — so `keep`, search suspension and the setting are
+  shared.
+- **Why placement is window-wide.** A fold row per value per section would put
+  "Newsletters" under Today, Yesterday and Last week: the value would read as
+  three things. One row at its first member keeps "a row is in the list on its
+  own OR in its value's row" true by construction, and a later page only adds
+  members.
+- **Why no `limit` beside `by`.** A limit keeps the first N of a section and
+  folds the rest behind a line; a fold by a field sets nothing behind a line.
+  Two answers for one row would be two folds; the type has no spelling for it.
+- **Why paging does not stop at a folded tail.** A fold line hides what lands
+  after it, so paging past it would read pages nobody sees. A fold row shows
+  its count growing and its members on opening, so the next page is seen.
+- **Why the fold row draws the first member's trailing fields.** The list's
+  aligned slots then line up (a feed's time column), and "when did this value
+  last have a row" is what the user scans for.
 
 ## Paging (`paging`)
 

@@ -86,6 +86,14 @@ export interface DataViewContribution extends ViewTypeMeta {
    * view draws every row on its own.
    */
   nestsAttach?: boolean;
+  /**
+   * Whether this view draws FOLD ROWS — a fold by a field (`ViewState.fold.by`):
+   * an entry carrying `foldGroup`, drawn as its value and count, opening in
+   * place onto its `children`. Only such a view gets a fold by a field applied
+   * (and `DataViewProps.foldBy`), and only then does the Fold rows setting
+   * offer "One row per". Default false.
+   */
+  foldsBy?: boolean;
   /** Under an `overlay` toolbar arrangement, whether this view starts at the
    *  surface's very top-left edge, UNDER the floating band and aside (a map
    *  that is the surface's canvas). Default false: the host insets the view by

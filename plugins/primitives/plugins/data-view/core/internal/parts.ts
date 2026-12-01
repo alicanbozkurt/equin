@@ -48,6 +48,10 @@ export const DATA_VIEW_PARTS = [
   "dv.group-chevron",
   "dv.group-rename",
   "dv.new-group",
+  // Fold rows (`fold.by`)
+  "dv.fold-row-group",
+  "dv.fold-row",
+  "dv.fold-row-open",
   // Table
   "dv.table",
   "dv.table-frame",

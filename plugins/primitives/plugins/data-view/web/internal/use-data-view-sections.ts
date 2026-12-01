@@ -28,6 +28,7 @@ import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/
 import { IDENTITY_GROUPING } from "./identity-grouping";
 import { useFlatRows } from "./use-flat-rows";
 import { foldSections, makeFoldKeep } from "./fold-sections";
+import { foldByValue, foldGroupingOf, planFoldBuckets } from "./fold-by";
 import { resolveAttach, type ResolvedAttach } from "./attach";
 import { bodyRowMatcher, useRowFilter } from "./use-row-filter";
 
@@ -780,7 +781,9 @@ export function useDataViewSections<TRow>(
   const matchesKeep = bodyRowMatcher(
     useRowFilter(fold?.keep ?? null, fields, resolveOperatorSet),
   );
-  const resolveGrouping = useGroupingRegistry().resolve;
+  const groupingRegistry = useGroupingRegistry();
+  const resolveGrouping = groupingRegistry.resolve;
+  const groupingSetFor = groupingRegistry.setFor;
   const format = useDateFormatter();
   // A stored rule carries its `groupingId` (`readGroupBy` defaults it), but a
   // view handed a hand-built state may omit it — fill the identity grouping.
@@ -843,7 +846,33 @@ export function useDataViewSections<TRow>(
     // Fold after aggregation, so it counts the entries the user sees (an
     // aggregate's representative decides, and counts once toward a `limit`)
     // and pulls folded rows from wherever they sort.
-    if (fold) {
+    // A fold by a field gathers the rows it does not keep into one fold row
+    // per value, window-wide (`foldByValue`); the others fold behind a line.
+    const by = fold?.by;
+    const byField =
+      by === undefined
+        ? undefined
+        : fields.find((f) => f.id === by && f.value !== undefined);
+    if (by !== undefined) {
+      if (byField) {
+        sections = foldByValue(sections, {
+          fieldId: byField.id,
+          // Only rows matching `keep` stand on their own: with no `keep`
+          // (or one constraining nothing) every row with a value folds. The
+          // selected row is not kept out: its fold row opens onto it.
+          keep: (entries) =>
+            entries.map((e) => matchesKeep !== null && matchesKeep(e.row)),
+          bucketOf: planFoldBuckets(
+            flat,
+            byField,
+            fields,
+            foldGroupingOf(groupingSetFor(byField.type ?? "text")),
+            { now, format },
+          ),
+          canGrow: rowsComplete !== true,
+        });
+      }
+    } else if (fold) {
       sections = foldSections(sections, {
         keep: makeFoldKeep(matchesKeep, {
           limit: fold.limit,
@@ -867,6 +896,7 @@ export function useDataViewSections<TRow>(
     aggregate,
     attach,
     resolveGrouping,
+    groupingSetFor,
     now,
     format,
     groupOrder,
