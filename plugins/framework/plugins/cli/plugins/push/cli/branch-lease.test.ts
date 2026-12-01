@@ -57,7 +57,7 @@ async function push(cwd: string): Promise<{ exitCode: number; out: string }> {
   if (lease.kind === "refused") return { exitCode: -1, out: lease.message };
   await recordPushAttempt(BRANCH, await git(cwd, "rev-parse", "HEAD"), cwd);
   const r = await spawnCaptured(
-    ["git", "push", "-q", lease.flag, "-u", "origin", BRANCH],
+    ["git", "push", "-q", lease.flag, "origin", BRANCH],
     { cwd, timeoutMs: 60_000 },
   );
   if (r.exitCode === 0) await clearPushAttempts(BRANCH, cwd);
@@ -109,6 +109,19 @@ describe("branch lease (real git)", () => {
       flag: `--force-with-lease=refs/heads/${BRANCH}:`,
     });
     expect((await push(mine)).exitCode).toBe(0);
+    // The plain push writes the tracking ref the lease reads, and no
+    // `[branch]` section into the shared config (land.ts says why).
+    expect(await git(mine, "rev-parse", `refs/remotes/origin/${BRANCH}`)).toBe(
+      await git(mine, "rev-parse", "HEAD"),
+    );
+    const sections = await spawnCaptured(
+      ["git", "config", "--get-regexp", `^branch\\.${BRANCH}\\.`],
+      { cwd: mine, timeoutMs: 60_000 },
+    );
+    expect({ exit: sections.exitCode, out: sections.stdout }).toEqual({
+      exit: 1, // git config: no key matched
+      out: "",
+    });
 
     await git(
       mine,

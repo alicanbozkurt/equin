@@ -3,8 +3,9 @@ import { findCall } from "../parse-shell";
 import type { BashInput } from "../types";
 
 // Spellings of the shared integration ref that must never be a reset *target*.
-// Deliberately excludes @{u}/@{upstream}: a worktree branch's upstream is its own
-// origin/<branch>, not main, so blocking those would be a false positive.
+// Deliberately excludes @{u}/@{upstream}: a worktree branch has no upstream (push
+// sets none), or — branches pushed before that — its own origin/<branch>, never
+// main, so blocking those would be a false positive.
 const MAIN_REFS = new Set([
   "main",
   "origin/main",

@@ -190,8 +190,14 @@ async function landWorktree(
       await run(["git", "rev-parse", "HEAD"]),
       root,
     );
+    // No `-u`: the lease reads the remote-tracking ref, which a plain push
+    // writes too (the fetch refspec maps it). Tracking config would add a
+    // `[branch "<name>"]` section to the repo's ONE shared config for every
+    // agent branch, kept for as long as the branch is (branches outlive
+    // their checkout, by design) — 6,4xx of them by 2026-12-01 made the file
+    // 718 KB, which every git command in every checkout parses (+10–26 ms of CPU per call, measured).
     outcome = await execPublish(
-      ["git", "push", lease.flag, "-u", publish.remote, branch],
+      ["git", "push", lease.flag, publish.remote, branch],
       undefined,
       root,
     );
