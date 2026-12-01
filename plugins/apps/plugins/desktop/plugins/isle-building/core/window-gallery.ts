@@ -31,7 +31,9 @@ import {
   mix,
   poly,
   polyKit,
+  rectPts,
   shrub,
+  snow,
   steps,
   stones,
   wash,
@@ -556,12 +558,15 @@ export const windowGallery: BuildingSpec = {
     oblique.fill(g, side, (pts) => polyKit.hatch(g, pts, r, 3.5, 0.16));
     oblique.inkFace(g, side, 1.3);
     // the spire: the face that recedes, then the front one
-    oblique.fill(g, SPIRE.side, (pts) =>
-      shingles(g, pts, r, { base: "#55585d", rowH: 6.5, w: 9 }),
-    );
-    oblique.fill(g, SPIRE.front, (pts) =>
-      shingles(g, pts, r, { base: "#6b6e73", rowH: 6.5, w: 9 }),
-    );
+    // (under snow: thin on the steep slates)
+    oblique.fill(g, SPIRE.side, (pts) => {
+      shingles(g, pts, r, { base: "#55585d", rowH: 6.5, w: 9 });
+      if (s.snow) snow.cover(g, pts, { thick: 0.7 });
+    });
+    oblique.fill(g, SPIRE.front, (pts) => {
+      shingles(g, pts, r, { base: "#6b6e73", rowH: 6.5, w: 9 });
+      if (s.snow) snow.cover(g, pts, { thick: 0.7 });
+    });
     seg(g, TIP[0], TIP[1] + 3, TIP[0], TIP[1] - 9);
     bar(g, 1.6, IRON, null);
     disc(g, TIP[0], TIP[1] - 10, 2.6);
@@ -629,6 +634,8 @@ export const windowGallery: BuildingSpec = {
       );
       g.fill();
     }
+    // a dusting on the glass, under its bars
+    if (s.snow) snow.cover(g, glass, { thick: 0.5 });
     g.strokeStyle = "#3d3a35";
     g.lineWidth = 1.5;
     for (let x = L - 8; x < TOWER_L; x += 13) {
@@ -644,6 +651,8 @@ export const windowGallery: BuildingSpec = {
     g.stroke();
     seg(g, L - 8 + lean, -36 - HALL_H, TOWER_L, -36 - HALL_H);
     bar(g, 2.6, IRON, "rgba(230,236,240,.25)");
+    // snow along the ridge, the cresting standing out of it
+    if (s.snow) snow.cap(g, L - 8 + lean, TOWER_L, -37.3 - HALL_H, 2);
     for (let x = L - 2 + lean; x < TOWER_L - 4; x += 13) {
       seg(g, x, -37 - HALL_H, x, -43 - HALL_H);
       bar(g, 1.2, IRON, null);
@@ -707,6 +716,7 @@ export const windowGallery: BuildingSpec = {
       r,
       { blob: 5, shadeA: 0.2, lw: 1.2 },
     );
+    if (s.snow) snow.cap(g, L - 3, R + 3, BASE - 5, 2); // the string course's ledge
     // the backdrop's opening: a dark recess (the canvas is drawn live), its oak
     // surround, the rollers the canvas winds between
     const [dx, dy, dw, dh] = DROP;
@@ -781,6 +791,7 @@ export const windowGallery: BuildingSpec = {
       frame: "#4a3a2c",
       sill: "#b3ab98",
     });
+    if (s.snow) snow.cap(g, 79, 109, -93, 2); // its sill
     // the door under its canvas awning
     doorArch(g, 0, 0, 34, 58, r, { col: mix(accent(s.hue), "#5e4a36", 0.3) });
     ink(g, 0.9, 0.7);
@@ -814,6 +825,7 @@ export const windowGallery: BuildingSpec = {
     }
     g.globalAlpha = 1;
     g.restore();
+    if (s.snow) snow.cover(g, awn, { thick: 0.85 }); // the awning's canvas
     for (let i = -3; i < 3; i++) {
       g.beginPath();
       g.arc(i * 11 + 5.5, -63, 5.5, 0, Math.PI);
@@ -830,6 +842,9 @@ export const windowGallery: BuildingSpec = {
       oblique.onTop(g, SHELF, () => {
         g.fillStyle = "#a08a68";
         g.fillRect(x0, 0, x1 - x0, 7);
+        // snow on the shelf's board, round what stands on it
+        if (s.snow)
+          snow.cover(g, rectPts(x0, 0, x1, 7), { eave: null, thick: 0.85 });
         ink(g, 0.9, 0.7);
         g.strokeRect(x0, 0, x1 - x0, 7);
       });
@@ -863,6 +878,7 @@ export const windowGallery: BuildingSpec = {
       [0, 76, "#b09058"],
     ] as const;
     for (const [kind, x, col] of THINGS) kept(g, r, kind, x, col);
+    if (s.snow) snow.cap(g, -46, -30, SHELF - 12, 2); // the box's lid
     // the lamp at the shelf's end (its light is drawn live)
     g.fillStyle = IRON;
     g.fillRect(89, SHELF - 3, 10, 3);

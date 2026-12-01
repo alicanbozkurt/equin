@@ -116,7 +116,6 @@ import {
   drawSerpent,
   drawSnow,
   Fireworks,
-  isSnowSeason,
   type SnowLight,
   Pokes,
   SERPENT_REACH,
@@ -233,6 +232,8 @@ export interface EngineOptions {
    * page's frames paying for them.
    */
   readonly workers: boolean;
+  /** Whether snow lies on the island as it opens (`setSnow` changes it). */
+  readonly snow: boolean;
   /**
    * Where a previous engine on this page left off (its `viewState()`): the
    * hero and the camera come back there, and the title card's drift is
@@ -461,8 +462,10 @@ export class IsleEngine {
     readonly t0: number;
     readonly at: { x: number; y: number; z: number; vw: number; vh: number };
   } | null = null;
-  private readonly sprites: SpriteSet = makeSprites();
-  private readonly rnd = this.sprites.rnd;
+  /** The scenery's sprites, painted for the season (`setSnow` swaps the set). */
+  private sprites: SpriteSet;
+  /** The engine's own stream (ripples, clouds, villagers, the easter eggs draw from it). */
+  private readonly rnd = seeded(20251112);
   /** The open sea's texture, once baked (its bake job until then): tiles drawn before it are not final. */
   private oceanPat: CanvasPattern | null = null;
   private oceanJob: Job<HTMLCanvasElement> | null = null;
@@ -517,6 +520,8 @@ export class IsleEngine {
   private buildings: SceneBuilding[] = [];
   private hidden = new Set<string>();
   private time: TimeOfDay = "day";
+  /** Snow lies on the island and falls over it (December; `setSnow`). */
+  private snow: boolean;
   private readonly lease: PoolLease | null;
   /** A worker's job failed (a bug, not an absence of workers): thrown by the next frame. */
   private failure: Error | null = null;
@@ -680,6 +685,8 @@ export class IsleEngine {
     this.canvas.style.cursor = "grab";
     stage.appendChild(this.canvas);
     this.g = ctx2d(this.canvas);
+    this.snow = opts.snow;
+    this.sprites = makeSprites(this.snow);
     this.lease = opts.workers ? leaseBakePool() : null;
     this.art = this.newArt();
     this.solids = new SolidMasks(this.lease?.pool ?? null, (err) => {
@@ -840,6 +847,7 @@ export class IsleEngine {
   private newArt(): BuildingArt {
     const pool = this.lease?.pool ?? null;
     return new BuildingArt(
+      this.snow,
       pool
         ? (c, bounds) =>
             createImageBitmap(c)
@@ -873,22 +881,35 @@ export class IsleEngine {
     this.realize();
   }
 
+  /**
+   * Snow comes or goes: everything painted for the other season is painted
+   * again — the ground and its previews, the scenery's sprites, every building
+   * and tile — the island cross-fading from how it looked.
+   */
+  setSnow(snow: boolean): void {
+    if (snow === this.snow) return;
+    this.fadeFromNow();
+    this.snow = snow;
+    this.sprites = makeSprites(snow);
+    this.furniture?.setSprites(this.sprites);
+    this.art.stop();
+    this.art = this.newArt();
+    this.hoverFx.clear();
+    this.tileCache.clear();
+    this.tilePixels = 0;
+    this.ground.clear();
+    this.gJobs.clear();
+    this.previewJobs = [];
+    this.previews.clear();
+    this.islandKey = ""; // the islands' previews are asked for again
+    this.prevIslands = [];
+    for (const b of this.buildings) b.state.snow = snow;
+    this.realize();
+  }
+
   setTime(time: TimeOfDay): void {
     if (time === this.time) return;
-    // the world already shown cross-fades from its old light (the painted art and tiles re-bake under it);
-    // a first light set before anything showed is simply the light it opens in
-    if (this.readySent && !this.opts.reducedMotion && this.vw > 0) {
-      const c = this.timeFade?.c ?? canvas(1, 1);
-      c.width = this.canvas.width;
-      c.height = this.canvas.height;
-      ctx2d(c).drawImage(this.canvas, 0, 0);
-      const { x, y, z } = this.cam;
-      this.timeFade = {
-        c,
-        t0: performance.now(),
-        at: { x, y, z, vw: this.vw, vh: this.vh },
-      };
-    }
+    this.fadeFromNow();
     this.time = time;
     if (time === "night") {
       this.wolf.nightfall();
@@ -903,6 +924,26 @@ export class IsleEngine {
     for (const b of this.buildings) {
       b.state.night = time === "night";
       b.state.dusk = time === "dusk";
+    }
+  }
+
+  /**
+   * The world already shown cross-fades from how it looks now (the painted art
+   * and tiles re-bake under it); a light or a season set before anything
+   * showed is simply the one it opens in.
+   */
+  private fadeFromNow(): void {
+    if (this.readySent && !this.opts.reducedMotion && this.vw > 0) {
+      const c = this.timeFade?.c ?? canvas(1, 1);
+      c.width = this.canvas.width;
+      c.height = this.canvas.height;
+      ctx2d(c).drawImage(this.canvas, 0, 0);
+      const { x, y, z } = this.cam;
+      this.timeFade = {
+        c,
+        t0: performance.now(),
+        at: { x, y, z, vw: this.vw, vh: this.vh },
+      };
     }
   }
 
@@ -964,6 +1005,7 @@ export class IsleEngine {
       t: 0,
       night: this.time === "night",
       dusk: this.time === "dusk",
+      snow: this.snow,
       hue: app.hue,
       shade,
       rnd: seeded(strHash(app.id)),
@@ -1110,10 +1152,10 @@ export class IsleEngine {
         !this.previews.has(I.id) &&
         !this.previewJobs.some((j) => j.I === I)
       ) {
-        const remote = this.pixelJob((pool) => pool.preview(M, I));
+        const remote = this.pixelJob((pool) => pool.preview(M, I, this.snow));
         this.previewJobs.push({
           I,
-          job: { it: bakePreview(M, I, remote), px: remote },
+          job: { it: bakePreview(M, I, this.snow, remote), px: remote },
         });
       }
     const changed = [
@@ -1535,10 +1577,10 @@ export class IsleEngine {
       if (!j) {
         if (pool?.working && remote >= pool.size * JOBS_PER_WORKER) continue;
         const near = islandsNearTile(layout.islands, tx, ty);
-        const px = this.pixelJob((p) => p.ground(M, tx, ty, near));
+        const px = this.pixelJob((p) => p.ground(M, tx, ty, near, this.snow));
         if (px) remote++;
         j = {
-          it: bakeGroundTile(M, tx, ty, near, furniture, px),
+          it: bakeGroundTile(M, tx, ty, near, furniture, this.snow, px),
           px,
         };
         this.gJobs.set(best, j);
@@ -1714,19 +1756,20 @@ export class IsleEngine {
         q.y + q.r + 20 > Y0 &&
         q.y - q.r - 20 < Y1,
     );
-    for (const q of squares) paintSquareVerge(tg, q); // under the roads: a road runs into its square
-    paintRoads(tg, layout.roads, X0, Y0, X1, Y1);
+    for (const q of squares) paintSquareVerge(tg, q, this.snow); // under the roads: a road runs into its square
+    paintRoads(tg, layout.roads, X0, Y0, X1, Y1, this.snow);
     const G = this.ground.get(tileKey(tx, ty));
     const objs = scene.tileObjs.get(tileKey(tx, ty)) ?? [];
     let filled = !!(G && drawReeds(og, G.reeds, X0, Y0, X1, Y1)); // reeds first: a bridge crosses over them
-    if (paintBridges(og, layout.roads, X0, Y0, X1, Y1)) filled = true;
-    for (const q of squares) paintSquare(tg, q);
+    if (paintBridges(og, layout.roads, X0, Y0, X1, Y1, this.snow))
+      filled = true;
+    for (const q of squares) paintSquare(tg, q, this.snow);
     for (const p of layout.lots)
       if (
         Math.abs(p.x - (X0 + X1) / 2) < TILE / 2 + 160 &&
         Math.abs(p.y - (Y0 + Y1) / 2) < TILE / 2 + 120
       )
-        paintLot(tg, p);
+        paintLot(tg, p, this.snow);
     for (const f of layout.ferries) {
       tg.strokeStyle = "rgba(240,236,220,.55)";
       tg.lineWidth = 2.2;
@@ -3005,7 +3048,13 @@ export class IsleEngine {
       for (const p of layout.lots) {
         const a = this.lotFx.get(p.id);
         if (a && vis(p.x, p.y, 120))
-          paintLotSprouts(g, p, easeIO(a), this.opts.reducedMotion ? 0 : t);
+          paintLotSprouts(
+            g,
+            p,
+            easeIO(a),
+            this.opts.reducedMotion ? 0 : t,
+            this.snow,
+          );
       }
 
     // --- the object layer, from tiles
@@ -3580,7 +3629,7 @@ export class IsleEngine {
     // map labels under the speech bubbles: a line being said is read over the district name it passes
     this.drawLabels(dt, z, night);
     this.drawChatter(t, z);
-    if (!this.opts.reducedMotion && isSnowSeason(new Date())) {
+    if (!this.opts.reducedMotion && this.snow) {
       world2screen();
       drawSnow(g, x0, y0, x1, y1, z, t, SNOW_LIGHT[this.time]);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -4054,7 +4103,13 @@ export class IsleEngine {
     dd = Math.atan2(Math.sin(dd), Math.cos(dd));
     v.facing += dd * Math.min(1, dt * 10);
     if (!v.chat || t > v.chat.until + TALK_PAUSE) {
-      const line = pickLine(this.chatterPlace(v), night, this.rnd, v.lastLine);
+      const line = pickLine(
+        this.chatterPlace(v),
+        night,
+        this.snow,
+        this.rnd,
+        v.lastLine,
+      );
       v.lastLine = line;
       v.chat = { line, t0: t, until: t + TALK_SHOW + line.length * 0.03 };
     }

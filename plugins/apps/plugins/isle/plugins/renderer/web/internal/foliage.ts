@@ -5,6 +5,8 @@
 // Thirteen trees — eight broadleaves from sapling to old oak, three conifers,
 // two in autumn colour — in the order the furniture indexes them, each painted
 // from its own seeded stream when a tile first shows it (`lazySprite`).
+// In December each is painted again under snow, from a second stream of its
+// own: the leaves' stream runs exactly as in summer, so both stand alike.
 
 import {
   footGrass,
@@ -44,6 +46,13 @@ const BARK = {
   pine: ["#866046", "#51382a", "#ac8463"],
   spruce: ["#514335", "#30271e", "#6e5c49"],
 } as const satisfies Record<string, Bark>;
+
+/** Snow in the light, snow turned from it, and a shadow cast on snowy ground. */
+export const SNOW = (a: number): string => `rgba(246,248,250,${a})`;
+export const SNOW_SHADE = (a: number): string => `rgba(150,172,208,${a})`;
+export const SNOW_CAST = "rgba(70,92,140,.23)";
+/** One thing's shade on the snow lying on the thing below it. */
+const SNOW_UNDER = "rgba(84,102,140,.42)";
 
 interface Lobe {
   readonly p0: Pt;
@@ -110,6 +119,89 @@ interface MassLook {
   readonly dab?: number;
   /** Dabs stretched sideways (needles). */
   readonly stretch?: number;
+  /** December: the snow's own stream, and how much of it the leaves hold (1: a full fall). */
+  readonly snow?: Rnd;
+  readonly snowAmt?: number;
+}
+
+/**
+ * Snow on a mass (inside its clip): a cap on each lobe that looks up, deeper
+ * on the lit masses, a wash and dabs over its upper left, cool where it turns
+ * from the light. The mass's lower right keeps its leaves.
+ */
+function snowOnMass(
+  g: Ctx,
+  m: Mass,
+  sn: Rnd,
+  lit: number,
+  amt: number,
+  sx: number,
+): void {
+  const k = amt * Math.max(0.25, Math.min(1, 0.62 + lit * 0.45));
+  const R = Math.max(m.rx, m.ry);
+  const gr = g.createRadialGradient(
+    m.cx - m.rx * 0.3,
+    m.cy - m.ry * 0.6,
+    R * 0.1,
+    m.cx - m.rx * 0.15,
+    m.cy - m.ry * 0.3,
+    R,
+  );
+  gr.addColorStop(0, SNOW(0.5 * k));
+  gr.addColorStop(0.55, SNOW(0.22 * k));
+  gr.addColorStop(1, SNOW(0));
+  g.fillStyle = gr;
+  g.fillRect(m.cx - R * 1.5, m.cy - R * 1.5, R * 3, R * 3);
+  for (const l of m.lobes) {
+    const up = -(Math.cos(l.am) * 0.45 + Math.sin(l.am) * 0.89); // > 0: it looks at the sky
+    const bare = sn() > 0.42 + amt * 0.5;
+    const deep = (0.2 + up * 0.34 * k + sn() * 0.12) * 2;
+    if (up < 0.1 || bare) continue;
+    const mx = (l.p0[0] + l.p1[0]) / 2;
+    const my = (l.p0[1] + l.p1[1]) / 2;
+    // the lobe's own scallop, closed by an edge sagging into the mass
+    const cap = (d: number): Path2D => {
+      const P = new Path2D();
+      P.moveTo(l.p0[0], l.p0[1]);
+      P.quadraticCurveTo(l.c[0], l.c[1], l.p1[0], l.p1[1]);
+      P.quadraticCurveTo(
+        mx + (m.cx - mx) * d,
+        my + (m.cy - my) * d,
+        l.p0[0],
+        l.p0[1],
+      );
+      P.closePath();
+      return P;
+    };
+    g.save();
+    g.translate(1, 1.8);
+    g.fillStyle = SNOW_SHADE(0.5);
+    g.fill(cap(deep + 0.14));
+    g.restore();
+    const P = cap(deep);
+    g.fillStyle = SNOW(0.56 + 0.34 * k);
+    g.fill(P);
+    if (Math.cos(l.am) > 0.45) {
+      g.fillStyle = SNOW_SHADE(0.38);
+      g.fill(P);
+    }
+  }
+  const n = ((m.rx * m.ry * 3.14) / 24) * k;
+  for (let i = 0; i < n; i++) {
+    const a = sn() * 6.283;
+    const d = Math.sqrt(sn());
+    const ux = Math.cos(a) * d;
+    const uy = Math.sin(a) * d;
+    const t = -ux * 0.5 - uy * 0.82 - sn() * 0.5;
+    const w = (1.4 + sn() * 2.2) * sx;
+    const h = 0.9 + sn() * 1.2;
+    const rot = sx > 1 ? (sn() - 0.5) * 0.5 : sn() * 3.1;
+    if (t < 0.02) continue;
+    g.fillStyle = t < 0.2 ? SNOW_SHADE(0.6) : SNOW(0.72 + sn() * 0.2);
+    g.beginPath();
+    g.ellipse(m.cx + ux * m.rx * 1.1, m.cy + uy * m.ry * 1.1, w, h, rot, 0, 7);
+    g.fill();
+  }
 }
 
 /**
@@ -199,6 +291,7 @@ function paintMass(
       g.stroke();
     }
   }
+  if (o.snow && !o.back) snowOnMass(g, m, o.snow, lit, o.snowAmt ?? 1, sx);
   g.restore();
   g.lineCap = "round";
   for (const l of m.lobes) {
@@ -219,7 +312,14 @@ function paintMass(
 }
 
 /** The shadow a crown casts on the ground, to the lower right: one leafy-edged shape (a single fill, so an even wash). */
-function castShadow(g: Ctx, rnd: Rnd, cw: number, tw: number, len = 1): void {
+function castShadow(
+  g: Ctx,
+  rnd: Rnd,
+  cw: number,
+  tw: number,
+  len: number,
+  snow: boolean,
+): void {
   const sh = new Path2D();
   const sx = cw * 0.34 * len;
   const sy = cw * 0.075;
@@ -242,7 +342,8 @@ function castShadow(g: Ctx, rnd: Rnd, cw: number, tw: number, len = 1): void {
   sh.lineTo(sx * 0.7, sy * 0.5 + 4);
   sh.lineTo(tw * 0.5, 3.5);
   sh.closePath();
-  g.fillStyle = "rgba(34,40,24,.27)";
+  // (on snow the shadow is the sky's blue, and lighter)
+  g.fillStyle = snow ? SNOW_CAST : "rgba(34,40,24,.27)";
   g.fill(sh);
 }
 
@@ -255,6 +356,8 @@ interface TrunkSpec {
   readonly flare: number;
   readonly bark: Bark;
   readonly birch?: boolean;
+  /** December: the snow's own stream. */
+  readonly snow?: Rnd | undefined;
 }
 
 /** A trunk from the ground up → where its axis runs (x at height fraction t). */
@@ -348,6 +451,24 @@ function trunk(g: Ctx, rnd: Rnd, T: TrunkSpec): (t: number) => number {
       g.stroke();
     }
   g.restore();
+  if (T.snow) {
+    // a thin broken line of snow driven against the bark's lit side
+    const sn = T.snow;
+    g.strokeStyle = SNOW(0.8);
+    g.lineWidth = 1;
+    g.lineCap = "round";
+    for (let i = 0; i < N; i++) {
+      const [x0, y0] = L[i]!;
+      const [x1, y1] = L[i + 1]!;
+      const a = sn() * 0.3;
+      const b = 0.55 + sn() * 0.4;
+      if (sn() < 0.4) continue;
+      g.beginPath();
+      g.moveTo(x0 + (x1 - x0) * a + 0.9, y0 + (y1 - y0) * a);
+      g.lineTo(x0 + (x1 - x0) * b + 0.9, y0 + (y1 - y0) * b);
+      g.stroke();
+    }
+  }
   penLine(g, L, rnd, 1.05, 0.78, 0.5);
   penLine(g, Rr, rnd, 1.2, 0.85, 0.5);
   // roots gripping the ground
@@ -387,6 +508,7 @@ function limb(
   w: number,
   bark: Bark,
   twigs: number,
+  snow: boolean,
 ): void {
   const cx = a[0] + (b[0] - a[0]) * 0.62;
   const cy = a[1] + (b[1] - a[1]) * 0.22;
@@ -413,6 +535,8 @@ function limb(
   seg(0.5, 1, w * 0.55, bark[0]);
   seg(0, 0.9, Math.max(0.8, w * 0.32), tone(bark[1], 0.75), w * 0.22);
   seg(0.05, 0.8, Math.max(0.6, w * 0.2), tone(bark[2], 0.6), -w * 0.26);
+  // snow along the bough's back
+  if (snow) seg(0.1, 0.85, Math.max(0.8, w * 0.26), SNOW(0.85), -w * 0.3);
   for (let i = 0; i < twigs; i++) {
     const [x, y] = q(0.45 + rnd() * 0.45);
     const dir = (b[0] > a[0] ? 1 : -1) * (rnd() < 0.7 ? 1 : -1);
@@ -463,7 +587,13 @@ interface Broadleaf {
   readonly shadow?: number;
 }
 
-function broadleaf(key: string, S: Broadleaf, fit: SpriteBox): Sprite {
+function broadleaf(
+  key: string,
+  S: Broadleaf,
+  fit: SpriteBox,
+  /** How much snow its leaves hold: 0 none (any other season), 1 a full fall. */
+  snowAmt: number,
+): Sprite {
   const cw = S.cw;
   const H = S.h;
   const L = cw * 0.6 + 8 + Math.abs(S.lean);
@@ -472,16 +602,20 @@ function broadleaf(key: string, S: Broadleaf, fit: SpriteBox): Sprite {
   const B = cw * 0.22 + 10;
   const draw = (g: Ctx) => {
     const rnd = seeded(strHash(`isle:tree:${key}`));
+    const sn = snowAmt > 0 ? seeded(strHash(`isle:snow:${key}`)) : undefined;
     const pal = LEAF[S.pal];
     const bark = BARK[S.bark];
-    castShadow(g, rnd, cw, S.tw, S.shadow ?? 1);
+    castShadow(g, rnd, cw, S.tw, S.shadow ?? 1, !!sn);
     const th = S.trunkH + S.ch * (S.into ?? 0.5);
     const rx = cw / 2;
     const ry = S.ch / 2;
     const cx = S.lean;
     const cy = -(S.trunkH + S.ch / 2);
     const flat = S.flat ?? 0.82;
-    const look: MassLook = { stretch: S.stretch };
+    const look: MassLook = {
+      ...(S.stretch === undefined ? {} : { stretch: S.stretch }),
+      ...(sn ? { snow: sn, snowAmt } : {}),
+    };
     const ms: {
       x: number;
       y: number;
@@ -572,6 +706,7 @@ function broadleaf(key: string, S: Broadleaf, fit: SpriteBox): Sprite {
       flare: S.tw * 0.7,
       bark,
       birch: S.bark === "birch",
+      snow: sn,
     });
     const top = cy - ry;
     const lw = S.tw * 0.42;
@@ -592,6 +727,7 @@ function broadleaf(key: string, S: Broadleaf, fit: SpriteBox): Sprite {
         lw * (1.25 - t * 0.6),
         bark,
         S.twigs ?? 2,
+        !!sn,
       );
     }
     // the lit masses, the lowest in front, each shading what is below it
@@ -605,7 +741,7 @@ function broadleaf(key: string, S: Broadleaf, fit: SpriteBox): Sprite {
       g.save();
       g.globalCompositeOperation = "source-atop";
       g.translate(2, 3.5);
-      g.fillStyle = tone(pal[0], 0.5);
+      g.fillStyle = sn ? SNOW_UNDER : tone(pal[0], 0.5);
       g.fill(M.P);
       g.restore();
       paintMass(g, M, pal, rnd, lit, look);
@@ -639,6 +775,7 @@ function spruce(
   key: string,
   S: { readonly h: number; readonly w: number; readonly tiers: number },
   fit: SpriteBox,
+  snow: boolean,
 ): Sprite {
   const w = S.w;
   const H = S.h;
@@ -649,7 +786,8 @@ function spruce(
   const B = w * 0.2 + 10;
   const draw = (g: Ctx) => {
     const rnd = seeded(strHash(`isle:tree:${key}`));
-    castShadow(g, rnd, w * 0.9, w * 0.1, 1.15);
+    const sn = snow ? seeded(strHash(`isle:snow:${key}`)) : undefined;
+    castShadow(g, rnd, w * 0.9, w * 0.1, 1.15, snow);
     trunk(g, rnd, {
       h: H * 0.34,
       w0: w * 0.12,
@@ -657,6 +795,7 @@ function spruce(
       lean: 0,
       flare: w * 0.06,
       bark: BARK.spruce,
+      snow: sn,
     });
     const n = S.tiers;
     const lean = (rnd() - 0.5) * w * 0.12;
@@ -698,7 +837,7 @@ function spruce(
       g.save();
       g.translate(1.5, 3);
       g.globalCompositeOperation = "source-atop";
-      g.fillStyle = tone(pal[0], 0.55);
+      g.fillStyle = sn ? SNOW_UNDER : tone(pal[0], 0.55);
       g.fill(P);
       g.restore();
       g.save();
@@ -732,6 +871,79 @@ function spruce(
         g.moveTo(x, yy);
         g.lineTo(x + u * 2.6 + (rnd() - 0.5), yy + 2.2 + rnd() * 1.6);
         g.stroke();
+      }
+      if (sn) {
+        // snow on the tier's boughs: a pad above each hanging tip, the needles' ends still green under it
+        for (let k = 0; k < nl; k++) {
+          const u = ((k + 0.5) / nl) * 2 - 1;
+          const px = cx + u * hw * 0.96 + (sn() - 0.5) * 2;
+          const py = y + droop(u) - th * 0.2 - sn() * 2.5;
+          const prx = (hw / nl) * (0.74 + sn() * 0.2);
+          const pry = th * 0.1 + 1 + sn() * 1.2;
+          const rot = u * 0.28;
+          g.fillStyle = SNOW_SHADE(0.55);
+          g.beginPath();
+          g.ellipse(px + 0.8, py + 1.8, prx, pry, rot, 0, 7);
+          g.fill();
+          g.fillStyle = SNOW(u > 0.35 ? 0.62 : 0.9);
+          g.beginPath();
+          g.ellipse(px, py, prx, pry, rot, 0, 7);
+          g.fill();
+          if (u > 0.35) {
+            g.fillStyle = SNOW_SHADE(0.3);
+            g.fill();
+          }
+        }
+        // a white lip down both edges of the tier, heavier at the tips
+        for (const [end, sd] of [
+          [first, -1],
+          [last, 1],
+        ] as const) {
+          g.strokeStyle = SNOW(sd < 0 ? 0.9 : 0.66);
+          g.lineWidth = 3.2;
+          g.lineCap = "round";
+          g.beginPath();
+          g.moveTo(ax, ay);
+          g.quadraticCurveTo(
+            cx + sd * hw * 0.62,
+            y - th * 0.42,
+            end[0],
+            end[1],
+          );
+          g.stroke();
+          g.fillStyle = sd < 0 ? SNOW(0.92) : SNOW_SHADE(0.7);
+          g.beginPath();
+          g.ellipse(
+            end[0] - sd * hw * 0.16,
+            end[1] - th * 0.1,
+            hw * 0.2 + 1.5,
+            th * 0.07 + 1.2,
+            sd * 0.5,
+            0,
+            7,
+          );
+          g.fill();
+        }
+        // needles pricking through, and loose flakes held among them
+        for (let k = 0; k < (hw * th) / 60; k++) {
+          const u = sn() * 2 - 1;
+          const v = 0.35 + sn() * 0.6;
+          const x = cx + u * hw * (0.15 + v * 0.85);
+          const yy = ay + v * (th + 2);
+          if (sn() < 0.45) {
+            g.strokeStyle = tone(pal[u > 0.2 ? 1 : 2], 0.8);
+            g.lineWidth = 0.9;
+            g.beginPath();
+            g.moveTo(x, yy);
+            g.lineTo(x + u * 2.4, yy + 2.6);
+            g.stroke();
+          } else {
+            g.fillStyle = u > 0.3 ? SNOW_SHADE(0.6) : SNOW(0.8);
+            g.beginPath();
+            g.ellipse(x, yy, 1.2 + sn() * 1.6, 0.8 + sn() * 0.8, u * 0.4, 0, 7);
+            g.fill();
+          }
+        }
       }
       g.restore();
       g.lineCap = "round";
@@ -816,10 +1028,11 @@ const BIRCH = {
 } as const;
 
 /** The island's trees: 0..7 broadleaves, 8..10 conifers; and two in autumn colour. */
-export function makeTrees(): {
+export function makeTrees(snow: boolean): {
   readonly trees: readonly Sprite[];
   readonly autumn: readonly Sprite[];
 } {
+  const FALL = snow ? 1 : 0;
   const trees = [
     broadleaf(
       "ash",
@@ -838,6 +1051,7 @@ export function makeTrees(): {
         lean: 3,
       },
       leafBox(31),
+      FALL,
     ),
     broadleaf(
       "sapling",
@@ -858,6 +1072,7 @@ export function makeTrees(): {
         lean: -2,
       },
       leafBox(29),
+      FALL,
     ),
     broadleaf(
       "birch",
@@ -873,6 +1088,7 @@ export function makeTrees(): {
         lean: 5,
       },
       leafBox(35),
+      FALL,
     ),
     broadleaf(
       "beech",
@@ -888,6 +1104,7 @@ export function makeTrees(): {
         lean: -3,
       },
       leafBox(33),
+      FALL,
     ),
     broadleaf(
       "oak",
@@ -904,6 +1121,7 @@ export function makeTrees(): {
         lean: 3,
       },
       leafBox(39),
+      FALL,
     ),
     broadleaf(
       "birch2",
@@ -918,6 +1136,7 @@ export function makeTrees(): {
         lean: -6,
       },
       leafBox(37),
+      FALL,
     ),
     broadleaf(
       "oak-old",
@@ -936,6 +1155,7 @@ export function makeTrees(): {
         lean: -4,
       },
       leafBox(43),
+      FALL,
     ),
     broadleaf(
       "beech-old",
@@ -953,9 +1173,10 @@ export function makeTrees(): {
         lean: 4,
       },
       leafBox(41),
+      FALL,
     ),
-    spruce("spruce-young", { h: 122, w: 66, tiers: 6 }, pineBox(26)),
-    spruce("spruce", { h: 184, w: 92, tiers: 8 }, pineBox(30)),
+    spruce("spruce-young", { h: 122, w: 66, tiers: 6 }, pineBox(26), snow),
+    spruce("spruce", { h: 184, w: 92, tiers: 8 }, pineBox(30), snow),
     broadleaf(
       "pine",
       {
@@ -980,8 +1201,10 @@ export function makeTrees(): {
         shadow: 0.9,
       },
       pineBox(34),
+      FALL,
     ),
   ];
+  // (the two in autumn colour hold less: their russet and gold still show under it)
   const autumn = [
     broadleaf(
       "beech-russet",
@@ -997,6 +1220,7 @@ export function makeTrees(): {
         lean: 3,
       },
       leafBox(32),
+      snow ? 0.62 : 0,
     ),
     broadleaf(
       "birch-gold",
@@ -1012,22 +1236,24 @@ export function makeTrees(): {
         lean: -4,
       },
       leafBox(36),
+      snow ? 0.62 : 0,
     ),
   ];
   return { trees, autumn };
 }
 
 /** Four bushes: a few leaf masses over their twigs, two of them in flower or berry. */
-export function makeBushes(): Sprite[] {
+export function makeBushes(snow: boolean): Sprite[] {
   return (["oak", "beech", "spruce", "birch"] as const).map((p, i) => {
     const s = i + 1;
     const pal = LEAF[p];
     return lazySprite(70, 50, 35, 42, (g) => {
       const rnd = seeded(7001 + s * 131);
+      const sn = snow ? seeded(9001 + s * 131) : undefined;
       const sh = new Path2D();
       sh.addPath(leafMass(8, 1, 20, 6, rnd, 8).P);
       sh.addPath(leafMass(18, 2, 12, 4.5, rnd, 8).P);
-      g.fillStyle = "rgba(34,40,24,.27)";
+      g.fillStyle = sn ? SNOW_CAST : "rgba(34,40,24,.27)";
       g.fill(sh);
       g.strokeStyle = "#4a3b2a";
       g.lineWidth = 1.5;
@@ -1062,11 +1288,12 @@ export function makeBushes(): Sprite[] {
         g.save();
         g.globalCompositeOperation = "source-atop";
         g.translate(1.5, 2.5);
-        g.fillStyle = tone(pal[0], 0.5);
+        g.fillStyle = sn ? SNOW_UNDER : tone(pal[0], 0.5);
         g.fill(M.P);
         g.restore();
         paintMass(g, M, pal, rnd, (-x / 16) * 0.5 - ((y + 12) / 10) * 0.6, {
           dab: 10,
+          ...(sn ? { snow: sn } : {}),
         });
       }
       if (s % 2 === 0)

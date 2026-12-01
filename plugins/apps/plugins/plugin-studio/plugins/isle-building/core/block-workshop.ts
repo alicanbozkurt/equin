@@ -25,6 +25,7 @@ import {
   poly,
   polyKit,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -213,12 +214,24 @@ function tabDepth(
   pts: readonly Pt[],
   mat: string,
   cut: Face | null,
+  snowy: boolean,
 ): void {
   const rim = oblique.rim(pts, PD);
   const col = (k: number) => (up: number) =>
     mix(mix(mat, "#1c1814", k), mat, up * 0.8);
   if (area(pts) > 0) {
-    oblique.paintRim(g, rim, col(0.36));
+    if (!snowy) {
+      oblique.paintRim(g, rim, col(0.36));
+      return;
+    }
+    // snow on the knob's top, where its rim faces the sky; its ink goes over it
+    oblique.paintRim(g, rim, col(0.36), 0);
+    for (const { face, up } of rim.faces)
+      if (up > 0.5)
+        oblique.fill(g, face, (q) =>
+          snow.cover(g, q, { eave: null, thick: 0.95 * up }),
+        );
+    oblique.paintRim(g, { ...rim, faces: [] }, col(0.36));
     return;
   }
   const mouth = oblique.project(pts.map(([x, y]) => [x, 0, -y] as const));
@@ -278,7 +291,8 @@ type Tex = (path: () => void, box: Box) => void;
  * `side` a colour for a plain wash, or a material painted sheared along the
  * receding vector, so its courses and boards rise to the right — then its
  * front face in the material `tex` paints. `mat`: the material's plain colour,
- * for the thickness of its knobs and sockets.
+ * for the thickness of its knobs and sockets. `snowy`: snow lies on its top
+ * and its knobs' tops — "knobs" when another block stands on its top.
  */
 function piece(
   g: Ctx2D,
@@ -292,18 +306,26 @@ function piece(
   topCol: string | null,
   side: string | Tex | null,
   mat: string,
+  snowy: boolean | "knobs",
 ): void {
   const path = () => piecePath(g, x0, y0, x1, y1, tabs);
   const box: Box = [x0 - PAD, y0 - PAD, x1 + PAD, y1 + PAD];
   if (topCol)
-    oblique.fill(g, oblique.topFace(x0, x1, y0, PD), (top) =>
+    oblique.fill(g, oblique.topFace(x0, x1, y0, PD), (top) => {
       wash(g, () => poly(g, top), bbox(top), topCol, r, {
         blob: 4,
         var: 14,
         shadeA: 0.14,
         lw: 1.2,
-      }),
-    );
+      });
+      if (snowy === true) {
+        // snow on the block's top, its outline back over it
+        snow.cover(g, top, { lip: 2.5 });
+        poly(g, top);
+        ink(g, 1.2);
+        g.stroke();
+      }
+    });
   if (typeof side === "string")
     oblique.fill(g, oblique.sideFace(x1, y1, y0, PD), (face) =>
       wash(g, () => poly(g, face), bbox(face), side, r, {
@@ -341,6 +363,7 @@ function piece(
         : i === 1
           ? oblique.sideFace(x1, y1, y0, PD)
           : null,
+      snowy !== false,
     );
   });
   tex(path, box);
@@ -503,6 +526,8 @@ export const blockWorkshop: BuildingSpec = {
       mix(PC, "#6c6f73", 0.5),
       boardTex(PC, false, 8),
       PC,
+      // (the copper block stands on its top)
+      s.snow && "knobs",
     );
     piece(
       g,
@@ -516,6 +541,7 @@ export const blockWorkshop: BuildingSpec = {
       "#7a6a52",
       null,
       "#8a7253",
+      s.snow,
     );
     // the upper block: lime plaster in an oak frame
     piece(
@@ -530,6 +556,7 @@ export const blockWorkshop: BuildingSpec = {
       "#8d8676",
       "#857a62",
       "#cdc1a4",
+      s.snow,
     );
     g.save();
     piecePath(g, UP[0], UP[1], UP[2], UP[3], UPPER_TABS);
@@ -557,11 +584,19 @@ export const blockWorkshop: BuildingSpec = {
       null,
       null,
       "#aaa392",
+      // (the plaster block stands on its top)
+      s.snow && "knobs",
     );
-    windowRect(g, -78, -36, 22, 30, r, { arch: true, lit, sill: "#a49d8c" });
-    windowRect(g, 84, -42, 20, 26, r, { lit, frame: "#4a3a2c" });
-    windowRect(g, -96, -112, 16, 28, r, { arch: true, lit, frame: "#4a3a2c" });
-    windowRect(g, -58, -112, 16, 28, r, { arch: true, lit, frame: "#4a3a2c" });
+    for (const [x, y, w, h, o] of [
+      [-78, -36, 22, 30, { arch: true, lit, sill: "#a49d8c" }],
+      [84, -42, 20, 26, { lit, frame: "#4a3a2c" }],
+      [-96, -112, 16, 28, { arch: true, lit, frame: "#4a3a2c" }],
+      [-58, -112, 16, 28, { arch: true, lit, frame: "#4a3a2c" }],
+    ] as const) {
+      windowRect(g, x, y, w, h, r, o);
+      // snow on the sill
+      if (s.snow) snow.cap(g, x - 3, x + w + 3, y - 1, 2);
+    }
     doorArch(g, 0, 0, 34, 60, r, { col: A });
     steps(g, 0, 2, 38, 1, r);
     lantern(g, -30, -54, lit);
@@ -571,6 +606,8 @@ export const blockWorkshop: BuildingSpec = {
     bar(g, 6, "#7d6648", "rgba(255,240,210,.25)");
     seg(g, 0, JIB[1], JIB[0] + 6, JIB[1]);
     bar(g, 5, "#7d6648", "rgba(255,240,210,.25)");
+    // snow along the jib
+    if (s.snow) snow.cap(g, 4, JIB[0] + 6, JIB[1] - 2.5, 2.4);
     seg(g, 0, -186, 38, JIB[1]);
     bar(g, 3, "#6a563c", null);
     seg(g, 0, MAST + 6, JIB[0], JIB[1] - 3);
@@ -663,10 +700,21 @@ export const blockWorkshop: BuildingSpec = {
       "#8d8676",
       stoneTex,
       "#aaa392",
+      s.snow,
     );
     g.restore();
-    crate(g, -178, 26, 19, r);
-    crate(g, -170, 7, 15, r);
+    for (const [x, y, sz] of [
+      [-178, 26, 19],
+      [-170, 7, 15],
+    ] as const) {
+      crate(g, x, y, sz, r);
+      if (s.snow) {
+        // snow on the crate's top
+        const top = oblique.topFace(x, x + sz, y - sz, 5);
+        oblique.fill(g, top, (pts) => snow.cover(g, pts, { eave: null }));
+        oblique.inkFace(g, top, 0.9, 0.6);
+      }
+    }
     ivy(g, -113, -2, -78, r, 16);
     moss(g, -118, 118, 1, r, 20);
     tufts(g, -124, 132, 3, r, 30);

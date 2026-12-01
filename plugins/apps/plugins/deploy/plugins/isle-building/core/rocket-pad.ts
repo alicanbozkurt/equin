@@ -28,6 +28,7 @@ import {
   planks,
   poly,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -208,6 +209,12 @@ export const rocketPad: BuildingSpec = {
       ink(g, 1, 0.8);
       g.strokeRect(GX0 - 14, 0, GX1 - GX0 + 26, GD);
     });
+    if (s.snow) {
+      // snow on the stage's deck
+      const deck = oblique.topFace(GX0 - 14, GX1 + 12, STAGE - 6, GD);
+      oblique.fill(g, deck, (pts) => snow.cover(g, pts, { lip: 2.5 }));
+      oblique.inkFace(g, deck, 1, 0.8);
+    }
     const deckEnd = oblique.sideFace(GX1 + 12, STAGE, STAGE - 6, GD);
     oblique.fill(g, deckEnd, (pts) => {
       g.fillStyle = "#5e4d38";
@@ -257,6 +264,8 @@ export const rocketPad: BuildingSpec = {
         ] as const)
           rivet(g, x + dx, y + dy, 0.8);
       }
+      // snow on the girts, between the iron plates (the stage's own girt is behind its deck)
+      if (s.snow && y !== STAGE) snow.cap(g, GX0 + 5, GX1 - 5, y - 2.2, 2);
     }
     // grime on the timbers only: the lattice is open, and a streak across a gap hung in the air
     g.save();
@@ -271,6 +280,8 @@ export const rocketPad: BuildingSpec = {
     });
     seg(g, GX0 - 12, STAGE - 22, GX1 + 12, STAGE - 22);
     bar(g, 1.5, "#5a4a3a", null);
+    // snow along the stage's rail
+    if (s.snow) snow.cap(g, GX0 - 12, GX1 + 12, STAGE - 22.7, 1.8);
     for (const x of [GX0 - 12, GX0 + 14, GX1 - 14, GX1 + 12]) {
       seg(g, x, STAGE - 6, x, STAGE - 22);
       bar(g, 1.5, "#5a4a3a", null);
@@ -285,6 +296,8 @@ export const rocketPad: BuildingSpec = {
     bar(g, 3, "#4a443c", "rgba(220,220,210,.2)");
     seg(g, GX0 - 8, GT, 204, GT);
     bar(g, 6, "#6e573f", "rgba(255,240,210,.25)");
+    // snow along the jib
+    if (s.snow) snow.cap(g, GX0 - 8, 204, GT - 3, 2.6);
     seg(g, GX1, GT + 48, 194, GT + 3);
     bar(g, 3, "#7b6549", null);
     seg(g, GX1, GT, GX1, GT - 30);
@@ -467,6 +480,13 @@ export const rocketPad: BuildingSpec = {
         hl.addColorStop(0.45, "rgba(255,250,232,0)");
         g.fillStyle = hl;
         g.fillRect(-HW - 4, TIP, 2 * HW + 8, -TIP + 6);
+        // a small crown of snow on the nose: the rest slides off the tin
+        if (s.snow)
+          snow.crown(g, () => bodyPath(g), [-HW, TIP, HW, NB], {
+            reach: 0.17,
+            sag: -0.05,
+            thick: 0.75,
+          });
       },
     });
     seg(g, 0, TIP + 2, 0, TIP - 16);
@@ -514,6 +534,11 @@ export const rocketPad: BuildingSpec = {
     g.fillRect(MX - 6, -88, 12, 15);
     ink(g, 0.9);
     g.strokeRect(MX - 6, -88, 12, 15);
+    // snow on the mast's stone foot and its iron lamp box
+    if (s.snow) {
+      snow.cap(g, MX - 9, MX + 9, 3, 2.4);
+      snow.cap(g, MX - 6, MX + 6, -88.4, 2);
+    }
     disc(g, MX, -80.5, 3.6);
     g.fillStyle = lit ? "#ffd27a" : "#8c4a3a";
     g.fill();
@@ -525,11 +550,38 @@ export const rocketPad: BuildingSpec = {
       g.stroke();
     }
     // stores waiting for the hoist, fuel drums
-    crate(g, 204, 32, 17, r);
-    crate(g, 210, 14, 14, r);
-    crate(g, 228, 36, 13, r);
-    barrel(g, -72, 28, 9, r);
-    barrel(g, -94, 20, 9, r);
+    for (const [x, y, sz] of [
+      [204, 32, 17],
+      [210, 14, 14],
+      [228, 36, 13],
+    ] as const) {
+      crate(g, x, y, sz, r);
+      if (s.snow) {
+        // snow on the crate's top
+        const top = oblique.topFace(x, x + sz, y - sz, 5);
+        oblique.fill(g, top, (pts) => snow.cover(g, pts, { eave: null }));
+        oblique.inkFace(g, top, 0.9, 0.6);
+      }
+    }
+    for (const [x, y] of [
+      [-72, 28],
+      [-94, 20],
+    ] as const) {
+      barrel(g, x, y, 9, r);
+      if (s.snow) {
+        // snow on the drum's head
+        const head = () => {
+          g.beginPath();
+          g.ellipse(x, y - 20.7, 9, 3.42, 0, 0, TAU);
+        };
+        snow.crown(g, head, [x - 9, y - 24.12, x + 9, y - 17.28], {
+          reach: 0.8,
+        });
+        head();
+        ink(g, 1);
+        g.stroke();
+      }
+    }
     moss(g, -84, 154, 4, r, 16);
     tufts(g, -154, -56, 30, r, 11);
     tufts(g, 70, 182, 40, r, 11);

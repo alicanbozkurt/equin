@@ -27,6 +27,7 @@ import {
   poly,
   shingles,
   shrub,
+  snow,
   steps,
   tufts,
   wash,
@@ -64,7 +65,7 @@ const ROOF_D = 20;
 /**
  * One book-shaped storey lying flat, its spine toward us, from x0 to x1 on y0
  * and `h` tall: boarded spine with raised `bands` (their x), a striated
- * page-block end, the cover for a roof.
+ * page-block end, the cover for a roof (`snowy`: snow lying on what shows of it).
  */
 function book(
   g: Ctx2D,
@@ -75,17 +76,20 @@ function book(
   h: number,
   col: string,
   bands: readonly number[],
+  snowy: boolean,
 ): void {
   const yt = y0 - h;
   const faces = oblique.box({ x0, x1, yb: y0, yt, d: D });
-  oblique.fill(g, faces.top, (top) =>
+  oblique.fill(g, faces.top, (top) => {
     wash(g, () => poly(g, top), bbox(top), mix(col, "#6c6f73", 0.35), r, {
       blob: 6,
       var: 18,
       shadeA: 0.16,
       lw: 1.4,
-    }),
-  );
+    });
+    // snow on the cover, where the volume above leaves it bare
+    if (snowy) snow.cover(g, top, { lip: 2.5 });
+  });
   oblique.fill(g, faces.side, (side) => {
     g.fillStyle = dark(col, 0.4);
     poly(g, side);
@@ -312,7 +316,7 @@ export const library: BuildingSpec = {
       0.3,
     );
     // bottom volume: the door is in its spine
-    book(g, r, -134, 122, 0, 94, C1, [-118, -48, 48, 106]);
+    book(g, r, -134, 122, 0, 94, C1, [-118, -48, 48, 106], s.snow);
     windowRect(g, -92, -28, 22, 40, r, {
       arch: true,
       lit,
@@ -325,12 +329,14 @@ export const library: BuildingSpec = {
       frame: "#4a3a2c",
       sill: "#b3ab98",
     });
+    // snow on the two ground-floor sills
+    if (s.snow) for (const x of [-92, 62]) snow.cap(g, x - 3, x + 25, -29, 2.4);
     doorArch(g, 0, 0, 34, 58, r, { col: "#6a5038" });
     ink(g, 0.9, 0.7);
     hline(g, 0, -56, 0, 0, r, 0.2);
     steps(g, 0, 2, 42, 2, r);
     // second volume, worn oxblood boards, with the writing slate let into its spine
-    book(g, r, -112, 100, -100, 60, C2, [-90, 78]);
+    book(g, r, -112, 100, -100, 60, C2, [-90, 78], s.snow);
     plaque(g, r, SLATE[0], SLATE[1], SLATE[2], SLATE[3], "#33383a", false);
     windowRect(g, -74, -112, 14, 26, r, {
       arch: true,
@@ -345,10 +351,10 @@ export const library: BuildingSpec = {
       sill: "#b3ab98",
     });
     // a thin one lying between, and the third volume on it
-    book(g, r, -104, 88, -166, 8, "#66705c", []);
+    book(g, r, -104, 88, -166, 8, "#66705c", [], s.snow);
     g.save();
     g.translate(TX, TY);
-    book(g, r, 0, 190, 0, 48, C3, [24, 166]);
+    book(g, r, 0, 190, 0, 48, C3, [24, 166], s.snow);
     windowRect(g, 38, -10, 14, 24, r, {
       arch: true,
       lit,
@@ -385,17 +391,20 @@ export const library: BuildingSpec = {
     ]);
     g.fill();
     porthole(g, RIDGE[0], -62, 7, lit);
-    oblique.fill(g, oblique.extrude(E_L, RIDGE, ROOF_D), (slopeL) =>
-      shingles(g, slopeL, r, { base: SL, rowH: 6, w: 10 }),
-    );
-    oblique.fill(g, oblique.extrude(RIDGE, E_R, ROOF_D), (slopeR) =>
+    oblique.fill(g, oblique.extrude(E_L, RIDGE, ROOF_D), (slopeL) => {
+      shingles(g, slopeL, r, { base: SL, rowH: 6, w: 10 });
+      // snow on the open book's slate covers
+      if (s.snow) snow.cover(g, slopeL);
+    });
+    oblique.fill(g, oblique.extrude(RIDGE, E_R, ROOF_D), (slopeR) => {
       shingles(g, slopeR, r, {
         base: "#5f6266",
         rowH: 6,
         w: 10,
         shadeSide: slopeR,
-      }),
-    );
+      });
+      if (s.snow) snow.cover(g, slopeR);
+    });
     const ridgeEnd = oblique.back(RIDGE, ROOF_D);
     seg(g, RIDGE[0], RIDGE[1], ridgeEnd[0], ridgeEnd[1]);
     bar(g, 5.5, "#53565b", "rgba(230,236,240,.2)");

@@ -98,6 +98,14 @@ export interface PaintState {
   readonly t: number;
   readonly night: boolean;
   readonly dusk: boolean;
+  /**
+   * Snow lies on the island (December): `paint` lays it on what faces the sky —
+   * roof planes, domes, awnings, ledges — with the kit's `snow` (`snow.cover`,
+   * `snow.crown`, `snow.cap`). The renderer adds a thin cap along the top of
+   * every building's outline whatever it paints, so a building that lays none
+   * still reads wintry; `animate` and `ambient` stay as they are.
+   */
+  readonly snow: boolean;
   /** The app's accent colour, `#rrggbb` (its tile colour). */
   readonly hue: string;
   /** `col` darkened (k < 0) or lightened (k > 0) by |k|, as `rgb(…)`. */

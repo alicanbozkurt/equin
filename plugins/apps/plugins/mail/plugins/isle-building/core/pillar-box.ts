@@ -24,6 +24,7 @@ import {
   poly,
   sack,
   shrub,
+  snow,
   steps,
   tufts,
   wash,
@@ -104,6 +105,23 @@ function capPath(g: Ctx2D): void {
   g.bezierCurveTo(26, YT - 64, R - 3, YT - 49, R + 7, YT - 13);
   g.ellipse(0, YT - 13, R + 7, EY, 0, 0, Math.PI);
   g.closePath();
+}
+
+/** Snow on the neck and shoulders of the sack `sack(g, x, y, s)` drew. */
+function sackSnow(g: Ctx2D, x: number, y: number, s: number): void {
+  snow.crown(
+    g,
+    () => {
+      g.beginPath();
+      g.moveTo(x - s, y);
+      g.quadraticCurveTo(x - s * 1.2, y - s * 1.2, x - s * 0.3, y - s * 1.6);
+      g.lineTo(x + s * 0.3, y - s * 1.7);
+      g.quadraticCurveTo(x + s * 1.2, y - s * 1.1, x + s, y);
+      g.closePath();
+    },
+    [x - s * 1.2, y - s * 1.7, x + s * 1.2, y],
+    { reach: 0.36, thick: 0.85 },
+  );
 }
 
 /** An envelope centred on (x, y): turned by `rot`, scaled by `sc`, flattened by `squash`, at opacity `a`. */
@@ -346,6 +364,8 @@ export const pillarBox: BuildingSpec = {
     g.fillRect(sx - 6, sy - 13.2, sw + 12, 1.4);
     g.fillStyle = "rgba(24,16,12,.4)";
     g.fillRect(sx - 8, sy - 4, sw + 16, 3.2);
+    // snow on the hood's top (thin: the cap's rim overhangs it)
+    if (s.snow) snow.cap(g, sx - 7, sx + sw + 7, sy - 14, 2.2);
     for (const x of [sx - 5, sx + sw + 3.4])
       for (const y of [sy - 4.4, sy + sh + 4]) rivet(g, x, y, 0.9);
     wash(
@@ -446,6 +466,12 @@ export const pillarBox: BuildingSpec = {
           );
           g.stroke();
         }
+        // a crown of snow on the dome (thin: cast iron, and it sheds)
+        if (s.snow)
+          snow.crown(g, () => capPath(g), [-R - 7, YT - 66, R + 7, YT + 1], {
+            reach: 0.42,
+            thick: 0.8,
+          });
         const hg = g.createRadialGradient(-28, YT - 48, 4, 0, YT - 28, 86);
         hg.addColorStop(0, "rgba(255,246,226,.3)");
         hg.addColorStop(0.5, "rgba(255,246,226,0)");
@@ -474,6 +500,8 @@ export const pillarBox: BuildingSpec = {
     g.strokeRect(R - 4, FLAG[1] - 10, 14, 20);
     rivet(g, R - 1, FLAG[1] - 7, 1);
     rivet(g, R - 1, FLAG[1] + 6, 1);
+    // snow on the bracket's top
+    if (s.snow) snow.cap(g, R - 4, R + 10, FLAG[1] - 10, 2);
     // a sack barrow loaded with mail, a sack by the door
     const tx = 158;
     const ty = 30;
@@ -498,9 +526,13 @@ export const pillarBox: BuildingSpec = {
       ink(g, 0.9, 0.7);
       g.strokeRect(tx - 28, 0, 54, 9);
     });
+    // (snow on each sack before the next one stands in front of it)
     sack(g, tx - 12, ty - 10, 11, r);
+    if (s.snow) sackSnow(g, tx - 12, ty - 10, 11);
     sack(g, tx + 10, ty - 10, 10.5, r);
+    if (s.snow) sackSnow(g, tx + 10, ty - 10, 10.5);
     sack(g, tx - 1, ty - 26, 10, r);
+    if (s.snow) sackSnow(g, tx - 1, ty - 26, 10);
     planks(g, tx - 28, ty - 11, tx + 26, ty - 5, r, {
       base: "#7d6648",
       vertical: false,
@@ -528,6 +560,7 @@ export const pillarBox: BuildingSpec = {
       }
     }
     sack(g, -62, 13, 11, r);
+    if (s.snow) sackSnow(g, -62, 13, 11);
     moss(g, -80, 80, 1, r, 16);
     tufts(g, -132, -44, 20, r, 11);
     tufts(g, 52, 138, 28, r, 10);

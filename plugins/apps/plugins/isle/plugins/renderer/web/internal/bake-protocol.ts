@@ -32,6 +32,8 @@ export interface BakeJobs {
       tx: number;
       ty: number;
       near: readonly number[];
+      /** Snow lies on the land (December). */
+      snow: boolean;
     };
     out: Pixels<GroundKernel>;
   };
@@ -39,7 +41,7 @@ export interface BakeJobs {
   ocean: { job: { kind: "ocean" }; out: Pixels<PixelKernel> };
   /** An island's coarse preview (its shape loaded first). */
   preview: {
-    job: { kind: "preview"; seed: number; island: number };
+    job: { kind: "preview"; seed: number; island: number; snow: boolean };
     out: Pixels<PreviewKernel>;
   };
   /** An island's furniture (coast, boulders, trees, bushes, stumps; its shape loaded first). */

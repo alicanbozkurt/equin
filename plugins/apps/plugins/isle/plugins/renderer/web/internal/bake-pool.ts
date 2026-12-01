@@ -170,9 +170,17 @@ export class BakePool {
     tx: number,
     ty: number,
     near: readonly Island[],
+    snow: boolean,
   ): Promise<BakeAnswer<"ground">> {
     return this.post<"ground">(
-      { kind: "ground", seed: M.seed, tx, ty, near: near.map((I) => I.id) },
+      {
+        kind: "ground",
+        seed: M.seed,
+        tx,
+        ty,
+        near: near.map((I) => I.id),
+        snow,
+      },
       { M, islands: near },
     );
   }
@@ -181,9 +189,13 @@ export class BakePool {
     return this.post<"ocean">({ kind: "ocean" }, null);
   }
 
-  preview(M: WorldModel, I: Island): Promise<BakeAnswer<"preview">> {
+  preview(
+    M: WorldModel,
+    I: Island,
+    snow: boolean,
+  ): Promise<BakeAnswer<"preview">> {
     return this.post<"preview">(
-      { kind: "preview", seed: M.seed, island: I.id },
+      { kind: "preview", seed: M.seed, island: I.id, snow },
       { M, islands: [I] },
     );
   }

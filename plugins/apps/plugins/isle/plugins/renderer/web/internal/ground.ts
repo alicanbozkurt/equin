@@ -106,9 +106,10 @@ export interface Preview {
 export function* bakePreview(
   M: WorldModel,
   I: Island,
+  snow: boolean,
   job: PixelJob<PreviewKernel> | null,
 ): Generator<BakeStep, Preview, void> {
-  const p = yield* coloured(job, () => previewKernel(M, I), 4);
+  const p = yield* coloured(job, () => previewKernel(M, I, snow), 4);
   return { c: pixelCanvas(p.img, p.w, p.h), x: p.x, y: p.y, k: 1 / PREVIEW_Q };
 }
 
@@ -143,6 +144,56 @@ export interface GroundTile {
   readonly reeds: readonly Reed[];
 }
 
+/** Snow lying on a small stone of radius `r`: a white top, cool where it turns down. */
+function snowTop(g: Ctx, x: number, y: number, r: number): void {
+  g.fillStyle = "rgba(150,172,208,.5)";
+  g.beginPath();
+  g.ellipse(x, y - r * 0.28, r * 0.86, r * 0.5, 0, 0, 7);
+  g.fill();
+  g.fillStyle = "rgba(248,250,251,.95)";
+  g.beginPath();
+  g.ellipse(x - r * 0.08, y - r * 0.4, r * 0.8, r * 0.42, 0, 0, 7);
+  g.fill();
+}
+
+/**
+ * The snow's own texture over one 512 px cell of meadow: long soft drifts (a
+ * cool line under a light one, lying across the wind), and small hollows.
+ */
+function snowDrifts(
+  g: Ctx,
+  base: number,
+  bx: number,
+  by: number,
+  area: number,
+  inT: (x: number, y: number, m: number) => boolean,
+  H: (x: number, y: number) => number,
+): void {
+  const r = seeded(base + 21);
+  const cool = new Path2D();
+  const lite = new Path2D();
+  for (let k = 0, nn = Math.round(2600 * area); k < nn; k++) {
+    const x = bx + r() * GT;
+    const y = by + r() * GT;
+    const len = 9 + r() * 22;
+    const bow = (r() - 0.3) * 5;
+    const tilt = (r() - 0.5) * 0.5;
+    if (!inT(x, y, 34) || H(x, y) < 0.13) continue;
+    const dx = Math.cos(tilt) * len;
+    const dy = Math.sin(tilt) * len;
+    cool.moveTo(x - dx, y - dy + 1.4);
+    cool.quadraticCurveTo(x, y + bow + 1.4, x + dx, y + dy + 1.4);
+    lite.moveTo(x - dx, y - dy);
+    lite.quadraticCurveTo(x, y + bow, x + dx, y + dy);
+  }
+  g.lineWidth = 1.6;
+  g.strokeStyle = "rgba(142,164,204,.2)";
+  g.stroke(cool);
+  g.lineWidth = 1.2;
+  g.strokeStyle = "rgba(255,255,255,.42)";
+  g.stroke(lite);
+}
+
 const DEN = 1 / (3200 * 2400); // texture densities below are "per home island of the old size"
 
 export function* bakeGroundTile(
@@ -151,6 +202,8 @@ export function* bakeGroundTile(
   ty: number,
   near: readonly Island[],
   furniture: FurnitureStore,
+  /** Snow lies on the land: the meadow's texture is winter's (few dry tufts, no flowers, capped stones, drifts). */
+  snow: boolean,
   job: PixelJob<GroundKernel> | null,
 ): Generator<BakeStep, GroundTile, void> {
   const X0 = tx * GT;
@@ -158,7 +211,7 @@ export function* bakeGroundTile(
   const H = heightOver(M, near);
   const E = near.some((J) => J.hills.length) ? elevationOver(M, near) : null;
   const reeds: Reed[] = [];
-  const px = yield* coloured(job, () => groundKernel(M, tx, ty, near), 5);
+  const px = yield* coloured(job, () => groundKernel(M, tx, ty, near, snow), 5);
   const n = px.w;
   const lo = pixelCanvas(px.img, n, n);
   const mask = pixelCanvas(px.mask, n, n);
@@ -248,6 +301,7 @@ export function* bakeGroundTile(
         const dens =
           vnoise(x / 54 + 3, y / 54 + 9) * 0.7 + vnoise(x / 17, y / 17) * 0.3;
         if (c > dens * 1.5 - 0.12) continue;
+        if (snow && hash(k, base & 1023) > 0.16) continue; // a few dry blades poke through
         if (H(x, y) < 0.085 || (b > 0.1 && meadowBare(x, y) > 0.68)) continue;
         const P = blades[a < 0.5 ? 0 : a < 0.86 ? 1 : 2];
         const n = 2 + ((e * 3) | 0);
@@ -264,11 +318,10 @@ export function* bakeGroundTile(
         }
       }
       g.lineWidth = 0.9;
-      [
-        "rgba(58,72,36,.5)",
-        "rgba(160,168,100,.5)",
-        "rgba(200,192,130,.5)",
-      ].forEach((col, i) => {
+      (snow
+        ? ["rgba(84,80,52,.55)", "rgba(150,138,92,.55)", "rgba(190,176,128,.5)"]
+        : ["rgba(58,72,36,.5)", "rgba(160,168,100,.5)", "rgba(200,192,130,.5)"]
+      ).forEach((col, i) => {
         g.strokeStyle = col;
         g.stroke(blades[i as 0 | 1 | 2]);
       });
@@ -281,17 +334,23 @@ export function* bakeGroundTile(
         const ks = r();
         if (!inT(x, y, 16) || H(x, y) < 0.1 || meadowBare(x, y) > 0.66)
           continue;
+        if (snow && ks > 0.45) continue;
         const ri = seeded((ks * 4294967296) >>> 0);
         const w = 4 + sz * 5;
-        g.fillStyle = "rgba(48,60,32,.26)";
+        g.fillStyle = snow ? "rgba(104,124,168,.24)" : "rgba(48,60,32,.26)";
         g.beginPath();
         g.ellipse(x + 1.5, y + 0.6, w * 1.1, w * 0.4, 0, 0, 7);
         g.fill();
         g.lineWidth = 1;
         for (let q = 0; q < 8; q++) {
           const f = (q / 7 - 0.5) * 2;
-          g.strokeStyle =
-            f < -0.1 ? "rgba(152,162,94,.8)" : "rgba(56,70,36,.8)";
+          g.strokeStyle = snow
+            ? f < -0.1
+              ? "rgba(176,164,116,.85)"
+              : "rgba(92,84,54,.85)"
+            : f < -0.1
+              ? "rgba(152,162,94,.8)"
+              : "rgba(56,70,36,.8)";
           g.beginPath();
           g.moveTo(x + f * w * 0.6, y);
           g.quadraticCurveTo(
@@ -305,7 +364,8 @@ export function* bakeGroundTile(
       }
       // wildflowers, in drifts: mostly one kind to a drift
       r = seeded(base + 13);
-      for (let k = 0, nn = Math.round(44000 * area); k < nn; k++) {
+      // (none in the snow)
+      for (let k = 0, nn = snow ? 0 : Math.round(44000 * area); k < nn; k++) {
         const x = bx + r() * GT;
         const y = by + r() * GT;
         const keep = r();
@@ -349,7 +409,9 @@ export function* bakeGroundTile(
         const rot = r();
         if (!inT(x, y, 8) || H(x, y) < 0.085) continue;
         if (keep > (meadowBare(x, y) > 0.7 ? 0.6 : 0.04)) continue;
-        stone(g, x, y, 1.4 + rr * rr * 3, t * 0.55, rot * 3);
+        const sr = 1.4 + rr * rr * 3;
+        stone(g, x, y, sr, t * 0.55, rot * 3);
+        if (snow) snowTop(g, x, y, sr);
       }
       // pebbles on the beach
       r = seeded(base + 3);
@@ -371,12 +433,13 @@ export function* bakeGroundTile(
         g.strokeStyle = "rgba(52,48,44,.55)";
         g.lineWidth = 0.7;
         g.stroke();
+        if (snow && hv > 0.04) snowTop(g, x, y, rad);
       }
       // hachures down the hills' slopes, the old map-maker's way
       if (E) {
         r = seeded(base + 5);
         g.lineWidth = 1;
-        g.strokeStyle = "rgba(62,56,34,.34)";
+        g.strokeStyle = snow ? "rgba(96,112,152,.3)" : "rgba(62,56,34,.34)";
         g.beginPath();
         for (let k = 0, nn = Math.round(9000 * area); k < nn; k++) {
           const x = bx + r() * GT;
@@ -393,6 +456,7 @@ export function* bakeGroundTile(
         }
         g.stroke();
       }
+      if (snow) snowDrifts(g, base, bx, by, area, inT, H);
       yield; // a neighbouring cell at a time, so a bake step stays within a frame's budget
     }
   yield;

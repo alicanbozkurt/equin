@@ -11,7 +11,9 @@ import type {
 import type { Pt } from "@plugins/apps/plugins/isle/plugins/world/core";
 import { canvas, ctx2d, type Ctx } from "./kit";
 import type { Cutter } from "./solid-mask";
-import { MASK_A, MASK_C, MASK_DIL, maskFromAlpha, type Mask } from "./hit-mask";
+import { MASK_C, MASK_DIL, maskFromAlpha, type Mask } from "./hit-mask";
+import { silhouetteFilter } from "./silhouette";
+import { snowCap } from "./snow-cap";
 
 const MASK_A_ANIM = 140;
 export const HALO_P = 16;
@@ -107,41 +109,6 @@ interface HoverArt {
 /** How many hover arts are kept (each up to a building's size at 2×, thrice). */
 const HOVER_KEEP = 8;
 
-/**
- * A canvas filter that keeps what of a painting is at least as opaque as the
- * hit mask's threshold — a steep alpha ramp round it, so the edge stays
- * antialiased. An SVG filter the 2D context references by id; made once.
- */
-let silFilter: string | null = null;
-function silhouetteFilter(): string {
-  if (silFilter) return silFilter;
-  const NS = "http://www.w3.org/2000/svg";
-  const SLOPE = 14;
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("width", "0");
-  svg.setAttribute("height", "0");
-  svg.setAttribute("aria-hidden", "true");
-  svg.style.position = "absolute";
-  const filter = document.createElementNS(NS, "filter");
-  filter.id = "isle-building-silhouette";
-  filter.setAttribute("x", "0");
-  filter.setAttribute("y", "0");
-  filter.setAttribute("width", "100%");
-  filter.setAttribute("height", "100%");
-  filter.setAttribute("color-interpolation-filters", "sRGB");
-  const transfer = document.createElementNS(NS, "feComponentTransfer");
-  const alpha = document.createElementNS(NS, "feFuncA");
-  alpha.setAttribute("type", "linear");
-  alpha.setAttribute("slope", String(SLOPE));
-  alpha.setAttribute("intercept", (0.5 - (SLOPE * MASK_A) / 255).toFixed(3));
-  transfer.appendChild(alpha);
-  filter.appendChild(transfer);
-  svg.appendChild(filter);
-  document.body.appendChild(svg);
-  silFilter = `url(#${filter.id})`;
-  return silFilter;
-}
-
 const BAKE_BUDGET = 70e6;
 const BAKE_KEEP = 50e6;
 
@@ -151,7 +118,7 @@ export type MaskReader = (
   bounds: Box,
 ) => Promise<Mask | null>;
 
-/** Every building's paint, mask and hover art, for one time of day. */
+/** Every building's paint, mask and hover art, for one time of day and season. */
 export class BuildingArt {
   private readonly baked = new Map<string, Baked>();
   private bakedPx = 0;
@@ -172,6 +139,8 @@ export class BuildingArt {
    * failure (a bug), for the engine to throw.
    */
   constructor(
+    /** Snow lies on the island: every painting is capped with it. */
+    private readonly snow: boolean,
     private readonly readMask: MaskReader | null = null,
     private readonly onError: (err: Error) => void = (err) => {
       throw err;
@@ -238,6 +207,8 @@ export class BuildingArt {
       cg.scale(k, k);
       cg.translate(-x0, -y0);
       b.spec.paint(cg, b.fresh());
+      // snow settles along the top of whatever it painted (its own snow, `PaintState.snow`, lies under this)
+      if (this.snow) snowCap(c);
       e = { c, px: c.width * c.height, used: this.frame };
       if (this.readMask && !this.masks.has(b.key)) {
         this.maskQueue.push({ key: b.key, c, bounds: b.bounds });

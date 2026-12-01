@@ -22,6 +22,7 @@ import {
   planks,
   shingles,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -30,6 +31,7 @@ import {
   type Box,
   type BuildingSpec,
   type Ctx2D,
+  type Pt,
 } from "@plugins/apps/plugins/isle/plugins/buildings/core";
 
 const {
@@ -347,32 +349,28 @@ export const gearMill: BuildingSpec = {
     });
     planks(g, 58, LT, LR, -11, r, { base: "#8a7253", pw: 8 });
     stones(g, 55, -14, LR + 3, 0, r, { rowH: 7, blockW: 15, base: "#a59d8b" });
-    shingles(
-      g,
-      [
-        [50, LT + 6],
-        [LR + 9, LT + 6],
-        [LR + 9 + VX, LT + 6 + VY - RISE],
-        [50 + VX, LT + 6 + VY - RISE],
-      ],
-      r,
-      { base: "#7c6a58", rowH: 6.5, w: 10 },
-    );
+    const lean: Pt[] = [
+      [50, LT + 6],
+      [LR + 9, LT + 6],
+      [LR + 9 + VX, LT + 6 + VY - RISE],
+      [50 + VX, LT + 6 + VY - RISE],
+    ];
+    shingles(g, lean, r, { base: "#7c6a58", rowH: 6.5, w: 10 });
+    // a full blanket on the lean-to's shallow roof (the governor's stand goes over it)
+    if (s.snow) snow.cover(g, lean, { eave: [lean[0]!, lean[1]!] });
     seg(g, LR + 9, LT + 6, LR + 9 + VX, LT + 6 + VY - RISE);
     bar(g, 3, "#5e4c3a", "rgba(255,240,210,.2)");
     // the tower: a battered stone drum under a shake cap
-    shingles(
-      g,
-      [
-        [-46, -298],
-        [46, -298],
-        [30, -338],
-        [0, -352],
-        [-30, -338],
-      ],
-      r,
-      { base: "#75644f", rowH: 6.5, w: 10 },
-    );
+    const cap: Pt[] = [
+      [-46, -298],
+      [46, -298],
+      [30, -338],
+      [0, -352],
+      [-30, -338],
+    ];
+    shingles(g, cap, r, { base: "#75644f", rowH: 6.5, w: 10 });
+    // thinner snow on the tower's steep shake cap
+    if (s.snow) snow.cover(g, cap, { eave: [cap[0]!, cap[1]!], thick: 0.8 });
     drum(g, r, {
       rb: 64,
       rt: 42,
@@ -396,6 +394,11 @@ export const gearMill: BuildingSpec = {
       frame: "#4a3a2c",
       sill: "#a49d8c",
     });
+    // snow on the two window sills
+    if (s.snow) {
+      snow.cap(g, -12, 12, -183, 2);
+      snow.cap(g, -55, -29, -31, 2);
+    }
     doorArch(g, 0, 0, 34, 60, r, { col: A });
     steps(g, 0, 2, 40, 1, r);
     // bearings: the windshaft's iron boss, a strap for the pinion, a timber bracket out to the lay gear
@@ -532,6 +535,11 @@ export const gearMill: BuildingSpec = {
     g.restore();
     barrel(g, 152, 10, 9, r);
     crate(g, -174, 36, 15, r);
+    // snow on the oil drum's head and on the crate
+    if (s.snow) {
+      snow.cap(g, 144, 160, 10 - 9 * 2.3, 2.4);
+      snow.cap(g, -174, -159, 21, 2.6);
+    }
     moss(g, -62, 132, 0, r, 18);
     tufts(g, -64, -22, 4, r, 7);
     tufts(g, 28, 134, 4, r, 12);

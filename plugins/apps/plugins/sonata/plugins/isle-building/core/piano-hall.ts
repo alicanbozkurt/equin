@@ -24,6 +24,7 @@ import {
   oblique,
   poly,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -367,6 +368,8 @@ export const pianoHall: BuildingSpec = {
         g.strokeRect(x0, -100, x1 - x0, 33);
         g.fillStyle = "rgba(230,214,190,.16)";
         g.fillRect(x0 + 1, -99, x1 - x0 - 2, 2);
+        // snow on the cheek block's top
+        if (s.snow) snow.cap(g, x0 + 1, x1 - 1, -100, 2.4);
       }
       // the keyboard stands out from the case: its right cheek's end, and the keybed's under it
       for (const [yb, yt] of [
@@ -388,6 +391,13 @@ export const pianoHall: BuildingSpec = {
         lw: 1.5,
         shadeA: 0.1,
       });
+      if (s.snow) {
+        // snow on the rim's top (the plate's wash goes over the rest of it)
+        snow.cover(g, RIM, { eave: null });
+        poly(g, RIM);
+        ink(g, 1.5);
+        g.stroke();
+      }
       wash(g, () => poly(g, INNER), bbox(INNER), "#a88f56", r, {
         var: 30,
         blob: 9,
@@ -414,6 +424,8 @@ export const pianoHall: BuildingSpec = {
         );
         g.fill();
       }
+      // a dusting of snow on the open plate: the bars, the strings and the pins go over it
+      if (s.snow) snow.cover(g, INNER, { eave: null, thick: 0.5 });
       // the plate's bracing bars and round holes
       for (const [u0, v0, u1, v1] of [
         [-0.52, 0.1, -0.6, 0.95],
@@ -564,6 +576,11 @@ export const pianoHall: BuildingSpec = {
     // the terrace: steps, the stool, a music stand, a metronome
     steps(g, 0, 3, 38, 2, r);
     bench(g, -100, 26, 30, r);
+    // snow on the bench's seat
+    if (s.snow)
+      oblique.fill(g, oblique.topFace(-100, -70, 13, 6), (pts) =>
+        snow.cover(g, pts, { eave: null }),
+      );
     const [sx, sy] = STAND;
     // (0.22: an ellShadow at 0.3 stacks to more than SOLID_ALPHA, and the hover outlined it)
     fittings.ellShadow(g, sx + 6, sy + 1, 11, 2.8, 0.22);
@@ -592,6 +609,8 @@ export const pianoHall: BuildingSpec = {
     g.stroke();
     g.fillStyle = "#3a2e26";
     g.fillRect(sx - 19, sy - 29, 38, 2.8);
+    // snow on the desk's top edge
+    if (s.snow) snow.cap(g, sx - 18, sx + 18, sy - 50, 2.4);
     for (const [k, c] of [
       [-1, "#e4dabd"],
       [1, "#d9cfb0"],
@@ -677,6 +696,8 @@ export const pianoHall: BuildingSpec = {
     g.fillRect(mx - 13.5, my - 5, 27, 5);
     ink(g, 0.9);
     g.strokeRect(mx - 13.5, my - 5, 27, 5);
+    // snow on the metronome's top, under its brass knob
+    if (s.snow) snow.cap(g, mx - 6, mx + 6, my - 40, 2);
     g.fillStyle = BRASS;
     g.fillRect(mx - 2, my - 43.5, 4, 3.5);
     ivy(g, -108, -4, -64, r, 10);

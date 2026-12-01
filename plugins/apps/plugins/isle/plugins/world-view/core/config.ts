@@ -10,7 +10,8 @@ import {
 /**
  * Isle's world and options. The seed picks the archipelago (each seed keeps
  * its own plots, so going back to a seed brings its town back). `time`
- * overrides the clock's time of day. `music` and `mood` (a station: `auto`
+ * overrides the clock's time of day, `snow` the calendar's season (snow lies
+ * in December). `music` and `mood` (a station: `auto`
  * plays the time of day's mood, `PHASE_MOOD`) drive the ambient engine
  * (`music/ambient`) the island plays once Start is pressed; the radio chip
  * writes both.
@@ -51,6 +52,17 @@ export const isleConfig = defineConfig({
         { value: "day", label: "Day" },
         { value: "dusk", label: "Dusk" },
         { value: "night", label: "Night" },
+      ],
+      default: "auto",
+    }),
+    snow: enumField({
+      label: "Snow",
+      description:
+        "Snow lies on the island and falls over it: in December, always, or never.",
+      options: [
+        { value: "auto", label: "In December" },
+        { value: "on", label: "Always" },
+        { value: "off", label: "Never" },
       ],
       default: "auto",
     }),

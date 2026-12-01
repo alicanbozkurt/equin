@@ -27,9 +27,11 @@
   z-index: 20;
 }
 
-.isle-where {
+.isle-where-dock {
   top: 16px;
   left: 16px;
+}
+.isle-where {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -39,7 +41,44 @@
   backdrop-filter: blur(10px) saturate(1.3);
   border: 1px solid rgb(255 255 255 / 0.12);
   box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
-  pointer-events: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.isle-where:hover,
+.isle-where[aria-expanded="true"] {
+  background: rgb(36 40 54 / 0.7);
+}
+.isle-where:disabled {
+  cursor: default;
+}
+/* the where-chip's menu opens under it (the radio's opens over it) */
+.isle-stations.isle-weather {
+  top: calc(100% + 8px);
+  bottom: auto;
+  min-width: 230px;
+}
+.isle-menu-head {
+  padding: 6px 10px 3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+.isle-menu-head:not(:first-child) {
+  margin-top: 5px;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  padding-top: 9px;
+}
+.isle-weather .isle-station:first-child,
+.isle-weather .isle-station {
+  margin-bottom: 0;
+}
+.isle-weather .isle-station::after {
+  content: none;
 }
 .isle-where-dot {
   width: 30px;

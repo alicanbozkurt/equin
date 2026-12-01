@@ -1,7 +1,8 @@
 // What is painted onto a tile from the layout: roads (plain worn earth, soft
 // verges, grit, grass creeping in, stones), bridges (planks over the water),
 // district squares (rings of old flagstones), empty lots (a fenced patch with
-// a blank stake), and the signposts drawn over everything.
+// a blank stake), and the signposts drawn over everything. Each takes
+// `snow`: December's look of the same thing, on the snowy meadow.
 
 import type { Box } from "@plugins/apps/plugins/isle/plugins/buildings/core";
 import {
@@ -40,6 +41,251 @@ const ROAD_EARTH = "#c7b58b";
 const TUFT_DARK = "rgba(60,74,38,.62)";
 const TUFT_LITE = "rgba(150,158,92,.62)";
 
+// December: snow in the light, its shade, the trodden snow of a road's
+// shoulders, damp earth where feet keep it open, dry straw poking through.
+const SNOW = "rgba(246,248,250,.9)";
+const SNOW_SHADE = "rgba(150,172,208,.42)";
+const SNOW_TRODDEN = "rgb(236,240,244)";
+const DAMP_EARTH = "rgba(164,148,120,.92)";
+const STRAW_DARK = "rgba(122,100,62,.62)";
+const STRAW_LITE = "rgba(182,158,100,.7)";
+
+/** A round blot added to a path (its own subpath: many of them fill as one even wash). */
+function dab(
+  P: Path2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  rot: number,
+): void {
+  P.moveTo(x + Math.cos(rot) * rx, y + Math.sin(rot) * rx);
+  P.ellipse(x, y, rx, ry, rot, 0, 6.2832);
+}
+
+type InBox = ReturnType<typeof inBox>;
+interface SeenRoad {
+  readonly r: Road;
+  readonly h: number;
+}
+
+/** Every road's samples as one shape (a single fill: an even wash, no banding where samples overlap or roads meet). */
+function roadBody(
+  vis: readonly SeenRoad[],
+  inB: InBox,
+  grow: number,
+  wob: number,
+): Path2D {
+  const P = new Path2D();
+  for (const { r, h } of vis)
+    r.samples.forEach((s, i) => {
+      if (s.bridge || !inB(s, 52)) return;
+      const rr = s.r + grow + (wob ? (hash(i, h + 31) - 0.5) * wob : 0);
+      P.moveTo(s.x + rr, s.y);
+      P.ellipse(s.x, s.y, rr, rr * 0.85, 0, 0, 6.2832);
+    });
+  return P;
+}
+
+/**
+ * Roads under snow: a trodden track. The shoulders lie under packed snow; a
+ * much-used road keeps a band of damp earth down its middle, uneven, snow
+ * biting into it; a little-used path is snowed over but for a broken trodden
+ * line and a few footprints. Cool shade where the verge was green, ice for
+ * puddles, a few dry tufts, white-topped stones.
+ */
+function paintSnowRoads(g: Ctx, vis: readonly SeenRoad[], inB: InBox): void {
+  g.fillStyle = "rgba(150,172,208,.13)";
+  g.fill(roadBody(vis, inB, 9, 7));
+  g.fillStyle = "rgba(150,172,208,.2)";
+  g.fill(roadBody(vis, inB, 4, 4));
+  g.fillStyle = "rgba(118,138,176,.16)";
+  g.fill(roadBody(vis, inB, 1.6, 0));
+  const B = roadBody(vis, inB, 0, 0);
+  g.fillStyle = SNOW_TRODDEN;
+  g.fill(B);
+  g.save();
+  g.clip(B);
+  // each a single shape over every road, so tracks join where roads meet
+  const track = new Path2D();
+  const bank = new Path2D();
+  const faint = new Path2D();
+  const steps = new Path2D();
+  const bites = new Path2D();
+  for (const { r, h } of vis) {
+    const L = r.samples;
+    if (r.wear < 0.62) {
+      for (let i = 0; i < L.length; i++) {
+        const s = L[i]!;
+        if (s.bridge || !inB(s, 16)) continue;
+        const rot = Math.atan2(s.uy, s.ux);
+        // the line breaks off and picks up again
+        if (vnoise(s.x / 14 + 3, s.y / 14 + 9) > 0.36)
+          dab(faint, s.x, s.y, 2.6, Math.max(1.3, s.r * 0.17), rot);
+        if (i % 3 === 0 && hash(i, h + 52) < 0.55) {
+          const o = ((i / 3) & 1 ? -1 : 1) * 2.3;
+          dab(steps, s.x - s.uy * o, s.y + s.ux * o * 0.85, 1.9, 1.1, rot);
+        }
+      }
+      continue;
+    }
+    const m = 0.2 + 0.42 * ss(0.6, 1, r.wear);
+    for (let i = 0; i < L.length; i++) {
+      const s = L[i]!;
+      if (s.bridge || !inB(s, 40)) continue;
+      const rr = s.r * m * (0.78 + vnoise(s.x / 20 + 5, s.y / 20) * 0.5);
+      const o = (vnoise(s.x / 30 + 40, s.y / 30) - 0.5) * s.r * 0.3;
+      const x = s.x - s.uy * o;
+      const y = s.y + s.ux * o * 0.85;
+      track.moveTo(x + rr, y);
+      track.ellipse(x, y, rr, rr * 0.85, 0, 0, 6.2832);
+      bank.moveTo(x + rr + 2.2, y);
+      bank.ellipse(x, y, rr + 2.2, (rr + 2.2) * 0.85, 0, 0, 6.2832);
+      // snow biting into the band
+      const h1 = hash(i, h + 61);
+      if (i % 2 || h1 > 0.42) continue;
+      const side = hash(i, h + 62) < 0.5 ? -1 : 1;
+      const bo = o + side * (rr + s.r * (hash(i, h + 63) * 0.2 - 0.04));
+      dab(
+        bites,
+        s.x - s.uy * bo,
+        s.y + s.ux * bo * 0.85,
+        3 + hash(i, h + 64) * 5,
+        // a narrow track is nibbled, not cut
+        Math.min(2 + hash(i, h + 65) * 3, rr * 0.55 + 1),
+        Math.atan2(s.uy, s.ux),
+      );
+    }
+  }
+  g.fillStyle = "rgba(150,150,150,.4)";
+  g.fill(faint);
+  g.fillStyle = "rgba(112,128,158,.5)";
+  g.fill(steps);
+  // the bank's shaded wall, up and to the left of the track
+  g.save();
+  g.translate(-0.8, -1.1);
+  g.fillStyle = "rgba(146,164,196,.5)";
+  g.fill(bank);
+  g.restore();
+  g.fillStyle = DAMP_EARTH;
+  g.fill(track);
+  g.fillStyle = "rgba(236,240,244,.92)";
+  g.fill(bites);
+  g.lineCap = "round";
+  for (const { r, h } of vis) {
+    const L = r.samples;
+    if (r.kind === "trunk" || r.kind === "street") {
+      // the odd puddle, frozen
+      for (let i = 0; i < L.length; i += 9) {
+        const s = L[i]!;
+        if (s.bridge || s.r < 15 || !inB(s, 14) || hash(i, h + 95) > 0.045)
+          continue;
+        const o = (hash(i, h + 96) - 0.5) * s.r * 0.9;
+        const x = s.x - s.uy * o;
+        const y = s.y + s.ux * o * 0.85;
+        const rx = 4 + hash(i, h + 97) * 5.5;
+        const rot = Math.atan2(s.uy, s.ux) + (hash(i, h + 98) - 0.5);
+        g.fillStyle = "rgba(196,212,228,.9)";
+        g.beginPath();
+        g.ellipse(x, y, rx, rx * 0.55, rot, 0, 7);
+        g.fill();
+        g.strokeStyle = "rgba(112,132,164,.5)";
+        g.lineWidth = 0.8;
+        g.stroke();
+        g.strokeStyle = "rgba(255,255,255,.85)";
+        g.beginPath();
+        g.ellipse(x, y, rx * 0.62, rx * 0.3, rot, 3.4, 4.9);
+        g.stroke();
+      }
+    }
+    // blots of fresh snow and of its shade
+    for (let i = 0; i < L.length; i += 3) {
+      const s = L[i]!;
+      if (s.bridge || !inB(s, 30)) continue;
+      const h1 = hash(i, h + 41);
+      const o = (hash(i, h + 42) - 0.5) * s.r * 1.6;
+      g.fillStyle = h1 < 0.5 ? "rgba(246,248,250,.3)" : "rgba(150,172,208,.13)";
+      g.beginPath();
+      g.ellipse(
+        s.x - s.uy * o,
+        s.y + s.ux * o,
+        5 + h1 * 7,
+        4 + hash(i, h + 43) * 5,
+        hash(i, h + 44) * 3.1,
+        0,
+        7,
+      );
+      g.fill();
+    }
+    // grit, kept to where feet go
+    L.forEach((s, i) => {
+      if (s.bridge || !inB(s, 6)) return;
+      for (let q = 0; q < 2; q++) {
+        const o = (hash(i, h + 71 + q) - 0.5) * s.r * 1.1;
+        const a = (hash(i, h + 73 + q) - 0.5) * 4;
+        g.fillStyle =
+          hash(i, h + 75 + q) < 0.5
+            ? "rgba(70,60,48,.28)"
+            : "rgba(250,251,252,.55)";
+        g.fillRect(s.x - s.uy * o + s.ux * a, s.y + s.ux * o + s.uy * a, 1, 1);
+      }
+    });
+  }
+  g.restore();
+  g.lineCap = "round";
+  for (const { r, h } of vis) {
+    const L = r.samples;
+    // a few dry tufts poking through along the edges
+    const dark = new Path2D();
+    const lite = new Path2D();
+    L.forEach((s, i) => {
+      if (s.bridge || !inB(s, 12)) return;
+      for (let k = 0; k < 2; k++) {
+        if (hash(i * 2 + k, h + 7) > 0.1) continue;
+        const o = (k ? -1 : 1) * (s.r * 0.9 + hash(i, k + h) * 7 - 2);
+        tuft(
+          hash(i, h + 81 + k) < 0.55 ? dark : lite,
+          s.x - s.uy * o,
+          s.y + s.ux * o * 0.85,
+          i,
+          k + h,
+        );
+      }
+    });
+    g.lineWidth = 0.95;
+    g.strokeStyle = STRAW_DARK;
+    g.stroke(dark);
+    g.strokeStyle = STRAW_LITE;
+    g.stroke(lite);
+    const caps = new Path2D();
+    for (let i = 0; i < L.length; i += 3) {
+      const s = L[i]!;
+      if (s.bridge || !inB(s, 10) || hash(i, h + 3) > 0.3) continue;
+      const o = (hash(i, h + 4) - 0.5) * s.r * 1.9;
+      const t = hash(i, h + 6);
+      const h5 = hash(i, h + 5);
+      const x = s.x - s.uy * o;
+      const y = s.y + s.ux * o * 0.85;
+      const rad = 1.3 + h5 * h5 * 3.6;
+      stone(g, x, y, rad, t, t * 3);
+      snowCap(caps, x, y, rad, t * 3);
+    }
+    g.fillStyle = SNOW;
+    g.fill(caps);
+  }
+}
+
+/** Snow lying on a stone's top (the stone as `stone` draws it), added to a path. */
+function snowCap(
+  P: Path2D,
+  x: number,
+  y: number,
+  rad: number,
+  rot: number,
+): void {
+  dab(P, x - rad * 0.12, y - rad * 0.3, rad * 0.78, rad * 0.42, rot);
+}
+
 /** Three blades of grass at (x, y), added to a path. */
 function tuft(P: Path2D, x: number, y: number, a: number, b: number): void {
   for (let q = -1; q <= 1; q++) {
@@ -56,7 +302,7 @@ function tuft(P: Path2D, x: number, y: number, a: number, b: number): void {
  * edge, round blots of lighter and darker earth, grit, grass biting into the
  * edges, tufts along the verges and down a cart road's crown, small stones;
  * a little-used path half grown over; on a cart road the odd puddle. Nothing
- * runs along the road (no centre line, no ruts).
+ * runs along the road (no centre line, no ruts). Under snow: `paintSnowRoads`.
  */
 export function paintRoads(
   g: Ctx,
@@ -65,6 +311,7 @@ export function paintRoads(
   by0: number,
   bx1: number,
   by1: number,
+  snow: boolean,
 ): void {
   const inB = inBox(bx0, by0, bx1, by1);
   const vis = visibleRoads(roads, bx0, by0, bx1, by1).map((r) => ({
@@ -72,18 +319,8 @@ export function paintRoads(
     h: roadHash(r.key),
   }));
   if (!vis.length) return;
-  // every road's samples as one shape (a single fill: an even wash, no banding where samples overlap or roads meet)
-  const body = (grow: number, wob: number) => {
-    const P = new Path2D();
-    for (const { r, h } of vis)
-      r.samples.forEach((s, i) => {
-        if (s.bridge || !inB(s, 52)) return;
-        const rr = s.r + grow + (wob ? (hash(i, h + 31) - 0.5) * wob : 0);
-        P.moveTo(s.x + rr, s.y);
-        P.ellipse(s.x, s.y, rr, rr * 0.85, 0, 0, 6.2832);
-      });
-    return P;
-  };
+  if (snow) return paintSnowRoads(g, vis, inB);
+  const body = (grow: number, wob: number) => roadBody(vis, inB, grow, wob);
   g.fillStyle = "rgba(156,146,92,.2)";
   g.fill(body(9, 7));
   g.fillStyle = "rgba(150,134,88,.3)";
@@ -251,7 +488,11 @@ export function paintRoads(
   }
 }
 
-/** Bridges: weathered planks, piles where they meet the bank, a rope rail. → whether any was drawn. */
+/**
+ * Bridges: weathered planks, piles where they meet the bank, a rope rail; under
+ * snow, a soft band of it along the deck's edges (the trodden middle shows its
+ * boards), on the piles and along the rails. → whether any was drawn.
+ */
 export function paintBridges(
   g: Ctx,
   roads: readonly Road[],
@@ -259,12 +500,16 @@ export function paintBridges(
   by0: number,
   bx1: number,
   by1: number,
+  snow: boolean,
 ): boolean {
   const inB = inBox(bx0, by0, bx1, by1);
   let any = false;
   for (const r of visibleRoads(roads, bx0, by0, bx1, by1)) {
     const h = roadHash(r.key);
     const list = r.samples;
+    // the snow of the whole bridge, laid over its planks as one wash
+    const drift = snow ? new Path2D() : null;
+    const railSnow = snow ? new Path2D() : null;
     for (let i = 0; i < list.length; i += 2) {
       const s = list[i]!;
       if (!s.bridge || !inB(s, 40)) continue;
@@ -282,7 +527,28 @@ export function paintBridges(
       g.strokeRect(-4, -bw, 8, bw * 2);
       const prev = list[Math.max(0, i - 2)]!;
       const nxt = list[Math.min(list.length - 1, i + 2)]!;
-      if (prev.bridge !== nxt.bridge || hash(i, h + 12) < 0.07) {
+      const pile = prev.bridge !== nxt.bridge || hash(i, h + 12) < 0.07;
+      if (drift && railSnow) {
+        const rot = Math.atan2(s.uy, s.ux);
+        for (const side of [-1, 1]) {
+          // across the deck: (-uy, ux)
+          const at = (d: number) =>
+            [s.x - s.uy * side * d, s.y + s.ux * side * d] as const;
+          const [ex, ey] = at(bw - 1.5 - hash(i, h + 14 + side) * 2.5);
+          dab(drift, ex, ey, 6, 2.6 + hash(i, h + 17 + side) * 3.2, rot);
+          if (pile) {
+            const [px, py] = at(bw + 6);
+            dab(drift, px + s.ux * 0.5, py + s.uy * 0.5, 2.8, 4.2, rot);
+          }
+          // on the rail, broken where it has slid off
+          if (hash(i, h + 20 + side) < 0.78) {
+            const [rx, ry] = at(bw + 4);
+            railSnow.moveTo(rx - s.ux * 3.5, ry - s.uy * 3.5 - 1.3);
+            railSnow.lineTo(rx + s.ux * 4.5, ry + s.uy * 4.5 - 1.3);
+          }
+        }
+      }
+      if (pile) {
         g.fillStyle = "#4e3e2c";
         g.fillRect(-2, -bw - 10, 5, 12);
         g.fillRect(-2, bw - 2, 5, 12);
@@ -300,6 +566,19 @@ export function paintBridges(
       g.stroke();
       g.restore();
       any = true;
+    }
+    if (drift && railSnow) {
+      g.save();
+      g.translate(0.9, 1.3);
+      g.fillStyle = SNOW_SHADE;
+      g.fill(drift);
+      g.restore();
+      g.fillStyle = SNOW;
+      g.fill(drift);
+      g.lineCap = "round";
+      g.lineWidth = 1.5;
+      g.strokeStyle = "rgba(246,248,250,.95)";
+      g.stroke(railSnow);
     }
   }
   return any;
@@ -322,34 +601,48 @@ function squareRing(q: Square): (grow: number) => Path2D {
     );
 }
 
-/** A square's worn verge: painted under the roads, so a road runs into the square without an edge across it. */
-export function paintSquareVerge(g: Ctx, q: Square): void {
+/**
+ * A square's worn verge: painted under the roads, so a road runs into the square without an edge across it.
+ * Under snow it is the cool shade of the snow's edge.
+ */
+export function paintSquareVerge(g: Ctx, q: Square, snow: boolean): void {
   const at = squareRing(q);
-  g.fillStyle = "rgba(156,146,92,.2)";
+  g.fillStyle = snow ? "rgba(150,172,208,.13)" : "rgba(156,146,92,.2)";
   g.fill(at(15));
-  g.fillStyle = "rgba(150,134,88,.3)";
+  g.fillStyle = snow ? "rgba(150,172,208,.2)" : "rgba(150,134,88,.3)";
   g.fill(at(7));
-  g.fillStyle = "rgba(110,94,62,.2)";
+  g.fillStyle = snow ? "rgba(118,138,176,.16)" : "rgba(110,94,62,.2)";
   g.fill(at(1.6));
 }
 
 /**
  * A district square: packed earth, and rings of old flagstones laid round its
  * middle (round the fire, where it burns), breaking up toward the edge —
- * moss, cracks, tufts between them, a few loose stones.
+ * moss, cracks, tufts between them, a few loose stones. Under snow the paving
+ * is dusted: snow in the joints, drifts over the stones toward the edge and
+ * the lee (lower right), the trodden middle showing stone.
  */
-export function paintSquare(g: Ctx, q: Square): void {
+export function paintSquare(g: Ctx, q: Square, snow: boolean): void {
   const rnd = seeded(strHash(`sq:${q.key}`));
   const body = squareRing(q)(0);
   const SQ = 0.74;
-  g.fillStyle = ROAD_EARTH;
+  // snow lets the roads' tracks show faintly through, running on into the square
+  g.fillStyle = snow ? "rgba(236,240,244,.6)" : ROAD_EARTH;
   g.fill(body);
+  const drift = snow ? new Path2D() : null;
   g.save();
   g.clip(body);
   for (let i = 0; i < 60 * (q.r / 140) ** 2; i++) {
     const a = rnd() * 7;
     const d = Math.sqrt(rnd()) * q.r;
-    g.fillStyle = rnd() < 0.5 ? "rgba(232,218,176,.2)" : "rgba(118,98,64,.13)";
+    const lit = rnd() < 0.5;
+    g.fillStyle = snow
+      ? lit
+        ? "rgba(246,248,250,.3)"
+        : "rgba(150,172,208,.13)"
+      : lit
+        ? "rgba(232,218,176,.2)"
+        : "rgba(118,98,64,.13)";
     g.beginPath();
     g.ellipse(
       q.x + Math.cos(a) * d,
@@ -365,7 +658,14 @@ export function paintSquare(g: Ctx, q: Square): void {
   for (let i = 0; i < 26; i++) {
     const a = rnd() * 7;
     const k = 0.95 + rnd() * 0.1;
-    g.fillStyle = rnd() < 0.5 ? "rgba(122,134,74,.8)" : "rgba(140,148,84,.7)";
+    const deep = rnd() < 0.5;
+    g.fillStyle = snow
+      ? deep
+        ? "rgba(246,248,250,.8)"
+        : "rgba(236,240,244,.7)"
+      : deep
+        ? "rgba(122,134,74,.8)"
+        : "rgba(140,148,84,.7)";
     g.beginPath();
     g.ellipse(
       q.x + Math.cos(a) * q.r * k,
@@ -378,8 +678,8 @@ export function paintSquare(g: Ctx, q: Square): void {
     );
     g.fill();
   }
-  // the bedding the stones lie in
-  g.fillStyle = "rgba(104,88,60,.2)";
+  // the bedding the stones lie in (under snow: trodden to slush)
+  g.fillStyle = snow ? "rgba(140,128,110,.34)" : "rgba(104,88,60,.2)";
   g.beginPath();
   g.ellipse(q.x, q.y, q.r * 0.7, q.r * 0.7 * SQ, 0, 0, 7);
   g.fill();
@@ -451,7 +751,7 @@ export function paintSquare(g: Ctx, q: Square): void {
         g.fill(path);
         g.save();
         g.clip(path);
-        g.fillStyle = "rgba(255,250,232,.2)";
+        g.fillStyle = snow ? "rgba(246,248,250,.5)" : "rgba(255,250,232,.2)";
         g.beginPath();
         g.ellipse(x - wdt * 0.25, y - 4, wdt * 0.45, 4, 0, 0, 7);
         g.fill();
@@ -482,8 +782,22 @@ export function paintSquare(g: Ctx, q: Square): void {
           g.lineTo(p4[0] + (c3 - 0.5) * 6, p4[1]);
           g.stroke();
         }
+        if (drift) {
+          // how deep the snow lies here: more toward the edge and the lee
+          const lee = (x - q.x + (y - q.y) / SQ) / (q.r * 1.41);
+          const deep = ss(0.45, 1, f + lee * 0.35 + (c2 - 0.5) * 0.3);
+          if (deep > 0.1)
+            dab(
+              drift,
+              x + (c1 - 0.5) * wdt * 0.3 + 1,
+              y + (c3 - 0.5) * 3 + 1,
+              wdt * (0.2 + 0.4 * deep),
+              step * (0.2 + 0.3 * deep),
+              am + 1.57,
+            );
+        }
         if (mo < 0.22) {
-          g.fillStyle = "rgba(98,112,60,.75)";
+          g.fillStyle = snow ? SNOW : "rgba(98,112,60,.75)";
           for (let k = 0; k < 4; k++) {
             g.beginPath();
             g.arc(
@@ -500,13 +814,28 @@ export function paintSquare(g: Ctx, q: Square): void {
       a += da;
     }
   }
+  if (drift) {
+    // every drift as one wash, its shade to the lower right
+    g.save();
+    g.translate(1.1, 1.5);
+    g.fillStyle = SNOW_SHADE;
+    g.fill(drift);
+    g.restore();
+    g.fillStyle = SNOW;
+    g.fill(drift);
+  }
   g.restore();
   const dark = new Path2D();
   const lite = new Path2D();
-  tufts.forEach(([x, y], i) => tuft(i % 2 ? dark : lite, x, y, i, 5));
+  // under snow only a few tufts poke through, dry
+  const few = snow ? 5 : 1;
+  tufts.forEach(([x, y], i) => {
+    if (i % few === 0) tuft(i % 2 ? dark : lite, x, y, i, 5);
+  });
   for (let i = 0; i < 40; i++) {
     const a = rnd() * 7;
     const k = 0.9 + rnd() * 0.16;
+    if (i % few) continue;
     tuft(
       i % 2 ? dark : lite,
       q.x + Math.cos(a) * q.r * k,
@@ -517,23 +846,25 @@ export function paintSquare(g: Ctx, q: Square): void {
   }
   g.lineWidth = 0.95;
   g.lineCap = "round";
-  g.strokeStyle = TUFT_DARK;
+  g.strokeStyle = snow ? STRAW_DARK : TUFT_DARK;
   g.stroke(dark);
-  g.strokeStyle = TUFT_LITE;
+  g.strokeStyle = snow ? STRAW_LITE : TUFT_LITE;
   g.stroke(lite);
+  const caps = new Path2D();
   for (let i = 0; i < 14; i++) {
     const a = rnd() * 7;
     const d = (0.3 + rnd() * 0.65) * q.r;
     const t = rnd();
     const sz = rnd();
-    stone(
-      g,
-      q.x + Math.cos(a) * d,
-      q.y + Math.sin(a) * d * 0.9,
-      1.4 + sz * sz * 3,
-      t,
-      t * 3,
-    );
+    const x = q.x + Math.cos(a) * d;
+    const y = q.y + Math.sin(a) * d * 0.9;
+    const rad = 1.4 + sz * sz * 3;
+    stone(g, x, y, rad, t, t * 3);
+    if (snow) snowCap(caps, x, y, rad, t * 3);
+  }
+  if (snow) {
+    g.fillStyle = SNOW;
+    g.fill(caps);
   }
 }
 
@@ -546,22 +877,50 @@ export function lotPatch(p: Plot): Box {
   return [p.x - w / 2, p.y - 70, p.x + w / 2, p.y + 4];
 }
 
-/** An empty lot: a fenced patch of turned earth with weeds and a bare stake — room for the next app. */
-export function paintLot(g: Ctx, p: Plot): void {
+/**
+ * An empty lot: a fenced patch of turned earth with weeds and a bare stake — room for the next app.
+ * Under snow the patch is snowed in (cool shade at its lower edge, a few dry stalks), snow on its
+ * posts, rails and board; the fence itself stands as in any other month.
+ */
+export function paintLot(g: Ctx, p: Plot, snow: boolean): void {
   const rnd = seeded(strHash(`lot:${p.id}`));
   const [x0, y0, x1, y1] = lotPatch(p);
   const w = x1 - x0;
-  g.fillStyle = "rgba(120,100,64,.32)";
+  if (snow) {
+    // its own stream: the fence's must not change with the season
+    g.fillStyle = "rgba(150,172,208,.34)";
+    blob(
+      g,
+      p.x + 2,
+      (y0 + y1) / 2 + 2.5,
+      w * 0.52 + 2,
+      seeded(strHash(`lot-snow:${p.id}`)),
+      12,
+      0.18,
+    );
+    g.fill();
+  }
+  g.fillStyle = snow ? "rgba(246,248,250,.88)" : "rgba(120,100,64,.32)";
   blob(g, p.x, (y0 + y1) / 2, w * 0.52, rnd, 12, 0.18);
   g.fill();
   for (let i = 0; i < 26; i++) {
     const x = x0 + rnd() * w;
     const y = y0 + rnd() * (y1 - y0);
-    g.strokeStyle = rnd() < 0.5 ? "rgba(70,82,40,.65)" : "rgba(150,150,90,.6)";
+    const dark = rnd() < 0.5;
+    const dx = (rnd() - 0.5) * 4;
+    const dy = 4 + rnd() * 5;
+    if (snow && i % 3) continue;
+    g.strokeStyle = snow
+      ? dark
+        ? STRAW_DARK
+        : STRAW_LITE
+      : dark
+        ? "rgba(70,82,40,.65)"
+        : "rgba(150,150,90,.6)";
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(x, y);
-    g.lineTo(x + (rnd() - 0.5) * 4, y - 4 - rnd() * 5);
+    g.lineTo(x + dx, y - dy);
     g.stroke();
   }
   const post = (x: number, y: number) => {
@@ -570,6 +929,12 @@ export function paintLot(g: Ctx, p: Plot): void {
     g.strokeStyle = INK;
     g.lineWidth = 0.8;
     g.strokeRect(x - 2, y - 14, 4, 14);
+    if (snow) {
+      g.fillStyle = SNOW;
+      g.beginPath();
+      g.ellipse(x, y - 14.4, 3.1, 1.7, 0, 0, 7);
+      g.fill();
+    }
   };
   const rail = (ax: number, ay: number, bx: number, by: number) => {
     g.strokeStyle = "rgba(122,100,70,.95)";
@@ -580,6 +945,18 @@ export function paintLot(g: Ctx, p: Plot): void {
     g.moveTo(ax, ay - 5);
     g.lineTo(bx, by - 5);
     g.stroke();
+    if (snow) {
+      // snow along the top rail (a side rail is seen end on: on its near half)
+      const cap = g.lineCap;
+      g.strokeStyle = SNOW;
+      g.lineWidth = 1.2;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(ax + (bx - ax) * 0.12, ay + (by - ay) * 0.12 - 11.2);
+      g.lineTo(ax + (bx - ax) * 0.8, ay + (by - ay) * 0.8 - 11.2);
+      g.stroke();
+      g.lineCap = cap;
+    }
   };
   const n = Math.max(2, Math.round(w / 34));
   for (let i = 0; i <= n; i++) {
@@ -601,6 +978,12 @@ export function paintLot(g: Ctx, p: Plot): void {
   g.strokeStyle = INK;
   g.lineWidth = 0.9;
   g.stroke();
+  if (snow) {
+    g.fillStyle = SNOW;
+    g.beginPath();
+    g.ellipse(p.x + w * 0.22, y1 - 40.4, 8.4, 2.1, 0, 0, 7);
+    g.fill();
+  }
 }
 
 export const SIGN_FONT = "800 14px Nunito, sans-serif";
@@ -713,19 +1096,23 @@ export function drawSign(g: Ctx, s: SignInfo, hover: number): void {
  * it (or the hero stands on it), saying a click (or E) gives it back to
  * nature: a green wash over the turned earth and shoots pushing up through
  * it, each in its own turn, swaying; the tallest open a flower. `grow` 0..1
- * (eased by the caller), `t` seconds (0: still).
+ * (eased by the caller), `t` seconds (0: still). Under snow: a thawed
+ * patch and a few dry stalks with seed heads, no green.
  */
 export function paintLotSprouts(
   g: Ctx,
   p: Plot,
   grow: number,
   t: number,
+  snow: boolean,
 ): void {
   const rnd = seeded(strHash(`sprouts:${p.id}`));
   const [x0, y0, x1, y1] = lotPatch(p);
   const w = x1 - x0;
   g.save();
-  g.fillStyle = `rgba(118,170,72,${0.3 * grow})`;
+  g.fillStyle = snow
+    ? `rgba(172,152,108,${0.26 * grow})`
+    : `rgba(118,170,72,${0.3 * grow})`;
   blob(g, p.x, (y0 + y1) / 2, w * 0.5 * (0.7 + 0.3 * grow), rnd, 12, 0.2);
   g.fill();
   const shoots = Array.from({ length: Math.max(9, Math.round(w / 9)) }, () => ({
@@ -739,14 +1126,15 @@ export function paintLotSprouts(
   })).sort((a, b) => a.y - b.y);
   g.lineCap = "round";
   for (const s of shoots) {
+    if (snow && s.ph > 2.7) continue; // sparse
     const k = Math.max(0, Math.min(1, (grow - 0.45 * s.d) / 0.55));
     if (k <= 0) continue;
     const h = s.h * k;
     const a = s.lean + Math.sin(t * 1.8 + s.ph) * 0.07 * k;
     const tx = s.x + Math.sin(a) * h;
     const ty = s.y - Math.cos(a) * h;
-    g.strokeStyle = "#4f7a2c";
-    g.lineWidth = 1.6;
+    g.strokeStyle = snow ? "#8a744a" : "#4f7a2c";
+    g.lineWidth = snow ? 1.2 : 1.6;
     g.beginPath();
     g.moveTo(s.x, s.y);
     g.quadraticCurveTo(s.x + Math.sin(a) * h * 0.3, s.y - h * 0.6, tx, ty);
@@ -755,8 +1143,8 @@ export function paintLotSprouts(
     if (leaf > 0.3) {
       const ly = s.y - h * 0.55;
       const lx = s.x + Math.sin(a) * h * 0.5;
-      g.fillStyle = "#7cb342";
-      g.strokeStyle = "rgba(40,60,25,.6)";
+      g.fillStyle = snow ? "#b39c66" : "#7cb342";
+      g.strokeStyle = snow ? "rgba(70,56,36,.6)" : "rgba(40,60,25,.6)";
       g.lineWidth = 0.6;
       for (const dir of [-1, 1]) {
         g.beginPath();
@@ -775,7 +1163,7 @@ export function paintLotSprouts(
     }
     if (s.bloom && k > 0.85) {
       const r = ((k - 0.85) / 0.15) * 2.6;
-      g.fillStyle = s.bloom;
+      g.fillStyle = snow ? "#cdbd92" : s.bloom;
       g.beginPath();
       g.arc(tx, ty, r, 0, 7);
       g.fill();
@@ -784,7 +1172,7 @@ export function paintLotSprouts(
       g.arc(tx, ty, r * 0.35, 0, 7);
       g.fill();
     } else {
-      g.fillStyle = "#8fc456";
+      g.fillStyle = snow ? "#a89060" : "#8fc456";
       g.beginPath();
       g.arc(tx, ty, 1.4 * k, 0, 7);
       g.fill();

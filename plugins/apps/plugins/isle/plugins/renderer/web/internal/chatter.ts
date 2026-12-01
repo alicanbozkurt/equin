@@ -45,6 +45,21 @@ const NIGHT: readonly string[] = [
   "Make a wish if you spot a shooting star!",
 ];
 
+const SNOW: readonly string[] = [
+  "Brr. Somebody left December on.",
+  "Mind the ice where the puddles were.",
+  "First snow! The roofs look like iced buns.",
+  "I shovelled this road an hour ago. Look at it.",
+  "The well's bucket froze to the rope again.",
+  "Catch a flake on your tongue. Go on, nobody's looking.",
+  "Snow's good for the island. Hides the unfinished bits.",
+  "I'd build a snowman, but I only have the one animation.",
+  "Warm yourself by the fire, traveller.",
+  "They say every snowflake is different. These repeat a bit.",
+  "My footprints are still there from yesterday. Probably.",
+  "The spruces carry it best, don't you think?",
+];
+
 const AT_APP: readonly ((app: string) => string)[] = [
   (a) => `Have you been inside ${a}? Worth a look.`,
   (a) => `${a} has been busy lately.`,
@@ -64,11 +79,14 @@ const IN_DISTRICT: readonly ((d: string) => string)[] = [
 export function pickLine(
   place: ChatterPlace,
   night: boolean,
+  /** Snow lies on the island: the talk turns to it. */
+  snow: boolean,
   rnd: () => number,
   last: string | null,
 ): string {
   const pool: string[] = [...ANY];
   if (night) pool.push(...NIGHT, ...NIGHT);
+  if (snow) pool.push(...SNOW, ...SNOW);
   if (place.app) {
     const app = place.app;
     // the place counts for about as much as the rest put together

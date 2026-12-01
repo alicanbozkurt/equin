@@ -2,11 +2,15 @@
 // fire ring…), clouds, the dock, the boat and the ferry — each drawn once and
 // placed many times — and the trees and bushes (`foliage.ts`) and the well
 // (`well.ts`). The boulders, sacks, haystack, clouds and dock draw from one
-// seeded stream in a fixed order; the rest own theirs.
+// seeded stream in a fixed order; the rest own theirs. In December the set is
+// painted again under snow: what lies flat under the sky is snowed by hand,
+// from streams of its own (the shared one runs exactly as in summer), and
+// every top edge is capped (`snow-cap.ts`).
 
 import {
   INK,
   blob,
+  ctx2d,
   grain,
   inkLine,
   lazySprite,
@@ -20,7 +24,8 @@ import {
   type Sprite,
 } from "./kit";
 import { ROCK_COUNT, rockSize } from "./kit";
-import { makeBushes, makeTrees } from "./foliage";
+import { SNOW, SNOW_CAST, SNOW_SHADE, makeBushes, makeTrees } from "./foliage";
+import { snowCap } from "./snow-cap";
 import { wellSprite } from "./well";
 
 const poly = (g: Ctx, pts: readonly (readonly [number, number])[]) => {
@@ -29,8 +34,85 @@ const poly = (g: Ctx, pts: readonly (readonly [number, number])[]) => {
   g.closePath();
 };
 
-function boulderSprite(rnd: Rnd, s: number, mossy: boolean): Sprite {
-  return sprite(s * 2.6, s * 2.2, s * 1.3, s * 1.45, (g) => {
+/** Caps a painted sprite with snow along its top edges. */
+function capped(s: Sprite, snow: boolean): Sprite {
+  if (snow) snowCap(s.c);
+  return s;
+}
+
+/** The same, for a sprite not painted yet: capped when it is first drawn, never painted early. */
+function cappedLazy(s: Sprite, snow: boolean): Sprite {
+  if (!snow) return s;
+  let made: HTMLCanvasElement | null = null;
+  return {
+    w: s.w,
+    h: s.h,
+    ax: s.ax,
+    ay: s.ay,
+    ...(s.fit ? { fit: s.fit } : {}),
+    ...(s.vis ? { vis: s.vis } : {}),
+    get c() {
+      if (!made) {
+        made = s.c;
+        snowCap(made);
+      }
+      return made;
+    },
+  };
+}
+
+/** Paints more onto a finished sprite, in its own coordinates (the anchor at 0, 0). */
+function paintOn(s: Sprite, draw: (g: Ctx) => void): void {
+  const g = ctx2d(s.c);
+  g.save();
+  g.setTransform(2, 0, 0, 2, s.ax * 2, s.ay * 2);
+  draw(g);
+  g.restore();
+}
+
+/** A patch of snow: off-white, its cool edge showing along its lower right. */
+function snowPatch(g: Ctx, P: Path2D, a = 0.9): void {
+  g.save();
+  g.translate(0.7, 1.4);
+  g.fillStyle = SNOW_SHADE(0.55);
+  g.fill(P);
+  g.restore();
+  g.fillStyle = SNOW(a);
+  g.fill(P);
+}
+
+/** Snow lying on a flat round top seen from above (a barrel's head, a stump's cut). */
+function topSnow(
+  g: Ctx,
+  sn: Rnd,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+): void {
+  snowPatch(
+    g,
+    ring(
+      Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * 6.283;
+        const k = 0.8 + sn() * 0.22;
+        return [
+          x - rx * 0.05 + Math.cos(a) * rx * k,
+          y - ry * 0.1 + Math.sin(a) * ry * k,
+        ] as const;
+      }),
+    ),
+  );
+}
+
+function boulderSprite(
+  rnd: Rnd,
+  s: number,
+  mossy: boolean,
+  /** December: the snow's own stream. */
+  sn: Rnd | null,
+): Sprite {
+  const sp = sprite(s * 2.6, s * 2.2, s * 1.3, s * 1.45, (g) => {
     const n = 7 + ((rnd() * 3) | 0);
     const pts: [number, number][] = [];
     for (let i = 0; i < n; i++) {
@@ -45,7 +127,7 @@ function boulderSprite(rnd: Rnd, s: number, mossy: boolean): Sprite {
       [-s * 1.0, s * 0.14],
     ];
     const outline = [...pts, ...base];
-    g.fillStyle = "rgba(30,40,45,.28)";
+    g.fillStyle = sn ? SNOW_CAST : "rgba(30,40,45,.28)";
     g.beginPath();
     g.ellipse(s * 0.25, s * 0.36, s * 1.15, s * 0.42, 0, 0, 7);
     g.fill();
@@ -98,6 +180,32 @@ function boulderSprite(rnd: Rnd, s: number, mossy: boolean): Sprite {
         );
         g.fill();
       }
+    if (sn) {
+      // snow on the boulder's broad top, sagging in scallops over its faces; cool where they turn from the light
+      const P = new Path2D();
+      P.moveTo(-s * 0.98, -s * 0.34);
+      P.lineTo(-s * 1.3, -s * 1.5);
+      P.lineTo(s * 1.2, -s * 1.5);
+      P.lineTo(s * 0.8, -s * 0.52);
+      const m = s > 25 ? 4 : 3;
+      for (let j = 1; j <= m; j++) {
+        const x0 = s * 0.8 - ((j - 1) / m) * s * 1.78;
+        const x1 = s * 0.8 - (j / m) * s * 1.78;
+        P.quadraticCurveTo(
+          (x0 + x1) / 2,
+          -s * (0.3 + sn() * 0.14),
+          x1,
+          j === m ? -s * 0.34 : -s * (0.5 + sn() * 0.12),
+        );
+      }
+      P.closePath();
+      snowPatch(g, P, 0.92);
+      const gr = g.createLinearGradient(-s * 0.1, 0, s, 0);
+      gr.addColorStop(0, SNOW_SHADE(0));
+      gr.addColorStop(1, SNOW_SHADE(0.5));
+      g.fillStyle = gr;
+      g.fill(P);
+    }
     g.restore();
     inkLine(
       g,
@@ -134,25 +242,33 @@ function boulderSprite(rnd: Rnd, s: number, mossy: boolean): Sprite {
     g.lineWidth = 1.3;
     g.stroke();
   });
+  return capped(sp, !!sn);
 }
 
-const shadowEllipse = (g: Ctx, x: number, rx: number, ry: number) => {
-  g.fillStyle = "rgba(30,34,20,.3)";
+const shadowEllipse = (
+  g: Ctx,
+  x: number,
+  rx: number,
+  ry: number,
+  snow: boolean,
+) => {
+  // (on snow the shadow is the sky's blue, and lighter)
+  g.fillStyle = snow ? SNOW_CAST : "rgba(30,34,20,.3)";
   g.beginPath();
   g.ellipse(x, 0, rx, ry, 0, 0, 7);
   g.fill();
 };
 
 /** A lamp post: cast iron on a stepped foot, a four-paned lantern under a little roof (lit at night). */
-function lampSprite(night: boolean): Sprite {
-  return lazySprite(
+function lampSprite(night: boolean, snow: boolean): Sprite {
+  const sp = lazySprite(
     46,
     74,
     12,
     67,
     (g) => {
       const rnd = seeded(60013);
-      g.fillStyle = "rgba(34,38,24,.27)";
+      g.fillStyle = snow ? SNOW_CAST : "rgba(34,38,24,.27)";
       poly(g, [
         [-2, 0.5],
         [21, 5],
@@ -259,6 +375,8 @@ function lampSprite(night: boolean): Sprite {
     // (where a lamp may stand is still decided by the plain post's box it replaced)
     { fit: { w: 24, h: 70, ax: 12, ay: 66 } },
   );
+  // snow on the lantern's little roof and the steps of the foot
+  return cappedLazy(sp, snow);
 }
 
 /**
@@ -267,9 +385,12 @@ function lampSprite(night: boolean): Sprite {
  * the near stones and two low logs — which the engine lays back over the
  * flame's foot each frame, so the fire rises from among them. Every part
  * draws from its own stream, so the two paintings agree to the pixel.
+ * In snow each stone carries a little on its top, sooted away on the fire's
+ * side; the far stones are capped too, the near ones and the logs — in the
+ * fire's heat, and laid over the flame — are not.
  */
-function campSprite(front: boolean): Sprite {
-  return lazySprite(104, 66, 50, 36, (g) => {
+function campSprite(front: boolean, snow: boolean): Sprite {
+  const sp = lazySprite(104, 66, 50, 36, (g) => {
     const blot = (rnd: Rnd, n: number, rx: number, ry: number, dy: number) =>
       ring(
         Array.from({ length: n }, (_, i) => {
@@ -342,6 +463,32 @@ function campSprite(front: boolean): Sprite {
       g.beginPath();
       g.ellipse(x + rx * 0.45, y - 1.5 + ry * 0.6, rx * 0.8, ry * 0.6, 0, 0, 7);
       g.fill();
+      if (snow) {
+        g.fillStyle = SNOW_SHADE(0.55);
+        g.beginPath();
+        g.ellipse(
+          x - rx * 0.1,
+          y - 1.1 - ry * 0.5,
+          rx * 0.72,
+          ry * 0.46,
+          0,
+          0,
+          7,
+        );
+        g.fill();
+        g.fillStyle = SNOW(0.9);
+        g.beginPath();
+        g.ellipse(
+          x - rx * 0.18,
+          y - 1.5 - ry * 0.62,
+          rx * 0.66,
+          ry * 0.4,
+          0,
+          0,
+          7,
+        );
+        g.fill();
+      }
       // soot on the fire's side
       g.fillStyle = "rgba(22,20,18,.4)";
       g.beginPath();
@@ -415,6 +562,7 @@ function campSprite(front: boolean): Sprite {
     for (let i = 0; i < 11; i++) if (near(i)) stoneAt(i);
     grain(g, -50, -36, 104, 66, seeded(51499), 0.7);
   });
+  return cappedLazy(sp, snow && !front);
 }
 
 export interface Props {
@@ -429,9 +577,11 @@ export interface Props {
   readonly bushes: readonly Sprite[];
 }
 
-function makeProps(rnd: Rnd): Props {
+function makeProps(rnd: Rnd, snow: boolean): Props {
+  // (the snow's own stream: the props' shared one runs as in summer)
+  const sn = seeded(70500);
   const barrel = sprite(34, 40, 17, 36, (g) => {
-    shadowEllipse(g, 4, 12, 4);
+    shadowEllipse(g, 4, 12, 4, snow);
     g.fillStyle = "#7d6546";
     g.beginPath();
     g.moveTo(-9, 0);
@@ -460,6 +610,7 @@ function makeProps(rnd: Rnd): Props {
     g.ellipse(0, -26, 9, 3.2, 0, 0, 7);
     g.fill();
     g.stroke();
+    if (snow) topSnow(g, sn, 0, -26, 9, 3.2);
     for (const y of [-20, -7])
       inkLine(
         g,
@@ -472,7 +623,7 @@ function makeProps(rnd: Rnd): Props {
       );
   });
   const crates = sprite(56, 50, 26, 44, (g) => {
-    shadowEllipse(g, 6, 22, 6);
+    shadowEllipse(g, 6, 22, 6, snow);
     const box = (x: number, y: number, s: number) => {
       g.fillStyle = "#a08662";
       g.fillRect(x, y, s, s);
@@ -480,6 +631,22 @@ function makeProps(rnd: Rnd): Props {
       g.fillRect(x + s * 0.65, y, s * 0.35, s);
       g.fillStyle = "#b9a07a";
       g.fillRect(x, y - s * 0.28, s, s * 0.28);
+      if (snow) {
+        // snow on the lid
+        const t = y - s * 0.28;
+        snowPatch(
+          g,
+          ring([
+            [x + 0.8, t + 0.6],
+            [x + s * 0.5, t + 0.3 + sn() * 0.6],
+            [x + s - 0.8, t + 0.6],
+            [x + s - 1, y - 0.8],
+            [x + s * 0.62, y - 0.4 - sn() * 1.2],
+            [x + s * 0.3, y - 1.4 + sn()],
+            [x + 1, y - 0.8],
+          ]),
+        );
+      }
       g.strokeStyle = INK;
       g.lineWidth = 1;
       g.strokeRect(x, y - s * 0.28, s, s * 1.28);
@@ -506,7 +673,7 @@ function makeProps(rnd: Rnd): Props {
     box(-12, -40, 16);
   });
   const sacks = sprite(44, 34, 20, 30, (g) => {
-    shadowEllipse(g, 5, 18, 5);
+    shadowEllipse(g, 5, 18, 5, snow);
     for (const [x, y, r] of [
       [-8, -2, 9],
       [7, -1, 8],
@@ -527,8 +694,70 @@ function makeProps(rnd: Rnd): Props {
   // the old well drew 14 times from the stream; the sprites after it still expect it there
   for (let i = 0; i < 14; i++) rnd();
   const well = wellSprite();
+  if (snow)
+    paintOn(well, (g) => {
+      // snow on the roof's slope, thick under the ridge and slipping off toward the eave
+      g.save();
+      g.beginPath();
+      g.moveTo(-27, -96);
+      g.lineTo(27, -96);
+      g.lineTo(39, -70);
+      g.lineTo(-39, -70);
+      g.closePath();
+      g.clip();
+      const P = new Path2D();
+      P.moveTo(-34, -82);
+      P.lineTo(-30, -98);
+      P.lineTo(30, -98);
+      P.lineTo(35, -80);
+      for (let j = 1; j <= 5; j++) {
+        const x0 = 35 - (j - 1) * 13.8;
+        P.quadraticCurveTo(
+          x0 - 6.9,
+          -74 - sn() * 4,
+          x0 - 13.8,
+          j === 5 ? -82 : -79 - sn() * 4,
+        );
+      }
+      P.closePath();
+      snowPatch(g, P);
+      const gr = g.createLinearGradient(-5, 0, 39, 0);
+      gr.addColorStop(0, SNOW_SHADE(0));
+      gr.addColorStop(1, SNOW_SHADE(0.42));
+      g.fillStyle = gr;
+      g.fill(P);
+      for (let k = 0; k < 6; k++) {
+        g.fillStyle = SNOW(0.8);
+        g.beginPath();
+        g.ellipse(
+          -32 + k * 12.5 + sn() * 5,
+          -73.5 + sn() * 2,
+          2 + sn() * 2.5,
+          1 + sn(),
+          0,
+          0,
+          7,
+        );
+        g.fill();
+      }
+      g.restore();
+      // and on the coping, clear of the posts and the bucket: broken arcs round the mouth
+      g.lineCap = "round";
+      for (const [a0, a1, cool] of [
+        [1.2, 1.4, false],
+        [1.6, 1.8, true],
+        [0.58, 0.8, false],
+        [0.2, 0.42, true],
+      ] as const) {
+        g.strokeStyle = cool ? SNOW_SHADE(0.75) : SNOW(0.9);
+        g.lineWidth = 3;
+        g.beginPath();
+        g.ellipse(0, -24, 23.5, 23.5 * 0.38, 0, a0 * Math.PI, a1 * Math.PI);
+        g.stroke();
+      }
+    });
   const haystack = sprite(70, 60, 34, 54, (g) => {
-    shadowEllipse(g, 8, 30, 8);
+    shadowEllipse(g, 8, 30, 8, snow);
     g.fillStyle = "#bba566";
     g.beginPath();
     g.moveTo(-28, 0);
@@ -560,9 +789,41 @@ function makeProps(rnd: Rnd): Props {
         rnd() < 0.5 ? "rgba(110,90,45,.6)" : "rgba(230,215,160,.6)",
       );
     }
+    if (snow) {
+      // a blanket over the stack's crown, sliding off in scallops; the straw shows below it
+      g.save();
+      g.beginPath();
+      g.moveTo(-28, 0);
+      g.quadraticCurveTo(-30, -40, 0, -46);
+      g.quadraticCurveTo(30, -40, 28, 0);
+      g.closePath();
+      g.clip();
+      const P = new Path2D();
+      P.moveTo(-26, -24);
+      P.lineTo(-32, -52);
+      P.lineTo(32, -52);
+      P.lineTo(24, -27);
+      for (let j = 1; j <= 4; j++) {
+        const x0 = 24 - (j - 1) * 12.5;
+        P.quadraticCurveTo(
+          x0 - 6.25,
+          -19 - sn() * 5,
+          x0 - 12.5,
+          j === 4 ? -24 : -27 - sn() * 4,
+        );
+      }
+      P.closePath();
+      snowPatch(g, P);
+      const gr = g.createLinearGradient(0, 0, 28, 0);
+      gr.addColorStop(0, SNOW_SHADE(0));
+      gr.addColorStop(1, SNOW_SHADE(0.45));
+      g.fillStyle = gr;
+      g.fill(P);
+      g.restore();
+    }
   });
   const stump = sprite(34, 26, 16, 20, (g) => {
-    shadowEllipse(g, 4, 13, 4);
+    shadowEllipse(g, 4, 13, 4, snow);
     g.fillStyle = "#6a553c";
     poly(g, [
       [-11, 0],
@@ -584,9 +845,15 @@ function makeProps(rnd: Rnd): Props {
     g.beginPath();
     g.ellipse(0, -11, 4.5, 1.7, 0, 0, 7);
     g.stroke();
+    if (snow) topSnow(g, sn, 0, -11, 9, 3.6);
   });
-  const lamp = { day: lampSprite(false), night: lampSprite(true) };
-  const bushes = makeBushes();
+  const lamp = {
+    day: lampSprite(false, snow),
+    night: lampSprite(true, snow),
+  };
+  const bushes = makeBushes(snow);
+  for (const sp of [barrel, crates, sacks, well, haystack, stump])
+    capped(sp, snow);
   return { barrel, crates, sacks, well, haystack, stump, lamp, bushes };
 }
 
@@ -645,15 +912,19 @@ export interface SpriteSet {
   readonly rnd: Rnd;
 }
 
-export function makeSprites(): SpriteSet {
+/** `snow`: the December set — the same sprites in the same boxes, under snow. */
+export function makeSprites(snow: boolean): SpriteSet {
   const rnd = seeded(20251111);
   const rocks = Array.from({ length: ROCK_COUNT }, (_, i) => {
     const s = rockSize(i);
-    return { s, sp: boulderSprite(rnd, s, i % 3 === 0) };
+    return {
+      s,
+      sp: boulderSprite(rnd, s, i % 3 === 0, snow ? seeded(70300 + i) : null),
+    };
   });
   // (the trees, bushes, lamps and fire ring each paint from a stream of their own, when first shown)
-  const { trees, autumn } = makeTrees();
-  const props = makeProps(rnd);
+  const { trees, autumn } = makeTrees(snow);
+  const props = makeProps(rnd, snow);
   const clouds = [cloudSprite(rnd), cloudSprite(rnd), cloudSprite(rnd)];
   const dock = sprite(DOCK_LEN + 20, 70, 10, 35, (dg) => {
     for (let i = 0; i < DOCK_LEN; i += 11) {
@@ -673,6 +944,55 @@ export function makeSprites(): SpriteSet {
         "rgba(60,48,34,.45)",
       );
     }
+    if (snow) {
+      // snow along both edges of the planks, the middle trodden clear; the seams show through.
+      // (No cap: the dock is laid at any angle, so it has no top edge of its own.)
+      const sn = seeded(70411);
+      for (const side of [-1, 1]) {
+        const y0 = side * 16.4;
+        for (let x = 1 + sn() * 8; x < DOCK_LEN - 8;) {
+          const x1 = Math.min(DOCK_LEN - 1, x + 14 + sn() * 30);
+          const d = 5 + sn() * 5;
+          const P = new Path2D();
+          P.moveTo(x, y0);
+          P.lineTo(x1, y0);
+          P.quadraticCurveTo(
+            x1 - 1,
+            y0 - side * d,
+            (x + x1) / 2 + (sn() - 0.5) * 6,
+            y0 - side * (d + sn() * 2.5),
+          );
+          P.quadraticCurveTo(x + 1, y0 - side * d, x, y0);
+          P.closePath();
+          snowPatch(dg, P, 0.88);
+          x = x1 + 3 + sn() * 9;
+        }
+      }
+      for (let k = 0; k < 26; k++) {
+        dg.fillStyle = SNOW(0.45 + sn() * 0.3);
+        dg.beginPath();
+        dg.ellipse(
+          sn() * DOCK_LEN,
+          (sn() - 0.5) * 10,
+          1 + sn() * 2.4,
+          0.7 + sn() * 1.2,
+          sn() * 3,
+          0,
+          7,
+        );
+        dg.fill();
+      }
+      for (let i = 11; i < DOCK_LEN; i += 11)
+        inkLine(
+          dg,
+          [
+            [i, -17],
+            [i, 17],
+          ],
+          0.6,
+          "rgba(60,48,34,.4)",
+        );
+    }
     for (let i = 16; i <= DOCK_LEN; i += 44) {
       dg.fillStyle = "#4e3e2c";
       dg.fillRect(i, 15, 6, 14);
@@ -680,6 +1000,13 @@ export function makeSprites(): SpriteSet {
       dg.strokeStyle = INK;
       dg.strokeRect(i, 15, 6, 14);
       dg.strokeRect(i, -22, 6, 8);
+      if (snow)
+        for (const y of [16.6, -20.4]) {
+          dg.fillStyle = SNOW(0.9);
+          dg.beginPath();
+          dg.ellipse(i + 2.8, y, 2.3, 1.3, 0, 0, 7);
+          dg.fill();
+        }
     }
     dg.strokeStyle = "rgba(86,70,50,.9)";
     dg.lineWidth = 1.4;
@@ -773,8 +1100,11 @@ export function makeSprites(): SpriteSet {
     fg.fillStyle = "#3e3a36";
     fg.fillRect(4, -50, 5, 12);
   });
-  const campStones = campSprite(false);
-  const campFront = campSprite(true);
+  // snow on the boat's gunwale and along its sail, on the ferry's cabin roof and funnel
+  capped(boat, snow);
+  capped(ferry, snow);
+  const campStones = campSprite(false, snow);
+  const campFront = campSprite(true, snow);
   return {
     rocks,
     trees,

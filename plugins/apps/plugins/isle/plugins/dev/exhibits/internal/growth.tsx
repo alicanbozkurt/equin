@@ -111,6 +111,7 @@ export default function IsleGrowth() {
     grow(1, placer, EMPTY_PLACEMENT, FAKE_APPS.slice(0, MIN_APPS), 0),
   );
   const [workers, setWorkers] = useState(true);
+  const [snow, setSnow] = useState(false);
   const [countText, setCountText] = useState(String(MIN_APPS));
   const [removed, setRemoved] = useState(0);
   const [digest, setDigest] = useState<string | null>(null);
@@ -238,6 +239,9 @@ export default function IsleGrowth() {
         <Button variant="outline" onClick={() => setWorkers(!workers)}>
           Bake: {workers ? "workers" : "page"}
         </Button>
+        <Button variant="outline" onClick={() => setSnow(!snow)}>
+          Snow: {snow ? "on" : "off"}
+        </Button>
         <Button onClick={rebuild}>Rebuild</Button>
       </Stack>
       <Stack direction="row" gap="md" align="center" wrap>
@@ -257,10 +261,11 @@ export default function IsleGrowth() {
       >
         {shapes === "ready" ? (
           <GrowthCanvas
-            key={`${world.seed}:${world.generation}:${workers}`}
+            key={`${world.seed}:${world.generation}:${workers}:${snow}`}
             model={model}
             world={world}
             workers={workers}
+            snow={snow}
             onReady={() => setReadyAt(performance.now())}
             onDigest={setDigest}
             onMove={(placement) => setWorld((w) => ({ ...w, placement }))}
@@ -282,11 +287,12 @@ function GrowthCanvas(props: {
   model: WorldModel;
   world: World;
   workers: boolean;
+  snow: boolean;
   onReady(): void;
   onDigest(d: string): void;
   onMove(placement: Placement): void;
 }) {
-  const { model, world, workers } = props;
+  const { model, world, workers, snow } = props;
   const [measure, size] = useElementSize((s) => s);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<IsleEngine | null>(null);
@@ -319,7 +325,7 @@ function GrowthCanvas(props: {
         onSound: () => {},
         onBelow: () => {},
       },
-      { reducedMotion: false, workers },
+      { reducedMotion: false, workers, snow },
     );
     engine.setTime("day");
     engineRef.current = engine;
@@ -327,7 +333,7 @@ function GrowthCanvas(props: {
       engineRef.current = null;
       engine.dispose();
     };
-  }, [model, workers, onReady, onMove]);
+  }, [model, workers, snow, onReady, onMove]);
 
   useEffect(() => {
     engineRef.current?.setWorld(

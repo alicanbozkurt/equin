@@ -20,6 +20,7 @@ import {
 import type { RoofShape } from "./layout";
 import { oblique, type Face } from "./oblique";
 import type { Plan, RoofKind, Wall } from "./plan";
+import { snow } from "./snow";
 import { windowRect } from "./parts";
 
 const WALL_STONE = {
@@ -149,8 +150,15 @@ export function roofCover(
   kind: RoofKind,
   pts: readonly Pt[],
   r: Rnd,
+  snowy: boolean,
   eave?: readonly [Pt, Pt],
 ): void {
+  if (snowy) {
+    roofCover(g, kind, pts, r, false, eave);
+    // (thatch hangs past its eave: the snow lies to the eave line all the same)
+    snow.cover(g, pts, { eave: eave ?? undefined });
+    return;
+  }
   switch (kind) {
     case "slate":
       shingles(g, pts, r, { base: "#6d7178", rowH: 6, w: 10, var: 30 });
@@ -184,10 +192,11 @@ export function paintRoof(
   p: Plan,
   r: Rnd,
   night: boolean,
+  snowy: boolean,
 ): void {
   const { x0, x1, eaveY, ov, top } = R;
   const cover = (f: Face, eave?: readonly [Pt, Pt]) =>
-    oblique.fill(g, f, (pts) => roofCover(g, p.roof, pts, r, eave));
+    oblique.fill(g, f, (pts) => roofCover(g, p.roof, pts, r, snowy, eave));
   const eave: readonly [Pt, Pt] = [
     [x0 - ov, eaveY + 4],
     [x1 + ov, eaveY + 4],
@@ -283,6 +292,7 @@ export function paintRoof(
     ink(g, 1);
     g.strokeRect(ra, top - 4, rb - ra, 5);
   }
+  if (snowy) snow.cap(g, ra, rb, top - 0.5, 2.4); // (kept under the ridge cap's own top: the footprint is declared from it)
   // dormers on the front slope: a plastered front, a cheek receding on its right
   const dw = 20;
   for (const { dx, dy } of R.dormers) {
@@ -305,6 +315,7 @@ export function paintRoof(
         [dx, dy - 30],
       ],
       r,
+      snowy,
     );
   }
 }

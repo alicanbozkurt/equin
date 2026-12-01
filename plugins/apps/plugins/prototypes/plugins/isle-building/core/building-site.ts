@@ -25,8 +25,10 @@ import {
   oblique,
   planks,
   poly,
+  rectPts,
   shingles,
   shrub,
+  snow,
   stones,
   tufts,
   wash,
@@ -280,6 +282,8 @@ export const buildingSite: BuildingSpec = {
       const b = slope(R + 8, u);
       seg(g, a[0], a[1], b[0], b[1]);
       bar(g, 2, "#7d6648", null);
+      // a thin line of snow on each bare batten, past where the roofers work
+      if (s.snow) snow.cap(g, slope(LAYING_X, u)[0], b[0], a[1] - 1, 1.8);
     }
     for (let x = L; x <= R; x += 22) {
       const a = slope(x, 0);
@@ -287,22 +291,22 @@ export const buildingSite: BuildingSpec = {
       seg(g, a[0], a[1], b[0], b[1]);
       bar(g, 3.6, OAK, OAK_HI);
     }
-    shingles(
-      g,
-      [
-        slope(L - 8, -0.03),
-        slope(LAID_X, -0.03),
-        slope(LAID_X, 1),
-        slope(L - 8, 1),
-      ],
-      r,
-      { base: "#7c6a58", rowH: 7, w: 10 },
-    );
+    const laid: Pt[] = [
+      slope(L - 8, -0.03),
+      slope(LAID_X, -0.03),
+      slope(LAID_X, 1),
+      slope(L - 8, 1),
+    ];
+    shingles(g, laid, r, { base: "#7c6a58", rowH: 7, w: 10 });
+    // a blanket on the shingled end (its lip clear of the wall plate)
+    if (s.snow) snow.cover(g, laid, { lip: 7 });
     {
       const a = slope(L - 10, 1);
       const b = slope(R + 10, 1);
       seg(g, a[0], a[1], b[0], b[1]);
       bar(g, 4.4, OAK_D, OAK_HI);
+      // snow along the ridge beam
+      if (s.snow) snow.cap(g, a[0], b[0], a[1] - 2.2, 2.6);
     }
     // the far gable's rafter, and the side wall's frame receding
     {
@@ -332,6 +336,7 @@ export const buildingSite: BuildingSpec = {
       frame: "#5d4a35",
       sill: "#a49d8c",
     });
+    if (s.snow) snow.cap(g, -100, -72, -37, 2); // the window's sill
     wash(
       g,
       () => {
@@ -433,6 +438,7 @@ export const buildingSite: BuildingSpec = {
       vertical: false,
       pw: 5,
     });
+    if (s.snow) snow.cap(g, POLE_X[0] - 10, POLE_X[1] + 18, DECK - 1, 2.4); // the scaffold's deck
     g.strokeStyle = "#cdb98c";
     g.lineWidth = 1.1;
     for (const x of POLE_X)
@@ -464,6 +470,7 @@ export const buildingSite: BuildingSpec = {
     bar(g, 6, OAK_D, null);
     seg(g, MAST_X - 46, 10, MAST_X + 82, 10);
     bar(g, 6.4, OAK_D, OAK_HI);
+    if (s.snow) snow.cap(g, MAST_X - 46, MAST_X + 82, 6.8, 2.4); // the crane's long sill
     rockLump(g, MAST_X - 38, 8, 9, r);
     rockLump(g, MAST_X - 12, 20, 7, r);
     seg(g, WHEEL[0], WHEEL[1], WHEEL[0], 8);
@@ -541,6 +548,8 @@ export const buildingSite: BuildingSpec = {
               seg(g, a, v, b, v);
               g.stroke();
             }
+            // snow on the boards' top
+            if (s.snow) snow.cover(g, rectPts(a, 0, b, d), { eave: null });
           },
           front: () =>
             planks(g, x0, yt, x1, yb, r, { base, vertical: false, pw: 4 }),
@@ -569,6 +578,8 @@ export const buildingSite: BuildingSpec = {
         top: (a, b, d) => {
           g.fillStyle = "#a08a66";
           g.fillRect(a, 0, b - a, d);
+          // snow on the board across the sawhorse
+          if (s.snow) snow.cover(g, rectPts(a, 0, b, d), { eave: null });
         },
         front: () =>
           planks(g, 32, 23, 88, 28, r, { base: OAK, vertical: false, pw: 5 }),
@@ -590,9 +601,17 @@ export const buildingSite: BuildingSpec = {
       lw: 1.2,
     });
     g.fillStyle = "#b9b3a4";
-    g.beginPath();
-    g.ellipse(-46, 28, 16, 3.4, 0, 0, TAU);
+    const mortar = () => {
+      g.beginPath();
+      g.ellipse(-46, 28, 16, 3.4, 0, 0, TAU);
+    };
+    mortar();
     g.fill();
+    if (s.snow) {
+      // snow lying on the mortar in the tub
+      snow.crown(g, mortar, [-62, 24.6, -30, 31.4], { reach: 0.75 });
+      mortar();
+    }
     ink(g, 0.9, 0.8);
     g.stroke();
     for (const x of [-30, 30]) {

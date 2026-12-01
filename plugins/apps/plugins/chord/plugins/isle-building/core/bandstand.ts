@@ -27,6 +27,7 @@ import {
   planks,
   poly,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -1055,6 +1056,8 @@ export const bandstand: BuildingSpec = {
         g.fillStyle = edge;
         g.fillRect(bb[0], bb[3] - 14, bb[2] - bb[0], 14);
         g.restore();
+        // snow on the copper, thin: the seams show through, the hips' rolls go over it
+        if (s.snow) snow.cover(g, fc, { eave: [a0, a1], thick: 0.75 });
         seg(g, a0[0], a0[1], a1[0], a1[1]);
         ink(g, 1.5);
         g.stroke();
@@ -1146,6 +1149,16 @@ export const bandstand: BuildingSpec = {
       lw: 1.3,
       shadeA: 0.34,
     });
+    if (s.snow) {
+      // a little crown of snow on the bell cap
+      snow.crown(g, cap, [-RC - 4, CT - 30, RC + 4, CT - 8], {
+        reach: 0.6,
+        thick: 0.85,
+      });
+      cap();
+      ink(g, 1.3);
+      g.stroke();
+    }
     seg(g, 0, CT - 29, 0, CT - 40);
     bar(g, 2, BRASS, BRASS_L);
     disc(g, 0, CT - 34, 3.2);
@@ -1216,6 +1229,12 @@ export const bandstand: BuildingSpec = {
           ink: 0.9,
         },
       );
+      if (s.snow) {
+        // snow on the cheek's coping, round the urn's foot
+        const coping = oblique.topFace(x - 9, x + 9, -23, 11 + CHEEK_OUT);
+        oblique.fill(g, coping, (pts) => snow.cover(g, pts, { eave: null }));
+        oblique.inkFace(g, coping, 0.9);
+      }
       const [ux, uy] = oblique.back([x, -23], 5);
       g.beginPath();
       g.moveTo(ux - 2, uy);
@@ -1271,6 +1290,8 @@ export const bandstand: BuildingSpec = {
       ink(g, 0.5, 0.4);
       seg(g, -w / 2 + 3, -4.5, w / 2 - 4, -5);
       g.stroke();
+      // snow along the log seat's back
+      if (s.snow) snow.cap(g, -w / 2 + 3, w / 2 - 3, -7.6, 2.4);
       g.restore();
     }
     moss(g, -96, 96, 2, r, 12);

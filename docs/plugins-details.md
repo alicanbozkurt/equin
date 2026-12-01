@@ -669,8 +669,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "agent-manager"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 23 symbols — full list in [`plugins/apps/plugins/agent-manager/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/agent-manager/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×23
+            - Uses: 24 symbols — full list in [`plugins/apps/plugins/agent-manager/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/agent-manager/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×24
             - Exports (values): `forge`
         - **`pages-nav`** — Pages entry point in the agent manager: a conversation-toolbar toggle that opens the Pages tree as a column beside the conversation.
           - Web:
@@ -938,6 +938,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/isle/buildings.moss`
               - `apps/isle/buildings.Pt`
               - `apps/isle/buildings.shrub`
+              - `apps/isle/buildings.snow`
               - `apps/isle/buildings.steps`
               - `apps/isle/buildings.tufts`
               - `apps/isle/buildings.windowRect`
@@ -1408,8 +1409,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "chord"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 25 symbols — full list in [`plugins/apps/plugins/chord/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×25
+            - Uses: 26 symbols — full list in [`plugins/apps/plugins/chord/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×26
             - Exports (values): `bandstand`
         - **`piano`** — The Chord app's piano: usePiano (one AudioContext and one voice set per screen, striking a chord or a single note on Sonata's default instrument), <PianoCard> — the four-octave keyboard drawing the chord on show, its doubled bass greyed beside it, playable key by key — and the sound mix: the song and the piano as two channels, each on or off at its own level (useSoundMix, <SoundChannelControl channel/>), the piano following the song's playhead when on. The Chord app's piano, server side: registers the chord-sound config (the song and the piano, each on or off at its own level) so the learner's mix persists and shows in Settings.
           - Web:
@@ -1983,8 +1984,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "debug"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 24 symbols — full list in [`plugins/apps/plugins/debug/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/debug/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×24
+            - Uses: 25 symbols — full list in [`plugins/apps/plugins/debug/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/debug/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×25
             - Exports (values): `beetleStation`
         - **`shell`** — App shell for the debug tools. Registers the /debug app entry and defines DebugApp.Sidebar/Toolbar slots.
           - Web:
@@ -3568,8 +3569,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "deploy"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 27 symbols — full list in [`plugins/apps/plugins/deploy/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×27
+            - Uses: 28 symbols — full list in [`plugins/apps/plugins/deploy/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×28
             - Exports (values): `rocketPad`
         - **`local-serve`** — Test locally: the site page's header button that serves the site's composition on the shared gateway (opening it once live), plus the same one-button serve/open shortcut on the deployments list row.
           - Web:
@@ -5081,8 +5082,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "desktop"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 29 symbols — full list in [`plugins/apps/plugins/desktop/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/desktop/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×29
+            - Uses: 31 symbols — full list in [`plugins/apps/plugins/desktop/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/desktop/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×31
             - Exports (values): `windowGallery`
         - **`launcher`** — The desktop's ⌘K launcher: a centred dialog over the windows listing every app as a grid (an empty query) or the matching apps and window commands (a query), with arrow-key selection, Shift+Enter for a new window and a right-click menu to keep an app in the dock. Exposes open / close / toggle for the shelf's launcher button.
           - Web:
@@ -5859,8 +5860,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "events"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 29 symbols — full list in [`plugins/apps/plugins/events/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/events/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×29
+            - Uses: 30 symbols — full list in [`plugins/apps/plugins/events/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/events/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×30
             - Exports (values): `calendarTower`
         - **`reanchor`** — Keeps a recurring event's occurrence columns (starts_at / ends_at / all_day) current as time passes: the hourly re-anchor tick plus the boot pass, so an 'upcoming' filter never drops a series that is still running just because its source has not been re-extracted since the last occurrence.
           - Server:
@@ -6582,8 +6583,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "file-explorer"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 31 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×31
+            - Uses: 33 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×33
             - Exports (values): `filingChest`
         - **`places`** — The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
           - Web:
@@ -6739,8 +6740,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "home"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 29 symbols — full list in [`plugins/apps/plugins/home/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/home/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×29
+            - Uses: 30 symbols — full list in [`plugins/apps/plugins/home/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/home/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×30
             - Exports (values): `gatehouse`
         - **`new-app`** — Home's New app screen (/home/new): one prompt — the standard composer field, its Create button opening the launched conversation — above the Prototype → App steps every new app goes through, with a random hand of starting ideas (and a shuffle) while the field is empty. Creating files a task under the Apps category with a minimal prompt: build a new app, prototype first, then the description.
           - Web:
@@ -6926,6 +6927,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Setting`
               - `ShinglesOptions`
               - `SignSpots`
+              - `SnowCoverOptions`
+              - `SnowCrownOptions`
               - `SolidPaint`
               - `StonesOptions`
               - `WashOptions`
@@ -6980,6 +6983,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SIGN_POST`
               - `signSpotOn`
               - `sketch`
+              - `snow`
               - `SOLID_ALPHA`
               - `steps`
               - `stones`
@@ -7256,7 +7260,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "isle"
               - `ConfigV2.WebRegister` "isle"
               - `BackgroundMusic.Source` "isle"
-            - Uses: 38 symbols — full list in [`plugins/apps/plugins/isle/plugins/world-view/REFERENCE.md`](../plugins/apps/plugins/isle/plugins/world-view/REFERENCE.md)
+            - Uses: 39 symbols — full list in [`plugins/apps/plugins/isle/plugins/world-view/REFERENCE.md`](../plugins/apps/plugins/isle/plugins/world-view/REFERENCE.md)
               - `apps/isle/renderer` ×8
               - `config_v2` ×4
               - `apps-core/tabs` ×3
@@ -7264,6 +7268,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `music/ambient` ×2
               - `music/background` ×2
               - `network/live/live-state` ×2
+              - `primitives/latest-ref` ×2
               - `primitives/link-gesture` ×2
               - `primitives/pane` ×2
               - `ui/icons` ×2
@@ -7275,7 +7280,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/motion.prefersReducedMotion`
               - `primitives/dom/element-size.useElementSize`
               - `primitives/dom/scroll-reveal.focusElement`
-              - `primitives/latest-ref.useEventCallback`
           - Server:
             - Contributes: `ConfigV2.Register` "isle"
             - Uses: `config_v2.ConfigV2`
@@ -7293,6 +7297,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `DayPhase`
               - `IsleStation`
+              - `SnowSetting`
             - Exports (values):
               - `DAY_PHASE_PHRASE`
               - `dayPhaseAt`
@@ -7301,6 +7306,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `lifeOfSummary`
               - `moodOf`
               - `PHASE_MOOD`
+              - `SNOW_SETTINGS`
+              - `snowSeasonAt`
+              - `snowSettingOf`
     - **`keyboard-party`** — Keyboard Party — a keyboard toy for a small child: every key answers with its own animation and sound.
       - Exemptions:
         - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `.` (debt)
@@ -7310,27 +7318,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "keyboard-party"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses:
-              - `apps/isle/buildings.accent`
-              - `apps/isle/buildings.Box`
-              - `apps/isle/buildings.BuildingSpec`
-              - `apps/isle/buildings.castShadow`
-              - `apps/isle/buildings.Ctx2D`
-              - `apps/isle/buildings.dark`
-              - `apps/isle/buildings.fittings`
-              - `apps/isle/buildings.grain`
-              - `apps/isle/buildings.hline`
-              - `apps/isle/buildings.ink`
-              - `apps/isle/buildings.jit`
-              - `apps/isle/buildings.light`
-              - `apps/isle/buildings.mix`
-              - `apps/isle/buildings.moss`
-              - `apps/isle/buildings.oblique`
-              - `apps/isle/buildings.poly`
-              - `apps/isle/buildings.Pt`
-              - `apps/isle/buildings.shrub`
-              - `apps/isle/buildings.tufts`
-              - `apps/isle/buildings.wash`
+            - Uses: 21 symbols — full list in [`plugins/apps/plugins/keyboard-party/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/keyboard-party/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×21
             - Exports (values): `partyTent`
         - **`party`** — Keyboard Party's stage: every key plays its own animation and sound (letters bring a picture, a word and speech; digits count; space, Enter, arrows, Backspace and modifiers each have their own effect), with a bead trail of recent keys, a full-screen keyboard lock and the party settings. Server registration of the Keyboard Party config.
           - Web:
@@ -7757,8 +7746,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "mail"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 22 symbols — full list in [`plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×22
+            - Uses: 23 symbols — full list in [`plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×23
             - Exports (values): `pillarBox`
         - **`provider`** — Mail providers, web half: the MailProviderUi.Connect slot — each provider kind's connect surface, drawn in place of a mail list or thread its account cannot answer (not connected) — MailProviderConnect renders the registered ones (several: each, one under the other). Registers the mail thread id kind (thread-<provider id>). Registers mail providers: MailProviders.Provider(definition) — a provider kind's id, capabilities, its pure compileQuery and open(accountId), which answers the account's one provider in this process, and the Postgres tables its own I/O reads (reads, required: the cache declares them as its loaders' reads) — and mailProviderById, the one lookup the cache uses by the id an account names.
           - Web:
@@ -8456,8 +8445,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "pages"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 28 symbols — full list in [`plugins/apps/plugins/pages/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×28
+            - Uses: 29 symbols — full list in [`plugins/apps/plugins/pages/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×29
             - Exports (values): `library`
         - **`page-author`** — Page-kind control in the page-detail header: its icon names what the open page is to agents — an ordinary page, an agent page (agents may write all of it) or an instructions page (the human's standing instructions to agents working under the parent page) — and its panel changes the kind, with a Global switch on an instructions page.
           - Web:
@@ -8969,8 +8958,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "places"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 23 symbols — full list in [`plugins/apps/plugins/places/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/places/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×23
+            - Uses: 24 symbols — full list in [`plugins/apps/plugins/places/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/places/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×24
             - Exports (values): `lighthouse`
         - **`mapstr-import`** — `./equin places import-mapstr <export>` — matches a Mapstr export's places to Google places (Text Search, scored by name, distance and area extent; hand decisions via --overrides and the search-place lookup verb) into a reviewable mapstr-matches.json, then with --apply replaces every place and tag with the seed tree and the matched places (Mapstr tags mapped onto seed tags, comments as notes, original save dates), in one transaction.
           - Cli:
@@ -10083,8 +10072,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "studio"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 29 symbols — full list in [`plugins/apps/plugins/plugin-studio/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/plugin-studio/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×29
+            - Uses: 30 symbols — full list in [`plugins/apps/plugins/plugin-studio/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/plugin-studio/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×30
             - Exports (values): `blockWorkshop`
         - **`membership-tint`** — Single source of truth for the membership-state tint + legend (shared by the Explorer membership band and the Studio graph pane).
           - Cross-plugin:
@@ -10764,8 +10753,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "prototypes"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 22 symbols — full list in [`plugins/apps/plugins/prototypes/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×22
+            - Uses: 24 symbols — full list in [`plugins/apps/plugins/prototypes/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×24
             - Exports (values): `buildingSite`
         - **`present`** — Open in a new tab on every gallery card (its live present page) and two frame actions on every prototype canvas frame: Open in a new tab (the frame's chromeless present page at the Responsive size, filling the tab at its own width; a source frame opens its own href) and Full screen (F, which presents the selected frame; the browser's Fullscreen API). While presenting, hovering shows the frame's tag (the canvas frame header's own box: options chip | version stepper) and 'i of n', Exit and the size & zoom chip, on the right edge + (add a frame) and Compare with each resolved frame source (the real app, swiped) — both adding the frame and leaving to the prototype's canvas in the app — and the left and right arrow keys flip through the canvas's frames. The new tab is present/<id>/<sha|live>/<declared|size word>/<picks?>, a one-frame page carrying the frame's version and own picks, with an Exit icon back to the prototype's canvas; its + / Compare open the app's canvas on the frame plus the new one.
           - Web:
@@ -11063,8 +11052,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "settings"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 23 symbols — full list in [`plugins/apps/plugins/settings/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/settings/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×23
+            - Uses: 25 symbols — full list in [`plugins/apps/plugins/settings/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/settings/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×25
             - Exports (values): `gearMill`
         - **`shell`** — App shell for Settings. Registers the /settings app entry, defines the Settings.Sidebar + Settings.RailBadge slots, and surfaces an attention dot on the rail icon.
           - Web:
@@ -11449,8 +11438,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "sonata"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 27 symbols — full list in [`plugins/apps/plugins/sonata/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×27
+            - Uses: 28 symbols — full list in [`plugins/apps/plugins/sonata/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×28
             - Exports (values): `pianoHall`
         - **`library`** — Source-agnostic song library landing for Sonata. Renders the gallery of saved songs (via Sonata.Home) and opens a song into the player by collecting every source's raw through the Library.Source registry. Sources contribute persistence/hydration + their own add affordances. Persists source-agnostic Sonata song rows (generic metadata) and serves the `sonata.songs` live collection (sortable and filterable by every field an extension exposes on the songs entity). Per-source raw lives in each source's own entity-extension; sources create songs via the exported `createSongRow` helper.
           - Web:
@@ -14445,8 +14434,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `Isle.Building` "website"
             - Uses: `apps/isle/buildings.Isle`
           - Core:
-            - Uses: 26 symbols — full list in [`plugins/apps/plugins/website/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/website/plugins/isle-building/REFERENCE.md)
-              - `apps/isle/buildings` ×26
+            - Uses: 27 symbols — full list in [`plugins/apps/plugins/website/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/website/plugins/isle-building/REFERENCE.md)
+              - `apps/isle/buildings` ×27
             - Exports (values): `shopfront`
         - **`landing`** — Landing-page bands of the public website: the hero, the live demo, the three layers of equin, the story link, and the contact block.
           - Plugins:

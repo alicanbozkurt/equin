@@ -20,6 +20,7 @@ import {
   oblique,
   poly,
   shrub,
+  snow,
   tufts,
   wash,
   type Box,
@@ -559,6 +560,9 @@ export const partyTent: BuildingSpec = {
       [-33, -134],
     ]);
     g.restore();
+    // snow on the top of the canvas, thin on its steep pitch: it has slid off the lower roof
+    if (s.snow)
+      snow.crown(g, () => roofPath(g), roofBox, { reach: 0.5, thick: 0.8 });
     roofPath(g);
     ink(g, 1.6);
     g.stroke();

@@ -26,6 +26,7 @@
     - `apps/isle/buildings.moss`
     - `apps/isle/buildings.Pt`
     - `apps/isle/buildings.shrub`
+    - `apps/isle/buildings.snow`
     - `apps/isle/buildings.steps`
     - `apps/isle/buildings.tufts`
     - `apps/isle/buildings.windowRect`

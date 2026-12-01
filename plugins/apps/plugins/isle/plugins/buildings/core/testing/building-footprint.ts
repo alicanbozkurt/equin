@@ -35,12 +35,16 @@ const LIGHTS = [
   { night: true, dusk: false },
 ] as const;
 
+/** December: snow lies on the building (painted by day). */
+const SNOWY = { snow: true } as const;
+
 /** The paint state the renderer hands an app's building (its random stream seeded from the app id). */
 function stateFor(appId: string, over: Partial<PaintState>): PaintState {
   return {
     t: 0,
     night: false,
     dusk: false,
+    snow: false,
     hue: "#8a7a5c",
     shade,
     rnd: mulberry32(fnv1a32(appId)),
@@ -84,6 +88,8 @@ export function measureBuilding(
           spec.ambient?.(g, s);
         });
   }
+  // under snow (the moving parts carry none)
+  take((g) => spec.paint(g, stateFor(appId, SNOWY)));
   // the door, as the renderer opens it
   take((g) => openDoor(g, spec.door));
   // the smoke the renderer draws from its chimney, at its thickest
@@ -156,6 +162,7 @@ export function signProblems(spec: BuildingSpec, appId: string): string[] {
           ),
         );
   }
+  ink.push(...solidInk((g) => spec.paint(g, stateFor(appId, SNOWY))));
   ink.push(...solidInk((g) => openDoor(g, spec.door)));
   const out: string[] = [];
   const { left, right } = spec.sign;
@@ -203,8 +210,9 @@ export function perspectiveProblems(
 ): string[] {
   const want = (Math.atan(oblique.SLANT) * 180) / Math.PI;
   const seen = new Set<string>();
+  // painted under snow: the building as by day, and the snow lying on it
   for (const [x0, y0, x1, y1] of handDrawnEdges((g) =>
-    spec.paint(g, stateFor(appId, {})),
+    spec.paint(g, stateFor(appId, SNOWY)),
   )) {
     const [ax, ay, bx, by] = x0 <= x1 ? [x0, y0, x1, y1] : [x1, y1, x0, y0];
     if (by >= ay || Math.hypot(bx - ax, by - ay) < RECEDING_MIN) continue;

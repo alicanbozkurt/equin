@@ -26,6 +26,7 @@ import {
   poly,
   polyKit,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -213,7 +214,13 @@ function glazingBars(g: Ctx2D, x: number): void {
 }
 
 /** A striped awning over the window whose left edge is `x`. */
-function awning(g: Ctx2D, x: number, r: () => number, col: string): void {
+function awning(
+  g: Ctx2D,
+  x: number,
+  r: () => number,
+  col: string,
+  snowy: boolean,
+): void {
   const [, w] = WIN;
   const x0 = x - 4;
   const x1 = x + w + 4;
@@ -248,6 +255,18 @@ function awning(g: Ctx2D, x: number, r: () => number, col: string): void {
     ink(g, 0.7, 0.6);
     g.stroke();
   }
+  // snow on the cloth, short of its valance
+  if (snowy)
+    snow.cover(
+      g,
+      [
+        [x0, yt],
+        [x1, yt],
+        [x1 + 4, yb],
+        [x0 - 4, yb],
+      ],
+      { thick: 0.85, lip: 3 },
+    );
   g.save();
   poly(g, [
     [x0, yt],
@@ -335,9 +354,11 @@ export const shopfront: BuildingSpec = {
     );
     // the roof's right slope, slated, and the brick stack through it
     const slope = oblique.extrude([R + 5, EAVE + 3], [0, PEAK], SD);
-    oblique.fill(g, slope, (pts) =>
-      polyKit.shingles(g, pts, r, polyKit.SLATE, 6.5, 10),
-    );
+    oblique.fill(g, slope, (pts) => {
+      polyKit.shingles(g, pts, r, polyKit.SLATE, 6.5, 10);
+      // snow on the slates (the stack comes up through it)
+      if (s.snow) snow.cover(g, pts);
+    });
     oblique.inkFace(g, slope, 1.3);
     // (the stack: a brick box with its right side receding, under a capping seen from above)
     oblique.solid(
@@ -385,6 +406,8 @@ export const shopfront: BuildingSpec = {
         ink: 1,
       },
     );
+    // a little snow on the capping's front lip (the flue stays open: it smokes)
+    if (s.snow) snow.cap(g, 97, 115, -226, 2);
     // the side, receding: plaster over the painted shop storey, a window, in shade
     const side = oblique.sideFace(R, 0, EAVE, SD);
     oblique.onSide(g, R, () => {
@@ -504,6 +527,11 @@ export const shopfront: BuildingSpec = {
       r,
       { blob: 4, var: 12, shadeA: 0.24, lw: 1.2 },
     );
+    // snow on the cornice, either side of the sign board
+    if (s.snow) {
+      snow.cap(g, L - 6, -BX - 5, SHOP - 5, 2.6);
+      snow.cap(g, BX + 5, R + 6, SHOP - 5, 2.6);
+    }
     // the display windows: what is on show in the right one (the left one's carousel turns: see animate)
     const [wx, ww, wb, wh] = WIN;
     for (const x of [wx, -wx - ww]) {
@@ -570,14 +598,31 @@ export const shopfront: BuildingSpec = {
     hline(g, 0, -56, 0, 0, r, 0.2);
     steps(g, 0, 2, 40, 1, r);
     // the awnings
-    awning(g, wx, r, STRIPE);
-    awning(g, rx, r, STRIPE);
+    awning(g, wx, r, STRIPE, s.snow);
+    awning(g, rx, r, STRIPE, s.snow);
     // the sign board, standing proud of the gable: deep paint in a timber frame, a gilt line
     g.fillStyle = "rgba(24,20,14,.3)";
     g.fillRect(-BX + 3, BB, 2 * BX + 3, 6);
     boardPath(g, 4);
     g.fillStyle = TIMBER;
     g.fill();
+    if (s.snow) {
+      // snow on the board's shoulders and along the top of its round crest (the frame's edge only: the face is upright)
+      snow.cap(g, -BX - 4, -CR - 4, CY - 4, 3);
+      snow.cap(g, CR + 4, BX + 4, CY - 4, 3);
+      snow.crown(
+        g,
+        () => {
+          g.beginPath();
+          g.arc(0, CY, CR + 4, Math.PI, TAU);
+          g.arc(0, CY, CR, TAU, Math.PI, true);
+          g.closePath();
+        },
+        [-CR - 4, CY - CR - 4, CR + 4, CY],
+        { reach: 0.4, sag: -0.1 },
+      );
+      boardPath(g, 4);
+    }
     ink(g, 1.4);
     g.stroke();
     wash(g, () => boardPath(g, 0), [-BX, CY - CR, BX, BB], DEEP, r, {
@@ -667,6 +712,8 @@ export const shopfront: BuildingSpec = {
     // the hanging sign's bracket (the sign swings: see animate)
     seg(g, L, HANG[1] - 4, HANG[0] - 10, HANG[1] - 4);
     bar(g, 2.4, IRON, "rgba(220,220,210,.25)");
+    // a line of snow along the bracket's arm
+    if (s.snow) snow.cap(g, HANG[0] - 10, L, HANG[1] - 5.2, 2);
     seg(g, L, HANG[1] + 12, HANG[0], HANG[1] - 4);
     bar(g, 1.5, IRON, null);
     // the poster hoarding in the yard: posts, a boarded panel under a little roof, the left bill, the ladder
@@ -696,6 +743,17 @@ export const shopfront: BuildingSpec = {
     ]);
     g.fillStyle = "#5c5348";
     g.fill();
+    // snow on the hoarding's little roof
+    if (s.snow) {
+      const roof: Pt[] = [
+        [hx - 5, hy],
+        [hx + hw + 5, hy],
+        [hx + hw + 1, hy - 7],
+        [hx - 1, hy - 7],
+      ];
+      snow.cover(g, roof, { lip: 2 });
+      poly(g, roof);
+    }
     ink(g, 1.1);
     g.stroke();
     // scraps of older bills under the two posted ones
@@ -750,6 +808,8 @@ export const shopfront: BuildingSpec = {
       ink(g, 1);
       g.stroke();
     }
+    // snow on the sandwich board's ridge
+    if (s.snow) snow.cap(g, -121, -104, -8, 2.2);
     g.fillStyle = inkCol;
     s.glyph(g, -115, 2, 11);
     g.fillRect(-120, 10, 10, 1.4);

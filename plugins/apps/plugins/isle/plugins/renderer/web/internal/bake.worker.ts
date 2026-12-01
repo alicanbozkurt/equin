@@ -59,6 +59,7 @@ function run(job: BakeJob): { out: unknown; transfer: Transferable[] } {
         job.tx,
         job.ty,
         job.near.map((id) => M.island(id)),
+        job.snow,
       );
       k.rows(0, k.h);
       const out: BakeJobs["ground"]["out"] = data(k);
@@ -72,7 +73,7 @@ function run(job: BakeJob): { out: unknown; transfer: Transferable[] } {
     }
     case "preview": {
       const M = modelOf(job.seed);
-      const k = previewKernel(M, M.island(job.island));
+      const k = previewKernel(M, M.island(job.island), job.snow);
       k.rows(0, k.h);
       const out: BakeJobs["preview"]["out"] = data(k);
       return { out, transfer: [k.img.buffer] };

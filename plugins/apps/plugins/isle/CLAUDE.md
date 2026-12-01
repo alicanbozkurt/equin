@@ -29,6 +29,14 @@ Phase 5 is in: the bakes run in module workers, and the `dev` plugin's growth ex
   the page names at run time. That needs the browser-host worker link tree generalised to page workers
   (each `isle-building/core` linked into a per-build worker tree, loaded by specifier). Until then the engine
   paints buildings ahead, nearest first, within the bake budget, so one tile never paints them all at once.
+- **Snow** (December; the `snow` config: in December / always / never; the where-chip's menu sets it and
+  the time of day). One engine state, `setSnow`, the twin of `setTime`: everything baked for the other
+  season is baked again. It flows into every bake — the ground's pixel colour (`groundPixel(…, snow)`, carried
+  by the `ground` and `preview` worker jobs, so page and worker stay identical), the ground's texture, roads,
+  squares and lots (`paint.ts`), the scenery's sprites (`makeSprites(snow)`), and buildings: `PaintState.snow`
+  (each building lays the kit's `snow.cover` / `crown` / `cap` on its own roof), plus `snowCap` (`snow-cap.ts`)
+  along the top of every baked painting's silhouette, so a building that lays none still reads wintry. Dusk
+  and night are a tint over the frame: a snowy bake has no light of its own.
 - **Measuring**: `world-view/e2e/perf-sweep.ts` (long tasks before ready, a pan/zoom sweep's frames; `/isle`
   or the exhibit at `--apps N`, `--bake workers|page`).
 

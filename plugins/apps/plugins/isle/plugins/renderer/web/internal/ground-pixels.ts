@@ -52,6 +52,11 @@ const FOAM: Rgb = [236, 242, 238];
 const BANK: Rgb = [52, 50, 30];
 const HILL_LIT: Rgb = [214, 206, 150];
 const HILL_SHADE: Rgb = [58, 64, 34];
+// December: snow in the light, in the hollows, on a hill's shaded side, and the dull winter grass it leaves showing
+const SNOW_HI = hex("#f3f5f6");
+const SNOW_LO = hex("#cbd8e8");
+const SNOW_SHADE: Rgb = [128, 148, 190];
+const GRASS_WINTER = hex("#8c8a5e");
 
 /**
  * Where the meadow's turf is worn through to bare earth (above ~0.69): read by
@@ -70,9 +75,15 @@ type PixelFn = (
   i: number,
 ) => number;
 
-/** → (X, Y, data, i): writes the colour of world point (X, Y); `E` = hill elevation. */
-function groundPixel(H: HeightFn, E: HeightFn | null): PixelFn {
+/**
+ * → (X, Y, data, i): writes the colour of world point (X, Y); `E` = hill
+ * elevation. `snow`: snow lies on the land — the meadow under it, showing
+ * through where the snow is thin (worn turf, the damp ground by the water),
+ * the beach dusted above the wet line. The water is as ever.
+ */
+function groundPixel(H: HeightFn, E: HeightFn | null, snow: boolean): PixelFn {
   const col: Rgb = [0, 0, 0];
+  const sn: Rgb = [0, 0, 0];
   return (X, Y, d, i) => {
     const hv = H(X, Y);
     if (hv < -0.47) {
@@ -96,6 +107,16 @@ function groundPixel(H: HeightFn, E: HeightFn | null): PixelFn {
       const n = fbm(X / 40, Y / 40, 2);
       mixTo(col, SAND1, SAND2, n);
       if (hv < 0.032) mixTo(col, WET, col, ss(0.02, 0.032, hv));
+      if (snow) {
+        // a dusting above the wet line, in soft patches
+        const lie = fbm(X / 60 + 41, Y / 60 + 7, 2);
+        mixTo(
+          col,
+          col,
+          SNOW_HI,
+          ss(0.036, 0.068, hv) * ss(0.3, 0.62, lie) * 0.8,
+        );
+      }
       for (let k = 0; k < 3; k++) col[k] = col[k]! + grain * 12;
     } else {
       // a meadow: broad soft washes, drier and damper ground, turf worn to earth in places, darker by the water
@@ -119,6 +140,21 @@ function groundPixel(H: HeightFn, E: HeightFn | null): PixelFn {
       if (hv < 0.17)
         mixTo(col, col, M_DAMP, ss(0.17, 0.085, hv + (q - 0.5) * 0.025) * 0.62);
       if (hv < 0.084) mixTo(col, col, BANK, ss(0.084, 0.077, hv) * 0.6);
+      if (snow) {
+        // how deep it lies: thin on worn turf and where the ground is damp, in patches of its own
+        const lie = fbm(X / 60 + 41, Y / 60 + 7, 2);
+        let k = 0.95 - ss(0.64, 0.84, lie) * 0.5;
+        if (bare > 0.66) k *= 1 - ss(0.66, 0.72, bare) * 0.45;
+        k *= ss(0.079, 0.125, hv + (q - 0.5) * 0.02);
+        mixTo(col, col, GRASS_WINTER, 0.55); // what shows through is winter grass
+        // white where the meadow's washes were light, cool in the hollows — the same washes, in snow
+        mixTo(sn, SNOW_LO, SNOW_HI, ss(0.3, 0.7, v * 0.62 + w * 0.38));
+        if (bloom < 0.02) mixTo(sn, sn, SNOW_LO, (1 - bloom / 0.02) * 0.3);
+        // the edge of a patch: a little shadow where the snow stops
+        const rim = ss(0.6, 0.68, lie) * ss(0.84, 0.72, lie);
+        mixTo(sn, sn, SNOW_SHADE, rim * 0.2);
+        mixTo(col, col, sn, k);
+      }
       if (E) {
         const e = E(X, Y);
         if (e > 0.04) {
@@ -126,16 +162,23 @@ function groundPixel(H: HeightFn, E: HeightFn | null): PixelFn {
           const ex = (E(X + 6, Y) - E(X - 6, Y)) / 12;
           const ey = (E(X, Y + 6) - E(X, Y - 6)) / 12;
           const lit = (-ex - ey * 0.8) * 260;
-          if (lit > 0) mixTo(col, col, HILL_LIT, Math.min(0.5, lit * 0.45));
-          else mixTo(col, col, HILL_SHADE, Math.min(0.45, -lit * 0.5));
-          mixTo(col, col, DRY, ss(0.5, 0.95, e) * 0.28);
+          if (snow) {
+            // snow takes the light whiter and its shade bluer
+            if (lit > 0) mixTo(col, col, SNOW_HI, Math.min(0.6, lit * 0.5));
+            else mixTo(col, col, SNOW_SHADE, Math.min(0.5, -lit * 0.55));
+          } else {
+            if (lit > 0) mixTo(col, col, HILL_LIT, Math.min(0.5, lit * 0.45));
+            else mixTo(col, col, HILL_SHADE, Math.min(0.45, -lit * 0.5));
+            mixTo(col, col, DRY, ss(0.5, 0.95, e) * 0.28);
+          }
         }
       }
       // granulation, and the brush's long strokes
       const tex =
-        grain * 13 +
-        (vnoise(X / 7.3, Y / 7.3) - 0.5) * 6 +
-        (vnoise(X / 52 + w * 3, Y / 7) - 0.5) * 7;
+        (grain * 13 +
+          (vnoise(X / 7.3, Y / 7.3) - 0.5) * 6 +
+          (vnoise(X / 52 + w * 3, Y / 7) - 0.5) * 7) *
+        (snow ? 0.6 : 1);
       for (let k = 0; k < 3; k++) col[k] = col[k]! + tex;
     }
     d[i] = col[0];
@@ -210,13 +253,14 @@ export function groundKernel(
   tx: number,
   ty: number,
   near: readonly Island[],
+  snow: boolean,
 ): GroundKernel {
   const X0 = tx * GT;
   const Y0 = ty * GT;
   const n = GT / S + 2;
   const H = heightOver(M, near);
   const E = near.some((J) => J.hills.length) ? elevationOver(M, near) : null;
-  const px = groundPixel(H, E);
+  const px = groundPixel(H, E, snow);
   const img = new Uint8ClampedArray(n * n * 4);
   const mask = new Uint8ClampedArray(n * n * 4);
   return {
@@ -243,7 +287,11 @@ export interface PreviewKernel extends PixelKernel {
 
 export const PREVIEW_Q = 8;
 
-export function previewKernel(M: WorldModel, I: Island): PreviewKernel {
+export function previewKernel(
+  M: WorldModel,
+  I: Island,
+  snow: boolean,
+): PreviewKernel {
   const Q = PREVIEW_Q;
   const [bx0, by0, bx1, by1] = I.bounds;
   const X0 = Math.floor(bx0);
@@ -253,6 +301,7 @@ export function previewKernel(M: WorldModel, I: Island): PreviewKernel {
   const px = groundPixel(
     (X, Y) => M.height(I, X, Y),
     (X, Y) => M.elevation(I, X, Y),
+    snow,
   );
   const img = new Uint8ClampedArray(qw * qh * 4);
   return {

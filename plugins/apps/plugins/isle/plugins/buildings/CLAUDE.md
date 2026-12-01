@@ -19,6 +19,14 @@ with, and the generator that gives every app without bespoke art a building.
   `windowRect`, `doorArch`, props…), all typed against `Ctx2D` and drawing their
   randomness from the `rnd` they are handed in a fixed order: the same stream
   paints the same picture. Bespoke buildings reuse them.
+- **`snow`** (`core/internal/snow.ts`) — snow lying on a building, laid by `paint` when
+  `PaintState.snow` is set (December): `snow.cover(g, pts, { eave, lip, thick })` a blanket over a roof
+  plane (after its covering, before its shade and ink), `snow.crown(g, path, box)` the top of a dome, a
+  tent or a cone, `snow.cap(g, x0, x1, y)` a mound on a level ledge. Snow draws from a stream of its own
+  (seeded from where it lies), never the building's `rnd`: the building paints the same picture under it.
+  It stays inside the declared footprint (the footprint test paints every building under snow); moving
+  parts (`animate`, `ambient`) carry none. The renderer also caps every baked painting along the top of
+  its outline, whatever `paint` laid.
 - **`polyKit`** (`core/internal/poly-kit.ts`) — the kit's second hand,
   namespaced: faces as polygons (stone, boards, log courses, slates clipped to
   a point list), palette colour, ink that strokes the current path, and `box`
@@ -197,6 +205,8 @@ every stroke by √2 (it cannot know the join), which the declared pads allow fo
     - `Setting`
     - `ShinglesOptions`
     - `SignSpots`
+    - `SnowCoverOptions`
+    - `SnowCrownOptions`
     - `SolidPaint`
     - `StonesOptions`
     - `WashOptions`
@@ -251,6 +261,7 @@ every stroke by √2 (it cannot know the join), which the declared pads allow fo
     - `SIGN_POST`
     - `signSpotOn`
     - `sketch`
+    - `snow`
     - `SOLID_ALPHA`
     - `steps`
     - `stones`

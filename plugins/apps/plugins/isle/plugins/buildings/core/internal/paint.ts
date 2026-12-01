@@ -41,6 +41,7 @@ import { doorArch, lantern, windowRect } from "./parts";
 import { oblique } from "./oblique";
 import type { Plan } from "./plan";
 import { flowerBox, paintProps } from "./props";
+import { snow } from "./snow";
 import { paintRoof, roofCover, smallRoof, wallFill } from "./walls";
 
 /** A chimney whose base is on the roof at (x, y): a stone stack with its right side receding, under a capping seen from above. */
@@ -172,6 +173,7 @@ function porchAt(
   p: Plan,
   r: Rnd,
   A: string,
+  snowy: boolean,
 ): void {
   const y = -doorH - 8;
   const roof = smallRoof(p.roof);
@@ -194,6 +196,7 @@ function porchAt(
       ]);
       g.fill();
     }
+    if (snowy) snow.cover(g, aw, { thick: 0.85 });
     ink(g, 0.9, 0.6);
     for (let xx = x - w - 8; xx < x + w + 8; xx += 6) {
       g.beginPath();
@@ -214,6 +217,7 @@ function porchAt(
         [x - w, y - 14],
       ],
       r,
+      snowy,
     );
   } else if (p.porch === "hood") {
     roofCover(
@@ -225,6 +229,7 @@ function porchAt(
         [x, y - 14],
       ],
       r,
+      snowy,
     );
     g.strokeStyle = "#5a4632";
     g.lineWidth = 2.5;
@@ -338,7 +343,7 @@ export function paintBuilding(g: Ctx2D, s: PaintState, p: Plan): void {
       oblique.shadeFace(g, end, 0.34);
       oblique.inkFace(g, end, 1.2);
     }
-    oblique.fill(g, annex.roof, (pts) => roofCover(g, p.roof, pts, r));
+    oblique.fill(g, annex.roof, (pts) => roofCover(g, p.roof, pts, r, s.snow));
   }
   if (p.arch === "tower") {
     const path = () => {
@@ -378,7 +383,7 @@ export function paintBuilding(g: Ctx2D, s: PaintState, p: Plan): void {
       [0, WT - ch],
       [W2 + 10, WT + 6],
     ];
-    roofCover(g, p.roof, cone, r);
+    roofCover(g, p.roof, cone, r, s.snow);
     g.save();
     poly(g, cone);
     g.clip();
@@ -451,7 +456,11 @@ export function paintBuilding(g: Ctx2D, s: PaintState, p: Plan): void {
       dome.push([Math.cos(a) * R2, WT + 10 + Math.sin(a) * 10]);
     }
     // (a round dome: the samples of its curve are no receding edges)
-    oblique.diagonal(g, () => thatch(g, dome, r, null));
+    oblique.diagonal(g, () => {
+      thatch(g, dome, r, null);
+      if (s.snow)
+        snow.crown(g, () => poly(g, dome), bbox(dome), { reach: 0.5 });
+    });
     g.save();
     oblique.diagonal(g, () => {
       poly(g, dome);
@@ -490,7 +499,7 @@ export function paintBuilding(g: Ctx2D, s: PaintState, p: Plan): void {
     const x1 = W2;
     // the roof goes behind the wall top, then the wall
     const R = roofShape(p, x0, x1, WT);
-    paintRoof(g, R, p, r, night);
+    paintRoof(g, R, p, r, night, s.snow);
     wallFill(g, x0, WT, x1, 0, r, p.wall);
     // ground-floor plinth for timber/plaster/planks/logs
     if (!(p.wall === "rubble" || p.wall === "ashlar")) {
@@ -564,7 +573,7 @@ export function paintBuilding(g: Ctx2D, s: PaintState, p: Plan): void {
     ink(g, 1);
     g.strokeRect(-w / 2 - 4, -h - 6, w + 8, 6);
   } else {
-    porchAt(g, 0, dH, dW, p, r, A);
+    porchAt(g, 0, dH, dW, p, r, A, s.snow);
     doorAt(g, 0, dH, dW, p, r, A);
   }
   if (chim) chimneyAt(g, chim.chimX, chim.chimY, r);

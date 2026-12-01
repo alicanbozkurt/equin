@@ -27,6 +27,7 @@ import {
   poly,
   shingles,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -310,6 +311,8 @@ export const calendarTower: BuildingSpec = {
     g.fillRect(-LW / 2 - 2, PADY - 8, LW + 6, 2);
     for (let x = -LW / 2 + 2; x < LW / 2 + 4; x += 9)
       rivet(g, x, PADY - 4, 0.9);
+    // snow along the pad's brass binding
+    if (s.snow) snow.cap(g, -LW / 2 - 3, LW / 2 + 5, PADY - 9, 2.2);
     for (const x of [-20, 20]) {
       g.strokeStyle = IRON;
       g.lineWidth = 2.2;
@@ -324,6 +327,8 @@ export const calendarTower: BuildingSpec = {
     stoneSide(g, r, Y2, Y3);
     stones(g, -HW, Y3, HW, Y2, r, { rowH: 9, blockW: 16 });
     band(g, r, JW + 2, Y2 - 3, 6, "#c3bba7");
+    // snow on the string course's ledge
+    if (s.snow) snow.cap(g, -JW - 2, JW + 2, Y2 - 3, 2.4);
     // the clock's case stands proud of the wall: its drum seen going back to the stonework, in shade
     {
       const [kx, ky] = oblique.back([CLOCK.x, CLOCK.y], 6);
@@ -381,16 +386,23 @@ export const calendarTower: BuildingSpec = {
     ink(g, 1.1);
     g.stroke();
     band(g, r, HW + 3, Y3 - 3, 6, "#c3bba7");
+    if (s.snow) snow.cap(g, -HW - 3, HW + 3, Y3 - 3, 2.4);
     oblique.fill(g, ROOF.side, (pts) => {
       g.fillStyle = "#4b4f55";
       poly(g, pts);
       g.fill();
+      if (s.snow) {
+        // snow on the slate cap, thin: it is steep
+        snow.cover(g, pts, { thick: 0.85 });
+        poly(g, pts);
+      }
       ink(g, 1.2);
       g.stroke();
     });
-    oblique.fill(g, ROOF.front, (pts) =>
-      shingles(g, pts, r, { base: "#6c6f73", rowH: 6.5, w: 9 }),
-    );
+    oblique.fill(g, ROOF.front, (pts) => {
+      shingles(g, pts, r, { base: "#6c6f73", rowH: 6.5, w: 9 });
+      if (s.snow) snow.cover(g, pts, { thick: 0.85 });
+    });
     seg(g, APEX[0], APEX[1] + 2, APEX[0], MTOP);
     bar(g, 2, IRON, null);
     disc(g, APEX[0], MTOP - 2, 3);
@@ -416,6 +428,15 @@ export const calendarTower: BuildingSpec = {
     g.ellipse(0, -28, 14, 5, 0, 0, TAU);
     g.fillStyle = "#b9b2a0";
     g.fill();
+    if (s.snow) {
+      // snow on the sundial's plate, behind the gnomon
+      const plate = () => {
+        g.beginPath();
+        g.ellipse(0, -28, 14, 5, 0, 0, TAU);
+      };
+      snow.crown(g, plate, [-14, -33, 14, -23], { reach: 0.62, thick: 0.9 });
+      plate();
+    }
     ink(g, 1);
     g.stroke();
     poly(g, [

@@ -236,9 +236,6 @@ export class Fireworks {
   }
 }
 
-/** Whether it snows on the island on `date`: all of December. */
-export const isSnowSeason = (date: Date): boolean => date.getMonth() === 11;
-
 // ---------------------------------------------------------------- the code
 
 const CODE = [

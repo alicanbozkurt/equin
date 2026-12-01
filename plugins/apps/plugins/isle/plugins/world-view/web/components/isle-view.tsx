@@ -28,7 +28,10 @@ import {
   activationProps,
   openInBrowserTab,
 } from "@plugins/primitives/plugins/link-gesture/web";
-import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
+import {
+  useEventCallback,
+  useLatestRef,
+} from "@plugins/primitives/plugins/latest-ref/web";
 import { prefersReducedMotion } from "@plugins/primitives/plugins/css/plugins/motion/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -59,8 +62,9 @@ import {
   lifeOfSummary,
   moodOf,
   type IsleStation,
+  type SnowSetting,
 } from "../../core";
-import { useTimeOfDay } from "../internal/time";
+import { useSnow, useTimeOfDay } from "../internal/time";
 import { isleAmbient } from "../internal/music";
 import { useIsleWorld, type Resident } from "../internal/use-isle-world";
 import { useStageDeadline } from "../internal/stage-deadline";
@@ -70,6 +74,19 @@ const playIcon = symbol("play-arrow");
 const placeIcon = symbol("landscape");
 const natureIcon = symbol("park");
 const pauseIcon = symbol("pause");
+
+/** The where-chip's menu: the island's light, and its season. */
+const TIME_CHOICES = [
+  ["auto", "Follow the clock"],
+  ["day", "Day"],
+  ["dusk", "Golden hour"],
+  ["night", "Night"],
+] as const;
+const SNOW_CHOICES: readonly (readonly [SnowSetting, string])[] = [
+  ["auto", "Snow in December"],
+  ["on", "Snow"],
+  ["off", "No snow"],
+];
 
 /** The radio's stations, in the order N steps through them. */
 const STATIONS: readonly IsleStation[] = ["auto", ...AMBIENT_MOODS];
@@ -108,6 +125,9 @@ interface Entering {
 export function IsleView() {
   const world = useIsleWorld();
   const time = useTimeOfDay(world.kind === "ready" ? world.time : "auto");
+  const snow = useSnow(world.kind === "ready" ? world.snow : "auto");
+  // the season the engine opens in (it is mounted once; `setSnow` follows a change)
+  const snowRef = useLatestRef(snow);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [measure, size] = useElementSize((s) => s);
   const engineRef = useRef<IsleEngine | null>(null);
@@ -124,6 +144,8 @@ export function IsleView() {
   const [below, setBelow] = useState(false);
   const [stationsOpen, setStationsOpen] = useState(false);
   const radioRef = useRef<HTMLDivElement | null>(null);
+  const [weatherOpen, setWeatherOpen] = useState(false);
+  const whereRef = useRef<HTMLDivElement | null>(null);
   const activate = useActivateApp();
   const setConfig = useSetConfig(isleConfig);
   const focused = useSurfaceFocused();
@@ -276,6 +298,7 @@ export function IsleView() {
       {
         reducedMotion: prefersReducedMotion(),
         workers: true,
+        snow: snowRef.current,
         resume: startedThisPage ? lastView : null,
       },
     );
@@ -303,6 +326,7 @@ export function IsleView() {
   }, [world]);
 
   useEffect(() => engineRef.current?.setTime(time), [time]);
+  useEffect(() => engineRef.current?.setSnow(snow), [snow]);
   // signs of life from app usage — none while it is not known yet
   if (usage.status === "error") throw usage.error;
   const usageRows = usage.status === "ready" ? usage.data : null;
@@ -353,6 +377,16 @@ export function IsleView() {
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [stationsOpen]);
+
+  // the where-chip's menu closes the same way
+  useEffect(() => {
+    if (!weatherOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!whereRef.current?.contains(e.target as Node)) setWeatherOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [weatherOpen]);
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (!started) {
@@ -420,18 +454,85 @@ export function IsleView() {
         onKeyDown={onKeyDown}
       />
       {started && where ? (
-        <div className="isle-hud isle-where">
-          <div className="isle-where-dot">
-            <Icon icon={placeIcon} />
-          </div>
-          <div>
-            <b>{where.island}</b>
-            <small>
-              {where.district
-                ? `${where.district} · ${DAY_PHASE_PHRASE[time]}`
-                : DAY_PHASE_PHRASE[time]}
-            </small>
-          </div>
+        <div
+          ref={whereRef}
+          className="isle-hud isle-where-dock"
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || !weatherOpen) return;
+            e.preventDefault();
+            setWeatherOpen(false);
+            focusElement(stageRef.current, { reveal: false });
+          }}
+        >
+          <button
+            type="button"
+            className="isle-where"
+            title="Time of day and season"
+            aria-haspopup="menu"
+            aria-expanded={weatherOpen}
+            disabled={!ready}
+            onClick={() => setWeatherOpen((o) => !o)}
+          >
+            <span className="isle-where-dot">
+              <Icon icon={placeIcon} />
+            </span>
+            <span>
+              <b>{where.island}</b>
+              <small>
+                {[where.district, DAY_PHASE_PHRASE[time], snow ? "snow" : null]
+                  .filter((x) => x !== null)
+                  .join(" · ")}
+              </small>
+            </span>
+          </button>
+          {weatherOpen && ready ? (
+            <div
+              className="isle-stations isle-weather"
+              role="menu"
+              aria-label="Time of day and season"
+            >
+              <div className="isle-menu-head">Time of day</div>
+              {TIME_CHOICES.map(([value, label]) => {
+                const on = value === world.time;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={on}
+                    className={on ? "isle-station isle-on" : "isle-station"}
+                    onClick={() => setConfig("time", value)}
+                  >
+                    <span className="isle-station-dot" />
+                    <span className="isle-station-name">{label}</span>
+                    {value === "auto" ? (
+                      <small>{DAY_PHASE_PHRASE[time]}</small>
+                    ) : null}
+                  </button>
+                );
+              })}
+              <div className="isle-menu-head">Season</div>
+              {SNOW_CHOICES.map(([value, label]) => {
+                const on = value === world.snow;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={on}
+                    className={on ? "isle-station isle-on" : "isle-station"}
+                    onClick={() => setConfig("snow", value)}
+                  >
+                    <span className="isle-station-dot" />
+                    <span className="isle-station-name">{label}</span>
+                    {value === "auto" ? (
+                      <small>{snow ? "snowing now" : "none now"}</small>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {started && ready ? (

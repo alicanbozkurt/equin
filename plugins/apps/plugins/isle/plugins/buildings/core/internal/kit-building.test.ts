@@ -31,6 +31,7 @@ function stateFor(id: string, over: Partial<PaintState> = {}): PaintState {
     t: 0,
     night: false,
     dusk: false,
+    snow: false,
     hue: `#${(fnv1a32(id) & 0xffffff).toString(16).padStart(6, "0")}`,
     shade,
     rnd: mulberry32(fnv1a32(id)),
@@ -67,6 +68,7 @@ function measure(spec: BuildingSpec, id: string): Measured {
   };
   for (const night of [false, true])
     take((g) => spec.paint(g, stateFor(id, { night })));
+  take((g) => spec.paint(g, stateFor(id, { snow: true })));
   for (const t of TIMES) {
     take((g) => spec.animate?.(g, stateFor(id, { t })));
     const chimney = spec.chimney;
@@ -150,7 +152,7 @@ describe("kitBuilding perspective", () => {
       perspectiveProblems(spec, id).map((line) => `${id}: ${line}`),
     );
     expect(problems.slice(0, 12)).toEqual([]);
-  });
+  }, 60_000); // 320 buildings painted under snow on the measuring context: ~6 s, as the sign test below
 });
 
 describe("kitBuilding sign", () => {

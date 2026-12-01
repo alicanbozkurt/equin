@@ -35,7 +35,13 @@ import {
   type IsleApp,
   type TimeOfDay,
 } from "@plugins/apps/plugins/isle/plugins/renderer/web";
-import { isleConfig, isleStationOf, type IsleStation } from "../../core";
+import {
+  isleConfig,
+  isleStationOf,
+  snowSettingOf,
+  type IsleStation,
+  type SnowSetting,
+} from "../../core";
 import { useIsleFonts } from "./fonts";
 import { useGlyphImages } from "./glyphs";
 
@@ -55,6 +61,7 @@ export type IsleWorld =
       readonly placement: Placement;
       readonly residents: readonly Resident[];
       readonly time: TimeOfDay | "auto";
+      readonly snow: SnowSetting;
       readonly music: boolean;
       readonly station: IsleStation;
     };
@@ -225,6 +232,7 @@ export function useIsleWorld(): IsleWorld {
         placement: d.plots,
         residents,
         time: timeOf(d.config.time),
+        snow: snowSettingOf(d.config.snow),
         music: d.config.music,
         station: isleStationOf(d.config.mood),
       };

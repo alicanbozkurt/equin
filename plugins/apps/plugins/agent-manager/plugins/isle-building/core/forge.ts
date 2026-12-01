@@ -25,6 +25,7 @@ import {
   planks,
   poly,
   shrub,
+  snow,
   stones,
   tufts,
   wash,
@@ -339,6 +340,7 @@ function stand(
   y: number,
   r: () => number,
   lit: boolean,
+  snowy: boolean,
 ): void {
   g.fillStyle = "rgba(34,40,22,.28)";
   g.beginPath();
@@ -349,6 +351,8 @@ function stand(
     blockW: 9,
     base: "#a59d8b",
   });
+  // snow on the stone foot (the post stands in it)
+  if (snowy) snow.cap(g, x - 13, x + 13, y - 5, 2);
   seg(g, x - 12, y - 5, x - 12, RAIL[0] + 2);
   bar(g, 3.6, "#6e573f", "rgba(255,240,210,.3)");
   for (let yy = y - 40; yy > y - 58; yy -= 3.6) {
@@ -413,7 +417,7 @@ export const forge: BuildingSpec = {
       const x0 = L + TW * i;
       const x1 = x0 + TW;
       const slope = oblique.extrude([x0, WT], [x1, WT - TH], SD);
-      oblique.fill(g, slope, () =>
+      oblique.fill(g, slope, () => {
         metal(
           g,
           r,
@@ -441,8 +445,19 @@ export const forge: BuildingSpec = {
                 );
             },
           },
-        ),
-      );
+        );
+        // a thin fall on the warm sheeting, up from the valley; the seams show through (the stacks and their collars go over it)
+        if (s.snow) {
+          snow.cover(g, slope, {
+            eave: [
+              [x0, WT],
+              [x0 + SD, WT + SY],
+            ],
+            thick: 0.6,
+          });
+          oblique.inkFace(g, slope, 1.3);
+        }
+      });
       const glass = glazing(i);
       const gl = g.createLinearGradient(x1, WT - TH, x1 + SD, WT);
       if (lit) {
@@ -894,6 +909,8 @@ export const forge: BuildingSpec = {
     g.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
     ink(g, 1.2);
     g.strokeRect(bx - 3, by - 3, bw + 6, bh + 6);
+    // snow along the slate's frame
+    if (s.snow) snow.cap(g, bx - 3, bx + bw + 3, by - 3, 2.4);
     wash(
       g,
       () => {
@@ -914,6 +931,8 @@ export const forge: BuildingSpec = {
     }
     crate(g, CLERK[0] - 11, CLERK[1] + 35, 19, r);
     crate(g, CLERK[0] - 9, CLERK[1] + 17, 16, r);
+    // snow on the clerk's box, round its feet
+    if (s.snow) snow.cap(g, CLERK[0] - 9, CLERK[0] + 7, CLERK[1] + 1, 2);
     bot(g, CLERK[0], CLERK[1], 1, SZ, WHOLE);
 
     seg(g, R - 7, WT + 8, R - 7, -8);
@@ -938,14 +957,21 @@ export const forge: BuildingSpec = {
     bar(g, 4.4, "#4a4640", "rgba(220,220,210,.28)");
     for (let x = rx0 + 6; x < rx1; x += 16) rivet(g, x, ry - 0.6, 0.8);
     // the charging rack: two stands under the rail's end (who stands on them: see animate)
-    for (const x of RACK) stand(g, x, RACK_Y, r, lit);
+    for (const x of RACK) stand(g, x, RACK_Y, r, lit, s.snow);
     // the yard: crates of parts, a quench barrel, scrap
     crate(g, CARRY[1] + 12, CARRY[2] + 6, 16, r);
     crate(g, CARRY[1] + 18, CARRY[2] - 11, 13, r);
     crate(g, CARRY[1] + 30, CARRY[2] + 8, 13, r);
+    // snow on the crates of parts (the lever leans over it)
+    if (s.snow) {
+      snow.cap(g, CARRY[1] + 18, CARRY[1] + 31, CARRY[2] - 24, 2.4);
+      snow.cap(g, CARRY[1] + 30, CARRY[1] + 43, CARRY[2] - 5, 2.4);
+    }
     seg(g, CARRY[1] + 22, CARRY[2] - 24, CARRY[1] + 30, CARRY[2] - 36);
     bar(g, 2.6, "#8a6e40", null);
     barrel(g, -68, 14, 9, r);
+    // snow on the quench barrel's head
+    if (s.snow) snow.cap(g, -76, -60, 14 - 9 * 2.3, 2.2);
     g.strokeStyle = "#5a4632";
     g.lineWidth = 2.6;
     g.beginPath();

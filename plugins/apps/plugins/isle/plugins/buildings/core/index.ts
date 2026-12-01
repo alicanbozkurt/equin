@@ -85,6 +85,10 @@ export { polyKit } from "./internal/poly-kit";
 // (a cloth, a lamp-lit pane, a line being written) of the folly buildings, namespaced.
 export { fittings } from "./internal/fittings";
 
+// Snow lying on a building (`PaintState.snow`): a blanket over a roof plane, a crown on a dome, a cap on a ledge, namespaced.
+export type { SnowCoverOptions, SnowCrownOptions } from "./internal/snow";
+export { snow } from "./internal/snow";
+
 // The projection: the one receding vector of the island's 3/4 view, the faces of
 // volumes (box, extruded edge, roofs) and the face spaces a side or a top is painted in, namespaced.
 export type {

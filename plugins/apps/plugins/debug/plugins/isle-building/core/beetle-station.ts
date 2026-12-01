@@ -27,6 +27,7 @@ import {
   oblique,
   poly,
   shrub,
+  snow,
   steps,
   tufts,
   wash,
@@ -452,6 +453,14 @@ export const beetleStation: BuildingSpec = {
                 1,
               );
           }
+          // a crown of snow on the wing-cases (thin: copper; the seam stands through it)
+          if (s.snow)
+            snow.crown(
+              g,
+              () => domePath(g),
+              [-DOME_RX, WALL - DOME_RY, DOME_RX, WALL + DOME_EY],
+              { reach: 0.3, thick: 0.8 },
+            );
           const hi = g.createRadialGradient(-30, -156, 2, -30, -156, 54);
           hi.addColorStop(0, "rgba(255,240,210,.26)");
           hi.addColorStop(1, "rgba(255,240,210,0)");
@@ -517,6 +526,8 @@ export const beetleStation: BuildingSpec = {
       frame: "#4a3a2c",
       sill: "#b3ab98",
     });
+    // snow on the window's sill
+    if (s.snow) snow.cap(g, 32, 60, -41, 2.2);
     const [cx, cy, cw, ch] = CHART;
     g.fillStyle = "rgba(24,20,14,.3)";
     g.fillRect(cx - 2, cy - 1, cw + 9, ch + 7);
@@ -535,6 +546,8 @@ export const beetleStation: BuildingSpec = {
       [cx + cw + 3, cy + ch + 2],
     ] as const)
       rivet(g, x, y, 1);
+    // snow on the recorder's case
+    if (s.snow) snow.cap(g, cx - 4, cx + cw + 5, cy - 4, 2.2);
     // the head: an iron cowl over the door, two round eyes
     const cowl = () => {
       g.beginPath();
@@ -556,6 +569,12 @@ export const beetleStation: BuildingSpec = {
         g.stroke();
         for (let a = 0.3; a < Math.PI; a += 0.32)
           rivet(g, -Math.cos(a) * 30, -66 - Math.sin(a) * 30, 1);
+        // snow on the cowl's crown
+        if (s.snow)
+          snow.crown(g, cowl, [-33, -100, 33, -59], {
+            reach: 0.32,
+            thick: 0.8,
+          });
       },
     });
     for (const d of [-1, 1]) {
@@ -582,14 +601,16 @@ export const beetleStation: BuildingSpec = {
       ink(g, 0.9);
       g.strokeRect(x - 1.6, y, 3.2, 19);
     }
-    oblique.fill(g, BOARD, (pts) =>
+    oblique.fill(g, BOARD, (pts) => {
       wash(g, () => poly(g, pts), bbox(pts), "#b79e72", r, {
         blob: 4,
         var: 18,
         shadeA: 0.2,
         lw: 1.3,
-      }),
-    );
+      });
+      // a dusting on the board (thin: the specimens are kept clear)
+      if (s.snow) snow.cover(g, pts, { thick: 0.5 });
+    });
     g.fillStyle = "#7d6648";
     g.fillRect(92, 6, 58, 3.4);
     ink(g, 1);
@@ -610,12 +631,25 @@ export const beetleStation: BuildingSpec = {
     g.fillStyle = IRON;
     g.fillRect(POLE[0] - 5, POLE[1] - 2, 10, 3);
     g.fillRect(POLE[0] - 6, POLE_TOP - 2, 12, 2.4);
-    g.beginPath();
-    g.moveTo(POLE[0] - 7, POLE_TOP - 18);
-    g.lineTo(POLE[0], POLE_TOP - 24);
-    g.lineTo(POLE[0] + 7, POLE_TOP - 18);
-    g.closePath();
+    const hood = () => {
+      g.beginPath();
+      g.moveTo(POLE[0] - 7, POLE_TOP - 18);
+      g.lineTo(POLE[0], POLE_TOP - 24);
+      g.lineTo(POLE[0] + 7, POLE_TOP - 18);
+      g.closePath();
+    };
+    hood();
     g.fill();
+    if (s.snow) {
+      // snow on the lantern's hood
+      snow.crown(
+        g,
+        hood,
+        [POLE[0] - 7, POLE_TOP - 24, POLE[0] + 7, POLE_TOP - 18],
+        { reach: 0.6 },
+      );
+      hood();
+    }
     ink(g, 1);
     g.stroke();
     // the ants' hill in the grass, and the crack in the wall their road ends at

@@ -27,7 +27,9 @@ import {
   planks,
   poly,
   polyKit,
+  rectPts,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -412,6 +414,11 @@ export const filingChest: BuildingSpec = {
       });
     g.fillStyle = dark(M, 0.18);
     g.fillRect(-95, RIDGE - 6.5, 64, 3);
+    if (s.snow) {
+      // snow along the folder's spine and on its tab: the papers stand up out of it
+      snow.cap(g, back[0]![0], back[1]![0], RIDGE - 5, 2.6);
+      snow.cap(g, tab[1]![0], tab[2]![0], RIDGE - 16, 2.4);
+    }
     for (const [x, y, w, a] of [
       [22, RIDGE - 10, 44, 0.03],
       [60, RIDGE - 8, 52, -0.02],
@@ -477,6 +484,11 @@ export const filingChest: BuildingSpec = {
     g.fillStyle = "rgba(255,244,214,.14)";
     g.fillRect(-FW - 10, RIDGE, 2 * FW + 40, 6);
     g.restore();
+    if (s.snow) {
+      // a blanket on the folder's front leaf, the manila showing through
+      snow.cover(g, leaf, { thick: 0.9 });
+      oblique.inkFace(g, leaf, 1.5);
+    }
     seg(g, -FW - 10, EAVE, FW + 10, EAVE);
     bar(g, 2.6, dark(M, 0.3), "rgba(255,244,214,.25)");
     // the hoist bracket under the eave
@@ -540,6 +552,8 @@ export const filingChest: BuildingSpec = {
           top: (x0, x1, d) => {
             g.fillStyle = light(c, 0.14);
             g.fillRect(x0, 0, x1 - x0, d);
+            // snow on the archive box's lid
+            if (s.snow) snow.cover(g, rectPts(x0, 0, x1, d), { eave: null });
           },
           front: () => {
             g.fillStyle = c;
@@ -568,6 +582,13 @@ export const filingChest: BuildingSpec = {
     crate(g, -166, 18, 20, r);
     crate(g, -158, -2, 16, r);
     barrel(g, 176, -8, 9, r);
+    if (s.snow) {
+      // the top crate's lid, the barrel's head
+      const lid = oblique.topFace(-158, -142, -18, 5);
+      oblique.fill(g, lid, (pts) => snow.cover(g, pts, { eave: null }));
+      oblique.inkFace(g, lid, 0.9);
+      snow.cap(g, 168, 184, -28.7, 2.4);
+    }
     ivy(g, -FW + 3, -4, -150, r, 18);
     moss(g, -FW - 3, FW + 3, 1, r, 20);
     tufts(g, -FW - 10, FW + 14, 3, r, 30);

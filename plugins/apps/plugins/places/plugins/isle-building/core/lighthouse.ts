@@ -22,6 +22,7 @@ import {
   oblique,
   poly,
   shrub,
+  snow,
   steps,
   tufts,
   wash,
@@ -135,6 +136,21 @@ function mapPin(
   g.globalAlpha = 1;
 }
 
+/** Snow on the top of the boulder `rockLump(g, x, y, s)` paints: a patch that stays inside its smallest outline. */
+function rockSnow(g: Ctx2D, x: number, y: number, s: number): void {
+  const rx = s * 0.74;
+  const ry = s * 0.57;
+  snow.crown(
+    g,
+    () => {
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, 0, 0, TAU);
+    },
+    [x - rx, y - ry, x + rx, y],
+    { reach: 0.55 },
+  );
+}
+
 export const lighthouse: BuildingSpec = {
   door: { kind: "leaf", w: 32, h: 56, head: 16 },
   footprint: {
@@ -243,8 +259,10 @@ export const lighthouse: BuildingSpec = {
       [46, -48, 24],
       [-84, -24, 26],
       [88, -26, 28],
-    ] as const)
+    ] as const) {
       rockLump(g, x, y, sz, r);
+      if (s.snow) rockSnow(g, x, y, sz);
+    }
     drum(g, r, {
       rb: 42,
       rt: 24,
@@ -331,6 +349,13 @@ export const lighthouse: BuildingSpec = {
     g.fillStyle = sh;
     g.fillRect(-HR, HY - HR, 2 * HR, 2 * HR + 6);
     g.restore();
+    // snow on the crown of the round head: thin, it slides off the copper
+    if (s.snow)
+      snow.crown(g, () => body(g), [-HR, HY - HR, HR, HY + HR], {
+        reach: 0.2,
+        sag: -0.06,
+        thick: 0.75,
+      });
     body(g);
     ink(g, 1.7);
     g.stroke();
@@ -339,6 +364,15 @@ export const lighthouse: BuildingSpec = {
     g.beginPath();
     g.ellipse(0, NY + 6, 28, 8, 0, 0, TAU);
     g.fill();
+    if (s.snow) {
+      // snow on the ring's top, either side of the point
+      const ringPath = () => {
+        g.beginPath();
+        g.ellipse(0, NY + 6, 28, 8, 0, 0, TAU);
+      };
+      snow.crown(g, ringPath, [-28, NY - 2, 28, NY + 14], { reach: 0.6 });
+      ringPath();
+    }
     ink(g, 1.2);
     g.stroke();
     g.save();
@@ -443,13 +477,20 @@ export const lighthouse: BuildingSpec = {
       sill: BRASS_D,
       frame: "#3f4a40",
     });
+    if (s.snow) {
+      // snow on the two brass sills
+      snow.cap(g, -10, 10, -197, 2);
+      snow.cap(g, -9, 9, -133, 2);
+    }
     doorArch(g, 0, 0, 32, 56, r, { col: A });
     steps(g, 0, 3, 36, 2, r);
     for (const [x, y, sz] of [
       [-62, 8, 24],
       [64, 10, 26],
-    ] as const)
+    ] as const) {
       rockLump(g, x, y, sz, r);
+      if (s.snow) rockSnow(g, x, y, sz);
+    }
     moss(g, -80, 80, 5, r, 14);
     // the flagpole
     ellShadow(g, FLAG[0] + 8, FLAG[1] + 1.5, 10, 2.8, 0.23);

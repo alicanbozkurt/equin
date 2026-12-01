@@ -82,15 +82,15 @@ export interface FurnitureData {
 /** Furniture per island, memoised per (world, island): built here, or adopted from a worker. */
 export class FurnitureStore {
   private readonly memo = new Map<number, Furniture>();
+  private readonly data = new Map<number, FurnitureData>();
   constructor(
     private readonly M: WorldModel,
-    private readonly sprites: SpriteSet,
+    private sprites: SpriteSet,
   ) {}
 
   of(I: Island): Furniture {
     let S = this.memo.get(I.id);
-    if (!S)
-      this.memo.set(I.id, (S = this.withSprites(buildFurniture(this.M, I))));
+    if (!S) this.memo.set(I.id, (S = this.keep(I, buildFurniture(this.M, I))));
     return S;
   }
 
@@ -100,7 +100,18 @@ export class FurnitureStore {
 
   /** The island's furniture built elsewhere (identical to what `of` builds); ignored once there is one. */
   adopt(I: Island, data: FurnitureData): void {
-    if (!this.memo.has(I.id)) this.memo.set(I.id, this.withSprites(data));
+    if (!this.memo.has(I.id)) this.memo.set(I.id, this.keep(I, data));
+  }
+
+  /** The same furniture in another set of sprites (another season's): nothing is laid out again. */
+  setSprites(sprites: SpriteSet): void {
+    this.sprites = sprites;
+    for (const [id, d] of this.data) this.memo.set(id, this.withSprites(d));
+  }
+
+  private keep(I: Island, d: FurnitureData): Furniture {
+    this.data.set(I.id, d);
+    return this.withSprites(d);
   }
 
   private withSprites(d: FurnitureData): Furniture {

@@ -29,6 +29,7 @@ import {
   polyKit,
   shingles,
   shrub,
+  snow,
   steps,
   stones,
   tufts,
@@ -198,6 +199,8 @@ export const gatehouse: BuildingSpec = {
         [WL + 11, WT - 27],
       ];
       shingles(g, wingRoof, r, { base: "#686b70", rowH: 6.5, w: 9 });
+      // snow on the wing's slates
+      if (s.snow) snow.cover(g, wingRoof);
       stones(g, WL, WT, L + 2, 0, r, { rowH: 9 });
       const arch = () => {
         g.beginPath();
@@ -276,6 +279,8 @@ export const gatehouse: BuildingSpec = {
     // the roof plane that shows, and the stack standing on it
     const slope = oblique.extrude([R + 9, EAVE + 4], [0, APEX - 7], D);
     recedingSlates(g, slope, r);
+    // snow on the steep main slope, thin
+    if (s.snow) snow.cover(g, slope, { thick: 0.8 });
     oblique.shadeFace(g, slope, 0.2);
     const ridgeEnd = oblique.back([0, APEX - 7], D);
     seg(g, 0, APEX - 7, ridgeEnd[0], ridgeEnd[1]);
@@ -296,13 +301,21 @@ export const gatehouse: BuildingSpec = {
     );
     oblique.shadeFace(g, stackSide, 0.4);
     oblique.inkFace(g, stackSide, 1.1);
-    oblique.fill(g, oblique.topFace(65, 89, -208, 9), (cap) =>
+    const stackTop = oblique.topFace(65, 89, -208, 9);
+    oblique.fill(g, stackTop, (cap) =>
       wash(g, () => poly(g, cap), bbox(cap), "#8f897b", r, {
         blob: 4,
         shadeA: 0.2,
         lw: 1.2,
       }),
     );
+    if (s.snow) {
+      // snow on the stack's capstone, round the flue
+      oblique.fill(g, stackTop, (cap) =>
+        snow.cover(g, cap, { eave: null, thick: 0.9 }),
+      );
+      oblique.inkFace(g, stackTop, 1.2);
+    }
     g.fillStyle = "#2c2824";
     g.beginPath();
     g.ellipse(82, -211.5, 6, 2, 0, 0, TAU);
@@ -413,24 +426,30 @@ export const gatehouse: BuildingSpec = {
       d: 8,
       rise: 19,
     });
-    oblique.fill(g, cote.side, (pts) =>
-      shingles(g, pts, r, { base: "#55585d", rowH: 5, w: 7 }),
-    );
-    oblique.fill(g, cote.front, (pts) =>
-      shingles(g, pts, r, { base: "#686b70", rowH: 5, w: 7 }),
-    );
+    oblique.fill(g, cote.side, (pts) => {
+      shingles(g, pts, r, { base: "#55585d", rowH: 5, w: 7 });
+      if (s.snow) snow.cover(g, pts, { thick: 0.8, lip: 2.5 });
+    });
+    oblique.fill(g, cote.front, (pts) => {
+      shingles(g, pts, r, { base: "#686b70", rowH: 5, w: 7 });
+      // snow on the bell-cote's little roof
+      if (s.snow) snow.cover(g, pts, { thick: 0.8, lip: 2.5 });
+    });
     disc(g, cote.apex[0], cote.apex[1] - 2, 2.4);
     g.fillStyle = BRASS;
     g.fill();
     ink(g, 0.9);
     g.stroke();
     // ground floor: the door between two windows
-    for (const x of [-76, 50])
+    for (const x of [-76, 50]) {
       windowRect(g, x, -42, 26, 36, r, {
         lit,
         frame: "#4a3a2c",
         sill: "#b3ab98",
       });
+      // snow on the sill
+      if (s.snow) snow.cap(g, x - 3, x + 29, -43, 2.4);
+    }
     doorArch(g, 0, 0, 34, 58, r, { col: mix(A, "#5e4a36", 0.35) });
     ink(g, 0.9, 0.7);
     hline(g, 0, -56, 0, 0, r, 0.2);
@@ -465,6 +484,8 @@ export const gatehouse: BuildingSpec = {
       shadeA: 0.2,
       lw: 1.2,
     });
+    // a dusting on the signboard's lead hood
+    if (s.snow) snow.cover(g, hood, { thick: 0.7, lip: 1.2 });
     // the lantern's bracket, off the jetty beam
     g.beginPath();
     g.moveTo(22, -99);
@@ -506,6 +527,8 @@ export const gatehouse: BuildingSpec = {
     }
     // what grows and stands about
     barrel(g, -90, 8, 8, r);
+    // snow on the barrel's head
+    if (s.snow) snow.cap(g, -97, -83, -10.4, 2.6);
     ivy(g, L + 5, 0, -92, r, 20);
     ivy(g, R - 6, 0, -50, r, 12);
     moss(g, L, R, 1, r, 16);

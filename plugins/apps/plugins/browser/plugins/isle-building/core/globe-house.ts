@@ -18,6 +18,7 @@ import {
   mix,
   moss,
   shrub,
+  snow,
   steps,
   tufts,
   windowRect,
@@ -419,6 +420,17 @@ export const globeHouse: BuildingSpec = {
       top: "#4a4038",
       tone: STONE,
     });
+    // snow on the drum's top, up to its near rim (thin: the globe hangs over it)
+    if (s.snow)
+      snow.crown(
+        g,
+        () => {
+          g.beginPath();
+          g.ellipse(0, YT, 78, 14, 0, 0, TAU);
+        },
+        [-78, YT - 14, 78, YT + 14],
+        { reach: 0.8, sag: 0.1, thick: 0.7 },
+      );
     // the globe: sea plates under aged enamel, continents of oxidised copper
     g.save();
     disc(g, CX, CY, R);
@@ -519,6 +531,14 @@ export const globeHouse: BuildingSpec = {
         g.stroke();
       }
     }
+    // a small crown of snow on the globe's top (the globe does not turn)
+    if (s.snow)
+      snow.crown(
+        g,
+        () => disc(g, CX, CY, R),
+        [CX - R, CY - R, CX + R, CY + R],
+        { reach: 0.16, sag: 0.06, thick: 0.85 },
+      );
     const sh = g.createRadialGradient(
       CX - 35,
       CY - 40,
@@ -570,6 +590,8 @@ export const globeHouse: BuildingSpec = {
     g.strokeStyle = BRASS_D;
     g.lineWidth = 2;
     g.stroke();
+    // snow on the top of the meridian ring, under the mast's foot
+    if (s.snow) snow.cap(g, -16, 16, CY - R - 15.5, 2.6);
     seg(g, CX, CY - R - 17, CX, SEMA - 14);
     bar(g, 2.6, "#6e573f", "rgba(255,240,210,.3)");
     disc(g, CX, CY - R - 20, 4.4);
@@ -580,6 +602,8 @@ export const globeHouse: BuildingSpec = {
     // the drum: windows, door, ivy and moss
     windowRect(g, -62, -40, 20, 34, r, { arch: true, lit, sill: "#a49d8c" });
     windowRect(g, 42, -40, 20, 34, r, { arch: true, lit, sill: "#a49d8c" });
+    // snow on the sills
+    if (s.snow) for (const x of [-62, 42]) snow.cap(g, x - 3, x + 23, -41, 2.2);
     doorArch(g, 0, 0, 34, 56, r, { col: accent(s.hue) });
     steps(g, 0, 2, 38, 2, r);
     ivy(g, -78, -4, -94, r, 18);

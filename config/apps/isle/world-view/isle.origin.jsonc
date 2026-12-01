@@ -1,10 +1,13 @@
-// @hash fcf7fc565976
+// @hash 39649b44b104
 {
   // Which archipelago the apps are placed on. Each seed keeps its own town.
   "seed": 1,
   // Follow the clock, or hold the island at one time of day.
   // Allowed values: "auto", "day", "dusk", "night"
   "time": "auto",
+  // Snow lies on the island and falls over it: in December, always, or never.
+  // Allowed values: "auto", "on", "off"
+  "snow": "auto",
   // Play generative music while you walk the island.
   "music": true,
   // The kind of music the island plays: one that matches the time of day (a lo-fi afternoon, a bossa at golden hour, a nocturne at night), or always the same.
