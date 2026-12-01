@@ -135,7 +135,10 @@ async function repo(name: string): Promise<{
 }> {
   const root = joinAppPath(dir, name);
   mkdirSync(root, { recursive: true });
-  await git(root, "init", "-q", "-b", "main");
+  // No template: git's default one copies 14 inert hook samples, info/exclude
+  // and a description into every repo — ~1.1k of the ~5k paths this file's
+  // ~60 repos and their slots left per run.
+  await git(root, "init", "-q", "--template=", "-b", "main");
   writeFileSync(join(root, "a.txt"), "one\n");
   await git(root, "add", "-A");
   await git(root, "commit", "-q", "-m", "one");

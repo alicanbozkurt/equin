@@ -18,11 +18,11 @@ test("shows the five heaviest and folds the rest into one line", () => {
     flushMs: 900,
   });
   expect(lines.filter((l) => l.includes(".test.ts"))).toHaveLength(5);
-  expect(lines[2]).toContain("9,000 paths");
+  expect(lines[2]).toContain("18,000 events (9,000 paths)");
   expect(lines[2]).toContain("f9.test.ts");
-  expect(lines.some((l) => l.includes("7,000 paths across 2 more files"))).toBe(
-    true,
-  );
+  expect(
+    lines.some((l) => l.includes("14,000 events across 2 more files")),
+  ).toBe(true);
   expect(lines.some((l) => l.includes("incomplete"))).toBe(false);
 });
 

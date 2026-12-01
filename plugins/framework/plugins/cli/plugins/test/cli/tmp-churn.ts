@@ -7,22 +7,22 @@ import {
 } from "@plugins/infra/plugins/file-watcher/cli";
 
 /**
- * How many NEW paths each test file made in its own scratch dir, counted from
- * the FSEvents macOS records for them — the work fseventsd does for a test.
+ * How many FSEvents each test file caused in its own scratch dir, and how many
+ * NEW paths they named — the work fseventsd does for a test.
  *
  * Why it exists (2026-11-30): fseventsd ran at 60–106 % CPU and grew to 4–5 GB,
  * fed by test temp-dir churn from parallel push test runs; one file,
  * regen-pipeline.test.ts (a `git clone` of the checkout per run), made 20k of
- * 30k FSEvents in a 60 s sample. A root sample of the stuck daemon showed it
- * scanning a growing list of path strings on every event, never pruned — so
- * what costs it is the number of DISTINCT paths created, more than the raw
- * event count. Nothing said which test made them until fseventsd broke.
+ * 30k FSEvents in a 60 s sample. Nothing said which test made them until
+ * fseventsd broke. What grows it is event VOLUME: on a freshly restarted
+ * fseventsd, 25.6k never-seen paths left its memory within noise of the same
+ * paths churned (task-1796078307-mczsj6), so files rank by events.
  *
  * Every path under a run's scratch root is new by construction (the root is
  * `<pid>-<random>`, see run-tmpdir.ts), and each bun:test file gets a subdir
  * of its own as TMPDIR, so the distinct paths FSEvents reports under that
  * subdir are the new paths that file made — its subprocesses' included (a
- * `git clone`), and those it deleted again. Ranked by that, events beside it.
+ * `git clone`), and those it deleted again. Ranked by events, paths beside.
  * Paths a test writes OUTSIDE os.tmpdir() (the checkout, ~/.equin) are not
  * seen here.
  *
@@ -36,10 +36,10 @@ import {
 export interface TmpChurnEntry {
   /** A test file, or `vitest (N files)` for the jsdom runner's one shared dir. */
   label: string;
+  /** FSEvents reported under its dir (a path can have several): what it is ranked by. */
+  events: number;
   /** Distinct paths FSEvents reported under its dir: every one a new path. */
   paths: number;
-  /** FSEvents reported under its dir (a path can have several). */
-  events: number;
 }
 
 export interface TmpChurnResult {
@@ -137,7 +137,7 @@ export async function watchTmpChurn(
       const entries = [...tracked.values()]
         .filter((e) => e.events > 0)
         .map((e) => ({ label: e.label, paths: e.paths.size, events: e.events }))
-        .sort((a, b) => b.paths - a.paths || b.events - a.events);
+        .sort((a, b) => b.events - a.events || b.paths - a.paths);
       return {
         entries,
         complete,
@@ -158,18 +158,18 @@ export function tmpChurnLines(result: TmpChurnResult): string[] {
   const n = (v: number) => v.toLocaleString("en-US");
   const lines = [
     "",
-    "Temp-dir churn — new paths each test file made under its TMPDIR (FSEvents), heaviest first:",
+    "Temp-dir churn — FSEvents each test file caused under its TMPDIR, and the new paths they named, heaviest first:",
   ];
   if (entries.length === 0) lines.push("  none");
   for (const e of entries.slice(0, SHOWN))
     lines.push(
-      `  ${n(e.paths).padStart(8)} paths ${`(${n(e.events)} events)`.padEnd(18)} ${e.label}`,
+      `  ${n(e.events).padStart(8)} events ${`(${n(e.paths)} paths)`.padEnd(17)} ${e.label}`,
     );
   if (entries.length > SHOWN) {
     const rest = entries.slice(SHOWN);
-    const paths = rest.reduce((s, e) => s + e.paths, 0);
+    const events = rest.reduce((s, e) => s + e.events, 0);
     lines.push(
-      `  ${n(paths).padStart(8)} paths across ${rest.length} more file${rest.length === 1 ? "" : "s"}`,
+      `  ${n(events).padStart(8)} events across ${rest.length} more file${rest.length === 1 ? "" : "s"}`,
     );
   }
   if (!complete)

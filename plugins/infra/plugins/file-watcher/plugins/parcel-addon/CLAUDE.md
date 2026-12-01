@@ -183,7 +183,9 @@ plugin ships the fixed build.
     the old file still in the tree, the delete then dropped the path, and the
     new file went unwatched and unreported until the folder next changed
     (seconds to minutes). Busy backend thread: ~1 rewrite in 10k before, 0
-    after;
+    after. The test forces the split on every rewrite instead of waiting for
+    it: its watcher runs in a child whose `kevent` is interposed to hand over
+    one event per call (without the rediff: 20 of 20 rewrites missed);
   - a watcher has a **depth** (`opts.depth`, `Watcher::mMaxDepth`: 1 is the
     dir's own entries, absent no limit), part of its identity like its
     ignore. `isIgnored` drops what is deeper; `readTree` never descends into

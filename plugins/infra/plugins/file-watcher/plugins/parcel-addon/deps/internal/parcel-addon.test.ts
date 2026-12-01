@@ -197,6 +197,80 @@ async function runSlowFs(slow: string, body: string): Promise<unknown> {
   return JSON.parse(out);
 }
 
+/**
+ * A libc interposer (DYLD_INSERT_LIBRARIES): every `kevent` returns at most one
+ * event. Two events kqueue has queued together — a folder's NOTE_WRITE and its
+ * renamed-over file's NOTE_DELETE — then always reach the backend in
+ * successive batches, a split real hosts make only now and then. The child's
+ * own event loop is clamped too: it takes one ready event per poll, slower
+ * but the same.
+ */
+const ONE_EVENT_HARVEST_C = `
+#include <sys/event.h>
+#define INTERPOSE(r, f) __attribute__((used)) static struct { const void *r; const void *f; } interpose_##f \\
+  __attribute__((section("__DATA,__interpose"))) = { (const void *)&r, (const void *)&f };
+static int one_kevent(int kq, const struct kevent *cl, int nc, struct kevent *el, int ne, const struct timespec *t) {
+  return kevent(kq, cl, nc, el, ne > 1 ? 1 : ne, t);
+}
+INTERPOSE(one_kevent, kevent)
+`;
+
+/**
+ * Runs `body` (an async function body: `addon`, `root` — an empty dir of its
+ * own — `onlyNames`, `mkdirSync`, `writeFileSync`, `renameSync`, `unlinkSync`
+ * and `join` in scope; returns an object) in a child whose `kevent` hands
+ * over one event per call (ONE_EVENT_HARVEST_C). Resolves to what `body`
+ * returned.
+ */
+async function runOneEventHarvest(body: string): Promise<unknown> {
+  const ready = await ensureDep(parcelWatcherAddon, execContextForTests());
+  const build = tempDir("one-event-lib");
+  writeFileSync(join(build, "one-event.c"), ONE_EVENT_HARVEST_C);
+  execFileSync("cc", [
+    "-dynamiclib",
+    "-o",
+    join(build, "one-event.dylib"),
+    join(build, "one-event.c"),
+  ]);
+  const root = tempDir("one-event-root");
+  const script = `
+    const [wrapperPath, addonPath, root] = process.argv.slice(-3);
+    const { mkdirSync, renameSync, unlinkSync, writeFileSync } = require("node:fs");
+    const { join } = require("node:path");
+    const onlyNames = ${onlyNames.toString()};
+    const addon = require(wrapperPath).createWrapper(require(addonPath));
+    const result = await (async () => {${body}
+    })();
+    console.log(JSON.stringify(result));
+    process.exit(0);`;
+  const child = spawn(
+    process.execPath,
+    [
+      "-e",
+      script,
+      createRequire(import.meta.url).resolve("@parcel/watcher/wrapper"),
+      builtFile(ready),
+      root,
+    ],
+    {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        DYLD_INSERT_LIBRARIES: join(build, "one-event.dylib"),
+      },
+    },
+  );
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+  child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
+  const code = await new Promise<number | null>((resolve) =>
+    child.on("exit", (c) => resolve(c)),
+  );
+  expect({ code, err }).toEqual({ code: 0, err: "" });
+  return JSON.parse(out);
+}
+
 describe.skipIf(process.platform !== "darwin")(
   "parcel-watcher-addon (kqueue)",
   () => {
@@ -895,52 +969,54 @@ describe.skipIf(process.platform !== "darwin")(
       // then the delete dropped the path, and the new file went unwatched and
       // unreported until another entry of the folder changed — main's 45 s
       // `git-watcher.refs` notice (2026-11-25). The split cannot be forced
-      // from user space, and it needs a busy backend thread, so this rewrites
-      // 64 folders at once: the patch before missed 2–4 of these 32k rewrites
-      // in each of 3 runs (8 folders at once: 0 in 16k); after, 0 in 192k.
-      const FOLDERS = 64;
-      const REWRITES = 500;
-      let missed = 0;
-      const subs: parcel.AsyncSubscription[] = [];
-      try {
-        await Promise.all(
-          Array.from({ length: FOLDERS }, async (_, f) => {
-            const dir = tempDir(`rewrite-${f}`);
-            const file = join(dir, "main");
-            writeFileSync(file, "0");
+      // from user space, so the watcher runs in a child whose `kevent` hands
+      // over one event per call (ONE_EVENT_HARVEST_C): every rewrite's two
+      // events then land in successive batches. With the rediff removed from
+      // the patch this missed 20 of 20 rewrites on one folder (and 0 of 200
+      // without the interposer); the fixed build misses none. It replaced a
+      // stress run of 64 folders × 500 rewrites (~68k FSEvents a run, which
+      // the patch before failed only 2–4 times in 32k).
+      const result = (await runOneEventHarvest(`
+        const folders = 4;
+        const rewrites = 25;
+        let missed = 0;
+        const subs = [];
+        await Promise.all(Array.from({ length: folders }, async (_, f) => {
+          const dir = join(root, "rewrite-" + f);
+          mkdirSync(dir);
+          const file = join(dir, "main");
+          writeFileSync(file, "0");
+          const events = [];
+          subs.push(await addon.subscribe(dir, (err, batch) => {
+            if (err) throw err;
+            events.push(...batch);
+          }, { backend: "kqueue", ignore: [onlyNames(["main"])] }));
+          for (let i = 0; i < rewrites; i++) {
+            events.length = 0;
+            writeFileSync(file + ".lock", String(i));
+            renameSync(file + ".lock", file);
+            const start = Date.now();
             let heard = false;
-            const { sub, events } = await subscribe(dir, {
-              ignore: [onlyNames(["main"])],
-            });
-            subs.push(sub);
-            for (let i = 0; i < REWRITES; i++) {
-              heard = false;
-              events.length = 0;
-              writeFileSync(`${file}.lock`, String(i));
-              renameSync(`${file}.lock`, file);
-              const start = Date.now();
-              // A miss waits for the folder's next change, so a generous bound only
-              // keeps a loaded host from failing a fixed build.
-              while (!heard && Date.now() - start < 2_000) {
-                heard = events.some(
-                  (e) => e.path === file && e.type !== "delete",
-                );
-                if (!heard) await new Promise((r) => setTimeout(r, 1));
-              }
-              if (heard) continue;
-              missed += 1;
-              // Make the folder change so the next round starts watched.
-              writeFileSync(join(dir, "nudge"), "");
-              unlinkSync(join(dir, "nudge"));
-              await new Promise((r) => setTimeout(r, 20));
+            // A miss waits for the folder's next change, so a generous bound
+            // only keeps a loaded host from failing a fixed build.
+            while (!heard && Date.now() - start < 2000) {
+              heard = events.some((e) => e.path === file && e.type !== "delete");
+              if (!heard) await new Promise((r) => setTimeout(r, 1));
             }
-          }),
-        );
-      } finally {
+            if (heard) continue;
+            missed += 1;
+            // Make the folder change so the next round starts watched.
+            writeFileSync(join(dir, "nudge"), "");
+            unlinkSync(join(dir, "nudge"));
+            await new Promise((r) => setTimeout(r, 20));
+          }
+        }));
         for (const sub of subs) await sub.unsubscribe();
-      }
-      expect(missed).toBe(0);
-      expect(watchErrors).toEqual([]);
+        return { missed, total: folders * rewrites };`)) as {
+        missed: number;
+        total: number;
+      };
+      expect(result).toEqual({ missed: 0, total: 100 });
     }, 120_000);
 
     test("re-opening a follow while its directory keeps changing never fails", async () => {
