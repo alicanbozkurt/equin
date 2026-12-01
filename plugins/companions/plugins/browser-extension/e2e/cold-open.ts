@@ -83,12 +83,9 @@ function killSpinners(): void {
 if (busy > 0) {
   for (let i = 0; i < busy; i++)
     spinners.push(
-      Bun.spawn(
-        backgroundArgv([process.execPath, "-e", SPIN]),
-        {
-          stdio: ["ignore", "ignore", "ignore"],
-        },
-      ),
+      Bun.spawn(backgroundArgv([process.execPath, "-e", SPIN]), {
+        stdio: ["ignore", "ignore", "ignore"],
+      }),
     );
   onBeforeFinish(async () => killSpinners());
   process.on("exit", killSpinners);
