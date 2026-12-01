@@ -55,9 +55,9 @@ reads what is on screen rather than a per-app flag.
   - Slot contributors:
     - `AppShell.Framing` ← `ui.sidebar-framing`
     - `AppShell.Brand` ← `apps-core.app-launcher`
-  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×13
-    - `primitives/pane` ×4
+  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×14
+    - `primitives/pane` ×5
     - `primitives/collapsible` ×3
     - `primitives/css/spacing` ×2
     - `primitives/slot-render` ×2

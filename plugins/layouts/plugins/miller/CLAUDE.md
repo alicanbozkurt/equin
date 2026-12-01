@@ -81,6 +81,14 @@ That's it. Pane authors don't import anything from this plugin. They
 register panes with the regular `Pane.define` + `Pane.Register` flow. A pane
 declares no width: every column takes its share of the row (below).
 
+## On a phone: a stack
+
+Below 768px (`useIsPhone()`, the whole window) `MillerColumns` renders
+`full-pane`'s `FullPane` instead of columns: one pane at a time, Back named
+after the pane it returns to, the edge swipe in an installed window. See
+[`full-pane`](../full-pane/CLAUDE.md#the-phones-stack). Everything below is
+the columns' behaviour, from 768px up.
+
 ## Sizing: balanced, then scroll
 
 The whole row is laid out by one pure function, `layoutColumns` in
@@ -229,12 +237,13 @@ pane declares `chrome.keepMountedWhenCollapsed` (kept mounted, hidden).
 
 - Description: Miller-columns layout renderer. Maps the matched pane chain to a horizontal sequence of resizable, collapsible columns.
 - Web:
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×12
     - `primitives/dom/auto-scroll` ×3
     - `primitives/dom/web-storage` ×3
     - `primitives/hover-reveal` ×2
     - `primitives/sortable-list` ×2
+    - `layouts/full-pane.FullPane`
     - `layouts/route-fallback.DeferredRouteFallback`
     - `primitives/css/layer.layerClasses`
     - `primitives/css/motion.prefersReducedMotion`
@@ -242,6 +251,7 @@ pane declares `chrome.keepMountedWhenCollapsed` (kept mounted, hidden).
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/ui-kit.cn`
     - `primitives/dom/element-size.useResizeObserver`
+    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/scroll-reveal.REVEAL_BOUNDARY_ATTR`
     - `primitives/error-boundary.PluginErrorBoundary`
     - `primitives/scope/surface-id.useSurfaceTabId`

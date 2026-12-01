@@ -110,6 +110,7 @@ wants it.
     - `useSwipe`
 - Cross-plugin:
   - Imported by:
+    - `layouts/full-pane`
     - `primitives/css/ui-kit`
     - `primitives/overlay/image-viewer`
     - `primitives/sortable-list`

@@ -7,6 +7,7 @@ import {
 import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
 import {
   forcedTouchMode,
+  INSTALLED_WINDOW_QUERY,
   PHONE_QUERY,
   PHONE_WINDOW_NAME,
   resolveTouch,
@@ -93,6 +94,17 @@ export function useIsTouch(): boolean {
  */
 export function useIsPhone(): boolean {
   return useMediaQuery(PHONE_QUERY, false);
+}
+
+/**
+ * Whether the page runs as an installed app (its own window, no browser
+ * chrome): there is then no browser Back button and no browser edge swipe, so
+ * the page's own swipe Back is the only one. In a browser tab the browser's
+ * edge swipe already goes back through history (a pane open is a history
+ * entry), and Safari's cannot be cancelled. Static render: false.
+ */
+export function useIsInstalledWindow(): boolean {
+  return useMediaQuery(INSTALLED_WINDOW_QUERY, false);
 }
 
 /**

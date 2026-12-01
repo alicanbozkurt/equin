@@ -3159,6 +3159,53 @@ export function usePaneMatch(): PaneMatch | null {
   return useMatchOrThrow();
 }
 
+/** Where a pane's Back lands: the pane and what its title is read from. */
+export interface BackDestination {
+  pane: PaneInternal;
+  params: Record<string, string>;
+  hint: PaneHintBag;
+  options: PaneOptions;
+}
+
+/**
+ * Where `internal`'s {@link PaneObject.useBack} lands, for naming it ("‹
+ * Tasks"): the pane shown before this instance (a close goes up to it — the
+ * index pane too, for a companion at the route's head); else, at the route's
+ * head, its DECLARED parent opened afresh with this slot's params. `null` when
+ * neither exists. Plugin-internal (not in the barrel): `PaneChrome` reads it.
+ * It names a destination only — whether Back is offered at all stays
+ * `useBack`'s answer.
+ */
+export function useBackDestination(
+  internal: PaneInternal,
+): BackDestination | null {
+  const match = useMatchOrThrow();
+  const instanceId = useContext(PaneInstanceContext);
+  return useMemo(() => {
+    if (!match || instanceId === undefined) return null;
+    const at = match.panes.findIndex((e) => e.instanceId === instanceId);
+    if (at < 0) return null;
+    if (at > 0) {
+      const before = match.panes[at - 1]!;
+      return {
+        pane: before.pane,
+        params: before.fullParams,
+        hint: before.hint,
+        options: before.options,
+      };
+    }
+    const parentId = internal.parentPaneIds.at(-1);
+    const parent = parentId === undefined ? undefined : registry.get(parentId);
+    if (!parent) return null;
+    return {
+      pane: parent,
+      params: match.panes[0]!.fullParams,
+      hint: {},
+      options: parent.optionDefaults,
+    };
+  }, [match, instanceId, internal]);
+}
+
 /**
  * A pane's own `MatchEntry` — the instance this component renders in when it is
  * one of that pane's, else the pane's first entry — or `null` when the pane is

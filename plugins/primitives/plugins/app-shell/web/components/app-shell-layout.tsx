@@ -7,6 +7,7 @@ import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
   type SidebarToggleIcons,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Bar } from "@plugins/primitives/plugins/bar/web";
@@ -18,9 +19,10 @@ import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import {
   SurfaceChromeContext,
+  usePaneStore,
   type PaneObject,
 } from "@plugins/primitives/plugins/pane/web";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import {
   useRawContributions,
   type Contribution,
@@ -180,6 +182,30 @@ function ToolbarItem(item: AppShellToolbarItem) {
  */
 function useSlotHasContributions(slot: SlotHandle | undefined): boolean {
   return useRawContributions(slot).length > 0;
+}
+
+/**
+ * On a phone the sidebar is a drawer over the page, and picking something in
+ * it is done with it: any change of the surface's route (or its index pane's
+ * params) closes it. Read off the route store, not the click, so every way a
+ * row navigates — a nav entry, a tree row, a link in a custom section —
+ * closes it, and a row that does not navigate (expanding a tree branch) does
+ * not. Rendered inside the sidebar, where `useSidebar` has its provider.
+ */
+function CloseDrawerOnNavigate() {
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  const store = usePaneStore();
+  useEffect(() => {
+    if (!isMobile || !openMobile) return;
+    const route = store.getRoute();
+    const index = store.getIndexParams();
+    return store.subscribeRoute(() => {
+      if (store.getRoute() === route && store.getIndexParams() === index)
+        return;
+      setOpenMobile(false);
+    });
+  }, [isMobile, openMobile, setOpenMobile, store]);
+  return null;
 }
 
 /** The sidebar's rows as one gapless column — the host its scroller renders as. */
@@ -401,6 +427,7 @@ export function AppShellLayout({
               so it scrolls with the rows. */}
           <div aria-hidden className={`${rigidClass()} h-sidebar-end`} />
         </Scroll>
+        <CloseDrawerOnNavigate />
       </KeepScrollScope>
     </div>
   );

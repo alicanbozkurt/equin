@@ -25,6 +25,14 @@ The variants are declared in ui-kit's `app.css`, next to `dark:` and `rail:`.
 CSS cannot import the queries, so they are written out there.
 `ui-kit/web/__tests__/input-mode-variants.test.ts` fails if the two differ.
 
+## Installed window
+
+`useIsInstalledWindow()` (`INSTALLED_WINDOW_QUERY`: `display-mode`
+standalone or fullscreen) answers whether the page runs as an installed app,
+in its own window with no browser chrome. Such a window has no browser Back
+button and no browser edge swipe, so the page must offer them itself:
+`full-pane`'s stack turns its edge swipe on only there.
+
 ## Touch sizes
 
 What `touch` changes in sizes is not written per component:
@@ -104,7 +112,7 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
 
 ## Plugin reference
 
-- Description: How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forced on, or Auto inside the phone window) and useIsPhone() (the whole window under 768px), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
+- Description: How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forced on, or Auto inside the phone window) and useIsPhone() (the whole window under 768px), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
 - Web:
   - Contributes: `Core.Root` → `TouchModeAttribute`
   - Uses:
@@ -113,6 +121,7 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
     - `primitives/dom/web-storage.defineStore`
   - Exports (values):
     - `setTouchMode`
+    - `useIsInstalledWindow`
     - `useIsPhone`
     - `useIsPhoneWindow`
     - `useIsTouch`
@@ -124,6 +133,8 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
     - `apps/places/places-map`
     - `apps/prototypes/present`
     - `apps/sonata/library`
+    - `layouts/full-pane`
+    - `layouts/miller`
     - `media/player`
     - `phone-window`
     - `primitives/css/ui-kit`
@@ -142,6 +153,7 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
   - Exports (types): `TouchMode`
   - Exports (values):
     - `forcedTouchMode`
+    - `INSTALLED_WINDOW_QUERY`
     - `PHONE_QUERY`
     - `PHONE_WIDTH`
     - `PHONE_WINDOW_NAME`

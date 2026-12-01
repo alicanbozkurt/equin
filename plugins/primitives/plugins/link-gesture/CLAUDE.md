@@ -154,7 +154,7 @@ resolver returning one. Fix: spread `openPane.link(…)`, or pass `openPane.to(�
     - `linkProps`
     - `openInBrowserTab`
 - Cross-plugin:
-  - Imported by: 90 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 91 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations` ×22
     - `primitives` ×19
     - `apps` ×18
@@ -170,6 +170,7 @@ resolver returning one. Fix: spread `openPane.link(…)`, or pass `openPane.to(�
     - `config_v2/config-link`
     - `infra/claude-cli/sign-in`
     - `integrations/google-maps/usage`
+    - `layouts/full-pane`
     - `plugin-meta/plugin-view`
     - `review`
     - `search/quick-find`

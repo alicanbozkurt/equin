@@ -41,6 +41,15 @@ export const TOUCH_MODES = ["auto", "on", "off"] as const;
 export type TouchMode = (typeof TOUCH_MODES)[number];
 
 /**
+ * The page runs as an installed app — its own window, no browser chrome
+ * (`display: standalone` or `fullscreen` in its manifest, or added to an
+ * iPhone's home screen). Such a window has no browser Back and no browser
+ * edge swipe: the page must offer them itself.
+ */
+export const INSTALLED_WINDOW_QUERY =
+  "(display-mode: standalone), (display-mode: fullscreen)";
+
+/**
  * The phone window's browsing-context name (`phone-window` opens it). Inside
  * it, Touch mode Auto means touch: the window stands in for a phone.
  */

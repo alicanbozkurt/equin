@@ -1,5 +1,6 @@
 export {
   forcedTouchMode,
+  INSTALLED_WINDOW_QUERY,
   PHONE_QUERY,
   PHONE_WIDTH,
   PHONE_WINDOW_NAME,

@@ -10,6 +10,8 @@ import {
 } from "react";
 import { prefersReducedMotion } from "@plugins/primitives/plugins/css/plugins/motion/web";
 import { DeferredRouteFallback } from "@plugins/layouts/plugins/route-fallback/web";
+import { FullPane } from "@plugins/layouts/plugins/full-pane/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   glideScroll,
   restoreScrollOffset,
@@ -84,6 +86,14 @@ interface Hold {
 
 type Match = NonNullable<ReturnType<typeof usePaneMatch>>;
 
+/** The pane route as Miller columns — or, on a phone, as a stack. */
+export function MillerColumns() {
+  // A phone is a stack, never columns: one pane at a time, Back to the one
+  // before (full-pane's stack mode). Columns squeezed side by side, or
+  // scrolled off with no way back to them, are what a phone got before.
+  return useIsPhone() ? <FullPane /> : <MillerRowHost />;
+}
+
 /**
  * The row and its measure. The columns are laid out from the row's width, so
  * none is drawn before it is known: a column laid out at a stand-in width and
@@ -93,7 +103,7 @@ type Match = NonNullable<ReturnType<typeof usePaneMatch>>;
  * row). The measure comes in the frame's after-layout phase, so the columns
  * mount in that same frame, at their width, as new content.
  */
-export function MillerColumns() {
+function MillerRowHost() {
   // Label only — the match itself comes from the surface.
   const basePath = useContext(PaneBasePathContext);
   const match = usePaneMatch();

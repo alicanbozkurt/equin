@@ -45991,6 +45991,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Uses:
           - `layouts/route-fallback.DeferredRouteFallback`
+          - `primitives/css/motion.prefersReducedMotion`
+          - `primitives/dom/gestures.useSwipe`
+          - `primitives/dom/input-mode.useIsInstalledWindow`
+          - `primitives/dom/input-mode.useIsPhone`
           - `primitives/error-boundary.PluginErrorBoundary`
           - `primitives/pane.PaneBox`
           - `primitives/pane.PaneInstance`
@@ -46009,6 +46013,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/sonata/shell`
           - `apps/website/shell`
           - `layouts/host`
+          - `layouts/miller`
     - **`host`** — Mixing host that dispatches each active pane to Full-pane or Miller per the app's own full-surface pane list. Reads the surface's already-resolved match.
       - Web:
         - Uses:
@@ -46019,12 +46024,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values): `PaneLayoutHost`
     - **`miller`** — Miller-columns layout renderer. Maps the matched pane chain to a horizontal sequence of resizable, collapsible columns.
       - Web:
-        - Uses: 35 symbols — full list in [`plugins/layouts/plugins/miller/REFERENCE.md`](../plugins/layouts/plugins/miller/REFERENCE.md)
+        - Uses: 37 symbols — full list in [`plugins/layouts/plugins/miller/REFERENCE.md`](../plugins/layouts/plugins/miller/REFERENCE.md)
           - `primitives/pane` ×12
           - `primitives/dom/auto-scroll` ×3
           - `primitives/dom/web-storage` ×3
           - `primitives/hover-reveal` ×2
           - `primitives/sortable-list` ×2
+          - `layouts/full-pane.FullPane`
           - `layouts/route-fallback.DeferredRouteFallback`
           - `primitives/css/layer.layerClasses`
           - `primitives/css/motion.prefersReducedMotion`
@@ -46032,6 +46038,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/ui-kit.cn`
           - `primitives/dom/element-size.useResizeObserver`
+          - `primitives/dom/input-mode.useIsPhone`
           - `primitives/dom/scroll-reveal.REVEAL_BOUNDARY_ATTR`
           - `primitives/error-boundary.PluginErrorBoundary`
           - `primitives/scope/surface-id.useSurfaceTabId`
@@ -54329,9 +54336,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors:
           - `AppShell.Framing` ← `ui.sidebar-framing`
           - `AppShell.Brand` ← `apps-core.app-launcher`
-        - Uses: 36 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `primitives/css/ui-kit` ×13
-          - `primitives/pane` ×4
+        - Uses: 38 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `primitives/css/ui-kit` ×14
+          - `primitives/pane` ×5
           - `primitives/collapsible` ×3
           - `primitives/css/spacing` ×2
           - `primitives/slot-render` ×2
@@ -55551,15 +55558,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useTransitionHold`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --primary`
-            - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/css/plugins/motion/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/motion/REFERENCE.md)
+            - Imported by: 26 plugins — full list in [`plugins/primitives/plugins/css/plugins/motion/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/motion/REFERENCE.md)
               - `primitives` ×10
               - `apps` ×6
+              - `layouts` ×2
               - `map` ×2
               - `page` ×2
               - `apps-core/pane-morph`
               - `conversations/conversation-view/jsonl-viewer`
               - `hints/ask`
-              - `layouts/miller`
               - `reorder`
         - **`overlay`** — In-flow positioning layout primitive: <Overlay behind above clickThrough> paints full-bleed layers under/over its content within its own box, plus the click-through-toggle idiom.
           - Web:
@@ -58535,6 +58542,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSwipe`
           - Cross-plugin:
             - Imported by:
+              - `layouts/full-pane`
               - `primitives/css/ui-kit`
               - `primitives/overlay/image-viewer`
               - `primitives/sortable-list`
@@ -58603,7 +58611,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `idbFailureOf`
               - `isSuspensionAbort`
-        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forced on, or Auto inside the phone window) and useIsPhone() (the whole window under 768px), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
+        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forced on, or Auto inside the phone window) and useIsPhone() (the whole window under 768px), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
           - Web:
             - Contributes: `Core.Root` → `TouchModeAttribute`
             - Uses:
@@ -58612,6 +58620,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/web-storage.defineStore`
             - Exports (values):
               - `setTouchMode`
+              - `useIsInstalledWindow`
               - `useIsPhone`
               - `useIsPhoneWindow`
               - `useIsTouch`
@@ -58623,6 +58632,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/places/places-map`
               - `apps/prototypes/present`
               - `apps/sonata/library`
+              - `layouts/full-pane`
+              - `layouts/miller`
               - `media/player`
               - `phone-window`
               - `primitives/css/ui-kit`
@@ -58641,6 +58652,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TouchMode`
             - Exports (values):
               - `forcedTouchMode`
+              - `INSTALLED_WINDOW_QUERY`
               - `PHONE_QUERY`
               - `PHONE_WIDTH`
               - `PHONE_WINDOW_NAME`
@@ -60134,7 +60146,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `linkProps`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 90 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+        - Imported by: 91 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
           - `conversations` ×22
           - `primitives` ×19
           - `apps` ×18
@@ -60150,6 +60162,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2/config-link`
           - `infra/claude-cli/sign-in`
           - `integrations/google-maps/usage`
+          - `layouts/full-pane`
           - `plugin-meta/plugin-view`
           - `review`
           - `search/quick-find`

@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { Gesture } from "@plugins/primitives/plugins/link-gesture/core";
 
 /**
  * Provided by the layout renderer (e.g. Miller columns) to let PaneChrome
@@ -20,4 +21,17 @@ export const PaneLayoutContext = createContext<{
    * from.
    */
   ancestorsHidden?: boolean;
+  /**
+   * Stack navigation (a phone): one pane at a time, the way out of a child is
+   * Back. Back then names where it goes ("‹ Tasks") and takes the place of the
+   * surface's leading control (the sidebar toggle) — a pane deeper than the
+   * stack's root leads with Back alone.
+   */
+  stack?: boolean;
+  /**
+   * The layout's own Back gesture (a stack's edge swipe) runs the Back this
+   * pane's header shows, so the two never disagree: the header publishes it
+   * here while mounted (`null`: no Back).
+   */
+  publishBack?: (back: ((gesture: Gesture) => void) | null) => void;
 } | null>(null);

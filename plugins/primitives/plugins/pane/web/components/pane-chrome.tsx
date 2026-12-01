@@ -1,7 +1,16 @@
 import { gestureOf } from "@plugins/primitives/plugins/link-gesture/web";
 import { TooltipDoc } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
 import { Bar } from "@plugins/primitives/plugins/bar/web";
-import { useContext, useMemo, type MouseEvent, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import type { Gesture } from "@plugins/primitives/plugins/link-gesture/core";
+import { Icon } from "@plugins/ui/plugins/icons/web";
+import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { isChromeGesture } from "@plugins/primitives/plugins/dom/plugins/gesture-origin/web";
 import { AdaptiveBar } from "@plugins/primitives/plugins/adaptive-bar/web";
 import { ContentScope } from "@plugins/primitives/plugins/select-scope/web";
@@ -13,6 +22,7 @@ import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { SlotItemLayout } from "@plugins/primitives/plugins/slot-render/web";
 import {
+  Button,
   cn,
   ControlSizeProvider,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -24,7 +34,13 @@ import { PromoteControl, type PaneExpandAction } from "./promote-control";
 import { PaneHeaderCell, type PaneHeaderItem } from "./pane-header-item";
 import { PaneTitleContext, type PaneTitleValue } from "./pane-title";
 import { InsidePaneTitleContext } from "./pane-title-guard";
-import { usePaneEntry, type AnyPane } from "../pane";
+import {
+  useBackDestination,
+  usePaneEntry,
+  usePaneTitle,
+  type AnyPane,
+  type BackDestination,
+} from "../pane";
 import { PaneLayoutContext } from "../maximize-context";
 import { SurfaceChromeContext } from "../surface-chrome-context";
 import { useReservesFloatingBar } from "../reserves-floating-bar";
@@ -222,6 +238,35 @@ type PaneChromeProps = HeaderPresentation & {
 };
 
 /**
+ * Back in a stack, named after where it goes ("‹ Tasks"), as a phone's
+ * navigation bar draws it. The name is the destination pane's own title,
+ * truncated so the pane's title keeps its room; while it is not known yet the
+ * button is the bare arrow.
+ */
+function NamedBack({
+  to,
+  onBack,
+}: {
+  to: BackDestination;
+  onBack: (gesture: Gesture) => void;
+}) {
+  const title = usePaneTitle(to.pane, to.params, to.hint, to.options);
+  const label = title ? `Back to ${title}` : "Back";
+  return (
+    <Button
+      variant="ghost"
+      aria-label={label}
+      data-pane-back=""
+      className="max-w-32"
+      onClick={(e) => onBack(gestureOf(e))}
+    >
+      <Icon icon={arrowBackIcon} />
+      {title && <Text variant="label">{title}</Text>}
+    </Button>
+  );
+}
+
+/**
  * The standard pane header: ONE overflow-collapsing bar rendering the pane's
  * one header slot, then an optional expand button and a × close button. The
  * close button is shown by default for panes with a parent (opt out via
@@ -284,18 +329,42 @@ export function PaneChrome({
       ? doBack
       : null
     : toNavigator;
+  // A stack (a phone) names where Back goes — "‹ Tasks" — and Back alone
+  // leads: one pane at a time, the way out of a child is up, and the sidebar
+  // toggle is back on the stack's root.
+  const stack = layoutCtx?.stack === true;
+  const destination = useBackDestination(pane._internal);
+  // The layout's own Back gesture (the stack's edge swipe) runs this Back.
+  const publishBack = layoutCtx?.publishBack;
+  useEffect(() => {
+    if (!publishBack) return;
+    publishBack(backAction);
+    return () => publishBack(null);
+  }, [publishBack, backAction]);
   // The header's leading controls: the surface's (sidebar toggle) and Back.
-  const back = backAction ? (
+  // A card header is a compact row floating over a canvas: its title is
+  // what the room is for, so its Back stays the bare arrow.
+  const named = stack && destination !== null && presentation !== "card";
+  const back = !backAction ? null : named && destination ? (
+    <NamedBack
+      // usePaneTitle runs the destination pane's own title hook: a new
+      // destination pane is a new component.
+      key={destination.pane.id}
+      to={destination}
+      onBack={backAction}
+    />
+  ) : (
     <PaneIconAction
       label="Back"
       icon={arrowBackIcon}
       onClick={(e) => backAction(gestureOf(e))}
     />
-  ) : null;
+  );
+  const leading = showLeading && !(stack && back !== null);
   const lead =
-    showLeading || back !== null ? (
+    leading || back !== null ? (
       <>
-        {showLeading && leadingControl}
+        {leading && leadingControl}
         {back}
       </>
     ) : null;
