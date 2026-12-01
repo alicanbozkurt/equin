@@ -198,11 +198,11 @@ const NOT_CONNECTED_WORDS: Record<
  * | forwarder gave up | unknown "GitHub events stopped" |
  * | Release public, every installer binary attached | ok "On GitHub" |
  * | Release public, the run failed | attention "On GitHub without the installer window" |
- * | Release public, the run in progress | ok, pulsing "On GitHub · installer building" |
+ * | Release public, the run in progress | info, pulsing "On GitHub · installer building" |
  * | Release public, no run seen / the run passed without them | ok "On GitHub · no installer window" |
  * | no public Release, the run failed | attention "GitHub release failed" |
- * | no public Release, a run seen | ok, pulsing "Publishing on GitHub…" |
- * | no run, no Release | ok, pulsing "Waiting for GitHub" |
+ * | no public Release, a run seen | info, pulsing "Publishing on GitHub…" |
+ * | no run, no Release | info, pulsing "Waiting for GitHub" |
  */
 export function githubPublication(g: GitHubPublication): GitHubPublicationView {
   if (g.kind === "not-connected")
@@ -242,10 +242,11 @@ export function githubPublication(g: GitHubPublication): GitHubPublicationView {
  * problem: they leave the row `ok` — the Release button lives in the glance,
  * not behind a warning colour. A failed build of the served commit stays `ok`
  * too: the build surfaces report that failure, and the commit line says why
- * the release is held back. A build in flight pulses.
+ * the release is held back. A build in flight pulses (`info`, transitioning).
  *
  * What GitHub did with the newest release is the one thing that colours it:
- * a failed publication is `attention`, one in progress pulses, and while
+ * a failed publication is `attention`, one in progress pulses (`info`,
+ * transitioning), and while
  * GitHub is not connected the row is `unknown` — it never claims "published"
  * on stale news.
  */
@@ -273,6 +274,11 @@ export function releasesHealth(read: Read<PublisherView>): HealthStatus {
   );
 }
 
+/**
+ * Work under way (main building, GitHub publishing) pulses: an `ok` row
+ * becomes `info`, transitioning — the blue every in-progress row wears (a
+ * site deploying, a backup running); an `attention` row keeps its colour.
+ */
 function withPulse(
   status: {
     state: "ok" | "attention";
@@ -281,5 +287,8 @@ function withPulse(
   },
   pulsing: boolean,
 ): HealthStatus {
-  return pulsing ? { ...status, transitioning: true } : status;
+  if (!pulsing) return status;
+  return status.state === "ok"
+    ? { ...status, state: "info", transitioning: true }
+    : { ...status, state: "attention", transitioning: true };
 }

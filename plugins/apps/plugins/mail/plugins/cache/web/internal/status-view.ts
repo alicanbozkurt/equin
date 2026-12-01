@@ -88,7 +88,7 @@ export function mailHealth(
     };
   if (s.syncedAt === null)
     return {
-      state: "ok",
+      state: "info",
       summary: `${s.address} · first sync…`,
       transitioning: true,
     };

@@ -37,7 +37,10 @@ export type HealthState = "ok" | "info" | "attention" | "critical";
  * row hollow with why, it is for a row whose mere presence would be noise.
  *
  * `transitioning` marks a state that is on its way somewhere else (a socket
- * reconnecting): the dot pulses while it is set.
+ * reconnecting): the dot pulses while it is set. Work under way that is not a
+ * problem (a deploy, a build, a release publishing) is `info` + transitioning
+ * — the one blue pulse. `ok` has no `transitioning`: a green pulse would be a
+ * second spelling of the same thing, so it cannot be written.
  *
  * `title` (known states only) is what the row is called in this state, for a
  * row whose state IS its name ("equin is out of date" / "equin is up to
@@ -50,7 +53,14 @@ export type HealthStatus =
   // `summary?: never` keeps `status.summary` readable on the whole union.
   | { state: "absent"; summary?: never }
   | {
-      state: "ok" | "info" | "critical";
+      state: "ok";
+      summary: string;
+      title?: string;
+      // Work under way is `info` + transitioning, never a pulsing green.
+      transitioning?: never;
+    }
+  | {
+      state: "info" | "critical";
       summary: string;
       title?: string;
       transitioning?: boolean;

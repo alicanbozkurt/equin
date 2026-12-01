@@ -99,7 +99,7 @@ describe("the releases row", () => {
     );
     expect(body.action).toMatchObject({ enabled: false, failedRunId: null });
     expect(releasesHealth(ready(status))).toMatchObject({
-      state: "ok",
+      state: "info",
       transitioning: true,
     });
   });
@@ -299,7 +299,7 @@ describe("what GitHub published of the newest release", () => {
       summary: expect.stringContaining("· Reconnecting to GitHub…"),
     });
     expect(releasesHealth(status(connected(inProgress, null)))).toMatchObject({
-      state: "ok",
+      state: "info",
       transitioning: true,
       summary: expect.stringContaining("· Publishing on GitHub…"),
     });

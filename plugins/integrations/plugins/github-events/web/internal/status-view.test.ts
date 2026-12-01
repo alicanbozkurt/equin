@@ -59,7 +59,7 @@ describe("the GitHub events row", () => {
         }),
       ),
     ).toEqual({
-      state: "ok",
+      state: "info",
       summary: "Connecting 1 repo…",
       transitioning: true,
     });

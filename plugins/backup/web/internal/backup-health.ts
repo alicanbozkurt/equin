@@ -104,11 +104,14 @@ function activeStatus(
   const when = fmt.dateTime(h.last.finishedAt);
   switch (h.last.status) {
     case "ok":
-      return {
-        state: "ok",
-        summary: `Last backup ${when}${running}`,
-        transitioning: h.running,
-      };
+      // A backup running is work under way: info, transitioning (blue).
+      return h.running
+        ? {
+            state: "info",
+            summary: `Last backup ${when}${running}`,
+            transitioning: true,
+          }
+        : { state: "ok", summary: `Last backup ${when}` };
     case "partial":
       return {
         state: "attention",

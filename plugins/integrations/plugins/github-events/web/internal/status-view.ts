@@ -66,7 +66,7 @@ export function githubEventsHealth(
   const connecting = fs.filter((f) => f.state === "connecting");
   if (connecting.length > 0)
     return {
-      state: "ok",
+      state: "info",
       summary: `Connecting ${repoWord(connecting.length)}…`,
       transitioning: true,
     };
