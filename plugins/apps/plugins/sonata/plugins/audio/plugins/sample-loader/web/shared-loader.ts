@@ -4,11 +4,13 @@
 // for the same reason the piano and soundfont wrappers import it dynamically:
 // the chunk must stay off the eager plugin-boot wave.
 import type {
+  NotesToLoad,
   SampleLoader,
   SampleLoaderLoadOptions,
   SmplrPreset,
   Storage,
 } from "smplr";
+import type { VoiceRange } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
 
 /**
  * One shared `SampleLoader` per `AudioContext`.
@@ -79,34 +81,54 @@ export function sharedSampleLoader(
   return created;
 }
 
-/** One load in progress, and everyone who wants to hear about its progress. */
-interface SharedLoad {
-  readonly buffers: Promise<Map<string, AudioBuffer>>;
-  readonly onProgress: Set<(loaded: number, total: number) => void>;
-}
-
 /**
- * Wrap a loader so that identical loads already IN FLIGHT are joined rather
- * than repeated.
+ * Wrap a loader so that a sample already being fetched and decoded is JOINED
+ * rather than decoded a second time.
  *
  * The URL cache inside smplr's loader is a plain `Map` of decoded buffers,
- * written only after a fetch settles — there is no in-flight entry to hit. That
- * is enough when the instruments are built at different times, and useless in
- * the case this plugin exists for: the engine creates every track's channel in
- * one reconcile pass, so two piano instances call `load()` in the same tick,
- * both miss the empty cache, and both fetch and decode the whole sample set.
- * Coalescing here is what makes the sharing actually pay.
+ * written only after a fetch settles — there is no in-flight entry to hit. The
+ * engine creates every track's channel in one reconcile pass, so two piano
+ * tracks call `load()` in the same tick and both miss the empty cache. Each
+ * track loads only the samples covering ITS notes (`VoiceRange`), so their
+ * presets differ while their samples overlap: joining whole presets would miss
+ * every such pair, and both instances would keep their own decoded copy of the
+ * shared samples for good. So the join is per SAMPLE: a load is split into one
+ * single-sample load per sample name, each joined onto any identical one
+ * already in flight, and the results gathered back into one map.
  *
- * Two callers are only joined when the preset ALONE determines the result, i.e.
- * when neither injects pre-decoded buffers of its own. That exclusion is
- * load-bearing rather than cautious: smplr's `Soundfont` decodes its samples
- * itself and hands them in as `buffers`, under a preset whose `baseUrl` is the
- * empty string and whose sample names are bare note names — so two DIFFERENT
- * soundfont patches covering the same note range describe themselves
- * identically, and joining them would give one patch the other's sound.
+ * A load that injects pre-decoded `buffers` is passed straight through: smplr's
+ * `Soundfont` decodes its samples itself and hands them in under a preset whose
+ * `baseUrl` is empty and whose sample names are bare note names, so two
+ * DIFFERENT soundfont patches name the same samples identically, and joining
+ * them would give one patch the other's sound.
  */
-function withSharedLoads(loader: SampleLoader): SampleLoader {
-  const inFlight = new Map<string, SharedLoad>();
+export function withSharedLoads(loader: SampleLoader): SampleLoader {
+  const inFlight = new Map<string, Promise<AudioBuffer | undefined>>();
+
+  const loadOne = (
+    preset: SmplrPreset,
+    sample: string,
+  ): Promise<AudioBuffer | undefined> => {
+    const key = sampleKey(preset, sample);
+    const joined = inFlight.get(key);
+    if (joined) return joined;
+    const one: SmplrPreset = {
+      samples: preset.samples,
+      groups: [{ regions: [{ sample }] }],
+    };
+    const buffer = loader
+      .load(one)
+      .then((buffers) => buffers.get(sample))
+      // Dropped once settled, whichever way: on success smplr's URL cache
+      // serves any later load at once, and a failure must stay retryable
+      // rather than be remembered. The rejection itself reaches every joined
+      // caller, whose `loaded` the engine surfaces as a load error.
+      .finally(() => {
+        inFlight.delete(key);
+      });
+    inFlight.set(key, buffer);
+    return buffer;
+  };
 
   const load = (
     preset: SmplrPreset,
@@ -114,81 +136,66 @@ function withSharedLoads(loader: SampleLoader): SampleLoader {
       SampleLoaderLoadOptions | ((loaded: number, total: number) => void),
   ): Promise<Map<string, AudioBuffer>> => {
     // smplr still accepts a bare progress callback as the second argument
-    // (deprecated in favour of the options object). Normalise once so the rest
-    // of this function only ever sees the options form.
+    // (deprecated in favour of the options object).
     const options =
       typeof onProgressOrOptions === "function"
         ? { onProgress: onProgressOrOptions }
         : onProgressOrOptions;
-
-    // Caller-supplied buffers make the preset an incomplete description of the
-    // result — see the note above. Pass such a load straight through.
     if (options?.buffers) return loader.load(preset, options);
 
-    const key = sampleSetKey(preset);
-    const joined = inFlight.get(key);
-    if (joined) {
-      if (options?.onProgress) joined.onProgress.add(options.onProgress);
-      // Every joiner gets the SAME Map instance. That is safe because an
-      // instrument only reads from the map it is handed (`buffers.get(sample)`);
-      // a reversed-playback buffer, the one derived thing, is cached in a
-      // separate per-instance map.
-      return joined.buffers;
-    }
-
-    const onProgress = new Set<(loaded: number, total: number) => void>();
-    if (options?.onProgress) onProgress.add(options.onProgress);
-    const buffers = loader
-      .load(preset, {
-        // One underlying load, so one underlying progress stream, fanned out to
-        // however many instruments are waiting on it. Each of them keeps its own
-        // `loadProgress` accurate; a caller that joins late simply starts
-        // hearing about progress from where the load has got to.
-        onProgress: (loaded, total) => {
-          for (const listener of onProgress) listener(loaded, total);
-        },
-      })
-      // Drop the entry once it settles, whichever way it settles: on success the
-      // loader's own URL cache serves any later identical load instantly, and on
-      // failure a later caller must be free to try again rather than inherit a
-      // rejection forever. The rejection itself is NOT swallowed — it reaches
-      // every joined caller, whose `loaded` promise the engine already surfaces
-      // as a load error.
-      .finally(() => {
-        inFlight.delete(key);
-      });
-
-    inFlight.set(key, { buffers, onProgress });
-    return buffers;
+    const names = sampleNames(preset);
+    let done = 0;
+    return Promise.all(
+      names.map(async (name) => {
+        const buffer = await loadOne(preset, name);
+        done++;
+        options?.onProgress?.(done, names.length);
+        return [name, buffer] as const;
+      }),
+    ).then((entries) => {
+      const buffers = new Map<string, AudioBuffer>();
+      // smplr's loader skips a sample whose fetch failed (it warns), so a
+      // missing buffer is left out here exactly as smplr itself would.
+      for (const [name, buffer] of entries) {
+        if (buffer) buffers.set(name, buffer);
+      }
+      return buffers;
+    });
   };
 
   return { load };
 }
 
-/**
- * A key identifying the set of sample URLs a preset resolves to, and therefore
- * the buffers a load of it produces: the base, the format candidates, any
- * name→path overrides, and the sample names the regions actually reference.
- *
- * Two presets with the same key resolve the same URLs, so one load's result is
- * exactly what the other would have produced. Anything else — velocity layers,
- * key ranges, loop points — shapes how the buffers are PLAYED, which stays with
- * each instrument and never reaches the loader.
- *
- * A pessimistic key is harmless: it only misses a chance to share and falls back
- * to the duplicate load we have today. So the `map` record is stringified as-is
- * rather than sorted — two instances of one instrument build it from the same
- * code path in the same order.
- */
-function sampleSetKey(preset: SmplrPreset): string {
+/** The distinct sample names a preset's regions reference. */
+function sampleNames(preset: SmplrPreset): string[] {
   const names = new Set<string>();
   for (const group of preset.groups) {
     for (const region of group.regions) names.add(region.sample);
   }
+  return [...names];
+}
+
+/**
+ * Identifies the file one sample name resolves to: the base, the format
+ * candidates and the name's path override. Two loads with the same key fetch
+ * and decode the same file.
+ */
+function sampleKey(preset: SmplrPreset, sample: string): string {
   return JSON.stringify([
     preset.samples.baseUrl,
     preset.samples.formats,
-    preset.samples.map ?? null,
-    [...names].sort(),
+    preset.samples.map?.[sample] ?? sample,
   ]);
+}
+
+/**
+ * smplr's `notesToLoad` for a voice range: the regions covering its pitches
+ * (every key for `"any"`) in the velocity layers its velocities strike.
+ */
+export function notesToLoad(range: VoiceRange): NotesToLoad {
+  const [low, high] = range.velocities;
+  return {
+    ...(range.pitches === "any" ? {} : { notes: [...range.pitches] }),
+    velocityRange: [low, high],
+  };
 }

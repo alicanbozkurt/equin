@@ -65,9 +65,13 @@ instrument, which is paid for by handing every smplr instrument a shared
 `SampleLoader` — it caches decoded buffers by resolved URL, so N instances of
 one instrument are still one download and one decode.
 
-**The strip set** is one sorted fingerprint of the `(trackId → instrumentId)`
-pairs over tracks that still have audible notes — and the fingerprint is also
-the payload, so the reconcile effect reads the pairs back out of it instead of
+**The strip set** is one sorted fingerprint (`channel-plan.ts`) of each
+audible track's instrument and **voice range** — its distinct pitches and its
+velocity span, which is all an instrument decodes samples for (`VoiceRange`,
+`sample-loader`): a transposition or an edit that changes a track's pitches
+re-voices its strip in place, like an instrument change. Only tracks that still
+have audible notes are in it, and the fingerprint is also the payload, so the
+reconcile effect reads the plan back out of it instead of
 depending on a Map. That matters because every hook derived from the persisted
 track rows (`useTrackInstrumentMap`, `useMutedTrackIds`, `useTrackVolumeMap`)
 re-mints its Map or Set whenever *any* field of *any* track row changes — a
@@ -153,8 +157,8 @@ notes through the same scheduler against the same store.
     - `SonataSession.Effect` "audio-engine" → `AudioEngine`
     - `sonataPlayerPane.Actions` "volume" → `VolumeControl`
     - `songPeekPane.Actions` "volume" → `VolumeControl`
-  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps/sonata/audio/instruments` ×3
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps/sonata/audio/instruments` ×4
     - `apps/sonata/track-mixer` ×3
     - `apps/sonata/library` ×2
     - `apps/sonata/primitives/toolbar-control` ×2

@@ -10,7 +10,13 @@
     - `ExternalHosts.Declare` "smpldsnds.github.io"
     - `SonataAudio.Instrument` "Acoustic Piano"
   - Uses:
+    - `apps/sonata/audio/instruments.assertInVoiceRange`
+    - `apps/sonata/audio/instruments.InstrumentAssets`
+    - `apps/sonata/audio/instruments.InstrumentVoices`
+    - `apps/sonata/audio/instruments.ScheduledNote`
     - `apps/sonata/audio/instruments.SonataAudio`
+    - `apps/sonata/audio/instruments.VoiceRange`
+    - `apps/sonata/audio/sample-loader.notesToLoad`
     - `apps/sonata/audio/sample-loader.sharedSampleLoader`
     - `framework/browser-server.ExternalHosts`
 - Server:

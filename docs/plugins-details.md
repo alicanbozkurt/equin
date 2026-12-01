@@ -1415,8 +1415,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`piano`** — The Chord app's piano: usePiano (one AudioContext and one voice set per screen, striking a chord or a single note on Sonata's default instrument), <PianoCard> — the four-octave keyboard drawing the chord on show, its doubled bass greyed beside it, playable key by key — and the sound mix: the song and the piano as two channels, each on or off at its own level (useSoundMix, <SoundChannelControl channel/>), the piano following the song's playhead when on. The Chord app's piano, server side: registers the chord-sound config (the song and the piano, each on or off at its own level) so the learner's mix persists and shows in Settings.
           - Web:
             - Contributes: `ConfigV2.WebRegister` "config"
-            - Uses: 23 symbols — full list in [`plugins/apps/plugins/chord/plugins/piano/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/piano/REFERENCE.md)
-              - `apps/sonata/audio/instruments` ×3
+            - Uses: 24 symbols — full list in [`plugins/apps/plugins/chord/plugins/piano/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/piano/REFERENCE.md)
+              - `apps/sonata/audio/instruments` ×4
               - `config_v2` ×3
               - `apps/chord/vocabulary` ×2
               - `primitives/dom/audio-context` ×2
@@ -11415,8 +11415,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `SonataSession.Effect` "audio-engine" → `AudioEngine`
                   - `sonataPlayerPane.Actions` "volume" → `VolumeControl`
                   - `songPeekPane.Actions` "volume" → `VolumeControl`
-                - Uses: 21 symbols — full list in [`plugins/apps/plugins/sonata/plugins/audio/plugins/engine/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/audio/plugins/engine/REFERENCE.md)
-                  - `apps/sonata/audio/instruments` ×3
+                - Uses: 22 symbols — full list in [`plugins/apps/plugins/sonata/plugins/audio/plugins/engine/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/audio/plugins/engine/REFERENCE.md)
+                  - `apps/sonata/audio/instruments` ×4
                   - `apps/sonata/track-mixer` ×3
                   - `apps/sonata/library` ×2
                   - `apps/sonata/primitives/toolbar-control` ×2
@@ -11452,7 +11452,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `InstrumentAssets`
                   - `InstrumentVoices`
                   - `ScheduledNote`
+                  - `VoiceRange`
                 - Exports (values):
+                  - `assertInVoiceRange`
                   - `SonataAudio`
                   - `useInstrumentAssets`
               - Cross-plugin:
@@ -11473,6 +11475,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/sonata/audio/instruments.InstrumentVoices`
                   - `apps/sonata/audio/instruments.SonataAudio`
                   - `apps/sonata/audio/instruments.useInstrumentAssets`
+                  - `apps/sonata/audio/instruments.VoiceRange`
                   - `apps/sonata/session.SonataSession`
                   - `primitives/latest-ref.useLatestRef`
                   - `primitives/scope/scoped-store.defineScopedStore`
@@ -11524,26 +11527,40 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ExternalHosts.Declare` "smpldsnds.github.io"
                   - `SonataAudio.Instrument` "Acoustic Piano"
                 - Uses:
+                  - `apps/sonata/audio/instruments.assertInVoiceRange`
+                  - `apps/sonata/audio/instruments.InstrumentAssets`
+                  - `apps/sonata/audio/instruments.InstrumentVoices`
+                  - `apps/sonata/audio/instruments.ScheduledNote`
                   - `apps/sonata/audio/instruments.SonataAudio`
+                  - `apps/sonata/audio/instruments.VoiceRange`
+                  - `apps/sonata/audio/sample-loader.notesToLoad`
                   - `apps/sonata/audio/sample-loader.sharedSampleLoader`
                   - `framework/browser-server.ExternalHosts`
               - Server:
                 - Uses: `infra/asset-mirror.defineAssetMirror`
-            - **`sample-loader`** — Sonata audio sample loader: one smplr SampleLoader per AudioContext and sample source, shared by every instrument instance built against it, so N copies of an instrument cost one download and one decode instead of N.
+            - **`sample-loader`** — Sonata audio sample loader: one smplr SampleLoader per AudioContext and sample source, shared by every instrument instance built against it, so N copies of an instrument cost one download and one decode instead of N — joined per sample, since each copy loads only the samples covering its own notes (notesToLoad: a voice range as smplr's notesToLoad).
               - Cross-plugin:
                 - Imported by:
                   - `apps/sonata/audio/piano`
                   - `apps/sonata/audio/soundfont`
               - Web:
                 - Exports (types): `SampleSource`
-                - Exports (values): `sharedSampleLoader`
+                - Exports (values):
+                  - `notesToLoad`
+                  - `sharedSampleLoader`
             - **`soundfont`** — Sonata Instruments: the full General MIDI melodic set (programs 1-127) backed by smplr's Soundfont, served same-origin via the asset-mirror (offline after first warm-up). Program 0 (acoustic grand) is owned by the dedicated sampled-piano plugin. Registers the gm-soundfont asset mirror so the General MIDI instruments' samples are served same-origin (offline-capable) rather than streamed from the remote gleitz CDN.
               - Web:
                 - Contributes: 128 contributions — full list in [`plugins/apps/plugins/sonata/plugins/audio/plugins/soundfont/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/audio/plugins/soundfont/REFERENCE.md)
                   - `SonataAudio.Instrument` ×127
                   - `ExternalHosts.Declare` "gleitz.github.io"
                 - Uses:
+                  - `apps/sonata/audio/instruments.assertInVoiceRange`
+                  - `apps/sonata/audio/instruments.InstrumentAssets`
+                  - `apps/sonata/audio/instruments.InstrumentVoices`
+                  - `apps/sonata/audio/instruments.ScheduledNote`
                   - `apps/sonata/audio/instruments.SonataAudio`
+                  - `apps/sonata/audio/instruments.VoiceRange`
+                  - `apps/sonata/audio/sample-loader.notesToLoad`
                   - `apps/sonata/audio/sample-loader.sharedSampleLoader`
                   - `framework/browser-server.ExternalHosts`
               - Server:

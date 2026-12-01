@@ -14,8 +14,8 @@ import { defineScopedStore } from "@plugins/primitives/plugins/scope/plugins/sco
 export interface LivePlayApi {
   /** Create voices + start the sample load ahead of the first press. */
   warmup(): void;
-  /** Note-on: start (or retrigger) a sustaining voice for `pitch`. */
-  press(pitch: number, velocity?: number): void;
+  /** Note-on: start (or retrigger) a sustaining voice for `pitch`, at the live velocity. */
+  press(pitch: number): void;
   /** Note-off: release the sustaining voice for `pitch`. */
   release(pitch: number): void;
   /** Panic / cleanup: release every currently-held voice. */

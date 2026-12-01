@@ -1,10 +1,15 @@
 import { assetMirrorBase } from "@plugins/infra/plugins/asset-mirror/core";
-import type {
-  InstrumentAssets,
-  InstrumentVoices,
-  ScheduledNote,
+import {
+  assertInVoiceRange,
+  type InstrumentAssets,
+  type InstrumentVoices,
+  type ScheduledNote,
+  type VoiceRange,
 } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
-import { sharedSampleLoader } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/sample-loader/web";
+import {
+  notesToLoad,
+  sharedSampleLoader,
+} from "@plugins/apps/plugins/sonata/plugins/audio/plugins/sample-loader/web";
 import { PIANO_MIRROR_ID } from "../shared/mirror";
 
 /**
@@ -45,6 +50,12 @@ import { PIANO_MIRROR_ID } from "../shared/mirror";
  *    `piano.scheduler.stop()` to flush that queue (see allOff).
  *  - `piano.dispose()` stops all voices and disposes the output channel.
  *
+ * Only the samples `range` needs are decoded (smplr's `notesToLoad`: the
+ * regions covering its pitches, in the velocity layers its velocities strike).
+ * The whole piano — 226 stereo samples, five velocity layers — decodes to
+ * ~561 MB of native memory at 48 kHz; a hand-played keyboard at one velocity
+ * needs one layer of it, and a track only the samples under its own notes.
+ *
  * The engine builds one voice manager per TRACK, so a two-hand piano score
  * creates two of these. They share a `SampleLoader` (the `sample-loader` leaf)
  * so the sample set is downloaded and decoded once, not once per track. The
@@ -59,6 +70,7 @@ export function createVoices(
   ctx: BaseAudioContext,
   destination: AudioNode,
   assets: InstrumentAssets,
+  range: VoiceRange,
 ): InstrumentVoices {
   const samples = assets(assetMirrorBase(PIANO_MIRROR_ID));
   // `smplr` is imported DYNAMICALLY here (inside the factory body) rather than
@@ -111,9 +123,11 @@ export function createVoices(
         baseUrl: base,
         // Fetched over the host's transport, never by URL from the page.
         storage,
-        // Shared per AudioContext: the sample set is fetched and decoded once
-        // however many piano tracks the score has.
+        // Shared per AudioContext: a sample is fetched and decoded once
+        // however many piano tracks need it.
         loader,
+        // Only the samples covering the range; nothing else is decoded.
+        notesToLoad: notesToLoad(range),
       });
       return piano.ready;
     },
@@ -123,10 +137,12 @@ export function createVoices(
   return {
     loaded,
     schedule({ pitch, velocity, when, duration }: ScheduledNote): void {
+      assertInVoiceRange(range, pitch, velocity);
       if (disposed || !piano) return;
       piano.start({ note: pitch, velocity, time: when, duration });
     },
     play(pitch: number, velocity: number): () => void {
+      assertInVoiceRange(range, pitch, velocity);
       if (disposed || !piano) return () => {};
       const stop = piano.start({ note: pitch, velocity });
       return () => {

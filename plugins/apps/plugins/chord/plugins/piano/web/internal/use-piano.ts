@@ -3,6 +3,7 @@ import {
   SonataAudio,
   useInstrumentAssets,
   type InstrumentVoices,
+  type VoiceRange,
 } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { holdReload } from "@plugins/primitives/plugins/dom/plugins/reload-readiness/web";
@@ -20,6 +21,18 @@ const LEAD_SECONDS = 0.03;
 /** MIDI velocity of the bass note; the upper notes are a little softer. */
 const BASS_VELOCITY = 84;
 const UPPER_VELOCITY = 70;
+/**
+ * What this piano sounds: any key (a chord's voicing, or one the learner
+ * plays), at the two velocities above — so only the velocity layer they strike
+ * is decoded, not the whole piano.
+ */
+const PIANO_RANGE: VoiceRange = {
+  pitches: "any",
+  velocities: [
+    Math.min(BASS_VELOCITY, UPPER_VELOCITY),
+    Math.max(BASS_VELOCITY, UPPER_VELOCITY),
+  ],
+};
 
 /** How fast a volume change glides, in seconds: quick, but never a click. */
 const GAIN_GLIDE_SECONDS = 0.03;
@@ -130,7 +143,12 @@ export function usePiano(volume: number): Piano {
         gain.connect(ctx.destination);
         graph = {
           audio,
-          voices: instrument.createVoices(ctx, gain, assetsRef.current),
+          voices: instrument.createVoices(
+            ctx,
+            gain,
+            assetsRef.current,
+            PIANO_RANGE,
+          ),
           gain,
         };
         graphRef.current = graph;

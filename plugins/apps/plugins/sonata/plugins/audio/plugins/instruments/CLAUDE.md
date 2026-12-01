@@ -51,7 +51,9 @@ the slot; it registers no instrument itself.
     - `InstrumentAssets`
     - `InstrumentVoices`
     - `ScheduledNote`
+    - `VoiceRange`
   - Exports (values):
+    - `assertInVoiceRange`
     - `SonataAudio`
     - `useInstrumentAssets`
 - Cross-plugin:

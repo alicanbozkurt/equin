@@ -19,8 +19,8 @@ export default {
         icon: familyIcon[gm.family],
         gmProgram: gm.program,
         group: gm.family,
-        createVoices: (ctx, destination, assets) =>
-          createSoundfontVoices(ctx, destination, assets, gm.gleitz),
+        createVoices: (ctx, destination, assets, range) =>
+          createSoundfontVoices(ctx, destination, assets, range, gm.gleitz),
       }),
     ),
     // A browser host's asset mirror fetches the samples from the CDN itself

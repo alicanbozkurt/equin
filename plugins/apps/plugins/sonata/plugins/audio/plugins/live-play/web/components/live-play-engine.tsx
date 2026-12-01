@@ -4,11 +4,23 @@ import {
   SonataAudio,
   useInstrumentAssets,
   type InstrumentVoices,
+  type VoiceRange,
 } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
 import { useAudioGraph } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/engine/web";
 import { useLivePlayControls, type LivePlayApi } from "../live-store";
 
-const DEFAULT_VELOCITY = 90;
+/** The one velocity every hand-played key is struck at. */
+const LIVE_VELOCITY = 90;
+
+/**
+ * What a hand-played keyboard sounds: any key, at its one velocity — so the
+ * instrument decodes one velocity layer of every key (a fifth of the piano)
+ * rather than all of them.
+ */
+const LIVE_RANGE: VoiceRange = {
+  pitches: "any",
+  velocities: [LIVE_VELOCITY, LIVE_VELOCITY],
+};
 
 /**
  * The headless Sonata live interactive player — a `SonataSession.Effect`,
@@ -70,6 +82,7 @@ export function LivePlayEngine() {
         graphNow.audio.ctx,
         graphNow.master,
         assetsRef.current,
+        LIVE_RANGE,
       );
       voicesRef.current = voices;
       readyRef.current = false;
@@ -102,7 +115,8 @@ export function LivePlayEngine() {
       warmup() {
         ensureVoices();
       },
-      press(pitch: number, velocity: number = DEFAULT_VELOCITY) {
+      press(pitch: number) {
+        const velocity = LIVE_VELOCITY;
         const graphNow = graphRef.current;
         if (graphNow) void graphNow.audio.requestResume();
         ensureVoices();

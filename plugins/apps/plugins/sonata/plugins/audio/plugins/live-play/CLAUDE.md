@@ -14,6 +14,7 @@
     - `apps/sonata/audio/instruments.InstrumentVoices`
     - `apps/sonata/audio/instruments.SonataAudio`
     - `apps/sonata/audio/instruments.useInstrumentAssets`
+    - `apps/sonata/audio/instruments.VoiceRange`
     - `apps/sonata/session.SonataSession`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/scope/scoped-store.defineScopedStore`

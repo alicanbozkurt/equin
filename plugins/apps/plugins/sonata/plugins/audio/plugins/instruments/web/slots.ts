@@ -20,6 +20,55 @@ export interface ScheduledNote {
   duration: number; // seconds
 }
 
+/**
+ * What a voice manager will be asked to sound — the notes its samples are
+ * decoded for. Required by `createVoices`, so no host can build voices without
+ * saying what they play.
+ *
+ * Why it exists: a decoded sample is uncompressed PCM held as native memory
+ * (float32, stereo, at the context's rate), never in the JS heap. The whole
+ * acoustic grand decodes to ~561 MB at 48 kHz and one General MIDI soundfont
+ * patch (88 notes of ~3 s) to ~107 MB, so a song whose 18 tracks each decoded
+ * their instrument whole held 2.7 GB in its tab while those tracks played 4 to
+ * 69 distinct pitches each (report-1796145000-rqmo8a). Given the range, an
+ * instrument decodes only the samples covering it.
+ *
+ * A note outside the range throws (`assertInVoiceRange`): sounding it would
+ * play a sample that was never decoded — silence, or a far neighbour
+ * pitch-shifted — so a stale range is a bug to see, not a sound to guess.
+ */
+export interface VoiceRange {
+  /**
+   * The MIDI pitches the voices sound: exactly these (a track's notes), or
+   * `"any"` for a keyboard played by hand, whose key is only known when struck.
+   */
+  readonly pitches: readonly number[] | "any";
+  /** The lowest and highest MIDI velocity (1–127) the voices are struck at. */
+  readonly velocities: readonly [low: number, high: number];
+}
+
+/** Throws when a note falls outside the range its voices were built for. */
+export function assertInVoiceRange(
+  range: VoiceRange,
+  pitch: number,
+  velocity: number,
+): void {
+  const [low, high] = range.velocities;
+  const pitchOk = range.pitches === "any" || range.pitches.includes(pitch);
+  if (pitchOk && velocity >= low && velocity <= high) return;
+  throw new Error(
+    `Instrument voices built for ${describeVoiceRange(range)} were asked to sound pitch ${pitch} at velocity ${velocity}: its samples were not decoded`,
+  );
+}
+
+function describeVoiceRange(range: VoiceRange): string {
+  const pitches =
+    range.pitches === "any"
+      ? "any pitch"
+      : `pitches [${range.pitches.join(", ")}]`;
+  return `${pitches} at velocities ${range.velocities[0]}–${range.velocities[1]}`;
+}
+
 /** A live, audio-context-bound voice manager produced by an Instrument. */
 export interface InstrumentVoices {
   loaded: Promise<void>; // resolves when samples are ready to sound
@@ -57,13 +106,14 @@ export const SonataAudio = {
     default?: boolean;
     /**
      * Create a voice manager bound to `ctx`, routed into `destination`, loading
-     * its samples through `assets`. A sample source `assets` answers
-     * `unavailable` for rejects `loaded` with its message.
+     * through `assets` only the samples `range` needs. A sample source `assets`
+     * answers `unavailable` for rejects `loaded` with its message.
      */
     createVoices: (
       ctx: BaseAudioContext,
       destination: AudioNode,
       assets: InstrumentAssets,
+      range: VoiceRange,
     ) => InstrumentVoices;
   }>({ docLabel: (p) => p.label }),
 };

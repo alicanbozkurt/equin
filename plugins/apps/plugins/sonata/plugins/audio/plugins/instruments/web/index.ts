@@ -1,11 +1,12 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { SonataAudio } from "./slots";
 
-export { SonataAudio } from "./slots";
+export { SonataAudio, assertInVoiceRange } from "./slots";
 export type {
   InstrumentAssets,
   InstrumentVoices,
   ScheduledNote,
+  VoiceRange,
 } from "./slots";
 export { useInstrumentAssets } from "./assets";
 

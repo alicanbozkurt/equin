@@ -16,6 +16,7 @@ import {
   SonataAudio,
   useInstrumentAssets,
   type InstrumentVoices,
+  type VoiceRange,
 } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
 import {
   useMutedTrackIds,
@@ -23,6 +24,12 @@ import {
   useTrackVolumeMap,
 } from "@plugins/apps/plugins/sonata/plugins/track-mixer/web";
 import { startScheduling } from "../scheduler";
+import {
+  channelPlanKey,
+  EMPTY_CHANNEL_PLAN,
+  parseChannelPlan,
+  rangeCovers,
+} from "../channel-plan";
 import { createOutputLatency } from "../output-latency";
 import {
   DEFAULT_VOLUME,
@@ -40,10 +47,12 @@ import {
 interface TrackChannel {
   /** The fader, connected to master. */
   gain: GainNode;
-  /** The voice manager, created with `createVoices(ctx, gain)`. */
+  /** The voice manager, created with `createVoices(ctx, gain, assets, range)`. */
   voices: InstrumentVoices;
-  /** The instrument id `voices` was built against — the swap trigger. */
+  /** The instrument id `voices` was built against — a swap trigger. */
   instrumentId: string;
+  /** The voice range `voices` decoded its samples for: re-voiced once the track's notes leave it. */
+  range: VoiceRange;
 }
 
 /** Fader position of a track with no persisted level: the track as recorded. */
@@ -84,31 +93,6 @@ const FADER_GLIDE_SECONDS = 0.03;
 // fingerprint, instead of also listing a Map whose identity churns.
 const ENTRY_SEP = "\n";
 const FIELD_SEP = "|";
-
-/** Sorted, joined fingerprint of a (trackId → instrumentId) set. */
-function channelKey(pairs: Iterable<readonly [string, string]>): string {
-  const entries: string[] = [];
-  for (const [trackId, instrumentId] of pairs) {
-    const track = encodeURIComponent(trackId);
-    const instrument = encodeURIComponent(instrumentId);
-    entries.push(`${track}${FIELD_SEP}${instrument}`);
-  }
-  return entries.sort().join(ENTRY_SEP);
-}
-
-/** Read a channel fingerprint back as trackId → instrumentId. */
-function parseChannelKey(key: string): Map<string, string> {
-  const map = new Map<string, string>();
-  if (key === "") return map;
-  for (const entry of key.split(ENTRY_SEP)) {
-    const cut = entry.indexOf(FIELD_SEP);
-    map.set(
-      decodeURIComponent(entry.slice(0, cut)),
-      decodeURIComponent(entry.slice(cut + 1)),
-    );
-  }
-  return map;
-}
 
 /**
  * The headless Sonata audio engine — a `SonataSession.Effect`, mounted once per
@@ -203,7 +187,9 @@ export function AudioEngine() {
   const assets = useInstrumentAssets();
 
   // The channel strips that SHOULD exist: one per track that still has audible
-  // notes, paired with the instrument that track resolves to. A track whose notes
+  // notes, paired with the instrument that track resolves to and the voice range
+  // its notes need (`channel-plan.ts`: an instrument decodes only the samples
+  // under that range, so a transposition re-voices the strip). A track whose notes
   // are all muted contributes nothing (so its strip is torn down). Folded into a
   // single sorted fingerprint so the effects below fire only when that SET
   // changes: not on every render, not on a level change (which re-mints
@@ -214,17 +200,9 @@ export function AudioEngine() {
   // sit in any dependency list.
   const inUseKey = useMemo(() => {
     // No strip while the track view is pending (nothing is audible either).
-    if (trackInstrumentMap.kind !== "settled") return channelKey([]);
+    if (trackInstrumentMap.kind !== "settled") return EMPTY_CHANNEL_PLAN;
     const instrumentOf = trackInstrumentMap.value;
-    const pairs: [string, string][] = [];
-    const seen = new Set<string>();
-    for (const n of audibleNotes) {
-      if (seen.has(n.track)) continue;
-      seen.add(n.track);
-      const id = instrumentOf.get(n.track);
-      if (id) pairs.push([n.track, id]);
-    }
-    return channelKey(pairs);
+    return channelPlanKey(audibleNotes, (trackId) => instrumentOf.get(trackId));
   }, [audibleNotes, trackInstrumentMap]);
 
   // Per-track fader positions (linear gain: 1 = unity, 0 = silent, 2 = +6 dB),
@@ -367,7 +345,7 @@ export function AudioEngine() {
     if (!ctx || !master) return;
 
     const channels = channelsRef.current;
-    const inUse = parseChannelKey(inUseKey);
+    const inUse = parseChannelPlan(inUseKey);
     const volumes = trackVolumesRef.current;
     let changed = false;
     let cancelled = false;
@@ -386,23 +364,46 @@ export function AudioEngine() {
     };
 
     // Build the strips that are missing, and re-voice the ones whose track now
-    // resolves to a different instrument.
-    for (const [trackId, instrumentId] of inUse) {
+    // resolves to a different instrument or plays notes its voices were not
+    // built for (an instrument decodes only the samples its voice range
+    // covers). Notes still inside the range keep the voices: dropping a note
+    // or muting a pitch costs no reload.
+    for (const [trackId, planned] of inUse) {
+      const { instrumentId, range } = planned;
       const existing = channels.get(trackId);
-      if (existing?.instrumentId === instrumentId) continue;
+      if (
+        existing?.instrumentId === instrumentId &&
+        rangeCovers(existing.range, range)
+      )
+        continue;
       const contribution = instrumentById.get(instrumentId);
-      // No registered contribution for this id: skip creating, exactly as
-      // before. An existing strip keeps its now-stale voices rather than falling
-      // silent on an id nothing can sound.
-      if (!contribution) continue;
+      // No registered contribution for this id: nothing can be built. An
+      // existing strip keeps its now-stale timbre while it still covers the
+      // notes; once they leave its range it could only throw on them
+      // (`assertInVoiceRange`), so it goes and the track falls silent.
+      if (!contribution) {
+        if (existing && !rangeCovers(existing.range, range)) {
+          existing.voices.dispose();
+          existing.gain.disconnect();
+          channels.delete(trackId);
+          changed = true;
+        }
+        continue;
+      }
 
       if (existing) {
         // Instrument change: dispose the old voices and build the new ones into
         // the SAME GainNode. The fader belongs to the track, so its position —
         // and any glide still running on it — survives the new timbre.
         existing.voices.dispose();
-        existing.voices = contribution.createVoices(ctx, existing.gain, assets);
+        existing.voices = contribution.createVoices(
+          ctx,
+          existing.gain,
+          assets,
+          range,
+        );
         existing.instrumentId = instrumentId;
+        existing.range = range;
         watchLoad(existing.voices);
       } else {
         const gain = ctx.createGain();
@@ -411,8 +412,8 @@ export function AudioEngine() {
         // the ref precisely so the levels do NOT become a dep of this effect.
         gain.gain.value = levelOf(volumes, trackId);
         gain.connect(master);
-        const voices = contribution.createVoices(ctx, gain, assets);
-        channels.set(trackId, { gain, voices, instrumentId });
+        const voices = contribution.createVoices(ctx, gain, assets, range);
+        channels.set(trackId, { gain, voices, instrumentId, range });
         watchLoad(voices);
       }
       changed = true;

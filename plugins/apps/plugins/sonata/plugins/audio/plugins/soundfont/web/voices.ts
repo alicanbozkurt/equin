@@ -1,10 +1,15 @@
 import { assetMirrorBase } from "@plugins/infra/plugins/asset-mirror/core";
-import type {
-  InstrumentAssets,
-  InstrumentVoices,
-  ScheduledNote,
+import {
+  assertInVoiceRange,
+  type InstrumentAssets,
+  type InstrumentVoices,
+  type ScheduledNote,
+  type VoiceRange,
 } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
-import { sharedSampleLoader } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/sample-loader/web";
+import {
+  notesToLoad,
+  sharedSampleLoader,
+} from "@plugins/apps/plugins/sonata/plugins/audio/plugins/sample-loader/web";
 import { SOUNDFONT_MIRROR_ID, soundfontFile } from "../shared/mirror";
 
 /**
@@ -44,6 +49,10 @@ import { SOUNDFONT_MIRROR_ID, soundfontFile } from "../shared/mirror";
  * offline-and-never-warmed instrument resolves `load` but is silent; the loud
  * failure signal is the mirror's server-side 502 + log, not a client exception.
  *
+ * Only the notes `range` covers are base64-decoded (smplr's `notesToLoad`): a
+ * patch is 88 notes of ~3 s stereo, ~107 MB of native memory at 48 kHz when
+ * decoded whole, and a track plays a few dozen of them.
+ *
  * The engine builds one voice manager per TRACK, so two tracks on the same
  * timbre create two of these. They are given the context's shared `SampleLoader`
  * (the `sample-loader` leaf) for the same reason the piano is — but note that it
@@ -62,6 +71,7 @@ export function createSoundfontVoices(
   ctx: BaseAudioContext,
   destination: AudioNode,
   assets: InstrumentAssets,
+  range: VoiceRange,
   gleitzName: string,
 ): InstrumentVoices {
   const samples = assets(assetMirrorBase(SOUNDFONT_MIRROR_ID));
@@ -118,6 +128,8 @@ export function createSoundfontVoices(
         // Shared per AudioContext, like the piano's. See the note above on why
         // this is currently a no-op for soundfonts specifically.
         loader,
+        // Only the notes the range covers are decoded.
+        notesToLoad: notesToLoad(range),
       });
       return sf.ready;
     },
@@ -127,10 +139,12 @@ export function createSoundfontVoices(
   return {
     loaded,
     schedule({ pitch, velocity, when, duration }: ScheduledNote): void {
+      assertInVoiceRange(range, pitch, velocity);
       if (disposed || !sf) return;
       sf.start({ note: pitch, velocity, time: when, duration });
     },
     play(pitch: number, velocity: number): () => void {
+      assertInVoiceRange(range, pitch, velocity);
       if (disposed || !sf) return () => {};
       const stop = sf.start({ note: pitch, velocity });
       return () => {
