@@ -22,6 +22,7 @@ const siteFeedSyndications = defineEntity(siteFeedSyndicationsEntityRef, {
       targetId: false,
       state: true,
       remoteId: true,
+      url: true,
       error: true,
     },
   },

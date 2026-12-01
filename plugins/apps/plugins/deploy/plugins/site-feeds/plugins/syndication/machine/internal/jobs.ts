@@ -95,12 +95,17 @@ function worldFor(
         unpostable: unpostableReason(it),
       };
     },
-    remoteId: async () => {
+    held: async () => {
       const [row] = await db
-        .select({ remoteId: _siteFeedSyndications.remoteId })
+        .select({
+          remoteId: _siteFeedSyndications.remoteId,
+          url: _siteFeedSyndications.url,
+        })
         .from(_siteFeedSyndications)
         .where(rowWhere(itemId, targetId));
-      return row?.remoteId ?? null;
+      return row === undefined || row.remoteId === null
+        ? null
+        : { remoteId: row.remoteId, url: row.url };
     },
     settings: async () => {
       const it = await loadItem();
@@ -169,7 +174,12 @@ export const syndicateJob = defineJob({
         case "posted":
           await db
             .update(_siteFeedSyndications)
-            .set({ state: "posted", remoteId: outcome.remoteId, error: null })
+            .set({
+              state: "posted",
+              remoteId: outcome.remoteId,
+              url: outcome.url,
+              error: null,
+            })
             .where(rowWhere(itemId, targetId));
           return;
         case "gone":

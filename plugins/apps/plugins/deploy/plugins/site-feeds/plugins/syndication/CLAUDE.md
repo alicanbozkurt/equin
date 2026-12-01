@@ -68,7 +68,7 @@ asks the target's `validate`; a refusal saves nothing (`invalid`).
 ## Posts (machine)
 
 `site_feed_syndications (item_id → site_feed_items cascade, target_id, state
-pending|posted|failed, remote_id, error, updated_at)`, read live per item
+pending|posted|failed, remote_id, url, error, updated_at)`, read live per item
 (`site-feeds.syndications`, `all: { by: itemId }`). A post removed from its
 target leaves no row.
 
@@ -84,10 +84,15 @@ target leaves no row.
   and not there → `post`; there → `edit` (or kept, for a target without
   `edit`); unpublished and there → `remove` (even with the target off — an
   unpublish never leaves a post behind); not there → forgotten. Then
-  `posted` with the remote id, the row deleted, `failed` with the words, or —
+  `posted` with the remote id and the post's link (`url`: what the target
+  answered, else the stored one while the id is unchanged — an edit answers
+  none — else null), the row deleted, `failed` with the words, or —
   retryable — the words kept on the pending row and the run thrown for a
   retry (`onDead` writes the last error).
-- `POST …/syndication/retry { itemId, targetId }` queues it again.
+- `POST …/syndication/retry { itemId, targetId }` queues it now — a Retry,
+  and the **Post** of a published item a switched-on target holds nothing of
+  (one published before the target was switched on: a publish event never
+  reaches back).
 - **Send test post** — `POST …/syndication/test { feedId, targetId, itemId }`
   (`test-post.ts`, `testPostOnce`): the item posted to the target NOW through
   its `post`, with the settings as saved (on or off; its `validate` asked
@@ -100,21 +105,27 @@ target leaves no row.
 
 ## Web
 
-`SyndicationTargets.Target` (data slot) and three contributions to
+`SyndicationTargets.Target` (data slot) and two contributions to
 [`editor`](../editor/CLAUDE.md)'s `SiteFeedEditor` slots on the Feeds page:
-**Also post to** under each feed (one `FieldsForm` per target: a `Post to
-<Target>` switch then its fields; a secret through `SecretFieldStatusContext`,
-so it shows Configured / Replace and never its value; then **Send test post**
-for the item open above — disabled while none is — and the target's answer,
-its link when it gives one; a feed without `syndicate` says it can't be
-cross-posted), a chip per target in each item's row (Posting… /
-Updating… / Removing… / Posted / Failed, the error as its title), and in the
-opened item each target's state, its last error and Retry.
+
+- **Also post to** (`FeedSection`) under each feed: one `FieldsForm` per
+  target — a `Post to <Target>` switch then its fields; a secret through
+  `SecretFieldStatusContext`, so it shows Configured / Replace and never its
+  value; then **Send test post** for the item open above (disabled while none
+  is) and the target's answer, its link when it gives one. A feed without
+  `syndicate` says it can't be cross-posted.
+- The `syndication` part of **Published to** (`PublishedTo`), beside the
+  copies of the site: every target the item is on or should be — each
+  holding a row for it, and each switched on for its feed while the item is
+  published. In the row a chip (`Discord`, or `Discord · Posting… /
+  Updating… / Removing… / Failed / Not posted`, the error as its title); in
+  the opened item a line with its state, its last error, **Open** (the
+  stored `url`) and **Post** (no row yet) / **Retry** (failed).
 
 ## Tests
 
 - `machine/internal/flow.test.ts` — the routing (post / edit / keep / remove /
-  forget / cannot-remove) against a fake target: retryable vs final failures,
+  forget / cannot-remove) against a fake target, the post's link kept: retryable vs final failures,
   a disabled target removes but never posts, staged files disposed on a throw.
 - `machine/internal/test-post.test.ts` — Send test post's routing: posted with
   the saved config and the link answered; refused before posting (no target,
@@ -125,23 +136,25 @@ opened item each target's state, its last error and Retry.
 
 ## Plugin reference
 
-- Description: Posting a site feed's items elsewhere, on the Deploy app's Feeds page: the SyndicationTargets.Target slot a target plugin contributes its declaration to (label, icon, settings fields — nothing here names a target); under each feed, Also post to — every target switched on or off and set up with its own fields (a secret shown only as set or not), or why the feed cannot be cross-posted; in each item's row a chip per target it was sent to; in the opened item, each target's state, its last error and Retry; per target, Send test post — the open item posted with the settings as saved, recording nothing, the target's answer (its post's link) shown. Where a site feed's items are posted besides the site: the SyndicationTargets.Target contribution a target plugin's machine half provides (its declaration and its post / edit / remove calls — nothing here names a target), the site_feed_syndications table (one item on one target: pending, posted with the target's id for it, or failed with why) served live per item, and the per feed and target settings table (on or off, the non-secret config).
+- Description: Posting a site feed's items elsewhere, on the Deploy app's Feeds page: the SyndicationTargets.Target slot a target plugin contributes its declaration to (label, icon, settings fields — nothing here names a target); under each feed, Also post to — every target switched on or off and set up with its own fields (a secret shown only as set or not), or why the feed cannot be cross-posted; in each item's Published to (its row's chips, the opened item's lines) every target it is on or should be — posted, sending, failed, or Not posted while a switched-on target holds none yet — with its last error, Open (the post's link) and Post / Retry; per target, Send test post — the open item posted with the settings as saved, recording nothing, the target's answer (its post's link) shown. Where a site feed's items are posted besides the site: the SyndicationTargets.Target contribution a target plugin's machine half provides (its declaration and its post / edit / remove calls — nothing here names a target), the site_feed_syndications table (one item on one target: pending, posted with the target's id for it, or failed with why) served live per item, and the per feed and target settings table (on or off, the non-secret config).
 - Web:
   - Slots: `SyndicationTargets.Target`
   - Slot contributors: `SyndicationTargets.Target` ← `apps.deploy.site-feeds.discord`
   - Contributes:
     - `DataViewSlots.CollectionItemAction` "site-feeds.syndications:investigate" → `CollectionInvestigate`
     - `SiteFeedEditor.FeedSection` → `AlsoPostTo`
-    - `SiteFeedEditor.ItemStatus` → `ItemSyndicationChips`
-    - `SiteFeedEditor.ItemSection` → `ItemSyndications`
+    - `SiteFeedEditor.PublishedTo`
   - Uses:
     - `apps/deploy/site-feeds/editor.SiteFeedEditor`
     - `config_v2/fields.FieldsForm`
     - `fields/secret/config.SecretFieldStatusContext`
     - `infra/endpoints.useEndpointMutation`
     - `network/live.useLive`
+    - `network/live/live-state.mapResource`
     - `network/live/live-state.matchResource`
+    - `network/live/live-state.useCombinedResources`
     - `primitives/css/badge.Badge`
+    - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.SectionLabel`

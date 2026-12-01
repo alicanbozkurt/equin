@@ -54,6 +54,8 @@ export const siteFeedSyndicationFields = {
   }),
   /** The post's id on the target (a message id), once posted. */
   remoteId: nullable(textField({ label: "Remote id" })),
+  /** Where a person sees the post (a message link), as the target answered on posting it. */
+  url: nullable(textField({ label: "Link" })),
   /** Why the last attempt failed, in words — kept while a retry is pending. */
   error: nullable(textField({ label: "Error" })),
   updatedAt: dateField({ label: "Updated" }),
@@ -68,7 +70,15 @@ export const siteFeedSyndicationsEntityRef = entityRef(
 export const siteFeedSyndications = liveCollection("site-feeds.syndications", {
   from: siteFeedSyndicationsEntityRef,
   carry: {
-    pick: ["itemId", "targetId", "state", "remoteId", "error", "updatedAt"],
+    pick: [
+      "itemId",
+      "targetId",
+      "state",
+      "remoteId",
+      "url",
+      "error",
+      "updatedAt",
+    ],
   },
   baseExposures: false,
   id: compositeKey(["itemId", "targetId"]),

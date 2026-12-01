@@ -15,7 +15,8 @@ import { ProposalChip } from "@plugins/tasks/plugins/proposals/web";
 import type { ProposalRow } from "@plugins/tasks/plugins/proposals/core";
 import type { SiteFeedItemRow } from "../../core";
 import { SiteFeedEditor } from "../slots";
-import { ItemPublicationChips } from "../components/destinations";
+import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
+import type { PluginId } from "@plugins/framework/plugins/plugin-id/core";
 
 /** A text value's first line, for a one-line cell — a formatted text's as it reads, its markup dropped. */
 function firstLine(value: unknown, formatted: boolean): string {
@@ -83,18 +84,16 @@ export function feedValueFields<R extends { values: Record<string, unknown> }>(
 /**
  * The items list's columns: the feed's own (`feedValueFields`), a Proposal
  * chip while an agent's proposal for the item waits for the user, and where
- * the item is published.
- *
- * `withElsewhere`: a trailing column drawing `SiteFeedEditor.ItemStatus` —
- * where else the item went (its contributors' chips), only when one exists.
+ * the item is: every `SiteFeedEditor.PublishedTo` part's chips (the copies of
+ * the site, the services it is posted to).
  */
 export function feedItemFields(
   feed: SiteFeedDecl,
   {
-    withElsewhere,
+    pluginId,
     proposalOf,
   }: {
-    withElsewhere: boolean;
+    pluginId: PluginId;
     proposalOf: (itemId: string) => ProposalRow | undefined;
   },
 ): FieldDef<SiteFeedItemRow>[] {
@@ -114,32 +113,22 @@ export function feedItemFields(
     filterable: false,
     width: "minmax(0,10rem)",
   });
-  // Where the item is: a chip per copy of the site holding (or getting) it.
+  // Where the item is: a chip per place it goes.
   fields.push({
     id: "publishedTo",
     label: "Published to",
     type: "text",
     value: () => "",
-    cell: (row) => <ItemPublicationChips item={row} />,
+    cell: (row) => (
+      <Line gap="xs">
+        <SiteFeedEditor.PublishedTo.Render>
+          {(part) => <part.chips item={row} feed={feed} pluginId={pluginId} />}
+        </SiteFeedEditor.PublishedTo.Render>
+      </Line>
+    ),
     sortable: false,
     filterable: false,
-    width: "minmax(0,14rem)",
+    width: "minmax(0,20rem)",
   });
-  if (withElsewhere) {
-    fields.push({
-      id: "elsewhere",
-      label: "Elsewhere",
-      type: "text",
-      value: () => "",
-      cell: (row) => (
-        <SiteFeedEditor.ItemStatus.Render>
-          {(part) => <part.component item={row} feed={feed} />}
-        </SiteFeedEditor.ItemStatus.Render>
-      ),
-      sortable: false,
-      filterable: false,
-      width: "minmax(0,12rem)",
-    });
-  }
   return fields;
 }

@@ -40,8 +40,12 @@ export function decideSyndication(input: {
 
 /** How one run ended — what the job writes to the item's row on that target. */
 export type SyndicationOutcome =
-  /** The target holds the item's post (posted, edited, or kept as it was). */
-  | { kind: "posted"; remoteId: string }
+  /**
+   * The target holds the item's post (posted, edited, or kept as it was):
+   * its id there, and its link — the one the target answered, else the one
+   * kept from before for the same post, else null.
+   */
+  | { kind: "posted"; remoteId: string; url: string | null }
   /** Nothing of the item is on the target (removed, or never there): the row goes. */
   | { kind: "gone" }
   /** Ended for good: what the user reads and acts on. */
@@ -65,8 +69,8 @@ export interface SyndicationWorld {
     /** Why it can't be posted, in words (its feed is gone, or declares no `syndicate`); null: it can. */
     unpostable: string | null;
   } | null>;
-  /** What the target holds of the item (its row's remote id). */
-  remoteId: () => Promise<string | null>;
+  /** What the target holds of the item (its row's remote id and link); null: nothing. */
+  held: () => Promise<{ remoteId: string; url: string | null } | null>;
   /** The target, or null when no plugin of this app provides it any more. */
   target: SyndicationTargetContribution | null;
   /** The target's settings for the item's site and feed, secrets included; null when never saved. */
@@ -93,7 +97,8 @@ export async function syndicateOnce(
 ): Promise<SyndicationOutcome> {
   const item = await world.item();
   if (item === null) return { kind: "nothing" };
-  const remoteId = await world.remoteId();
+  const held = await world.held();
+  const remoteId = held?.remoteId ?? null;
   const target = world.target;
   if (target === null) {
     return {
@@ -117,8 +122,8 @@ export async function syndicateOnce(
       error: `${label} cannot delete a post — remove it there by hand.`,
     };
   }
-  if (action === "keep" && remoteId !== null) {
-    return { kind: "posted", remoteId };
+  if (action === "keep" && held !== null) {
+    return { kind: "posted", remoteId: held.remoteId, url: held.url };
   }
 
   const settings = await world.settings();
@@ -147,7 +152,15 @@ export async function syndicateOnce(
       action === "edit" && calls.edit !== undefined && remoteId !== null
         ? await calls.edit(remoteId, staged.post, settings.config, ctx)
         : await calls.post(staged.post, settings.config, ctx);
-    return judged(result, (ok) => ({ kind: "posted", remoteId: ok.remoteId }));
+    return judged(result, (ok) => ({
+      kind: "posted",
+      remoteId: ok.remoteId,
+      // An edit answers no link: the post's own is kept — unless the edit
+      // posted anew (a new id), whose link the target did not say.
+      url:
+        ok.url ??
+        (held !== null && held.remoteId === ok.remoteId ? held.url : null),
+    }));
   } finally {
     await staged.dispose();
   }

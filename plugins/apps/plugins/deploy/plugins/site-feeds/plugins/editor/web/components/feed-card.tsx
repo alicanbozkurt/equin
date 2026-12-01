@@ -111,14 +111,13 @@ export function FeedCard({
     }
     return { proposalByRecord: byRecord, proposalById: byId };
   }, [proposals]);
-  const withElsewhere = SiteFeedEditor.ItemStatus.useContributions().length > 0;
   const extraFields = useMemo(
     () =>
       feedItemFields(feed, {
-        withElsewhere,
+        pluginId,
         proposalOf: (id) => proposalByRecord.get(id),
       }),
-    [feed, withElsewhere, proposalByRecord],
+    [feed, pluginId, proposalByRecord],
   );
   const proposalFields = useMemo(
     () => feedValueFields<ProposalRow>(feed),

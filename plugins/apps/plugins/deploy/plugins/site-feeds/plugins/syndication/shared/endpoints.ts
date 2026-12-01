@@ -32,8 +32,10 @@ export const saveSyndicationSettings = defineEndpoint({
 });
 
 /**
- * `POST …/syndication/retry` — send one item to one target again (post, edit
- * or remove, whichever its state asks), now.
+ * `POST …/syndication/retry` — send one item to one target now (post, edit
+ * or remove, whichever its state asks): a Retry, and the Post of a published
+ * item a switched-on target holds nothing of yet (one published before the
+ * target was switched on).
  */
 export const retrySyndication = defineEndpoint({
   route: "POST /api/deploy/site-feeds/syndication/retry",

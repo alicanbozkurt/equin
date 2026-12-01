@@ -9,10 +9,7 @@ import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import {
-  SectionLabel,
-  Text,
-} from "@plugins/primitives/plugins/css/plugins/text/web";
+import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useDeploymentShips } from "@plugins/apps/plugins/deploy/plugins/host-query/web";
@@ -35,6 +32,7 @@ import {
   type SitePublishScope,
 } from "../../core";
 import { publishSiteFeedItem, unpublishSiteFeedItem } from "../../shared";
+import type { SiteFeedItemProps } from "../slots";
 
 const LOCAL_LABEL = "This instance";
 
@@ -73,11 +71,7 @@ function DeploymentLabel({
 }
 
 /** The item's copies as small chips in its list row: one per destination holding it. */
-export function ItemPublicationChips({
-  item,
-}: {
-  item: SiteFeedItemRow;
-}): ReactNode {
+export function ItemPublicationChips({ item }: SiteFeedItemProps): ReactNode {
   const rows = useLive(siteFeedPublications, { where: { itemId: item.id } });
   return matchResource(rows, {
     loading: () => null,
@@ -100,81 +94,72 @@ export function ItemPublicationChips({
 }
 
 /**
- * The opened item's **Published to** row: every copy of the site serving the
+ * The copies of the site in the opened item's **Published to**: every copy of the site serving the
  * feed — this instance, then each deployment whose composition ships the
  * feed's declaring plugin (`useDeploymentShips`) — with where the item stands
  * there, its last error, and Publish / Retry for that copy alone. A deployed
  * site is published to from main only: elsewhere its line says so.
  */
-export function ItemDestinations({
+export function ItemDestinationLines({
   item,
   feed,
   pluginId,
-}: {
-  item: SiteFeedItemRow;
-  feed: SiteFeedDecl;
-  pluginId: PluginId;
-}): ReactNode {
+}: SiteFeedItemProps): ReactNode {
   const result = useCombinedResources({
     rows: useLive(siteFeedPublications, { where: { itemId: item.id } }),
     sites: useLive(deployments),
     scope: useLive(sitePublishScope),
   });
-  return (
-    <Stack gap="xs">
-      <SectionLabel>Published to</SectionLabel>
-      {matchResource(result, {
-        loading: () => <Loading variant="rows" count={2} />,
-        ready: ({ rows, sites, scope }) => {
-          const byDest = new Map(rows.map((r) => [r.destination, r]));
-          const known = new Set<string>([
-            SITE_FEED_LOCAL_DESTINATION,
-            ...sites.map((d) => deploymentDestination(d.id)),
-          ]);
-          const localUrl =
-            feed.localPagePath === undefined
-              ? null
-              : `${window.location.origin}${feed.localPagePath}`;
-          return (
-            <Stack gap="xs">
+  return matchResource(result, {
+    loading: () => <Loading variant="rows" count={2} />,
+    ready: ({ rows, sites, scope }) => {
+      const byDest = new Map(rows.map((r) => [r.destination, r]));
+      const known = new Set<string>([
+        SITE_FEED_LOCAL_DESTINATION,
+        ...sites.map((d) => deploymentDestination(d.id)),
+      ]);
+      const localUrl =
+        feed.localPagePath === undefined
+          ? null
+          : `${window.location.origin}${feed.localPagePath}`;
+      return (
+        <Stack gap="xs">
+          <DestinationLine
+            item={item}
+            destination={SITE_FEED_LOCAL_DESTINATION}
+            label={LOCAL_LABEL}
+            url={localUrl}
+            row={byDest.get(SITE_FEED_LOCAL_DESTINATION) ?? null}
+            refusal={null}
+          />
+          {sites.map((d) => (
+            <DeploymentLine
+              key={d.id}
+              item={item}
+              feed={feed}
+              pluginId={pluginId}
+              deployment={d}
+              row={byDest.get(deploymentDestination(d.id)) ?? null}
+              scope={scope}
+            />
+          ))}
+          {rows
+            .filter((r) => !known.has(r.destination))
+            .map((r) => (
               <DestinationLine
+                key={r.destination}
                 item={item}
-                destination={SITE_FEED_LOCAL_DESTINATION}
-                label={LOCAL_LABEL}
-                url={localUrl}
-                row={byDest.get(SITE_FEED_LOCAL_DESTINATION) ?? null}
+                destination={r.destination as SiteFeedDestination}
+                label="A removed site"
+                url={null}
+                row={r}
                 refusal={null}
               />
-              {sites.map((d) => (
-                <DeploymentLine
-                  key={d.id}
-                  item={item}
-                  feed={feed}
-                  pluginId={pluginId}
-                  deployment={d}
-                  row={byDest.get(deploymentDestination(d.id)) ?? null}
-                  scope={scope}
-                />
-              ))}
-              {rows
-                .filter((r) => !known.has(r.destination))
-                .map((r) => (
-                  <DestinationLine
-                    key={r.destination}
-                    item={item}
-                    destination={r.destination as SiteFeedDestination}
-                    label="A removed site"
-                    url={null}
-                    row={r}
-                    refusal={null}
-                  />
-                ))}
-            </Stack>
-          );
-        },
-      })}
-    </Stack>
-  );
+            ))}
+        </Stack>
+      );
+    },
+  });
 }
 
 /** One deployment's line — only while it ships the feed, or still holds the item. */

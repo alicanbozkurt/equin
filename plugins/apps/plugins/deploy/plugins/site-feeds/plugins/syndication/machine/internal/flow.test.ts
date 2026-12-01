@@ -70,6 +70,7 @@ function world(
   state: {
     published: boolean;
     remoteId: string | null;
+    url?: string;
     enabled?: boolean;
     unpostable?: string | null;
     settings?: boolean;
@@ -81,7 +82,10 @@ function world(
       published: state.published,
       unpostable: state.unpostable ?? null,
     }),
-    remoteId: async () => state.remoteId,
+    held: async () =>
+      state.remoteId === null
+        ? null
+        : { remoteId: state.remoteId, url: state.url ?? null },
     target,
     settings: async () =>
       state.settings === false
@@ -117,6 +121,7 @@ describe("syndicateOnce", () => {
     expect(await syndicateOnce(w, "fake", ctx)).toEqual({
       kind: "posted",
       remoteId: "m-1",
+      url: null,
     });
     expect(calls).toEqual(["post:A tip:tips"]);
     expect(disposed).toEqual([1]);
@@ -126,20 +131,56 @@ describe("syndicateOnce", () => {
     const { target, calls } = fakeTarget({
       edit: async () => ({ ok: true, remoteId: "m-2" }),
     });
-    const { w } = world(target, { published: true, remoteId: "m-1" });
+    const { w } = world(target, {
+      published: true,
+      remoteId: "m-1",
+      url: "https://x/m-1",
+    });
     expect(await syndicateOnce(w, "fake", ctx)).toEqual({
       kind: "posted",
       remoteId: "m-2",
+      // A new post the target gave no link for: the old one is not its.
+      url: null,
     });
     expect(calls).toEqual(["edit:m-1"]);
   });
 
+  it("keeps the link the post answered, and the old one across an edit of the same post", async () => {
+    const linked = fakeTarget({
+      post: async () => ({ ok: true, remoteId: "m-1", url: "https://x/m-1" }),
+    });
+    expect(
+      await syndicateOnce(
+        world(linked.target, { published: true, remoteId: null }).w,
+        "fake",
+        ctx,
+      ),
+    ).toEqual({ kind: "posted", remoteId: "m-1", url: "https://x/m-1" });
+    const edited = fakeTarget();
+    expect(
+      await syndicateOnce(
+        world(edited.target, {
+          published: true,
+          remoteId: "m-1",
+          url: "https://x/m-1",
+        }).w,
+        "fake",
+        ctx,
+      ),
+    ).toEqual({ kind: "posted", remoteId: "m-1", url: "https://x/m-1" });
+  });
+
   it("keeps the post of a target that cannot edit", async () => {
     const { target, calls } = fakeTarget({}, { edit: false });
-    const { w } = world(target, { published: true, remoteId: "m-1" });
+    const { w } = world(target, {
+      published: true,
+      remoteId: "m-1",
+      url: "https://x/m-1",
+    });
     expect(await syndicateOnce(w, "fake", ctx)).toEqual({
       kind: "posted",
       remoteId: "m-1",
+      url: "https://x/m-1",
     });
     expect(calls).toEqual([]);
   });

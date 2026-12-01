@@ -4,7 +4,10 @@ import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import {
+  SectionLabel,
+  Text,
+} from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { RowView, useLive } from "@plugins/network/plugins/live/web";
@@ -25,7 +28,6 @@ import {
 import type { SiteFeedPreviewProps } from "@plugins/apps/plugins/deploy/plugins/site-feeds/plugins/box/web";
 import type { ProposalRow } from "@plugins/tasks/plugins/proposals/core";
 import { SiteFeedEditor } from "../slots";
-import { ItemDestinations } from "./destinations";
 import { FeedProposalReview } from "./proposal-section";
 
 /** The opened item, read live by id: the publish job's progress shows as it lands. */
@@ -188,7 +190,14 @@ function ItemForm({
             {publish.message}
           </Text>
         )}
-        <ItemDestinations item={item} feed={feed} pluginId={pluginId} />
+        <Stack gap="xs">
+          <SectionLabel>Published to</SectionLabel>
+          <SiteFeedEditor.PublishedTo.Render>
+            {(part) => (
+              <part.lines item={item} feed={feed} pluginId={pluginId} />
+            )}
+          </SiteFeedEditor.PublishedTo.Render>
+        </Stack>
         <FieldsForm
           fields={feed.fields}
           values={values}
@@ -216,9 +225,6 @@ function ItemForm({
             );
           }}
         />
-        <SiteFeedEditor.ItemSection.Render>
-          {(part) => <part.component item={item} feed={feed} />}
-        </SiteFeedEditor.ItemSection.Render>
         {refusal !== null && (
           <Text as="p" variant="caption" tone="destructive">
             {refusal}

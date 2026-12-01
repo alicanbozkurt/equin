@@ -111,19 +111,24 @@ after Activity: one card per feed a plugin of this app declares
 (`useSiteFeedDeclarations()`) — its items DataView (`deploy.site-feed-items`)
 whose value columns are derived from the feed's fields (`item-fields.tsx`:
 media fields as the media cell, text fields as their first line, the first
-one the title; a **Published to** column of a chip per destination row), New
-item, and the opened item below the list (`ItemEditor`: `FieldsForm`
-autosave, Publish / Publish again / Unpublish / Delete, and the **Published
-to** row — `destinations.tsx`: this instance, then each deployment shipping
-the feed's declaring plugin (`useDeploymentShips`), each with its state or
-"Not on this site", its error, Open, Publish here / Retry, or the off-main
-refusal). A failed publication has an Investigate action.
+one the title; a **Published to** column), New item, and the opened item
+below the list (`ItemEditor`: `FieldsForm` autosave, Publish / Publish again /
+Unpublish / Delete, and the **Published to** section). A failed publication
+has an Investigate action.
 
-What follows a publish shows itself through `SiteFeedEditor` (web) render
-slots, so the editor names none of it: `FeedSection` (under a feed's list,
-handed `{ feed, openItemId }`), `ItemStatus` (an "Elsewhere" column, added
-only while something contributes) and `ItemSection` (in the opened item).
-`syndication` is their contributor. The server barrel also exports
+**Published to** is every place an item goes, in one column and one section:
+the `SiteFeedEditor.PublishedTo` render slot (web), each part a `{ chips,
+lines }` pair handed `{ item, feed, pluginId }` — `chips` in the row,
+`lines` in the opened item. The editor contributes its own part,
+`site-copies` (`destinations.tsx`): this instance, then each deployment
+shipping the feed's declaring plugin (`useDeploymentShips`), each with its
+state or "Not on this site", its error, Open, Publish here / Retry, or the
+off-main refusal. [`syndication`](../syndication/CLAUDE.md) contributes the
+services an item is posted to (Discord). The editor names no other part.
+
+`SiteFeedEditor.FeedSection` (under a feed's list, handed `{ feed,
+openItemId }`) holds per-feed settings of what follows a publish
+(syndication's Also post to). The server barrel also exports
 `_siteFeedItems`, `feedOfItem`, `SiteFeedItemRecord`,
 `siteFeedDestinations` and `primarySiteFeedDestination` for it.
 
@@ -169,20 +174,20 @@ instance's attachments.
 
 ## Plugin reference
 
-- Description: The Feeds page of the Deploy app (/deploy/feeds, its sidebar entry): one card per feed a plugin of this app declares (SiteFeeds.Feed) — its items on this computer as a live DataView (columns derived from the feed's own fields: its text as the title, its media as thumbnails; state, published, and a chip per copy of the site it is on), New item, and the opened item's editor (the feed's FieldsForm, autosaved; Publish / Publish again / Unpublish / Delete) with its Published to row: this instance and each deployment shipping the feed's declaring plugin, where the item stands there, its last error, Publish here / Retry — a deployed site said to be published to from main only off main. A failed publication has an Investigate action. What follows a publish shows itself through the SiteFeedEditor slots: a section under a feed's list, chips in an item's row, a section in the opened item. Site feed items on this computer — the source of truth for what a site's feeds publish: the site_feed_items table (a draft or published item of one feed — never of one deployment — its values validated against the feed's declaration on every write) and its attachment links (set from the values' media on every save, so drafts keep their files); site_feed_publications (one item on one destination — this instance, or a deployment shipping the feed — publishing, published, unpublishing or failed with why) served live per item; the live site-feeds.items window per feed; site-feeds.publish-scope (whether this instance publishes to deployed sites: main only, never a worktree whose database is a fork holding production's rows); the destinations a feed's items go to (siteFeedDestinations: every deployment whose composition closure includes the feed's declaring plugin, then this instance); the create and delete routes (a draft only); and the siteFeeds.itemPublished / siteFeeds.itemUnpublished events — once per item, when its primary destination has it (or no destination holds it any more) — that syndication subscribes to.
+- Description: The Feeds page of the Deploy app (/deploy/feeds, its sidebar entry): one card per feed a plugin of this app declares (SiteFeeds.Feed) — its items on this computer as a live DataView (columns derived from the feed's own fields: its text as the title, its media as thumbnails; state, published, and Published to), New item, and the opened item's editor (the feed's FieldsForm, autosaved; Publish / Publish again / Unpublish / Delete) with its Published to section. Published to — in the row a chip per place, in the opened item a line per place — is the SiteFeedEditor.PublishedTo slot: this plugin contributes the copies of the site (this instance and each deployment shipping the feed's declaring plugin, where the item stands there, its last error, Open, Publish here / Retry — a deployed site said to be published to from main only off main), other plugins the services an item is posted to. A failed publication has an Investigate action. Per-feed settings of what follows a publish show under a feed's list (SiteFeedEditor.FeedSection). Site feed items on this computer — the source of truth for what a site's feeds publish: the site_feed_items table (a draft or published item of one feed — never of one deployment — its values validated against the feed's declaration on every write) and its attachment links (set from the values' media on every save, so drafts keep their files); site_feed_publications (one item on one destination — this instance, or a deployment shipping the feed — publishing, published, unpublishing or failed with why) served live per item; the live site-feeds.items window per feed; site-feeds.publish-scope (whether this instance publishes to deployed sites: main only, never a worktree whose database is a fork holding production's rows); the destinations a feed's items go to (siteFeedDestinations: every deployment whose composition closure includes the feed's declaring plugin, then this instance); the create and delete routes (a draft only); and the siteFeeds.itemPublished / siteFeeds.itemUnpublished events — once per item, when its primary destination has it (or no destination holds it any more) — that syndication subscribes to.
 - Web:
   - Slots:
     - `SiteFeedEditor.FeedSection`
-    - `SiteFeedEditor.ItemStatus`
-    - `SiteFeedEditor.ItemSection`
+    - `SiteFeedEditor.PublishedTo`
     - `deploy-feeds.actions`
   - Slot contributors:
     - `SiteFeedEditor.FeedSection` ← `apps.deploy.site-feeds.syndication`
-    - `SiteFeedEditor.ItemStatus` ← `apps.deploy.site-feeds.syndication`
-    - `SiteFeedEditor.ItemSection` ← `apps.deploy.site-feeds.syndication`
+    - `SiteFeedEditor.PublishedTo` ← `apps.deploy.site-feeds.editor`
+    - `SiteFeedEditor.PublishedTo` ← `apps.deploy.site-feeds.syndication`
     - `deploy-feeds.actions` ← `primitives.pane`
   - Contributes:
     - `DataViewSlots.CollectionItemAction` "site-feeds.publications:investigate" → `CollectionInvestigate`
+    - `SiteFeedEditor.PublishedTo`
     - `Pane.Register` "deploy-feeds"
     - `Deploy.Sidebar` "Feeds"
   - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
@@ -213,6 +218,7 @@ instance's attachments.
     - `primitives/slot-render.defineRenderSlot`
     - `primitives/view-switcher.ViewSwitcher`
   - Exports (types):
+    - `PublishedToPart`
     - `SiteFeedCardProps`
     - `SiteFeedItemProps`
   - Exports (values): `SiteFeedEditor`

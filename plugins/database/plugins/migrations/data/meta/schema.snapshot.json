@@ -1,6 +1,6 @@
 {
-  "id": "f0b0ac4f-616b-44cb-8d3f-45e0cc4c2410",
-  "prevId": "af41c745-c437-491a-8758-72936660a4e1",
+  "id": "2c3adc18-372b-4df7-bbde-17a402ecc95b",
+  "prevId": "f0b0ac4f-616b-44cb-8d3f-45e0cc4c2410",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2994,6 +2994,12 @@
         },
         "remote_id": {
           "name": "remote_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
           "type": "text",
           "primaryKey": false,
           "notNull": false

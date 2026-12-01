@@ -4089,20 +4089,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `DISCORD_DEFAULT_UPLOAD_LIMIT_MB`
                   - `discordTarget`
                   - `parseDiscordWebhookUrl`
-            - **`editor`** — The Feeds page of the Deploy app (/deploy/feeds, its sidebar entry): one card per feed a plugin of this app declares (SiteFeeds.Feed) — its items on this computer as a live DataView (columns derived from the feed's own fields: its text as the title, its media as thumbnails; state, published, and a chip per copy of the site it is on), New item, and the opened item's editor (the feed's FieldsForm, autosaved; Publish / Publish again / Unpublish / Delete) with its Published to row: this instance and each deployment shipping the feed's declaring plugin, where the item stands there, its last error, Publish here / Retry — a deployed site said to be published to from main only off main. A failed publication has an Investigate action. What follows a publish shows itself through the SiteFeedEditor slots: a section under a feed's list, chips in an item's row, a section in the opened item. Site feed items on this computer — the source of truth for what a site's feeds publish: the site_feed_items table (a draft or published item of one feed — never of one deployment — its values validated against the feed's declaration on every write) and its attachment links (set from the values' media on every save, so drafts keep their files); site_feed_publications (one item on one destination — this instance, or a deployment shipping the feed — publishing, published, unpublishing or failed with why) served live per item; the live site-feeds.items window per feed; site-feeds.publish-scope (whether this instance publishes to deployed sites: main only, never a worktree whose database is a fork holding production's rows); the destinations a feed's items go to (siteFeedDestinations: every deployment whose composition closure includes the feed's declaring plugin, then this instance); the create and delete routes (a draft only); and the siteFeeds.itemPublished / siteFeeds.itemUnpublished events — once per item, when its primary destination has it (or no destination holds it any more) — that syndication subscribes to.
+            - **`editor`** — The Feeds page of the Deploy app (/deploy/feeds, its sidebar entry): one card per feed a plugin of this app declares (SiteFeeds.Feed) — its items on this computer as a live DataView (columns derived from the feed's own fields: its text as the title, its media as thumbnails; state, published, and Published to), New item, and the opened item's editor (the feed's FieldsForm, autosaved; Publish / Publish again / Unpublish / Delete) with its Published to section. Published to — in the row a chip per place, in the opened item a line per place — is the SiteFeedEditor.PublishedTo slot: this plugin contributes the copies of the site (this instance and each deployment shipping the feed's declaring plugin, where the item stands there, its last error, Open, Publish here / Retry — a deployed site said to be published to from main only off main), other plugins the services an item is posted to. A failed publication has an Investigate action. Per-feed settings of what follows a publish show under a feed's list (SiteFeedEditor.FeedSection). Site feed items on this computer — the source of truth for what a site's feeds publish: the site_feed_items table (a draft or published item of one feed — never of one deployment — its values validated against the feed's declaration on every write) and its attachment links (set from the values' media on every save, so drafts keep their files); site_feed_publications (one item on one destination — this instance, or a deployment shipping the feed — publishing, published, unpublishing or failed with why) served live per item; the live site-feeds.items window per feed; site-feeds.publish-scope (whether this instance publishes to deployed sites: main only, never a worktree whose database is a fork holding production's rows); the destinations a feed's items go to (siteFeedDestinations: every deployment whose composition closure includes the feed's declaring plugin, then this instance); the create and delete routes (a draft only); and the siteFeeds.itemPublished / siteFeeds.itemUnpublished events — once per item, when its primary destination has it (or no destination holds it any more) — that syndication subscribes to.
               - Web:
                 - Slots:
                   - `SiteFeedEditor.FeedSection`
-                  - `SiteFeedEditor.ItemStatus`
-                  - `SiteFeedEditor.ItemSection`
+                  - `SiteFeedEditor.PublishedTo`
                   - `deploy-feeds.actions`
                 - Slot contributors:
                   - `SiteFeedEditor.FeedSection` ← `apps.deploy.site-feeds.syndication`
-                  - `SiteFeedEditor.ItemStatus` ← `apps.deploy.site-feeds.syndication`
-                  - `SiteFeedEditor.ItemSection` ← `apps.deploy.site-feeds.syndication`
+                  - `SiteFeedEditor.PublishedTo` ← `apps.deploy.site-feeds.editor`
+                  - `SiteFeedEditor.PublishedTo` ← `apps.deploy.site-feeds.syndication`
                   - `deploy-feeds.actions` ← `primitives.pane`
                 - Contributes:
                   - `DataViewSlots.CollectionItemAction` "site-feeds.publications:investigate" → `CollectionInvestigate`
+                  - `SiteFeedEditor.PublishedTo`
                   - `Pane.Register` "deploy-feeds"
                   - `Deploy.Sidebar` "Feeds"
                 - Uses: 40 symbols — full list in [`plugins/apps/plugins/deploy/plugins/site-feeds/plugins/editor/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/site-feeds/plugins/editor/REFERENCE.md)
@@ -4133,6 +4133,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/slot-render.defineRenderSlot`
                   - `primitives/view-switcher.ViewSwitcher`
                 - Exports (types):
+                  - `PublishedToPart`
                   - `SiteFeedCardProps`
                   - `SiteFeedItemProps`
                 - Exports (values): `SiteFeedEditor`
@@ -4269,23 +4270,25 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `publishSiteFeedItem`
                   - `unpublishSiteFeedItem`
                   - `updateSiteFeedItem`
-            - **`syndication`** — Posting a site feed's items elsewhere, on the Deploy app's Feeds page: the SyndicationTargets.Target slot a target plugin contributes its declaration to (label, icon, settings fields — nothing here names a target); under each feed, Also post to — every target switched on or off and set up with its own fields (a secret shown only as set or not), or why the feed cannot be cross-posted; in each item's row a chip per target it was sent to; in the opened item, each target's state, its last error and Retry; per target, Send test post — the open item posted with the settings as saved, recording nothing, the target's answer (its post's link) shown. Where a site feed's items are posted besides the site: the SyndicationTargets.Target contribution a target plugin's machine half provides (its declaration and its post / edit / remove calls — nothing here names a target), the site_feed_syndications table (one item on one target: pending, posted with the target's id for it, or failed with why) served live per item, and the per feed and target settings table (on or off, the non-secret config).
+            - **`syndication`** — Posting a site feed's items elsewhere, on the Deploy app's Feeds page: the SyndicationTargets.Target slot a target plugin contributes its declaration to (label, icon, settings fields — nothing here names a target); under each feed, Also post to — every target switched on or off and set up with its own fields (a secret shown only as set or not), or why the feed cannot be cross-posted; in each item's Published to (its row's chips, the opened item's lines) every target it is on or should be — posted, sending, failed, or Not posted while a switched-on target holds none yet — with its last error, Open (the post's link) and Post / Retry; per target, Send test post — the open item posted with the settings as saved, recording nothing, the target's answer (its post's link) shown. Where a site feed's items are posted besides the site: the SyndicationTargets.Target contribution a target plugin's machine half provides (its declaration and its post / edit / remove calls — nothing here names a target), the site_feed_syndications table (one item on one target: pending, posted with the target's id for it, or failed with why) served live per item, and the per feed and target settings table (on or off, the non-secret config).
               - Web:
                 - Slots: `SyndicationTargets.Target`
                 - Slot contributors: `SyndicationTargets.Target` ← `apps.deploy.site-feeds.discord`
                 - Contributes:
                   - `DataViewSlots.CollectionItemAction` "site-feeds.syndications:investigate" → `CollectionInvestigate`
                   - `SiteFeedEditor.FeedSection` → `AlsoPostTo`
-                  - `SiteFeedEditor.ItemStatus` → `ItemSyndicationChips`
-                  - `SiteFeedEditor.ItemSection` → `ItemSyndications`
+                  - `SiteFeedEditor.PublishedTo`
                 - Uses:
                   - `apps/deploy/site-feeds/editor.SiteFeedEditor`
                   - `config_v2/fields.FieldsForm`
                   - `fields/secret/config.SecretFieldStatusContext`
                   - `infra/endpoints.useEndpointMutation`
                   - `network/live.useLive`
+                  - `network/live/live-state.mapResource`
                   - `network/live/live-state.matchResource`
+                  - `network/live/live-state.useCombinedResources`
                   - `primitives/css/badge.Badge`
+                  - `primitives/css/fill.Fill`
                   - `primitives/css/line.Line`
                   - `primitives/css/spacing.Stack`
                   - `primitives/css/text.SectionLabel`
@@ -55836,8 +55839,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 203 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
-              - `apps` ×58
+            - Imported by: 204 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+              - `apps` ×59
               - `primitives` ×34
               - `conversations` ×28
               - `debug` ×18
@@ -65045,8 +65048,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 324 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×324
+    - Contributes: 323 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×323
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -65070,8 +65073,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 323 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×323
+    - Contributes: 322 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×322
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
