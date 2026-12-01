@@ -17,7 +17,7 @@
  *   records (an in-page navigation re-injects the content script; the new
  *   one must take over, never leave the old one drawing), none after.
  *
- *   ./equin run plugins/companions/plugins/browser-extension/plugins/recorder/e2e/cursor-probe.ts --headed --out <dir>
+ *   ./equin run plugins/companions/plugins/browser-extension/plugins/recorder/e2e/cursor-probe.ts --watch --out <dir>
  *
  * Why this exists: 2026-11-25, the user's videos showed two cursors, the
  * Pointer toggle changed nothing, and click ripples stayed as dots. Two
@@ -33,7 +33,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   arg,
-  flag,
+  browserDisplay,
   pathUrl,
   report,
   targetNamespace,
@@ -69,8 +69,10 @@ const W = 1280;
 const H = 720;
 
 const r = report("recorder: the pointer and clicks in the video");
-if (!flag("headed"))
-  throw new Error("Run it --headed: tab capture of a real window.");
+if (browserDisplay() !== "window")
+  throw new Error(
+    "Run it --watch (a person at the screen): tab capture of a real window.",
+  );
 const out = arg("out");
 if (out === undefined) throw new Error("--out <dir>: where the frames go.");
 await mkdir(out, { recursive: true });

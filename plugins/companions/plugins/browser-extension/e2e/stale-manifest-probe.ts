@@ -7,7 +7,7 @@
  * asks for itself. The bridge must still come up whatever the loaded manifest
  * lacks (a reload that does not land leaves the panel usable).
  *
- *   ./equin run plugins/companions/plugins/browser-extension/e2e/stale-manifest-probe.ts [--headed]
+ *   ./equin run plugins/companions/plugins/browser-extension/e2e/stale-manifest-probe.ts [--watch]
  *
  * Loads a copy of this checkout's built shell whose manifest is the one
  * before the recorder (no storage, tabCapture, offscreen, scripting, service
@@ -24,7 +24,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  flag,
+  browserDisplay,
   pathUrl,
   report,
   targetNamespace,
@@ -80,7 +80,7 @@ const context = await launchPersistentChromium(installed, profile, {
   signals: "playwright",
   headless: false,
   args: [
-    ...(flag("headed") ? [] : ["--headless=new"]),
+    ...(browserDisplay() === "window" ? [] : ["--headless=new"]),
     `--disable-extensions-except=${shell}`,
     `--load-extension=${shell}`,
   ],

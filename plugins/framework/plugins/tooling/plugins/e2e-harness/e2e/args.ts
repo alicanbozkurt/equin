@@ -95,3 +95,51 @@ export function requireArg(name: string, usageLine: string): string {
   if (value === undefined || value === "") usage(usageLine);
   return value;
 }
+
+/**
+ * How the run's Chromium shows itself — never a window on the user's screen
+ * unless a person at a terminal asked for one:
+ *
+ * - `headless-shell` (default): the recorded `chrome-headless-shell`, software
+ *   rendered (SwiftShader).
+ * - `chrome` (`--headed`): the real Chrome binary of the same revision in
+ *   Chrome's own headless mode (`--headless=new`) — the GPU draws (ANGLE on
+ *   Metal, measured 2026-12-01), extensions load, and nothing is drawn on
+ *   screen. What a perf run or an extension probe wants from "headed".
+ * - `window` (`--watch`): the real Chrome in a visible window, for a person
+ *   watching the run. Refused when stdin is not a terminal: an agent's shell
+ *   has none, and its visible windows landed on the user's desktop while they
+ *   worked (task-1796146195-z2eg2k: a perf agent ran a `--headed` script 23
+ *   times). No flaw: whether a person is watching cannot be derived from the
+ *   API; the terminal is the one honest sign of one.
+ */
+export type BrowserDisplay = "headless-shell" | "chrome" | "window";
+
+export function browserDisplay(): BrowserDisplay {
+  if (flag("watch")) {
+    if (process.stdin.isTTY !== true)
+      usage(
+        "--watch opens a visible Chrome window on the user's screen, so it needs a person at a terminal (stdin is not one). " +
+          "For the real Chrome binary and its GPU without a window, pass --headed.",
+      );
+    return "window";
+  }
+  return flag("headed") ? "chrome" : "headless-shell";
+}
+
+/** The `launchChromium` / `launchPersistentChromium` options for a display. */
+export function displayLaunchOptions(display: BrowserDisplay): {
+  headless: boolean;
+  args: string[];
+} {
+  switch (display) {
+    case "headless-shell":
+      return { headless: true, args: [] };
+    case "chrome":
+      // Playwright passes no --headless for `headless: false`; this one makes
+      // the headed binary run windowless.
+      return { headless: false, args: ["--headless=new"] };
+    case "window":
+      return { headless: false, args: [] };
+  }
+}

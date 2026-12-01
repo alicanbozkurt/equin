@@ -4,7 +4,7 @@
  * matches on the tab's URL, and the real site is not this build), then the
  * popup opened as a page of its own.
  *
- *   ./equin run plugins/companions/plugins/browser-extension/e2e/popup-probe.ts [--headed]
+ *   ./equin run plugins/companions/plugins/browser-extension/e2e/popup-probe.ts [--watch]
  *
  * Asserts the popup frames this checkout's deploy and its bridge answers
  * (hostInfo, then the tab), the Wish section renders, Open locally is offered
@@ -17,7 +17,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  flag,
+  browserDisplay,
   pathUrl,
   report,
   targetNamespace,
@@ -75,12 +75,12 @@ const installed = await ensureDepViaCli(chromium, {
 });
 const profile = await mkdtemp(join(tmpdir(), "equin-extension-probe-"));
 // The headed binary: the headless shell runs no extensions. Headless unless
-// --headed, in Chrome's own (new) headless mode, which does.
+// --watch, in Chrome's own (new) headless mode, which does.
 const context = await launchPersistentChromium(installed, profile, {
   signals: "playwright",
   headless: false,
   args: [
-    ...(flag("headed") ? [] : ["--headless=new"]),
+    ...(browserDisplay() === "window" ? [] : ["--headless=new"]),
     `--disable-extensions-except=${shell}`,
     `--load-extension=${shell}`,
   ],

@@ -27,7 +27,7 @@ import {
   decodeAttachTicket,
   type AttachTicket,
 } from "@plugins/infra/plugins/mcp/plugins/browser/core";
-import { arg, flag, usage } from "./args";
+import { arg, browserDisplay, displayLaunchOptions, flag, usage } from "./args";
 import { capture, type Captured } from "./capture";
 import { detectOsColorScheme, type ColorScheme } from "./color-scheme";
 import { failRun, onBeforeFinish } from "./report";
@@ -255,9 +255,9 @@ async function keepOriginHeadersOnTarget(
 }
 
 /**
- * Launch chromium, run `fn`, and always close the browser. `--headed` on the
- * command line opens a visible window, which is the one thing every script
- * author reaches for when a flow misbehaves.
+ * Launch chromium, run `fn`, and always close the browser. `--headed` runs the
+ * real Chrome binary (GPU, extensions) without a window; `--watch` opens a
+ * visible one, for a person at a terminal only (`browserDisplay`).
  *
  * The single choke point for browser lifecycle across all 125 per-plugin
  * scripts, which is why the launch diagnostic lives here and nowhere else.
@@ -367,13 +367,15 @@ async function runBrowser<T>(
 
   let browser: Browser;
   try {
-    // Headless runs the recorded chrome-headless-shell, `--headed` the headed
-    // binary of the same revision.
+    // The headless shell by default, the real Chrome binary windowless with
+    // `--headed`, a visible window only with `--watch` (see `browserDisplay`).
+    const display = displayLaunchOptions(browserDisplay());
     browser = await launchChromium(installed, {
       // A script with no shutdown of its own: a Ctrl-C closes the browser
       // through Playwright's handlers.
       signals: "playwright",
-      headless: !flag("headed"),
+      headless: display.headless,
+      args: display.args,
       gpu: opts.gpu ?? false,
     });
   } catch (err) {
@@ -489,9 +491,9 @@ async function withAttachedBrowser<T>(
   fn: (h: Harness) => Promise<T>,
 ): Promise<T> {
   if (raw === "") usage("--attach needs the ticket browser_attach returned.");
-  if (flag("headed")) {
+  if (browserDisplay() !== "headless-shell") {
     usage(
-      "--attach drives the agent's shared headless browser; drop --headed.",
+      "--attach drives the agent's shared headless browser; drop --headed / --watch.",
     );
   }
   const ticket = decodeAttachTicket(raw);

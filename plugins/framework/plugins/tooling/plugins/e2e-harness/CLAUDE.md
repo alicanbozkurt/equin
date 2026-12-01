@@ -323,11 +323,26 @@ dependency (`safe-fetch/browser-fetch`'s `deps/`, kind `playwright-browser`),
 and `withBrowser` gets it with `ensureDepViaCli(chromium, { stdio: "inherit" })`:
 one `readyNow` when it is installed; otherwise a `./equin deps install
 chromium` child — its progress on this terminal, ~280 MB, once per machine per
-`playwright-core` version — then the proof. The launch is
-`launchChromium(ready, { headless: !--headed })`: the recorded
-`chrome-headless-shell`, or with `--headed` the headed binary of the same
-revision. A launch failure is re-thrown with the playwright that ran (and
-where it resolved from), the install dir and the executables it recorded.
+`playwright-core` version — then the proof. A launch failure is re-thrown
+with the playwright that ran (and where it resolved from), the install dir and
+the executables it recorded.
+
+## No window on the user's screen
+
+`browserDisplay()` (`e2e/args.ts`) picks how the run's Chromium shows itself,
+and `displayLaunchOptions` turns it into launch options — `withBrowser` and the
+browser-extension probes read the same two:
+
+- default — the recorded `chrome-headless-shell`, software rendered
+  (SwiftShader).
+- `--headed` — the real Chrome binary of the same revision in Chrome's own
+  headless mode (`--headless=new`): the GPU draws (ANGLE on Metal, measured
+  2026-12-01 on an M5 Pro) and extensions load, with **no window**. This is
+  what a perf run or an extension probe wants from "headed".
+- `--watch` — the real Chrome in a visible window, for a person watching the
+  run. Refused unless stdin is a terminal: an agent's shell has none, and an
+  agent's `--headed` runs used to put Chrome windows on the user's desktop
+  while they worked (task-1796146195-z2eg2k).
 
 ## `--attach`: run inside the agent's browser session
 
@@ -336,7 +351,7 @@ where it resolved from), the install dir and the executables it recorded.
 (`infra/mcp/browser`, via its `bind()` pipe and `connectChromium`) and drive the
 tab the ticket names instead of launching a browser. On exit, pass or fail, it
 disconnects and the tab STAYS in the session: the agent picks up at the failing
-step with `browser_*`. It refuses `--headed`, a ticket for another deploy, and a
+step with `browser_*`. It refuses `--headed` / `--watch`, a ticket for another deploy, and a
 Playwright version mismatch with the backend. It skips the install/launch and
 the agent-write repair at both ends (the session owns those writes; its close
 reverts them), and allows ONE `session()` — a second context would outlive the

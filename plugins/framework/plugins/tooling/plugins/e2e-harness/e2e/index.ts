@@ -8,7 +8,16 @@
  * (see boundaries/core/boundary-config.ts): an end-to-end test drives the deployed app through
  * the browser, so it must never import the `web`/`server` code under test.
  */
-export { arg, numArg, flag, requireArg, usage } from "./args";
+export {
+  arg,
+  numArg,
+  flag,
+  requireArg,
+  usage,
+  browserDisplay,
+  displayLaunchOptions,
+} from "./args";
+export type { BrowserDisplay } from "./args";
 // No origin is exported. `pathUrl` names a page this script chose; `pageUrl`
 // names the one the caller chose. There is deliberately no way to obtain the
 // bare origin — see target.ts for the collision that caused.

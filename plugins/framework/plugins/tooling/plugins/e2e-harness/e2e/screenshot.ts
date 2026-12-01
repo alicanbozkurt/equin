@@ -31,7 +31,7 @@
 // so a `colorMode: "system"` app renders exactly as the user sees it. Pass
 // `--color-scheme dark|light` to force one. Other flags: --wait <ms> (extra
 // settle after the page has painted, default 1000), --viewport <WxH>, --touch
-// (a phone: touch screen, no hover), --headed.
+// (a phone: touch screen, no hover), --headed (real Chrome, no window), --watch.
 //
 // Example:
 //   ./equin run plugins/framework/plugins/tooling/plugins/e2e-harness/e2e/screenshot.ts \

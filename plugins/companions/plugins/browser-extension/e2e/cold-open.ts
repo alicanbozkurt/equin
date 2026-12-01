@@ -6,7 +6,7 @@
  * service worker) — not as a tab, which is always visible.
  *
  *   ./equin run plugins/companions/plugins/browser-extension/e2e/cold-open.ts \
- *     [--iterations 3] [--busy N] [--headed] [--url http://equin.localhost:<port>]
+ *     [--iterations 3] [--busy N] [--watch] [--url http://equin.localhost:<port>]
  *
  * Chrome keeps a popup hidden until its document has stopped loading, frames
  * included. Per iteration it prints, from the popup's own lifecycle trace
@@ -23,7 +23,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  flag,
+  browserDisplay,
   numArg,
   MAX_CPU_LOAD_MS,
   report,
@@ -178,7 +178,7 @@ async function coldOpen(): Promise<Open> {
       "--disable-backgrounding-occluded-windows",
     ],
     args: [
-      ...(flag("headed") ? [] : ["--headless=new"]),
+      ...(browserDisplay() === "window" ? [] : ["--headless=new"]),
       `--disable-extensions-except=${shell}`,
       `--load-extension=${shell}`,
       "--remote-debugging-port=0",

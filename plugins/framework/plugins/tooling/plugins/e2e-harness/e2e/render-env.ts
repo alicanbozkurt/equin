@@ -5,7 +5,7 @@
  *
  * Two traps this exists for (research/2026-10-16-map-zoom-smoothness.md):
  *
- * - `withBrowser` runs chrome-headless-shell unless `--headed`, which
+ * - `withBrowser` runs chrome-headless-shell unless `--headed` / `--watch`, which
  *   rasterizes and composites in software (SwiftShader): paint, raster and
  *   compositing cost nothing like they do on a GPU.
  * - A darwinbg Chromium (E-cores, throttled) waits to be scheduled, and every
@@ -22,7 +22,7 @@
 
 import type { Page } from "playwright";
 import { readDarwinBackground } from "@plugins/packages/plugins/spawn-priority/core";
-import { arg, flag } from "./args";
+import { arg, browserDisplay } from "./args";
 
 export interface RenderEnv {
   headless: boolean;
@@ -71,7 +71,7 @@ export async function describeRenderEnv(page: Page): Promise<RenderEnv> {
     };
   });
   return {
-    headless: !flag("headed"),
+    headless: browserDisplay() === "headless-shell",
     ...inPage,
     softwareGpu: /swiftshader|llvmpipe|software/i.test(inPage.gpu),
     tier: arg("attach") !== undefined ? "unknown" : readDarwinBackground().kind,

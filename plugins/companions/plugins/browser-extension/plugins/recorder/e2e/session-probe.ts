@@ -19,7 +19,7 @@
  * (`moov` before `mdat`), and its pointer track inside it — ffprobe's trace
  * shows the top-level `uuid` box, `readCursorTrack` reads it back.
  *
- *   ./equin run plugins/companions/plugins/browser-extension/plugins/recorder/e2e/session-probe.ts [--headed]
+ *   ./equin run plugins/companions/plugins/browser-extension/plugins/recorder/e2e/session-probe.ts [--watch]
  *
  * Chrome grants `tabCapture` only after a click on the extension; Chromium's
  * `--allowlisted-extension-id` grants it to this extension without one (the
@@ -39,7 +39,7 @@ import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
-  flag,
+  browserDisplay,
   pathUrl,
   report,
   targetNamespace,
@@ -100,9 +100,9 @@ const context = await launchPersistentChromium(installed, profile, {
 });
 const saved: string[] = [];
 try {
-  if (!flag("headed"))
+  if (browserDisplay() !== "window")
     throw new Error(
-      "Run it --headed: it records from a maximized window on the real display.",
+      "Run it --watch (a person at the screen): it records from a maximized window on the real display.",
     );
   const tab = context.pages()[0] ?? (await context.newPage());
   const tabUrl = pathUrl("/home/browser-extension");

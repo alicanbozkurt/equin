@@ -91,7 +91,7 @@ both ends) and `core/viewport.ts` (pure, tested); what the panel shows is
   is a failure naming the cause, never a finish of nothing. The resize rule
   reads the window's size when its step runs, never the event's snapshot: the
   start's own un-maximize and resize queue events behind it.
-  `plugins/recorder/e2e/session-probe.ts --headed` runs the whole session
+  `plugins/recorder/e2e/session-probe.ts --watch` runs the whole session
   (resize, countdown, real `tabCapture`, upload) from a maximized window.
 - **`offscreen.ts`** (reason USER_MEDIA) records the stream at every
   physical pixel of the page — layout × DPR, `outputFor` (asserted from the
@@ -119,7 +119,7 @@ both ends) and `core/viewport.ts` (pure, tested); what the panel shows is
   drawn arrow was a second cursor. Injected again into the same page (each
   recording, each `complete` of the tab), the new script takes the previous
   one's session over, so one script draws.
-  `plugins/recorder/e2e/cursor-probe.ts --headed` reads the frames.
+  `plugins/recorder/e2e/cursor-probe.ts --watch` reads the frames.
 - **`permissions.html`** asks for the microphone once (an offscreen document
   cannot prompt); Chrome keeps the grant for the extension's origin.
 
