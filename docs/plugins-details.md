@@ -59239,7 +59239,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `idbFailureOf`
               - `isSuspensionAbort`
-        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, Auto inside the phone window, Phone-sized while the window is under 768px), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the whole window under 768px), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / Phone-sized / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
+        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, Auto inside the phone window, Phone-sized while the window is under 768px), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the whole window under 768px), useHasMouse() (the device's primary pointer is a mouse or trackpad — fine and hovering — whatever the width and Touch mode: a laptop's phone window has one, a real phone none), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / Phone-sized / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
           - Web:
             - Contributes: `Core.Root` → `TouchModeAttribute`
             - Uses:
@@ -59249,13 +59249,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `isFingerPointer`
               - `setTouchMode`
+              - `useHasMouse`
               - `useIsInstalledWindow`
               - `useIsPhone`
               - `useIsPhoneWindow`
               - `useIsTouch`
               - `useTouchMode`
           - Cross-plugin:
-            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
+            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
               - `primitives` ×10
               - `apps` ×4
               - `apps-core` ×2
@@ -59265,6 +59266,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `phone-window`
               - `shell/global-action-bar`
               - `ui/theme-engine`
+              - `wish`
           - Exemptions:
             - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
             - Exempted by:
@@ -59276,6 +59278,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `forcedTouchMode`
               - `INSTALLED_WINDOW_QUERY`
+              - `MOUSE_QUERY`
               - `PHONE_QUERY`
               - `PHONE_WIDTH`
               - `PHONE_WINDOW_NAME`
@@ -67203,7 +67206,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `frameAncestorsByPath`
           - `matchHeadFragment`
           - `mergeHeadFragments`
-    - **`global-action-bar`** — Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. On a phone neither is drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
+    - **`global-action-bar`** — Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. At a phone's width the docked strip is not drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge; the floating dot stays beside it only on a device with a mouse (a laptop testing the phone layout), never on a real phone. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
       - Web:
         - Contributes:
           - `Core.Root` → `FloatingActionBarHost`
@@ -67212,11 +67215,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ConfigV2.WebRegister` "config"
           - `PhoneActions.Action` "More" → `PhoneBarSheet`
           - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
-        - Uses: 30 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
+        - Uses: 31 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
           - `apps-core/tabs` ×3
           - `audience/developer-mark` ×2
           - `config_v2` ×2
           - `primitives/css/ui-kit` ×2
+          - `primitives/dom/input-mode` ×2
           - `primitives/overlay/floating-action` ×2
           - `apps-core/chrome-theme.chromeThemeScope`
           - `apps-core/phone-actions.PhoneActions`
@@ -67227,7 +67231,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/dom/element-size.useResizeObserver`
-          - `primitives/dom/input-mode.useIsPhone`
           - `primitives/dom/movable.useDragGesture`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`
@@ -75161,7 +75164,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Contributes:
       - `ActionBar.Item` → `WishButton`
       - `PhoneActions.Action` "Wish" → `WishSheet`
-    - Uses: 31 symbols — full list in [`plugins/wish/REFERENCE.md`](../plugins/wish/REFERENCE.md)
+    - Uses: 32 symbols — full list in [`plugins/wish/REFERENCE.md`](../plugins/wish/REFERENCE.md)
       - `tasks/task-draft-form` ×10
       - `tasks/launch-options` ×4
       - `primitives/css/ui-kit` ×3
@@ -75171,6 +75174,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `apps-core/phone-actions.PhoneActions`
       - `infra/endpoints.useFetchEndpoint`
       - `primitives/css/text.Text`
+      - `primitives/dom/input-mode.useIsPhone`
       - `primitives/dom/web-storage.defineStore`
       - `primitives/slot-render.renderIsolated`
       - `shell/action-bar.ActionBar`

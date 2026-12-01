@@ -112,9 +112,10 @@ orientation, so in this horizontal row it draws an upright hairline about
 0.56× the control height, with 6px either side.
 
 The two hosts are mutually exclusive (the surface mode), which is what keeps exactly one
-`ActionBar.Lead` mark — the health button, and so one set of health probes — mounted at a time.
+`ActionBar.Lead` mark — the health button, and so one set of health probes — mounted at a time
+(but for a laptop at a phone's width, below).
 
-**On a phone** (`useIsPhone`) neither host draws: the bar's items are the
+**At a phone's width** (`useIsPhone`) the docked host does not draw: the bar's items are the
 phone action button's More sheet (`components/phone-bar.tsx`, a
 `PhoneActions.Action` with `actionBarAnchor`) — every item there a full-width
 labelled row: each sits in action-presentation's `RowsOnlyItem`, which hands
@@ -127,6 +128,18 @@ button, so its probes run all the time; the sheet heads its list with the
 `button` form, so while the sheet is open a second set of health probes runs
 — the one exception to "one set per page", bounded by the sheet being open.
 
+The floating host draws there only on a device with a mouse (`useHasMouse`:
+a laptop testing the phone layout — a narrowed tab, the phone window, Touch
+mode On), whatever the surface mode: its user keeps the dot, Wish and the
+element picker beside the phone button, to send feedback on what they test.
+A real phone has no mouse, so it draws only the phone button. At home the dot
+rests in the header's corner and the phone button never rises above the
+header's line, so the two meet only where the user put them (a dot dragged
+to a side edge, its place being one per browser). The phone button keeps the
+tour's anchors there (the tour's phone text says "tap it"): the dot and its
+Wish button register none at a phone's width. On such a laptop the dot and
+the badge each run the health probes.
+
 In an embedded document (`?embed=1`, see `primitives/embed`) neither host
 renders: the floating one checks the flag itself, the docked one lives in the
 tab bar, which an embed does not paint.
@@ -135,7 +148,7 @@ tab bar, which an embed does not paint.
 
 ## Plugin reference
 
-- Description: Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. On a phone neither is drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
+- Description: Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. At a phone's width the docked strip is not drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge; the floating dot stays beside it only on a device with a mouse (a laptop testing the phone layout), never on a real phone. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
 - Web:
   - Contributes:
     - `Core.Root` → `FloatingActionBarHost`
@@ -144,11 +157,12 @@ tab bar, which an embed does not paint.
     - `ConfigV2.WebRegister` "config"
     - `PhoneActions.Action` "More" → `PhoneBarSheet`
     - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tabs` ×3
     - `audience/developer-mark` ×2
     - `config_v2` ×2
     - `primitives/css/ui-kit` ×2
+    - `primitives/dom/input-mode` ×2
     - `primitives/overlay/floating-action` ×2
     - `apps-core/chrome-theme.chromeThemeScope`
     - `apps-core/phone-actions.PhoneActions`
@@ -159,7 +173,6 @@ tab bar, which an embed does not paint.
     - `primitives/css/spacing.Stack`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/dom/element-size.useResizeObserver`
-    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/movable.useDragGesture`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/embed.isChromelessDocument`

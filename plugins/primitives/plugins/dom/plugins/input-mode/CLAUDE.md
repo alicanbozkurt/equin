@@ -25,6 +25,19 @@ The variants are declared in ui-kit's `app.css`, next to `dark:` and `rail:`.
 CSS cannot import the queries, so they are written out there.
 `ui-kit/web/__tests__/input-mode-variants.test.ts` fails if the two differ.
 
+## Has a mouse
+
+`useHasMouse()` (`MOUSE_QUERY`: the primary pointer is fine and hovers)
+answers whether the device is driven by a mouse or a trackpad — a device
+fact, blind to the window's width and to Touch mode (which changes what the
+app draws, never what the browser reports). A phone's primary pointer stays
+the finger with a stylus or a paired mouse, so it answers false there.
+A laptop testing the phone layout (a tab narrowed to a phone's width, the
+phone window, Touch mode On) still has one; a real phone has none. It keeps
+desktop tools on such a laptop: the global action bar's floating dot (Wish,
+the element picker) is drawn beside the phone action button whenever it is
+true.
+
 ## Installed window
 
 `useIsInstalledWindow()` (`INSTALLED_WINDOW_QUERY`: `display-mode`
@@ -124,7 +137,7 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
 
 ## Plugin reference
 
-- Description: How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, Auto inside the phone window, Phone-sized while the window is under 768px), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the whole window under 768px), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / Phone-sized / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
+- Description: How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, Auto inside the phone window, Phone-sized while the window is under 768px), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the whole window under 768px), useHasMouse() (the device's primary pointer is a mouse or trackpad — fine and hovering — whatever the width and Touch mode: a laptop's phone window has one, a real phone none), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / Phone-sized / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
 - Web:
   - Contributes: `Core.Root` → `TouchModeAttribute`
   - Uses:
@@ -134,13 +147,14 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
   - Exports (values):
     - `isFingerPointer`
     - `setTouchMode`
+    - `useHasMouse`
     - `useIsInstalledWindow`
     - `useIsPhone`
     - `useIsPhoneWindow`
     - `useIsTouch`
     - `useTouchMode`
 - Cross-plugin:
-  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 24 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×10
     - `apps` ×4
     - `apps-core` ×2
@@ -150,6 +164,7 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
     - `phone-window`
     - `shell/global-action-bar`
     - `ui/theme-engine`
+    - `wish`
 - Exemptions:
   - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
   - Exempted by:
@@ -161,6 +176,7 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
   - Exports (values):
     - `forcedTouchMode`
     - `INSTALLED_WINDOW_QUERY`
+    - `MOUSE_QUERY`
     - `PHONE_QUERY`
     - `PHONE_WIDTH`
     - `PHONE_WINDOW_NAME`

@@ -8,35 +8,45 @@ import {
 
 /**
  * Module-level store owning the Wish draft's open state + pending insertion —
- * whichever surface the page draws for it: the toolbar popover (`WishButton`)
- * on a wider window, the phone action button's Wish sheet (`WishSheet`, through
- * `wishOpenState`) on a phone. Only one of them is drawn at a time (on a phone
- * the global action bar draws no host), so `openWish` / `insertIntoWishDraft`
- * open the one the user sees and never need to know which.
+ * and which of the surfaces that draw it shows it: the toolbar popover
+ * (`WishButton`, in the global action bar) or the phone action button's Wish
+ * sheet (`WishSheet`, through `wishOpenState`). A laptop testing the phone
+ * layout draws both (the floating bar stays beside the phone button), so the
+ * draft is open in ONE of them — the one the user opened it from, or for an
+ * outside open (`openWish` / `insertIntoWishDraft`: the element picker, the
+ * tour) the popover when it is drawn, else the sheet. Callers never need to
+ * know which.
  *
  * Replaces the former `Improve.OpenWithText` command: cross-plugin callers invoke
- * the plain exported `insertIntoWishDraft(text)` setter, and the single always-mounted
- * `WishButton` (`ActionBar.Item` — the global action bar mounts its two locations
- * mutually-exclusively, so it is never double-mounted) renders the popover as
- * controlled state read via `useSyncExternalStore`. The store is the single source of
- * truth — no local `useState`/effect in the button — so there is no setState-in-effect.
+ * the plain exported `insertIntoWishDraft(text)` setter, and each surface
+ * renders the draft as controlled state read via `useWishSurface`. The store is
+ * the single source of truth — no local `useState`/effect in the button — so
+ * there is no setState-in-effect.
  *
  * What travels is an *insertion request*, not seed text: every caller is attaching
  * something (a picked UI element, a drawn screenshot) to whatever the user has
- * already drafted, which the popover's insert funnel adds at the caret. A plain
+ * already drafted, which the draft's insert funnel adds at the caret. A plain
  * text value used to mean "replace the head card", which silently destroyed a
  * draft in progress.
  *
  * The snapshot is a stable object ref (a fresh object only on a real state change), so
  * `useSyncExternalStore` never loops — mirrors the composition/imperative-dialog stores.
  */
-interface WishOpenState {
-  open: boolean;
-  insert: TaskDraftInsert | undefined;
-}
 
-// eslint-disable-next-line scoped-store/no-module-mutable-store -- one Wish draft per page: the global action bar mounts its button once (its two hosts are mutually exclusive, and neither draws on a phone, where the one phone action button draws the Wish sheet instead), and every caller targets that one draft
-let state: WishOpenState = { open: false, insert: undefined };
+/** A surface that draws the Wish draft. */
+export type WishSurface = "popover" | "sheet";
+
+/** An outside open goes to the first of these that is drawn. */
+const OUTSIDE_OPEN_ORDER: readonly WishSurface[] = ["popover", "sheet"];
+
+type WishOpenState =
+  | { open: false; insert: undefined }
+  | { open: true; on: WishSurface; insert: TaskDraftInsert | undefined };
+
+const CLOSED: WishOpenState = { open: false, insert: undefined };
+
+// eslint-disable-next-line scoped-store/no-module-mutable-store -- one Wish draft per page: the global action bar mounts its button once (its two hosts are mutually exclusive) and the phone action button its sheet once, the store says which of the two shows the draft, and every caller targets that one draft
+let state: WishOpenState = CLOSED;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -52,32 +62,52 @@ function emit(): void {
 export type WishOpenResult = "opened" | "not-drawn";
 
 /**
- * How many surfaces draw the Wish draft whenever it is open — the toolbar
- * popover (`WishButton`), the phone action button's Wish sheet (through
- * `wishOpenState.present`). The draft is open only while one does: an
- * outside open with none is refused, and the last one leaving closes it. So
- * an open can never wait unseen and pop up later, in another app.
+ * How many of each surface draw the Wish draft whenever it is open there. The
+ * draft is open only on a surface that does: an outside open with none is
+ * refused, and the last one of the surface showing it leaving hands it to the
+ * other surface, or closes it. So an open can never wait unseen and pop up
+ * later, in another app.
  */
-let presenters = 0;
+const presenters: Record<WishSurface, number> = { popover: 0, sheet: 0 };
+
+const drawnSurface = (): WishSurface | undefined =>
+  OUTSIDE_OPEN_ORDER.find((surface) => presenters[surface] > 0);
 
 /**
- * A surface that draws the Wish draft whenever it is open, from now until the
- * returned release. Released last, the draft closes — after the current
- * commit, so a surface handing over to another (the popover replacing the
- * phone sheet as the window widens past 768px) keeps it open.
+ * `surface` draws the Wish draft whenever it is open there, from now until
+ * the returned release. When the last one of the surface showing the draft is
+ * released, the draft moves to the other surface if it is drawn, else closes —
+ * after the current commit, so a surface handing over to another (the popover
+ * replacing the phone sheet as a tablet's window widens past 768px) keeps it
+ * open.
  */
-export function presentWish(): () => void {
-  presenters += 1;
+export function presentWish(surface: WishSurface): () => void {
+  presenters[surface] += 1;
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    presenters -= 1;
-    if (presenters > 0) return;
+    presenters[surface] -= 1;
+    if (presenters[surface] > 0) return;
     queueMicrotask(() => {
-      if (presenters === 0) setWishOpen(false);
+      if (!state.open || presenters[state.on] > 0) return;
+      const next = drawnSurface();
+      state = next === undefined ? CLOSED : { ...state, on: next };
+      emit();
     });
   };
+}
+
+/** Open the draft from outside: where it is open, else the surface an
+ *  outside open prefers. */
+function openFromOutside(
+  insert: (was: TaskDraftInsert | undefined) => TaskDraftInsert | undefined,
+): WishOpenResult {
+  const on = state.open ? state.on : drawnSurface();
+  if (on === undefined) return "not-drawn";
+  state = { open: true, on, insert: insert(state.insert) };
+  emit();
+  return "opened";
 }
 
 /**
@@ -87,10 +117,7 @@ export function presentWish(): () => void {
  * the draft here (nothing opened, nothing inserted).
  */
 export function insertIntoWishDraft(text: string): WishOpenResult {
-  if (presenters === 0) return "not-drawn";
-  state = { open: true, insert: draftInsert(text) };
-  emit();
-  return "opened";
+  return openFromOutside(() => draftInsert(text));
 }
 
 /**
@@ -100,13 +127,7 @@ export function insertIntoWishDraft(text: string): WishOpenResult {
  * the draft here.
  */
 export function openWish({ seed }: { seed?: string } = {}): WishOpenResult {
-  if (presenters === 0) return "not-drawn";
-  state = {
-    open: true,
-    insert: seed === undefined ? state.insert : draftSeed(seed),
-  };
-  emit();
-  return "opened";
+  return openFromOutside((was) => (seed === undefined ? was : draftSeed(seed)));
 }
 
 /**
@@ -117,20 +138,25 @@ export function openWish({ seed }: { seed?: string } = {}): WishOpenResult {
  */
 export function takeWishInsert(id: number): void {
   if (state.insert?.id !== id) return;
-  state = { open: state.open, insert: undefined };
+  state = { ...state, insert: undefined };
   emit();
 }
 
 /**
- * Controlled `onOpenChange` handler of a surface drawing the draft: opening
- * keeps the pending insert, closing clears it. Called by the surface itself
- * (its trigger, its bubble), so it is drawn by the open it asks for.
+ * Controlled `onOpenChange` handler of surface `surface`: opening shows the
+ * draft there (keeping the pending insert), closing closes it — only when it
+ * is open there, so a surface not showing it cannot close it under the other.
+ * Called by the surface itself (its trigger, its bubble), so it is drawn by
+ * the open it asks for.
  */
-export function setWishOpen(open: boolean): void {
-  if (open === state.open) return;
-  state = open
-    ? { open: true, insert: state.insert }
-    : { open: false, insert: undefined };
+export function setWishOpen(surface: WishSurface, open: boolean): void {
+  if (open) {
+    if (state.open && state.on === surface) return;
+    state = { open: true, on: surface, insert: state.insert };
+  } else {
+    if (!state.open || state.on !== surface) return;
+    state = CLOSED;
+  }
   emit();
 }
 
@@ -142,32 +168,42 @@ function subscribeWishOpen(listener: () => void): () => void {
   };
 }
 
+const isOpenOn = (surface: WishSurface): boolean =>
+  state.open && state.on === surface;
+
 /**
  * The store as the phone action button reads it (`PhoneActions.Action`
- * `open`): the Wish sheet is open while the Wish draft is, so `openWish()`
- * and `insertIntoWishDraft()` open it on a phone.
+ * `open`): the Wish sheet is open while the Wish draft is open there, so
+ * `openWish()` and `insertIntoWishDraft()` open it on a phone.
  */
 export const wishOpenState: PhoneActionOpenState = {
   subscribe: subscribeWishOpen,
-  isOpen: () => state.open,
-  setOpen: setWishOpen,
-  present: presentWish,
+  isOpen: () => isOpenOn("sheet"),
+  setOpen: (open) => setWishOpen("sheet", open),
+  present: () => presentWish("sheet"),
 };
 
-/** `useSyncExternalStore` snapshot — the current open state (stable ref between changes). */
+/** `useSyncExternalStore` snapshot — the current state (stable ref between changes). */
 function getWishOpenState(): WishOpenState {
   return state;
 }
 
 /**
- * The popover's open state and pending insertion, re-rendering on change. A
- * static render reads the store as it stands (closed, unless something opened
- * it): it is never hydrated, so there is no client value to match.
+ * Surface `surface`'s view of the draft — open while the draft is open there,
+ * and the insertion pending for it — re-rendering on change. A static render
+ * reads the store as it stands (closed, unless something opened it): it is
+ * never hydrated, so there is no client value to match.
  */
-export function useWishOpenState(): WishOpenState {
-  return useSyncExternalStore(
+export function useWishSurface(surface: WishSurface): {
+  open: boolean;
+  insert: TaskDraftInsert | undefined;
+} {
+  const snapshot = useSyncExternalStore(
     subscribeWishOpen,
     getWishOpenState,
     getWishOpenState,
   );
+  return snapshot.open && snapshot.on === surface
+    ? { open: true, insert: snapshot.insert }
+    : { open: false, insert: undefined };
 }

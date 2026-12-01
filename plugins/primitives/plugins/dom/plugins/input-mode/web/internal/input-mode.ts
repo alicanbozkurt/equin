@@ -8,6 +8,7 @@ import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage
 import {
   forcedTouchMode,
   INSTALLED_WINDOW_QUERY,
+  MOUSE_QUERY,
   PHONE_QUERY,
   PHONE_WINDOW_NAME,
   resolveTouch,
@@ -116,6 +117,18 @@ export function isFingerPointer(pointerType: string): boolean {
  */
 export function useIsPhone(): boolean {
   return useMediaQuery(PHONE_QUERY, false);
+}
+
+/**
+ * Whether the device is driven by a mouse or a trackpad ({@link MOUSE_QUERY}): a real
+ * device signal, independent of the window's width and of Touch mode — a
+ * laptop's phone window, or a tab narrowed to a phone's width with Touch mode
+ * on, still has one; a real phone has none. For desktop tools kept on a
+ * laptop testing the phone layout (the floating action bar beside the phone
+ * action button). Static render: false.
+ */
+export function useHasMouse(): boolean {
+  return useMediaQuery(MOUSE_QUERY, false);
 }
 
 /**

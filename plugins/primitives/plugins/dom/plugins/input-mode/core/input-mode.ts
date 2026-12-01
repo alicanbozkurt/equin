@@ -20,6 +20,18 @@
 export const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
 
 /**
+ * The device's primary pointer is a mouse or a trackpad: precise, and it
+ * hovers — a laptop, a desktop, a touch laptop (its trackpad) — whatever the
+ * window's size and whatever Touch mode forces (Touch mode changes what the
+ * app draws, never what the browser reports). A phone's primary pointer is
+ * the finger, even with a stylus or a Bluetooth mouse paired. For desktop
+ * tools that should stay on a laptop testing the phone layout (the floating
+ * action bar, its element picker), never for how the user is pointing right
+ * now (that is {@link TOUCH_QUERY}, which Touch mode overrides).
+ */
+export const MOUSE_QUERY = "(pointer: fine) and (hover: hover)";
+
+/**
  * A viewport narrower than this, in CSS pixels, is a phone's — Tailwind's
  * `md` breakpoint (48rem), so `phone:` and `md:` meet with no gap between
  * them, even at a fractional width (browser zoom).

@@ -16,7 +16,10 @@ import { useRef, useState, type ReactNode } from "react";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useDragGesture } from "@plugins/primitives/plugins/dom/plugins/movable/web";
 import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
-import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import {
+  useHasMouse,
+  useIsPhone,
+} from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { chromeThemeScope } from "@plugins/apps-core/plugins/chrome-theme/web";
 import { ActionBar } from "@plugins/shell/plugins/action-bar/web";
 import { actionBarConfig } from "../../shared/config";
@@ -204,7 +207,10 @@ function FloatingBar({
   // pointer enters to unfold the bar. Registered here, outside FloatingAction's
   // popup scope, so a tour step on it does not hold the bar open: the user is
   // asked to hover it and see it unfold.
-  const anchorRef = useHintAnchor(actionBarAnchor);
+  //
+  // At a phone's width (a laptop testing it: the bar floats beside the phone
+  // button) the phone button holds the anchor, as the tour's phone text says.
+  const anchorRef = useHintAnchor(useIsPhone() ? null : actionBarAnchor);
   const setHitbox = (el: HTMLDivElement | null) => {
     hitboxRef.current = el;
     anchorRef(el);
@@ -376,7 +382,8 @@ function FloatingBar({
 
 /**
  * Floating overlay host (mounted at `Core.Root`, outside any transformed
- * ancestor). Renders only when **unpinned** — i.e. in fullscreen (solo) mode: a top-right `z-popover` overlay
+ * ancestor). Renders when **unpinned** — i.e. in fullscreen (solo) mode — and,
+ * at a phone's width, on a device with a mouse in every mode: a top-right `z-popover` overlay
  * collapsed to the health dot that hover-expands the action row leftward
  * (the dot stays in the corner, under the pointer); clicking the dot opens the
  * health report.
@@ -387,16 +394,23 @@ function FloatingBar({
 export function FloatingActionBarHost() {
   const { enabled } = useConfig(actionBarConfig);
   const pinned = useActionBarPinned();
-  // On a phone the bar is not drawn: nothing sits in the top-right corner
-  // over the app's header. Its items are the phone action button's More
-  // sheet, its health dot that button's badge (`../phone`).
+  // At a phone's width the bar's items are the phone action button's More
+  // sheet, its health dot that button's badge (`../phone`), and the docked
+  // strip is not drawn. A real phone draws no bar at all: nothing sits in the
+  // top-right corner over the app's header. A device with a mouse (a laptop
+  // testing the phone layout: a narrowed tab, the phone window) keeps the
+  // floating dot beside the phone button — Wish and the element picker are
+  // how its user sends feedback on what they test — whatever the surface
+  // mode, since the docked strip has stepped aside.
   const isPhone = useIsPhone();
+  const hasMouse = useHasMouse();
+  const floats = isPhone ? hasMouse : !pinned;
 
   // A chromeless embed (`?embed=1`, see `primitives/embed`) has no chrome at
   // all, so the floating overlay stays out too. (The docked host needs no
   // branch: it lives in the tab bar, which a chromeless embed does not
   // render.) An embed that keeps its chrome (`?embed=chrome`) draws it.
-  if (!enabled || pinned || isPhone || isChromelessDocument()) return null;
+  if (!enabled || !floats || isChromelessDocument()) return null;
 
   return (
     // The bar is chrome wherever it is mounted: floating over the app it still

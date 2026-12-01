@@ -10,7 +10,7 @@ import { TaskDraftPopover } from "@plugins/tasks/plugins/task-draft-form/web";
 import {
   presentWish,
   setWishOpen,
-  useWishOpenState,
+  useWishSurface,
 } from "../internal/open-store";
 import {
   WISHES_CATEGORY_ID,
@@ -20,6 +20,7 @@ import {
   wishSent,
 } from "../../core";
 import { emitHintSignal, useHintAnchor } from "@plugins/hints/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { WishSlots } from "../slots";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -33,7 +34,9 @@ const sparkIcon = symbol("flare");
 /** What the onboarding tour points at inside the open popover. */
 const HINT_ANCHORS = { panel: wishPanelAnchor, send: wishSendAnchor };
 
-const closeWish = () => setWishOpen(false);
+const closeWish = () => setWishOpen("popover", false);
+const setPopoverOpen = (open: boolean) => setWishOpen("popover", open);
+const presentPopover = () => presentWish("popover");
 
 /**
  * The Wish pill: the Wish button (opening the draft popover) joined with
@@ -46,21 +49,23 @@ const closeWish = () => setWishOpen(false);
  * brighten on hover.
  */
 export function WishButton() {
-  const { open, insert } = useWishOpenState();
+  const { open, insert } = useWishSurface("popover");
   const segments = WishSlots.Segment.useContributions();
   const headerActions = WishSlots.HeaderAction.useContributions();
   const footerActions = WishSlots.FooterAction.useContributions();
-  const anchorRef = useHintAnchor(wishButtonAnchor);
+  // At a phone's width the phone button's Wish holds the tour's anchor: this
+  // button is drawn there only beside it, on a laptop testing the phone.
+  const anchorRef = useHintAnchor(useIsPhone() ? null : wishButtonAnchor);
   // The popover draws the draft whenever it is open: while this button is
   // mounted, an outside open (`openWish`) has somewhere to show.
-  useEffect(presentWish, []);
+  useEffect(presentPopover, []);
 
   return (
     <ButtonGroup shape="pill">
       <TaskDraftPopover
         filedFrom={asPluginId("wish")}
         open={open}
-        onOpenChange={setWishOpen}
+        onOpenChange={setPopoverOpen}
         trigger={
           <Button ref={anchorRef} variant="ghost" className="text-foreground">
             <Icon

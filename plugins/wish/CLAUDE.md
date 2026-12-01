@@ -17,7 +17,7 @@
   - Contributes:
     - `ActionBar.Item` → `WishButton`
     - `PhoneActions.Action` "Wish" → `WishSheet`
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/task-draft-form` ×10
     - `tasks/launch-options` ×4
     - `primitives/css/ui-kit` ×3
@@ -27,6 +27,7 @@
     - `apps-core/phone-actions.PhoneActions`
     - `infra/endpoints.useFetchEndpoint`
     - `primitives/css/text.Text`
+    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/slot-render.renderIsolated`
     - `shell/action-bar.ActionBar`
