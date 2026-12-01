@@ -10,8 +10,7 @@ export const sourcePagePromptsConfig = defineConfig({
       label: "Source page",
       description:
         "Told to a task's agents about the page the task was filed from.",
-      default:
-        "The user was on {{url}} when filing this task. The request may be about something else.",
+      default: "The user was on {{url}} when filing this task.",
       rows: 2,
       variables: [{ name: "url", description: "the page's URL" }],
     }),

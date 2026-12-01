@@ -1,5 +1,5 @@
-// @hash faa8efe7fc8f
+// @hash fa4164a0a373
 {
   // Told to a task's agents about the page the task was filed from. Filled at each use: {{url}} (the page's URL).
-  "sourcePage": "The user was on {{url}} when filing this task. The request may be about something else."
+  "sourcePage": "The user was on {{url}} when filing this task."
 }
