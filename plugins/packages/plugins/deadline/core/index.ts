@@ -9,4 +9,6 @@ export type {
   AwakeDeadlineOptions,
 } from "./internal/awake-deadline";
 export { wallNow } from "./internal/wall-now";
+export { armWallInstant } from "./internal/wall-instant";
+export type { WallInstantOptions } from "./internal/wall-instant";
 export type { WallClockReason } from "./internal/wall-now";

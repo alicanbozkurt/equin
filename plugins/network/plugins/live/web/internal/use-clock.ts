@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { armWallInstant } from "@plugins/packages/plugins/deadline/core";
 import {
   clockParamAt,
   pinNow,
@@ -10,7 +11,11 @@ import {
 // the pin changes — a quantum boundary, the next local midnight, the turn of
 // a billing month. Not the polling the repo bans: the instant is known in
 // advance (a property of the calendar), nothing is asked on wake, and the read
-// it feeds is a new tuple pushed by the server like any other.
+// it feeds is a new tuple pushed by the server like any other. The timer is
+// armed at the INSTANT (`armWallInstant`), never as a raw delay: a month's turn
+// is up to 31 days away, past setTimeout's ~24.8-day range, and a raw timer
+// fired at once — re-pinning, re-rendering and re-arming every frame
+// (report-1796147084-kewy88, /places at ~70 commits/s on 2026-12-01).
 
 /**
  * `now` floored to `quantumMs`, re-pinned at each quantum boundary — what a
@@ -29,11 +34,7 @@ export function useClockPin(quantumMs: number | null): number | null {
     // quantum it is leaving. A read taken long ago (before a quantum
     // appeared) has its boundary in the past: the timer fires at once.
     const next = pinNow(at, quantumMs) + quantumMs;
-    const timer = setTimeout(
-      () => setAt(Date.now()),
-      Math.max(0, next - Date.now() + 50),
-    );
-    return () => clearTimeout(timer);
+    return armWallInstant(next + 50, () => setAt(Date.now()), "schedule");
   }, [quantumMs, at]);
   return quantumMs === null ? null : pinNow(at, quantumMs);
 }
@@ -47,11 +48,11 @@ export function useClockPin(quantumMs: number | null): number | null {
 export function useClockParam(param: ClockParam): string {
   const [at, setAt] = useState(() => clockParamAt(param.clock, new Date()));
   useEffect(() => {
-    const timer = setTimeout(
+    return armWallInstant(
+      at.changesAt.getTime() + 50,
       () => setAt(clockParamAt(param.clock, new Date())),
-      Math.max(0, at.changesAt.getTime() - Date.now() + 50),
+      "schedule",
     );
-    return () => clearTimeout(timer);
   }, [param, at]);
   return at.value;
 }

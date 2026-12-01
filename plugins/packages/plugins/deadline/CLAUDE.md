@@ -10,6 +10,16 @@ its handle on `work` and decides what a still-running promise means (keep a
 memo, report it, leave it running). Use it for an await with no timeout option
 of its own — a module import, a run a bug may never settle.
 
+## `armWallInstant(atMs, onReached, reason)`
+
+A timer to a wall-clock INSTANT (a calendar boundary, a schedule's run-at) —
+the wall twin of `armAwakeDeadline`: a sleep that passes the instant fires it
+on wake. It re-arms in steps of at most 2^31 − 1 ms, so an instant more than
+~24.8 days away waits instead of firing at once, as a raw `setTimeout` does.
+That overflow made network/live's month clock (`useClockParam`) fire, re-render
+and re-arm every frame on 2026-12-01, 31 days before the turn of the month
+(report-1796147084-kewy88). Takes the instant, never a delay.
+
 ## `deadline/no-wall-clock-deadline` (lint)
 
 A `setTimeout` whose callback gives up on work — calls `reject`, `.abort()`,
@@ -75,15 +85,15 @@ Used by `infra/safe-fetch/browser-fetch` (the Playwright import) and
 
 - Description: Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
 - Cross-plugin:
-  - Imported by: 91 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 92 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×25
     - `apps` ×15
     - `debug` ×14
     - `framework` ×13
     - `conversations` ×5
     - `database` ×3
+    - `network` ×3
     - `integrations` ×2
-    - `network` ×2
     - `packages` ×2
     - `tasks` ×2
     - `auth`
@@ -99,8 +109,10 @@ Used by `infra/safe-fetch/browser-fetch` (the Playwright import) and
     - `AwakeClock`
     - `AwakeDeadlineOptions`
     - `WallClockReason`
+    - `WallInstantOptions`
   - Exports (values):
     - `armAwakeDeadline`
+    - `armWallInstant`
     - `awakeClock`
     - `awakeTimeoutSignal`
     - `wallNow`

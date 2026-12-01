@@ -1,3 +1,5 @@
+import { MAX_TIMER_MS } from "./max-timer";
+
 /**
  * A clock that pauses while the machine sleeps, in ms. `performance.now()`
  * is one on every host this code runs on — Bun and the browser read
@@ -11,9 +13,6 @@
 export type AwakeClock = () => number;
 
 export const awakeClock: AwakeClock = () => performance.now();
-
-/** The longest delay a timer takes as asked: past it, `setTimeout` fires in 1 ms. */
-const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export interface AwakeDeadlineOptions {
   /** A reading of `clock` the budget runs from (default: now). */
