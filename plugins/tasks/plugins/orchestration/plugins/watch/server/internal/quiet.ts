@@ -1,8 +1,35 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type { DbExecutor } from "@plugins/database/server";
 import { QUIET_EVENT_KIND, watchEventIdKind, type WatchId } from "../../core";
-import { getWatch, isWatchLive, subtreeActive } from "./queries";
+import { getWatch, isWatchLive, subtreeActivity } from "./queries";
 import { _taskWatches, _watchInbox } from "./tables";
+
+/**
+ * Whether an agent that reads idle is about to take a turn on its own —
+ * conversations/automatic-turn's `automaticTurnComing`, passed in by the
+ * machine half (that barrel is not portable).
+ */
+export type TurnComing = (
+  conversationId: string,
+  exec: DbExecutor,
+) => Promise<boolean>;
+
+/** Quiet: nothing busy, nothing armed that can launch, and no idle agent a
+ * turn is about to reach — its status lags a queued compaction and a turn
+ * typed and not started (2026-12-01: two supervisors told "quiet" in the
+ * instant between a worker queuing a compaction and the `/compact`). */
+async function subtreeQuiet(
+  exec: DbExecutor,
+  taskId: string,
+  exceptConversationId: string | null,
+  turnComing: TurnComing,
+): Promise<boolean> {
+  const activity = await subtreeActivity(exec, taskId, exceptConversationId);
+  if (activity.kind === "active") return false;
+  for (const conversationId of activity.idle)
+    if (await turnComing(conversationId, exec)) return false;
+  return true;
+}
 
 export type QuietOutcome =
   | "not-live"
@@ -25,14 +52,16 @@ export type QuietOutcome =
 export async function evaluateQuiet(
   exec: DbExecutor,
   watchId: WatchId,
+  turnComing: TurnComing,
 ): Promise<QuietOutcome> {
   const watch = await getWatch(exec, watchId);
   if (watch === null || !(await isWatchLive(exec, watchId))) return "not-live";
-  const quiet = !(await subtreeActive(
+  const quiet = await subtreeQuiet(
     exec,
     watch.taskId,
     watch.watcherConversationId,
-  ));
+    turnComing,
+  );
   // Not quiet now: no `quiet` row may wait to be delivered, whatever the
   // flag said — the flag can already read busy while one waits (a row
   // re-routed from a watch below, or one recorded before a flip this check

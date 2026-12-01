@@ -13,7 +13,7 @@ import type {
 import { QUIET_EVENT_KIND, type WatchEvent, type WatchId } from "../../core";
 import type { WatchHandlerEntry } from "./contributions";
 import { getWatch, isWatchLive, nearestLiveWatch } from "./queries";
-import { evaluateQuiet } from "./quiet";
+import { evaluateQuiet, type TurnComing } from "./quiet";
 import { _watchInbox } from "./tables";
 
 /** What delivery reads and does outside the inbox: ports, so a test drives the
@@ -22,6 +22,8 @@ export interface DeliverPorts {
   /** Whether an automatic turn may be typed into the watcher conversation
    * now (conversations/automatic-turn), read on the delivery's transaction. */
   readiness(conversationId: string, exec: DbExecutor): Promise<TurnReadiness>;
+  /** Whether an idle agent is about to take a turn (`evaluateQuiet`). */
+  turnComing: TurnComing;
   /** Submit one `event` turn. `onRecorded` runs on the transaction that
    * records it in the turn ledger (a throw rolls that record back, typing
    * nothing). `duplicate`: the ledger had `turnId` already, so `onRecorded`
@@ -240,7 +242,7 @@ export async function claimDelivery(
   // (the watcher was held): asked again now, a subtree that came back to life
   // withdraws it (evaluateQuiet) rather than telling the watcher it is idle.
   if (rows.some((r) => r.kind === QUIET_EVENT_KIND)) {
-    await evaluateQuiet(exec, watchId);
+    await evaluateQuiet(exec, watchId, ports.turnComing);
     rows = await undelivered(exec, watchId);
   }
   if (rows.length === 0) return { kind: "empty" };

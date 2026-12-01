@@ -236,39 +236,59 @@ export async function getWatch(
   return row ?? null;
 }
 
+/** What runs in a subtree, as far as its rows say. */
+export type SubtreeActivity =
+  | { kind: "active" }
+  /** Nothing busy and nothing armed that can launch. `idle`: its agents at
+   * rest (`waiting`, waiting on nobody) — one may still be about to take a
+   * turn its status does not show yet; `evaluateQuiet` asks its caller. */
+  | { kind: "at-rest"; idle: string[] };
+
 /**
- * Whether anything still runs or will run on its own in `taskId`'s subtree
- * (itself included): an agent busy on one of its tasks (other than
+ * What still runs or will run on its own in `taskId`'s subtree (itself
+ * included): an agent busy on one of its tasks (other than
  * `exceptConversationId`, the watcher's own), or an armed task that can
- * launch (not blocked, held or dropped).
+ * launch (not blocked, held or dropped) — else its idle agents.
  */
-export async function subtreeActive(
+export async function subtreeActivity(
   exec: DbExecutor,
   taskId: string,
   exceptConversationId: string | null,
-): Promise<boolean> {
+): Promise<SubtreeActivity> {
   const [row] = await executeRows(exec, {
     label: "watch subtree activity",
     query: sql`WITH RECURSIVE sub(id) AS (
           SELECT ${taskId}::text
           UNION
           SELECT c.id FROM ${_tasks} c JOIN sub ON c.folder_id = sub.id
+        ),
+        convs AS (
+          SELECT cv.id, cv.status, cv.waiting_for FROM sub
+            JOIN ${_attempts} a ON a.task_id = sub.id
+            JOIN ${_conversations} cv ON cv.attempt_id = a.id
+           WHERE ${exceptConversationId}::text IS NULL
+              OR cv.id <> ${exceptConversationId}::text
         )
         SELECT EXISTS (
-                 SELECT 1 FROM sub
-                   JOIN ${_attempts} a ON a.task_id = sub.id
-                   JOIN ${_conversations} cv ON cv.attempt_id = a.id
-                  WHERE cv.status IN ${sqlList(BUSY_STATUSES)}
-                    AND (${exceptConversationId}::text IS NULL
-                         OR cv.id <> ${exceptConversationId}::text)
+                 SELECT 1 FROM convs WHERE status IN ${sqlList(BUSY_STATUSES)}
                ) AS busy,
+               COALESCE((
+                 SELECT array_agg(id) FROM convs
+                  WHERE status = 'waiting' AND waiting_for IS NULL
+               ), ARRAY[]::text[]) AS idle,
                COALESCE(array_agg(sub.id), ARRAY[]::text[]) AS ids
           FROM sub`,
-    row: z.object({ busy: z.boolean(), ids: z.array(z.string()) }),
+    row: z.object({
+      busy: z.boolean(),
+      idle: z.array(z.string()),
+      ids: z.array(z.string()),
+    }),
   });
   if (!row) throw new Error("watch subtree activity returned no row");
-  if (row.busy) return true;
-  return (await listLaunchableArmedIn(row.ids, exec)).length > 0;
+  if (row.busy) return { kind: "active" };
+  if ((await listLaunchableArmedIn(row.ids, exec)).length > 0)
+    return { kind: "active" };
+  return { kind: "at-rest", idle: row.idle };
 }
 
 /**
@@ -284,7 +304,12 @@ export async function watchTask(
   const watcherKey = watcherKeyOf(watcher);
   const watcherConversationId =
     watcher.kind === "conversation" ? watcher.conversationId : null;
-  const quiet = !(await subtreeActive(exec, taskId, watcherConversationId));
+  // From the rows alone: an idle agent about to take a turn is left to the
+  // next evaluateQuiet, which only a flip makes speak — a start read quiet
+  // here and busy there raises nothing.
+  const quiet =
+    (await subtreeActivity(exec, taskId, watcherConversationId)).kind ===
+    "at-rest";
   const [inserted] = await exec
     .insert(_taskWatches)
     .values({

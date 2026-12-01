@@ -47,6 +47,19 @@ carries `waitingFor` / `previousWaitingFor`), and the end of another plugin's
 pending turn (that turn makes the agent busy, then idle). A held sender
 subscribes to it and asks again.
 
+**About to take a turn** — `automaticTurnComing(conversationId, exec)`: an
+agent that reads idle (`waiting`, `waitingFor` unset) holding a turn typed and
+not started (turn-ledger `typing` / `typed`) or a `PendingTurn`. Its status
+lags both — the reconciler moves it back to `working` only after the send —
+so a reader asking "is this agent at rest?" (a watch deciding its subtree is
+quiet) asks this too. 2026-12-01: two supervisors were told "quiet" in the
+instant between a worker queuing a compaction and the `/compact` reaching it.
+Pending turns are read before the ledger: a sender clears its pending state
+only after its turns are typed. Known gaps (no status change re-asks): a turn
+that fails to send while the agent stays `waiting`, a `held` turn riding a
+hibernation resume, and a PendingTurn whose sender never runs — the last keeps
+a watch from going quiet until it is sent or dropped.
+
 User turns do not ask: what a person types is their call (`submitTurn` withdraws
 a waiting question for it). This plugin names no sender and no contributor.
 
@@ -54,11 +67,12 @@ a waiting question for it). This plugin names no sender and no contributor.
 
 ## Plugin reference
 
-- Description: Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an automatic turn never resumes one), the agent is busy, waits on the user (waitingFor), or another plugin's PendingTurn contribution says a turn of its own goes first; ready otherwise; and submitAutomaticTurn, the send after a `ready`, which answers a conversation that stopped in between as the same held: stopped (never a throw). Every automatic sender asks it, so two senders woken by the same status change cannot type into each other's turn. Names no sender.
+- Description: Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an automatic turn never resumes one), the agent is busy, waits on the user (waitingFor), or another plugin's PendingTurn contribution says a turn of its own goes first; ready otherwise; automaticTurnComing — whether an agent that reads idle is about to take a turn on its own (one typed and not started, or a PendingTurn), which its lagging status does not show yet; and submitAutomaticTurn, the send after a `ready`, which answers a conversation that stopped in between as the same held: stopped (never a throw). Every automatic sender asks it, so two senders woken by the same status change cannot type into each other's turn. Names no sender.
 - Server:
   - Uses:
     - `conversations.submitTurn`
     - `conversations.TurnSubmission`
+    - `conversations/turn-ledger.hasTurnInFlight`
     - `database.db`
     - `database.DbExecutor`
     - `tasks/tasks-core._conversations`
@@ -70,6 +84,7 @@ a waiting question for it). This plugin names no sender and no contributor.
     - `StoppedTurn`
     - `TurnReadiness`
   - Exports (values):
+    - `automaticTurnComing`
     - `automaticTurnReadiness`
     - `PendingTurn`
     - `submitAutomaticTurn`

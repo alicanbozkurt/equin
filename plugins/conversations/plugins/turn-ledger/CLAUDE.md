@@ -348,6 +348,7 @@ withdrawn).
 - Cross-plugin:
   - Imported by:
     - `conversations`
+    - `conversations/automatic-turn`
     - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
     - `conversations/conversation-view/pending-turn`
     - `conversations/conversation-view/push-and-exit`

@@ -20970,11 +20970,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `active-data/conv`
           - `conversations/conversations-view/data-view`
           - `conversations/conversations-view/data-view/history`
-    - **`automatic-turn`** — Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an automatic turn never resumes one), the agent is busy, waits on the user (waitingFor), or another plugin's PendingTurn contribution says a turn of its own goes first; ready otherwise; and submitAutomaticTurn, the send after a `ready`, which answers a conversation that stopped in between as the same held: stopped (never a throw). Every automatic sender asks it, so two senders woken by the same status change cannot type into each other's turn. Names no sender.
+    - **`automatic-turn`** — Whether the app may type an automatic turn into a conversation now: automaticTurnReadiness(conversationId, { own? }) — held while the conversation is stopped (gone / done — no agent, and an automatic turn never resumes one), the agent is busy, waits on the user (waitingFor), or another plugin's PendingTurn contribution says a turn of its own goes first; ready otherwise; automaticTurnComing — whether an agent that reads idle is about to take a turn on its own (one typed and not started, or a PendingTurn), which its lagging status does not show yet; and submitAutomaticTurn, the send after a `ready`, which answers a conversation that stopped in between as the same held: stopped (never a throw). Every automatic sender asks it, so two senders woken by the same status change cannot type into each other's turn. Names no sender.
       - Server:
         - Uses:
           - `conversations.submitTurn`
           - `conversations.TurnSubmission`
+          - `conversations/turn-ledger.hasTurnInFlight`
           - `database.db`
           - `database.DbExecutor`
           - `tasks/tasks-core._conversations`
@@ -20986,6 +20987,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `StoppedTurn`
           - `TurnReadiness`
         - Exports (values):
+          - `automaticTurnComing`
           - `automaticTurnReadiness`
           - `PendingTurn`
           - `submitAutomaticTurn`
@@ -27287,6 +27289,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `conversations`
+          - `conversations/automatic-turn`
           - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
           - `conversations/conversation-view/pending-turn`
           - `conversations/conversation-view/push-and-exit`

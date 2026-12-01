@@ -40,6 +40,11 @@ import { _taskWatches, _watchInbox, tasksManager } from "./tables";
 
 type Tx = DbExecutor;
 
+/** The idle agents a turn is about to reach (automatic-turn's
+ * `automaticTurnComing`, tested there): set by the test. */
+const coming = new Set<string>();
+const turnComing = async (conversationId: string) => coming.has(conversationId);
+
 let seq = 0;
 const uid = (k: string) => `wt${k}-${Date.now()}-${++seq}`;
 
@@ -97,6 +102,7 @@ function fakePorts(state: Map<string, TurnReadiness> = new Map()) {
   const batches: WatchEvent[][] = [];
   const ports: DeliverPorts = {
     readiness: async (id) => state.get(id) ?? { kind: "ready" },
+    turnComing,
     submit: async (conversationId, turnId, text, onRecorded) => {
       if (turns.some((t) => t.turnId === turnId)) return { kind: "duplicate" };
       // The hook first, as on the ledger's transaction: a throw records nothing.
@@ -277,8 +283,8 @@ describe("quiet", () => {
       const initiallyQuiet = w.quiet;
 
       await setStatus(tx, worker, "waiting");
-      const first = await evaluateQuiet(tx, w.id);
-      const again = await evaluateQuiet(tx, w.id);
+      const first = await evaluateQuiet(tx, w.id, turnComing);
+      const again = await evaluateQuiet(tx, w.id, turnComing);
 
       // An armed task blocked by an unresolved prerequisite launches nothing.
       const armedBlocked = await task(tx, root);
@@ -286,16 +292,16 @@ describe("quiet", () => {
       await tx.execute(sql`
         INSERT INTO task_dependencies (task_id, depends_on_task_id, created_at)
         VALUES (${armedBlocked}, ${blocker}, now())`);
-      const withBlocked = await evaluateQuiet(tx, w.id);
+      const withBlocked = await evaluateQuiet(tx, w.id, turnComing);
 
       // An armed task that can launch keeps the subtree active.
       const armed = await task(tx, root);
       await arm(tx, armed);
-      const withArmed = await evaluateQuiet(tx, w.id);
+      const withArmed = await evaluateQuiet(tx, w.id, turnComing);
       await tx.execute(
         sql`DELETE FROM tasks_ext_auto_start WHERE parent_id = ${armed}`,
       );
-      const quietAgain = await evaluateQuiet(tx, w.id);
+      const quietAgain = await evaluateQuiet(tx, w.id, turnComing);
 
       return {
         initiallyQuiet,
@@ -319,6 +325,33 @@ describe("quiet", () => {
   });
 });
 
+describe("quiet while a turn is about to reach an idle agent", () => {
+  test("an idle agent a turn is about to reach keeps the subtree busy though it reads waiting; quiet once nothing is coming", async () => {
+    const got = await worktreeDbScenario(async (tx) => {
+      const root = await task(tx, null);
+      const child = await task(tx, root);
+      const watcherConv = await conversation(tx, root, "working");
+      const worker = await conversation(tx, child, "working");
+      const w = await watchTask(
+        root,
+        { kind: "conversation", conversationId: watcherConv },
+        tx,
+      );
+      // The agent queued a compaction and ended its turn: the `/compact` is
+      // on its way, the status not reconciled back yet.
+      coming.add(worker);
+      await setStatus(tx, worker, "waiting");
+      const queued = await evaluateQuiet(tx, w.id, turnComing);
+      // It started (busy) and ended: at rest, nothing coming.
+      coming.delete(worker);
+      const settled = await evaluateQuiet(tx, w.id, turnComing);
+      return { queued, settled };
+    });
+    expect(got.queued).toBe("unchanged");
+    expect(got.settled).toBe("became-quiet");
+  });
+});
+
 describe("quiet while an agent is starting", () => {
   test("a quiet held for a busy watcher is withdrawn at delivery when an agent launched meanwhile; the agent settling raises a fresh one", async () => {
     const fake = fakePorts();
@@ -336,7 +369,7 @@ describe("quiet while an agent is starting", () => {
       // The last child settled while the watcher was in a turn: correct then.
       await setStatus(tx, last, "done");
       fake.state.set(watcherConv, { kind: "held", reason: "busy" });
-      const recorded = await evaluateQuiet(tx, w.id);
+      const recorded = await evaluateQuiet(tx, w.id, turnComing);
       const held = await deliver(tx, w.id, fake.ports);
       // Still in that turn, the watcher files a child that launches at once.
       // No re-check runs (as when no trigger reached evaluateQuiet).
@@ -351,7 +384,7 @@ describe("quiet while an agent is starting", () => {
         .where(eq(_taskWatches.id, w.id));
       // The new agent settles: quiet is true again, and said once.
       await setStatus(tx, starting, "waiting");
-      const settled = await evaluateQuiet(tx, w.id);
+      const settled = await evaluateQuiet(tx, w.id, turnComing);
       const afterSettle = await deliver(tx, w.id, fake.ports);
       return {
         before,
@@ -389,12 +422,12 @@ describe("quiet while an agent is starting", () => {
         tx,
       );
       await setStatus(tx, worker, "waiting");
-      const quiet = await evaluateQuiet(tx, w.id);
+      const quiet = await evaluateQuiet(tx, w.id, turnComing);
       await routeEvents(tx, [
         { kind: "flagged", taskId: child, summary: "caveat" },
       ]);
       await conversation(tx, child, "starting");
-      const busy = await evaluateQuiet(tx, w.id);
+      const busy = await evaluateQuiet(tx, w.id, turnComing);
       const kinds = (await inbox(tx, w.id)).map((r) => r.kind);
       const out = await deliver(tx, w.id, fake.ports);
       return { quiet, busy, kinds, out: out.kind };

@@ -13,6 +13,8 @@ import {
   type DbExecutor,
 } from "@plugins/database/plugins/db-test-fixture/plugins/worktree-db/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
+import { turnIdKind } from "@plugins/conversations/plugins/turn-ledger/core";
+import { comingOn } from "./coming";
 import { readinessOn } from "./readiness";
 import type { PendingTurnEntry } from "./registry";
 
@@ -113,5 +115,49 @@ describe("automatic-turn readiness", () => {
     });
     expect(got.own).toEqual({ kind: "ready" });
     expect(got.after).toEqual({ kind: "ready" });
+  });
+
+  test("an idle agent a turn is about to reach: a pending turn or one typed and not started — never while busy, stopped or waiting on someone", async () => {
+    const pendingFor = new Set<string>();
+    const entries = [pendingEntry("compact", pendingFor)];
+    const got = await worktreeDbScenario(async (tx) => {
+      const idle = await conversation(tx, "waiting");
+      const typed = async (conversationId: string) => {
+        await tx.execute(sql`
+          INSERT INTO conversation_turns (id, conversation_id, kind, text, typed_text, state)
+          VALUES (${turnIdKind.mint()}, ${conversationId}, 'event', 'next', 'next', 'typed')`);
+      };
+      const atRest = await comingOn(tx, idle, entries);
+      pendingFor.add(idle);
+      const pending = await comingOn(tx, idle, entries);
+      pendingFor.delete(idle);
+      await typed(idle);
+      const inFlight = await comingOn(tx, idle, entries);
+
+      const stuck = await conversation(tx, "waiting", "stuck-turn");
+      await typed(stuck);
+      const gone = await conversation(tx, "gone");
+      pendingFor.add(gone);
+      const working = await conversation(tx, "working");
+      pendingFor.add(working);
+      return {
+        atRest,
+        pending,
+        inFlight,
+        stuck: await comingOn(tx, stuck, entries),
+        gone: await comingOn(tx, gone, entries),
+        working: await comingOn(tx, working, entries),
+        missing: await comingOn(tx, uid("nope"), entries),
+      };
+    });
+    expect(got).toEqual({
+      atRest: false,
+      pending: true,
+      inFlight: true,
+      stuck: false,
+      gone: false,
+      working: false,
+      missing: false,
+    });
   });
 });

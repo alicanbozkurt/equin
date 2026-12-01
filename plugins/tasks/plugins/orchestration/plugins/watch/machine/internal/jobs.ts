@@ -10,6 +10,7 @@ import {
 } from "@plugins/tasks/plugins/tasks-core/core";
 import { isActiveStatus, isAgentBusy } from "@plugins/conversations/core";
 import {
+  automaticTurnComing,
   automaticTurnReadiness,
   submitAutomaticTurn,
 } from "@plugins/conversations/plugins/automatic-turn/server";
@@ -52,6 +53,7 @@ const productionPorts: DeliverPorts = {
   // The watch is no PendingTurn contributor: every pending turn holds it.
   readiness: (conversationId, exec) =>
     automaticTurnReadiness(conversationId, { exec }),
+  turnComing: automaticTurnComing,
   async submit(conversationId, turnId, text, onRecorded) {
     // Set inside the recording transaction, so it is true only when this call
     // wrote the ledger row (a duplicate id runs no hook).
@@ -122,7 +124,10 @@ export const watchQuietJob = defineJob({
   run: async ({ input: { watchId } }) => {
     if (!isMain()) return;
     await db.transaction(async (tx) => {
-      if ((await evaluateQuiet(tx, watchId)) === "became-quiet")
+      if (
+        (await evaluateQuiet(tx, watchId, automaticTurnComing)) ===
+        "became-quiet"
+      )
         await watchDeliverJob.enqueue({ watchId }, enqueueOn(tx));
     });
   },
@@ -210,9 +215,14 @@ export const watchOnConversationStatusJob = defineJob({
         (await watchesOf(event.conversationId)).map((w) => w.taskId),
       );
     if (!isMain()) return;
+    // Leaving or entering busy moves quiet; so can any change of an agent at
+    // rest (a turn about to reach it — automaticTurnComing —
+    // starts, is dropped with its agent going `gone`, or is marked stuck by
+    // `waitingFor`, all with busy unchanged). A re-check that finds nothing
+    // moved raises nothing.
     const busyChanged =
       isAgentBusy(event.status) !== isAgentBusy(event.previousStatus);
-    if (busyChanged && event.taskId !== null)
+    if ((busyChanged || !isAgentBusy(event.status)) && event.taskId !== null)
       await enqueueQuietForChain(db, event.taskId);
     // Its own open watches holding undelivered events: deliver now (or
     // re-route, when it just ended). Every change that can end a hold lands

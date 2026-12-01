@@ -25,10 +25,14 @@ an agent (one `event` turn per batch) or code (a `WatchHandler`). Plan:
   its own `taskId` — how a fact about a task in no tree (a root waiting in
   a queue no tree holds) reaches the tree that should hear it.
 - **Quiet** (`watch.quiet`) — re-evaluated for every live watch on the chain
-  on `tasks.statusChanged`, on a conversation being created or entering or
-  leaving a busy state, and after routing. Active = an agent busy
-  (`isAgentBusy`: `starting`/`working`) on a subtree task other than the
-  watcher's own, or an armed task that can launch (`listLaunchableArmedIn`:
+  on `tasks.statusChanged`, on a conversation being created, entering or
+  leaving a busy state or changing while at rest, and after routing. Active =
+  an agent busy (`isAgentBusy`: `starting`/`working`) on a subtree task other
+  than the watcher's own, an agent that reads idle but a turn is about to
+  reach (`automaticTurnComing`: a queued compaction, a turn typed and not
+  started — the status lags both; 2026-12-01: two supervisors told "quiet"
+  in the instant between a worker queuing a compaction and the `/compact`
+  reaching it), or an armed task that can launch (`listLaunchableArmedIn`:
   not blocked, held or dropped). Only a false → true flip of
   `task_watches.quiet` raises one `quiet` event. **A `quiet` event is a claim
   about the present**: every evaluation that finds the subtree busy withdraws
