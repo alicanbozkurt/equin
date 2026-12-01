@@ -8534,7 +8534,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-threads"
               - `ThreadItemActions` "triage" → `RowTriage`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 69 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 70 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×13
               - `network/live/live-state` ×5
               - `primitives/css/ui-kit` ×5
@@ -8557,6 +8557,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/collapsible.useCollapsible`
               - `primitives/css/center.Center`
               - `primitives/css/cluster.Cluster`
+              - `primitives/css/fit-row.FitRow`
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/scroll.Scroll`
@@ -55867,6 +55868,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `music/background`
               - `tag-tree/picker`
               - `upstream`
+        - **`fit-row`** — Fit-as-many row: <FitRow total more> shows the longest run of its items that fits the room it is given, then a count of the rest ("+N"), re-fitting as the room or the items resize.
+          - Web:
+            - Uses:
+              - `primitives/css/line.Line`
+              - `primitives/css/ui-kit.cn`
+              - `primitives/dom/element-size.useResizeObserver`
+            - Exports (types): `FitRowProps`
+            - Exports (values):
+              - `fitCount`
+              - `FitRow`
+          - Cross-plugin:
+            - Imported by: `apps/mail/threads`
         - **`grid`** — Responsive/uniform grid layout primitive: <Grid minCellWidth> lays out a wrapping, equal-width card grid via a closed prop surface — not a raw grid-template passthrough.
           - Web:
             - Uses: `primitives/css/ui-kit.cn`
@@ -56035,9 +56048,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 151 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+            - Imported by: 152 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
               - `apps` ×49
-              - `primitives` ×22
+              - `primitives` ×23
               - `conversations` ×20
               - `debug` ×10
               - `tasks` ×9
@@ -57259,9 +57272,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 499 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 500 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×122
-              - `primitives` ×115
+              - `primitives` ×116
               - `conversations` ×54
               - `page` ×27
               - `debug` ×25
@@ -59116,8 +59129,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserver`
               - `useResizeObserverSet`
           - Cross-plugin:
-            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
-              - `primitives` ×26
+            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+              - `primitives` ×27
               - `apps` ×17
               - `shell` ×2
               - `active-data/go`

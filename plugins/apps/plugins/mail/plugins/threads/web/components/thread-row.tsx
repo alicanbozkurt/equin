@@ -7,6 +7,7 @@ import {
   Fill,
   fillClasses,
 } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import { FitRow } from "@plugins/primitives/plugins/css/plugins/fit-row/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -281,33 +282,41 @@ function ThreadFiles({
   // chip's link) or carry a tooltip are its islands; a table cell is no row
   // body, and draws them bare.
   const Island = useContext(InRowBody) ? RowIsland : Bare;
-  const file = thread.attachments[0];
-  const more = thread.attachmentCount - 1;
-  // The row's body is drawn beside its link (the list's `bodyControls`), so
-  // the chip is a real link of its own (a `RowIsland`); what only carries a
-  // tooltip is an island whose presses stay the row's.
-  if (file !== undefined) {
+  const files = thread.attachments;
+  // As many chips as the row has room for, then how many more: one line
+  // stacked under the subject (the reader open beside the list), the room a
+  // chip and its count take on a wide row's one line, where the marks cell
+  // sizes to its content. The chip is a real link of its own (a
+  // `RowIsland`: the row's body is drawn beside its link, the list's
+  // `bodyControls`); the count only carries a tooltip, an island whose
+  // presses stay the row's.
+  if (files.length > 0) {
     return (
-      <Line className="gap-xs">
-        <Island>
-          <MailFileChip threadId={thread.id} attachment={file} />
-        </Island>
-        {more > 0 ? (
+      <FitRow
+        total={thread.attachmentCount}
+        className="max-w-[13rem] gap-xs @max-[640px]/thread:max-w-none"
+        more={(hidden) => (
           <Island presses="row">
             <Text
               variant="caption"
               tone="faint"
               className="tabular-nums"
-              title={thread.attachments
-                .slice(1)
+              title={files
+                .slice(thread.attachmentCount - hidden)
                 .map((a) => a.filename)
                 .join(", ")}
             >
-              +{more}
+              +{hidden}
             </Text>
           </Island>
-        ) : null}
-      </Line>
+        )}
+      >
+        {files.map((file) => (
+          <Island key={`${file.messageId}/${file.partId}`}>
+            <MailFileChip threadId={thread.id} attachment={file} />
+          </Island>
+        ))}
+      </FitRow>
     );
   }
   if (!thread.hasAttachment) return null;

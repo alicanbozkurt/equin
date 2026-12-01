@@ -21,7 +21,7 @@ rules. Compose layout through the primitives instead — one per mechanic:
 
 | Mechanic | Reach for |
 | --- | --- |
-| rows / flow | `<Line>` (bare single-line strip) · `<Row>` (interactive row) · `<Stack direction="row">` · `<Cluster>` (wrapping chips) · `<Inline>` (chips mid-sentence) |
+| rows / flow | `<Line>` (bare single-line strip) · `<Row>` (interactive row) · `<Stack direction="row">` · `<Cluster>` (wrapping chips) · `<FitRow>` (as many chips as fit, then "+N") · `<Inline>` (chips mid-sentence) |
 | columns / panes | `<Column header body footer>` — rigid \| flexible \| rigid, scrolling body |
 | space-sharing | the four roles below · `<Text>` in a line container — THE truncation leaf |
 | grids / centring | `<Grid minCellWidth>` · `<Center axis>` |
@@ -118,6 +118,7 @@ code is gated immediately, and a genuine one-off escapes per-site via
   - **`control-size`** — Control-size standard: the shared control-* height scale and its enforcing lint rule (no-adhoc-control).
   - **`coords`** — Coordinate-space positioning primitive: <Placed x y> / placedStyle() places a box by runtime numbers on both axes, plus pct() for fractional coordinates.
   - **`fill`** — Flexible-cell layout primitive: <Fill axis> is the single grow+shrink cell of a Line/Row (min-w-0 flex-1). The one home for the slack-absorbing, truncation-enabling cell, so a stray flex-1 never…
+  - **`fit-row`** — Fit-as-many row: <FitRow total more> shows the longest run of its items that fits the room it is given, then a count of the rest ("+N"), re-fitting as the room or the items resize.
   - **`grid`** — Responsive/uniform grid layout primitive: <Grid minCellWidth> lays out a wrapping, equal-width card grid via a closed prop surface — not a raw grid-template passthrough.
   - **`grow`** — Growing-cell layout primitive: growClass() is the flex child that takes the row's slack (flex-1) while staying floored at its own content width. The half of <Fill> that grows, without the half that…
   - **`grow-relay`** — The grow request: a widget that sizes itself from the room it is given asks for that room (useRequestGrow), every box in between relays the ask upward (<GrowRelay>, render-prop), and the row stops…

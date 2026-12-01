@@ -156,7 +156,7 @@ export default function buildRule({
         adhocLayout:
           "Raw layout class `{{token}}` is banned — write the role, not the mechanics.\n" +
           "Pick the primitive that owns the mechanic (all under @plugins/primitives/plugins/css/plugins/<name>/web):\n" +
-          '  rows / flow       <Line> single-line strip · <Row> interactive row · <Stack direction="row"> · <Cluster> wrapping chips · <Inline> chips mid-sentence\n' +
+          '  rows / flow       <Line> single-line strip · <Row> interactive row · <Stack direction="row"> · <Cluster> wrapping chips · <FitRow total more> as many chips as fit, then +N · <Inline> chips mid-sentence\n' +
           "  columns / panes   <Column header body footer> — rigid | flexible | rigid, scrolling body\n" +
           "  space-sharing     two questions — does it TAKE slack, does it GIVE below its own content:\n" +
           "                    <Fill> both (min-w-0 flex-1) · <Rigid> neither (shrink-0) · yieldClass(axis) gives only (min-w-0) · growClass() takes only (flex-1) · <Text> in a line container — THE truncation leaf\n" +

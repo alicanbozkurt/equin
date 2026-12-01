@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-primitives-css-fit-row",
+  "description": "Fit-as-many row: <FitRow total more> shows the longest run of its items that fits the room it is given, then a count of the rest (\"+N\"), re-fitting as the room or the items resize.",
+  "private": true,
+  "version": "0.0.1"
+}

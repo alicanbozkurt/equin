@@ -147,7 +147,7 @@ overlay start), as the prototype's `.pane` does.
     - `Pane.Register` "mail-threads"
     - `ThreadItemActions` "triage" → `RowTriage`
     - `MailSources` "Mail" → `ThreadsSource`
-  - Uses: 69 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 70 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×13
     - `network/live/live-state` ×5
     - `primitives/css/ui-kit` ×5
@@ -170,6 +170,7 @@ overlay start), as the prototype's `.pane` does.
     - `primitives/collapsible.useCollapsible`
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
+    - `primitives/css/fit-row.FitRow`
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`

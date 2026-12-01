@@ -641,6 +641,7 @@ export const browserHost = {
     "primitives.css.control-panel",
     "primitives.css.coords",
     "primitives.css.fill",
+    "primitives.css.fit-row",
     "primitives.css.grid",
     "primitives.css.grow",
     "primitives.css.grow-relay",

@@ -6602,6 +6602,10 @@
       "name": "@equin/plugin-primitives-css-fill",
       "version": "0.0.1",
     },
+    "plugins/primitives/plugins/css/plugins/fit-row": {
+      "name": "@equin/plugin-primitives-css-fit-row",
+      "version": "0.0.1",
+    },
     "plugins/primitives/plugins/css/plugins/grid": {
       "name": "@equin/plugin-primitives-css-grid",
       "version": "0.0.1",
@@ -11898,6 +11902,8 @@
     "@equin/plugin-primitives-css-coords": ["@equin/plugin-primitives-css-coords@workspace:plugins/primitives/plugins/css/plugins/coords"],
 
     "@equin/plugin-primitives-css-fill": ["@equin/plugin-primitives-css-fill@workspace:plugins/primitives/plugins/css/plugins/fill"],
+
+    "@equin/plugin-primitives-css-fit-row": ["@equin/plugin-primitives-css-fit-row@workspace:plugins/primitives/plugins/css/plugins/fit-row"],
 
     "@equin/plugin-primitives-css-grid": ["@equin/plugin-primitives-css-grid@workspace:plugins/primitives/plugins/css/plugins/grid"],
 

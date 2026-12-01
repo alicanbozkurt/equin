@@ -32,9 +32,9 @@ attribute type carries.
   - Exports (types): `LineProps`
   - Exports (values): `Line`
 - Cross-plugin:
-  - Imported by: 151 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 152 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×49
-    - `primitives` ×22
+    - `primitives` ×23
     - `conversations` ×20
     - `debug` ×10
     - `tasks` ×9
