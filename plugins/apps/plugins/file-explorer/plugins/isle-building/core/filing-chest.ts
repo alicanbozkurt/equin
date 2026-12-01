@@ -294,7 +294,7 @@ export const filingChest: BuildingSpec = {
     upper: [-130, -294, 179, -112],
   },
   setting: ["harbour", "shore"],
-  signX: -175,
+  sign: { left: -175, right: 191 },
   lights: [
     [0, -32, 20],
     [-74, -128, 11],

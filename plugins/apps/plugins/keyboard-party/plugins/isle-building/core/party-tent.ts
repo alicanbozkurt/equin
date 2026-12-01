@@ -362,7 +362,7 @@ export const partyTent: BuildingSpec = {
     upper: [-118, -262, 110, -112],
   },
   setting: ["lane", "square"],
-  signX: -172,
+  sign: { left: -172, right: 187 },
   lights: [
     [0, -28, 22],
     [-60, -52, 12],

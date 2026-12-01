@@ -159,7 +159,7 @@ export const gatehouse: BuildingSpec = {
     upper: [-112, -301, 141, -112],
   },
   setting: ["square", "lane"],
-  signX: -206,
+  sign: { left: -206, right: 206 },
   lights: [
     [-63, -60, 14],
     [63, -60, 14],

@@ -32,7 +32,6 @@ export function geometryOf(p: Plot): PlotGeometry {
     g: p.g,
     u: p.u,
     k: p.k,
-    sx: p.sx,
     side: p.side,
     lane: p.lane,
     ring: p.ring,

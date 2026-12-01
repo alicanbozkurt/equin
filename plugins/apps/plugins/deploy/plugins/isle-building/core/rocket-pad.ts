@@ -125,7 +125,7 @@ export const rocketPad: BuildingSpec = {
     upper: [-160, -423, 210, -112],
   },
   setting: ["cape", "coast"],
-  signX: -236,
+  sign: { left: -236, right: 236 },
   lights: [
     [0, -30, 18],
     [0, -208, 15],

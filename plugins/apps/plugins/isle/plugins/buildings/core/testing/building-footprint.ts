@@ -12,6 +12,7 @@ import { chimneySmoke, openDoor } from "../internal/parts";
 import { shade } from "../shade";
 import {
   GROUND_BAND,
+  SIGN_POST,
   type Box,
   type BuildingSpec,
   type PaintState,
@@ -20,6 +21,7 @@ import { oblique } from "../internal/oblique";
 import {
   handDrawnEdges,
   paintedExtent,
+  solidInk,
   type PaintedExtent,
 } from "./painted-extent";
 
@@ -132,6 +134,52 @@ export function footprintProblems(spec: BuildingSpec, appId: string): string[] {
   return out;
 }
 
+const overlaps = (a: Box, b: Box) =>
+  a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/**
+ * Every signpost spot that stands in the building's own solid ink (none: both
+ * are clear). The post ({@link SIGN_POST}) at each side's spot must miss what
+ * `paint` and `animate` draw at least `SOLID_ALPHA` opaque, in every light and
+ * door state — its shadows and washes may lie under it. `ambient` roams and is
+ * not the building. The board is drawn over everything, so it is not checked.
+ */
+export function signProblems(spec: BuildingSpec, appId: string): string[] {
+  const ink: Box[] = [];
+  for (const light of LIGHTS) {
+    ink.push(...solidInk((g) => spec.paint(g, stateFor(appId, light))));
+    if (spec.animate)
+      for (const t of TIMES)
+        ink.push(
+          ...solidInk((g) =>
+            spec.animate!(g, stateFor(appId, { ...light, t })),
+          ),
+        );
+  }
+  ink.push(...solidInk((g) => openDoor(g, spec.door)));
+  const out: string[] = [];
+  const { left, right } = spec.sign;
+  if (!(left < 0)) out.push(`sign.left ${left} is not left of the door`);
+  if (!(right > 0)) out.push(`sign.right ${right} is not right of the door`);
+  for (const [side, x] of [
+    ["left", left],
+    ["right", right],
+  ] as const) {
+    const post: Box = [
+      x + SIGN_POST[0],
+      SIGN_POST[1],
+      x + SIGN_POST[2],
+      SIGN_POST[3],
+    ];
+    const hit = ink.find((b) => overlaps(b, post));
+    if (hit)
+      out.push(
+        `sign.${side} ${x}: its post ${fmt(post)} stands in the building's ink ${fmt(hit)}`,
+      );
+  }
+  return out;
+}
+
 /** How close to the receding direction (degrees) a hand-drawn edge counts as a receding edge, and from what length (px). */
 const RECEDING_BAND = 6;
 const RECEDING_MIN = 10;
@@ -184,6 +232,13 @@ export function testBuildingFootprint(appId: string, spec: BuildingSpec): void {
       "its declared footprint holds all its ink (day, dusk, night, animated, door open and shut), tightly",
       () => {
         expect(footprintProblems(spec, appId)).toEqual([]);
+      },
+      FOOTPRINT_TEST_MS,
+    );
+    test(
+      "its signpost spots stand clear of its ink, on both sides",
+      () => {
+        expect(signProblems(spec, appId)).toEqual([]);
       },
       FOOTPRINT_TEST_MS,
     );

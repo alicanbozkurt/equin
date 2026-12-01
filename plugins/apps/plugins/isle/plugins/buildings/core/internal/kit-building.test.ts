@@ -8,7 +8,12 @@ import {
   type BuildingSpec,
   type PaintState,
 } from "../spec";
-import { boxWithin, paintedExtent, perspectiveProblems } from "../testing";
+import {
+  boxWithin,
+  paintedExtent,
+  perspectiveProblems,
+  signProblems,
+} from "../testing";
 import { kitBuilding } from "./kit-building";
 import { BUILDING_STYLES, buildingStyleOf } from "./style";
 import { chimneySmoke, openDoor } from "./parts";
@@ -85,7 +90,7 @@ describe("kitBuilding", () => {
       expect(b.footprint).toEqual(a.footprint);
       expect(b.lights).toEqual(a.lights);
       expect(b.setting).toEqual(a.setting);
-      expect(b.signX).toEqual(a.signX);
+      expect(b.sign).toEqual(a.sign);
       expect(measure(b, id)).toEqual(measure(a, id));
     }
   });
@@ -146,6 +151,17 @@ describe("kitBuilding perspective", () => {
     );
     expect(problems.slice(0, 12)).toEqual([]);
   });
+});
+
+describe("kitBuilding sign", () => {
+  test("every generated building's signpost spots stand clear of its ink, on both sides", () => {
+    const problems = specs
+      .slice(0, 64)
+      .flatMap(({ id, spec }) =>
+        signProblems(spec, id).map((line) => `${id}: ${line}`),
+      );
+    expect(problems.slice(0, 12)).toEqual([]);
+  }, 60_000);
 });
 
 describe("kitBuilding footprint", () => {

@@ -6,7 +6,7 @@
 import { fnv1a32 } from "@plugins/packages/plugins/string-hash/core";
 import type { BuildingSpec, Ctx2D, Light, PaintState, Setting } from "../spec";
 import { at } from "./colour";
-import { baseSize, footprintBoxes, signX } from "./footprint";
+import { baseSize, footprintBoxes, signSpots } from "./footprint";
 import { doorOf, smokeAnchor, propsAnchor } from "./layout";
 import { paintBuilding } from "./paint";
 import { planBuilding, SIZE_CLASSES, type Plan } from "./plan";
@@ -48,7 +48,7 @@ export function kitBuilding(
     footprint: { w, depth, ground, upper },
     door: doorOf(p),
     setting: SETTING_BY_STYLE[style],
-    signX: signX(p),
+    sign: signSpots(ground),
     lights,
     ...(chimney
       ? {

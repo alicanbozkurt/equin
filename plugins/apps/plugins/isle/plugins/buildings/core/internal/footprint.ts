@@ -7,7 +7,7 @@
 // The footprint test (`kit-building.test.ts`) paints every kind of building on
 // a measuring context and checks this stays a tight, safe over-estimate.
 
-import { GROUND_BAND, type Box } from "../spec";
+import { GROUND_BAND, SIGN_POST, type Box, type SignSpots } from "../spec";
 import { bbox, type Pt } from "./draw";
 import {
   annexOf,
@@ -487,10 +487,13 @@ export function baseSize(p: Plan): { w: number; depth: number } {
   };
 }
 
-/** The signpost's x: just past the base on the side opposite the props. */
-export function signX(p: Plan): number {
-  return (
-    -p.side *
-    Math.min(p.maxW / 2 + 4, p.W2 + (p.annex === -p.side ? p.annexW : 0) + 26)
-  );
+/**
+ * The signpost's spots: just past the ground band's ink on each side, so the
+ * post stands clear of the base, the annex and the props by construction.
+ */
+export function signSpots(ground: Box): SignSpots {
+  return {
+    left: ground[0] - SIGN_POST[2] - 2,
+    right: ground[2] - SIGN_POST[0] + 2,
+  };
 }

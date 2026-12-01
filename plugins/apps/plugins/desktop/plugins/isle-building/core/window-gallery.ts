@@ -504,7 +504,7 @@ export const windowGallery: BuildingSpec = {
     upper: [-164, -302, 153, -112],
   },
   setting: ["square", "lane"],
-  signX: -150,
+  sign: { left: -150, right: 158 },
   lights: [
     [-117, -123, 22],
     [-56, -232, 14],

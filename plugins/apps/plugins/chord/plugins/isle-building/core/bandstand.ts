@@ -576,7 +576,7 @@ export const bandstand: BuildingSpec = {
     upper: [-116, -292, 116, -112],
   },
   setting: ["square"],
-  signX: 158,
+  sign: { left: -160, right: 158 },
   lights: [
     [0, -60, 34],
     ...LAMP_LIGHTS,

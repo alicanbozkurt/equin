@@ -164,7 +164,7 @@ export const pianoHall: BuildingSpec = {
     upper: [-122, -333, 146, -112],
   },
   setting: ["square"],
-  signX: -176,
+  sign: { left: -176, right: 176 },
   lights: [
     [0, -30, 18],
     [-80, -122, 11],

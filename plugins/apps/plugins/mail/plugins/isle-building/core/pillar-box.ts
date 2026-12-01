@@ -250,7 +250,7 @@ export const pillarBox: BuildingSpec = {
     upper: [-128, -373, 132, -112],
   },
   setting: ["square"],
-  signX: -176,
+  sign: { left: -176, right: 221 },
   lights: [
     [0, -214, 20],
     [-46, -120, 13],

@@ -16,9 +16,11 @@
 
 import {
   GROUND_BAND,
+  signSpotOn,
   type Box,
   type Footprint,
   type Setting,
+  type SignSpots,
 } from "@plugins/apps/plugins/isle/plugins/buildings/core";
 import { pointIndex, type Pt } from "./geometry";
 import {
@@ -64,8 +66,8 @@ export interface Resident {
   readonly footprint: Footprint;
   /** The spots its building likes, first choice first. */
   readonly setting: readonly Setting[];
-  /** Its building's signpost x (`BuildingSpec.signX`); omitted: just past the base. */
-  readonly signX?: number;
+  /** Its building's signpost spot on each side (`BuildingSpec.sign`). */
+  readonly sign: SignSpots;
   /** Half its signpost board's width, px (see `signHalfWidth`). */
   readonly signHalf: number;
 }
@@ -153,7 +155,7 @@ export function signHalfWidth(name: string): number {
 /** The boxes a resident's building reserves, its sign on side ±1. */
 export function plotBoxes(r: Resident, side: 1 | -1): PlotBoxes {
   const f = r.footprint;
-  const sx = side * Math.abs(r.signX ?? f.w / 2 + 30);
+  const sx = signSpotOn(r.sign, side);
   const h = r.signHalf;
   const lo = f.ground;
   const up = f.upper;
@@ -170,7 +172,6 @@ export function plotBoxes(r: Resident, side: 1 | -1): PlotBoxes {
     g,
     u,
     k: [Math.min(-40, sx - h), KEEP_TOP, Math.max(40, sx + h), g[3]],
-    sx,
     side,
   };
 }
@@ -504,7 +505,6 @@ export function placeResidents(
         g: best.B.g,
         u: best.B.u,
         k: best.B.k,
-        sx: best.B.sx,
         side: best.B.side,
         wild: false,
       });
@@ -522,7 +522,6 @@ export function placeResidents(
         g: B.g,
         u: B.u,
         k: B.k,
-        sx: B.sx,
         side: B.side,
         lane: sp.spot.lane,
         ring: sp.spot.ring,

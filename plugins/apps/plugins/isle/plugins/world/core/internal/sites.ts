@@ -39,8 +39,7 @@ export interface PlotBoxes {
   readonly u: Box;
   /** The keep (door and sign). */
   readonly k: Box;
-  /** The signpost's x, door-relative. */
-  readonly sx: number;
+  /** The side its signpost stands on (its x is the building's spot on that side: `signSpotOn`). */
   readonly side: 1 | -1;
 }
 

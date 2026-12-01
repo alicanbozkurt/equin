@@ -304,7 +304,7 @@ export const gearMill: BuildingSpec = {
     upper: [-109, -355, 141, -112],
   },
   setting: ["hill"],
-  signX: 206,
+  sign: { left: -206, right: 206 },
   lights: [
     [0, -30, 18],
     [0, -196, 14],

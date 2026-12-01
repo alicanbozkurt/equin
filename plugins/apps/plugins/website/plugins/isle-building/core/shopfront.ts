@@ -305,7 +305,7 @@ export const shopfront: BuildingSpec = {
     upper: [-141, -309, 157, -112],
   },
   setting: ["square", "lane", "harbour"],
-  signX: -156,
+  sign: { left: -156, right: 218 },
   lights: [
     [-58, -46, 22],
     [58, -46, 22],

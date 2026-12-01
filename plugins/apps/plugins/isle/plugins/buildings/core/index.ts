@@ -1,4 +1,11 @@
-export { GROUND_BAND, SETTINGS, SHADOW_ALPHA_MAX, SOLID_ALPHA } from "./spec";
+export {
+  GROUND_BAND,
+  SETTINGS,
+  SHADOW_ALPHA_MAX,
+  SIGN_POST,
+  signSpotOn,
+  SOLID_ALPHA,
+} from "./spec";
 export type {
   BuildingSpec,
   Box,
@@ -9,6 +16,7 @@ export type {
   Light,
   PaintState,
   Setting,
+  SignSpots,
 } from "./spec";
 export { shade } from "./shade";
 

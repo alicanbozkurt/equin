@@ -281,7 +281,7 @@ export const library: BuildingSpec = {
     upper: [-150, -306, 153, -112],
   },
   setting: ["square", "lane"],
-  signX: -166,
+  sign: { left: -181, right: 209 },
   lights: [
     [-81, -48, 16],
     [73, -48, 16],

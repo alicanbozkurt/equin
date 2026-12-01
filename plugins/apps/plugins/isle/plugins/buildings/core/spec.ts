@@ -138,6 +138,24 @@ export interface Doorway {
  */
 export type Door = { readonly kind: "leaf" | "opening" } & Doorway;
 
+/** A building's signpost spots, door-relative x: `left` < 0 < `right`. */
+export interface SignSpots {
+  readonly left: number;
+  readonly right: number;
+}
+
+/** The spot on side ±1 (-1: left). */
+export const signSpotOn = (sign: SignSpots, side: 1 | -1): number =>
+  side < 0 ? sign.left : sign.right;
+
+/**
+ * The signpost's post below its board, relative to its spot (x) and the door's
+ * ground (y): what the renderer draws standing in the building's yard (the
+ * board above it is drawn over everything and may hang in front of a wall). A
+ * building's solid ink must stay out of this box on both sides.
+ */
+export const SIGN_POST: Box = [-4, -24, 4, 13];
+
 export interface BuildingSpec {
   readonly footprint: Footprint;
   /** Its front door: the engine opens it while the player stands there. */
@@ -145,10 +163,13 @@ export interface BuildingSpec {
   /** The spots it likes, first choice first (the coast, a hill…); none: anywhere. */
   readonly setting?: readonly Setting[];
   /**
-   * Where its signpost stands, door-relative x (the engine may mirror it to the
-   * other side). Omitted: just past the base, `-(w / 2 + 30)`.
+   * Where its signpost stands on each side of its door: placement picks the
+   * side, the building says where on it. A building is not symmetric (a yard
+   * prop, an annex), so one side's spot is never the other's mirrored — each
+   * is placed clear of the building's own ink, which `testBuildingFootprint`
+   * checks ({@link SIGN_POST}).
    */
-  readonly signX?: number;
+  readonly sign: SignSpots;
   readonly lights: readonly Light[];
   /** Its chimney, if it has one: the renderer draws its smoke. */
   readonly chimney?: Chimney;

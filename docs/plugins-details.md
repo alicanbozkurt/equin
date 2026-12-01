@@ -6925,6 +6925,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RoofGeom`
               - `Setting`
               - `ShinglesOptions`
+              - `SignSpots`
               - `SolidPaint`
               - `StonesOptions`
               - `WashOptions`
@@ -6976,6 +6977,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SHADOW_ALPHA_MAX`
               - `shingles`
               - `shrub`
+              - `SIGN_POST`
+              - `signSpotOn`
               - `sketch`
               - `SOLID_ALPHA`
               - `steps`
@@ -6998,6 +7001,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `measureBuilding` — All the ink a building paints and animates, in every light, split at the ground band.
               - `paintedExtent` — Runs `draw` against a measuring context (no canvas needed) and returns where it put ink, in the coordinates `draw` starts in, split at `splitY`.
               - `perspectiveProblems` — Every receding edge a building spells by hand (none: its perspective holds).
+              - `signProblems` — Every signpost spot that stands in the building's own solid ink (none: both are clear).
+              - `solidInk` — The boxes `draw` paints at least `SOLID_ALPHA` opaque, in the coordinates `draw` starts in.
               - `testBuildingFootprint` — Registers the footprint suite of one app's building: `testBuildingFootprint("places", lighthouse)`.
               - Types: `PaintedExtent`
         - **`characters`** — Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle — characterFrame decides the pose (view, walk/idle frame, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context; and the werewolf (paintWerewolf: prowling, bolting, howling).
@@ -7152,6 +7157,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/isle/buildings.GROUND_BAND`
               - `apps/isle/buildings.Setting`
               - `apps/isle/buildings.SETTINGS`
+              - `apps/isle/buildings.signSpotOn`
+              - `apps/isle/buildings.SignSpots`
               - `packages/seeded-random.mulberry32`
               - `packages/string-hash.fnv1a32`
             - Exports (types):

@@ -206,7 +206,7 @@ export const buildingSite: BuildingSpec = {
     upper: [-197, -351, 241, -112],
   },
   setting: ["forest"],
-  signX: -150,
+  sign: { left: -213, right: 294 },
   lights: [
     [-86, -52, 14],
     [0, -34, 14],

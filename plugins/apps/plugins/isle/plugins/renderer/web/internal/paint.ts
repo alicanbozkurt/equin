@@ -667,8 +667,13 @@ export function drawSign(g: Ctx, s: SignInfo, hover: number): void {
     g.fill();
     g.globalAlpha /= hover;
   }
-  g.fillStyle = "rgba(120,96,60,.14)";
-  g.fillRect(bx + 2, by + 22, bw - 4, 6);
+  // the board darkens toward its foot: a gradient over the board's own path, so
+  // the shade keeps to its rounded edge whatever the board's width
+  const foot = g.createLinearGradient(0, by, 0, by + 30);
+  foot.addColorStop(0.6, "rgba(120,96,60,0)");
+  foot.addColorStop(1, "rgba(120,96,60,.18)");
+  g.fillStyle = foot;
+  g.fill();
   g.fillStyle = s.tile;
   g.beginPath();
   g.roundRect(bx + 5, by + 4, 22, 22, 4);

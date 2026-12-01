@@ -144,7 +144,7 @@ export const lighthouse: BuildingSpec = {
     upper: [-75, -418, 75, -112],
   },
   setting: ["coast", "cape"],
-  signX: -150,
+  sign: { left: -155, right: 155 },
   lights: [
     [0, HY, 34],
     [0, -34, 14],

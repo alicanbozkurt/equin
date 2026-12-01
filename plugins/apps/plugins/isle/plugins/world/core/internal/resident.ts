@@ -21,7 +21,7 @@ export function residentOf(
     region: app.region,
     footprint: building.footprint,
     setting: building.setting ?? [],
-    ...(building.signX !== undefined && { signX: building.signX }),
+    sign: building.sign,
     signHalf: signHalfWidth(app.name),
   };
 }

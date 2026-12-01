@@ -223,7 +223,7 @@ export const calendarTower: BuildingSpec = {
     upper: [-60, -416, 80, -112],
   },
   setting: ["square"],
-  signX: -115,
+  sign: { left: -140, right: 126 },
   lights: [
     [0, -32, 20],
     [0, -231, 34],

@@ -8,7 +8,7 @@
 // and a lighthouse's beam must not claim the plot it sweeps.
 
 import { insideProjection } from "../internal/projection-scope";
-import type { Box, Ctx2D } from "../spec";
+import { SOLID_ALPHA, type Box, type Ctx2D } from "../spec";
 
 /** A 2D affine transform `[a, b, c, d, e, f]` (canvas order). */
 type Matrix = [number, number, number, number, number, number];
@@ -59,6 +59,29 @@ interface DrawState {
   font: string;
   textAlign: CanvasTextAlign;
   textBaseline: CanvasTextBaseline;
+  fillStyle: unknown;
+  strokeStyle: unknown;
+}
+
+/**
+ * The opacity a fill or stroke style paints with: a CSS colour's alpha, 1 for
+ * an opaque colour, a gradient or a pattern (unknown, so counted as ink).
+ */
+function styleAlpha(style: unknown): number {
+  if (typeof style !== "string") return 1;
+  const c = style.trim().toLowerCase();
+  if (c === "transparent") return 0;
+  const fn = /^(?:rgba?|hsla?)\((.*)\)$/.exec(c);
+  if (fn) {
+    const parts = fn[1]!.split(/[\s,/]+/).filter(Boolean);
+    if (parts.length < 4) return 1;
+    const a = parts[3]!;
+    return a.endsWith("%") ? Number(a.slice(0, -1)) / 100 : Number(a);
+  }
+  const hex = /^#([0-9a-f]+)$/.exec(c)?.[1];
+  if (hex?.length === 4) return parseInt(hex[3]! + hex[3]!, 16) / 255;
+  if (hex?.length === 8) return parseInt(hex.slice(6), 16) / 255;
+  return 1;
 }
 
 /** Stub gradient / pattern: accepts colour stops, paints nothing on its own. */
@@ -84,18 +107,20 @@ class MeasuringContext {
     font: "10px sans-serif",
     textAlign: "start",
     textBaseline: "alphabetic",
+    fillStyle: "#000",
+    strokeStyle: "#000",
   };
   private stack: DrawState[] = [];
   private path: MutBox = emptyBox();
   private readonly marks: MutBox[] = [];
+  /** Each mark's style and global alpha, read only when `solid` is asked for. */
+  private readonly paints: { style: unknown; alpha: number }[] = [];
   /** The straight edges of the current path (device space), and where its open subpath started and stands. */
   private segs: Edge[] = [];
   private start: [number, number] | null = null;
   private pen: [number, number] | null = null;
   private readonly freeEdges: Edge[] = [];
 
-  fillStyle: unknown = "#000";
-  strokeStyle: unknown = "#000";
   lineCap: CanvasLineCap = "butt";
   miterLimit = 10;
   letterSpacing = "0px";
@@ -107,6 +132,14 @@ class MeasuringContext {
   /** Every painted box, in the caller's (untransformed) coordinates. */
   get painted(): readonly Box[] {
     return this.marks;
+  }
+
+  /** The painted boxes at least `SOLID_ALPHA` opaque (a shadow or a wash is not): what reads as the building itself. */
+  get solid(): readonly Box[] {
+    return this.marks.filter((_, i) => {
+      const { style, alpha } = this.paints[i]!;
+      return alpha * styleAlpha(style) >= SOLID_ALPHA;
+    });
   }
 
   /**
@@ -139,6 +172,18 @@ class MeasuringContext {
   }
 
   // ---- state ----
+  get fillStyle() {
+    return this.state.fillStyle;
+  }
+  set fillStyle(v: unknown) {
+    this.state.fillStyle = v;
+  }
+  get strokeStyle() {
+    return this.state.strokeStyle;
+  }
+  set strokeStyle(v: unknown) {
+    this.state.strokeStyle = v;
+  }
   get lineWidth() {
     return this.state.lineWidth;
   }
@@ -345,13 +390,14 @@ class MeasuringContext {
   }
 
   // ---- painting ----
-  private mark(b: MutBox): void {
+  private mark(b: MutBox, style: unknown): void {
     if (isEmpty(b) || this.state.globalAlpha <= 0) return;
     if (NON_GROWING.has(this.state.composite)) return;
     if (this.state.composite === "lighter") return; // a glow, not ink
     const clipped = this.state.clip ? intersect(b, this.state.clip) : b;
     if (isEmpty(clipped)) return;
     this.marks.push(clipped);
+    this.paints.push({ style, alpha: this.state.globalAlpha });
   }
   private strokePad(): number {
     const w = this.state.lineWidth / 2;
@@ -359,13 +405,13 @@ class MeasuringContext {
     return (this.state.lineJoin === "miter" ? 2 * w : w) * this.stretch();
   }
   fill(): void {
-    this.mark([...this.path]);
+    this.mark([...this.path], this.fillStyle);
     this.takeEdges();
   }
   stroke(): void {
     const p = this.strokePad();
     const b = this.path;
-    this.mark([b[0] - p, b[1] - p, b[2] + p, b[3] + p]);
+    this.mark([b[0] - p, b[1] - p, b[2] + p, b[3] + p], this.strokeStyle);
   }
   clip(): void {
     this.takeEdges();
@@ -386,12 +432,12 @@ class MeasuringContext {
     return b;
   }
   fillRect(x: number, y: number, w: number, h: number): void {
-    this.mark(this.boxOf(x, y, w, h));
+    this.mark(this.boxOf(x, y, w, h), this.fillStyle);
   }
   strokeRect(x: number, y: number, w: number, h: number): void {
     const b = this.boxOf(x, y, w, h);
     const p = this.strokePad();
-    this.mark([b[0] - p, b[1] - p, b[2] + p, b[3] + p]);
+    this.mark([b[0] - p, b[1] - p, b[2] + p, b[3] + p], this.strokeStyle);
   }
   clearRect(): void {}
   private textBox(text: string, x: number, y: number): MutBox {
@@ -414,12 +460,12 @@ class MeasuringContext {
     return this.boxOf(x0, y0, w, size * 1.25);
   }
   fillText(text: string, x: number, y: number): void {
-    this.mark(this.textBox(text, x, y));
+    this.mark(this.textBox(text, x, y), this.fillStyle);
   }
   strokeText(text: string, x: number, y: number): void {
     const b = this.textBox(text, x, y);
     const p = this.strokePad();
-    this.mark([b[0] - p, b[1] - p, b[2] + p, b[3] + p]);
+    this.mark([b[0] - p, b[1] - p, b[2] + p, b[3] + p], this.strokeStyle);
   }
   measureText(text: string): { width: number } {
     const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.state.font)?.[1] ?? 10);
@@ -432,7 +478,7 @@ class MeasuringContext {
         : a.length >= 4
           ? a
           : [a[0] ?? 0, a[1] ?? 0, 0, 0];
-    this.mark(this.boxOf(x ?? 0, y ?? 0, w ?? 0, h ?? 0));
+    this.mark(this.boxOf(x ?? 0, y ?? 0, w ?? 0, h ?? 0), "#000");
   }
   createLinearGradient(): typeof STUB_GRADIENT {
     return STUB_GRADIENT;
@@ -516,6 +562,11 @@ export function paintedExtent(
     below: isEmpty(below) ? null : below,
     above: isEmpty(above) ? null : above,
   };
+}
+
+/** The boxes `draw` paints at least `SOLID_ALPHA` opaque, in the coordinates `draw` starts in. */
+export function solidInk(draw: (g: Ctx2D) => void): readonly Box[] {
+  return measure(draw).solid;
 }
 
 /** Whether `inner` lies inside `outer`, give or take `tolerance` px on each side. */

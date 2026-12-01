@@ -4,7 +4,10 @@
 // empty lots stand. Pure data — what the renderer draws and the walker walks.
 
 import { fnv1a32 } from "@plugins/packages/plugins/string-hash/core";
-import type { Box } from "@plugins/apps/plugins/isle/plugins/buildings/core";
+import {
+  signSpotOn,
+  type Box,
+} from "@plugins/apps/plugins/isle/plugins/buildings/core";
 import {
   boxField,
   cellKey,
@@ -702,7 +705,7 @@ export function layoutWorld(
           y: p.y,
           w: app.footprint.w,
           depth: app.footprint.depth,
-          signX: p.sx,
+          signX: signSpotOn(app.sign, p.side),
           box: plotBox(p),
           door: [p.x, p.y + 18],
         });

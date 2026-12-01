@@ -31,7 +31,8 @@ function building(
     region: category,
     footprint: { w, depth, ground, upper },
     setting,
-    signX,
+    // the same spot on both sides: placement's own choice of side is what is pinned here
+    sign: { left: -Math.abs(signX), right: Math.abs(signX) },
     signHalf: signHalfWidth(name),
   };
 }

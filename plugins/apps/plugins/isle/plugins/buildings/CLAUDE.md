@@ -4,7 +4,7 @@ The building contract of the Isle app, the painting kit buildings are drawn
 with, and the generator that gives every app without bespoke art a building.
 
 - **`core/spec.ts`** — `BuildingSpec`: a `footprint`, the `setting` it likes,
-  `signX`, night `lights`, `paint` (the static picture, cached per time of day),
+  `sign` (its signpost spot on each side, checked clear of its ink), night `lights`, `paint` (the static picture, cached per time of day),
   `animate` (a swing, a beam) and the `door` the engine opens while the player
   stands at it (`openDoor`). Every door declares its doorway's shape (`w`, `h`,
   `head`, `y`) — required by the type, so no building can have a door with no
@@ -196,6 +196,7 @@ every stroke by √2 (it cannot know the join), which the declared pads allow fo
     - `RoofGeom`
     - `Setting`
     - `ShinglesOptions`
+    - `SignSpots`
     - `SolidPaint`
     - `StonesOptions`
     - `WashOptions`
@@ -247,6 +248,8 @@ every stroke by √2 (it cannot know the join), which the declared pads allow fo
     - `SHADOW_ALPHA_MAX`
     - `shingles`
     - `shrub`
+    - `SIGN_POST`
+    - `signSpotOn`
     - `sketch`
     - `SOLID_ALPHA`
     - `steps`
@@ -269,6 +272,8 @@ every stroke by √2 (it cannot know the join), which the declared pads allow fo
     - `measureBuilding` — All the ink a building paints and animates, in every light, split at the ground band.
     - `paintedExtent` — Runs `draw` against a measuring context (no canvas needed) and returns where it put ink, in the coordinates `draw` starts in, split at `splitY`.
     - `perspectiveProblems` — Every receding edge a building spells by hand (none: its perspective holds).
+    - `signProblems` — Every signpost spot that stands in the building's own solid ink (none: both are clear).
+    - `solidInk` — The boxes `draw` paints at least `SOLID_ALPHA` opaque, in the coordinates `draw` starts in.
     - `testBuildingFootprint` — Registers the footprint suite of one app's building: `testBuildingFootprint("places", lighthouse)`.
     - Types: `PaintedExtent`
 

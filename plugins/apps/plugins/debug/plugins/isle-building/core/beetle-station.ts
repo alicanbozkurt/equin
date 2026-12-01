@@ -375,7 +375,7 @@ export const beetleStation: BuildingSpec = {
     upper: [-109, -187, 109, -112],
   },
   setting: ["forest", "hill", "lane"],
-  signX: -128,
+  sign: { left: -128, right: 173 },
   lights: [
     [0, -30, 16],
     [46, -56, 13],

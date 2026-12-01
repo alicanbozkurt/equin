@@ -69,6 +69,8 @@ never moves a plot (40 → 41, 14 → 142 one by one); no plot clashes at 14 / 4
     - `apps/isle/buildings.GROUND_BAND`
     - `apps/isle/buildings.Setting`
     - `apps/isle/buildings.SETTINGS`
+    - `apps/isle/buildings.signSpotOn`
+    - `apps/isle/buildings.SignSpots`
     - `packages/seeded-random.mulberry32`
     - `packages/string-hash.fnv1a32`
   - Exports (types):

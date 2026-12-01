@@ -358,7 +358,7 @@ export const globeHouse: BuildingSpec = {
     upper: [-136, -357, 136, -112],
   },
   setting: ["hill"],
-  signX: 128,
+  sign: { left: -148, right: 137 },
   lights: [
     [-52, -58, 12],
     [52, -58, 12],

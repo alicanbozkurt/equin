@@ -29,7 +29,6 @@ export const PlotGeometrySchema = z.object({
   g: BoxSchema,
   u: BoxSchema,
   k: BoxSchema,
-  sx: z.number(),
   side: z.union([z.literal(1), z.literal(-1)]),
   lane: wholeList(PtSchema, {
     reason: "one door's path to its road: a spline of a few dozen points",

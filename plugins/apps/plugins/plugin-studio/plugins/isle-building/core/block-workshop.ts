@@ -440,7 +440,7 @@ export const blockWorkshop: BuildingSpec = {
     upper: [-140, -246, 136, -112],
   },
   setting: ["forest"],
-  signX: -175,
+  sign: { left: -185, right: 209 },
   lights: [
     [0, -32, 20],
     [-66, -50, 12],

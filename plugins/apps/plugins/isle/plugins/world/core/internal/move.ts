@@ -231,7 +231,6 @@ export function newPlotAt(
       g: B.g,
       u: B.u,
       k: B.k,
-      sx: B.sx,
       side: B.side,
       lane: spot.lane,
       ring: spot.ring,
@@ -258,7 +257,6 @@ const withBoxes = (p: Plot, B: PlotBoxes): Plot => ({
   g: B.g,
   u: B.u,
   k: B.k,
-  sx: B.sx,
   side: B.side,
   wild: false,
 });

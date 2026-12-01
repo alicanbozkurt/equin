@@ -55,6 +55,7 @@ function fakeResident(i: number): Resident {
       upper: [-half, top, half, -112],
     },
     setting: CAT_SETTING[category],
+    sign: { left: -(half * 0.8 + 30), right: half * 0.8 + 30 },
     signHalf: signHalfWidth(`App ${i}`),
   };
 }

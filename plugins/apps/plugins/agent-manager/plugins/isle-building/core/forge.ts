@@ -381,7 +381,7 @@ export const forge: BuildingSpec = {
     upper: [-122, -438, 153, -112],
   },
   setting: ["lane"],
-  signX: -204,
+  sign: { left: -204, right: 243 },
   chimney: { x: FLUE[0], y: FLUE[1], puffs: 7 },
   lights: [
     [0, -34, 44],
