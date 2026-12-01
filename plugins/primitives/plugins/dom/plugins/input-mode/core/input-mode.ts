@@ -30,15 +30,34 @@ export const PHONE_WIDTH = 768;
 export const PHONE_QUERY = `(width < ${PHONE_WIDTH}px)`;
 
 /**
- * The Touch mode override, stamped on `<html>` (absent: Auto — the device
- * decides). `on` forces touch on a laptop (to test the touch layout without a
- * phone); `off` forces mouse behaviour on a touch device.
+ * The Touch mode override, stamped on `<html>` (absent: the device decides).
+ * `on` forces touch on a laptop (to test the touch layout without a phone);
+ * `off` forces mouse behaviour on a touch device.
  */
 export const TOUCH_MODE_ATTRIBUTE = "data-touch-mode";
 
-/** What the user picked for Touch mode: let the device decide, or force it. */
-export const TOUCH_MODES = ["auto", "on", "off"] as const;
+/**
+ * What the user picked for Touch mode:
+ *
+ * - `auto` — the device decides (touch inside the phone window).
+ * - `phone` — touch while this window is phone-sized (under
+ *   {@link PHONE_WIDTH}), or is the phone window: a laptop tab narrowed to a
+ *   phone's width gets finger controls, every wider window keeps the mouse.
+ * - `on` — touch in every window.
+ * - `off` — never touch, even on a touch device.
+ */
+export const TOUCH_MODES = ["auto", "phone", "on", "off"] as const;
 export type TouchMode = (typeof TOUCH_MODES)[number];
+
+/** What decides touch beyond the device's own answer: the user's pick, and
+ *  what this window is. */
+export interface TouchWindow {
+  mode: TouchMode;
+  /** This page is the phone window (`phone-window`'s pop-up). */
+  phoneWindow: boolean;
+  /** The window is phone-sized ({@link PHONE_QUERY}). */
+  phoneSized: boolean;
+}
 
 /**
  * The page runs as an installed app — its own window, no browser chrome
@@ -51,36 +70,38 @@ export const INSTALLED_WINDOW_QUERY =
 
 /**
  * The phone window's browsing-context name (`phone-window` opens it). Inside
- * it, Touch mode Auto means touch: the window stands in for a phone.
+ * it, Touch mode Auto (and Phone-sized) means touch: the window stands in for
+ * a phone.
  */
 export const PHONE_WINDOW_NAME = "equin-phone";
 
 /**
- * What the page is pointing with, from what the device says and what the user
- * forced: `on` / `off` win; Auto is the device's answer, or touch inside the
- * phone window.
+ * What this window forces, over the device: `on` / `off`, or `undefined` when
+ * the device decides. The one reading of Touch mode — {@link resolveTouch},
+ * the `<html>` stamp ({@link TOUCH_MODE_ATTRIBUTE}) and whether a mouse press
+ * counts as a finger's all derive from it.
  */
-export function resolveTouch(input: {
-  mode: TouchMode;
-  deviceTouch: boolean;
-  phoneWindow: boolean;
-}): boolean {
-  if (input.mode === "on") return true;
-  if (input.mode === "off") return false;
-  return input.deviceTouch || input.phoneWindow;
+export function forcedTouchMode(input: TouchWindow): "on" | "off" | undefined {
+  switch (input.mode) {
+    case "on":
+    case "off":
+      return input.mode;
+    case "phone":
+      return input.phoneWindow || input.phoneSized ? "on" : undefined;
+    case "auto":
+      return input.phoneWindow ? "on" : undefined;
+  }
 }
 
 /**
- * The value {@link TOUCH_MODE_ATTRIBUTE} carries: what CSS cannot know by
- * itself (the user's pick, and that this is the phone window), or `undefined`
- * when the device's media query alone decides.
+ * What the page is pointing with: what this window forces
+ * ({@link forcedTouchMode}), else the device's answer.
  */
-export function forcedTouchMode(input: {
-  mode: TouchMode;
-  phoneWindow: boolean;
-}): "on" | "off" | undefined {
-  if (input.mode !== "auto") return input.mode;
-  return input.phoneWindow ? "on" : undefined;
+export function resolveTouch(
+  input: TouchWindow & { deviceTouch: boolean },
+): boolean {
+  const forced = forcedTouchMode(input);
+  return forced === undefined ? input.deviceTouch : forced === "on";
 }
 
 /**

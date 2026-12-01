@@ -1,3 +1,4 @@
+import { isFingerPointer } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   driftedPastSlop,
   LONG_PRESS_MS,
@@ -30,8 +31,13 @@ import {
  * Text entry keeps the browser's long-press (selecting, the caret loupe): a
  * press that lands in an input, a textarea or an editable region is not
  * watched. A press another gesture takes stands down through
- * {@link claimTouchPress}: the touch drag sensor claims every press that
+ * {@link claimPress}: the touch drag sensor claims every press that
  * lands on something draggable (a hold there is a drag, never a menu).
+ *
+ * A finger is whatever input-mode's `isFingerPointer` says: a touch, or a
+ * mouse while Touch mode forces touch in this window (a laptop trying the
+ * touch layout) — its held left button long-presses as a finger would, and
+ * the `contextmenu` it makes says `touch` like any finger's.
  *
  * Pens are left to the platform: Windows and Android open the menu on a pen
  * hold themselves, and dnd-kit's pointer sensor cancels every `contextmenu`
@@ -42,7 +48,9 @@ import {
 /** The press being watched (one finger: a second one ends it). */
 interface Press {
   readonly pointerId: number;
-  readonly pointerType: string;
+  /** The `pointerdown` that began it: a drag sensor may claim it
+   *  ({@link claimPress}) even where its bubbling to the window is stopped. */
+  readonly down: Event;
   readonly start: { x: number; y: number };
   readonly target: Element;
   phase: PressPhase;
@@ -53,7 +61,8 @@ interface Press {
 
 /** The events this installer dispatched, so its own listener lets them pass. */
 const synthesized = new WeakSet<Event>();
-/** The `touchstart`s another gesture claimed ({@link claimTouchPress}). */
+/** The press starts (`touchstart` / `pointerdown`) another gesture claimed
+ *  ({@link claimPress}). */
 const claimed = new WeakSet<Event>();
 
 /** How long after a claimed release its click may still arrive (ms). */
@@ -105,18 +114,23 @@ function stop(press: Press, phase: PressPhase): void {
 }
 
 /**
- * Another gesture takes this touch: its long-press must not open a menu under
- * it. Pass the press's `touchstart` (the touch drag sensor does, from its
- * activator: a press on something draggable is a drag, never a menu). The
- * installer reads the mark when that event reaches the window.
+ * Another gesture takes this press: its long-press must not open a menu under
+ * it. Pass the event that started it — a finger's `touchstart`, or the
+ * `pointerdown` of a mouse acting as a finger (the drag sensors do, from their
+ * activators: a press on something draggable is a drag, never a menu). The
+ * installer reads the mark when that event bubbles to the window.
  */
-export function claimTouchPress(touchStart: Event): void {
-  claimed.add(touchStart);
+export function claimPress(start: Event): void {
+  claimed.add(start);
 }
 
 function fire(press: Press): void {
   press.timer = null;
   if (press.phase !== "holding") return;
+  if (claimed.has(press.down)) {
+    press.phase = "taken";
+    return;
+  }
   const menu = new PointerEvent("contextmenu", {
     bubbles: true,
     cancelable: true,
@@ -125,7 +139,9 @@ function fire(press: Press): void {
     clientY: press.start.y,
     button: 2,
     pointerId: press.pointerId,
-    pointerType: press.pointerType,
+    // A finger's long-press, whatever made it: a mouse acting as a finger is
+    // one too, so every handler reading `pointerType` treats them alike.
+    pointerType: "touch",
     isPrimary: true,
   });
   synthesized.add(menu);
@@ -157,7 +173,10 @@ export function installLongPressMenu(): () => void {
   let eatClick: { readonly pointerId: number; readonly until: number } | null =
     null;
 
-  const onTouchStart = (e: TouchEvent): void => {
+  // A touch's claim is on its `touchstart`, a later event than the press's
+  // `pointerdown`: read as it bubbles to the window. (A pointerdown's claim is
+  // read at the timer, from the press itself.)
+  const onPressStart = (e: Event): void => {
     if (claimed.has(e) && current?.phase === "holding") stop(current, "taken");
   };
 
@@ -170,12 +189,15 @@ export function installLongPressMenu(): () => void {
       if (e.pointerId !== current.pointerId) return;
     }
     current = null;
-    if (e.pointerType !== "touch") return;
+    if (!isFingerPointer(e.pointerType)) return;
+    // A mouse acting as a finger presses with its main button; a right-click
+    // is its own contextmenu.
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     if (!e.isPrimary || !(e.target instanceof Element)) return;
     if (inTextEntry(e.target)) return;
     const press: Press = {
       pointerId: e.pointerId,
-      pointerType: e.pointerType,
+      down: e,
       start: { x: e.clientX, y: e.clientY },
       target: e.target,
       phase: "holding",
@@ -241,7 +263,7 @@ export function installLongPressMenu(): () => void {
   window.addEventListener("contextmenu", onContextMenu, capture);
   window.addEventListener("click", onClick, capture);
   // Bubble, not capture: the drag sensor marks the event on its way up.
-  window.addEventListener("touchstart", onTouchStart, { passive: true });
+  window.addEventListener("touchstart", onPressStart, { passive: true });
   return () => {
     if (current) stop(current, "taken");
     current = null;
@@ -252,6 +274,6 @@ export function installLongPressMenu(): () => void {
     window.removeEventListener("pointercancel", onEnd, capture);
     window.removeEventListener("contextmenu", onContextMenu, capture);
     window.removeEventListener("click", onClick, capture);
-    window.removeEventListener("touchstart", onTouchStart);
+    window.removeEventListener("touchstart", onPressStart);
   };
 }

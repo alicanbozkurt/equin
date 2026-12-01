@@ -1,6 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { useSwipe } from "../internal/use-swipe";
 
 // One touch is one swipe: the innermost edge swipe takes it (an app embedded
@@ -59,6 +60,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setTouchMode("auto");
   cleanup();
   vi.restoreAllMocks();
 });
@@ -99,5 +101,54 @@ describe("useSwipe", () => {
     );
     swipeRight(getByTestId("map"));
     expect(onSwipe).not.toHaveBeenCalled();
+  });
+});
+
+function mouse(target: EventTarget, type: string, x: number, t: number) {
+  const e = new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    pointerType: "mouse",
+    pointerId: 1,
+    button: 0,
+    clientX: x,
+    clientY: 300,
+  });
+  Object.defineProperty(e, "timeStamp", { value: t });
+  target.dispatchEvent(e);
+}
+
+function mouseSwipeRight(target: Element) {
+  mouse(target, "pointerdown", 5, 0);
+  mouse(window, "pointermove", 40, 50);
+  mouse(window, "pointermove", 200, 100);
+  mouse(window, "pointerup", 200, 110);
+}
+
+describe("useSwipe by a mouse", () => {
+  it("never swipes while the mouse is a mouse", () => {
+    const onSwipe = vi.fn();
+    const { getByTestId } = render(
+      <EdgeSwipe name="outer" onSwipe={onSwipe} />,
+    );
+    mouseSwipeRight(getByTestId("outer"));
+    expect(onSwipe).not.toHaveBeenCalled();
+  });
+
+  it("swipes as a finger while Touch mode forces touch, and eats the click", () => {
+    setTouchMode("on");
+    const onSwipe = vi.fn();
+    const { getByTestId } = render(
+      <EdgeSwipe name="outer" onSwipe={onSwipe} />,
+    );
+    const el = getByTestId("outer");
+    mouseSwipeRight(el);
+    expect(onSwipe.mock.calls).toEqual([["outer"]]);
+    const clicks = vi.fn();
+    el.addEventListener("click", clicks);
+    el.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    expect(clicks).not.toHaveBeenCalled();
   });
 });

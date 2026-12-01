@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { LONG_PRESS_MS } from "../../core";
-import {
-  claimTouchPress,
-  installLongPressMenu,
-} from "../internal/long-press-menu";
+import { claimPress, installLongPressMenu } from "../internal/long-press-menu";
 
 let uninstall: () => void;
 let target: HTMLElement;
@@ -12,9 +10,16 @@ let take: boolean;
 
 function pointer(
   type: string,
-  init: { x?: number; y?: number; id?: number; kind?: string } = {},
+  init: {
+    x?: number;
+    y?: number;
+    id?: number;
+    kind?: string;
+    button?: number;
+  } = {},
 ): PointerEvent {
   return new PointerEvent(type, {
+    button: init.button ?? 0,
     bubbles: true,
     cancelable: true,
     clientX: init.x ?? 10,
@@ -39,6 +44,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setTouchMode("auto");
   uninstall();
   target.remove();
   vi.useRealTimers();
@@ -100,7 +106,7 @@ describe("a touch long-press", () => {
 
   it("swallows the browser's own menu while a drag holds the press", () => {
     target.dispatchEvent(pointer("pointerdown"));
-    target.addEventListener("touchstart", (e) => claimTouchPress(e), {
+    target.addEventListener("touchstart", (e) => claimPress(e), {
       once: true,
     });
     target.dispatchEvent(new Event("touchstart", { bubbles: true }));
@@ -125,7 +131,7 @@ describe("a touch long-press", () => {
   it("stands down when a drag takes the press", () => {
     target.dispatchEvent(pointer("pointerdown"));
     const touchStart = new Event("touchstart", { bubbles: true });
-    target.addEventListener("touchstart", (e) => claimTouchPress(e), {
+    target.addEventListener("touchstart", (e) => claimPress(e), {
       once: true,
     });
     target.dispatchEvent(touchStart);
@@ -181,5 +187,39 @@ describe("a touch long-press", () => {
     target.dispatchEvent(native);
     expect(menus).toHaveLength(2);
     expect(native.defaultPrevented).toBe(false);
+  });
+});
+
+describe("a mouse while Touch mode forces touch", () => {
+  beforeEach(() => setTouchMode("on"));
+
+  it("long-presses as a finger, and its menu says touch", () => {
+    target.dispatchEvent(pointer("pointerdown", { kind: "mouse" }));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(menus).toHaveLength(1);
+    expect(menus[0]!.pointerType).toBe("touch");
+    // The release's click is eaten, as a finger's is.
+    target.dispatchEvent(pointer("pointerup", { kind: "mouse" }));
+    const clicks = vi.fn();
+    target.addEventListener("click", clicks);
+    target.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    expect(clicks).not.toHaveBeenCalled();
+  });
+
+  it("leaves a right-button press to its own contextmenu", () => {
+    target.dispatchEvent(pointer("pointerdown", { kind: "mouse", button: 2 }));
+    vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+    expect(menus).toHaveLength(0);
+  });
+
+  it("stands down when a drag claims the press's pointerdown", () => {
+    target.addEventListener("pointerdown", (e) => claimPress(e), {
+      once: true,
+    });
+    target.dispatchEvent(pointer("pointerdown", { kind: "mouse" }));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(menus).toHaveLength(0);
   });
 });

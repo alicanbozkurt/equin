@@ -58948,15 +58948,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/sortable-list`
           - Web:
             - Exports (values): `isChromeGesture`
-        - **`gestures`** — The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimTouchPress(touchStart) stands it down on a press a touch drag takes). holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
+        - **`gestures`** — The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimPress(start) stands it down on a press a touch drag takes). A finger is input-mode's isFingerPointer: a touch, or a mouse while Touch mode forces touch, so a laptop long-presses, holds-to-drag and swipes with its mouse. holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events (and by pointer events for a mouse acting as a finger) that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
           - Web:
             - Contributes: `Core.Root` → `LongPressMenuRoot`
-            - Uses: `primitives/latest-ref.useLatestRef`
+            - Uses:
+              - `primitives/dom/input-mode.isFingerPointer`
+              - `primitives/latest-ref.useLatestRef`
             - Exports (types):
               - `HoldOwnerProps`
               - `UseSwipeOptions`
             - Exports (values):
-              - `claimTouchPress`
+              - `claimPress`
               - `holdOwnerProps`
               - `isHoldOwned`
               - `touchMayPan`
@@ -59036,7 +59038,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `idbFailureOf`
               - `isSuspensionAbort`
-        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forced on, or Auto inside the phone window) and useIsPhone() (the whole window under 768px), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
+        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, Auto inside the phone window, Phone-sized while the window is under 768px), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the whole window under 768px), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / Phone-sized / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
           - Web:
             - Contributes: `Core.Root` → `TouchModeAttribute`
             - Uses:
@@ -59044,6 +59046,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/render-mode.useMediaQuery`
               - `primitives/dom/web-storage.defineStore`
             - Exports (values):
+              - `isFingerPointer`
               - `setTouchMode`
               - `useIsInstalledWindow`
               - `useIsPhone`
@@ -59051,8 +59054,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useIsTouch`
               - `useTouchMode`
           - Cross-plugin:
-            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
-              - `primitives` ×9
+            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
+              - `primitives` ×10
               - `apps` ×4
               - `apps-core` ×2
               - `layouts` ×2
@@ -59081,7 +59084,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TOUCH_QUERY`
               - `touchRule`
           - Plugins:
-            - **`view-option`** — Touch mode in the action bar's view-options popover (developer-only): Auto / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone, in every window of this browser, the phone window included.
+            - **`view-option`** — Touch mode in the action bar's view-options popover (developer-only): Auto / Phone-sized / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone: Phone-sized only in the windows narrower than a phone (a narrowed tab, the phone window), On in every window of this browser. While forced, a mouse press acts as a finger's.
               - Web:
                 - Contributes: `ActionBar.ViewOption` → `TouchModeSetting`
                 - Uses:
@@ -63347,8 +63350,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Uses:
           - `primitives/dom/gesture-origin.isChromeGesture`
-          - `primitives/dom/gestures.claimTouchPress`
+          - `primitives/dom/gestures.claimPress`
           - `primitives/dom/gestures.isHoldOwned`
+          - `primitives/dom/input-mode.isFingerPointer`
           - `primitives/dom/input-mode.useIsTouch`
           - `primitives/sortable-list/deferred-item.ItemBindingProvider`
           - `primitives/sortable-list/deferred-item.ItemBindingStore`

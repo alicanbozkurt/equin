@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import {
+  isFingerPointer,
   TouchModeAttribute,
   setTouchMode,
   useIsTouch,
@@ -41,5 +42,18 @@ describe("Touch mode", () => {
     act(() => setTouchMode("auto"));
     expect(getByTestId("probe").textContent).toBe("auto:false");
     expect(root.hasAttribute("data-touch-mode")).toBe(false);
+  });
+
+  it("counts a mouse press as a finger's only while touch is forced", () => {
+    expect(isFingerPointer("touch")).toBe(true);
+    expect(isFingerPointer("mouse")).toBe(false);
+    setTouchMode("on");
+    expect(isFingerPointer("mouse")).toBe(true);
+    expect(isFingerPointer("pen")).toBe(false);
+    setTouchMode("off");
+    expect(isFingerPointer("mouse")).toBe(false);
+    // Phone-sized, in a window wider than a phone: the mouse stays a mouse.
+    setTouchMode("phone");
+    expect(isFingerPointer("mouse")).toBe(false);
   });
 });

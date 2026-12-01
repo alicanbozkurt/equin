@@ -1,9 +1,25 @@
 # gestures
 
 The touch gestures every app shares, so no app writes its own: long-press,
-touch drag, swipe, pinch. Built on `input-mode` (P1) in spirit, but none of it
-reads the mode: each gesture answers the pointer that made it (a touch laptop
-keeps its mouse behaviour and still long-presses by finger).
+touch drag, swipe, pinch. Each gesture answers the pointer that made it (a
+touch laptop keeps its mouse behaviour and still long-presses by finger), as
+`input-mode`'s `isFingerPointer(pointerType)` reads it at the press: a touch,
+or a mouse while Touch mode forces touch in this window.
+
+## A mouse acting as a finger
+
+Touch mode (On, Phone-sized in a phone-sized window, Auto in the phone window)
+draws the app for a finger on a laptop. For that to be tried with the mouse,
+every gesture takes a mouse press there as a finger's: its main button held
+450ms long-presses (the `contextmenu` it makes says `pointerType: "touch"`,
+so every handler that asks for a finger's menu — selection mode, a tooltip
+by long-press — answers it), a hold then a move drags (the touch drag's
+250ms hold), and a press-and-move swipes (`useSwipe`, by pointer events).
+Not emulated: pinch (one mouse is one pointer) and a finger's scroll by
+dragging (the browser's, not ours: scroll with the wheel). Before this, every
+gesture filtered on the finger itself — `pointerType === "touch"`, touch
+events, dnd-kit's touch sensor — so a mouse in Touch mode did nothing on a
+hold.
 
 | You want | Use |
 |---|---|
@@ -41,8 +57,8 @@ draggable is pending, which would read as a menu opened), a press in text
 entry (a field, or an editable region unless its nearest `contenteditable` is
 "false" — the long-press there selects), a second finger (it ends the press),
 a finger that drifts past the slop (a scroll), and a press another gesture
-took: `claimTouchPress(touchStart)` marks the press's `touchstart`, and the
-installer stands down when it reaches the window. The touch drag sensor
+took: `claimPress(start)` marks the press's `touchstart` (or a finger-mouse's
+`pointerdown`), and the installer stands down when it reaches the window. The touch drag sensor
 claims every press on something draggable (dnd-kit runs its activation hook
 on the `touchstart`, before the hold): a hold there is a drag, never a menu,
 and Android's own menu is swallowed for the length of it. This relies on the
@@ -119,15 +135,17 @@ wants it.
 
 ## Plugin reference
 
-- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimTouchPress(touchStart) stands it down on a press a touch drag takes). holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
+- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimPress(start) stands it down on a press a touch drag takes). A finger is input-mode's isFingerPointer: a touch, or a mouse while Touch mode forces touch, so a laptop long-presses, holds-to-drag and swipes with its mouse. holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events (and by pointer events for a mouse acting as a finger) that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
 - Web:
   - Contributes: `Core.Root` → `LongPressMenuRoot`
-  - Uses: `primitives/latest-ref.useLatestRef`
+  - Uses:
+    - `primitives/dom/input-mode.isFingerPointer`
+    - `primitives/latest-ref.useLatestRef`
   - Exports (types):
     - `HoldOwnerProps`
     - `UseSwipeOptions`
   - Exports (values):
-    - `claimTouchPress`
+    - `claimPress`
     - `holdOwnerProps`
     - `isHoldOwned`
     - `touchMayPan`

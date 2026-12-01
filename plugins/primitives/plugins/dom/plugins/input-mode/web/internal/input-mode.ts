@@ -21,7 +21,7 @@ import {
  * per account: forcing touch on a laptop must not force it on the phone.
  * `local`, so the phone window (another window of the same browser) shares it.
  */
-const touchModeStore = defineStore<"on" | "off">({
+const touchModeStore = defineStore<Exclude<TouchMode, "auto">>({
   owner: "input-mode.touch",
   pageWide: { reason: "how the whole page is pointed at, not one app's state" },
   label: "Touch mode settings",
@@ -29,7 +29,7 @@ const touchModeStore = defineStore<"on" | "off">({
   cap: "1 KB",
   ttl: Infinity,
   whenFull: "refuse",
-  schema: z.enum(["on", "off"]),
+  schema: z.enum(["phone", "on", "off"]),
 });
 
 const readTouchMode = (): TouchMode => {
@@ -39,7 +39,7 @@ const readTouchMode = (): TouchMode => {
 const subscribeTouchMode = (onChange: () => void): (() => void) =>
   touchModeStore.subscribe("", onChange);
 
-/** The Touch mode the user picked: Auto, or forced on / off. */
+/** The Touch mode the user picked: Auto, Phone-sized, or forced on / off. */
 export function useTouchMode(): TouchMode {
   return useBrowserValue({
     name: "Touch mode",
@@ -49,7 +49,8 @@ export function useTouchMode(): TouchMode {
   });
 }
 
-/** Pick Touch mode, for every window of this browser. */
+/** Pick Touch mode, for every window of this browser (Phone-sized then
+ *  turns touch on only in the windows that are a phone's width). */
 export function setTouchMode(mode: TouchMode): void {
   if (mode === "auto") {
     touchModeStore.remove();
@@ -76,15 +77,36 @@ export function useIsPhoneWindow(): boolean {
 
 /**
  * Whether the user is pointing with a finger: a coarse pointer that cannot
- * hover — or Touch mode forced on (or Auto inside the phone window). For what
- * the finger changes: target sizes, hover-revealed controls, drag activation,
- * keyboard hints. Static render: false.
+ * hover — or Touch mode forcing it in this window (On; Auto inside the phone
+ * window; Phone-sized while the window is a phone's). For what the finger
+ * changes: target sizes, hover-revealed controls, drag activation, keyboard
+ * hints. Static render: false.
  */
 export function useIsTouch(): boolean {
   const deviceTouch = useMediaQuery(TOUCH_QUERY, false);
   const mode = useTouchMode();
   const phoneWindow = useIsPhoneWindow();
-  return resolveTouch({ mode, deviceTouch, phoneWindow });
+  const phoneSized = useIsPhone();
+  return resolveTouch({ mode, deviceTouch, phoneWindow, phoneSized });
+}
+
+/**
+ * Whether a press made with `pointerType` counts as a finger's: a touch, or —
+ * while Touch mode forces touch in this window — a mouse, so a laptop trying
+ * the touch layout long-presses, holds-to-drag and swipes with the mouse as a
+ * finger would. A pen keeps its own behaviour. Read at the press (not a
+ * hook): for gesture code running in event listeners.
+ */
+export function isFingerPointer(pointerType: string): boolean {
+  if (pointerType === "touch") return true;
+  if (pointerType !== "mouse") return false;
+  return (
+    forcedTouchMode({
+      mode: readTouchMode(),
+      phoneWindow: readIsPhoneWindow(),
+      phoneSized: window.matchMedia(PHONE_QUERY).matches,
+    }) === "on"
+  );
 }
 
 /**
@@ -109,13 +131,15 @@ export function useIsInstalledWindow(): boolean {
 
 /**
  * Keeps {@link TOUCH_MODE_ATTRIBUTE} on `<html>` in step with what CSS cannot
- * know by itself — the user's Touch mode, the phone window — so the `touch:`
+ * know by itself — the user's Touch mode, the phone window (and, for
+ * Phone-sized, the window's width) — so the `touch:`
  * variant agrees with {@link useIsTouch}. Mounted once, at `Core.Root`.
  */
 export function TouchModeAttribute(): null {
   const mode = useTouchMode();
   const phoneWindow = useIsPhoneWindow();
-  const forced = forcedTouchMode({ mode, phoneWindow });
+  const phoneSized = useIsPhone();
+  const forced = forcedTouchMode({ mode, phoneWindow, phoneSized });
   useLayoutEffect(() => {
     const root = document.documentElement;
     if (forced === undefined) root.removeAttribute(TOUCH_MODE_ATTRIBUTE);

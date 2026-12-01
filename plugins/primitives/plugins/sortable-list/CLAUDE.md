@@ -25,14 +25,21 @@ pointer the same way, with the timings from `primitives/dom/gestures`'
 `DRAG_ACTIVATION`:
 
 - **Mouse and pen** — dnd-kit's pointer sensor after 4px, so a click still
-  clicks. It ignores touch pointers.
+  clicks. It ignores touch pointers; a mouse acting as a finger (below) gets the finger's hold.
 - **Finger** — dnd-kit's touch sensor after a 250ms hold (8px drift allowed).
   A finger that moves at once is scrolling, and the list scrolls; once the
   hold activates, the sensor cancels the touch's moves so the page stays put
   under the drag, and it tells the long-press menu to stand down
-  (`claimTouchPress`): a held drag never opens a context menu. A press on
+  (`claimPress`): a held drag never opens a context menu. A press on
   an item that owns its hold (gestures' `holdOwnerProps` — a selectable row
   at rest) is no drag: the long-press is the item's.
+- **A mouse acting as a finger** — while Touch mode forces touch in the window
+  (input-mode's `isFingerPointer`, read at the press), the mouse is the
+  finger above: the same pointer sensor takes the press with the finger's
+  hold, the same claim and the same stand-down on a hold-owning item. One
+  sensor, its constraint picked per press: dnd-kit keys a draggable's
+  listeners by event name, so a second `onPointerDown` sensor would replace
+  the first.
 - **Keyboard** — with `keyboard`, on a handle (below).
 
 Each activator fires only on a press that is the handle's own
@@ -93,8 +100,9 @@ items. Importing this barrel for an item would pull dnd-kit into that bundle.
 - Web:
   - Uses:
     - `primitives/dom/gesture-origin.isChromeGesture`
-    - `primitives/dom/gestures.claimTouchPress`
+    - `primitives/dom/gestures.claimPress`
     - `primitives/dom/gestures.isHoldOwned`
+    - `primitives/dom/input-mode.isFingerPointer`
     - `primitives/dom/input-mode.useIsTouch`
     - `primitives/sortable-list/deferred-item.ItemBindingProvider`
     - `primitives/sortable-list/deferred-item.ItemBindingStore`

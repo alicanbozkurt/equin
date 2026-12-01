@@ -14,11 +14,14 @@ import {
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { isChromeGesture } from "@plugins/primitives/plugins/dom/plugins/gesture-origin/web";
 import {
-  claimTouchPress,
+  claimPress,
   isHoldOwned,
 } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
 import { DRAG_ACTIVATION } from "@plugins/primitives/plugins/dom/plugins/gestures/core";
-import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import {
+  isFingerPointer,
+  useIsTouch,
+} from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 
 /** A mouse or a pen drags after 4px, so a click still clicks. */
 const POINTER_OPTIONS: PointerSensorOptions = {
@@ -34,7 +37,7 @@ const POINTER_OPTIONS: PointerSensorOptions = {
  */
 const TOUCH_OPTIONS: TouchSensorOptions = {
   activationConstraint: DRAG_ACTIVATION.touch,
-  onActivation: ({ event }) => claimTouchPress(event),
+  onActivation: ({ event }) => claimPress(event),
 };
 
 const KEYBOARD_OPTIONS: KeyboardSensorOptions = {
@@ -47,6 +50,14 @@ const KEYBOARD_OPTIONS: KeyboardSensorOptions = {
  * so every drag in the app answers a mouse, a pen and a finger the same way.
  *
  * - **Mouse and pen** — pointer events, after `DRAG_ACTIVATION.pointer`.
+ * - **A mouse acting as a finger** — while Touch mode forces touch in this
+ *   window (input-mode's `isFingerPointer`, read at the press), the same
+ *   pointer sensor takes a mouse press as a finger's: after the finger's hold,
+ *   claiming the press from the long-press menu, and standing down on an item
+ *   that owns its hold, as the touch sensor does — so a laptop tries the touch
+ *   drag with its mouse. One sensor, the constraint picked per press: dnd-kit
+ *   keys a draggable's listeners by event name, so a second `onPointerDown`
+ *   sensor would replace this one (and its mouse and pen drags) outright.
  * - **Finger** — touch events, after `DRAG_ACTIVATION.touch`'s hold. dnd-kit's
  *   TouchSensor cancels the touch's moves once it activates, so the page does
  *   not scroll under the drag, while a finger that moves before the hold
@@ -95,12 +106,37 @@ function chromePointerSensor(): typeof PointerSensor {
     static override activators = [
       {
         eventName: "onPointerDown" as const,
-        handler: (event: PointerEvent, opts: PointerSensorOptions): boolean =>
-          event.pointerType !== "touch" &&
-          isChromeGesture(event) &&
-          PointerSensor.activators.every((a) => a.handler(event, opts)),
+        handler: (event: PointerEvent, opts: PointerSensorOptions): boolean => {
+          if (event.pointerType === "touch" || !isChromeGesture(event))
+            return false;
+          const finger = isFingerPointer(event.pointerType);
+          // A finger-mouse's hold on an item that owns it is the item's.
+          if (finger && isHoldOwned(event.target, event.currentTarget))
+            return false;
+          if (!PointerSensor.activators.every((a) => a.handler(event, opts)))
+            return false;
+          if (finger) claimPress(event.nativeEvent);
+          return true;
+        },
       },
     ];
+
+    constructor(props: ConstructorParameters<typeof PointerSensor>[0]) {
+      const finger =
+        props.event instanceof globalThis.PointerEvent &&
+        isFingerPointer(props.event.pointerType);
+      super(
+        finger
+          ? {
+              ...props,
+              options: {
+                ...props.options,
+                activationConstraint: DRAG_ACTIVATION.touch,
+              },
+            }
+          : props,
+      );
+    }
   };
   return pointerClass;
 }

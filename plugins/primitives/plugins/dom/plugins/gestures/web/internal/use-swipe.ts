@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import { isFingerPointer } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   createSwipeTracker,
   swipeAxisOf,
@@ -35,7 +36,7 @@ export interface UseSwipeOptions {
 }
 
 /**
- * The `touchstart`s a swipe took. One touch is one swipe: listeners run from
+ * The `touchstart`s (and a finger-mouse's `pointerdown`s) a swipe took. One touch is one swipe: listeners run from
  * the touch's target outwards, so the innermost swipe that takes a touch has
  * it, and an outer one (the stack around an embedded app's own stack) stands
  * down — never two Backs on one finger.
@@ -65,6 +66,19 @@ export function touchMayPan(
   return true;
 }
 
+/**
+ * Eats the click a swiping mouse's release makes (a finger's swipe makes
+ * none): the next click, if it comes in the release's own task.
+ */
+function eatNextClick(): void {
+  const eat = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  window.addEventListener("click", eat, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", eat, true), 0);
+}
+
 function sample(t: Touch, time: number): SwipePoint {
   return { x: t.clientX, y: t.clientY, t: time };
 }
@@ -84,8 +98,12 @@ function sample(t: Touch, time: number): SwipePoint {
  * scroller takes its touches); and Safari's own left-edge Back cannot be
  * cancelled — an edge swipe there competes with it.
  *
- * A mouse never swipes: a pointer that can hover drags, and a stack's Back is
- * its button.
+ * A mouse swipes only while Touch mode forces touch in this window (input-mode's
+ * `isFingerPointer`: a laptop trying the touch layout), by pointer events with
+ * its main button — the same recogniser, the same `touch-action` reading.
+ * Once it locks, the page's text selection is held off and the release's
+ * click is eaten (a finger's swipe makes no click). Otherwise a pointer that
+ * can hover drags, and a stack's Back is its button.
  */
 export function useSwipe(
   ref: RefObject<HTMLElement | null>,
@@ -100,6 +118,8 @@ export function useSwipe(
     const tracker = createSwipeTracker({ axis, edge, edgeWidth });
     const swipeAxis = swipeAxisOf({ axis, edge });
     let id: number | null = null;
+    /** The mouse acting as a finger whose press is being read, if any. */
+    let mouse: number | null = null;
     let swiping = false;
 
     /** The finger lifted at `point`, or (null) the touch was taken away — a
@@ -107,6 +127,7 @@ export function useSwipe(
     const finish = (point: SwipePoint | null) => {
       const was = swiping;
       id = null;
+      endMouse();
       swiping = false;
       const end = tracker.end(point);
       if (point !== null && end.kind === "commit")
@@ -166,12 +187,73 @@ export function useSwipe(
       finish(e.type === "touchend" ? sample(t, e.timeStamp) : null);
     };
 
+    // A mouse acting as a finger: its press on the element, then its moves
+    // and release wherever they go (the window), for the press's length.
+    const noSelect = (e: Event) => e.preventDefault();
+    const endMouse = () => {
+      if (mouse === null) return;
+      mouse = null;
+      window.removeEventListener("pointermove", onMouseMove, true);
+      window.removeEventListener("pointerup", onMouseEnd, true);
+      window.removeEventListener("pointercancel", onMouseEnd, true);
+      document.removeEventListener("selectstart", noSelect, true);
+    };
+    const mouseSample = (e: PointerEvent): SwipePoint => ({
+      x: e.clientX,
+      y: e.clientY,
+      t: e.timeStamp,
+    });
+
+    const onMouseDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      if (id !== null || mouse !== null || !isFingerPointer(e.pointerType))
+        return;
+      const box = (latest.current.measure?.() ?? el).getBoundingClientRect();
+      if (!tracker.start(mouseSample(e), box)) return;
+      if (taken.has(e) || !touchMayPan(e.target, swipeAxis, el)) {
+        tracker.end(null);
+        return;
+      }
+      taken.add(e);
+      mouse = e.pointerId;
+      window.addEventListener("pointermove", onMouseMove, true);
+      window.addEventListener("pointerup", onMouseEnd, true);
+      window.addEventListener("pointercancel", onMouseEnd, true);
+    };
+
+    const onMouseMove = (e: PointerEvent) => {
+      if (e.pointerId !== mouse) return;
+      const move = tracker.move(mouseSample(e));
+      if (move.kind === "rejected") {
+        endMouse();
+        return;
+      }
+      if (move.kind === "pending") return;
+      if (!swiping) {
+        // Ours now: what the press began selecting is let go, and nothing
+        // more is selected until the release.
+        window.getSelection()?.removeAllRanges();
+        document.addEventListener("selectstart", noSelect, true);
+      }
+      swiping = true;
+      latest.current.onMove?.(move.offset);
+    };
+
+    const onMouseEnd = (e: PointerEvent) => {
+      if (e.pointerId !== mouse) return;
+      if (swiping && e.type === "pointerup") eatNextClick();
+      finish(e.type === "pointerup" ? mouseSample(e) : null);
+    };
+
     // touchmove must be non-passive, or its preventDefault is ignored.
+    el.addEventListener("pointerdown", onMouseDown);
     el.addEventListener("touchstart", onStart, { passive: true });
     el.addEventListener("touchmove", onMove, { passive: false });
     el.addEventListener("touchend", onEnd);
     el.addEventListener("touchcancel", onEnd);
     return () => {
+      endMouse();
+      el.removeEventListener("pointerdown", onMouseDown);
       el.removeEventListener("touchstart", onStart);
       el.removeEventListener("touchmove", onMove);
       el.removeEventListener("touchend", onEnd);
