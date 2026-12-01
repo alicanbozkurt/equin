@@ -5,7 +5,11 @@ import type {
   ThreadContent,
   ThreadSummary,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
-import { MAIL_ROW_ATTACHMENTS_MAX, type MailRowAttachment } from "../../core";
+import {
+  MAIL_ROW_ATTACHMENTS_MAX,
+  type MailRowAttachment,
+  type MailThreadRow,
+} from "../../core";
 import type { MailSettles } from "./tables";
 
 // Thread enrichment: what the cache derives ONCE from a thread's full
@@ -62,6 +66,13 @@ export type MailEnricher<T = unknown> = {
     content: ThreadContent,
   ) => MailEnricherResult<T> | Promise<MailEnricherResult<T>>;
   schema: z.ZodType<T>;
+  /**
+   * The row columns its result shows: `data` is the thread's current result,
+   * or null while it has none (not derived yet, or derived from other
+   * messages). The cache lays them over the row; a column two enrichers
+   * both answer throws.
+   */
+  row?(data: T | null): Partial<MailThreadRow>;
 };
 
 export function defineMailEnricher<T>(e: MailEnricher<T>): MailEnricher<T> {
@@ -132,6 +143,10 @@ export const attachmentsEnricher = defineMailEnricher<MailAttachmentsData>({
     };
   },
   schema: AttachmentsDataSchema,
+  row: (d) => ({
+    attachments: d?.files ?? [],
+    attachmentCount: d?.count ?? 0,
+  }),
 });
 
 /**

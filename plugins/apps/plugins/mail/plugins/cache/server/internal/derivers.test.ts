@@ -1,0 +1,237 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "bun:test";
+import { sql } from "drizzle-orm";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
+import {
+  and as fAnd,
+  clause,
+  or as fOr,
+  type Filter,
+} from "@plugins/network/plugins/live/plugins/filter/core";
+import { createFakeMailProvider } from "@plugins/apps/plugins/mail/plugins/provider/server/testing";
+import {
+  roleMailboxId,
+  type ThreadSummary,
+} from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { mailThreads, type MailDerivedRow } from "../../core";
+import { createMailCache, splitWhere, type MailWindowQuery } from "./engine";
+import { defineMailRowDeriver } from "./derivers";
+import {
+  StoredSummarySchema,
+  storedSchemaCurrent,
+  storeSummary,
+} from "./stored-summary";
+
+// Row derivers and the provider / residual split (Mail v2 design §3): a
+// deriver hears every summary the cache writes and answers the derived
+// columns; a window's filter on them is checked per row over the provider
+// part's members, its coverage the provider part's. On a throwaway database
+// over the fake provider.
+
+const INBOX = roleMailboxId("inbox");
+const inbox = clause("mailboxes", "hasAny", [INBOX]) as Filter;
+const code = clause("bundle", "eq", "code") as Filter;
+
+describe("splitWhere", () => {
+  test("splits a conjunction into the provider part and the residual", () => {
+    const split = splitWhere(fAnd(inbox, code) as Filter);
+    expect(split).toEqual({ kind: "split", provider: inbox, residual: code });
+  });
+  test("a filter wholly on one side leaves the other undefined", () => {
+    expect(splitWhere(inbox)).toEqual({
+      kind: "split",
+      provider: inbox,
+      residual: undefined,
+    });
+    expect(splitWhere(code)).toEqual({
+      kind: "split",
+      provider: undefined,
+      residual: code,
+    });
+    expect(splitWhere(undefined)).toEqual({
+      kind: "split",
+      provider: undefined,
+      residual: undefined,
+    });
+  });
+  test("an or mixing both sides has no split", () => {
+    const split = splitWhere(fOr(inbox, code) as Filter);
+    expect(split.kind).toBe("mixed");
+  });
+});
+
+describe("stored summaries: the schema version", () => {
+  test("a summary stored before versions loads with no sender or list headers, and is not current", () => {
+    const s = storeSummary({
+      id: "t" as never,
+      version: "1" as never,
+      subject: "s",
+      snippet: "",
+      participants: [],
+      recipients: [],
+      lastMessageAt: new Date(0),
+      messageCount: 1,
+      mailboxes: [],
+      unread: false,
+      starred: false,
+      hasAttachments: false,
+      hasDraft: false,
+      messages: [
+        {
+          id: "m" as never,
+          date: new Date(0),
+          mailboxes: [],
+          unread: false,
+          starred: false,
+          isDraft: false,
+          from: { name: null, address: "a@x.test" },
+          list: {
+            unsubscribe: null,
+            unsubscribePost: null,
+            listId: "<l.x.test>",
+            autoSubmitted: null,
+            precedence: null,
+          },
+        },
+      ],
+    });
+    expect(storedSchemaCurrent(StoredSummarySchema.parse(s))).toBe(true);
+    const { schema: _schema, ...old } = s;
+    const oldMessages = old.messages.map(
+      ({ from: _from, list: _list, ...m }) => m,
+    );
+    const parsed = StoredSummarySchema.parse({ ...old, messages: oldMessages });
+    expect(storedSchemaCurrent(parsed)).toBe(false);
+    expect(parsed.messages[0]!.from).toBeNull();
+    expect(parsed.messages[0]!.list.listId).toBeNull();
+  });
+});
+
+let t: TestDb;
+beforeAll(async () => {
+  t = await createMigratedTestDb({ prefix: "mail_derive" });
+});
+afterAll(async () => {
+  await t?.drop();
+});
+beforeEach(async () => {
+  await t.db.execute(sql`delete from mail_accounts`);
+});
+const open: { settle: () => Promise<void> }[] = [];
+afterEach(async () => {
+  for (const h of open.splice(0)) await h.settle();
+});
+
+/** 30 one-message Inbox threads, t0 oldest; every third one's sender is a list. */
+function mailbox() {
+  return Array.from({ length: 30 }, (_, i) => ({
+    id: `t${i}`,
+    messages: [
+      {
+        id: `m${i}`,
+        date: new Date(Date.UTC(2026, 0, 1, 10, i)).toISOString(),
+        from: { name: null, address: `s${i}@x.test` },
+        subject: `s${i}`,
+        text: "hi",
+        list: i % 3 === 0 ? { listId: `<n${i}.x.test>` } : {},
+      },
+    ],
+  }));
+}
+
+function harness() {
+  const f = createFakeMailProvider({ threads: mailbox() });
+  const heard: ThreadSummary[] = [];
+  // The test deriver: a thread whose message carries a List-Id is in "code".
+  const deriver = defineMailRowDeriver({
+    id: "test",
+    label: "Test",
+    summarized: async (_account, summaries) => {
+      heard.push(...summaries);
+    },
+    rows: async (_account, summaries) =>
+      new Map<string, Partial<MailDerivedRow>>(
+        summaries.map((s) => [
+          s.id,
+          s.messages.some((m) => m.list.listId !== null)
+            ? { bundle: "code", needsYou: false, sortState: "sorted" }
+            : { bundle: null, needsYou: true, sortState: "sorted" },
+        ]),
+      ),
+  });
+  const cache = createMailCache({
+    db: t.db,
+    providers: () => ({ all: [f.definition], chosen: null }),
+    refuse: (c, message) => mailThreads.refuse(c, message),
+    notifyThreads: () => {},
+    notifyMailboxes: () => {},
+    notifyStatus: () => {},
+    changeSignal: () => ({
+      push: { kind: "none" },
+      everyMs: 30_000,
+      idleEveryMs: null,
+      watching: true,
+      ticking: true,
+    }),
+    onBackgroundError: (_what, err) => {
+      throw err;
+    },
+    enqueueOp: async () => {},
+    derivers: () => [deriver],
+  });
+  open.push({ settle: () => cache.settled() });
+  return { f, cache, heard };
+}
+
+const win = (where: Filter, limit: number): MailWindowQuery => ({
+  limit,
+  where,
+});
+
+describe("mail cache: row derivers and the residual", () => {
+  test("every summary the cache reads reaches the deriver, list headers included", async () => {
+    const h = harness();
+    await h.cache.window(win(inbox, 5));
+    const t27 = h.heard.find((s) => s.id === "t27");
+    expect(t27?.messages[0]!.list.listId).toBe("<n27.x.test>");
+    expect(t27?.messages[0]!.from?.address).toBe("s27@x.test");
+  });
+
+  test("a residual window answers only the rows that pass, reading on past the provider part's first page", async () => {
+    const h = harness();
+    const rows = await h.cache.window(win(fAnd(inbox, code) as Filter, 5));
+    expect(rows.map((r) => r.id)).toEqual(["t27", "t24", "t21", "t18", "t15"]);
+    expect(rows.every((r) => r.bundle === "code")).toBe(true);
+    // Its coverage is the Inbox's: the Inbox's own window now answers from it.
+    const calls = h.f.calls.length;
+    const all = await h.cache.window(win(inbox, 10));
+    expect(all.map((r) => r.id)[0]).toBe("t29");
+    expect(all[0]!.needsYou).toBe(true);
+    expect(
+      h.f.calls.slice(calls).filter((c) => c.method === "listMessages"),
+    ).toEqual([]);
+  });
+
+  test("a rule mixing the provider's columns with derived ones under one or is refused", async () => {
+    const h = harness();
+    expect(h.cache.window(win(fOr(inbox, code) as Filter, 5))).rejects.toThrow(
+      /mixes/,
+    );
+  });
+
+  test("rows by id carry the derived columns", async () => {
+    const h = harness();
+    await h.cache.window(win(inbox, 5));
+    const [row] = await h.cache.rows(["t27"]);
+    expect(row!.bundle).toBe("code");
+    expect(row!.sortState).toBe("sorted");
+  });
+});

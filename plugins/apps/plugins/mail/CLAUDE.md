@@ -10,7 +10,9 @@ the cache (`cache`: on-demand windows, change sync, the account status),
 the shell (`shell`) and the threads list (`threads`: the index pane, a
 DataView whose sidebar lists the built-in, label and user views), the reader
 (`reader`) and compose (`compose`: drafts mirrored to the provider, reply /
-forward, the outbox with undo send). Only `providers/*` name a
+forward, the outbox with undo send), and v2's `sorting` (each received
+message's bundle and needs-you, stage 1 so far, behind `mail-sorting`,
+off). Only `providers/*` name a
 provider (the threads list draws the provider's connect surface through
 `provider/web`'s `MailProviderUi.Connect`).
 
@@ -30,6 +32,7 @@ provider (the threads list draws the provider's connect surface through
   - **`providers`** [exempt] [2 sub-plugins] — Umbrella for the Mail app's providers — each a MailProvider behind the provider-neutral contract (mail/provider): Gmail first; IMAP, JMAP and Outlook later.
   - **`reader`** — The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest…
   - **`shell`** — The Mail app's rail entry and frame: the standard sidebar-less app shell around the column renderer (the threads list is the index pane, the thread being read the column beside it), and the app's…
+  - **`sorting`** [1 sub-plugin] — Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config. Mail v2…
   - **`thread-chip`** — Renders a bare `thread-<id>` (a mail thread) in a transcript as the generic id chip — the thread's subject — that opens it in Mail's reader pane, and presents the mail thread id kind to the id…
   - **`threads`** — Mail's index pane (/mail): one DataView over the live mail.threads window — rows are threads, newest first, grouped by received day, searched by the provider's own search (the query column) — whose…
 

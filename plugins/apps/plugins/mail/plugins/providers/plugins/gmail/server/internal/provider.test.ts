@@ -128,6 +128,7 @@ const msg = (o: {
   to?: string;
   subject?: string;
   mime?: string;
+  headers?: { name: string; value: string }[];
   extra?: object;
 }) => ({
   id: o.id,
@@ -147,6 +148,7 @@ const msg = (o: {
       ...(o.subject === undefined
         ? []
         : [{ name: "Subject", value: o.subject }]),
+      ...(o.headers ?? []),
     ],
     body: { size: 0 },
     ...o.extra,
@@ -174,6 +176,11 @@ const THREAD_A = {
       from: "bo@x.test",
       to: "CY@x.test",
       mime: "multipart/mixed",
+      headers: [
+        { name: "List-Id", value: "Weekly news\r\n <weekly.x.test>" },
+        { name: "List-Unsubscribe", value: "<https://x.test/u>" },
+        { name: "List-Unsubscribe-Post", value: "List-Unsubscribe=One-Click" },
+      ],
     }),
     msg({
       id: "a3",
@@ -195,6 +202,11 @@ describe("Gmail provider: reads", () => {
           "To",
           "Subject",
           "Content-Type",
+          "List-Unsubscribe",
+          "List-Unsubscribe-Post",
+          "List-Id",
+          "Auto-Submitted",
+          "Precedence",
         ]);
         return json(200, THREAD_A);
       }
@@ -258,6 +270,19 @@ describe("Gmail provider: reads", () => {
       ["a2", true, false, [nativeMailboxId("Label_7"), roleMailboxId("inbox")]],
       ["a3", false, true, [roleMailboxId("drafts")]],
     ]);
+    // Each message's sender and list headers (sorting's stage 0), folded
+    // whitespace collapsed; a header the message lacks is null.
+    const [a1, a2] = a.summary.messages;
+    expect(a1!.from).toEqual({ name: "Élie", address: "elie@x.test" });
+    expect(a1!.list.listId).toBeNull();
+    expect(a2!.from).toEqual({ name: null, address: "bo@x.test" });
+    expect(a2!.list).toEqual({
+      unsubscribe: "<https://x.test/u>",
+      unsubscribePost: "List-Unsubscribe=One-Click",
+      listId: "Weekly news <weekly.x.test>",
+      autoSubmitted: null,
+      precedence: null,
+    });
     expect(g.sent).toHaveLength(1);
   });
 

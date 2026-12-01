@@ -7449,6 +7449,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailCache`
               - `MailEnricher`
               - `MailEnricherResult`
+              - `MailRowDeriver`
               - `MailSender`
               - `MailThreadRead`
             - Exports (values):
@@ -7461,9 +7462,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `_mailThreads`
               - `CACHE_TABLES`
               - `defineMailEnricher`
+              - `defineMailRowDeriver`
               - `mailCache`
               - `mailCacheReads`
               - `MailEnrichers`
+              - `MailRowDerivers`
               - `MailThreadUnavailableError`
               - `onMailThreadsChanged`
             - Register:
@@ -7486,8 +7489,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PATCH /api/mail/labels/:id`
               - `DELETE /api/mail/labels/:id`
           - Core:
-            - Uses: 21 symbols — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
+            - Uses: 25 symbols — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
               - `apps/mail/provider` ×6
+              - `network/live/filter` ×4
               - `network/live` ×3
               - `fields/text/config` ×2
               - `config_v2.defineConfig`
@@ -7502,6 +7506,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packages/list-bound.cappedList`
             - Exports (types):
               - `MailAccountStatus`
+              - `MailDerivedRow`
               - `MailLabelChange`
               - `MailMailboxRow`
               - `MailOpFacts`
@@ -7520,6 +7525,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `deleteMailLabel`
               - `inMailTrash`
               - `isMailRole`
+              - `MAIL_DERIVED_COLUMNS`
+              - `MAIL_DERIVED_OPS`
               - `MAIL_ROW_ATTACHMENTS_MAX`
               - `MAIL_THREADS_MAX_LIMIT`
               - `MAIL_THREADS_REFUSALS`
@@ -7547,6 +7554,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/mail/compose`
               - `apps/mail/reader`
+              - `apps/mail/sorting`
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
             - Endpoint callers:
@@ -7820,6 +7828,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MessageContent`
               - `MessageFacts`
               - `MessageId`
+              - `MessageListHeaders`
               - `MessageListPage`
               - `OutgoingMessage`
               - `Participant`
@@ -7853,6 +7862,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `messageId`
               - `mimeMessageId`
               - `nativeMailboxId`
+              - `NO_LIST_HEADERS`
               - `providerQuery`
               - `roleMailboxId`
               - `THREAD_PARTICIPANTS_MAX`
@@ -7866,6 +7876,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/providers/gmail`
               - `apps/mail/providers/local`
               - `apps/mail/reader`
+              - `apps/mail/sorting`
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
           - Test helpers:
@@ -8147,6 +8158,84 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/isle-building`
               - `apps/mail/reader`
               - `apps/mail/threads`
+        - **`sorting`** — Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config. Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
+          - Web:
+            - Contributes:
+              - `ConfigV2.WebRegister` "mail-bundles"
+              - `ConfigV2.WebRegister` "mail-sorting"
+            - Uses: `config_v2.ConfigV2`
+          - Server:
+            - Contributes:
+              - `ConfigV2.Register` "mail-bundles"
+              - `ConfigV2.Register` "mail-sorting"
+              - `mail.row-deriver` "Sorting"
+            - Uses:
+              - `apps/mail/cache._mailMailboxes`
+              - `apps/mail/cache.defineMailRowDeriver`
+              - `apps/mail/cache.mailCache`
+              - `apps/mail/cache.MailRowDerivers`
+              - `config_v2.ConfigV2`
+              - `config_v2.getConfig`
+              - `config_v2.watchConfig`
+              - `database.db`
+              - `database/derived-updated-at.derivedUpdatedAt`
+              - `database/derived-updated-at.deriveUpdatedAt`
+              - `database/sql-column.parsedText`
+            - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
+            - Exports (values):
+              - `_mailMessageSorts`
+              - `_mailSenderMemo`
+              - `_mailSenderRules`
+              - `MailSorting`
+          - Core:
+            - Uses:
+              - `apps/mail/provider.roleMailboxId`
+              - `config_v2.defineConfig`
+              - `fields/bool/config.boolField`
+              - `fields/json/config.jsonField`
+              - `ui/icons.IconRef`
+              - `ui/icons.symbol`
+            - Exports (types):
+              - `MailBundle`
+              - `MailBundleId`
+              - `MailBundleSettings`
+              - `MailFactKind`
+              - `MailMessageSort`
+              - `MailSenderMemo`
+              - `MailSenderRule`
+              - `MailSortBy`
+              - `MailSortRule`
+              - `MailSortRuleMatch`
+              - `MailSortState`
+            - Exports (values):
+              - `isSortable`
+              - `labelBundle`
+              - `labelIsBundled`
+              - `labelOfBundle`
+              - `listIdOf`
+              - `MAIL_BUNDLES`
+              - `MAIL_FACT_KINDS`
+              - `mailBundlesConfig`
+              - `mailSortingConfig`
+              - `matchRule`
+              - `MEMO_AGREE_MIN`
+              - `ruleMatches`
+              - `senderKeyOf`
+              - `stage1`
+              - `threadDerived`
+              - `threadLabelBundle`
+          - Cross-plugin:
+            - Imported by:
+              - `apps/mail/sorting/rules`
+              - `apps/mail/threads`
+          - Plugins:
+            - **`rules`** — Mail sorting's built-in sender rules, as MailSorting.Rule data: well-known senders (GitHub and npm to Code, social networks to Social, banks to Money, ticketing to Going out, Google's sign-in alerts to Account & security, …) sorted at stage 1 with no model call; those expecting a fact (a code, a booking, a delivery, an alert) still go through stage 2.
+              - Server:
+                - Contributes: 23 contributions — full list in [`plugins/apps/plugins/mail/plugins/sorting/plugins/rules/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/plugins/rules/REFERENCE.md)
+                  - `mail.sorting-rule` ×23
+                - Uses: `apps/mail/sorting.MailSorting`
+              - Core:
+                - Exports (values): `MAIL_BUILT_IN_RULES`
         - **`thread-chip`** — Renders a bare `thread-<id>` (a mail thread) in a transcript as the generic id chip — the thread's subject — that opens it in Mail's reader pane, and presents the mail thread id kind to the id registry. The mail thread id chip's server half (idChipServer): resolves a `thread-<id>` to its subject — the cached summary, else the provider's — for the id registry and for model-read text.
           - Web:
             - Contributes:
@@ -8182,7 +8271,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-thread"
               - `Pane.Register` "mail-threads"
               - `thread-actions` "triage" → `RowTriage`
-            - Uses: 65 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 66 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×11
               - `network/live/live-state` ×5
               - `primitives/css/ui-kit` ×5
@@ -8197,6 +8286,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker` ×2
               - `apps/mail/cache.MailProviderChoice`
               - `apps/mail/provider.MailProviderConnect`
+              - `config_v2.useConfig`
               - `fields/date/format.useDateFormatter`
               - `network/live/optimistic-mutation.writeRows`
               - `primitives/app-shell.AppShellBrand`
@@ -18802,8 +18892,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 117 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×117
+    - Slot contributors: 118 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×118
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -19076,8 +19166,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withOverrideLegend`
       - `withValueAtMergePath`
   - Cross-plugin:
-    - Imported by: 168 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `apps` ×45
+    - Imported by: 170 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `apps` ×47
       - `debug` ×18
       - `conversations` ×15
       - `tasks` ×13
@@ -26966,8 +27056,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 198 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×54
+    - Imported by: 199 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×55
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
@@ -27339,6 +27429,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/chord/song-index`
           - `apps/deploy/site-feeds/box`
           - `apps/mail/compose`
+          - `apps/mail/sorting`
           - `apps/website/promo-film/seed`
           - `conversations/conversations-view/grouped`
           - `database`
@@ -27962,8 +28053,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`sql-column`** — Decoded columns: `parsedText` / `parsedJson` derive a column's type from a zod schema that really decodes it — on every read and every write — so a column can no longer declare a string-literal union, or a jsonb shape, that nothing verifies. `withWire` declares a column type's JSON wire form (a codec applied in JS by whatever projects the column onto the wire), carried on the built column's type so a row schema must match it.
       - Cross-plugin:
-        - Imported by: 40 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
-          - `apps` ×12
+        - Imported by: 41 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
+          - `apps` ×13
           - `fields` ×6
           - `infra` ×6
           - `conversations` ×3
@@ -32402,8 +32493,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 94 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
-              - `apps` ×31
+            - Imported by: 95 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+              - `apps` ×32
               - `debug` ×14
               - `backup` ×11
               - `tasks` ×8
@@ -33595,8 +33686,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-caption`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-caption`
-            - Imported by: 50 plugins — full list in [`plugins/fields/plugins/json/plugins/config/REFERENCE.md`](../plugins/fields/plugins/json/plugins/config/REFERENCE.md)
-              - `apps` ×13
+            - Imported by: 51 plugins — full list in [`plugins/fields/plugins/json/plugins/config/REFERENCE.md`](../plugins/fields/plugins/json/plugins/config/REFERENCE.md)
+              - `apps` ×14
               - `conversations` ×8
               - `tasks` ×6
               - `debug` ×5
@@ -36123,9 +36214,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withNotifyBatch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 137 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 138 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
-          - `apps` ×17
+          - `apps` ×18
           - `debug` ×16
           - `tasks` ×15
           - `conversations` ×14
@@ -72046,8 +72137,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 631 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
-          - `apps` ×162
+        - Imported by: 632 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+          - `apps` ×163
           - `conversations` ×123
           - `primitives` ×61
           - `page` ×51

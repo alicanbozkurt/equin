@@ -1,6 +1,7 @@
 import type { MailboxId, MessageId, ThreadId, ThreadVersion } from "./ids";
 import {
   THREAD_PARTICIPANTS_MAX,
+  type MessageListHeaders,
   type Participant,
   type ThreadSummary,
 } from "./model";
@@ -19,6 +20,8 @@ export type SummaryMessage = {
   starred: boolean;
   isDraft: boolean;
   hasAttachments: boolean;
+  /** Its list headers (`NO_LIST_HEADERS` where the provider keeps none). */
+  list: MessageListHeaders;
 };
 
 /**
@@ -78,6 +81,8 @@ export function deriveThreadSummary(t: {
       unread: m.unread,
       starred: m.starred,
       isDraft: m.isDraft,
+      from: m.from,
+      list: m.list,
     })),
   };
 }

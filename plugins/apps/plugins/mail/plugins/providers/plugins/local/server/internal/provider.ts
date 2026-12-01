@@ -31,6 +31,7 @@ import {
   listCursor,
   MAIL_QUERY_COLUMNS,
   mailboxRoleOf,
+  NO_LIST_HEADERS,
   MailRefusedError,
   messageId as toMessageId,
   nativeMailboxId,
@@ -612,6 +613,8 @@ export function createLocalMail({ db }: { db: Db }) {
               starred: r.starred,
               isDraft: r.isDraft,
               hasAttachments: r.hasAttachments,
+              // The demo mailbox keeps no list headers.
+              list: NO_LIST_HEADERS,
             })),
           }),
         };

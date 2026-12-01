@@ -28,6 +28,8 @@ import {
   type MailWriteTarget,
   type MessageContent,
   type OutgoingMessage,
+  NO_LIST_HEADERS,
+  type MessageListHeaders,
   type Participant,
   type SendIdentity,
   type ThreadId,
@@ -64,6 +66,8 @@ export type FakeMessageInput = {
   isDraft?: boolean;
   attachments?: FakeAttachment[];
   rfc822MessageId?: string;
+  /** Its list headers (`List-Id`, `List-Unsubscribe`, …); unsaid ones absent. */
+  list?: Partial<MessageListHeaders>;
   /**
    * How far the provider's own clock (its list order and `olderThan` cut)
    * sits from `date`, in ms — Gmail's receipt time vs internalDate. Keep it
@@ -86,6 +90,7 @@ type FakeMessage = {
   isDraft: boolean;
   attachments: (FakeAttachment & { handle: string })[];
   rfc822MessageId: string;
+  list: MessageListHeaders;
   draftId: DraftId | null;
   providerSkewMs: number;
 };
@@ -238,6 +243,7 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
         handle: mint("att"),
       })),
       rfc822MessageId: input.rfc822MessageId ?? `<${mint("rfc")}@fake>`,
+      list: { ...NO_LIST_HEADERS, ...input.list },
       draftId: null,
       providerSkewMs: input.providerSkewMs ?? 0,
     };
@@ -309,6 +315,7 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
         starred: m.starred,
         isDraft: m.isDraft,
         hasAttachments: hasFiles(m),
+        list: m.list,
       })),
     });
   }

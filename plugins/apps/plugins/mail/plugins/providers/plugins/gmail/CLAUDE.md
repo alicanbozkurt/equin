@@ -23,7 +23,10 @@ Registered as `MailProviders.Provider` (id `gmail`). Only this plugin imports
   - A 404 is `reset`.
   - Label definitions are not in history (`mailboxDefinitions: "relist"`).
 - **Summary.**
-  - `threads.get` metadata with From / To / Subject / Content-Type, batched.
+  - `threads.get` metadata with From / To / Subject / Content-Type and the
+    list headers (List-Unsubscribe, List-Unsubscribe-Post, List-Id,
+    Auto-Submitted, Precedence — same 40 units), batched. Each message keeps
+    its own `from` and list headers.
   - The subject is the first message's, the snippet the last's.
   - The date is the last non-draft message's `internalDate`.
   - `hasAttachments` means some message is `multipart/mixed` — a header

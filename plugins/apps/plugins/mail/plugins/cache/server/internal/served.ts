@@ -25,6 +25,7 @@ import { createMailCache } from "./engine";
 import { mailCacheReads } from "./reads";
 import { _mailAccounts } from "./tables";
 import { MailEnrichers } from "./enrichment";
+import { MailRowDerivers } from "./derivers";
 
 /**
  * The registered provider kinds and the one chosen in Settings (empty:
@@ -79,6 +80,7 @@ export const mailCache = createMailCache({
   summaryCap: () => getConfig(mailCacheConfig).summaryCap,
   prefetch: { perRun: () => getConfig(mailCacheConfig).prefetchPerRun },
   enrichers: () => MailEnrichers.Enricher.getContributions(),
+  derivers: () => MailRowDerivers.Deriver.getContributions(),
   notifyEnrichment: (ids) => {
     for (const threadId of ids) mailThreadEnrichmentServed.notify({ threadId });
   },

@@ -1,0 +1,51 @@
+import { defineServerContribution } from "@plugins/framework/plugins/server-core/core";
+import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import type { MailDerivedRow } from "../../core";
+
+// Row derivers: what the cache shows of a thread beyond its summary and its
+// enrichments, answered from another plugin's own tables — Mail v2 sorting's
+// per-message sorts (design: research/2026-12-01-apps-mail-v2-sorting-bundles.md).
+// Not an enricher: a deriver reads no content; it hears every summary the
+// cache writes (where new message ids first appear) and answers the derived
+// columns (`MailDerivedRow`) of the rows a window shows. A filter on those
+// columns is the window's local residual (engine: `splitWhere`).
+
+/**
+ * A row deriver.
+ *
+ * - `summarized(accountId, summaries)` — every summary just read from the
+ *   provider, as the cache stores it, awaited in the same step (before the
+ *   window it fills is answered, or the sync step that read it notifies).
+ *   The one place new message ids appear (a fill's or a re-list's listing, a
+ *   sync step's changed threads, a thread opened). Sorting's stage 1 runs
+ *   here. Thrown: the step fails (a fill is refused, a sync step reported).
+ * - `rows(accountId, summaries)` — the derived columns of these threads, by
+ *   thread id. A thread it leaves out reads null in every column.
+ */
+export type MailRowDeriver = {
+  id: string;
+  label: string;
+  summarized?: (
+    accountId: string,
+    summaries: readonly ThreadSummary[],
+  ) => Promise<void>;
+  rows: (
+    accountId: string,
+    summaries: readonly ThreadSummary[],
+  ) => Promise<ReadonlyMap<string, Partial<MailDerivedRow>>>;
+};
+
+export function defineMailRowDeriver(d: MailRowDeriver): MailRowDeriver {
+  return d;
+}
+
+/**
+ * The open set of row derivers: a plugin contributes
+ * `MailRowDerivers.Deriver(deriver)`; the cache calls every registered one.
+ * Two answering the same column of one thread throws: one owner per column.
+ */
+export const MailRowDerivers = {
+  Deriver: defineServerContribution<MailRowDeriver>("mail.row-deriver", {
+    docLabel: (d) => d.label,
+  }),
+};

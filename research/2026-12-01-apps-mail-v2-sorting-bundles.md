@@ -1,6 +1,8 @@
 # Mail v2: sorting mail into the Inbox and bundles, facts, Upcoming, unsubscribe
 
-Attempt att-1796134811-xo7vsy, under the Mail rebuild task task-1795696085-h3dxle. Design only; nothing built.
+Attempt att-1796134811-xo7vsy, under the Mail rebuild task task-1795696085-h3dxle. Task 1 is built
+(att-1796136977-1447nn); where it departs from this text, the text below was corrected and says so
+("Built:").
 
 ## Context
 
@@ -120,12 +122,21 @@ existing stale-summary path, so no backfill job is needed.
 
 ### Stage 1: label, rules and memo (synchronous, no I/O, in `upsertSummaries`)
 
+Built: stage 1 does not plug in as an enricher. The cache gained a second seam,
+`MailRowDerivers.Deriver` (`summarized(account, summaries)` awaited in `upsertSummaries`,
+`rows(account, summaries)` for the derived columns), because a sort is per message, lives in its
+own table and reads no content. Stage 2 will still be the `sorting` enricher. Stage 1 does three
+batched reads (sorts already made, user rules, memos) and one insert per summary write.
+
 For each new message id in a summary (the one place new ids appear, per the cache survey:
 `fetchSummaries` then `upsertSummaries`), the steps below run in order. The first one that
 decides the bundle wins.
 
 1. **Bundled label (V13).** The thread's topmost user label that acts as a bundle (it, or the
    nearest ancestor that has a setting). The bundle becomes `l:<labelId>`.
+   - Built: "topmost" is the topmost bundled label on each label's path (Work/Project A folds into
+     Work while Work is bundled); of several labels, the shallowest, then by name. Never stored:
+     stage 1 stores the rule/memo decision, the label is laid over it at read time.
    - The label does not decide **needs** (V14). Needs still comes from the steps below, so mail
      from a person under "Work" stays in the Inbox.
 2. **User rule** for the sender (`mail_sender_rules`, from "Always for this sender"). This sets
@@ -169,6 +180,12 @@ goes to stage 2 because the model decides needs and extracts deadlines.
     cost.
   - The enricher contract gains a **priority** input, so the hold can use the sync tier
     (§2).
+  - Built (task 1) — what task 3 must cover: a message gets a stage-1 sort only when the cache
+    reads its summary fresh with sorting on. Mail cached before (its summary of an older schema,
+    re-read only when a fill places it or the thread is opened — a locally maintained Inbox is not
+    re-listed) or seen while sorting was off has **no sort row**, and its thread reads
+    `sorting`. So `wants` must also be true for a sortable message with no sort row, and stage 2
+    runs stage 1 first on it (the full read has every header).
 - **The model call.** It uses `runClaudePrint({ tier: "haiku" })` with no tools (as
   `conversation-category`'s classify job does), wrapped in `heldAtClaudeLimit`.
   - The input is:
@@ -251,8 +268,9 @@ reads a minute today, rows on screen first, as in v1).
 
 ### 1.5 A thread's fields (what the row and filters see)
 
-A row is a thread. Its v2 fields are derived in `rowOf()` from its **Inbox messages' sorts**,
-newest first:
+A row is a thread. Its v2 fields are derived in `rowOf()` from its **received messages' sorts**,
+newest first (Built: all received messages, not only the Inbox's, so a thread keeps its bundle in
+Done or a label view too; a received message with no sort yet reads as sorting):
 
 - **`sortState`** is `sorting` when the newest received message is `sorting` or `failed`, and
   `sorted` otherwise.
@@ -272,7 +290,10 @@ newest first:
 - **`when`**: `fact.startsAt ?? fact.dueAt ?? fact.expiresAt`, used by Upcoming and the "Date in
   mail" filter.
 
-These fields join `MAIL_THREAD_FIELDS` in `cache/core/internal/threads.ts`:
+These fields join `MAIL_THREAD_FIELDS` in `cache/core/internal/threads.ts` (Built in task 1:
+`bundle`, `needsYou`, `sortState`; `kind` and `when` join with the facts in task 3, since nothing
+can fill them before. `bundle` is a text column — its values are open, `l:<labelId>` — named by
+the list):
 
 | Field | Type |
 |---|---|
@@ -286,7 +307,8 @@ These fields join `MAIL_THREAD_FIELDS` in `cache/core/internal/threads.ts`:
 
 The enricher survey found that `rowOf` / `enrichmentsOf` hard-code the attachments enricher's
 fields. This step makes them generic: each enricher declares the row columns it contributes, and
-the attachments enricher becomes the first user.
+the attachments enricher becomes the first user. (Built: `MailEnricher.row(data | null)`; the
+sort's columns come from the row deriver instead.)
 
 ## 2. The 45 s hold, live sync and push, Claude down
 
@@ -351,6 +373,14 @@ the attachments enricher becomes the first user.
 - **Cost of a cold bundle view.** Without an Inbox cache it costs as much as scrolling the Inbox.
   A later optimisation, not needed now: narrow the provider part with the memo's known senders
   for that bundle.
+- **Built (task 1), and wrong above: "usually there" does not hold for a sparse bundle.** The
+  Inbox's coverage is only as deep as it was scrolled (27 threads on a fresh cache), and a
+  residual window of 25 rows fills until 25 pass. For a rare bundle (2 Money threads in the
+  first 27 on the real account) that pages most of the 3,397-thread Inbox, ~1,085 units a page
+  (leaving the view cancels it). An external window cannot answer "fewer than the limit, more may
+  come" today: fewer rows read as complete. So **before task 6 offers bundle views**, either the
+  live API gains a partial window answer (a bounded number of base pages per read, `canGrow`
+  kept) or the memo-narrowed provider query lands. Not exercised on the real account.
 
 **View side (DataView): a generic primitive, "fold by a field".** This is the missing piece. It
 generalises today's `fold` (`ViewState.fold = { keep, limit }`, which turns unkept rows into
@@ -494,7 +524,15 @@ served with `serveCollection` from SQL over `mail_message_sorts` joined with `ma
 ## 6. Storage summary
 
 The new tables are **user data**: unlike the v1 cache tables, they are included in backups and
-forks, because sorts are paid for once. Each is keyed by account.
+forks, because sorts are paid for once. Each is keyed by account (the provider's account id, no
+foreign key: the cache's account row is dropped and re-made).
+
+Built (task 1): only the columns task 1 uses. `mail_message_sorts` has thread_id, state
+(`sorting` | `sorted`), bundle, needs, by (`rule` | `memo`), rule, sender_key, sorted_at;
+`held_until` (task 4), `needs_until`, `kind`, `fact`, `links`, `model`, `error` (task 3) are added
+with their tasks. `mail_sender_memo` has bundle, agree_count, ever_needs, ever_fact; `seen`,
+`unread_seen`, `unsubscribed_at` come with task 9. `mail_sort_corrections` (task 7) and
+`mail_sort_reviews` (task 5) are not created yet.
 
 | Table | Key | Holds |
 |---|---|---|
@@ -560,8 +598,8 @@ Changed:
    - The `mail/sorting` plugin with its tables, label-as-bundle config, built-in rules, sender
      rules and memo.
    - Stage 1 in `upsertSummaries`.
-   - The thread fields `bundle` / `needsYou` / `sortState` / `kind` / `when` exposed and
-     filterable through the cache's provider/residual split.
+   - The thread fields `bundle` / `needsYou` / `sortState` exposed and filterable through the
+     cache's provider/residual split (Built: `kind` / `when` move to task 3).
    - Enricher-contributed row columns (the attachments enricher migrated).
    - Behind config `mail-sorting.enabled` (off), so main's Inbox is unchanged.
    - Deps: none.
@@ -621,6 +659,9 @@ Order to run: **1 ∥ 2 → 3 → 4 ∥ 5 → 6 → 7 ∥ 8**. Task 9 can start 
   - a cold scroll of old Inbox mail (units per screen).
 
 ## Open points for the user
+
+- **A cold bundle view can read most of the Inbox from Gmail** (§3, "Built"): task 6 needs a
+  bounded fill first.
 
 - **Task 5 needs about 20 minutes of the user's time:** checking about 150 sorted messages in the
   "Sorting check" view before the Inbox starts hiding mail.

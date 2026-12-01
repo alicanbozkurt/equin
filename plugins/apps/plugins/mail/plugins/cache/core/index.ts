@@ -1,8 +1,11 @@
 export {
+  MAIL_DERIVED_COLUMNS,
+  MAIL_DERIVED_OPS,
   MAIL_ROW_ATTACHMENTS_MAX,
   MAIL_THREADS_MAX_LIMIT,
   MAIL_THREADS_REFUSALS,
   mailThreads,
+  type MailDerivedRow,
   type MailRowAttachment,
   type MailThreadRow,
   type MailThreadsRefusal,

@@ -43,9 +43,11 @@ demo mailbox beside Gmail: promo-film did, 2026-11-27, and every
 - **`mailThreads`** (`mail.threads`) — a live window collection: any DataView
   view's threads, newest first by `date`, filtered by a `MailQuery`, read as
   key-range pages cut on `(date, id)`.
-  - The listed fields are exactly the contract's query columns (`subject`,
+  - The listed fields are the contract's query columns (`subject`,
     `from`, `to`, `date`, `mailboxes`, `unread`, `starred`, `hasAttachment`,
-    `query`), so a view's filter IS a `MailQuery`. Every one is answered by the
+    `query`) plus the derived columns (`bundle`, `needsYou`, `sortState`:
+    *Derived columns* below), so a view's filter is a `MailQuery` plus a
+    local residual. Every one is answered by the
     provider (or re-checked per message by the cache) — never over the row's
     values: a row shows its thread, the filter asks about its messages.
   - **`date` is the thread's latest message matching the read's filter** —
@@ -83,7 +85,8 @@ demo mailbox beside Gmail: promo-film did, 2026-11-27, and every
   of forks, backups and the change feed — the fork and backup exclusions are
   the `machine/` half's, so the server half stays portable): `mail_accounts` (provider, address,
   change cursor), `mail_mailboxes`, `mail_threads` (one `ThreadSummary` each,
-  `stale`, `last_used_at`), `mail_queries` (one per compiled query: coverage
+  `stale`, `last_used_at`; a summary stored by an older `SUMMARY_SCHEMA`
+  counts as stale — re-read on its next listing or open), `mail_queries` (one per compiled query: coverage
   `floor_at` / `exhausted`, `verified_cursor`, `locally_maintained`,
   `is_search`), `mail_query_members` (`query`, `thread`, `at`),
   `mail_thread_bodies` (a thread's content, its message ids, its weight,
@@ -325,6 +328,33 @@ message processed once by an AI model").
   so a fill reads on past the dropped members. `hasAttachment` false is not
   corrected the other way (a thread Gmail does not list is never seen).
 
+## Derived columns: row derivers and the local residual (Mail v2 design §3)
+
+- **The seam**: `MailRowDerivers.Deriver(defineMailRowDeriver({ id, label,
+  summarized?, rows }))` (`server/internal/derivers.ts`, `deps.derivers`).
+  `summarized(account, summaries)` hears every summary `upsertSummaries`
+  writes, awaited in that step (Mail sorting's stage 1); `rows(account,
+  summaries)` answers each thread's `MailDerivedRow`. Two derivers answering
+  one column of a thread throws. Registered: `mail/sorting`.
+- **The columns** (`core`, `MAIL_DERIVED_COLUMNS`): `bundle`, `needsYou`,
+  `sortState` — per THREAD, null when no deriver answers. Ops:
+  `MAIL_DERIVED_OPS`, part of `mail.threads`' `filterOps`.
+- **The split** (`splitWhere`): a window's canonical filter's root
+  conjuncts go to the provider part (query columns only) or the residual
+  (derived only); a conjunct mixing both is refused `filter-refused`. The
+  provider part is compiled and covered as ever — **a residual query's
+  coverage and query row are its provider part's** (Code = Inbox ∧ bundle
+  is the Inbox's members, filtered).
+- **Answering** (`pick`): the range's members read in chunks (4× the limit,
+  ≥ 100), derived, kept when they pass the residual (`matchesFilter`),
+  until `limit` pass or the covered range ends; `missing` counts passing
+  members, so a fill pages the provider part until enough pass.
+- **A deriver's own change** (a setting it reads): `mailCache.derivedChanged(ids?)`
+  re-reads the open windows.
+- **Enricher columns**: an enricher's `row(data | null)` lays its columns
+  over the row (attachments: `attachments`, `attachmentCount`); a column two
+  enrichers answer throws.
+
 ## Triage: the cache first, the provider after (design §6)
 
 - **The ops** (`core/internal/ops.ts`, `MailThreadOp`): `archive` (Done),
@@ -469,6 +499,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailCache`
     - `MailEnricher`
     - `MailEnricherResult`
+    - `MailRowDeriver`
     - `MailSender`
     - `MailThreadRead`
   - Exports (values):
@@ -481,9 +512,11 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `_mailThreads`
     - `CACHE_TABLES`
     - `defineMailEnricher`
+    - `defineMailRowDeriver`
     - `mailCache`
     - `mailCacheReads`
     - `MailEnrichers`
+    - `MailRowDerivers`
     - `MailThreadUnavailableError`
     - `onMailThreadsChanged`
   - Register:
@@ -506,8 +539,9 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `PATCH /api/mail/labels/:id`
     - `DELETE /api/mail/labels/:id`
 - Core:
-  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/mail/provider` ×6
+    - `network/live/filter` ×4
     - `network/live` ×3
     - `fields/text/config` ×2
     - `config_v2.defineConfig`
@@ -522,6 +556,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `packages/list-bound.cappedList`
   - Exports (types):
     - `MailAccountStatus`
+    - `MailDerivedRow`
     - `MailLabelChange`
     - `MailMailboxRow`
     - `MailOpFacts`
@@ -540,6 +575,8 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `deleteMailLabel`
     - `inMailTrash`
     - `isMailRole`
+    - `MAIL_DERIVED_COLUMNS`
+    - `MAIL_DERIVED_OPS`
     - `MAIL_ROW_ATTACHMENTS_MAX`
     - `MAIL_THREADS_MAX_LIMIT`
     - `MAIL_THREADS_REFUSALS`
@@ -567,6 +604,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
   - Imported by:
     - `apps/mail/compose`
     - `apps/mail/reader`
+    - `apps/mail/sorting`
     - `apps/mail/thread-chip`
     - `apps/mail/threads`
   - Endpoint callers:

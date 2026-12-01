@@ -25,7 +25,9 @@ only this; each provider (`mail/providers/*`) implements it. Design: §1–2 of
   body is none), exact where the provider holds the parts (local, the fake),
   a header hint where its list read has no MIME tree (Gmail); the content is
   exact. `messages` holds each message's
-  own facts (`MessageFacts`: date, mailboxes, unread, starred, draft), so a
+  own facts (`MessageFacts`: date, mailboxes, unread, starred, draft, its
+  `from` and its list headers — `MessageListHeaders`, raw, or
+  `NO_LIST_HEADERS` where the provider keeps none), so a
   query can be re-checked per message over a cached thread.
 - **`ThreadContent`** holds the messages, oldest first: headers parsed,
   `text` / `html` decoded (`unknownCharset` names a charset no decoder knew),
@@ -239,6 +241,7 @@ The cache and e2e tests run on it, never on Gmail.
     - `MessageContent`
     - `MessageFacts`
     - `MessageId`
+    - `MessageListHeaders`
     - `MessageListPage`
     - `OutgoingMessage`
     - `Participant`
@@ -272,6 +275,7 @@ The cache and e2e tests run on it, never on Gmail.
     - `messageId`
     - `mimeMessageId`
     - `nativeMailboxId`
+    - `NO_LIST_HEADERS`
     - `providerQuery`
     - `roleMailboxId`
     - `THREAD_PARTICIPANTS_MAX`
@@ -285,6 +289,7 @@ The cache and e2e tests run on it, never on Gmail.
     - `apps/mail/providers/gmail`
     - `apps/mail/providers/local`
     - `apps/mail/reader`
+    - `apps/mail/sorting`
     - `apps/mail/thread-chip`
     - `apps/mail/threads`
 - Test helpers:

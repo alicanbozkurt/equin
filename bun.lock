@@ -882,6 +882,14 @@
       "name": "@equin/plugin-apps-mail-shell",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/mail/plugins/sorting": {
+      "name": "@equin/plugin-apps-mail-sorting",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/mail/plugins/sorting/plugins/rules": {
+      "name": "@equin/plugin-apps-mail-sorting-rules",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/mail/plugins/thread-chip": {
       "name": "@equin/plugin-apps-mail-thread-chip",
       "version": "0.0.1",
@@ -9146,6 +9154,10 @@
     "@equin/plugin-apps-mail-reader": ["@equin/plugin-apps-mail-reader@workspace:plugins/apps/plugins/mail/plugins/reader"],
 
     "@equin/plugin-apps-mail-shell": ["@equin/plugin-apps-mail-shell@workspace:plugins/apps/plugins/mail/plugins/shell"],
+
+    "@equin/plugin-apps-mail-sorting": ["@equin/plugin-apps-mail-sorting@workspace:plugins/apps/plugins/mail/plugins/sorting"],
+
+    "@equin/plugin-apps-mail-sorting-rules": ["@equin/plugin-apps-mail-sorting-rules@workspace:plugins/apps/plugins/mail/plugins/sorting/plugins/rules"],
 
     "@equin/plugin-apps-mail-thread-chip": ["@equin/plugin-apps-mail-thread-chip@workspace:plugins/apps/plugins/mail/plugins/thread-chip"],
 

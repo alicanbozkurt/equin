@@ -1,0 +1,193 @@
+import { and, eq, inArray } from "drizzle-orm";
+import { db } from "@plugins/database/server";
+import { getConfig } from "@plugins/config_v2/server";
+import {
+  _mailMailboxes,
+  defineMailRowDeriver,
+} from "@plugins/apps/plugins/mail/plugins/cache/server";
+import type { MailDerivedRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
+import type {
+  Mailbox,
+  MailboxId,
+  ThreadSummary,
+} from "@plugins/apps/plugins/mail/plugins/provider/core";
+import {
+  isSortable,
+  mailBundlesConfig,
+  mailSortingConfig,
+  senderKeyOf,
+  stage1,
+  threadDerived,
+  threadLabelBundle,
+  type MailMessageSort,
+  type MailSenderMemo,
+  type MailSenderRule,
+} from "../../core";
+import { MailSorting } from "./rules-slot";
+import { _mailMessageSorts, _mailSenderMemo, _mailSenderRules } from "./tables";
+
+/** Sorting is on (Settings → Config → mail-sorting), read per use. */
+function enabled(): boolean {
+  return getConfig(mailSortingConfig).enabled;
+}
+
+/**
+ * Stage 1 (design §1): every received message the cache sees for the first
+ * time — in the summaries it just read from the provider — is sorted from
+ * the user's rule for its sender, the built-in rules and the sender memo,
+ * with no I/O beyond three batched reads and one insert. A message already
+ * sorted keeps its sort (a sort is made once).
+ */
+async function sortNew(
+  accountId: string,
+  summaries: readonly ThreadSummary[],
+): Promise<void> {
+  if (!enabled()) return;
+  const candidates = summaries.flatMap((s) =>
+    s.messages.filter(isSortable).map((m) => ({ thread: s.id as string, m })),
+  );
+  if (candidates.length === 0) return;
+  const known = new Set(
+    (
+      await db
+        .select({ messageId: _mailMessageSorts.messageId })
+        .from(_mailMessageSorts)
+        .where(
+          and(
+            eq(_mailMessageSorts.accountId, accountId),
+            inArray(
+              _mailMessageSorts.messageId,
+              candidates.map((c) => c.m.id as string),
+            ),
+          ),
+        )
+    ).map((r) => r.messageId),
+  );
+  const fresh = candidates.filter((c) => !known.has(c.m.id as string));
+  if (fresh.length === 0) return;
+  const keys = [
+    ...new Set(
+      fresh.map((c) => senderKeyOf(c.m)).filter((k): k is string => k !== null),
+    ),
+  ];
+  const userRules = new Map<string, MailSenderRule>();
+  const memos = new Map<string, MailSenderMemo>();
+  if (keys.length > 0) {
+    for (const r of await db
+      .select()
+      .from(_mailSenderRules)
+      .where(
+        and(
+          eq(_mailSenderRules.accountId, accountId),
+          inArray(_mailSenderRules.senderKey, keys),
+        ),
+      ))
+      userRules.set(r.senderKey, { bundle: r.bundle, needs: r.needs });
+    for (const r of await db
+      .select()
+      .from(_mailSenderMemo)
+      .where(
+        and(
+          eq(_mailSenderMemo.accountId, accountId),
+          inArray(_mailSenderMemo.senderKey, keys),
+        ),
+      ))
+      memos.set(r.senderKey, r);
+  }
+  const rules = MailSorting.Rule.getContributions();
+  const now = new Date();
+  // Two summaries of one batch may name the same message (a thread listed
+  // twice): one sort each.
+  const rows = new Map<string, typeof _mailMessageSorts.$inferInsert>();
+  for (const { thread, m } of fresh) {
+    const key = senderKeyOf(m);
+    const sort = stage1(m, {
+      userRule: key === null ? null : (userRules.get(key) ?? null),
+      memo: key === null ? null : (memos.get(key) ?? null),
+      rules,
+    });
+    rows.set(sort.messageId, {
+      accountId,
+      messageId: sort.messageId,
+      threadId: thread,
+      state: sort.state,
+      bundle: sort.bundle,
+      needs: sort.needs,
+      by: sort.by,
+      rule: sort.rule,
+      senderKey: key,
+      sortedAt: sort.state === "sorted" ? now : null,
+    });
+  }
+  await db
+    .insert(_mailMessageSorts)
+    .values([...rows.values()])
+    .onConflictDoNothing();
+}
+
+/** The account's mailboxes as the label tree needs them. */
+async function labelTree(accountId: string): Promise<Map<string, Mailbox>> {
+  const rows = await db
+    .select({
+      id: _mailMailboxes.mailboxId,
+      name: _mailMailboxes.name,
+      kind: _mailMailboxes.kind,
+      parentId: _mailMailboxes.parentId,
+    })
+    .from(_mailMailboxes)
+    .where(eq(_mailMailboxes.accountId, accountId));
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        id: r.id as MailboxId,
+        name: r.name,
+        kind: r.kind as Mailbox["kind"],
+        parentId: r.parentId as MailboxId | null,
+        role: null,
+        counts: null,
+        color: null,
+      },
+    ]),
+  );
+}
+
+/** The derived columns of these threads (design §1.5): nothing while sorting is off. */
+async function rowsOf(
+  accountId: string,
+  summaries: readonly ThreadSummary[],
+): Promise<ReadonlyMap<string, Partial<MailDerivedRow>>> {
+  const out = new Map<string, Partial<MailDerivedRow>>();
+  if (!enabled() || summaries.length === 0) return out;
+  const ids = summaries.flatMap((s) => s.messages.map((m) => m.id as string));
+  const sorts = new Map<string, MailMessageSort>();
+  for (const r of await db
+    .select()
+    .from(_mailMessageSorts)
+    .where(
+      and(
+        eq(_mailMessageSorts.accountId, accountId),
+        inArray(_mailMessageSorts.messageId, ids),
+      ),
+    ))
+    sorts.set(r.messageId, r);
+  const settings = getConfig(mailBundlesConfig);
+  const tree = await labelTree(accountId);
+  for (const s of summaries) {
+    out.set(
+      s.id,
+      threadDerived(s, sorts, (labels) =>
+        threadLabelBundle(labels, tree, settings),
+      ),
+    );
+  }
+  return out;
+}
+
+/** Sorting's row deriver: stage 1 on every summary the cache writes, the Bundle / Needs you / Sorting columns on every row. */
+export const sortingDeriver = defineMailRowDeriver({
+  id: "sorting",
+  label: "Sorting",
+  summarized: sortNew,
+  rows: rowsOf,
+});

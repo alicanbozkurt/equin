@@ -154,6 +154,7 @@ are in `infra/entities/server/internal/`
     - `apps/chord/song-index`
     - `apps/deploy/site-feeds/box`
     - `apps/mail/compose`
+    - `apps/mail/sorting`
     - `apps/website/promo-film/seed`
     - `conversations/conversations-view/grouped`
     - `database`

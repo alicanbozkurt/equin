@@ -41,6 +41,7 @@ import {
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { mailboxLabel, useMailboxes, userLabels } from "../internal/mailboxes";
 import { mailThreadPane } from "../panes";
+import { useSortFieldOverrides } from "../internal/sort-fields";
 import { ThreadItemActions } from "../slots";
 import { MailBulkActions } from "./thread-triage";
 import { useMailActions } from "../internal/actions";
@@ -95,6 +96,7 @@ const RECIPIENT_VIEWS = new Set(["sent", "drafts"]);
 export function MailScreen(): ReactNode {
   const { state: mailboxes, options } = useMailboxes();
   const { run } = useMailActions();
+  const sortFields = useSortFieldOverrides(mailboxes);
   // The active view, as the pane URL names it (absent: the Inbox, the
   // surface's default) — the URL is derived from what is on screen.
   const viewParam = usePaneViewParam(THREADS_VIEW)?.value;
@@ -154,8 +156,9 @@ export function MailScreen(): ReactNode {
         starred: { visible: false, filterable: false, groupable: false },
         hasAttachment: { label: "Attachment", visible: false },
         query: { visible: false, filterable: false, groupable: false },
+        ...sortFields,
       }),
-    [options, run],
+    [options, run, sortFields],
   );
   const viewOptions = useMemo(
     () => ({

@@ -44,6 +44,11 @@ export {
   type MailEnricher,
   type MailEnricherResult,
 } from "./internal/enrichment";
+export {
+  defineMailRowDeriver,
+  MailRowDerivers,
+  type MailRowDeriver,
+} from "./internal/derivers";
 import {
   attachmentsEnricher,
   MailEnrichers as Enrichers,

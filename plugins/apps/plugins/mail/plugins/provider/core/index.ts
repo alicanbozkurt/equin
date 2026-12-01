@@ -26,6 +26,7 @@ export {
 export {
   assertOutgoingMessageId,
   mimeMessageId,
+  NO_LIST_HEADERS,
   THREAD_PARTICIPANTS_MAX,
   type AttachmentMeta,
   type AttachmentRef,
@@ -36,6 +37,7 @@ export {
   type MessageBody,
   type MessageContent,
   type MessageFacts,
+  type MessageListHeaders,
   type OutgoingMessage,
   type Participant,
   type SavedDraft,

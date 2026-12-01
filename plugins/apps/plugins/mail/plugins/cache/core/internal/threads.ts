@@ -5,12 +5,21 @@ import { dateField } from "@plugins/fields/plugins/date/plugins/config/core";
 import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
 import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
 import { stringListField } from "@plugins/fields/plugins/string-list/plugins/config/core";
-import { textField } from "@plugins/fields/plugins/text/plugins/config/core";
+import {
+  enumTextField,
+  textField,
+} from "@plugins/fields/plugins/text/plugins/config/core";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
 import {
   liveCollection,
   type LiveRowsCollection,
 } from "@plugins/network/plugins/live/core";
+import {
+  liveBoolean,
+  liveText,
+  type Filterable,
+  type FilterOpId,
+} from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   MAIL_QUERY_OPS,
   THREAD_PARTICIPANTS_MAX,
@@ -72,6 +81,65 @@ const MAIL_THREAD_FIELDS = {
    * no value on a row (always null).
    */
   query: nullable(textField({ label: "Search" })),
+  // ── Derived columns (Mail v2 sorting, design §1.5) ──
+  // Not the provider's: the cache answers them from its own tables (a
+  // contributed `MailRowDerivers.Deriver`), so a filter on them is the
+  // window's LOCAL RESIDUAL (`MAIL_DERIVED_COLUMNS`), checked per row over
+  // the provider part's members. Per THREAD, unlike the provider columns.
+  // Null while sorting is off (`mail-sorting.enabled`) or the thread has no
+  // received message.
+  /**
+   * The one bundle the thread sits in: a bundled label's `l:<labelId>`,
+   * else the newest sorted message's built-in bundle (`code`, `reading`, …).
+   * Null: not sorted yet, or the mail needs you and has no bundle.
+   */
+  bundle: nullable(textField({ label: "Bundle" })),
+  /** The newest sorted message needs you (null: none sorted yet). */
+  needsYou: nullable(boolField({ label: "Needs you" })),
+  /**
+   * `sorting`: the newest received message is not sorted yet (it shows the
+   * "sorting…" mark); `sorted` otherwise.
+   */
+  sortState: nullable(
+    enumTextField(["sorting", "sorted"] as const, {
+      label: "Sorting",
+      options: {
+        sorting: { label: "Sorting…" },
+        sorted: { label: "Sorted" },
+      },
+    }),
+  ),
+};
+
+/**
+ * The columns the cache derives itself rather than asks the provider (Mail
+ * v2 design §3): a window's filter is split into the provider part (over
+ * `MAIL_QUERY_COLUMNS`, compiled as ever) and the local residual over these,
+ * checked per row. A rule mixing both under one `or` has no split, and is
+ * refused (`filter-refused`).
+ */
+export const MAIL_DERIVED_COLUMNS = {
+  bundle: liveText(),
+  needsYou: liveBoolean(),
+  sortState: liveText(),
+} as const satisfies Filterable;
+
+/** The ops each derived column offers (beside `MAIL_QUERY_OPS`). */
+export const MAIL_DERIVED_OPS = {
+  // `eqCi` / `neCi`: the text filter's "is" / "is not", typed by hand.
+  bundle: ["eq", "ne", "in", "notIn", "eqCi", "neCi", "isEmpty", "isNotEmpty"],
+  needsYou: ["eq", "ne"],
+  sortState: ["eq", "ne", "in", "notIn", "isEmpty", "isNotEmpty"],
+} as const satisfies Record<
+  keyof typeof MAIL_DERIVED_COLUMNS,
+  readonly FilterOpId[]
+>;
+
+/** What a deriver answers for one thread: its derived columns. */
+export type MailDerivedRow = {
+  bundle: string | null;
+  needsYou: boolean | null;
+  sortState: "sorting" | "sorted" | null;
 };
 
 const MAIL_THREAD_CARRIED = {
@@ -165,7 +233,7 @@ export const mailThreads = liveCollection("mail.threads", {
   refusals: MAIL_THREADS_REFUSALS,
   // The provider contract's ops per column: the codec refuses any other, and
   // the threads list's Filter offers only the operators lowering to these.
-  filterOps: MAIL_QUERY_OPS,
+  filterOps: { ...MAIL_QUERY_OPS, ...MAIL_DERIVED_OPS },
 });
 
 /** One thread: a row of {@link mailThreads}. */

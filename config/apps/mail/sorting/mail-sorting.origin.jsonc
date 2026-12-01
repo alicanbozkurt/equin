@@ -1,0 +1,5 @@
+// @hash 6e322ece5c0c
+{
+  // Sort each received message once into a bundle (Code, Going out, Reading, …) or as needing you, from your labels, your rules and known senders. Off until the Inbox's bundles are ready.
+  "enabled": false
+}

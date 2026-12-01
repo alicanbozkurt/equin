@@ -1,0 +1,53 @@
+import { useMemo } from "react";
+import { useConfig } from "@plugins/config_v2/web";
+import type { FieldOverride } from "@plugins/primitives/plugins/data-view/core";
+import type { MailThreadRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
+import {
+  labelOfBundle,
+  MAIL_BUNDLES,
+  mailSortingConfig,
+} from "@plugins/apps/plugins/mail/plugins/sorting/core";
+import type { MailboxesState } from "./mailboxes";
+
+const BUILT_IN_LABELS = new Map(MAIL_BUNDLES.map((b) => [b.id, b.label]));
+
+/** How a bundle value reads: a built-in's name, a bundled label's name. */
+function bundleName(bundle: string, mailboxes: MailboxesState): string {
+  const label = labelOfBundle(bundle);
+  if (label === null) return BUILT_IN_LABELS.get(bundle as never) ?? bundle;
+  if (mailboxes.kind !== "ready") return "";
+  return mailboxes.byId.get(label as never)?.name ?? "";
+}
+
+const HIDDEN: FieldOverride<MailThreadRow> = {
+  visible: false,
+  filterable: false,
+  groupable: false,
+};
+
+/**
+ * The sort's thread fields (Mail v2 design §1.5) as the list presents them:
+ * Bundle (named — a built-in bundle's name, a bundled label's), Needs you
+ * and Sorting, hidden by default (the Inbox's fold, a later step, reads
+ * them). While sorting is off (Settings → Config → mail-sorting) they are
+ * empty, so they are not offered at all.
+ */
+export function useSortFieldOverrides(
+  mailboxes: MailboxesState,
+): Record<"bundle" | "needsYou" | "sortState", FieldOverride<MailThreadRow>> {
+  const { enabled } = useConfig(mailSortingConfig);
+  return useMemo(() => {
+    if (!enabled)
+      return { bundle: HIDDEN, needsYou: HIDDEN, sortState: HIDDEN };
+    return {
+      bundle: {
+        label: "Bundle",
+        visible: false,
+        cell: (row) =>
+          row.bundle === null ? null : bundleName(row.bundle, mailboxes),
+      },
+      needsYou: { label: "Needs you", visible: false },
+      sortState: { label: "Sorting", visible: false },
+    };
+  }, [enabled, mailboxes]);
+}

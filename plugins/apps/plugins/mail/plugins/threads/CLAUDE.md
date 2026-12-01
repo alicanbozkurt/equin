@@ -26,7 +26,10 @@ overlay start), as the prototype's `.pane` does.
   saved from it, shown dimmed in the Filter panel, never a chip, never
   removable.
 - The Filter offers only what the provider runs: `mail.threads` declares
-  `filterOps: MAIL_QUERY_OPS`.
+  `filterOps: MAIL_QUERY_OPS` plus the derived columns' (`MAIL_DERIVED_OPS`).
+- **The sort's fields** (Bundle, Needs you, Sorting; `web/internal/sort-fields.tsx`)
+  are hidden by default, and neither filterable nor groupable while
+  `mail-sorting` is off.
 - **Labels**: one locked view per user label (`labelView`), a parent's
   including its sub-labels (`mailboxViewIds`), coloured by its nearest
   coloured ancestor; drawn as the sidebar's tree, not in the views list.
@@ -112,7 +115,7 @@ overlay start), as the prototype's `.pane` does.
     - `Pane.Register` "mail-thread"
     - `Pane.Register` "mail-threads"
     - `thread-actions` "triage" → `RowTriage`
-  - Uses: 65 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 66 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×11
     - `network/live/live-state` ×5
     - `primitives/css/ui-kit` ×5
@@ -127,6 +130,7 @@ overlay start), as the prototype's `.pane` does.
     - `tag-tree/picker` ×2
     - `apps/mail/cache.MailProviderChoice`
     - `apps/mail/provider.MailProviderConnect`
+    - `config_v2.useConfig`
     - `fields/date/format.useDateFormatter`
     - `network/live/optimistic-mutation.writeRows`
     - `primitives/app-shell.AppShellBrand`

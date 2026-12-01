@@ -55,7 +55,37 @@ export type ThreadSummary = {
   messages: MessageFacts[];
 };
 
-/** What a summary knows of one message: the query columns a cache can re-check exactly. */
+/**
+ * A message's mailing-list and automation headers, raw as the message carries
+ * them (null: absent). What sorting reads before any full read (Mail v2
+ * design §1, stage 0): a list mail names itself (`List-Id`), offers an
+ * unsubscribe (`List-Unsubscribe`, one-click when `List-Unsubscribe-Post`
+ * says `List-Unsubscribe=One-Click`), and a machine's mail says so
+ * (`Auto-Submitted`, `Precedence: bulk | list | junk`). A provider whose list
+ * read cannot see headers answers {@link NO_LIST_HEADERS}.
+ */
+export type MessageListHeaders = {
+  unsubscribe: string | null;
+  unsubscribePost: string | null;
+  listId: string | null;
+  autoSubmitted: string | null;
+  precedence: string | null;
+};
+
+/** A message carrying none of the list headers. */
+export const NO_LIST_HEADERS: MessageListHeaders = Object.freeze({
+  unsubscribe: null,
+  unsubscribePost: null,
+  listId: null,
+  autoSubmitted: null,
+  precedence: null,
+});
+
+/**
+ * What a summary knows of one message: the query columns a cache can
+ * re-check exactly, and who sent it with its list headers (what sorting
+ * reads per message).
+ */
 export type MessageFacts = {
   id: MessageId;
   date: Date;
@@ -63,6 +93,9 @@ export type MessageFacts = {
   unread: boolean;
   starred: boolean;
   isDraft: boolean;
+  /** The `From` mailbox (null: the header is missing or unparsable). */
+  from: Participant | null;
+  list: MessageListHeaders;
 };
 
 /**

@@ -63,12 +63,15 @@ import {
   type ThreadId,
   type ThreadSummary,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
-import type {
-  MailLabelChange,
-  MailMailboxRow,
-  MailThreadRow,
-  MailThreadsRefusal,
+import {
+  MAIL_DERIVED_COLUMNS,
+  type MailDerivedRow,
+  type MailLabelChange,
+  type MailMailboxRow,
+  type MailThreadRow,
+  type MailThreadsRefusal,
 } from "../../core";
+import type { MailRowDeriver } from "./derivers";
 import {
   _mailAccounts,
   _mailMailboxes,
@@ -80,14 +83,16 @@ import {
   type MailSettles,
 } from "./tables";
 import {
-  ATTACHMENTS_ENRICHER_ID,
-  attachmentsEnricher,
   enricherWants,
   requiredSettles,
-  type MailAttachmentsData,
   type MailEnricher,
 } from "./enrichment";
-import { loadSummary, storeSummary } from "./stored-summary";
+import {
+  loadSummary,
+  storedSchemaCurrent,
+  storeSummary,
+  type StoredSummary,
+} from "./stored-summary";
 import { contentBytes, loadContent, storeContent } from "./stored-content";
 import {
   bodyAnswers,
@@ -162,6 +167,13 @@ const SUMMARY_EVICT_BATCH = 1_000;
 const PREFETCH_NEIGHBOURS = 3;
 /** The Inbox's first page, whose unread threads' bodies are prefetched. */
 const PREFETCH_INBOX_PAGE = 25;
+/**
+ * A residual window reads its range in chunks of this many times its limit
+ * (at least {@link RESIDUAL_CHUNK_MIN}): most members of a bundle's base
+ * query (the Inbox) are in other bundles.
+ */
+const RESIDUAL_CHUNK_FACTOR = 4;
+const RESIDUAL_CHUNK_MIN = 100;
 /** Threads shown and still to enrich, kept per account (most recently shown first). */
 const ENRICH_WANTED_MAX = 200;
 /** Thread versions an enrichment run read and could not enrich, remembered so they are not read again. */
@@ -241,6 +253,13 @@ export type MailCacheDeps = {
    * calls) — every row reads as enriched.
    */
   enrichers?: () => readonly MailEnricher[];
+  /**
+   * The registered row derivers (`MailRowDerivers.Deriver`), read per use:
+   * each hears every summary the cache writes and answers the derived
+   * columns (bundle, needs you, sorting) of the rows it shows. Absent: none —
+   * every derived column reads null.
+   */
+  derivers?: () => readonly MailRowDeriver[];
   /**
    * `mail.thread-enrichment` re-reads these threads' tuples: where each
    * stands in the enrichment queue moved (picked, read, dropped).
@@ -340,18 +359,83 @@ export function localMatchAt(
   return at === null ? null : new Date(at);
 }
 
-/** What a row shows of its thread's enrichments. */
+/** What a row shows of its thread's enrichments: each enricher's `row` columns. */
 type RowEnrichment = {
   enriched: boolean;
   settles: MailSettles;
-  attachments: MailAttachmentsData | null;
+  columns: Partial<MailThreadRow>;
 };
 
 const NOT_ENRICHED: RowEnrichment = {
   enriched: true,
   settles: {},
-  attachments: null,
+  columns: {},
 };
+
+/** A thread no deriver answers (sorting off, or none registered). */
+const NOT_DERIVED: MailDerivedRow = {
+  bundle: null,
+  needsYou: null,
+  sortState: null,
+};
+
+/** Every column the cache answers itself: the provider's query columns and the derived ones. */
+const MAIL_THREAD_COLUMNS = { ...MAIL_QUERY_COLUMNS, ...MAIL_DERIVED_COLUMNS };
+
+const DERIVED_COLUMN_NAMES: ReadonlySet<string> = new Set(
+  Object.keys(MAIL_DERIVED_COLUMNS),
+);
+
+/** A window's filter, canonical over every column the cache answers, split (`splitWhere`). */
+function splitWindowWhere(w: MailWindowQuery): ReturnType<typeof splitWhere> {
+  return splitWhere(
+    canonicalizeFilter(w.where as Filter, MAIL_THREAD_COLUMNS) as
+      Filter | undefined,
+  );
+}
+
+/**
+ * A window's filter split in two (Mail v2 design §3): the PROVIDER part over
+ * the query columns, compiled and covered as ever, and the LOCAL residual
+ * over the derived columns, checked per row over the provider part's
+ * members (`matchesFilter`). The split is over the root's conjunction: each
+ * conjunct is wholly one or the other. A conjunct mixing both (an `or` of a
+ * provider rule and a derived one) has no split: `mixed`, refused.
+ */
+export function splitWhere(f: Filter | undefined):
+  | {
+      kind: "split";
+      provider: Filter | undefined;
+      residual: Filter | undefined;
+    }
+  | { kind: "mixed"; columns: string[] } {
+  if (f === undefined)
+    return { kind: "split", provider: undefined, residual: undefined };
+  const parts = "and" in f ? f.and : [f];
+  const provider: Filter[] = [];
+  const residual: Filter[] = [];
+  for (const part of parts) {
+    const cols = clausesOf(part).map((c) => c.column);
+    const derived = cols.filter((c) => DERIVED_COLUMN_NAMES.has(c));
+    if (derived.length === 0) provider.push(part);
+    else if (derived.length === cols.length) residual.push(part);
+    else return { kind: "mixed", columns: [...new Set(cols)] };
+  }
+  const join = (xs: Filter[]): Filter | undefined =>
+    xs.length === 0 ? undefined : xs.length === 1 ? xs[0] : { and: xs };
+  return { kind: "split", provider: join(provider), residual: join(residual) };
+}
+
+/**
+ * A cached summary to re-read before it is relied on for what the contract
+ * added since its schema (a fill placing its messages — where new ids reach
+ * the derivers — and a thread opened): marked stale, or stored by an older
+ * summary schema. Enrichment and prefetch read only its message ids, which an
+ * older schema holds exactly: they test `stale` alone.
+ */
+function isStale(r: { stale: boolean; summary: StoredSummary }): boolean {
+  return r.stale || !storedSchemaCurrent(r.summary);
+}
 
 /** The summary's message ids, oldest first: what an enrichment (and a body) is current for. */
 function messageIdsOf(s: ThreadSummary): string[] {
@@ -366,6 +450,7 @@ function rowOf(
   s: ThreadSummary,
   date: Date,
   e: RowEnrichment = NOT_ENRICHED,
+  d: MailDerivedRow = NOT_DERIVED,
 ): MailThreadRow {
   return {
     id: s.id,
@@ -384,9 +469,14 @@ function rowOf(
     lastMessageAt: s.lastMessageAt,
     messageCount: s.messageCount,
     hasDraft: s.hasDraft,
-    attachments: e.attachments?.files ?? [],
-    attachmentCount: e.attachments?.count ?? 0,
+    // Absent until an enricher's `row` answers them (none registered: none).
+    attachments: [],
+    attachmentCount: 0,
     enriched: e.enriched,
+    ...e.columns,
+    bundle: d.bundle,
+    needsYou: d.needsYou,
+    sortState: d.sortState,
   } as MailThreadRow;
 }
 
@@ -812,13 +902,22 @@ export function createMailCache(deps: MailCacheDeps) {
 
   /**
    * How many rows the window still lacks above coverage's floor: 0 when
-   * coverage answers it whole (`limit` rows above the floor, the range ends
-   * above it, or the list is exhausted).
+   * coverage answers it whole (`limit` rows above the floor — that pass the
+   * residual, when there is one — the range ends above it, or the list is
+   * exhausted).
    */
-  async function missing(qr: QueryRow, w: MailWindowQuery): Promise<number> {
+  async function missing(
+    qr: QueryRow,
+    w: MailWindowQuery,
+    residual: Filter | undefined,
+  ): Promise<number> {
     if (qr.exhausted) return 0;
     if (qr.floorAt === null) return w.limit;
     if (w.until && cutOf(w.until).at.getTime() > qr.floorAt.getTime()) return 0;
+    if (residual !== undefined) {
+      const picked = await pick(qr.accountId, qr, w, residual);
+      return Math.max(0, w.limit - picked.length);
+    }
     const [r] = await db.select({ n: sql`count(*)::int`.mapWith(Number) }).from(
       db
         .select({ one: sql`1` })
@@ -830,17 +929,20 @@ export function createMailCache(deps: MailCacheDeps) {
     return Math.max(0, w.limit - r!.n);
   }
 
-  /**
-   * The window's rows from coverage. `touch` stamps the threads' use for
-   * retention — a read the user made; a boot preload is not one (it writes
-   * nothing).
-   */
-  async function answer(
-    a: Pick<Account, "id">,
+  /** One member of a window, its summary loaded. */
+  type Member = {
+    at: Date;
+    threadId: string;
+    lastUsedAt: Date;
+    summary: ThreadSummary;
+  };
+
+  /** Up to `limit` members of `w`'s range, newest first. */
+  async function membersOf(
     qr: QueryRow,
     w: MailWindowQuery,
-    touch = true,
-  ): Promise<MailThreadRow[]> {
+    limit: number,
+  ): Promise<Member[]> {
     const m = _mailQueryMembers;
     const t = _mailThreads;
     const rows = await db
@@ -857,12 +959,73 @@ export function createMailCache(deps: MailCacheDeps) {
       )
       .where(rangeWhere(qr, w))
       .orderBy(desc(m.at), collateC(m.threadId))
-      .limit(w.limit);
+      .limit(limit);
+    return rows.map((r) => ({ ...r, summary: loadSummary(r.summary) }));
+  }
+
+  /**
+   * The window's members from coverage, at most `w.limit`, with their
+   * derived columns: every member of the range when there is no residual,
+   * else the members whose derived columns pass it — read down the range in
+   * chunks until `limit` pass or the covered range ends (Mail v2 design §3:
+   * a residual query's coverage is its provider part's).
+   */
+  async function pick(
+    accountId: string,
+    qr: QueryRow,
+    w: MailWindowQuery,
+    residual: Filter | undefined,
+  ): Promise<{ member: Member; derived: MailDerivedRow }[]> {
+    const out: { member: Member; derived: MailDerivedRow }[] = [];
+    const chunk =
+      residual === undefined
+        ? w.limit
+        : Math.max(w.limit * RESIDUAL_CHUNK_FACTOR, RESIDUAL_CHUNK_MIN);
+    let range = w;
+    for (;;) {
+      const members = await membersOf(qr, range, chunk);
+      const derived = await derivedOf(
+        accountId,
+        members.map((x) => x.summary),
+      );
+      for (const member of members) {
+        const d = derived.get(member.threadId) ?? NOT_DERIVED;
+        if (
+          residual !== undefined &&
+          !matchesFilter(d as never, residual as never, MAIL_DERIVED_COLUMNS)
+        )
+          continue;
+        out.push({ member, derived: d });
+        if (out.length === w.limit) return out;
+      }
+      const last = members[members.length - 1];
+      if (residual === undefined || members.length < chunk || !last) return out;
+      range = {
+        ...w,
+        after: [last.at.toISOString(), last.threadId] as LiveCutKey,
+      };
+    }
+  }
+
+  /**
+   * The window's rows from coverage. `touch` stamps the threads' use for
+   * retention — a read the user made; a boot preload is not one (it writes
+   * nothing).
+   */
+  async function answer(
+    a: Pick<Account, "id">,
+    qr: QueryRow,
+    w: MailWindowQuery,
+    residual: Filter | undefined,
+    touch = true,
+  ): Promise<MailThreadRow[]> {
+    const t = _mailThreads;
+    const picked = await pick(a.id, qr, w, residual);
     const now = wallNow("retention");
     const used = touch
-      ? rows
-          .filter((r) => now - r.lastUsedAt.getTime() > USED_TOUCH_MS)
-          .map((r) => r.threadId)
+      ? picked
+          .filter((p) => now - p.member.lastUsedAt.getTime() > USED_TOUCH_MS)
+          .map((p) => p.member.threadId)
       : [];
     if (used.length > 0) {
       await db
@@ -870,11 +1033,50 @@ export function createMailCache(deps: MailCacheDeps) {
         .set({ lastUsedAt: new Date(now) })
         .where(and(eq(t.accountId, a.id), inArray(t.threadId, used)));
     }
-    const summaries = rows.map((r) => loadSummary(r.summary));
+    const summaries = picked.map((p) => p.member.summary);
     const required = requiredOf(qr);
     const enr = await enrichmentsOf(a.id, summaries, required);
     if (touch) wantEnriched(a.id, summaries, enr, required);
-    return summaries.map((s, i) => rowOf(s, rows[i]!.at, enr.get(s.id)));
+    return picked.map((p) =>
+      rowOf(
+        p.member.summary,
+        p.member.at,
+        enr.get(p.member.threadId),
+        p.derived,
+      ),
+    );
+  }
+
+  // ── row derivers (derivers.ts) ─────────────────────────────────────────
+
+  const derivers = () => deps.derivers?.() ?? [];
+
+  /** Each summary's derived columns, from every registered deriver; two answering one column of a thread throws. */
+  async function derivedOf(
+    accountId: string,
+    summaries: readonly ThreadSummary[],
+  ): Promise<Map<string, MailDerivedRow>> {
+    const out = new Map<string, MailDerivedRow>();
+    const all = derivers();
+    if (all.length === 0 || summaries.length === 0) return out;
+    const answered = new Map<string, Map<string, string>>();
+    for (const d of all) {
+      for (const [id, cols] of await d.rows(accountId, summaries)) {
+        const seen = answered.get(id) ?? new Map<string, string>();
+        answered.set(id, seen);
+        for (const k of Object.keys(cols)) {
+          const other = seen.get(k);
+          if (other !== undefined) {
+            throw new Error(
+              `mail cache: row derivers "${other}" and "${d.id}" both answer "${k}" for thread ${id}`,
+            );
+          }
+          seen.set(k, d.id);
+        }
+        out.set(id, { ...(out.get(id) ?? NOT_DERIVED), ...cols });
+      }
+    }
+    return out;
   }
 
   // ── thread enrichment (enrichment.ts) ──────────────────────────────────
@@ -935,14 +1137,26 @@ export function createMailCache(deps: MailCacheDeps) {
       const has = new Set(current.map((r) => r.enricher));
       const settles: MailSettles = {};
       for (const r of current) Object.assign(settles, r.settles);
-      const att = current.find((r) => r.enricher === ATTACHMENTS_ENRICHER_ID);
+      const columns: Partial<MailThreadRow> = {};
+      for (const e of all) {
+        if (!e.row) continue;
+        const r = current.find((x) => x.enricher === e.id);
+        const cols = e.row(r === undefined ? null : e.schema.parse(r.data));
+        for (const k of Object.keys(cols)) {
+          if (k in columns) {
+            throw new Error(
+              `mail cache: two enrichers answer the row column "${k}" (the second is "${e.id}")`,
+            );
+          }
+        }
+        Object.assign(columns, cols);
+      }
       out.set(s.id, {
         enriched: all.every(
           (e) => !enricherWants(e, s, required) || has.has(e.id),
         ),
         settles,
-        attachments:
-          att === undefined ? null : attachmentsEnricher.schema.parse(att.data),
+        columns,
       });
     }
     return out;
@@ -1384,6 +1598,10 @@ export function createMailCache(deps: MailCacheDeps) {
           fetchedAt: now,
         },
       });
+    // Where new message ids first appear: each deriver hears them in the
+    // same step (Mail v2 sorting's stage 1), before the caller answers or
+    // notifies.
+    for (const d of derivers()) await d.summarized?.(accountId, found);
     summaryEvictions.trigger(accountId);
   }
 
@@ -1689,7 +1907,7 @@ export function createMailCache(deps: MailCacheDeps) {
         ),
       );
     for (const r of rows)
-      if (!r.stale) cached.set(r.threadId, loadSummary(r.summary));
+      if (!isStale(r)) cached.set(r.threadId, loadSummary(r.summary));
     const need = new Set<ThreadId>();
     for (const h of hits) {
       const s = cached.get(h.thread);
@@ -2278,7 +2496,7 @@ export function createMailCache(deps: MailCacheDeps) {
       .where(
         and(eq(_mailThreads.accountId, a.id), eq(_mailThreads.threadId, id)),
       );
-    if (r && !r.stale) return loadSummary(r.summary);
+    if (r && !isStale(r)) return loadSummary(r.summary);
     try {
       const fetched = await fetchSummaries(a, [threadIdKind.key(id)], o, hold);
       return fetched.get(id) ?? null;
@@ -2758,10 +2976,14 @@ export function createMailCache(deps: MailCacheDeps) {
     const waiting = read?.wait;
     const a = await account();
     const mailboxes = await mailboxesOf(a);
-    const canonical = canonicalizeFilter(
-      w.where as MailQuery,
-      MAIL_QUERY_COLUMNS,
-    ) as Filter | undefined;
+    const split = splitWindowWhere(w);
+    if (split.kind === "mixed") {
+      throw deps.refuse(
+        "filter-refused",
+        `One rule mixes the mail provider's own columns with the ones Mail derives itself (bundle, needs you, sorting) under one "or" (${split.columns.join(", ")}); put them in separate rules.`,
+      );
+    }
+    const { provider: canonical, residual } = split;
     const compiled = a.definition.compileQuery(canonical as MailQuery, {
       mailboxes,
     });
@@ -2780,7 +3002,7 @@ export function createMailCache(deps: MailCacheDeps) {
       String(qr0.queryId),
       async () => {
         const covered = await queryAnswered(qr0.queryId);
-        return { qr: covered, rows: await answer(a, covered, w) };
+        return { qr: covered, rows: await answer(a, covered, w, residual) };
       },
       signal === undefined ? undefined : { signal },
     );
@@ -2792,19 +3014,23 @@ export function createMailCache(deps: MailCacheDeps) {
     /** The query's coverage once it answers `w` (filled from the provider if it did not). */
     async function queryAnswered(queryId: number): Promise<QueryRow> {
       const current = await queryById(queryId);
-        if ((await missing(current, w)) === 0) return current;
-        // Left while it read the coverage: nothing to fill for.
-        signal?.throwIfAborted();
-        const uncovered = current.floorAt === null && !current.exhausted;
-        const filled = await orRefuse("this view", () =>
-        fill(a, queryId, (q) => missing(q, w), { ...fg, signal, waiting }),
-        );
-        if (!uncovered) return filled;
-        // Listed from the head just now: the provider's answer as of (at least)
-        // the cursor its summaries are current at.
-        await db
-          .update(_mailQueries)
-          .set({ verifiedCursor: a.cursor })
+      if ((await missing(current, w, residual)) === 0) return current;
+      // Left while it read the coverage: nothing to fill for.
+      signal?.throwIfAborted();
+      const uncovered = current.floorAt === null && !current.exhausted;
+      const filled = await orRefuse("this view", () =>
+        fill(a, queryId, (q) => missing(q, w, residual), {
+          ...fg,
+          signal,
+          waiting,
+        }),
+      );
+      if (!uncovered) return filled;
+      // Listed from the head just now: the provider's answer as of (at least)
+      // the cursor its summaries are current at.
+      await db
+        .update(_mailQueries)
+        .set({ verifiedCursor: a.cursor })
         .where(eq(_mailQueries.queryId, queryId));
       return queryById(queryId);
     }
@@ -2830,10 +3056,9 @@ export function createMailCache(deps: MailCacheDeps) {
     const { row, definition } = held;
     const mailboxes = await cachedMailboxes(row.id);
     if (mailboxes.length === 0) return { held: false };
-    const canonical = canonicalizeFilter(
-      w.where as MailQuery,
-      MAIL_QUERY_COLUMNS,
-    ) as Filter | undefined;
+    const split = splitWindowWhere(w);
+    if (split.kind === "mixed") return { held: false };
+    const { provider: canonical, residual } = split;
     const compiled = definition.compileQuery(canonical as MailQuery, {
       mailboxes,
     });
@@ -2848,9 +3073,9 @@ export function createMailCache(deps: MailCacheDeps) {
           eq(_mailQueries.providerQuery, compiled.providerQuery),
         ),
       );
-    if (!qr || (await missing(qr, w)) > 0) return { held: false };
+    if (!qr || (await missing(qr, w, residual)) > 0) return { held: false };
     const a: Pick<Account, "id"> = { id: row.id };
-    return { held: true, rows: await answer(a, qr, w, false) };
+    return { held: true, rows: await answer(a, qr, w, residual, false) };
   }
 
   async function rows(ids: readonly string[]): Promise<MailThreadRow[]> {
@@ -2867,7 +3092,10 @@ export function createMailCache(deps: MailCacheDeps) {
       );
     const summaries = found.map((r) => loadSummary(r.summary));
     const enr = await enrichmentsOf(a.id, summaries);
-    return summaries.map((s) => rowOf(s, s.lastMessageAt, enr.get(s.id)));
+    const derived = await derivedOf(a.id, summaries);
+    return summaries.map((s) =>
+      rowOf(s, s.lastMessageAt, enr.get(s.id), derived.get(s.id)),
+    );
   }
 
   async function mailboxes(): Promise<MailMailboxRow[]> {
@@ -3017,10 +3245,21 @@ export function createMailCache(deps: MailCacheDeps) {
           .for("update");
         const before = rows.map((r) => loadSummary(r.summary));
         const after = before.map((s) => predictSummary(s, op));
+        // A summary stored by an older schema lacks what it adds: the
+        // prediction is stored in the current schema, so it is marked stale
+        // too (re-read on its next listing or open), never taken as current.
+        const old = new Set(
+          rows
+            .filter((r) => !storedSchemaCurrent(r.summary))
+            .map((r) => r.threadId),
+        );
         for (const s of after) {
           await tx
             .update(_mailThreads)
-            .set({ summary: storeSummary(s) })
+            .set({
+              summary: storeSummary(s),
+              ...(old.has(s.id) ? { stale: true } : {}),
+            })
             .where(
               and(
                 eq(_mailThreads.accountId, a.id),
@@ -3425,6 +3664,11 @@ export function createMailCache(deps: MailCacheDeps) {
     status,
     shown,
     enrichmentState,
+    /**
+     * A deriver's answers moved outside a summary write (a setting it reads
+     * changed): every open window re-reads (`ids`: only these threads).
+     */
+    derivedChanged: (ids?: readonly string[]) => deps.notifyThreads(ids),
     /** Test seams: run a catch-up / settle the background work. */
     catchUp: async () => catchUps.run((await account()).id),
     settled: async () => {

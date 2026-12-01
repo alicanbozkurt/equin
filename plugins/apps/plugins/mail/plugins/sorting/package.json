@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-mail-sorting",
+  "description": "Mail v2 sorting: each received message's sort (its bundle, whether it needs you), the free first pass from labels, rules and the sender memo, and the thread fields built on them.",
+  "private": true,
+  "version": "0.0.1"
+}

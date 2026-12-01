@@ -9,6 +9,7 @@ import {
   THREAD_PARTICIPANTS_MAX,
   threadVersion,
   type MailboxId,
+  type MessageListHeaders,
   type Participant,
   type ThreadSummary,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
@@ -21,13 +22,38 @@ import {
 import { header } from "./headers";
 import { FLAG_LABELS, mailboxesOfLabels } from "./labels";
 
-/** The headers a summary reads, asked for with `format=metadata`. */
+/**
+ * The headers a summary reads, asked for with `format=metadata`. A metadata
+ * read costs the same (40 units a thread) whatever headers it asks for, so
+ * the list headers sorting reads per message (Mail v2 design §1, stage 0)
+ * ride along at no cost.
+ */
 export const SUMMARY_HEADERS = [
   "From",
   "To",
   "Subject",
   "Content-Type",
+  "List-Unsubscribe",
+  "List-Unsubscribe-Post",
+  "List-Id",
+  "Auto-Submitted",
+  "Precedence",
 ] as const;
+
+/** A message's list headers, raw (folded whitespace collapsed). */
+function listHeadersOf(m: GmailMessage): MessageListHeaders {
+  const h = (name: string) => {
+    const v = header(m.payload?.headers, name);
+    return v === null ? null : v.replace(/\s+/g, " ").trim();
+  };
+  return {
+    unsubscribe: h("List-Unsubscribe"),
+    unsubscribePost: h("List-Unsubscribe-Post"),
+    listId: h("List-Id"),
+    autoSubmitted: h("Auto-Submitted"),
+    precedence: h("Precedence"),
+  };
+}
 
 const isDraft = (m: GmailMessage) => m.labelIds?.includes("DRAFT") ?? false;
 
@@ -42,6 +68,12 @@ export function messageDate(m: GmailMessage, what: string): Date {
   return new Date(m.internalDate);
 }
 
+/** A message's `From` mailbox, or null when missing or unparsable. */
+function fromOf(m: GmailMessage): Participant | null {
+  const from = header(m.payload?.headers, "From");
+  return from === null ? null : parseMailbox(from);
+}
+
 /** Gmail's thread (format=metadata, SUMMARY_HEADERS) as a list row. */
 export function summaryOfThread(t: GmailThread): ThreadSummary {
   const what = `threads.get ${t.id}`;
@@ -53,8 +85,7 @@ export function summaryOfThread(t: GmailThread): ThreadSummary {
   const mailboxes = new Set<MailboxId>();
   for (const m of messages) {
     for (const b of mailboxesOfLabels(m.labelIds)) mailboxes.add(b);
-    const from = header(m.payload?.headers, "From");
-    const p = from === null ? null : parseMailbox(from);
+    const p = fromOf(m);
     if (
       p &&
       !seen.has(p.address.toLowerCase()) &&
@@ -118,6 +149,8 @@ export function summaryOfThread(t: GmailThread): ThreadSummary {
       unread: m.labelIds?.includes(FLAG_LABELS.unread) ?? false,
       starred: m.labelIds?.includes(FLAG_LABELS.starred) ?? false,
       isDraft: isDraft(m),
+      from: fromOf(m),
+      list: listHeadersOf(m),
     })),
   };
 }

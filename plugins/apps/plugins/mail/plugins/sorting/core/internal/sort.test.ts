@@ -1,0 +1,248 @@
+import { describe, expect, test } from "bun:test";
+import {
+  NO_LIST_HEADERS,
+  roleMailboxId,
+  type Mailbox,
+  type MailboxId,
+  type MessageFacts,
+  type ThreadSummary,
+} from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { listIdOf, matchRule, senderKeyOf, type MailSortRule } from "./rules";
+import {
+  isSortable,
+  stage1,
+  threadDerived,
+  threadLabelBundle,
+  type MailMessageSort,
+} from "./sort";
+
+const INBOX = roleMailboxId("inbox");
+
+function msg(over: Partial<MessageFacts> = {}): MessageFacts {
+  return {
+    id: "m1" as never,
+    date: new Date(Date.UTC(2026, 0, 1)),
+    mailboxes: [INBOX],
+    unread: true,
+    starred: false,
+    isDraft: false,
+    from: { name: "GitHub", address: "notifications@github.com" },
+    list: NO_LIST_HEADERS,
+    ...over,
+  };
+}
+
+const rules: MailSortRule[] = [
+  {
+    id: "github",
+    match: { fromDomain: ["github.com"] },
+    bundle: "code",
+    extract: "pr",
+  },
+  { id: "npm", match: { fromDomain: ["npmjs.com"] }, bundle: "code" },
+  { id: "google", match: { fromDomain: ["google.com"] }, bundle: "updates" },
+  {
+    id: "google-account",
+    match: { fromAddress: ["no-reply@accounts.google.com"] },
+    bundle: "account",
+    extract: "alert",
+  },
+];
+
+describe("rules", () => {
+  test("a domain matches its subdomains, never a lookalike", () => {
+    const at = (address: string) =>
+      matchRule(rules, msg({ from: { name: null, address } }))?.id ?? null;
+    expect(at("support@npmjs.com")).toBe("npm");
+    expect(at("x@mail.npmjs.com")).toBe("npm");
+    expect(at("x@notnpmjs.com")).toBeNull();
+  });
+  test("the most specific rule wins: an address over its domain", () => {
+    const m = msg({
+      from: { name: null, address: "no-reply@accounts.google.com" },
+    });
+    expect(matchRule(rules, m)?.id).toBe("google-account");
+  });
+  test("the List-Id's bracketed id keys a list; else the sender's address", () => {
+    expect(listIdOf("Weekly <weekly.example.com>")).toBe("weekly.example.com");
+    expect(listIdOf(null)).toBeNull();
+    expect(
+      senderKeyOf(
+        msg({ list: { ...NO_LIST_HEADERS, listId: "News <N.Example.com>" } }),
+      ),
+    ).toBe("list:n.example.com");
+    expect(senderKeyOf(msg())).toBe("from:notifications@github.com");
+    expect(senderKeyOf(msg({ from: null }))).toBeNull();
+  });
+});
+
+describe("stage 1", () => {
+  const none = { userRule: null, memo: null, rules };
+  test("the user's rule decides alone, needs included", () => {
+    const s = stage1(msg(), {
+      ...none,
+      userRule: { bundle: "reading", needs: true },
+    });
+    expect(s).toMatchObject({
+      state: "sorted",
+      bundle: "reading",
+      needs: true,
+      by: "rule",
+      rule: "user",
+    });
+  });
+  test("a built-in rule with nothing to extract sorts; one expecting a fact leaves it for stage 2", () => {
+    const npm = stage1(
+      msg({ from: { name: null, address: "support@npmjs.com" } }),
+      none,
+    );
+    expect(npm).toMatchObject({
+      state: "sorted",
+      bundle: "code",
+      needs: false,
+    });
+    const gh = stage1(msg(), none);
+    expect(gh).toMatchObject({ state: "sorting", bundle: "code", needs: null });
+  });
+  test("a settled memo of a plain sender sorts; of a sender that once needed you, it only proposes", () => {
+    const stranger = msg({ from: { name: null, address: "a@shop.test" } });
+    const memo = {
+      bundle: "purchases",
+      agreeCount: 2,
+      everNeeds: false,
+      everFact: false,
+    };
+    expect(stage1(stranger, { ...none, memo })).toMatchObject({
+      state: "sorted",
+      bundle: "purchases",
+      by: "memo",
+    });
+    expect(
+      stage1(stranger, { ...none, memo: { ...memo, everFact: true } }),
+    ).toMatchObject({ state: "sorting", bundle: "purchases", needs: null });
+    expect(
+      stage1(stranger, { ...none, memo: { ...memo, agreeCount: 1 } }),
+    ).toMatchObject({ state: "sorting", bundle: null, by: null });
+  });
+  test("a likely person is never decided here", () => {
+    const person = msg({ from: { name: "Ana", address: "ana@gmail.com" } });
+    expect(stage1(person, none)).toMatchObject({
+      state: "sorting",
+      bundle: null,
+    });
+  });
+  test("sent mail, drafts, spam and trash are never sorted", () => {
+    expect(isSortable(msg())).toBe(true);
+    expect(isSortable(msg({ isDraft: true }))).toBe(false);
+    for (const role of ["sent", "spam", "trash"] as const)
+      expect(isSortable(msg({ mailboxes: [roleMailboxId(role)] }))).toBe(false);
+  });
+});
+
+function box(id: string, parentId: string | null, name = id): Mailbox {
+  return {
+    id: id as MailboxId,
+    name,
+    role: null,
+    kind: "user",
+    parentId: parentId as MailboxId | null,
+    counts: null,
+    color: null,
+  };
+}
+
+describe("labels as bundles", () => {
+  const tree = new Map(
+    [box("work", null), box("proj", "work"), box("home", null)].map((b) => [
+      b.id as string,
+      b,
+    ]),
+  );
+  test("a sub-label folds into its topmost bundled ancestor", () => {
+    const on = { labelsAreBundles: true, labels: {} };
+    expect(threadLabelBundle(["proj"], tree, on)).toBe("l:work");
+  });
+  test("a label switched off is no bundle; its sub-label follows it unless switched on", () => {
+    const off = { labelsAreBundles: true, labels: { work: false } };
+    expect(threadLabelBundle(["proj"], tree, off)).toBeNull();
+    const projOn = {
+      labelsAreBundles: true,
+      labels: { work: false, proj: true },
+    };
+    expect(threadLabelBundle(["proj"], tree, projOn)).toBe("l:proj");
+    expect(
+      threadLabelBundle([INBOX, "home"], tree, {
+        labelsAreBundles: false,
+        labels: {},
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("a thread's derived columns", () => {
+  const summary = (messages: MessageFacts[]): ThreadSummary =>
+    ({ id: "t", mailboxes: [INBOX], messages }) as unknown as ThreadSummary;
+  const sort = (
+    id: string,
+    over: Partial<MailMessageSort>,
+  ): MailMessageSort => ({
+    messageId: id,
+    state: "sorted",
+    bundle: "code",
+    needs: false,
+    by: "rule",
+    rule: "npm",
+    ...over,
+  });
+  const at = (i: number) => new Date(Date.UTC(2026, 0, 1, i));
+  test("the newest sorted message's bundle and needs; sorting while the newest is not sorted", () => {
+    const s = summary([
+      msg({ id: "a" as never, date: at(1) }),
+      msg({ id: "b" as never, date: at(2) }),
+    ]);
+    const sorts = new Map([
+      ["a", sort("a", {})],
+      ["b", sort("b", { state: "sorting", bundle: null, needs: null })],
+    ]);
+    expect(threadDerived(s, sorts, () => null)).toEqual({
+      sortState: "sorting",
+      bundle: "code",
+      needsYou: false,
+    });
+  });
+  test("a bundled label wins over the sort's bundle, never over needs", () => {
+    const s = summary([msg({ id: "a" as never })]);
+    const sorts = new Map([["a", sort("a", { needs: true, bundle: null })]]);
+    expect(threadDerived(s, sorts, () => "l:work")).toEqual({
+      sortState: "sorted",
+      bundle: "l:work",
+      needsYou: true,
+    });
+  });
+  test("a message with no sort yet reads as sorting; a thread of sent mail only has none", () => {
+    expect(threadDerived(summary([msg()]), new Map(), () => null)).toEqual({
+      sortState: "sorting",
+      bundle: null,
+      needsYou: null,
+    });
+    // A trashed reply is not the thread's newest for sorting: never sorted, it
+    // would read "sorting" for good.
+    const trashedReply = summary([
+      msg({ id: "a" as never, date: at(1) }),
+      msg({
+        id: "b" as never,
+        date: at(2),
+        mailboxes: [roleMailboxId("trash")],
+      }),
+    ]);
+    expect(
+      threadDerived(trashedReply, new Map([["a", sort("a", {})]]), () => null),
+    ).toEqual({ sortState: "sorted", bundle: "code", needsYou: false });
+    const sent = summary([msg({ mailboxes: [roleMailboxId("sent")] })]);
+    expect(threadDerived(sent, new Map(), () => null)).toEqual({
+      sortState: null,
+      bundle: null,
+      needsYou: null,
+    });
+  });
+});
