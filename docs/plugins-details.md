@@ -57872,14 +57872,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`table`** — Table view for data-view: maps the typed field schema to data-table columns with host-controlled sort, and nests its rows (a tree is a table with no columns) when the source has a hierarchy.
           - Web:
             - Contributes: `DataViewSlots.View` "Table" → `TableView`
-            - Uses: 97 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md)
+            - Uses: 96 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md)
               - `primitives/data-view` ×47
               - `primitives/tree` ×20
               - `primitives/data-table` ×7
               - `primitives/latest-ref` ×4
               - `primitives/css/text` ×3
               - `primitives/rank-reorder` ×3
-              - `primitives/dom/input-mode` ×2
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
               - `primitives/css/clip.Clip`
@@ -57890,6 +57889,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Stack`
               - `primitives/css/ui-kit.cn`
               - `primitives/css/yield.yieldClass`
+              - `primitives/dom/input-mode.useIsPhone`
               - `ui/icons.Icon`
             - Exports (types): `TableViewOptions`
           - Cross-plugin:
@@ -58560,18 +58560,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/sortable-list`
           - Web:
             - Exports (values): `isChromeGesture`
-        - **`gestures`** — The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimTouchPress(touchStart) stands it down on a press a touch drag takes). useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
+        - **`gestures`** — The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimTouchPress(touchStart) stands it down on a press a touch drag takes). holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
           - Web:
             - Contributes: `Core.Root` → `LongPressMenuRoot`
             - Uses: `primitives/latest-ref.useLatestRef`
-            - Exports (types): `UseSwipeOptions`
+            - Exports (types):
+              - `HoldOwnerProps`
+              - `UseSwipeOptions`
             - Exports (values):
               - `claimTouchPress`
+              - `holdOwnerProps`
+              - `isHoldOwned`
               - `useSwipe`
           - Cross-plugin:
             - Imported by:
               - `layouts/full-pane`
               - `primitives/css/ui-kit`
+              - `primitives/multi-select`
               - `primitives/overlay/image-viewer`
               - `primitives/sortable-list`
           - Core:
@@ -60780,6 +60785,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/sticky.Sticky`
           - `primitives/css/surface.Surface`
           - `primitives/css/ui-kit.cn`
+          - `primitives/dom/gestures.holdOwnerProps`
+          - `primitives/dom/gestures.HoldOwnerProps`
           - `primitives/dom/input-mode.useIsTouch`
           - `primitives/icon-button.IconButton`
           - `primitives/kept-state.defineKept`
@@ -62941,6 +62948,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `primitives/dom/gesture-origin.isChromeGesture`
           - `primitives/dom/gestures.claimTouchPress`
+          - `primitives/dom/gestures.isHoldOwned`
           - `primitives/dom/input-mode.useIsTouch`
           - `primitives/sortable-list/deferred-item.ItemBindingProvider`
           - `primitives/sortable-list/deferred-item.ItemBindingStore`

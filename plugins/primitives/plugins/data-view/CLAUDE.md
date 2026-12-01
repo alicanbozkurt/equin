@@ -1787,10 +1787,10 @@ CLAUDE.md); other views ignore it. Gate on presence: `selection={{}}` selects.
 - **On touch** (multi-select's `MultiSelectWithBar` / `useTouchSelection`):
   no box at rest; a long-press on a row selects it and enters selection
   mode (boxes on every row, a tap toggles), the bar is the bottom pill
-  whatever `bar` says, and clearing leaves the mode. In the nested table a
-  selectable row does not drag on touch (the hold selects). A list or flat
-  table under manual order with `selection` still drags on a hold (its
-  row drag is not yet turned off on touch — a known gap).
+  whatever `bar` says, and clearing leaves the mode. A row that also drags
+  (manual order, the nested table's reorder) selects on a hold at rest and
+  drags on a hold in selection mode — one rule in the touch drag sensor
+  (gestures' hold owner), nothing per view.
 
 ## Row selection, and native row drag and drop
 

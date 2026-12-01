@@ -1086,6 +1086,10 @@ function withTouchSelection(
 ): TouchSelectionProps {
   const own = decorationProps as TouchSelectionProps | undefined;
   const out: TouchSelectionProps = {};
+  // The hold-owner mark: the row's touch drag (a decoration's) stands down
+  // for the long-press while the row's hold selects.
+  if ("data-hold-owner" in touch)
+    out["data-hold-owner"] = touch["data-hold-owner"];
   const menu = touch.onContextMenu;
   if (menu) {
     out.onContextMenu = (e) => {

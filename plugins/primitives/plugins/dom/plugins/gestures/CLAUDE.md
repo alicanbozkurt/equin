@@ -68,6 +68,14 @@ that moves at once scrolls. The touch sensor is mounted only where
 browser wait for the page before starting any touch scroll — a cost a mouse
 device never pays.
 
+**A hold another gesture owns.** The drag wins any hold on time (250ms <
+450ms), so an item whose long-press does something else (multi-select's
+selection at rest) wears `holdOwnerProps(true)`, and the touch sensor stands
+down for a press on it (`isHoldOwned(target, draggable)`: the nearest owner
+above the press is the draggable or inside it — the innermost gesture wins,
+so a draggable chip inside a selectable row still drags). The item drops the
+mark when its hold is free (selection mode), and the hold drags again.
+
 ## Swipe
 
 `useSwipe(ref, options)` — one finger, touch events, so the element keeps its
@@ -100,18 +108,23 @@ wants it.
 
 ## Plugin reference
 
-- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimTouchPress(touchStart) stands it down on a press a touch drag takes). useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
+- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimTouchPress(touchStart) stands it down on a press a touch drag takes). holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
 - Web:
   - Contributes: `Core.Root` → `LongPressMenuRoot`
   - Uses: `primitives/latest-ref.useLatestRef`
-  - Exports (types): `UseSwipeOptions`
+  - Exports (types):
+    - `HoldOwnerProps`
+    - `UseSwipeOptions`
   - Exports (values):
     - `claimTouchPress`
+    - `holdOwnerProps`
+    - `isHoldOwned`
     - `useSwipe`
 - Cross-plugin:
   - Imported by:
     - `layouts/full-pane`
     - `primitives/css/ui-kit`
+    - `primitives/multi-select`
     - `primitives/overlay/image-viewer`
     - `primitives/sortable-list`
 - Core:

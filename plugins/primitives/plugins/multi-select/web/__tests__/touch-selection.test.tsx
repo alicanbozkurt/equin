@@ -60,10 +60,13 @@ describe("selection mode on touch", () => {
     const { getByTestId, container } = mount();
     expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
 
+    // At rest the row owns its hold (a touch drag stands down for it).
+    expect(getByTestId("b").hasAttribute("data-hold-owner")).toBe(true);
     expect(longPress(getByTestId("b"))).toBe(true);
     expect(getByTestId("count").textContent).toBe("b");
-    // Selection mode: every row draws its box.
+    // Selection mode: every row draws its box, and its hold is free to drag.
     expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(3);
+    expect(getByTestId("a").hasAttribute("data-hold-owner")).toBe(false);
 
     act(() => getByTestId("a").click());
     expect(getByTestId("count").textContent).toBe("a,b");

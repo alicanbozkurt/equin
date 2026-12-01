@@ -93,10 +93,7 @@ import { tableHeaderOption } from "../internal/column-captions";
 import { columnLayout, TITLE_COLUMN_WIDTH } from "../internal/column-layout";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import {
-  useIsPhone,
-  useIsTouch,
-} from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   PhoneTitleCell,
   phoneMetaFields,
@@ -217,9 +214,9 @@ function TreeHead({
  */
 interface NestedRowContextValue {
   rowAccent: TableViewOptions<unknown>["rowAccent"];
-  /** The rows drag to reorder — off on touch in a checkbox-selection view,
-   *  where a finger's hold selects (multi-select's selection mode): the
-   *  touch drag claims the press at 250ms, before the long-press at 450ms. */
+  /** The rows drag to reorder. On touch in a checkbox-selection view the
+   *  hold selects at rest and drags in selection mode (multi-select's
+   *  `useTouchSelection` owns the hold until then). */
   canReorder: boolean;
   canCreate: boolean;
   dnd: RowDnd<unknown> | null;
@@ -531,10 +528,8 @@ export function NestedTableView(
       onChange: rowSelection.onChange,
     },
   });
-  const { canReorder: treeReorders, canCreate } = model.context;
-  const touch = useIsTouch();
-  const canReorder = treeReorders && !(touch && !!props.selection);
-  if (rowDrag && treeReorders) {
+  const { canReorder, canCreate } = model.context;
+  if (rowDrag && canReorder) {
     throw new Error(
       "DataView nested table: `rowDrag` and `hierarchy.onMove` both claim the row's drag — " +
         "a native drag carries rows elsewhere, a reorder moves them in the tree. Pass one.",

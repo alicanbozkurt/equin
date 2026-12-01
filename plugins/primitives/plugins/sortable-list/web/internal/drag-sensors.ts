@@ -13,7 +13,10 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { isChromeGesture } from "@plugins/primitives/plugins/dom/plugins/gesture-origin/web";
-import { claimTouchPress } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
+import {
+  claimTouchPress,
+  isHoldOwned,
+} from "@plugins/primitives/plugins/dom/plugins/gestures/web";
 import { DRAG_ACTIVATION } from "@plugins/primitives/plugins/dom/plugins/gestures/core";
 import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 
@@ -56,6 +59,12 @@ const KEYBOARD_OPTIONS: KeyboardSensorOptions = {
  *   for that; a touch laptop whose mouse hovers drags by mouse only.
  * - **Keyboard** — with `keyboard`, Space/Enter on the handle picks the item
  *   up and the arrows move it among sortable neighbours.
+ *
+ * A finger's press on an item that owns its hold (gestures' `holdOwnerProps`
+ * — a selectable row at rest, whose long-press selects) is not a drag: the
+ * touch activator stands down, so the 250ms drag never beats the 450ms
+ * long-press. The item drops the mark when its hold is free again (selection
+ * mode, where a tap selects), and the same hold then drags.
  *
  * Every activator fires only on a press that is the handle's own
  * (`isChromeGesture`): not one bubbled through React from a portaled popover
@@ -103,6 +112,7 @@ function chromeTouchSensor(): typeof TouchSensor {
         eventName: "onTouchStart" as const,
         handler: (event: TouchEvent, opts: TouchSensorOptions): boolean =>
           isChromeGesture(event) &&
+          !isHoldOwned(event.target, event.currentTarget) &&
           TouchSensor.activators.every((a) => a.handler(event, opts)),
       },
     ];

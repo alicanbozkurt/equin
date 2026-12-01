@@ -1,12 +1,16 @@
 import { useContext, type MouseEvent } from "react";
 import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
+  holdOwnerProps,
+  type HoldOwnerProps,
+} from "@plugins/primitives/plugins/dom/plugins/gestures/web";
+import {
   MultiSelectContext,
   useMultiSelectContext,
 } from "./multi-select-context";
 
 /** The handlers an item's own element wears for {@link useTouchSelection}. */
-export type TouchSelectionProps = {
+export type TouchSelectionProps = HoldOwnerProps & {
   onContextMenu?: (e: MouseEvent) => void;
   onClickCapture?: (e: MouseEvent) => void;
 };
@@ -37,6 +41,12 @@ function isTouchPress(e: MouseEvent): boolean {
  * A long-press another handler inside the item already claimed (a cell's own
  * context menu, `preventDefault`) is left to it.
  *
+ * **The hold is the selection's at rest, the drag's in selection mode.** Out
+ * of selection mode the item owns its hold (gestures' `holdOwnerProps`), so a
+ * draggable item (manual order, a tree's reorder) does not start its 250ms
+ * touch drag under the 450ms long-press. In selection mode a tap selects, the
+ * hold is free, and the same hold picks the item up to reorder it.
+ *
  * `id: null` — the item is not selectable (a list drawn without a selection):
  * `{}`, and no provider is needed. Otherwise one must be above.
  */
@@ -53,6 +63,7 @@ export function useTouchSelection(id: string | null): TouchSelectionProps {
   const active = state.isActive;
   const selected = state.selectedIds.has(id);
   return {
+    ...holdOwnerProps(!active),
     onContextMenu: (e) => {
       if (e.defaultPrevented || !isTouchPress(e)) return;
       // Claimed: the gestures primitive then eats the release's click.
