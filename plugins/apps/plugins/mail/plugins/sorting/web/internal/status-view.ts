@@ -44,7 +44,7 @@ export function sortingHealth(
     return {
       state: "attention",
       title: "Mail sorting failed",
-      summary: `${plural(s.failed, "message")} could not be sorted${s.lastError === null ? "" : `: ${s.lastError}`}. They stay in the Inbox; tried again when Claude Code is back from a sign-out.`,
+      summary: `${plural(s.failed, "message")} could not be sorted${s.lastError === null ? "" : `: ${s.lastError}`}. They stay in the Inbox, marked so; tried again when what the model is asked changes, and — when the call itself failed — when Claude Code is back and once a day.`,
     };
   if (s.waiting > 0)
     return {

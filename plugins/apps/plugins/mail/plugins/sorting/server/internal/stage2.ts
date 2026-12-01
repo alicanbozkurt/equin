@@ -6,6 +6,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  or,
   sql,
 } from "drizzle-orm";
 import { db } from "@plugins/database/server";
@@ -42,7 +43,12 @@ import { _mailMessageSorts, _mailSenderMemo } from "./tables";
 // (`mail-sorting.model`), the only place `heldAtClaudeLimit` can wait out a
 // usage limit.
 
-/** Unusable answers (outside the schema, or none for a message) before a message is `failed`. */
+/**
+ * Unusable answers (outside the schema, or none for a message) before a
+ * message is `failed`. Only answers it had alone count to the bound: a whole
+ * batch's unusable answer names no culprit, so each of its messages is then
+ * tried alone (`nextBatch`), and one bad message never fails seven others.
+ */
 export const OUTPUT_FAILURES_MAX = 2;
 /** Failed calls (Claude Code erring, timing out) before a message is `failed`. */
 export const CALL_FAILURES_MAX = 3;
@@ -117,11 +123,15 @@ export type QueuedSort = {
  * {@link MODEL_BATCH_MAX}, of the account Mail serves (its one
  * `mail_accounts` row). Another account's queued messages wait for it: Mail
  * reads only the account it serves, and its threads would read as gone.
+ *
+ * A message that already failed a call (attempts > 0) goes alone: whatever
+ * made the call fail is then its own, never a batch-mate's, and a batch of
+ * fresh messages never carries one.
  */
 export async function nextBatch(lane: ModelLane): Promise<QueuedSort[]> {
   const s = _mailMessageSorts;
   const [head] = await db
-    .select({ accountId: s.accountId })
+    .select()
     .from(s)
     .where(
       and(
@@ -135,12 +145,21 @@ export async function nextBatch(lane: ModelLane): Promise<QueuedSort[]> {
     .orderBy(asc(s.queuedAt), asc(s.messageId))
     .limit(1);
   if (!head) return [];
-  const rows = await db
-    .select()
-    .from(s)
-    .where(and(eq(s.accountId, head.accountId), laneWhere(lane)))
-    .orderBy(asc(s.queuedAt), asc(s.messageId))
-    .limit(MODEL_BATCH_MAX);
+  const rows =
+    head.attempts > 0
+      ? [head]
+      : await db
+          .select()
+          .from(s)
+          .where(
+            and(
+              eq(s.accountId, head.accountId),
+              laneWhere(lane),
+              eq(s.attempts, 0),
+            ),
+          )
+          .orderBy(asc(s.queuedAt), asc(s.messageId))
+          .limit(MODEL_BATCH_MAX);
   return rows.map((r) => ({
     accountId: r.accountId,
     messageId: r.messageId,
@@ -249,12 +268,14 @@ export function outcomeOf(
 /**
  * Writes each message's outcome: a usable one sorts it (`by: model`, or
  * `rule` when a rule chose its bundle) and teaches its sender's memo; an
- * unusable one counts an attempt, `failed` past {@link OUTPUT_FAILURES_MAX}.
- * Answers the threads whose rows moved.
+ * unusable one counts an attempt, `failed` past {@link OUTPUT_FAILURES_MAX}
+ * under `ask` (what the model was asked, `askFingerprint`). Answers the
+ * threads whose rows moved.
  */
 export async function writeOutcomes(
   items: readonly { item: BatchItem; outcome: SortOutcome }[],
   model: string,
+  ask: string,
 ): Promise<string[]> {
   const now = new Date();
   const threads = new Set<string>();
@@ -274,7 +295,11 @@ export async function writeOutcomes(
             attempts,
             error: outcome.error,
             ...(attempts >= OUTPUT_FAILURES_MAX
-              ? { state: "failed" as const }
+              ? {
+                  state: "failed" as const,
+                  failure: "output" as const,
+                  failedAsk: ask,
+                }
               : {}),
           })
           .where(where);
@@ -296,6 +321,8 @@ export async function writeOutcomes(
           needsUntil: outcome.needsUntil,
           sortedAt: now,
           error: null,
+          failure: null,
+          failedAsk: null,
         })
         .where(where)
         .returning({ messageId: _mailMessageSorts.messageId });
@@ -339,25 +366,31 @@ export async function writeOutcomes(
 
 /**
  * A call failed for the whole batch (Claude Code erred or timed out, or
- * answered outside the schema): each message counts an attempt, `failed`
- * once it reached its bound. Answers the threads of messages now failed.
+ * answered outside the schema): each message counts an attempt (so it is
+ * tried alone next, `nextBatch`), `failed` once it reached its bound — an
+ * unusable answer only when the message was alone in the call. Answers the
+ * threads of messages now failed.
  */
 export async function recordBatchFailure(
   batch: readonly QueuedSort[],
   error: string,
   kind: "output" | "call",
+  ask: string,
 ): Promise<string[]> {
   const max = kind === "output" ? OUTPUT_FAILURES_MAX : CALL_FAILURES_MAX;
+  const blamed = kind === "call" || batch.length === 1;
   const failed: string[] = [];
   for (const s of batch) {
     const attempts = s.attempts + 1;
-    const fail = attempts >= max;
+    const fail = blamed && attempts >= max;
     await db
       .update(_mailMessageSorts)
       .set({
         attempts,
         error,
-        ...(fail ? { state: "failed" as const } : {}),
+        ...(fail
+          ? { state: "failed" as const, failure: kind, failedAsk: ask }
+          : {}),
       })
       .where(
         and(
@@ -387,21 +420,44 @@ export async function dropThread(
 }
 
 /**
- * Claude Code can run again: every `failed` message goes back to the queue
- * once, its attempts reset. Answers its threads (their rows read "sorting…"
- * still; the error tooltip goes).
+ * Which `failed` messages are worth asking again (design §1, "Claude
+ * unavailable"; the schedule is in this plugin's CLAUDE.md):
+ * - `ask` — every one that failed under another fingerprint than this one
+ *   (`askFingerprint`): the prompt, the schema or the model changed since,
+ *   so the same message may now get a usable answer. One that failed under
+ *   this very ask stays failed: asking the same thing again would fail the
+ *   same way (an unusable answer is the model's reply to that input, not
+ *   bad luck).
+ * - `calls` — also every one a failing CALL made `failed` (Claude Code
+ *   erred, timed out): nothing in the message caused it, so it is worth a
+ *   try once Claude Code can run again, and once a day.
  */
-export async function requeueFailed(): Promise<string[]> {
+export type FailedRequeue = { ask: string; calls: boolean };
+
+/**
+ * Puts `failed` messages back in the queue, attempts reset (`FailedRequeue`
+ * says which). Answers their threads (their rows read "sorting…" again).
+ */
+export async function requeueFailed(scope: FailedRequeue): Promise<string[]> {
+  const s = _mailMessageSorts;
+  const stale = or(isNull(s.failedAsk), sql`${s.failedAsk} <> ${scope.ask}`);
   const rows = await db
-    .update(_mailMessageSorts)
+    .update(s)
     .set({
       state: "sorting",
       attempts: 0,
       error: null,
+      failure: null,
+      failedAsk: null,
       queuedAt: new Date(),
     })
-    .where(eq(_mailMessageSorts.state, "failed"))
-    .returning({ threadId: _mailMessageSorts.threadId });
+    .where(
+      and(
+        eq(s.state, "failed"),
+        scope.calls ? or(stale, eq(s.failure, "call")) : stale,
+      ),
+    )
+    .returning({ threadId: s.threadId });
   return [...new Set(rows.map((r) => r.threadId))];
 }
 

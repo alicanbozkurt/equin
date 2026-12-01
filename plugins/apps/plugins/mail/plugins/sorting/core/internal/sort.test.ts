@@ -349,7 +349,7 @@ describe("a thread's derived columns", () => {
       needsYou: null,
       ...NO_FACT,
     });
-    // Its hold ran out (or it failed): the thread shows, sorting.
+    // Its hold ran out: the thread shows, sorting.
     expect(
       threadDerived(
         reply,
@@ -361,6 +361,19 @@ describe("a thread's derived columns", () => {
         NOW,
       ).sortState,
     ).toBe("sorting");
+    // The model could not sort it: the thread shows, marked failed (never
+    // "sorting…" for good), its earlier sort still giving needs you.
+    const failed = threadDerived(
+      reply,
+      new Map([
+        ["a", sort("a", { needs: true, bundle: null })],
+        ["b", sort("b", { state: "failed", bundle: null, needs: null })],
+      ]),
+      () => null,
+      NOW,
+    );
+    expect(failed.sortState).toBe("failed");
+    expect(failed.held).toBe(false);
   });
   test("only new mail the change sync learned is held", () => {
     const now = new Date(Date.UTC(2026, 0, 1, 12));

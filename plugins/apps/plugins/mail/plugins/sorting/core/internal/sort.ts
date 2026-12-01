@@ -24,8 +24,10 @@ import { factWhen, type MailFact } from "./fact";
  * message still held turns `sorting`. `sorting`: not decided yet (stage 2 —
  * the full read and the model — is still to come; the row shows
  * "sorting…"). `sorted`: decided. `failed`: the model could not sort it (its
- * answers unusable, or it kept failing): shown as sorting, with its
- * `error`, and tried again when Claude Code is ready again.
+ * answers unusable, or it kept failing): its thread reads `failed` and stays
+ * in the Inbox, with its `error`, until it is tried again (stage 2's
+ * `requeueFailed`: when Claude Code turns ready, and once per change of what
+ * the model is asked — the prompt, the answer schema, the model).
  */
 export const MAIL_SORT_STATES = [
   "held",
@@ -259,8 +261,9 @@ export function threadLabelBundle(
  * sortable messages (`isSortable`: received, outside Spam and Trash — the
  * ones stage 1 writes a sort for) read newest first:
  *
- * - `sortState`: `sorting` while the newest received message is not sorted
- *   (no sort yet counts as not sorted), else `sorted`;
+ * - `sortState`: `sorted` once the newest received message is sorted,
+ *   `failed` while the model could not sort it (shown as such, never as
+ *   "sorting…" for good), else `sorting` (no sort yet counts as sorting);
  * - `bundle`: a bundled label first, else the newest sorted message's;
  * - `needsYou`: the newest sorted message's, while its `needsUntil` (a
  *   code's expiry) is ahead of `now` — an expired code drops into its
@@ -314,7 +317,12 @@ export function threadDerived(
   const withFact = sortedFirst.find((x) => x?.fact != null)?.fact ?? null;
   const until = sorted?.needsUntil ?? null;
   return {
-    sortState: newest?.state === "sorted" ? "sorted" : "sorting",
+    sortState:
+      newest?.state === "sorted"
+        ? "sorted"
+        : newest?.state === "failed"
+          ? "failed"
+          : "sorting",
     bundle: labelBundleOf(s.mailboxes) ?? sorted?.bundle ?? null,
     needsYou:
       sorted?.needs == null

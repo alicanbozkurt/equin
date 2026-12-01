@@ -148,6 +148,7 @@ test("an answer sorts the message; the memo agrees after two sorts of one sender
         { item: item(s2!), outcome: outcomeOf(item(s2!), answer({}), "UTC") },
       ],
       "claude-haiku-test",
+      "ask-1",
     );
     expect(moved.sort()).toEqual(["t-c1", "t-c2"]);
     const rows = await t.db.execute(
@@ -215,6 +216,7 @@ test("a disagreeing sort starts the memo over; a rule's bundle teaches only need
         },
       ],
       "m",
+      "ask-1",
     );
     const memos = await t.db.execute(
       sql`select sender_key, bundle, agree_count, ever_needs from mail_sender_memo order by sender_key`,
@@ -243,33 +245,95 @@ test("a disagreeing sort starts the memo over; a rule's bundle teaches only need
   });
 });
 
-test("failures count per message, fail at their bound, and come back when Claude Code is ready", async () => {
+test("failures count per message, fail at their bound, and come back only when asking again can change the answer", async () => {
   await inDb(async () => {
     await t.db.execute(sql`delete from mail_message_sorts`);
     await queued("e1");
     let [s] = await nextBatch("old");
     // An unusable answer: failed at the second.
-    expect(await recordBatchFailure([s!], "outside schema", "output")).toEqual(
-      [],
-    );
+    expect(
+      await recordBatchFailure([s!], "outside schema", "output", "ask-1"),
+    ).toEqual([]);
     [s] = await nextBatch("old");
     expect(s!.attempts).toBe(1);
-    expect(await recordBatchFailure([s!], "outside schema", "output")).toEqual([
-      "t-e1",
-    ]);
+    expect(
+      await recordBatchFailure([s!], "outside schema", "output", "ask-1"),
+    ).toEqual(["t-e1"]);
     expect(await nextBatch("old")).toEqual([]);
     const counts = await sortingCounts();
     expect(counts.failed).toBe(1);
     expect(counts.lastError).toBe("outside schema");
-    expect(await requeueFailed()).toEqual(["t-e1"]);
+    // Asked the same thing, it would fail the same way: it stays failed,
+    // Claude Code turning ready or not.
+    expect(await requeueFailed({ ask: "ask-1", calls: true })).toEqual([]);
+    // What the model is asked changed (a build, a new Haiku): tried again.
+    expect(await requeueFailed({ ask: "ask-2", calls: false })).toEqual([
+      "t-e1",
+    ]);
     [s] = await nextBatch("old");
     expect(s!.attempts).toBe(0);
     // A failing call is given three tries.
-    await recordBatchFailure([s!], "timeout", "call");
+    await recordBatchFailure([s!], "timeout", "call", "ask-2");
     [s] = await nextBatch("old");
-    await recordBatchFailure([s!], "timeout", "call");
+    await recordBatchFailure([s!], "timeout", "call", "ask-2");
     [s] = await nextBatch("old");
-    expect(await recordBatchFailure([s!], "timeout", "call")).toEqual(["t-e1"]);
+    expect(await recordBatchFailure([s!], "timeout", "call", "ask-2")).toEqual([
+      "t-e1",
+    ]);
+    // Not at boot under the same ask; when Claude Code is ready (or daily), yes.
+    expect(await requeueFailed({ ask: "ask-2", calls: false })).toEqual([]);
+    expect(await requeueFailed({ ask: "ask-2", calls: true })).toEqual([
+      "t-e1",
+    ]);
+  });
+});
+
+test("a whole batch's unusable answer fails no one; each of its messages is then tried alone", async () => {
+  await inDb(async () => {
+    await t.db.execute(sql`delete from mail_message_sorts`);
+    await queued("f1", { at: 1 });
+    await queued("f2", { at: 2 });
+    await queued("f3", { at: 3 });
+    const batch = await nextBatch("old");
+    expect(batch.map((b) => b.messageId)).toEqual(["f1", "f2", "f3"]);
+    // Twice past the bound, still: nobody is blamed for a batch's answer.
+    expect(
+      await recordBatchFailure(batch, "outside schema", "output", "ask-1"),
+    ).toEqual([]);
+    // f1 goes alone.
+    let solo = await nextBatch("old");
+    expect(solo.map((b) => b.messageId)).toEqual(["f1"]);
+    // Alone, its own unusable answer fails it.
+    expect(
+      await recordBatchFailure(solo, "outside schema", "output", "ask-1"),
+    ).toEqual(["t-f1"]);
+    // f2 is sorted alone, then f3; a fresh message never rides with them.
+    await queued("f4", { at: 4 });
+    solo = await nextBatch("old");
+    expect(solo.map((b) => b.messageId)).toEqual(["f2"]);
+    await writeOutcomes(
+      [
+        {
+          item: item(solo[0]!),
+          outcome: outcomeOf(item(solo[0]!), answer({}), "UTC"),
+        },
+      ],
+      "haiku",
+      "ask-1",
+    );
+    expect((await nextBatch("old")).map((b) => b.messageId)).toEqual(["f3"]);
+    const rows = await t.db.execute(
+      sql`select message_id, state, failure, failed_ask from mail_message_sorts where message_id in ('f1', 'f2') order by message_id`,
+    );
+    expect(rows.rows).toEqual([
+      {
+        message_id: "f1",
+        state: "failed",
+        failure: "output",
+        failed_ask: "ask-1",
+      },
+      { message_id: "f2", state: "sorted", failure: null, failed_ask: null },
+    ]);
   });
 });
 
@@ -301,6 +365,7 @@ test("held new mail is its own lane, sorted while held; a hold that runs out tur
           },
         ],
         "haiku",
+        "ask-1",
       ),
     ).toEqual(["t-h1"]);
     // Before the deadline nothing is released; at it, h2 shows sorting.

@@ -102,13 +102,15 @@ const MAIL_THREAD_FIELDS = {
   needsYou: nullable(boolField({ label: "Needs you" })),
   /**
    * `sorting`: the newest received message is not sorted yet (it shows the
-   * "sorting…" mark); `sorted` otherwise.
+   * "sorting…" mark); `failed`: the model could not sort it (it stays in
+   * the Inbox, marked so, until it is tried again); `sorted` otherwise.
    */
   sortState: nullable(
-    enumTextField(["sorting", "sorted"] as const, {
+    enumTextField(["sorting", "failed", "sorted"] as const, {
       label: "Sorting",
       options: {
         sorting: { label: "Sorting…" },
+        failed: { label: "Could not sort" },
         sorted: { label: "Sorted" },
       },
     }),
@@ -167,7 +169,7 @@ export const MAIL_DERIVED_OPS = {
 export type MailDerivedRow = {
   bundle: string | null;
   needsYou: boolean | null;
-  sortState: "sorting" | "sorted" | null;
+  sortState: "sorting" | "failed" | "sorted" | null;
   kind: string | null;
   when: Date | null;
   /**

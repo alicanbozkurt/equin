@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { z } from "zod";
 import type {
   MessageContent,
   MessageFacts,
@@ -8,8 +9,10 @@ import {
   MODEL_TEXT_MAX,
   messageLinks,
   messageText,
+  ModelAnswerSchema,
   modelMessage,
 } from "./model-input";
+import { ModelWhenSchema } from "../../core/internal/fact";
 import { outcomeOf, type BatchItem } from "./stage2";
 
 const body = (content: string) => ({ content, unknownCharset: null });
@@ -138,8 +141,8 @@ describe("an answer as the sort it writes", () => {
       needsUntil: new Date("2026-12-01T09:10:00.000Z"),
     });
   });
-  test("a zone the mail names wins; a time that is no instant is unusable; no answer is unusable", () => {
-    const at = (when: { date: string; time?: string; zone?: string }) =>
+  test("an offset the mail names wins; a time that is no instant is unusable; no answer is unusable", () => {
+    const at = (when: { date: string; time?: string; offset?: string }) =>
       outcomeOf(
         it,
         {
@@ -151,18 +154,34 @@ describe("an answer as the sort it writes", () => {
         },
         "Europe/Paris",
       );
-    const ny = at({
-      date: "2026-12-05",
-      time: "19:30",
-      zone: "America/New_York",
-    });
+    const ny = at({ date: "2026-12-05", time: "19:30", offset: "-05:00" });
     expect(ny.ok && ny.fact).toEqual({
       kind: "deadline",
       title: "Sign",
       dueAt: "2026-12-06T00:30:00.000Z",
     });
     expect(at({ date: "2026-13-05" }).ok).toBe(false);
-    expect(at({ date: "2026-12-05", zone: "Mars/Olympus" }).ok).toBe(false);
+    expect(at({ date: "2026-04-31" }).ok).toBe(false);
+    // No offset: the user's own zone.
+    const paris = at({ date: "2026-12-05", time: "19:30" });
+    expect(paris.ok && paris.fact).toMatchObject({
+      dueAt: "2026-12-05T18:30:00.000Z",
+    });
     expect(outcomeOf(it, undefined, "UTC").ok).toBe(false);
+  });
+  test("a zone's name has no spelling in the answer: only a UTC offset", () => {
+    // The real Inbox's AfrikaBurn mail ("12pm SAST") came back as zone
+    // "SAST", which no time-zone database reads: unusable on every try.
+    const when = (offset: string) =>
+      ModelWhenSchema.safeParse({ date: "2026-11-25", time: "12:00", offset })
+        .success;
+    expect(when("+02:00")).toBe(true);
+    expect(when("-05:00")).toBe(true);
+    for (const bad of ["SAST", "Africa/Johannesburg", "UTC", "+2", "+15:00"])
+      expect(when(bad)).toBe(false);
+    // The pattern reaches the schema Claude Code holds the model to.
+    expect(JSON.stringify(z.toJSONSchema(ModelAnswerSchema))).toContain(
+      "(0\\\\d|1[0-4]):[0-5]",
+    );
   });
 });

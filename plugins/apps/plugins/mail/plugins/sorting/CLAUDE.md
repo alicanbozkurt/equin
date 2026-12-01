@@ -58,7 +58,9 @@ Work); of several labels, the shallowest, then by name.
 
 `mail.threads` rows carry `bundle`, `needsYou`, `sortState` (cache
 `MAIL_DERIVED_COLUMNS`), from the thread's received messages, newest first:
-`sortState` sorting while the newest has no sorted sort; `bundle` a bundled
+`sortState` sorted once the newest is sorted, failed while the model could
+not sort it (the Inbox keeps it, marked so — never "sorting…" for good),
+else sorting; `bundle` a bundled
 label first, else the newest sorted message's; `needsYou` the newest sorted
 message's. A thread with only sent mail or drafts has none. A filter on them
 is the cache's local residual (cache CLAUDE.md, "Derived columns").
@@ -100,10 +102,15 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
 - **Facts** (`core/internal/fact.ts`): one discriminated union on `kind`
   (code, bill, renewal, deadline, event, booking, offer, delivery, receipt,
   pr, alert), made by ONE factory over the time field's type — the model
-  answers clock faces (`{ date, time?, zone? }`), the store holds instants
+  answers clock faces (`{ date, time?, offset? }`), the store holds instants
   (`storedFactOf`, through `packages/wall-clock`, the user's own zone when
-  the mail names none — the backend runs on their computer). A time that is
-  no instant makes the answer unusable, never stored half-right.
+  the mail names none — the backend runs on their computer). A zone the mail
+  names is answered as its UTC offset (`±HH:MM`, a pattern in the answer
+  schema), never its name: mail writes "12pm SAST", "CEST", "PT", which no
+  time-zone database reads, so a free-text zone made the same message
+  unusable on every try (the real Inbox's AfrikaBurn mail, 2026-12-01). A
+  time that is no instant (a 31 April) makes the answer unusable, never
+  stored half-right.
   `needs_until` is a code's expiry: the thread's `needsYou` turns false past
   it (read at read time; the job that re-files it on time is task 7).
 - **After an answer** (`writeOutcomes`, one transaction): the sort
@@ -112,15 +119,30 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
   at 1; `ever_needs` / `ever_fact` OR in. A rule's sort teaches only those
   two. Then the threads are notified (`mailCache.derivedChanged`).
 - **Claude unavailable**: stage 1 keeps sorting. Claude Code not ready
-  (`checkLaunchReadiness`) stops the drain with no attempt spent;
-  `onClaudeCodeReady` re-queues every `failed` message (attempts reset) and
-  restarts it. A usage limit is waited out by `heldAtClaudeLimit`. A call
-  that fails counts an attempt on each message and throws (the job's own
-  retries, a bound around a third party): `failed` after
-  `CALL_FAILURES_MAX` (3). An unusable answer (outside the schema,
-  `ClaudeOutputError`, or none for a message) is not retried by the job:
-  `failed` after `OUTPUT_FAILURES_MAX` (2). A `failed` message still reads
-  "sorting" (it stays in the Inbox), its reason in `error`.
+  (`checkLaunchReadiness`) stops the drain with no attempt spent. A usage
+  limit is waited out by `heldAtClaudeLimit`. A call that fails counts an
+  attempt on each message and throws (the job's own retries, a bound around
+  a third party): `failed` after `CALL_FAILURES_MAX` (3). An unusable answer
+  (outside the schema, `ClaudeOutputError`, or none for a message) is not
+  retried by the job: `failed` after `OUTPUT_FAILURES_MAX` (2) — a whole
+  batch's unusable answer counts toward it only for a message that was
+  alone in the call.
+- **A message that failed once goes alone** (`nextBatch`: a head with
+  attempts > 0 is its own batch; a batch of fresh messages never carries
+  one), so what failed it is its own and one bad message never fails seven
+  others.
+- **A `failed` message** keeps `error`, `failure` (`call` | `output`) and
+  `failed_ask` — `askFingerprint`: the system prompt, the answer schema and
+  the Haiku id. Its thread reads `failed` ("Could not sort", the health row
+  counts it) and stays in the Inbox. Asked again (`requeueFailed`, attempts
+  reset) only when that can change the answer:
+  - **another ask**: at boot (a build that changed the prompt or the
+    schema) and by the daily job `mail-sorting.retry-failed` (a model the
+    catalog swapped) — once per ask; one that failed under today's ask
+    stays failed (the same input gets the same unusable answer);
+  - **a failing call** (nothing in the message caused it): when Claude Code
+    turns ready (`onClaudeCodeReady`) and by the daily job (no signal says
+    when Claude Code answers again while it stays signed in).
 - **The health row "Mail sorting"** (web, `mail-sorting.status` — served
   from the counts and the drain's own last reading of Claude Code (the job
   asks before each call; a probe answering ready clears it — the loader
@@ -174,7 +196,8 @@ sync step) — no clock on the server. Drawn by `mail/upcoming`.
   still `held` past its deadline turns `sorting` and its thread is
   notified — it appears with "sorting…" and joins the drain (kicked), so a
   backlog of expired holds never queues ahead of mail still held. A held
-  message that fails is `failed`, shown at once (re-queued to the drain).
+  message that fails is `failed`, shown at once (and asked again on the
+  schedule above).
 - **Claude down**: held mail waits out its 45 s, then shows sorting; the
   health row counts held messages as waiting.
 
@@ -273,6 +296,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
   - Register:
     - `defineJob('mail-sorting.model')`
     - `defineJob('mail-sorting.model-new')`
+    - `defineJob('mail-sorting.retry-failed')`
 - Core:
   - Uses:
     - `apps/mail/provider.roleMailboxId`

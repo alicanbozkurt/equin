@@ -26,10 +26,13 @@ import {
   nextBatch,
   outcomeOf,
   recordBatchFailure,
+  requeueFailed,
   writeOutcomes,
+  type FailedRequeue,
   type ModelLane,
   type QueuedSort,
 } from "../../server/internal/stage2";
+import { askFingerprint } from "../../server/internal/model-input";
 import { callModel } from "./model-call";
 import {
   blockReason,
@@ -116,6 +119,52 @@ async function runLane(ctx: JobCtx, lane: ModelLane): Promise<boolean> {
     notifySortingStatus();
   }
 }
+
+/** What the model is asked now (the prompt, the answer schema, the current Haiku). */
+function currentAsk(): { model: string; ask: string } {
+  const model = requireModel("haiku", getModelCatalog());
+  return { model, ask: askFingerprint(model) };
+}
+
+/**
+ * Puts the `failed` messages worth asking again back in the queue
+ * (`requeueFailed`: those that failed under another ask than today's, and
+ * with `calls`, those a failing call failed) and drains them.
+ */
+export async function retryFailed(
+  scope: Omit<FailedRequeue, "ask">,
+): Promise<void> {
+  if (!sortingEnabled()) return;
+  const threads = await requeueFailed({ ...scope, ask: currentAsk().ask });
+  if (threads.length > 0) {
+    mailCache.derivedChanged(threads);
+    notifySortingStatus();
+  }
+  await kickIfQueued();
+}
+
+/**
+ * Once a day, a message the model could not sort is asked again when that
+ * can change the answer: a failing call (no change signal tells when
+ * Claude Code answers again while it stays signed in), or an ask that moved
+ * since it failed (a model the catalog swapped without a restart). One that
+ * failed under today's ask stays failed — shown so, in the Inbox.
+ */
+export const mailSortingRetryFailedJob = defineJob({
+  name: "mail-sorting.retry-failed",
+  description:
+    "Once a day, asks the model again about mail it could not sort, when its call had failed or what it is asked has changed since.",
+  // instant: one update, then a kick of the drain.
+  hold: "instant",
+  input: z.object({}),
+  event: z.never(),
+  dedup: "singleton",
+  schedule: { cron: "17 5 * * *" },
+  maxAttempts: 3,
+  run: async () => {
+    await retryFailed({ calls: true });
+  },
+});
 
 /** Start (or keep) the drain: one pending run at most. */
 export async function kickModel(): Promise<void> {
@@ -220,7 +269,7 @@ async function sortOneBatch(ctx: JobCtx, lane: ModelLane): Promise<boolean> {
   if (ready.length === 0) return anyQueued(lane);
   const zone = userZone();
   const items = batchItems(ready, { me: me ?? "", zone });
-  const model = requireModel("haiku", getModelCatalog());
+  const { model, ask } = currentAsk();
   let answer;
   try {
     answer = await heldAtClaudeLimit(ctx, () => callModel(items));
@@ -231,6 +280,7 @@ async function sortOneBatch(ctx: JobCtx, lane: ModelLane): Promise<boolean> {
       items.map((i) => i.sort),
       err.message,
       kind,
+      ask,
     );
     if (failed.length > 0) mailCache.derivedChanged(failed);
     // A call that failed is retried by the job's own attempts (a bound
@@ -246,6 +296,7 @@ async function sortOneBatch(ctx: JobCtx, lane: ModelLane): Promise<boolean> {
       outcome: outcomeOf(item, bySort.get(item.message.ref), zone),
     })),
     model,
+    ask,
   );
   mailCache.derivedChanged(threads);
   return anyQueued(lane);

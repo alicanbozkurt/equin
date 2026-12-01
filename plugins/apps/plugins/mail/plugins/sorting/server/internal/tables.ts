@@ -62,6 +62,15 @@ export const _mailMessageSorts = pgTable(
     attempts: integer("attempts").notNull().default(0),
     /** Why the last call failed (shown on a `failed` sort, and by the health row). */
     error: text("error"),
+    /**
+     * What made it `failed`: `call` (Claude Code erred or timed out — tried
+     * again when Claude Code turns ready), `output` (its answers were
+     * unusable — tried again once what the model is asked changes). Null
+     * while not failed.
+     */
+    failure: parsedText("failure", z.enum(["call", "output"])),
+    /** `askFingerprint` when it failed: a later boot asking something else tries it again. */
+    failedAsk: text("failed_ask"),
     /** The model id that sorted it (`by: model`). */
     model: text("model"),
     /** The fact's kind (`fact.kind`, kept as a column for Upcoming's SQL). */

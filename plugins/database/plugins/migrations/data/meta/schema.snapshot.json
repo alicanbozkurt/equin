@@ -1,6 +1,6 @@
 {
-  "id": "2c3adc18-372b-4df7-bbde-17a402ecc95b",
-  "prevId": "f0b0ac4f-616b-44cb-8d3f-45e0cc4c2410",
+  "id": "661794a3-6b06-4109-9aa0-e726a5ad4298",
+  "prevId": "2c3adc18-372b-4df7-bbde-17a402ecc95b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6176,6 +6176,18 @@
         },
         "error": {
           "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failure": {
+          "name": "failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failed_ask": {
+          "name": "failed_ask",
           "type": "text",
           "primaryKey": false,
           "notNull": false

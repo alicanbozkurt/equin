@@ -9,9 +9,9 @@ import type { MailFactKind } from "./rules";
 //
 // The model never writes an instant: it reads a clock face in the mail
 // ("Sat 6 Dec, 19:30", "valid for 10 minutes" against the mail's date) and
-// answers the date, the time and the zone as written (`ModelWhen`);
-// `packages/wall-clock` turns that into the instant, in the user's own zone
-// when the mail names none. So both shapes are made by ONE factory over the
+// answers the date, the time and, when the mail names a zone, its UTC offset
+// (`ModelWhen`); `packages/wall-clock` turns that into the instant, in the
+// user's own zone when the mail names none. So both shapes are made by ONE factory over the
 // time field's type: the model's and the stored one cannot drift apart.
 
 const MoneySchema = z.object({
@@ -114,9 +114,21 @@ export const MailFactSchema = factSchemaOf(InstantSchema);
 export type MailFact = z.infer<typeof MailFactSchema>;
 
 /**
+ * A UTC offset, `±HH:MM` (`+02:00`, `-05:00`). The model answers the offset
+ * of the zone a mail names, never the zone's name: a mail writes "12pm
+ * SAST", "15:00 CEST", "3pm PT" — abbreviations no time-zone database reads
+ * (ICU knows EST and CET, not SAST, CEST, PT, IST, BST). A zone name was
+ * free text, so the model copied the abbreviation and the answer could never
+ * become an instant: the same message failed on every try (the real Inbox's
+ * AfrikaBurn ticket mail, 2026-12-01). The pattern is in the answer schema
+ * Claude Code holds the model to, so a name has no spelling.
+ */
+const UTC_OFFSET = /^[+-](0\d|1[0-4]):[0-5]\d$/;
+
+/**
  * A time as the mail writes it: the date, the time of day when it gives one
- * (none: a whole day), and the IANA zone when the mail names one (none: the
- * user's own).
+ * (none: a whole day), and the UTC offset of the zone the mail names (none:
+ * the user's own zone).
  */
 export const ModelWhenSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -124,7 +136,7 @@ export const ModelWhenSchema = z.object({
     .string()
     .regex(/^\d{2}:\d{2}$/)
     .optional(),
-  zone: z.string().min(1).max(64).optional(),
+  offset: z.string().regex(UTC_OFFSET).optional(),
 });
 export type ModelWhen = z.infer<typeof ModelWhenSchema>;
 
@@ -149,7 +161,7 @@ const KIND_CHECK: Record<MailFact["kind"], MailFactKind> = {
 };
 void KIND_CHECK;
 
-/** A clock face that names no real instant (a 30 February, a zone ICU does not know). */
+/** A clock face that names no real instant (a 30 February, a 31 April). */
 export class MailFactTimeError extends Error {
   constructor(message: string) {
     super(message);
@@ -157,7 +169,7 @@ export class MailFactTimeError extends Error {
   }
 }
 
-/** `w` as an instant: its zone, else `defaultZone`; no time of day is the day's start. */
+/** `w` as an instant: at its offset, else in `defaultZone`; no time of day is the day's start. */
 export function instantOfWhen(w: ModelWhen, defaultZone: string): string {
   const [year, month, day] = w.date.split("-").map(Number) as [
     number,
@@ -179,10 +191,13 @@ export function instantOfWhen(w: ModelWhen, defaultZone: string): string {
     throw new MailFactTimeError(`not a clock face: ${JSON.stringify(w)}`);
   let at: Date;
   try {
-    at = wallClockToInstant(
-      { year, month, day, hour, minute },
-      w.zone ?? defaultZone,
-    );
+    const wall = { year, month, day, hour, minute };
+    at =
+      w.offset === undefined
+        ? wallClockToInstant(wall, defaultZone)
+        : new Date(
+            wallClockToInstant(wall, "UTC").getTime() - offsetMs(w.offset),
+          );
   } catch (err) {
     throw new MailFactTimeError(
       `${JSON.stringify(w)}: ${err instanceof Error ? err.message : String(err)}`,
@@ -192,6 +207,14 @@ export function instantOfWhen(w: ModelWhen, defaultZone: string): string {
   if (Number.isNaN(at.getTime()))
     throw new MailFactTimeError(`not a date: ${JSON.stringify(w)}`);
   return at.toISOString();
+}
+
+/** `±HH:MM` in milliseconds east of UTC. */
+function offsetMs(offset: string): number {
+  const m = UTC_OFFSET.exec(offset);
+  if (m === null) throw new MailFactTimeError(`not a UTC offset: ${offset}`);
+  const [h, min] = offset.slice(1).split(":").map(Number) as [number, number];
+  return (offset[0] === "-" ? -1 : 1) * (h * 60 + min) * 60_000;
 }
 
 /** The model's fact with its clock faces turned into instants. Throws {@link MailFactTimeError}. */

@@ -17,7 +17,7 @@ export const MailSortingStatusSchema = z.discriminatedUnion("kind", [
     waiting: z.number().int(),
     /** When the longest-waiting one was queued (null: none waits). */
     oldestQueuedAt: z.iso.datetime().nullable(),
-    /** Messages the model could not sort (shown as sorting, retried when Claude Code is ready again). */
+    /** Messages the model could not sort (their threads read "Could not sort"; asked again on stage 2's schedule). */
     failed: z.number().int(),
     /** The latest failure's reason (null: none). */
     lastError: z.string().nullable(),
