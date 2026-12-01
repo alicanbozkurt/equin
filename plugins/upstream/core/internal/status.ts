@@ -388,29 +388,45 @@ export interface OwnReleases {
 }
 
 export async function readOwnReleases(root: string): Promise<OwnReleases> {
-  const tag = await currentRelease(
-    root,
-    UPSTREAM_BRANCH,
-    OWN_RELEASE_NAMESPACE,
+  // One listing gives both the newest release and when it was cut: the
+  // release tags merged into `main`, each with its tag date (a second
+  // `for-each-ref` for the date was a spawn of its own, 0.2–0.6 s under load).
+  const listed = await spawnExpectOk(
+    [
+      "git",
+      "for-each-ref",
+      `--merged=${UPSTREAM_BRANCH}`,
+      "--format=%(refname)%09%(creatordate:iso-strict)",
+      `${OWN_RELEASE_NAMESPACE}${RELEASE_TAG_GLOB}`,
+    ],
+    { cwd: root, timeoutMs: LOCAL_TIMEOUT_MS },
   );
-  if (tag === null)
+  const dates = new Map<string, string>();
+  for (const line of listed.stdout.split("\n")) {
+    if (!line.startsWith(OWN_RELEASE_NAMESPACE)) continue;
+    const tab = line.indexOf("\t");
+    const ref = tab === -1 ? line : line.slice(0, tab);
+    const date = tab === -1 ? "" : line.slice(tab + 1);
+    dates.set(ref.slice(OWN_RELEASE_NAMESPACE.length), date);
+  }
+  const newest = newestReleaseTag([...dates.keys()]);
+  if (newest.kind !== "release")
     return {
       latest: null,
       unreleased: await countCommits(root, UPSTREAM_BRANCH),
     };
-  const ref = `${OWN_RELEASE_NAMESPACE}${tag}`;
-  const dated = await spawnExpectOk(
-    ["git", "for-each-ref", "--format=%(creatordate:iso-strict)", ref],
-    { cwd: root, timeoutMs: LOCAL_TIMEOUT_MS },
-  );
-  const taggedAt = new Date(dated.stdout.trim());
+  const { tag } = newest;
+  const taggedAt = new Date(dates.get(tag) ?? "");
   if (Number.isNaN(taggedAt.getTime()))
     throw new Error(
-      `git for-each-ref gave ${ref} no readable date ("${dated.stdout.trim()}")`,
+      `git for-each-ref gave ${OWN_RELEASE_NAMESPACE}${tag} no readable date ("${dates.get(tag)}")`,
     );
   return {
     latest: { tag, taggedAt: taggedAt.toISOString() },
-    unreleased: await countCommits(root, `${ref}..${UPSTREAM_BRANCH}`),
+    unreleased: await countCommits(
+      root,
+      `${OWN_RELEASE_NAMESPACE}${tag}..${UPSTREAM_BRANCH}`,
+    ),
   };
 }
 

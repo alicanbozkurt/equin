@@ -116,7 +116,11 @@ everywhere else): git, the served dist's `.build-commit` and main's own
 `build_runs` (`inflightRunOn` / `lastClosedRunOn`, the run ledger's reads the
 cut runs too). It recomputes on `main` moving, a tag created or deleted
 (git-watcher's `git-watcher.tags`: a cut through the button or from a
-terminal alike), a `build_runs` write and an adopted deploy. What GitHub
+terminal alike), a `build_runs` write and an adopted deploy. Its git reads
+are memoized on the facts git-watcher holds in memory (`main`'s sha, the tag
+listing's digest, the served commit), so a `build_runs` write — most of its
+recomputes — runs no git, and the upstream remote is resolved once per process.
+What GitHub
 published of the newest release is a second value, `upstream.publication
 {tag}` (`machine/internal/publication.ts`: the forwarder's state and the stored
 run and Release — memory and two small tables, no git), recomputed on GitHub's

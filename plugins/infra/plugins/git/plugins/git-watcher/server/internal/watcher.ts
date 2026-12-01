@@ -116,6 +116,15 @@ export function lastKnownMainSha(): string | null {
   return lastKnownSha.get("refs/heads/main") ?? null;
 }
 
+// The tag listing's digest as the watcher last read it, or null while unknown
+// (not seeded, or the last read failed). A digest of every `refs/tags/*` name
+// and object, zero subprocess — a memo keyed on the tags reads it, as
+// `lastKnownMainSha` for `main`. Null means "unknown", never "unchanged":
+// the caller must read git itself.
+export function lastKnownTagsDigest(): string | null {
+  return lastTagsDigest;
+}
+
 /**
  * Open the follow the refs dirs call for now, then close the one it replaces
  * (opened first: both share each dir's subscription, so nothing goes unheard

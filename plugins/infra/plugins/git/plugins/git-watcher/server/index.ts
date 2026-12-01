@@ -14,7 +14,7 @@ export {
   refAdvanced,
   _refAdvancedTriggers,
 } from "./internal/tables-ref-advanced";
-export { lastKnownMainSha } from "./internal/watcher";
+export { lastKnownMainSha, lastKnownTagsDigest } from "./internal/watcher";
 export { defineRefReaction } from "./internal/reactions";
 export type { RefReactionSpec } from "./internal/reactions";
 export type { RefAdvancedPayload } from "../shared/types";

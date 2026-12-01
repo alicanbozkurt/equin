@@ -87,6 +87,7 @@ Measure: `scripts/measure-ref-delivery.ts`; in the app, the
     - `defineRefReaction`
     - `gitTagsServed`
     - `lastKnownMainSha`
+    - `lastKnownTagsDigest`
     - `refAdvanced`
     - `refHeadServed`
   - Register:

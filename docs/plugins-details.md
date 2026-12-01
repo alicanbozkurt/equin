@@ -41039,6 +41039,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `review/plugin-changes`
               - `tasks/attempt-work`
               - `tasks/tasks-core`
+              - `upstream`
           - Server:
             - Exports (types):
               - `GitStateMemo`
@@ -41072,6 +41073,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `defineRefReaction`
               - `gitTagsServed`
               - `lastKnownMainSha`
+              - `lastKnownTagsDigest`
               - `refAdvanced`
               - `refHeadServed`
             - Register:
