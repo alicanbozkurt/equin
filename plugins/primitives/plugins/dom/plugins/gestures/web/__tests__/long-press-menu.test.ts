@@ -188,6 +188,79 @@ describe("a touch long-press", () => {
     expect(clicks).toHaveBeenCalledTimes(1);
   });
 
+  it("cancels a claimed release's touchend, so its mouse events never dismiss the menu", () => {
+    target.dispatchEvent(pointer("pointerdown"));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    target.dispatchEvent(pointer("pointerup"));
+    const end = new TouchEvent("touchend", { bubbles: true, cancelable: true });
+    target.dispatchEvent(end);
+    expect(end.defaultPrevented).toBe(true);
+  });
+
+  it("leaves a tap's touchend alone", () => {
+    target.dispatchEvent(pointer("pointerdown"));
+    target.dispatchEvent(pointer("pointerup"));
+    const end = new TouchEvent("touchend", { bubbles: true, cancelable: true });
+    target.dispatchEvent(end);
+    expect(end.defaultPrevented).toBe(false);
+  });
+
+  describe("a hold a drag picked up", () => {
+    function pickUp(): Event {
+      target.dispatchEvent(pointer("pointerdown"));
+      const start = new Event("touchstart", { bubbles: true });
+      target.addEventListener("touchstart", (e) => claimPress(e), {
+        once: true,
+      });
+      target.dispatchEvent(start);
+      vi.advanceTimersByTime(250);
+      pickUpByTouch(start, null);
+      return start;
+    }
+
+    it("opens the item's menu once let go in place, eating its click", () => {
+      pickUp();
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      expect(menus).toHaveLength(0);
+      target.dispatchEvent(pointer("pointerup"));
+      const end = new TouchEvent("touchend", {
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(end);
+      expect(end.defaultPrevented).toBe(true);
+      const clicks = vi.fn();
+      target.addEventListener("click", clicks);
+      target.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      );
+      expect(clicks).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(0);
+      expect(menus).toHaveLength(1);
+      expect(menus[0]!.pointerType).toBe("touch");
+    });
+
+    it("opens nothing once it moved (a drag)", () => {
+      pickUp();
+      target.dispatchEvent(pointer("pointermove", { x: 60, y: 60 }));
+      target.dispatchEvent(pointer("pointerup", { x: 60, y: 60 }));
+      vi.advanceTimersByTime(10);
+      expect(menus).toHaveLength(0);
+    });
+
+    it("opens nothing for a press let go before the pick-up (a tap)", () => {
+      target.dispatchEvent(pointer("pointerdown"));
+      const start = new Event("touchstart", { bubbles: true });
+      target.addEventListener("touchstart", (e) => claimPress(e), {
+        once: true,
+      });
+      target.dispatchEvent(start);
+      target.dispatchEvent(pointer("pointerup"));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      expect(menus).toHaveLength(0);
+    });
+  });
+
   it("leaves the browser's long-press alone when nobody wants a menu", () => {
     take = false;
     target.dispatchEvent(pointer("pointerdown"));

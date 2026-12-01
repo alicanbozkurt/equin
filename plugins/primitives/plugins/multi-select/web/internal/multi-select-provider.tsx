@@ -16,6 +16,7 @@ import {
   multiSelectReducer,
   type KeptSelection,
 } from "./multi-select-context";
+import { SelectionSlotProvider } from "./selection-slot";
 
 export type MultiSelectProviderProps = {
   /**
@@ -85,5 +86,9 @@ function KeptMultiSelect({
 
   const ctxValue = useMemo(() => ({ state, dispatch }), [state]);
 
-  return <MultiSelectContext value={ctxValue}>{children}</MultiSelectContext>;
+  return (
+    <MultiSelectContext value={ctxValue}>
+      <SelectionSlotProvider>{children}</SelectionSlotProvider>
+    </MultiSelectContext>
+  );
 }

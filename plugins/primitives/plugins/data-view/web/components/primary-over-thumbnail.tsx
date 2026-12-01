@@ -41,7 +41,11 @@ export function PrimaryActionSlot<TRow>({
         </RowActions>
       ) : null}
       {primary.revealed ? (
-        <RowActions pin={null}>{primary.revealed(target)}</RowActions>
+        // The row's ONE main verb (Play): on touch drawn at rest, as a
+        // card's is — never hidden behind the row's long-press.
+        <RowActions pin={null} onTouch="show">
+          {primary.revealed(target)}
+        </RowActions>
       ) : null}
     </Center>
   );

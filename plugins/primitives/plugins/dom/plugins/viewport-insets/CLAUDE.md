@@ -163,6 +163,7 @@ the privacy page's stylesheets read the variables).
     - `conversations/conversation-view`
     - `primitives/css/ui-kit`
     - `primitives/dom/viewport-insets/view-option`
+    - `primitives/multi-select`
     - `shell/toast`
 - Exemptions:
   - Exempts itself from: `viewport-insets/no-raw-viewport-inset` — `web/internal/keyboard-inset.ts` (sanctioned)

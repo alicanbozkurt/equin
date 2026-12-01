@@ -13,6 +13,7 @@
     - `debug/phone-audit`
     - `phone-window`
     - `primitives/dom/viewport-insets`
+    - `primitives/row-actions`
     - `shell/global-action-bar`
 - Core:
   - Exports (types):

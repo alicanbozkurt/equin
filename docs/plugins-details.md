@@ -37950,10 +37950,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `waitForNotBusy`
                   - `waitForScreenReady`
               - Cross-plugin:
-                - Imported by: 74 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
+                - Imported by: 75 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
                   - `apps` ×26
+                  - `primitives` ×12
                   - `conversations` ×11
-                  - `primitives` ×11
                   - `page` ×8
                   - `tasks` ×7
                   - `debug` ×3
@@ -57735,7 +57735,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Uses: 40 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
           - `primitives/css/ui-kit` ×11
-          - `primitives/multi-select` ×4
+          - `primitives/multi-select` ×5
           - `primitives/css/sticky/stack` ×3
           - `primitives/css/text` ×3
           - `primitives/css/sticky` ×2
@@ -57748,7 +57748,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/scroll.useScrollsSideways`
           - `primitives/css/spacing.Stack`
           - `primitives/css/z-layers.zLayerClass`
-          - `primitives/dom/input-mode.useIsTouch`
           - `primitives/dom/movable.useDragGesture`
           - `ui/icons.Icon`
         - Exports (types):
@@ -57766,9 +57765,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DATA_TABLE_VIRTUALIZE_THRESHOLD`
           - `DataTable`
       - Cross-plugin:
-        - Uses tokens: 48 vars — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+        - Uses tokens: 49 vars — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
           - `ui/tokens/data-view` ×23
-          - `ui/tokens/color-palette` ×8
+          - `ui/tokens/color-palette` ×9
           - `ui/tokens/density` ×7
           - `ui/tokens/type-scale` ×7
           - `ui/tokens/shape` ×2
@@ -58616,10 +58615,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 103 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+            - Uses: 104 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
               - `primitives/data-view` ×54
               - `primitives/rank-reorder` ×9
-              - `primitives/multi-select` ×6
+              - `primitives/multi-select` ×7
               - `primitives/shortcuts` ×5
               - `primitives/tree` ×3
               - `primitives/css/spacing` ×2
@@ -59307,6 +59306,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/phone-audit`
               - `phone-window`
               - `primitives/dom/viewport-insets`
+              - `primitives/row-actions`
               - `shell/global-action-bar`
           - Core:
             - Exports (types):
@@ -59516,8 +59516,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useIsTouch`
               - `useTouchMode`
           - Cross-plugin:
-            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
-              - `primitives` ×10
+            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
+              - `primitives` ×9
               - `apps` ×4
               - `apps-core` ×2
               - `layouts` ×2
@@ -59797,6 +59797,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view`
               - `primitives/css/ui-kit`
               - `primitives/dom/viewport-insets/view-option`
+              - `primitives/multi-select`
               - `shell/toast`
           - Exemptions:
             - Exempts itself from: `viewport-insets/no-raw-viewport-inset` — `web/internal/keyboard-inset.ts` (sanctioned)
@@ -61661,9 +61662,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/dom/gestures.holdOwnerProps`
           - `primitives/dom/gestures.HoldOwnerProps`
           - `primitives/dom/input-mode.useIsTouch`
+          - `primitives/dom/viewport-insets.useBottomReserve`
           - `primitives/icon-button.IconButton`
           - `primitives/kept-state.defineKept`
           - `primitives/kept-state.useKept`
+          - `primitives/row-actions.RowActionsRelay`
           - `primitives/shortcuts.useSurfaceShortcuts`
           - `ui/icons.Icon`
         - Exports (types):
@@ -61678,6 +61681,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `MultiSelectProvider`
           - `MultiSelectWithBar`
+          - `SelectionActionsRelay`
           - `SelectionBar`
           - `SelectionBox`
           - `SelectionCheckbox`
@@ -63299,6 +63303,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RowActions`
           - `rowActionsAnchor`
           - `RowActionsMenu`
+          - `RowActionsRelay`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --muted-foreground`
@@ -63319,6 +63324,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/data-view`
           - `primitives/data-view/gallery`
           - `primitives/data-view/icons`
+          - `primitives/multi-select`
           - `primitives/tree`
           - `shell/health-report`
           - `tasks/decisions`

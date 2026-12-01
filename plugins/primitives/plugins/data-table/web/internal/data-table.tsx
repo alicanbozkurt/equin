@@ -59,11 +59,11 @@ import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   MultiSelectWithBar,
+  SelectionActionsRelay,
   SelectionCheckbox,
   useTouchSelection,
   type TouchSelectionProps,
 } from "@plugins/primitives/plugins/multi-select/web";
-import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import type {
   ColumnDef,
   DataTableColumnMenu,
@@ -213,9 +213,15 @@ const SOFT_RULE =
  * `--scrim` (the colour a pinned action cluster's mask paints), and the selected
  * pill publishes `--row-meta` for its secondary text — the `Row` contract.
  */
+/** A row selected on touch (multi-select's `data-touch-selected`): the
+ *  primary mixed into its tint — Android's highlight, standing in for the
+ *  checkbox touch never draws. */
+const TOUCH_SELECTED_TINT =
+  "data-[touch-selected]:[--dt-row-tint:color-mix(in_oklab,var(--primary)_15%,transparent)]";
+
 const ROW_LOOK: Record<
   DataTablePresentation,
-  { base: string; hover: string; selected: string }
+  { base: string; hover: string; selected: string; touchSelected: string }
 > = {
   // The grid row paints its tint through `--dt-row-tint` rather than a `bg-*`
   // class, so the sticky first cell — which must be opaque to cover the
@@ -225,6 +231,7 @@ const ROW_LOOK: Record<
     hover:
       "hover:[--dt-row-tint:color-mix(in_oklab,var(--accent)_30%,transparent)]",
     selected: "[--dt-row-tint:var(--accent)]",
+    touchSelected: TOUCH_SELECTED_TINT,
   },
   // Borderless, a minimum height, its own padding and corners, the hairline
   // between rows; tinted through `--dt-row-tint` like the grid row.
@@ -232,6 +239,7 @@ const ROW_LOOK: Record<
     base: `col-span-full grid grid-cols-subgrid items-center min-h-soft-row p-soft-row rounded-soft-row [background-color:var(--dt-row-tint)] ${SOFT_RULE}`,
     hover: "hover:[--dt-row-tint:var(--soft-row-hover-fill)]",
     selected: "[--dt-row-tint:var(--accent)]",
+    touchSelected: TOUCH_SELECTED_TINT,
   },
   // The hover tint applies only to a row that is not selected, so a selected
   // row does not hover to a different tone.
@@ -240,6 +248,8 @@ const ROW_LOOK: Record<
     hover: "hover:bg-accent hover:[--scrim:var(--accent)]",
     selected:
       "bg-selected-fill text-selected-foreground [--scrim:var(--selected-fill)] [--row-meta:var(--selected-meta-foreground)]",
+    touchSelected:
+      "data-[touch-selected]:bg-primary/15 data-[touch-selected]:[--scrim:color-mix(in_oklab,var(--primary)_15%,var(--background))]",
   },
 };
 /** A decoration's `highlighted` row (a drop target): the accent tint. */
@@ -449,12 +459,9 @@ export function DataTable<TRow>({
   // An outline's revealed cluster overlays its row's trailing edge (the tree
   // row's), so it reserves no track: a sidebar's labels keep the width a hidden
   // cluster would take. A persistent cluster is painted at rest and needs room.
-  //
-  // Except on touch: there the revealed cluster is drawn AT REST (row-actions'
-  // ⋯ fold), so overlaying would cover the end of every label — it takes the
-  // track like a persistent cluster.
-  const touch = useIsTouch();
-  const clusterOverlays = presentation === "outline" && !touch;
+  // On touch the revealed cluster draws nothing at rest either (its row's
+  // long-press opens it), so it overlays there too.
+  const clusterOverlays = presentation === "outline";
   const hasActionsTrack =
     !!rowPersistentActions || (!!rowActions && !clusterOverlays);
   const soft = presentation === "soft";
@@ -1090,6 +1097,8 @@ function withTouchSelection(
   // for the long-press while the row's hold selects.
   if ("data-hold-owner" in touch)
     out["data-hold-owner"] = touch["data-hold-owner"];
+  if (touch["data-touch-selected"] !== undefined)
+    out["data-touch-selected"] = touch["data-touch-selected"];
   const menu = touch.onContextMenu;
   if (menu) {
     out.onContextMenu = (e) => {
@@ -1105,6 +1114,19 @@ function withTouchSelection(
     };
   }
   return out;
+}
+
+/** A selectable row's content: its action clusters go to the selection bar
+ *  while it is the one row selected on touch (`SelectionActionsRelay`). */
+function RelayWhenSelectable({
+  id,
+  children,
+}: {
+  id: string | null;
+  children: ReactNode;
+}): ReactNode {
+  if (id === null) return children;
+  return <SelectionActionsRelay id={id}>{children}</SelectionActionsRelay>;
 }
 
 /** The multi-select provider over the table's rows, with its bar above them
@@ -1267,6 +1289,7 @@ function DataTableRowImpl<TRow>({
         // lays out and stacks identically, so it is inert on plain rows).
         rowActionsAnchor,
         selected && look.selected,
+        selectable && look.touchSelected,
         decorationHighlighted && ROW_HIGHLIGHT[presentation],
         (rowActivation || onRowOpen) && "cursor-pointer",
         decorationClassName,
@@ -1328,7 +1351,7 @@ function DataTableRowImpl<TRow>({
       {...withTouchSelection(decorationProps, touchSelect)}
     >
       {(decorationProvide ?? identity)(
-        <>
+        <RelayWhenSelectable id={selectable ? key : null}>
           {/* A cell is a `<Text as="div">`, so wrapping the row's cells in a
           SingleLine context makes each one pick up Text's sanctioned
           `block w-fit max-w-full min-w-0 truncate` leaf recipe (the single home
@@ -1441,7 +1464,7 @@ function DataTableRowImpl<TRow>({
             ) : null}
           </CompactActionsCell>
           {decorationOverlay}
-        </>,
+        </RelayWhenSelectable>,
       )}
     </div>
   );

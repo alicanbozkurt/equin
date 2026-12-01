@@ -1,11 +1,13 @@
 import {
   createContext,
   Fragment,
+  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
   type RefObject,
@@ -34,6 +36,14 @@ import { PanelRowsForm } from "@plugins/primitives/plugins/action-presentation/p
 import { createPortal } from "react-dom";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import {
+  ANCHOR_SELECTOR,
+  joinRowMenu,
+  rowMenuRole,
+  setRowMenuGuests,
+  subscribeRowMenu,
+  type RowMenuMember,
+} from "./long-press-menus";
 
 const foldedIcon = symbol("more-vert");
 
@@ -67,10 +77,6 @@ const FOLD_SHARE = 0.4;
  * ```
  */
 export const rowActionsAnchor = "group/row-actions relative";
-
-/** The anchor's group class as a selector (`/` escaped), for finding the row a
- *  cluster reveals off. Spelled literally: jsdom has no `CSS.escape`. */
-const ANCHOR_SELECTOR = ".group\\/row-actions";
 
 /** What can take keyboard focus by itself — the question "can Tab land inside
  *  this row before it reaches the actions?". */
@@ -126,12 +132,14 @@ interface RowActionsCommonProps {
   alwaysVisible?: boolean;
   /**
    * What a hover-revealed cluster becomes on touch, where nothing hovers:
-   * `"fold"` (default) — one always-visible `⋯` opening its buttons;
-   * `"show"` — its buttons, at rest, as `alwaysVisible`. `"show"` is for a
-   * cluster that is ONE main verb (a card's primary Play), which a `⋯` in
-   * front of it would only hide.
+   * `"menu"` (default) — nothing at rest; a long-press on its row opens its
+   * buttons as the row's menu (a sheet on a phone), or, while its row is
+   * the one selected in a list's selection mode, they are drawn in the
+   * selection bar ({@link RowActionsRelay}); `"show"` — its buttons, at
+   * rest, as `alwaysVisible`. `"show"` is for a cluster that is ONE main verb
+   * (a card's primary Play), which hiding behind a long-press would bury.
    */
-  onTouch?: "fold" | "show";
+  onTouch?: "menu" | "show";
   /**
    * Placement classes for the host's OWN layout — `ml-auto`, `shrink-0`,
    * `justify-end`. The host owns WHERE the cluster sits in its row; the
@@ -225,16 +233,17 @@ export type RowActionsProps = RowActionsCommonProps &
  * pointer left the row.
  */
 export function RowActions(rawProps: RowActionsProps) {
-  // On touch nothing hovers, so a hover-revealed cluster would never show: it
-  // folds into one always-visible `⋯` opening the same buttons (that trigger
-  // is the cluster's whole at-rest cost, so it mounts at once), or — asked
-  // with `onTouch="show"` — is simply drawn at rest.
+  // On touch nothing hovers, so a hover-revealed cluster would never show:
+  // its row's long-press opens it as a menu (or, the row selected alone in
+  // selection mode, the selection bar draws it) — or, asked with
+  // `onTouch="show"`, it is simply drawn at rest.
   const touch = useIsTouch();
+  const relay = useContext(RelayContext);
   const props =
     touch && rawProps.onTouch === "show" && !rawProps.alwaysVisible
       ? { ...rawProps, alwaysVisible: true }
       : rawProps;
-  const foldOnTouch = touch && !props.alwaysVisible;
+  const menuOnTouch = touch && !props.alwaysVisible;
   // A PINNED, hover-revealed cluster can wait: it is out of flow, so whether
   // its buttons exist changes no geometry. So can an in-flow one that declares
   // its box (`reserve`): a placeholder holds that box until the row is
@@ -245,12 +254,24 @@ export function RowActions(rawProps: RowActionsProps) {
   const reserve = props.pin === null ? props.reserve : undefined;
   const deferrable =
     !props.alwaysVisible &&
-    !foldOnTouch &&
+    !menuOnTouch &&
     (props.pin !== null || props.chrome === "float" || reserve !== undefined);
   const [sentinelRef, reached] = useRowReached(deferrable);
   // Where keyboard focus that landed on the placeholder goes once the buttons
   // exist: the first one when Tab came from before it, the last on Shift+Tab.
   const handoffRef = useRef<"first" | "last" | null>(null);
+  if (menuOnTouch) {
+    if (relay !== null)
+      return <RelayedActions target={relay}>{props.children}</RelayedActions>;
+    return (
+      <LongPressActions
+        pin={props.pin === undefined ? "right" : props.pin}
+        placement={props.className}
+      >
+        {props.children}
+      </LongPressActions>
+    );
+  }
   if (deferrable && !reached) {
     if (reserve === undefined) return <span ref={sentinelRef} hidden />;
     return (
@@ -263,12 +284,97 @@ export function RowActions(rawProps: RowActionsProps) {
       />
     );
   }
+  return <RowActionsCluster {...props} handoffRef={handoffRef} />;
+}
+
+/**
+ * Where a touch cluster draws its buttons instead of opening them by a
+ * long-press: `null` (the default) — nowhere, the long-press opens them.
+ * A list in selection mode provides its selection bar's slot around the one
+ * selected row ({@link RowActionsRelay}), so that row's own actions are the
+ * bar's, as in an Android contextual action bar.
+ */
+const RelayContext = createContext<HTMLElement | null>(null);
+
+/**
+ * Draw every touch cluster inside into `target` (portalled), instead of
+ * behind its row's long-press — `null` puts them back. For a selection bar
+ * showing the actions of the one row selected: the host wraps that row
+ * (multi-select's `SelectionActionsRelay` does). Touch only: off touch the
+ * clusters reveal on hover as ever, and `alwaysVisible` ones stay in place.
+ */
+export function RowActionsRelay({
+  target,
+  children,
+}: {
+  target: HTMLElement | null;
+  children: ReactNode;
+}): ReactNode {
+  return <RelayContext value={target}>{children}</RelayContext>;
+}
+
+/** A touch cluster drawn in its relay's target: the buttons, at the host's
+ *  size, guarded like the cluster (React events bubble through the portal to
+ *  the row). A {@link RowActionsMenu} among them draws its own `⋯`. */
+function RelayedActions({
+  target,
+  children,
+}: {
+  target: HTMLElement;
+  children: ReactNode;
+}): ReactNode {
+  return createPortal(
+    <Stack
+      direction="row"
+      gap="none"
+      align="center"
+      data-relayed-actions=""
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      {/* Not relayed again: a popover an action opens holds clusters of
+          its own, which are not the selected row's. */}
+      <RelayContext value={null}>{children}</RelayContext>
+    </Stack>,
+    target,
+  );
+}
+
+/**
+ * A touch cluster at rest: nothing drawn — a visually hidden "Actions"
+ * trigger (a screen reader's and a keyboard's way in) at the cluster's place,
+ * and the row's long-press opening the same menu the `⋯` opened. A cluster
+ * with no `rowActionsAnchor` row above it has no long-press to open by, so
+ * it keeps a visible `⋯` (never unreachable).
+ */
+function LongPressActions({
+  pin,
+  placement,
+  children,
+}: {
+  pin: PinAnchor | null;
+  placement: string | undefined;
+  children: ReactNode;
+}): ReactNode {
+  const inner = (
+    <Stack
+      direction="row"
+      gap="none"
+      align="center"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={cn(CLUSTER_TONE, pin === null && placement)}
+    >
+      <ControlSizeProvider size="xs">
+        <FoldedActions opensOn="long-press">{children}</FoldedActions>
+      </ControlSizeProvider>
+    </Stack>
+  );
+  if (pin === null) return inner;
   return (
-    <RowActionsCluster
-      {...props}
-      handoffRef={handoffRef}
-      foldOnTouch={foldOnTouch}
-    />
+    <Pin to={pin} offset="xs" className={placement}>
+      {inner}
+    </Pin>
   );
 }
 
@@ -462,11 +568,27 @@ function MenuLine({
  * Off touch (a narrow row folding to fit) they stay the strip of icons, each
  * named by its tooltip.
  */
-function FoldedActions({ children }: { children: ReactNode }) {
+function FoldedActions({
+  children,
+  opensOn = "trigger",
+}: {
+  children: ReactNode;
+  /** `"long-press"` — the trigger is visually hidden and the row's
+   *  long-press opens the menu (a touch cluster at rest); a row with no
+   *  `rowActionsAnchor` keeps the visible trigger. Several such clusters on
+   *  one row make one menu (`long-press-menus.ts`): the first leads, the
+   *  others draw their buttons into it. */
+  opensOn?: "trigger" | "long-press";
+}) {
   const touch = useIsTouch();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  // The row a long-press cluster joined: `undefined` until measured, `null`
+  // when it has none.
+  const [anchor, setAnchor] = useState<Element | null | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [guests, setGuests] = useState<HTMLElement | null>(null);
   const menu = useMemo(
     (): FoldedMenu => ({ slot, close: () => setOpen(false), generation }),
     [slot, generation],
@@ -475,6 +597,63 @@ function FoldedActions({ children }: { children: ReactNode }) {
     if (next) setGeneration((g) => g + 1);
     setOpen(next);
   };
+  const member = useMemo(
+    (): RowMenuMember => ({
+      open: () => {
+        setGeneration((g) => g + 1);
+        setOpen(true);
+      },
+    }),
+    [],
+  );
+  useLayoutEffect(() => {
+    if (opensOn !== "long-press") return;
+    const found = triggerRef.current?.closest(ANCHOR_SELECTOR) ?? null;
+    setAnchor(found);
+    if (found === null) return;
+    return joinRowMenu(found, member);
+  }, [opensOn, member]);
+  const joined = anchor ?? null;
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeRowMenu(joined, listener),
+    [joined],
+  );
+  const readRole = () => rowMenuRole(joined, member);
+  // The static render never joins a row: the same answer (it leads).
+  const role = useSyncExternalStore(subscribe, readRole, readRole);
+  useLayoutEffect(() => {
+    if (joined !== null && role.leads) setRowMenuGuests(joined, member, guests);
+  }, [joined, role.leads, guests, member]);
+  const hidden = opensOn === "long-press" && anchor !== null;
+  if (opensOn === "long-press" && joined !== null && !role.leads) {
+    // Another cluster leads this row's menu: these buttons are drawn in it.
+    return (
+      <>
+        <span
+          ref={(el) => {
+            triggerRef.current = el;
+          }}
+          hidden
+        />
+        {role.guests === null
+          ? null
+          : createPortal(
+              <Stack
+                direction={touch ? "col" : "row"}
+                gap="none"
+                align={touch ? "stretch" : "center"}
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <ControlSizeProvider size="xs">
+                  {touch ? <PanelRowsForm>{children}</PanelRowsForm> : children}
+                </ControlSizeProvider>
+              </Stack>,
+              role.guests,
+            )}
+      </>
+    );
+  }
   // A cluster's contributions may all render nothing for this row; a touch
   // `⋯` (always drawn, its buttons unseen until it opens) then says so
   // instead of opening an empty chip.
@@ -483,11 +662,22 @@ function FoldedActions({ children }: { children: ReactNode }) {
       open={open}
       onOpenChange={onOpenChange}
       trigger={
-        <Button variant="ghost" aspect="icon" aria-label="Actions">
+        <Button
+          ref={(el) => {
+            triggerRef.current = el;
+          }}
+          variant="ghost"
+          aspect="icon"
+          aria-label="Actions"
+          // Visually hidden while the row's long-press opens it — still the
+          // keyboard's and a screen reader's way to the row's actions.
+          // Important: it must win over the button's own box size.
+          className={hidden ? "sr-only!" : undefined}
+        >
           <Icon icon={foldedIcon} />
         </Button>
       }
-      tooltip="Actions"
+      tooltip={hidden ? undefined : "Actions"}
       side="bottom"
       align="end"
       width="snug"
@@ -518,6 +708,14 @@ function FoldedActions({ children }: { children: ReactNode }) {
               {touch ? <PanelRowsForm>{children}</PanelRowsForm> : children}
             </ControlSizeProvider>
           </FoldedMenuContext.Provider>
+          {/* The row's other clusters (long-press menu), drawn in here. */}
+          <Stack
+            ref={setGuests}
+            direction={touch ? "col" : "row"}
+            gap="none"
+            align={touch ? "stretch" : "center"}
+            className="empty:hidden"
+          />
           <Text
             variant="caption"
             tone="muted"
@@ -583,8 +781,6 @@ function useRowReached(
 function RowActionsCluster(
   props: RowActionsProps & {
     handoffRef: RefObject<"first" | "last" | null>;
-    /** Touch: drawn folded and at rest, never revealed by hover. */
-    foldOnTouch: boolean;
   },
 ) {
   const {
@@ -594,7 +790,6 @@ function RowActionsCluster(
     chrome,
     className: placement,
     handoffRef,
-    foldOnTouch,
   } = props;
   const float = props.pin === null && (props.float ?? false);
   const reserve = props.pin === null ? props.reserve : undefined;
@@ -616,11 +811,7 @@ function RowActionsCluster(
   }, [handoffRef]);
   // Only a pinned, scrimmed cluster overlays its row's content: an in-flow
   // one has its own box, and a float chip sits over a picture.
-  const foldsToFit = useFoldsToFit(
-    clusterRef,
-    !foldOnTouch && pin !== null && chrome !== "float",
-  );
-  const folded = foldOnTouch || foldsToFit;
+  const folded = useFoldsToFit(clusterRef, pin !== null && chrome !== "float");
   const cluster = (className?: string, style?: CSSProperties) => (
     <Stack
       ref={clusterRef}
@@ -657,8 +848,7 @@ function RowActionsCluster(
   return (
     <PopupOpenScope>
       {(popupOpen) => {
-        const reveal =
-          alwaysVisible || foldOnTouch
+        const reveal = alwaysVisible
           ? undefined
           : // `cn` (tailwind-merge), not concatenation: the held state must WIN
             // over `opacity-0`, and merge order is what decides that.

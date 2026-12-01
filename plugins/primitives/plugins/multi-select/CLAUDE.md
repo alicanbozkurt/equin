@@ -30,20 +30,36 @@ Checkbox multi-select over one ordered list of ids.
   provider plus the bar placed right (before the rows, or after them for
   `bottom`). **On touch the bar is always the bottom pill.** A list host uses
   this rather than placing `SelectionBar` itself.
-- **Selection mode on touch** — no hover reveals a box, so:
+- **Selection mode on touch** — Android's: no checkbox at all, so:
   - **`useTouchSelection(id | null)`** — spread on the item's own element (the
     whole row). A long-press (gestures' touch contextmenu) selects the item;
     while anything is selected a tap toggles the item instead of opening it.
     A press a handler inside already claimed (`preventDefault`) is left
-    alone; a mouse right-click is never taken. `null`: not selectable, `{}`.
-  - **`useSelectionBoxShown()`** — `false` on touch until selection mode is
-    on: `SelectionCheckbox` draws nothing then, and a host drawing
-    `SelectionBox` skips it (the box over every row's icon would crowd a
-    phone row). The hover reveal is the mouse path only, a sanctioned
-    exemption from the hover-only lint (it reads class strings and cannot
-    see the render gate).
-  - **Selection mode takes every tap in the row** (the disclosure, the ⋯,
-    the title): a tap toggles, as in a phone's own lists. Clear to leave it.
+    alone; a mouse right-click is never taken; a press or tap in a portal
+    opened from the item (a popover, its relayed actions) is not the item's.
+    `null`: not selectable, `{}`.
+  - **The highlight**: the props carry `data-touch-selected` while the item
+    is selected; the host paints a tinted ground off it
+    (`data-[touch-selected]:…` — the list's `bg-primary/15`, the table's
+    row tint).
+  - **`useSelectionBoxShown()`** — `false` on touch: `SelectionCheckbox`
+    draws nothing, and a host drawing `SelectionBox` skips it. The hover
+    reveal is the mouse path only, a sanctioned exemption from the
+    hover-only lint (it reads class strings and cannot see the render gate).
+  - **The bar is the contextual bar.** On touch it is always the bottom pill
+    ("N selected", the actions, ✕ to leave the mode), and while ONE item is
+    selected it also draws that item's own actions: **`SelectionActionsRelay
+    ({ id })`** wraps a selectable row's content and hands the bar's slot to
+    row-actions' `RowActionsRelay`, so the row's clusters ("Edit <field>"
+    entries included, behind their own `⋯`) are the bar's. With several
+    selected, only the bulk actions. The relay is a portal FROM the row, so
+    a selected row that is not mounted (windowed out of a long list, under
+    a collapsed parent) has no actions in the bar until it is drawn again —
+    the bulk actions stay. The bottom, not Android's top: the
+    thumb reaches it, it takes no layout room, and a list's top is its
+    pane's toolbar, which the list does not own.
+  - **Selection mode takes every tap in the row** (the disclosure, the title):
+    a tap toggles, as in a phone's own lists. ✕ or Escape leaves it.
   - **The hold selects at rest and drags in selection mode.** Out of
     selection mode the item owns its hold (gestures' `holdOwnerProps`,
     spread with the rest of `useTouchSelection`), so sortable-list's touch
@@ -68,9 +84,11 @@ Checkbox multi-select over one ordered list of ids.
     - `primitives/dom/gestures.holdOwnerProps`
     - `primitives/dom/gestures.HoldOwnerProps`
     - `primitives/dom/input-mode.useIsTouch`
+    - `primitives/dom/viewport-insets.useBottomReserve`
     - `primitives/icon-button.IconButton`
     - `primitives/kept-state.defineKept`
     - `primitives/kept-state.useKept`
+    - `primitives/row-actions.RowActionsRelay`
     - `primitives/shortcuts.useSurfaceShortcuts`
     - `ui/icons.Icon`
   - Exports (types):
@@ -85,6 +103,7 @@ Checkbox multi-select over one ordered list of ids.
   - Exports (values):
     - `MultiSelectProvider`
     - `MultiSelectWithBar`
+    - `SelectionActionsRelay`
     - `SelectionBar`
     - `SelectionBox`
     - `SelectionCheckbox`

@@ -178,12 +178,14 @@ pays the rail as padding. Its
 revealed action cluster overlays the row's trailing edge (`RowActions`' default
 pin, masked by the row's `--scrim`) instead of reserving a track, as a tree
 row's does — a sidebar's labels keep that width. A persistent cluster still
-takes the track, and so does the revealed one **on touch**, where it is drawn
-at rest (row-actions' ⋯ fold) and would otherwise cover every label's end.
+takes the track. (On touch the revealed cluster draws nothing at rest — its
+row's long-press opens it — so it overlays there too.)
 **Touch selection**: a `selection` row wears multi-select's
 `useTouchSelection` (composed after the decoration's own contextmenu and
-click capture) and the bar is `MultiSelectWithBar`'s (the bottom pill on
-touch). A decoration may state a row's revealed actions itself
+click capture), is tinted while selected (`data-touch-selected`, each look's
+`touchSelected`), its content wrapped in `SelectionActionsRelay` (the bar
+draws its actions while it is the one row selected), and the bar is
+`MultiSelectWithBar`'s (the bottom pill on touch). A decoration may state a row's revealed actions itself
 (`DataTableRowDecoration.actions`, in place of `rowActions(row)`); `null` mounts
 no cluster on that row — a nested row with nothing to offer costs no hover
 cluster (and no mount-time swap of one, which on a windowed list that remounts
@@ -372,7 +374,7 @@ step renders, to check a caller.
 - Web:
   - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×11
-    - `primitives/multi-select` ×4
+    - `primitives/multi-select` ×5
     - `primitives/css/sticky/stack` ×3
     - `primitives/css/text` ×3
     - `primitives/css/sticky` ×2
@@ -385,7 +387,6 @@ step renders, to check a caller.
     - `primitives/css/scroll.useScrollsSideways`
     - `primitives/css/spacing.Stack`
     - `primitives/css/z-layers.zLayerClass`
-    - `primitives/dom/input-mode.useIsTouch`
     - `primitives/dom/movable.useDragGesture`
     - `ui/icons.Icon`
   - Exports (types):
@@ -403,9 +404,9 @@ step renders, to check a caller.
     - `DATA_TABLE_VIRTUALIZE_THRESHOLD`
     - `DataTable`
 - Cross-plugin:
-  - Uses tokens: 48 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 49 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×23
-    - `ui/tokens/color-palette` ×8
+    - `ui/tokens/color-palette` ×9
     - `ui/tokens/density` ×7
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/shape` ×2

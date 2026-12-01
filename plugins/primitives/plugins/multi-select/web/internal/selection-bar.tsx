@@ -7,6 +7,8 @@ import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { useMultiSelect } from "./use-multi-select";
+import { useSelectionSlotRef } from "./selection-slot";
+import { useBottomReserve } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 
 export type SelectionBarProps = {
   actions?: ReactNode;
@@ -16,8 +18,9 @@ export type SelectionBarProps = {
    *   ("N selected", Select all, Clear, the actions). Render it BEFORE the
    *   rows.
    * - `"bottom"` — a raised pill centred at the bottom of the scroller's
-   *   viewport ("N selected", the actions, a divider, a clear ✕). Render it
-   *   AFTER the rows: a bottom sticky sticks within the box it ends.
+   *   viewport ("N selected", the one selected item's own actions on touch,
+   *   the actions, a divider, a clear ✕). Render it AFTER the rows: a bottom
+   *   sticky sticks within the box it ends.
    */
   placement?: "top" | "bottom";
   className?: string;
@@ -115,6 +118,11 @@ function BottomBar({
   className: string | undefined;
 }): ReactElement {
   const { selectedCount, isActive, clearAll } = useMultiSelect();
+  const slotRef = useSelectionSlotRef();
+  // A floating control resting over the screen's bottom (the phone action
+  // button) reserves what it covers: the pill rises above it, as the toasts
+  // do, so its ✕ and actions are never under it.
+  const reserve = useBottomReserve();
   return (
     <Sticky edge="bottom" layer="float" className="h-0 w-full">
       <Pin
@@ -138,6 +146,13 @@ function BottomBar({
             "rounded-selection-bar mb-selection-bar-lift",
             className,
           )}
+          style={
+            reserve > 0
+              ? {
+                  marginBottom: `calc(var(--selection-bar-lift) + ${reserve}px)`,
+                }
+              : undefined
+          }
         >
           <Stack
             direction="row"
@@ -153,6 +168,15 @@ function BottomBar({
             <span className="font-medium text-foreground">
               {selectedCount} selected
             </span>
+            {/* The one selected item's own actions (touch), portalled in by
+                its row (`SelectionActionsRelay`); empty otherwise. */}
+            <Stack
+              ref={slotRef}
+              direction="row"
+              align="center"
+              gap="2xs"
+              className="empty:hidden"
+            />
             {actions ? (
               <Stack direction="row" align="center" gap="2xs">
                 {/* eslint-disable-next-line row-actions/no-raw-actions-slot -- bulk-selection bar actions, one per surface, not a per-row cluster */}

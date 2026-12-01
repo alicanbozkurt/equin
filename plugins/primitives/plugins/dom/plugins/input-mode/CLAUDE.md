@@ -111,7 +111,7 @@ compiles to `&:hover { @media (hover: hover) { … } }`. `group-hover:` and
   look wrong under Touch mode, or the other way round.
 
 The reveal primitives carry it (P4): `hover-reveal`'s targets are shown at
-rest on touch, `RowActions` folds into a visible `⋯`, tooltips and hover
+rest on touch, `RowActions` opens by its row's long-press (nothing at rest), tooltips and hover
 cards open by long-press, `Kbd` and menu shortcuts are hidden, and
 `hover-reveal-safety/no-hover-only-reveal` refuses a hand-written reveal with
 no `touch:` path.
@@ -154,8 +154,8 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
     - `useIsTouch`
     - `useTouchMode`
 - Cross-plugin:
-  - Imported by: 24 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives` ×10
+  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×9
     - `apps` ×4
     - `apps-core` ×2
     - `layouts` ×2

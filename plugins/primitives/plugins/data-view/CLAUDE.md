@@ -1819,8 +1819,9 @@ focusable. `EditableCell` owns this for every view; the pencil is always mounted
 (`EditableTreeLabel`).
 
 **On touch there is no pencil** (nothing hovers, so one would sit at rest on
-every value). The row's `⋯` lists **"Edit <field>"** for each field the view
-draws that is editable on that row (`FieldEditEntries`, in row-actions'
+every value). The row's touch menu (its long-press, or the selection bar
+while it is the one row selected) lists **"Edit <field>"** for each field the
+view draws that is editable on that row (`FieldEditEntries`, in row-actions'
 `RowActionsMenu`); a tap puts that field's own editor in the sheet, a commit
 writes back and closes it. Wired once in `useItemActionZones` — its required
 `editFields` (the fields the view draws) — so every view gets it, and a row
@@ -1856,10 +1857,11 @@ CLAUDE.md); other views ignore it. Gate on presence: `selection={{}}` selects.
 - `bar`: `"top"` (default) — the strip pinned under the scroller's top edge;
   `"bottom"` — a raised pill centred at the bottom of the viewport ("N
   selected", the actions, a clear ✕).
-- **On touch** (multi-select's `MultiSelectWithBar` / `useTouchSelection`):
-  no box at rest; a long-press on a row selects it and enters selection
-  mode (boxes on every row, a tap toggles), the bar is the bottom pill
-  whatever `bar` says, and clearing leaves the mode. A row that also drags
+- **On touch** (multi-select's `MultiSelectWithBar` / `useTouchSelection`),
+  Android's selection: no box ever; a long-press on a row selects it and
+  enters selection mode (selected rows tinted, a tap toggles), the bar is the
+  bottom pill whatever `bar` says, and while one row is selected it carries
+  that row's own actions (`SelectionActionsRelay`); ✕ leaves the mode. A row that also drags
   (manual order, the nested table's reorder) selects on a hold at rest and
   drags on a hold in selection mode — one rule in the touch drag sensor
   (gestures' hold owner), nothing per view.
@@ -2001,12 +2003,15 @@ Desktop is unchanged.
   left out with its separator — so a column most rows leave empty costs
   nothing. No column header (the toolbar's Sort sorts), no column widths.
   The meta line is **read-only**: a pencil per value made every phone row
-  busy; its fields edit from the row's `⋯` ("Edit <field>", see "The click
-  belongs to the row"), and the title keeps its select-then-edit too
+  busy; its fields edit from the row's touch menu ("Edit <field>", see "The
+  click belongs to the row"), and the title keeps its select-then-edit too
   (`table/web/internal/title-cell.tsx`, `PhoneTitleCell`).
 - **Tree indent**: 12px a level (`--tree-indent`, set on the nested table).
-- **Row actions**: the ⋯ at rest (row-actions' touch fold), which also lists
-  "Edit <field>" for the row's editable fields (on touch at any width).
+- **Row actions** (on touch at any width): nothing at rest. A long-press on
+  a row or card opens its actions as a sheet (row-actions), "Edit <field>"
+  for its editable fields included; in a list with `selection` the
+  long-press selects instead and the selection bar carries the row's
+  actions.
 - **Selection**: long-press, see [Checkbox multi-select](#checkbox-multi-select-selection).
 - **Group headers**: at least the 44px hit size on touch (`SectionHeaderRow`
   `metrics="group-header"`).

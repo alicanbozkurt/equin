@@ -18,6 +18,7 @@ export {
   useTouchSelection,
 } from "./internal/touch-selection";
 export type { TouchSelectionProps } from "./internal/touch-selection";
+export { SelectionActionsRelay } from "./internal/selection-slot";
 export { MultiSelectWithBar } from "./internal/multi-select-with-bar";
 export type { MultiSelectWithBarProps } from "./internal/multi-select-with-bar";
 

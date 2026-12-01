@@ -14,8 +14,8 @@ export function SelectionCheckbox({
 }: SelectionCheckboxProps): ReactElement | null {
   const { isSelected, isActive, toggle } = useMultiSelectItem(id);
   const shown = useSelectionBoxShown();
-  // On touch the box is drawn only in selection mode (a long-press enters
-  // it): nothing hovers there to reveal it at rest.
+  // Never on touch: a long-press selects there, and the row is highlighted
+  // (`useTouchSelection`'s `data-touch-selected`).
   if (!shown) return null;
 
   return (
@@ -28,8 +28,7 @@ export function SelectionCheckbox({
       // eslint-disable-next-line layout/no-adhoc-layout -- rigid leaf: a bare native checkbox that must not shrink inside its consumer-owned flex row (no primitive wraps a native <input>)
       className={cn(
         "size-3.5 shrink-0 accent-primary",
-        // The mouse path. On touch the box is not drawn until selection
-        // mode is on (above), when it is not hidden.
+        // The mouse path only: on touch the box is never drawn (above).
         !isActive &&
           "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto",
         className,

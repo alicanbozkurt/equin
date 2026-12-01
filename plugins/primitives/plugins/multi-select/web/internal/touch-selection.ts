@@ -4,16 +4,27 @@ import {
   holdOwnerProps,
   type HoldOwnerProps,
 } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
-import {
-  MultiSelectContext,
-  useMultiSelectContext,
-} from "./multi-select-context";
+import { MultiSelectContext } from "./multi-select-context";
 
 /** The handlers an item's own element wears for {@link useTouchSelection}. */
 export type TouchSelectionProps = HoldOwnerProps & {
   onContextMenu?: (e: MouseEvent) => void;
   onClickCapture?: (e: MouseEvent) => void;
+  /** Present while the item is selected on touch: the host paints its
+   *  highlight off it (`data-touch-selected:` — no box is drawn on touch). */
+  "data-touch-selected"?: "";
 };
+
+/** Whether the event happened in the element's own DOM — not in a portal
+ *  (a popover, the selection bar's relayed actions) opened from inside it,
+ *  whose React events still bubble through the item. */
+function inOwnDom(e: MouseEvent): boolean {
+  return (
+    e.target instanceof Node &&
+    e.currentTarget instanceof Node &&
+    e.currentTarget.contains(e.target)
+  );
+}
 
 /** Whether a contextmenu came from a finger: the gestures primitive turns a
  *  held touch into a contextmenu `PointerEvent` whose `pointerType` is
@@ -64,8 +75,9 @@ export function useTouchSelection(id: string | null): TouchSelectionProps {
   const selected = state.selectedIds.has(id);
   return {
     ...holdOwnerProps(!active),
+    "data-touch-selected": selected ? "" : undefined,
     onContextMenu: (e) => {
-      if (e.defaultPrevented || !isTouchPress(e)) return;
+      if (e.defaultPrevented || !isTouchPress(e) || !inOwnDom(e)) return;
       // Claimed: the gestures primitive then eats the release's click.
       e.preventDefault();
       e.stopPropagation();
@@ -73,6 +85,7 @@ export function useTouchSelection(id: string | null): TouchSelectionProps {
     },
     onClickCapture: active
       ? (e) => {
+          if (!inOwnDom(e)) return;
           e.preventDefault();
           e.stopPropagation();
           dispatch({ type: "TOGGLE", id, shiftKey: false });
@@ -82,14 +95,11 @@ export function useTouchSelection(id: string | null): TouchSelectionProps {
 }
 
 /**
- * Whether an item's selection box is drawn: always off touch (revealed by
- * hover there), and on touch only while selection mode is on — at rest a
- * finger has no hover to reveal it, and a box over every row's icon would
- * crowd a phone row. Selection mode is entered by a long-press
- * ({@link useTouchSelection}).
+ * Whether an item's selection box is drawn: off touch only (revealed by
+ * hover there). On touch a row is selected the Android way — a long-press
+ * ({@link useTouchSelection}), the selected rows highlighted
+ * (`data-touch-selected`), no box at all.
  */
 export function useSelectionBoxShown(): boolean {
-  const touch = useIsTouch();
-  const { state } = useMultiSelectContext();
-  return !touch || state.isActive;
+  return !useIsTouch();
 }

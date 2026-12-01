@@ -138,6 +138,15 @@ export function ringDragStart(start: Event, ring: HoldRing): void {
   ringOfStart.set(start, ring);
 }
 
+/** The press starts whose hold picked an item up ({@link pickUpByTouch}). */
+const pickedUp = new WeakSet<Event>();
+
+/** Whether the hold `start` began picked an item up: a drag that started,
+ *  as opposed to a press released before the hold took. */
+export function wasPickedUp(start: Event): boolean {
+  return pickedUp.has(start);
+}
+
 /**
  * A finger's hold picked `node` up for a drag: the tick, the ring of the
  * press `start` began pulses out, and the item pops (a brief scale up and
@@ -151,6 +160,7 @@ export function ringDragStart(start: Event, ring: HoldRing): void {
  * `scale` it holds.
  */
 export function pickUpByTouch(start: Event, node: HTMLElement | null): void {
+  pickedUp.add(start);
   hapticTick();
   ringOfStart.get(start)?.settle("took");
   if (node === null || prefersReducedMotion()) return;

@@ -101,6 +101,7 @@ import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { layerClasses } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import {
   MultiSelectWithBar,
+  SelectionActionsRelay,
   SelectionBox,
   useClearOnEscape,
   useMultiSelectItem,
@@ -2259,8 +2260,7 @@ function ClearOnEscape({
 /** The box's reveal: hidden (and click-through) at rest, shown while its row
  *  is hovered or holds focus — the row box's `row-actions` group. */
 const BOX_REVEAL =
-  // The mouse path. On touch the box is drawn only in selection mode
-  // (`useSelectionBoxShown`), where it is not hidden.
+  // The mouse path only: on touch no box is drawn (`useSelectionBoxShown`).
   "opacity-0 pointer-events-none group-hover/row-actions:opacity-100 group-hover/row-actions:pointer-events-auto group-focus-within/row-actions:opacity-100 group-focus-within/row-actions:pointer-events-auto";
 /** The glyph under the box: shown at rest, hidden whenever the box shows. */
 const GLYPH_UNDER_BOX =
@@ -2283,8 +2283,8 @@ function SelectLead({
 }): ReactNode {
   const { isActive } = useMultiSelectItem(rowKey);
   const boxShown = useSelectionBoxShown();
-  // On touch, no box until selection mode (a long-press on the row): the
-  // glyph alone, and an icon-less row reserves nothing.
+  // On touch, no box at all (a long-press selects, the row's tint says it):
+  // the glyph alone, and an icon-less row reserves nothing.
   if (!boxShown) {
     return glyph == null ? null : <Center as="span">{glyph}</Center>;
   }
@@ -2313,7 +2313,10 @@ function SelectLead({
 }
 
 /** The checked row's tint behind it: the accent mixed thin into the row's
- *  ground, under the row's own hover and selected fills. */
+ *  ground, under the row's own hover and selected fills — stronger on touch,
+ *  where it is the only mark of a selected row (Android's highlight; no box
+ *  is drawn). While it is the one row selected on touch, its actions are the
+ *  selection bar's (`SelectionActionsRelay`). */
 function CheckedTint({
   rowKey,
   children,
@@ -2331,10 +2334,10 @@ function CheckedTint({
       data-checked={isSelected ? "" : undefined}
       className={cn(
         "rounded-md transition-colors",
-        isSelected && "bg-primary/8",
+        isSelected && "bg-primary/8 data-[touch-selected]:bg-primary/15",
       )}
     >
-      {children}
+      <SelectionActionsRelay id={rowKey}>{children}</SelectionActionsRelay>
     </div>
   );
 }

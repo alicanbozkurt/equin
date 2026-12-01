@@ -42,35 +42,62 @@ survived `no-uncoupled-hover-reveal` in `ee2dfe424`).
 and nested reveal scopes, where per-instance JS state beats a shared CSS group.
 Boundary: **an action cluster on a row/card/table row is this plugin, not that.**
 
-## On touch: one always-visible `⋯`
+## On touch: the row's long-press opens its actions (Android)
 
 Nothing hovers on touch (`useIsTouch()`, `primitives/dom/input-mode`), so a
-hover-revealed cluster folds into its `⋯` (the same `FoldedActions` a narrow
-row folds into), drawn at rest and mounted at once — the trigger is all a row
-costs; its buttons mount when the popover opens. A popover whose actions all
-rendered nothing for this row says "No actions". An `alwaysVisible` cluster is
-untouched. Every placement keeps working: a card's hover arm becomes a `⋯`
-float chip beside its at-rest arm. A cluster that is ONE main verb (a card's primary
-Play) passes `onTouch="show"`: on touch its buttons are drawn at rest instead.
+hover-revealed cluster draws **nothing at rest** — no `⋯` on every row or
+card. Its row's long-press opens it as the row's menu (a sheet on a phone),
+the same `FoldedActions` popover a narrow desktop row folds into:
 
-On touch the `⋯` lists its actions as **labelled rows**, one under the other —
-each action's `row` form (`PanelRowsForm`, `action-presentation/action-form`;
-an `IconButton` draws its icon and label). No tooltip names an icon under a
-finger, and on a phone the popover is a full-width sheet, where a strip of
-bare icons read as an empty sheet. A narrow desktop row folding to fit keeps
-the strip of icons, each named by its tooltip.
+- **The long-press is a `contextmenu`** (gestures turns a held finger into
+  one; a right-click too). One window listener (`long-press-menus.ts`) reads
+  every `contextmenu` once it went through every handler — React's root
+  listener runs before the window's — and opens the cluster of the innermost
+  `rowActionsAnchor` row under it, unless a handler took it
+  (`preventDefault`). So a row's own menu and selection mode
+  (multi-select's `useTouchSelection`) always come first: in a list with
+  selection the long-press selects, and the row's actions are the selection
+  bar's (below). Text entry keeps the browser's long-press.
+- **A draggable row** (manual order): its hold picks it up at 250ms, before
+  the 450ms long-press; let go in place and the menu opens (gestures, "A hold
+  released in place"), as an Android launcher's icon does.
+- **A visually hidden trigger** ("Actions", `sr-only!`) holds the popover's
+  anchor and is the keyboard's and a screen reader's way in. A cluster with no
+  `rowActionsAnchor` row above it has no long-press to open by and keeps a
+  visible `⋯`, so no action is ever unreachable.
+- A popover whose actions all rendered nothing for this row says "No actions".
+- An `alwaysVisible` cluster is untouched. A cluster that is ONE main verb (a
+  card's primary Play) passes `onTouch="show"`: on touch its buttons are drawn
+  at rest instead.
 
-### `RowActionsMenu`: entries only the fold carries
+The menu lists its actions as **labelled rows**, one under the other — each
+action's `row` form (`PanelRowsForm`, `action-presentation/action-form`; an
+`IconButton` draws its icon and label). No tooltip names an icon under a
+finger, and on a phone the popover is a full-width sheet. A narrow desktop
+row folding to fit keeps the strip of icons, each named by its tooltip.
+
+### `RowActionsRelay`: the selection bar draws the selected row's actions
+
+`<RowActionsRelay target={el}>` around a row draws every touch cluster inside
+it into `el` (a portal) instead of behind the long-press — Android's
+contextual action bar. multi-select's `SelectionActionsRelay` wraps each
+selectable row with its bar's slot while that row is the ONE selected on
+touch; a host never places it by hand. Off touch the relay is ignored (hover
+clusters stay in their rows).
+
+### `RowActionsMenu`: entries only the menu carries
 
 A `<RowActionsMenu>{(close) => …}</RowActionsMenu>` among the cluster's
-children is drawn **only inside a fold**, on a line of its own under the
-buttons (a portal into the fold's menu line, so React events still bubble
-through the cluster), and handed `close` to shut the `⋯` once an entry has
-done its job; unfolded it draws nothing. It holds text entries for what the
-row offers by a gesture touch lacks — DataView's "Edit <field>" for the
-pencil that hovers beside each value — so a host passes it only on touch
-(`useIsTouch()`): a narrow desktop row that folds to fit must not grow a
-menu the hover cluster never had.
+children is drawn **only inside a fold** (the touch menu, a narrow row's
+`⋯`), on a line of its own under the buttons (a portal into the fold's menu
+line, so React events still bubble through the cluster), and handed `close`
+to shut it once an entry has done its job; unfolded it draws nothing. Where
+no fold holds it (a relayed cluster in the selection bar, an
+`alwaysVisible` one) it draws a `⋯` of its own opening just its entries. It
+holds text entries for what the row offers by a gesture touch lacks —
+DataView's "Edit <field>" for the pencil that hovers beside each value — so a
+host passes it only on touch (`useIsTouch()`): a narrow desktop row that
+folds to fit must not grow a menu the hover cluster never had.
 
 ## This plugin owns no button — put plain `IconButton`s in the cluster
 
@@ -234,6 +261,7 @@ each, moved, never drawn twice — and unfolds once the row has room again.
     - `RowActions`
     - `rowActionsAnchor`
     - `RowActionsMenu`
+    - `RowActionsRelay`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --muted-foreground`
@@ -254,6 +282,7 @@ each, moved, never drawn twice — and unfolds once the row has room again.
     - `primitives/data-view`
     - `primitives/data-view/gallery`
     - `primitives/data-view/icons`
+    - `primitives/multi-select`
     - `primitives/tree`
     - `shell/health-report`
     - `tasks/decisions`

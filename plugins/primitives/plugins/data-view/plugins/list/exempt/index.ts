@@ -6,7 +6,7 @@ export default [
     paths: ["web/components/list-view.tsx"],
     kind: "sanctioned",
     reason:
-      "No flaw: the hover reveal is the mouse path only. On touch the box is not rendered at all until selection mode is on (useSelectionBoxShown — entered by a long-press, useTouchSelection), so nothing hidden is ever drawn there; the lint reads class strings and cannot see the render gate.",
+      "No flaw: the hover reveal is the mouse path only. On touch the box is never rendered (useSelectionBoxShown: a long-press selects, the row's tint marks it), so nothing hidden is ever drawn there; the lint reads class strings and cannot see the render gate.",
   },
   {
     rule: "react-compiler:no-silent-skips",

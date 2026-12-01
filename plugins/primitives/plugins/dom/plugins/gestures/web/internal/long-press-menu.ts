@@ -10,6 +10,7 @@ import {
   hapticTick,
   holdRing,
   ringDragStart,
+  wasPickedUp,
   type HoldRing,
 } from "./hold-feedback";
 
@@ -74,6 +75,13 @@ interface Press {
   readonly ring: HoldRing;
   /** The touch drag sensor claimed it: the hold picks an item up. */
   drag: boolean;
+  /** The start event the drag sensor claimed (`drag`), which says whether
+   *  the hold picked the item up (`wasPickedUp`). */
+  dragStart: Event | null;
+  /** The finger drifted past the slop at some point. */
+  drifted: boolean;
+  /** The browser's own long-press menu opened and a handler took it. */
+  menuTaken: boolean;
 }
 
 /** The events this installer dispatched, so its own listener lets them pass. */
@@ -148,6 +156,13 @@ function fire(press: Press): void {
     press.phase = "taken";
     return;
   }
+  dispatchMenu(press);
+}
+
+/** Dispatch the press's `contextmenu` at its target; `claimed` once a
+ *  handler took it, `declined` otherwise. `tick: false` — the hold was fed
+ *  back already (an item picked up ticked then). */
+function dispatchMenu(press: Press, { tick = true } = {}): void {
   const menu = new PointerEvent("contextmenu", {
     bubbles: true,
     cancelable: true,
@@ -175,7 +190,7 @@ function fire(press: Press): void {
     return;
   }
   press.phase = "claimed";
-  tookHold(press);
+  if (tick) tookHold(press);
   // The OS may already have begun selecting the word under the finger; and
   // nothing cancels the touch, so stop it beginning until the release.
   window.getSelection()?.removeAllRanges();
@@ -188,6 +203,7 @@ function fire(press: Press): void {
 function takeForDrag(press: Press, start: Event): void {
   stop(press, "taken");
   press.drag = true;
+  press.dragStart = start;
   press.ring.retime(DRAG_ACTIVATION.touch.delay);
   ringDragStart(start, press.ring);
 }
@@ -204,6 +220,12 @@ export function installLongPressMenu(): () => void {
     null;
   /** Whether a handler took the browser's own menu, read once it went by. */
   let nativeCheck: ReturnType<typeof setTimeout> | undefined;
+  /** The menu of a hold released in place, dispatched once the release went
+   *  through (see onEnd). */
+  let pendingMenu: ReturnType<typeof setTimeout> | undefined;
+  /** The finger's release ended a press whose long-press was taken: its
+   *  `touchend` is cancelled (see onTouchEnd). */
+  let cancelTouchEnd = false;
 
   // A touch's claim is on its `touchstart`, a later event than the press's
   // `pointerdown`: read as it bubbles to the window. (A pointerdown's claim is
@@ -215,6 +237,7 @@ export function installLongPressMenu(): () => void {
   const onDown = (e: PointerEvent): void => {
     // A new press: whatever click the last release owed has not come.
     eatClick = null;
+    cancelTouchEnd = false;
     if (current) {
       // A second finger: a pinch or a two-finger scroll, never a long-press.
       stop(current, "taken");
@@ -240,6 +263,9 @@ export function installLongPressMenu(): () => void {
       release: null,
       ring,
       drag: false,
+      dragStart: null,
+      drifted: false,
+      menuTaken: false,
     };
     press.timer = setTimeout(() => fire(press), LONG_PRESS_MS);
     current = press;
@@ -260,12 +286,41 @@ export function installLongPressMenu(): () => void {
       (current.phase === "taken" && current.drag);
     if (!watched || !driftedPastSlop(current.start, e.clientX, e.clientY))
       return;
+    current.drifted = true;
     current.ring.settle("let-go");
     if (current.phase === "holding") stop(current, "moved");
   };
 
   const onEnd = (e: PointerEvent): void => {
     if (current?.pointerId !== e.pointerId) return;
+    // A hold that picked an item up and let go where it was pressed never
+    // dragged it: it is the item's long-press (Android's launcher: hold an
+    // icon, let go in place, its menu opens). Dispatched after the release
+    // has gone through, so the drag sensor has ended its drag first; the
+    // release's click is eaten either way (a pick-up is no tap).
+    const pickedInPlace =
+      e.type === "pointerup" &&
+      current.drag &&
+      !current.drifted &&
+      current.dragStart !== null &&
+      wasPickedUp(current.dragStart);
+    if (current.phase === "claimed" || current.menuTaken || pickedInPlace)
+      cancelTouchEnd = e.pointerType === "touch";
+    if (pickedInPlace) {
+      const press = current;
+      eatClick = {
+        pointerId: e.pointerId,
+        until: performance.now() + CLICK_AFTER_RELEASE_MS,
+      };
+      pendingMenu = setTimeout(() => {
+        pendingMenu = undefined;
+        press.phase = "holding";
+        dispatchMenu(press, { tick: false });
+        // The finger is up: nothing to hold selection off for.
+        press.release?.();
+        press.release = null;
+      }, 0);
+    }
     if (current.phase === "claimed" && e.type === "pointerup")
       eatClick = {
         pointerId: e.pointerId,
@@ -290,8 +345,11 @@ export function installLongPressMenu(): () => void {
       // may stop it from reaching the window again).
       nativeCheck = setTimeout(() => {
         nativeCheck = undefined;
-        if (e.defaultPrevented) tookHold(press);
-        else press.ring.settle("let-go");
+        if (e.defaultPrevented) {
+          tookHold(press);
+          // Its release must not dismiss the menu it opened (onTouchEnd).
+          if (current === press) press.menuTaken = true;
+        } else press.ring.settle("let-go");
       }, 0);
       return;
     }
@@ -299,6 +357,18 @@ export function installLongPressMenu(): () => void {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
+  };
+
+  // A finger's release fires compatibility mouse events after its
+  // `touchend` (mousedown, mouseup — a long-press makes no click, but its
+  // mousedown lands on whatever is under the finger: a menu's backdrop, the
+  // row). That mousedown dismissed the menu the long-press had just opened
+  // (an outside press). Cancelling the release's `touchend` is the platform's
+  // one way to say "no mouse events for this touch".
+  const onTouchEnd = (e: TouchEvent): void => {
+    if (!cancelTouchEnd || e.touches.length > 0) return;
+    cancelTouchEnd = false;
+    if (e.cancelable) e.preventDefault();
   };
 
   const onClick = (e: MouseEvent): void => {
@@ -320,10 +390,15 @@ export function installLongPressMenu(): () => void {
   window.addEventListener("pointercancel", onEnd, capture);
   window.addEventListener("contextmenu", onContextMenu, capture);
   window.addEventListener("click", onClick, capture);
+  window.addEventListener("touchend", onTouchEnd, {
+    capture: true,
+    passive: false,
+  });
   // Bubble, not capture: the drag sensor marks the event on its way up.
   window.addEventListener("touchstart", onPressStart, { passive: true });
   return () => {
     clearTimeout(nativeCheck);
+    clearTimeout(pendingMenu);
     if (current) {
       stop(current, "taken");
       current.ring.settle("let-go");
@@ -336,6 +411,7 @@ export function installLongPressMenu(): () => void {
     window.removeEventListener("pointercancel", onEnd, capture);
     window.removeEventListener("contextmenu", onContextMenu, capture);
     window.removeEventListener("click", onClick, capture);
+    window.removeEventListener("touchend", onTouchEnd, capture);
     window.removeEventListener("touchstart", onPressStart);
   };
 }

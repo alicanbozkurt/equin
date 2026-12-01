@@ -6,6 +6,6 @@ export default [
     paths: ["web/internal/row-actions.tsx"],
     kind: "sanctioned",
     reason:
-      "The hover reveal here is drawn only off touch: on touch, RowActions folds the cluster into an always-visible ⋯ (useIsTouch), a structural touch path the class-level rule cannot see.",
+      "The hover reveal here is drawn only off touch: on touch, RowActions draws no hover cluster at all (useIsTouch) — its row's long-press opens the actions as a menu, or the selection bar draws them — a structural touch path the class-level rule cannot see.",
   },
 ] satisfies Exemptions;

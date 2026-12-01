@@ -1,5 +1,6 @@
 import { act, cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { MultiSelectProvider } from "../internal/multi-select-provider";
@@ -54,7 +55,7 @@ function longPress(el: HTMLElement, kind = "touch"): boolean {
 }
 
 describe("selection mode on touch", () => {
-  it("draws no box at rest; a long-press selects, then taps toggle", () => {
+  it("never draws a box; a long-press selects (highlighted), then taps toggle", () => {
     act(() => setTouchMode("on"));
     opened.length = 0;
     const { getByTestId, container } = mount();
@@ -64,8 +65,11 @@ describe("selection mode on touch", () => {
     expect(getByTestId("b").hasAttribute("data-hold-owner")).toBe(true);
     expect(longPress(getByTestId("b"))).toBe(true);
     expect(getByTestId("count").textContent).toBe("b");
-    // Selection mode: every row draws its box, and its hold is free to drag.
-    expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(3);
+    // Selection mode: no box, the selected row marked for its highlight,
+    // and every row's hold is free to drag.
+    expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
+    expect(getByTestId("b").hasAttribute("data-touch-selected")).toBe(true);
+    expect(getByTestId("a").hasAttribute("data-touch-selected")).toBe(false);
     expect(getByTestId("a").hasAttribute("data-hold-owner")).toBe(false);
 
     act(() => getByTestId("a").click());
@@ -77,10 +81,39 @@ describe("selection mode on touch", () => {
 
     act(() => getByTestId("a").click());
     expect(getByTestId("count").textContent).toBe("");
-    // Out of the mode: a tap opens again, and the boxes are gone.
+    // Out of the mode: a tap opens again.
     act(() => getByTestId("c").click());
     expect(opened).toEqual(["c"]);
-    expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
+  });
+
+  it("leaves a tap in a portal opened from the row (a relayed action) to it", () => {
+    act(() => setTouchMode("on"));
+    const outside = document.body.appendChild(document.createElement("div"));
+    const pressed = vi.fn();
+    function PortalRow(): ReactNode {
+      const touch = useTouchSelection("a");
+      return (
+        <div data-testid="a" {...touch}>
+          a
+          {createPortal(
+            <button data-testid="relayed" onClick={pressed} />,
+            outside,
+          )}
+        </div>
+      );
+    }
+    const { getByTestId } = render(
+      <MultiSelectProvider keep={null} orderedIds={IDS}>
+        <PortalRow />
+        <Count />
+      </MultiSelectProvider>,
+    );
+    longPress(getByTestId("a"));
+    expect(getByTestId("count").textContent).toBe("a");
+    act(() => getByTestId("relayed").click());
+    expect(pressed).toHaveBeenCalledOnce();
+    expect(getByTestId("count").textContent).toBe("a");
+    outside.remove();
   });
 
   it("leaves a long-press another handler claimed, and a mouse right-click", () => {

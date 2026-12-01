@@ -66,6 +66,16 @@ and Android's own menu is swallowed for the length of it. This relies on the
 browser dispatching a touch's `pointerdown` before its `touchstart`, as
 Chrome and Safari do.
 
+**A hold released in place.** A finger's hold that picked an item up
+(`pickUpByTouch`) and let go without drifting past the slop never dragged
+it: it is the item's long-press. Once the release has gone through (the
+drag sensor ended its drop), the installer dispatches the press's
+`contextmenu` at its target, and the release's click is eaten (a pick-up is
+no tap). So a draggable row or card still opens its menu by a long-press —
+hold, let go: the menu; hold, move: the drag — as an Android launcher's
+icon does. Without it every draggable item would have lost its menu on
+touch (the drag wins the hold at 250ms).
+
 "Claimed" means a handler called `preventDefault` — including one that only
 blocks the browser's menu (Keyboard Party's stage, the browser app's remote
 tab): there, a long-press also eats its release's click. Neither acts on a

@@ -13,6 +13,7 @@ import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popov
 import {
   RowActions,
   RowActionsMenu,
+  RowActionsRelay,
   rowActionsAnchor,
 } from "../internal/row-actions";
 
@@ -341,10 +342,17 @@ describe("RowActions — a pinned cluster folds rather than cover its row", () =
   });
 });
 
-describe("RowActions — on touch, a hover cluster is one visible ⋯", () => {
+describe("RowActions — on touch, a hover cluster opens by its row's long-press", () => {
   afterEach(() => setTouchMode("auto"));
 
-  it("draws a ⋯ at rest, not the hidden buttons, and mounts without a reach", () => {
+  /** A finger's long-press, as gestures dispatches it. */
+  const longPress = (el: Element) =>
+    fireEvent(
+      el,
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+    );
+
+  it("draws nothing visible at rest: a visually hidden trigger, no buttons", () => {
     act(() => setTouchMode("on"));
     render(
       <div className={rowActionsAnchor}>
@@ -353,9 +361,101 @@ describe("RowActions — on touch, a hover cluster is one visible ⋯", () => {
       </div>,
     );
     const more = screen.getByRole("button", { name: "Actions" });
+    expect(more.className).toContain("sr-only");
     expect(screen.queryByTestId("act")).toBeNull();
-    // Shown at rest: no hover reveal on the cluster or its pin.
-    expect(more.closest(".opacity-0")).toBeNull();
+  });
+
+  it("opens the row's menu on a long-press anywhere on the row", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions>{action}</RowActions>
+      </div>,
+    );
+    const more = screen.getByRole("button", { name: "Actions" });
+    longPress(screen.getByText("label"));
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("act")).toBeTruthy();
+  });
+
+  it("leaves a long-press the row's own handler took (selection mode) alone", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div
+        className={rowActionsAnchor}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <button>label</button>
+        <RowActions>{action}</RowActions>
+      </div>,
+    );
+    longPress(screen.getByText("label"));
+    expect(
+      screen
+        .getByRole("button", { name: "Actions" })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+  });
+
+  it("makes one menu of a row's several clusters", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions pin={null}>
+          <button data-testid="link">link</button>
+        </RowActions>
+        <RowActions pin={null}>
+          <button data-testid="spread">spread</button>
+        </RowActions>
+      </div>,
+    );
+    // One way in: the first cluster's trigger; the other has none.
+    expect(screen.getAllByRole("button", { name: "Actions" })).toHaveLength(1);
+    longPress(screen.getByText("label"));
+    const menu = screen.getByTestId("link").closest("[data-folded-actions]");
+    expect(menu).not.toBeNull();
+    expect(menu!.contains(screen.getByTestId("spread"))).toBe(true);
+  });
+
+  it("keeps a visible ⋯ where no row anchors it (no long-press to open by)", () => {
+    act(() => setTouchMode("on"));
+    render(<RowActions>{action}</RowActions>);
+    const more = screen.getByRole("button", { name: "Actions" });
+    expect(more.className).not.toContain("sr-only");
+  });
+
+  it("draws its buttons in a relay's target instead (the selection bar)", () => {
+    act(() => setTouchMode("on"));
+    const target = document.createElement("div");
+    document.body.append(target);
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActionsRelay target={target}>
+          <RowActions>{action}</RowActions>
+        </RowActionsRelay>
+      </div>,
+    );
+    expect(target.contains(screen.getByTestId("act"))).toBe(true);
+    expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
+    target.remove();
+  });
+
+  it("ignores a relay off touch: the hover cluster stays in its row", () => {
+    const target = document.createElement("div");
+    document.body.append(target);
+    render(
+      <div className={rowActionsAnchor}>
+        <span>plain</span>
+        <RowActionsRelay target={target}>
+          <RowActions>{action}</RowActions>
+        </RowActionsRelay>
+      </div>,
+    );
+    expect(target.contains(screen.getByTestId("act"))).toBe(false);
+    target.remove();
   });
 
   it("lists its actions as labelled rows once opened (no tooltip names an icon under a finger)", () => {
@@ -429,7 +529,7 @@ describe("RowActionsMenu — entries only a fold carries", () => {
     </RowActionsMenu>
   );
 
-  it("is listed under the buttons once the touch ⋯ opens, and closes it", () => {
+  it("is listed under the buttons once the touch menu opens, and closes it", () => {
     act(() => setTouchMode("on"));
     render(
       <div className={rowActionsAnchor}>
