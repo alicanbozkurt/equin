@@ -219,6 +219,16 @@ export interface CheckSetInput {
    * and not checked — or undefined when it has none to serve.
    */
   hashOf(path: string): string | undefined;
+  /**
+   * Whether a served `.d.ts` may be STALE: emitted against an older state of
+   * its file's imports, so it can name a file the source no longer reaches.
+   * Program 1's may (a pending file's newest variant; a fixed file reading a
+   * name program 1 re-checks keeps the base's until phase 1 walks it), and
+   * the plan then reads each served text (`planDeps`). Program 2's are
+   * current (valid, confirmed, or fixed once phase 1 grew the walk): each
+   * names only what its source reaches, and none is read.
+   */
+  servedMayBeStale: boolean;
   /** `.d.ts` texts this run produced that the store does not hold yet, by hash. */
   fresh: ReadonlyMap<string, string>;
   /**
@@ -301,15 +311,15 @@ export function declImports(
 }
 
 /**
- * The plan's edges: a file of the set imports what its source imports; a file
- * SERVED as a `.d.ts` loads, beyond those, every module the text it is served
- * names (`import("./x").T` types the declaration emit printed). That text can
- * name a file its source no longer reaches: program 1 serves a file whose
- * result is not known valid yet its newest stored variant (or the walk base's),
- * emitted against an older state of its imports, and the stored resolution
- * record (`importsOf`) lists the specifiers of whichever variant was checked
- * last on the host. Followed from the served text itself, the edge is the one
- * the batch's program loads, whatever variant is served.
+ * The plan's edges when a served `.d.ts` may be stale
+ * (`CheckSetInput.servedMayBeStale`): a file imports what its source imports,
+ * and a served file also every module its served text names
+ * (`import("./x").T` types the declaration emit printed). A stale text can
+ * name a file the source no longer reaches, and the stored resolution record
+ * (`importsOf`) lists the specifiers of whichever variant was checked last on
+ * the host. Each text read is a store read (~3 ms at background priority,
+ * measured over the tree), which is why a set whose served texts are current
+ * does not come here.
  */
 function planDeps(
   input: CheckSetInput,
@@ -373,7 +383,9 @@ async function checkInBatches(
     }
     const plan = planBatches({
       files: [...sources],
-      deps: planDeps(input, outside),
+      deps: input.servedMayBeStale
+        ? planDeps(input, outside)
+        : (p) => input.importsOf(p),
       environment: declImports(
         ctx.view,
         ctx.options,
