@@ -29,5 +29,5 @@ export const e2e = {
 
 const out = arg("out") ?? freshDir("montage-preview");
 mkdirSync(out, { recursive: true });
-await withBrowser((h) => previewMontage(h, out), { gpu: true });
+await withBrowser((h) => previewMontage(h, out));
 console.log(`stills: ${out}/opened-<i>.png`);

@@ -59,8 +59,7 @@ ladder.
   pulses, chapter 2's falling notes) are not restyled every frame. Every
   attribute written is a style recalc of that element; `e2e/vision-frames.ts`
   prints, per chapter and per frame, the CPU, the DOM writes and the elements
-  restyled (`--gpu` to render as a visitor's browser does: in the default
-  software raster a canvas's pixels are copied on the main thread, `Commit`).
+  restyled (on the GPU, as a visitor's browser draws: every e2e run on macOS does).
 - A drawing whose many marks ALL move every frame is drawn on a canvas
   instead of as SVG nodes (`kit/surface.ts`): the globe (chapter 5) — its grid
   and lights over its disc, its people, arcs and packets over everything — on

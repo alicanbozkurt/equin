@@ -333,12 +333,15 @@ the executables it recorded.
 and `displayLaunchOptions` turns it into launch options — `withBrowser` and the
 browser-extension probes read the same two:
 
-- default — the recorded `chrome-headless-shell`, software rendered
-  (SwiftShader).
+- default — the recorded `chrome-headless-shell`, **on the machine's GPU**:
+  on macOS every headless `launchChromium` / `launchPersistentChromium`
+  gets `--enable-gpu` (no opt-out; Linux unchanged), so WebGL runs on ANGLE Metal and `navigator.gpu` gives a real
+  WebGPU adapter. GPU timings (canvas, WebGL, WebGPU, compositing) are real —
+  no `--headed` needed for a perf run. `[env]` lines (`render-env.ts`) still
+  flag a software GPU, should one ever show up.
 - `--headed` — the real Chrome binary of the same revision in Chrome's own
-  headless mode (`--headless=new`): the GPU draws (ANGLE on Metal, measured
-  2026-12-01 on an M5 Pro) and extensions load, with **no window**. This is
-  what a perf run or an extension probe wants from "headed".
+  headless mode (`--headless=new`): extensions load, with **no window**. What
+  an extension probe wants from "headed".
 - `--watch` — the real Chrome in a visible window, for a person watching the
   run. Refused unless stdin is a terminal: an agent's shell has none, and an
   agent's `--headed` runs used to put Chrome windows on the user's desktop

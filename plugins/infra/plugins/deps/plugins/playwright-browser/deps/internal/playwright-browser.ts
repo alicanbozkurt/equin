@@ -363,20 +363,33 @@ export type ChromiumLaunchOptions = Omit<
 > & {
   /** Who closes the browser on a stop signal — see {@link ChromiumSignalOwner}. */
   signals: ChromiumSignalOwner;
-  /**
-   * Render with the machine's GPU instead of the software rasterizer headless
-   * Chromium falls back to (SwiftShader). Some pages refuse to draw without
-   * hardware WebGL: Google Maps silently falls back from a vector map to a
-   * raster one. Measured on macOS: `--enable-gpu` alone makes the headless
-   * shell use ANGLE on Metal (`--use-angle=metal` is then implied, and
-   * `--ignore-gpu-blocklist` changes nothing). Off by default — a GPU frame is
-   * the machine's, not a portable pixel baseline.
-   */
-  gpu?: boolean;
 };
 
-/** The Chromium switches `gpu: true` adds. */
-const GPU_ARGS = ["--enable-gpu"] as const;
+/**
+ * The switches every headless launch on macOS gets, so the headless shell
+ * draws on the machine's GPU instead of the software rasterizer it falls back
+ * to (SwiftShader) — no option to turn it off, so no run can measure or render
+ * on software by forgetting one.
+ *
+ * Measured 2026-12-01 (M5 Pro, chrome-headless-shell 1255): `--enable-gpu`
+ * alone gives WebGL on "ANGLE Metal Renderer: Apple M5 Pro" (`--use-angle=metal`
+ * implied, `--ignore-gpu-blocklist` changes nothing) and a real WebGPU adapter
+ * (`apple metal-3`, not the fallback one); without it, WebGL is SwiftShader and
+ * `navigator.gpu.requestAdapter()` answers null. A page drawing on software
+ * costs CPU cores and wrong timings (a Pixi teardown took 300–700 ms against a
+ * few ms on the GPU, task-1796160188-az3luj), and some pages draw differently
+ * (Google's vector map falls back to raster). No window either way. Pages
+ * from the open web (browser-fetch, prototype thumbnails) reach the GPU
+ * process too, as in the user's own Chrome: the sandbox is unchanged.
+ * `launchBarePersistentChromium` (the Browser app) builds its own argv and
+ * is not covered.
+ *
+ * macOS only: no Linux host with or without a GPU was measured, and a server
+ * image (main's unattended deploy runs browser-fetch and thumbnails) is where
+ * a GPU switch could fail at launch.
+ */
+const HEADLESS_GPU_ARGS: readonly string[] =
+  process.platform === "darwin" ? ["--enable-gpu"] : [];
 
 /**
  * Launch the installed Chromium. Taking a `Ready` makes "launched without
@@ -398,13 +411,15 @@ export async function launchChromium(
       `${ready.dep.id} is no longer intact (${read.reason}) — reinstall it: ./equin deps install ${ready.dep.id}`,
     );
   }
-  const { gpu = false, signals, ...launch } = opts;
+  const { signals, ...launch } = opts;
   const headless = launch.headless ?? true;
   const { chromium } = await import("playwright");
   return chromium.launch({
     ...launch,
     ...signalHandling(signals),
-    args: [...(launch.args ?? []), ...(gpu ? GPU_ARGS : [])],
+    // The headed binary draws on the GPU already, headless (Chrome's own
+    // `--headless=new` in `args`) or not.
+    args: [...(launch.args ?? []), ...(headless ? HEADLESS_GPU_ARGS : [])],
     headless,
     executablePath: headless
       ? read.executables.headlessShell
@@ -464,6 +479,7 @@ export async function launchPersistentChromium(
   const options = {
     ...launchOpts,
     ...signalHandling(signals),
+    args: [...(launchOpts.args ?? []), ...(headless ? HEADLESS_GPU_ARGS : [])],
     headless,
     executablePath,
   };

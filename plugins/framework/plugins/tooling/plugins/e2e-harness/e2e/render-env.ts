@@ -5,8 +5,8 @@
  *
  * Two traps this exists for (research/2026-10-16-map-zoom-smoothness.md):
  *
- * - `withBrowser` runs chrome-headless-shell unless `--headed` / `--watch`, which
- *   rasterizes and composites in software (SwiftShader): paint, raster and
+ * - A browser drawing in software (SwiftShader: a host where `launchChromium`
+ *   adds no GPU switch, or whose GPU process failed): paint, raster and
  *   compositing cost nothing like they do on a GPU.
  * - A darwinbg Chromium (E-cores, throttled) waits to be scheduled, and every
  *   frame time reports the wait as work — on a loaded host ~96 % of it

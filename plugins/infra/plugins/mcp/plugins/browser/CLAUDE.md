@@ -1,7 +1,10 @@
 # browser
 
 The agent browser: `browser_*` MCP tools that drive one shared headless
-Chromium. Interactive like Claude-in-Chrome (tabs stay open between calls, so an
+Chromium — never a window, and on the machine's GPU (`launchChromium` adds
+`--enable-gpu` to every headless launch on macOS: WebGL on ANGLE Metal, a real
+WebGPU adapter), so what an agent sees and times is what a user's Chrome
+draws. Interactive like Claude-in-Chrome (tabs stay open between calls, so an
 agent retries one step instead of replaying a script), isolated like the e2e
 harness (a `BrowserContext` per conversation, targeted at that conversation's
 own worktree build). Design: `research/2026-10-17-infra-agent-browser-mcp.md`,
@@ -108,10 +111,10 @@ Files: `services/agent-browser/` (`data-dirs`) — `host.sock`, `host.pid`,
   paused in the debugger (`Debugger.pause`), so no rAF draws a frame — and
   thaw (`Debugger.disable`) before its next call runs. Not
   `Page.setWebLifecycleState: frozen`: Chromium ignores it for a visible page,
-  and headless pages are always visible. Headless Chromium has no GPU: every frame is
-  rasterized on the CPU (SwiftShader) in the one GPU process, so a page that
-  redraws forever costs whole cores with nobody looking (four idle Sonata
-  piano rolls once held ~4.5 cores for a day). The status marks each tab
+  and headless pages are always visible. A page that redraws forever costs the
+  machine with nobody looking (four idle Sonata piano rolls once held ~4.5
+  cores for a day, when the browser still rasterized on the CPU; it draws on
+  the GPU now, which makes a frame cheaper, not free). The status marks each tab
   `frozen`. The host keeps the Page Lifecycle contract a real freeze has: the
   page's document gets `freeze` just before the pause and `resume` just after
   the thaw, so the page's own observers (`reports/main-thread-stall`'s

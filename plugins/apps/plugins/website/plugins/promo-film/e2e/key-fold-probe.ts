@@ -134,6 +134,6 @@ await withBrowser(
         `${phase}: ${log[phase]!.map((p) => `${p.height ?? "-"}${p.anims.length ? `[${p.anims.map((a) => `${a.playState}@${a.currentTime}`).join(",")}]` : ""}`).join(" ")}`,
       );
   },
-  { gpu: true, steadyCaret: true },
+  { steadyCaret: true },
 );
 console.log(`frames + probe.json: ${out}`);

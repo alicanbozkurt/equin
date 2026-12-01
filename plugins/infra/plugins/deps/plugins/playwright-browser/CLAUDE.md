@@ -43,6 +43,12 @@ const headed = await launchChromium(ready, { headless: false });  // headed bina
 - **`launchChromium` takes a `Ready`**: launched without ensuring is a type
   error. `headless` (default `true`) picks the recorded headless shell;
   `false` the headed binary.
+- **Headless draws on the GPU, always (macOS).** Every headless launch
+  (`launchChromium`, `launchPersistentChromium`) adds `--enable-gpu`
+  (`HEADLESS_GPU_ARGS`): WebGL on ANGLE Metal and a real WebGPU adapter
+  instead of SwiftShader and none — no window, and no option to turn it off,
+  so no run renders or measures on software by forgetting one. Linux gets no
+  switch (unmeasured; a server image is where it could fail at launch).
 - `core/` holds the record (`BROWSER_EXECUTABLES_FILE`, its schema) and its
   reader — `readBrowserExecutables(envDir)` (async: the kind's `isIntact` and
   launchers, on a backend's thread) and `readBrowserExecutablesSync(envDir)`

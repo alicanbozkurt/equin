@@ -3,8 +3,9 @@
 // zoom probe (`@plugins/map/e2e`: every frame's interval, long frames split by
 // script origin, each gesture's input-to-motion latency and settle tail), the
 // browser's own work counters (script, style, layout) and a CPU profile.
-// It prints what it ran on first: headless shell = software GPU, an agent
-// session = darwinbg CPU — such numbers compare runs, never the user's Chrome
+// It prints what it ran on first (the `[env]` line: the GPU it drew on, the
+// scheduling tier) — a software GPU or a darwinbg CPU makes numbers that
+// compare runs, never the user's Chrome
 // (research/2026-10-16-map-zoom-smoothness.md).
 //
 // Usage:

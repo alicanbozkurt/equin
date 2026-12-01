@@ -50,9 +50,6 @@ await withBrowser(
     }
   },
   {
-    // Google's vector map in Places needs hardware WebGL (else a raster
-    // fallback with a "not a vector map" banner).
-    gpu: true,
     // A blinking caret runs on the browser's real clock and would flicker
     // across virtual-clock frames: the OS's non-blinking caret setting.
     steadyCaret: true,

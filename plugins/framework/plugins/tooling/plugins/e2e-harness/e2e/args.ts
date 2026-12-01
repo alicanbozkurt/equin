@@ -100,12 +100,13 @@ export function requireArg(name: string, usageLine: string): string {
  * How the run's Chromium shows itself — never a window on the user's screen
  * unless a person at a terminal asked for one:
  *
- * - `headless-shell` (default): the recorded `chrome-headless-shell`, software
- *   rendered (SwiftShader).
+ * - `headless-shell` (default): the recorded `chrome-headless-shell`, drawing
+ *   on the machine's GPU (WebGL on ANGLE Metal and a WebGPU adapter, on macOS:
+ *   `launchChromium`). GPU timings from it are real.
  * - `chrome` (`--headed`): the real Chrome binary of the same revision in
- *   Chrome's own headless mode (`--headless=new`) — the GPU draws (ANGLE on
- *   Metal, measured 2026-12-01), extensions load, and nothing is drawn on
- *   screen. What a perf run or an extension probe wants from "headed".
+ *   Chrome's own headless mode (`--headless=new`) — extensions load, the GPU
+ *   draws, and nothing is drawn on screen. What an extension probe wants from
+ *   "headed"; a perf run does not need it.
  * - `window` (`--watch`): the real Chrome in a visible window, for a person
  *   watching the run. Refused when stdin is not a terminal: an agent's shell
  *   has none, and its visible windows landed on the user's desktop while they
@@ -120,7 +121,7 @@ export function browserDisplay(): BrowserDisplay {
     if (process.stdin.isTTY !== true)
       usage(
         "--watch opens a visible Chrome window on the user's screen, so it needs a person at a terminal (stdin is not one). " +
-          "For the real Chrome binary and its GPU without a window, pass --headed.",
+          "Every run already draws on the GPU without a window; for the real Chrome binary (extensions), pass --headed.",
       );
     return "window";
   }

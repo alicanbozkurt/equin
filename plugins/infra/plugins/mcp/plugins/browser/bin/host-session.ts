@@ -58,12 +58,12 @@ import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
 export const SESSION_IDLE_MS = 10 * 60_000;
 export const HOST_IDLE_MS = 5 * 60_000;
 /**
- * A tab renders only while an agent uses it. Headless Chromium has no GPU, so
- * every frame a page draws is rasterized on the CPU (SwiftShader) — and a page
- * that redraws forever (a WebGL canvas on a ticker, a CSS spinner) costs whole
- * cores with nobody looking: four idle Sonata tabs once held ~4.5 cores for
- * hours. So once no call has touched a session for this long, its tabs are
- * frozen, and the next call thaws them before it runs. Long enough that an
+ * A tab renders only while an agent uses it. A page that redraws forever (a
+ * WebGL canvas on a ticker, a CSS spinner) costs the machine with nobody
+ * looking: four idle Sonata tabs once held ~4.5 cores for hours, back when the
+ * headless browser rasterized on the CPU (SwiftShader). It draws on the GPU
+ * now (`launchChromium`), which makes a frame cheaper, not free. So once no
+ * call has touched a session for this long, its tabs are frozen, and the next call thaws them before it runs. Long enough that an
  * agent reading a result and deciding its next step does not freeze and thaw
  * between calls.
  *

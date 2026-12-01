@@ -13,7 +13,7 @@
 // Usage:
 //   ./equin run plugins/apps/plugins/keyboard-party/plugins/party/e2e/key-press-trace.ts \
 //     [--url https://equin.ai/demo/at/keyboard-party] [--viewport 1440x900] \
-//     [--keys "a,?,1,Space,ArrowUp,b"] [--gpu] [--out "$EQUIN_SCRATCH/kp-trace"]
+//     [--keys "a,?,1,Space,ArrowUp,b"] [--out "$EQUIN_SCRATCH/kp-trace"]
 //
 // --open measures opening the party instead: the page (pass the demo's app
 // grid, --url …/demo) is loaded, then its "Tap Tap Party" tile clicked — the
@@ -75,83 +75,80 @@ interface KeyTiming {
   traceTs: number;
 }
 
-const { events, timings } = await withBrowser(
-  async (h) => {
-    const { page } = await h.session({
-      viewport: { width: vw ?? 1440, height: vh ?? 900 },
-    });
-    await page.goto(url, { waitUntil: "load" });
-    const stage = page.locator('[role="application"]');
-    const tile = page.getByRole("button", { name: "Tap Tap Party" }).first();
-    await (open ? tile : stage).waitFor({ timeout: 60_000 });
-    if (css) await page.addStyleTag({ content: css });
-    await page.waitForTimeout(3000);
-    await page.evaluate(
-      (measured) => {
-        const w = window as unknown as { __kpEvents: number[] };
-        w.__kpEvents = [];
-        new PerformanceObserver((list) => {
-          for (const e of list.getEntries())
-            if (e.name === measured) w.__kpEvents.push(e.duration);
-        }).observe({
-          type: "event",
-          durationThreshold: 16,
-        } as PerformanceObserverInit);
-      },
-      open ? "click" : "keydown",
-    );
-    if (!open) await stage.focus();
-    const cdp = await page.context().newCDPSession(page);
-    const collected: TraceEvent[] = [];
-    cdp.on("Tracing.dataCollected", (e) => {
-      for (const raw of e.value) collected.push(TraceEventSchema.parse(raw));
-    });
-    const done = new Promise<void>((resolve) =>
-      cdp.once("Tracing.tracingComplete", () => resolve()),
-    );
-    await cdp.send("Tracing.start", {
-      categories: CATEGORIES,
-      transferMode: "ReportEvents",
-    });
-    await page.evaluate(() => performance.mark("kp-key idle"));
-    await page.waitForTimeout(700);
-    const marks: string[] = ["idle"];
-    if (open) {
-      await page.evaluate(() => performance.mark("kp-key open"));
-      marks.push("open");
-      await tile.click();
-      await stage.waitFor({ timeout: 60_000 });
-      await page.waitForTimeout(2500);
-    }
-    for (const key of open ? [] : keys) {
-      await page.evaluate((k) => performance.mark(`kp-key ${k}`), key);
-      marks.push(key);
-      await page.keyboard.press(key === "?" ? "Shift+Slash" : key);
-      await page.waitForTimeout(1500);
-    }
-    await cdp.send("Tracing.end");
-    await done;
-    const durations = [
-      0,
-      ...(await page.evaluate(
-        () => (window as unknown as { __kpEvents: number[] }).__kpEvents,
-      )),
-    ];
-    const markTs = collected
-      .filter((e) => e.name.startsWith("kp-key "))
-      .sort((a, b) => a.ts - b.ts)
-      .map((e) => e.ts);
-    return {
-      events: collected,
-      timings: marks.map((key, i): KeyTiming => ({
-        key,
-        duration: durations[i] ?? Number.NaN,
-        traceTs: markTs[i] ?? Number.NaN,
-      })),
-    };
-  },
-  { gpu: flag("gpu") },
-);
+const { events, timings } = await withBrowser(async (h) => {
+  const { page } = await h.session({
+    viewport: { width: vw ?? 1440, height: vh ?? 900 },
+  });
+  await page.goto(url, { waitUntil: "load" });
+  const stage = page.locator('[role="application"]');
+  const tile = page.getByRole("button", { name: "Tap Tap Party" }).first();
+  await (open ? tile : stage).waitFor({ timeout: 60_000 });
+  if (css) await page.addStyleTag({ content: css });
+  await page.waitForTimeout(3000);
+  await page.evaluate(
+    (measured) => {
+      const w = window as unknown as { __kpEvents: number[] };
+      w.__kpEvents = [];
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries())
+          if (e.name === measured) w.__kpEvents.push(e.duration);
+      }).observe({
+        type: "event",
+        durationThreshold: 16,
+      } as PerformanceObserverInit);
+    },
+    open ? "click" : "keydown",
+  );
+  if (!open) await stage.focus();
+  const cdp = await page.context().newCDPSession(page);
+  const collected: TraceEvent[] = [];
+  cdp.on("Tracing.dataCollected", (e) => {
+    for (const raw of e.value) collected.push(TraceEventSchema.parse(raw));
+  });
+  const done = new Promise<void>((resolve) =>
+    cdp.once("Tracing.tracingComplete", () => resolve()),
+  );
+  await cdp.send("Tracing.start", {
+    categories: CATEGORIES,
+    transferMode: "ReportEvents",
+  });
+  await page.evaluate(() => performance.mark("kp-key idle"));
+  await page.waitForTimeout(700);
+  const marks: string[] = ["idle"];
+  if (open) {
+    await page.evaluate(() => performance.mark("kp-key open"));
+    marks.push("open");
+    await tile.click();
+    await stage.waitFor({ timeout: 60_000 });
+    await page.waitForTimeout(2500);
+  }
+  for (const key of open ? [] : keys) {
+    await page.evaluate((k) => performance.mark(`kp-key ${k}`), key);
+    marks.push(key);
+    await page.keyboard.press(key === "?" ? "Shift+Slash" : key);
+    await page.waitForTimeout(1500);
+  }
+  await cdp.send("Tracing.end");
+  await done;
+  const durations = [
+    0,
+    ...(await page.evaluate(
+      () => (window as unknown as { __kpEvents: number[] }).__kpEvents,
+    )),
+  ];
+  const markTs = collected
+    .filter((e) => e.name.startsWith("kp-key "))
+    .sort((a, b) => a.ts - b.ts)
+    .map((e) => e.ts);
+  return {
+    events: collected,
+    timings: marks.map((key, i): KeyTiming => ({
+      key,
+      duration: durations[i] ?? Number.NaN,
+      traceTs: markTs[i] ?? Number.NaN,
+    })),
+  };
+});
 
 if (out !== "/dev/null")
   writeFileSync(`${out}.json`, JSON.stringify({ traceEvents: events }));
@@ -204,9 +201,7 @@ function split(from: number, to: number) {
 }
 
 const ms = (us: number) => `${(us / 1000).toFixed(1)} ms`;
-console.log(
-  `page: ${url}  viewport ${vw}x${vh}  gpu ${flag("gpu")}${css ? `  css ${css}` : ""}`,
-);
+console.log(`page: ${url}  viewport ${vw}x${vh}${css ? `  css ${css}` : ""}`);
 const totals = new Map<string, number>();
 for (const t of timings) {
   console.log(

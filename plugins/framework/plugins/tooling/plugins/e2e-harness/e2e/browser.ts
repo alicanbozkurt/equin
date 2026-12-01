@@ -86,12 +86,6 @@ export interface SessionOptions {
 /** How `withBrowser` launches its Chromium (one browser per run, so per run, not per session). */
 export interface BrowserOptions {
   /**
-   * Render with the machine's GPU instead of software WebGL — for a page that
-   * draws differently without hardware WebGL (Google's vector map falls back
-   * to raster). See `launchChromium`'s `gpu`.
-   */
-  gpu?: boolean;
-  /**
    * A steady (non-blinking) text caret: macOS's own setting, for a run that
    * captures frames off the real clock, where a blinking caret flickers. See
    * `steady-caret.ts`.
@@ -255,8 +249,9 @@ async function keepOriginHeadersOnTarget(
 }
 
 /**
- * Launch chromium, run `fn`, and always close the browser. `--headed` runs the
- * real Chrome binary (GPU, extensions) without a window; `--watch` opens a
+ * Launch chromium, run `fn`, and always close the browser. The default
+ * headless shell draws on the GPU (`launchChromium`); `--headed` runs the
+ * real Chrome binary (extensions) without a window; `--watch` opens a
  * visible one, for a person at a terminal only (`browserDisplay`).
  *
  * The single choke point for browser lifecycle across all 125 per-plugin
@@ -278,8 +273,8 @@ export async function withBrowser<T>(
   // after it rather than instead of it.
   try {
     return await (opts.steadyCaret
-      ? withSteadyCaret(() => runBrowser(fn, opts))
-      : runBrowser(fn, opts));
+      ? withSteadyCaret(() => runBrowser(fn))
+      : runBrowser(fn));
   } catch (err) {
     // After `withSteadyCaret` has put the caret back: `failRun` exits.
     return await (err instanceof TeardownError
@@ -321,10 +316,7 @@ async function runWithTeardown<T>(
   return result;
 }
 
-async function runBrowser<T>(
-  fn: (h: Harness) => Promise<T>,
-  opts: BrowserOptions,
-): Promise<T> {
+async function runBrowser<T>(fn: (h: Harness) => Promise<T>): Promise<T> {
   // PROVE THE DEPLOY FIRST — before the repair below, not after it, and that
   // order is the highest-value half of this whole check. `repairAgentWrites`
   // POSTs to the RESOLVED ORIGIN, so while the target was derived from a
@@ -335,12 +327,6 @@ async function runBrowser<T>(
 
   const attach = arg("attach");
   if (attach !== undefined) {
-    // An attached session drives the agent browser, launched without asking
-    // us: a script that needs the GPU would silently run without it.
-    if (opts.gpu)
-      usage(
-        "this script needs a GPU-rendering browser (withBrowser gpu: true); --attach drives the agent browser, which is not launched that way.",
-      );
     return withAttachedBrowser(attach, fn);
   }
 
@@ -369,6 +355,7 @@ async function runBrowser<T>(
   try {
     // The headless shell by default, the real Chrome binary windowless with
     // `--headed`, a visible window only with `--watch` (see `browserDisplay`).
+    // Each draws on the machine's GPU (`launchChromium`).
     const display = displayLaunchOptions(browserDisplay());
     browser = await launchChromium(installed, {
       // A script with no shutdown of its own: a Ctrl-C closes the browser
@@ -376,7 +363,6 @@ async function runBrowser<T>(
       signals: "playwright",
       headless: display.headless,
       args: display.args,
-      gpu: opts.gpu ?? false,
     });
   } catch (err) {
     throw launchFailure(err, installed);
