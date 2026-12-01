@@ -46,8 +46,12 @@ A children-scope watch never opens a recursive one: it rides a folder-tree
 watch already open above the folder (a checkout's), or opens a
 single-directory watch of the folder alone (`infra/file-watcher`'s
 `file-watcher.dir-entries`), so viewing `~` or `/` costs one handle. A
-folder read (list, peek, complete) is read only once its watch is open
-(`whileSubscribed` is awaited first), so nothing is re-read at arm time. A
+folder read (list, peek, complete — `watchHostDir`) waits for its watch to
+open (`whileSubscribed` is awaited first), so nothing is re-read at arm time —
+but at most `ARM_GRACE_MS` (250 ms; a healthy open takes 1–65 ms): past it,
+the read answers from disk and the watch arms behind it (`armWithin`), one
+`all` change as it arms (a held listing is read whole again, since what
+changed unwatched is unknown). A
 path read (stat, text, bytes — `watchHostPath`) does not wait for its watch:
 `whileSubscribed` resolves once the path is stamped (one `stat`) and the watch
 arms behind it (`armBehind`); once armed the path is stamped again, and a

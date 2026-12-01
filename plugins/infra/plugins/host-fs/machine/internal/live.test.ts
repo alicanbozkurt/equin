@@ -34,6 +34,7 @@ import { computerFileStatServed, computerFileTextServed } from "./file-system";
 import { completions } from "./complete";
 import { armBehind, watchHostPathOver } from "./version";
 import {
+  armWithin,
   watchHostDirOver,
   type AcquireDirWatch,
   type HostDirChange,
@@ -606,5 +607,109 @@ describe("armBehind", () => {
     await settle();
     expect(held.closed()).toBe(1);
     expect(heard).toBe(0);
+  });
+});
+
+describe("armWithin", () => {
+  /** An arm the test opens by hand, counting the watches it closed. */
+  function heldArm() {
+    let open!: () => void;
+    let fail!: (err: Error) => void;
+    let closed = 0;
+    const arm = () =>
+      new Promise<() => void>((resolve, reject) => {
+        open = () => resolve(() => closed++);
+        fail = reject;
+      });
+    return {
+      arm,
+      open: () => open(),
+      fail: (e: Error) => fail(e),
+      closed: () => closed,
+    };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  test("a watch armed within the grace is returned as is, with no late read", async () => {
+    const held = heldArm();
+    let late = 0;
+    const pending = armWithin(held.arm, 1_000, () => late++, "/x");
+    held.open();
+    const release = await pending;
+    await settle();
+    expect(late).toBe(0);
+    release();
+    expect(held.closed()).toBe(1);
+  });
+
+  test("an arm failing within the grace throws", async () => {
+    const held = heldArm();
+    const pending = armWithin(held.arm, 1_000, () => {}, "/x");
+    held.fail(new Error("no watch"));
+    expect(pending).rejects.toThrow("no watch");
+  });
+
+  test("past the grace it resolves unarmed, and asks for one whole re-read once armed", async () => {
+    const held = heldArm();
+    let late = 0;
+    const release = await armWithin(held.arm, 5, () => late++, "/x");
+    expect(late).toBe(0);
+    held.open();
+    await settle();
+    expect(late).toBe(1);
+    release();
+    expect(held.closed()).toBe(1);
+  });
+
+  test("released before a late arm, the watch is closed as it arms and asks nothing", async () => {
+    const held = heldArm();
+    let late = 0;
+    const release = await armWithin(held.arm, 5, () => late++, "/x");
+    release();
+    held.open();
+    await settle();
+    expect(held.closed()).toBe(1);
+    expect(late).toBe(0);
+  });
+});
+
+describe("files.computer.list with a late watch", () => {
+  test("a change made before the watch armed is in the listing once it arms", async () => {
+    const dir = join(root, "late-held");
+    mkdirSync(dir);
+    writeFileSync(join(dir, "first.txt"), "1");
+    const dirs = fakeDirs();
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    let notified = 0;
+    const release = await holdListingOver(
+      (path, onChange) =>
+        armWithin(
+          async () => {
+            await gate;
+            return watchHostDirOver(dirs.acquire, path, onChange);
+          },
+          5,
+          () => onChange({ kind: "all" }),
+          path,
+        ),
+      asUserPath(dir),
+      () => notified++,
+    );
+    const all = { after: null, until: null, limit: 500 } as const;
+    expect((await listingPage({ path: dir }, all)).map((e) => e.name)).toEqual([
+      "first.txt",
+    ]);
+    // Unheard: no watch yet.
+    writeFileSync(join(dir, "first.txt"), "a longer body");
+    writeFileSync(join(dir, "second.txt"), "2");
+    open();
+    await settle();
+    expect(notified).toBe(1);
+    const after = await listingPage({ path: dir }, all);
+    expect(after.map((e) => e.name)).toEqual(["first.txt", "second.txt"]);
+    expect(after.find((e) => e.name === "first.txt")?.size).toBe(13);
+    release();
+    expect(dirs.live.size).toBe(0);
   });
 });

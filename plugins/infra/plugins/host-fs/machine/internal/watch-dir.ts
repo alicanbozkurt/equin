@@ -1,4 +1,6 @@
 import { basename, dirname } from "node:path";
+import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
+import { reportServerError } from "@plugins/framework/plugins/server-core/core";
 import {
   acquireDirWatch,
   type DirWatchRelease,
@@ -51,14 +53,86 @@ const ALL: HostDirChange = { kind: "all" };
  * (hearing them would watch every child folder). A symlinked child's row
  * describes its target, whose changes are not heard either.
  *
- * The runtime reads a tuple only once this watch is live (`whileSubscribed`
- * is awaited first), so nothing is re-read at arm time.
+ * It resolves once the watch is live, or after {@link ARM_GRACE_MS} if it is
+ * not live by then ({@link armWithin}): opening one can take as long as
+ * fseventsd does (a folder past kqueue's entry budget rides an FSEvents
+ * stream — 53 s while fseventsd was stuck, report-1796079057-aqgx5f), and a
+ * folder read waits behind it. A watch armed in time costs nothing more (the
+ * runtime reads once `whileSubscribed` resolves, so nothing is re-read); one
+ * armed late is one `all` change as it arms — the folder was read unwatched
+ * meanwhile, and a held listing patches only what its watch heard.
  */
 export function watchHostDir(
   path: UserPath,
   onChange: (change: HostDirChange) => void,
 ): Promise<DirWatchRelease> {
-  return watchHostDirOver(acquireDirWatch, path, onChange);
+  return armWithin(
+    () => watchHostDirOver(acquireDirWatch, path, onChange),
+    ARM_GRACE_MS,
+    () => onChange(ALL),
+    path,
+  );
+}
+
+/**
+ * How long a folder read waits for its watch to open before reading without
+ * it. Bounds a wait on fseventsd, which we do not control: a healthy FSEvents
+ * open of a large folder (`/private/tmp`, ~900 entries) takes 1–65 ms and a
+ * kqueue one less, so a watch past this is one that is stuck; a read then
+ * answers from disk and reads the folder again once the watch is live.
+ */
+export const ARM_GRACE_MS = 250;
+
+/**
+ * Run `arm` (a watch that is live once it resolves), resolving with it once
+ * it is armed — or, past `graceMs`, without it: the watch keeps arming in the
+ * background and `onLate` runs once as it arms (whatever changed before it
+ * could hear it is unknown). Released before it armed, the watch is closed as
+ * it arms and `onLate` does not run. An arm that fails within the grace
+ * throws, as `arm` does; one that fails later is reported
+ * (`reportServerError`): the reader keeps what it read, unwatched until it
+ * subscribes again.
+ */
+export async function armWithin(
+  arm: () => Promise<DirWatchRelease>,
+  graceMs: number,
+  onLate: () => void,
+  path: string,
+): Promise<DirWatchRelease> {
+  const arming = arm();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), graceMs);
+  });
+  try {
+    const first = await Promise.race([arming, late]);
+    if (first !== "late") return first;
+  } finally {
+    clearTimeout(timer);
+  }
+  let released = false;
+  let release: DirWatchRelease | null = null;
+  void arming.then(
+    (watch) => {
+      if (released) {
+        watch();
+        return;
+      }
+      release = watch;
+      onLate();
+    },
+    (err: unknown) => {
+      const error = err instanceof Error ? err : new Error(String(err));
+      reportServerError({
+        message: `[host-fs] watching the folder ${path} failed: ${error.message}`,
+        ...crashFieldsOf(error),
+      });
+    },
+  );
+  return () => {
+    released = true;
+    release?.();
+  };
 }
 
 /** {@link watchHostDir} over the given directory watches. */
