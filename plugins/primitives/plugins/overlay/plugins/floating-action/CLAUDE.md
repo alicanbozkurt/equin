@@ -73,7 +73,10 @@ its own surface, so it re-publishes `--hover-fill` (the foreground at 8% —
 translucent, so a hover never paints an opaque patch on a light app showing
 through) and `--chrome-mask` (its ground, for cut-out rings such as a badge's).
 
-`shape="pill"` rounds the panel fully and sets every control radius role
+`shape="pill"` rounds the panel's ends — a radius of half its *collapsed*
+height (written inline with the hitbox; `rounded-full` until measured), so a single row is
+a capsule and a panel open onto more lines (a wrapping row) keeps that radius at
+its corners instead of curving into its items — and sets every control radius role
 (`--radius-control`, `--radius-control-sm`, `--radius-control-xs`) to full
 inside it, so every control in the capsule is a pill too, whatever its size.
 

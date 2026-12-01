@@ -130,8 +130,13 @@ function FloatingTrigger({
   );
 }
 
-/** The gap kept between the dragged bar and the viewport's edges. */
+/** The gap kept between the bar (dragged, or its open row) and the viewport's edges. */
 const EDGE_GAP_PX = 8;
+/**
+ * The home slot's inset from the viewport's right edge: the band's `right-3`
+ * (12px), which the open row's room at home is measured from.
+ */
+const HOME_INSET_PX = 12;
 /**
  * How close (px) the dragged bar's centre must come to its home slot's centre
  * to snap back into it on drop. Under the collapsed dot's 36px width, so the
@@ -182,7 +187,11 @@ const clamp = (v: number, lo: number, hi: number) =>
 function FloatingBar({
   children,
 }: {
-  children: (growFrom: GrowFrom, dragging: boolean) => ReactNode;
+  children: (
+    growFrom: GrowFrom,
+    dragging: boolean,
+    rowRoomPx: number | null,
+  ) => ReactNode;
 }) {
   const [place, setPlace] = useBarPlace();
   const viewport = useViewportSize();
@@ -322,6 +331,20 @@ function FloatingBar({
     box && viewport && box.left + footprint.width / 2 < viewport.w / 2
       ? "left"
       : "right";
+  // The room the open row has, between the collapsed dot and the far viewport
+  // edge (less the edge gap): the row wraps onto more lines rather than run
+  // past it — on a phone-width window, 44px touch controls make it wider than
+  // the screen. `null` with no viewport (a static render): not known.
+  let rowRoomPx: number | null = null;
+  if (viewport) {
+    const reach =
+      growFrom === "right"
+        ? box
+          ? box.left + footprint.width
+          : viewport.w - HOME_INSET_PX
+        : viewport.w - (box?.left ?? 0);
+    rowRoomPx = Math.max(0, reach - footprint.width - EDGE_GAP_PX);
+  }
 
   return (
     <>
@@ -373,7 +396,7 @@ function FloatingBar({
             drag && "scale-110",
           )}
         >
-          {children(growFrom, drag !== null)}
+          {children(growFrom, drag !== null, rowRoomPx)}
         </div>
       </div>
     </>
@@ -420,7 +443,7 @@ export function FloatingActionBarHost() {
     // so 36px tall) that is there collapsed and open alike.
     <Theme name={chromeThemeScope} surface="none">
       <FloatingBar>
-        {(growFrom, dragging) => (
+        {(growFrom, dragging, rowRoomPx) => (
           <FloatingAction
             // `relative` so the morphing panel anchors to this hitbox.
             className="relative"
@@ -439,27 +462,32 @@ export function FloatingActionBarHost() {
             variant="glass"
             shape="pill"
             pad="2xs"
-            // No gap between the trigger and the reveal strip: the strip is a
-            // zero-width flex item while collapsed, and a gap would still widen
-            // the capsule by its width. The strip opens its own 2px lead instead.
+            // No gap between the trigger and the reveal strip: the strip carries
+            // its own 2px lead on the side facing the dot.
             gap="none"
-            // Every control is the same `md` height, so centring keeps each one
-            // on the capsule's centre line — the dot, the glance chips and the
-            // row's items alike — as the panel widens.
-            align="center"
+            // Sized to what it holds: the open row keeps its own size (wrapped
+            // to the room it has, below) and the capsule animates to it, so a
+            // row that wraps never reflows mid-morph as a width cap would make
+            // it.
+            fit="content"
+            // The dot sits on the row's first line: every control is the same
+            // `md` height, so a single row keeps each one on the capsule's
+            // centre line, and a wrapped row grows downward while the dot
+            // stays where it was (under the pointer that opened it).
+            align="start"
             trigger={(open) => (
               <FloatingTrigger open={open} growFrom={growFrom} />
             )}
           >
             <FloatingActionFadeIn
-              // eslint-disable-next-line layout/no-adhoc-layout -- animated max-width hover-reveal strip (clipped while collapsed)
+              // eslint-disable-next-line layout/no-adhoc-layout -- the open row: wraps onto more lines within the room it is given, lines packed against the dot
               className={cn(
-                "flex max-w-0 items-center gap-2xs overflow-hidden whitespace-nowrap transition-[max-width] duration-200 group-data-open/fa:max-w-[80rem]",
-                // The strip's 2px lead, on the side facing the dot.
-                growFrom === "right"
-                  ? "group-data-open/fa:pr-2xs"
-                  : "group-data-open/fa:pl-2xs",
+                "flex flex-wrap items-center gap-2xs whitespace-nowrap",
+                // The strip's 2px lead on the side facing the dot, and its
+                // lines packed against it.
+                growFrom === "right" ? "justify-end pr-2xs" : "pl-2xs",
               )}
+              style={rowRoomPx === null ? undefined : { maxWidth: rowRoomPx }}
             >
               <KeepScope segment={BAR_KEEP_SEGMENT}>
                 <ActionBar.Item.Render controlSize={FLOATING_SIZE}>

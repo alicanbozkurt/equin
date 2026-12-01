@@ -272,10 +272,17 @@ function FloatingActionPanel({
       // `currentCSSZoom` (Chrome 128, Firefox 126, Safari 18.4) leaves zoom out
       // of the boxes too, so there is nothing to divide out.
       const zoom = "currentCSSZoom" in wrapper ? wrapper.currentCSSZoom : 1;
+      const height = (trig.height + chrome.height) / zoom;
       wrapper.style.width = `${(trig.width + chrome.width) / zoom}px`;
-      wrapper.style.height = `${(trig.height + chrome.height) / zoom}px`;
+      wrapper.style.height = `${height}px`;
+      // A pill's ends are its collapsed footprint's: half its height — a
+      // measured length, written like the hitbox's (`rounded-full` stands
+      // until it is). Open on one line, that is the full rounding; open onto
+      // more lines (a row that wraps), the corners keep that radius instead of
+      // curving into the items, as `rounded-full` (half the tall panel) would.
+      panel.style.borderRadius = shape === "pill" ? `${height / 2}px` : "";
     },
-    { deps: [open] },
+    { deps: [open, shape] },
   );
 
   // `fit="content"`: the panel's size, written — the content's own box open,
