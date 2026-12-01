@@ -105,6 +105,23 @@ let startedThisPage = false;
 let lastView: IsleViewState | null = null;
 /** The building last opened in this tab: coming back, the hero steps out of its door. */
 let wentInto: string | null = null;
+/**
+ * The iris the island was last left through (the app opened, where on screen),
+ * so coming back it closes onto the same door: the camera is resumed where it
+ * was, so that point is still the door. Null when the island was left some
+ * other way (the rail, the launcher).
+ */
+let leftThrough: Omit<Entering, "gesture" | "on"> | null = null;
+
+/**
+ * Coming back to the island: the app's iris, still covering the screen, closes
+ * onto the door once the island is drawn — never the title card, which is the
+ * first visit's only.
+ */
+interface Returning {
+  readonly through: Omit<Entering, "gesture" | "on"> | null;
+  closing: boolean;
+}
 
 interface Entering {
   readonly r: Resident;
@@ -133,6 +150,9 @@ export function IsleView() {
   const engineRef = useRef<IsleEngine | null>(null);
   const [drawn, setDrawn] = useState(false);
   const [started, setStarted] = useState(startedThisPage);
+  const [returning, setReturning] = useState<Returning | null>(() =>
+    startedThisPage ? { through: leftThrough, closing: false } : null,
+  );
   const [near, setNear] = useState<string | null>(null);
   const [nearLot, setNearLot] = useState<string | null>(null);
   const [where, setWhere] = useState<{
@@ -216,6 +236,11 @@ export function IsleView() {
       }
       const gesture: Gesture = { keepOthers: click.keepOthers };
       wentInto = appId;
+      leftThrough = {
+        r,
+        x: at?.x ?? size.width / 2,
+        y: at?.y ?? size.height / 2,
+      };
       sfx.enter();
       if (prefersReducedMotion()) {
         runActivation(activation, gesture);
@@ -304,6 +329,7 @@ export function IsleView() {
     );
     engineRef.current = engine;
     wentInto = null;
+    leftThrough = null;
     return () => {
       const view = engine.viewState() ?? lastView;
       lastView = view && {
@@ -358,6 +384,18 @@ export function IsleView() {
     engineRef.current?.start();
     focusElement(stageRef.current, { reveal: false });
   }, [started, canStart, unlockSound]);
+
+  // back on the island: the cover closes once it is drawn (on the next frame,
+  // so its transition runs; at once without motion, which has no transition)
+  useEffect(() => {
+    if (!returning || returning.closing || !canStart) return;
+    const id = requestAnimationFrame(() =>
+      setReturning(
+        prefersReducedMotion() ? null : { ...returning, closing: true },
+      ),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [returning, canStart]);
 
   // the iris opens on the next frame, so its transition runs
   useEffect(() => {
@@ -439,7 +477,8 @@ export function IsleView() {
   if (stuck) throw stuck;
   const nearR = near ? residentOfId(near) : null;
   const lotPrompt = !nearR && nearLot !== null;
-  const showTitle = !(started && canStart);
+  // the title card is the first visit's: coming back, the iris covers the wait
+  const showTitle = !started;
   return (
     <div className="isle-root" data-time={time}>
       <div
@@ -681,6 +720,35 @@ export function IsleView() {
             <Icon icon={entering.r.entry.app.icon} />
             <b>{entering.r.app.name}</b>
           </div>
+        </div>
+      ) : null}
+      {returning ? (
+        <div
+          className={
+            returning.closing
+              ? "isle-iris isle-back"
+              : "isle-iris isle-back isle-on"
+          }
+          style={
+            returning.through
+              ? ({
+                  "--isle-hue": returning.through.r.app.hue,
+                  "--ix": `${returning.through.x}px`,
+                  "--iy": `${returning.through.y}px`,
+                } as CSSProperties)
+              : undefined
+          }
+          onTransitionEnd={(e) => {
+            if (e.target !== e.currentTarget || !returning.closing) return;
+            setReturning(null);
+          }}
+        >
+          {returning.through ? (
+            <div className="isle-iris-app">
+              <Icon icon={returning.through.r.entry.app.icon} />
+              <b>{returning.through.r.app.name}</b>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {showTitle ? (

@@ -144,7 +144,7 @@ import {
   type Teleport,
 } from "./teleport";
 import { paintSea, SeaField } from "./sea";
-import { DOCK_LEN, makeSprites, type SpriteSet } from "./sprites";
+import { DOCK_LEN, spritesFor, type SpriteSet } from "./sprites";
 import { WaterLife } from "./water";
 
 export type TimeOfDay = "day" | "dusk" | "night";
@@ -547,6 +547,24 @@ export class IsleEngine {
   private readonly tileCache = new Map<string, Tile>();
   private tilePixels = 0;
   private frameNo = 0;
+  /** The in-view tiles last drawn short of final (a stand-in, another zoom's, stale or unfinished): `isle:view` marks a change. */
+  private viewShort = -1;
+  /** What the opening cost until the reveal, read into the `isle:ready` mark: tiles built (and rebuilt), ground tiles baked. */
+  private readonly loadCost = { tiles: 0, rebuilt: 0, ground: 0 };
+  /**
+   * The canvas is shown: from the first frame whose whole view is drawn as it
+   * will stay (`readyCheck`). Until then it is hidden and a frame only bakes
+   * and builds — nothing on screen ever comes in tile by tile.
+   */
+  private revealed = false;
+  /** The last layout and what it was laid out from: a `realize` with the same inputs keeps it. */
+  private laid: {
+    M: WorldModel;
+    placement: Placement;
+    residents: readonly unknown[];
+    hidden: ReadonlySet<string>;
+    layout: Layout;
+  } | null = null;
   /**
    * Each baked ground tile. Its full-resolution colour (`c`, 1 MB) is kept for
    * at most GROUND_MAX tiles (`trimGround`); past that it is dropped (`c:
@@ -704,10 +722,13 @@ export class IsleEngine {
     this.canvas.style.display = "block";
     this.canvas.style.touchAction = "none";
     this.canvas.style.cursor = "grab";
+    // hidden until its first complete frame (`readyCheck`), then faded in
+    this.canvas.style.opacity = "0";
+    if (!opts.reducedMotion) this.canvas.style.transition = "opacity 0.3s";
     stage.appendChild(this.canvas);
     this.g = ctx2d(this.canvas);
     this.snow = opts.snow;
-    this.sprites = makeSprites(this.snow);
+    this.sprites = spritesFor(this.snow);
     this.lease = opts.workers ? leaseBakePool() : null;
     this.art = this.newArt();
     this.solids = new SolidMasks(this.lease?.pool ?? null, (err) => {
@@ -786,6 +807,7 @@ export class IsleEngine {
     }
     this.bindInput();
     this.raf = requestAnimationFrame(() => this.frame());
+    performance.mark("isle:engine", { detail: { resume: !!this.resume } });
   }
 
   dispose(): void {
@@ -911,7 +933,7 @@ export class IsleEngine {
     if (snow === this.snow) return;
     this.fadeFromNow();
     this.snow = snow;
-    this.sprites = makeSprites(snow);
+    this.sprites = spritesFor(snow);
     this.furniture?.setSprites(this.sprites);
     this.art.stop();
     this.art = this.newArt();
@@ -975,6 +997,7 @@ export class IsleEngine {
     apps: readonly IsleApp[],
   ): void {
     if (this.M !== M) {
+      performance.mark("isle:world");
       this.M = M;
       this.furniture = new FurnitureStore(M, this.sprites);
       this.tileCache.clear();
@@ -1062,8 +1085,27 @@ export class IsleEngine {
     const placement = this.placement;
     const furniture = this.furniture;
     if (!M || !placement || !furniture) return;
-    const shown = this.residents.filter((r) => !this.hidden.has(r.id));
-    const layout = layoutWorld(M, placement, shown);
+    // (laid out once per input: furniture landing realizes the same world again)
+    const L = this.laid;
+    const layout =
+      L &&
+      L.M === M &&
+      L.placement === placement &&
+      L.residents === this.residents &&
+      L.hidden === this.hidden
+        ? L.layout
+        : layoutWorld(
+            M,
+            placement,
+            this.residents.filter((r) => !this.hidden.has(r.id)),
+          );
+    this.laid = {
+      M,
+      placement,
+      residents: this.residents,
+      hidden: this.hidden,
+      layout,
+    };
     // each island's furniture laid out in the workers first (the scene reads it)
     if (this.awaitFurniture(M, furniture, layout.islands)) return;
     const buildings: SceneBuilding[] = layout.buildings.map((pb) => {
@@ -1104,6 +1146,7 @@ export class IsleEngine {
       if (!scene.items.has(k)) dirty.push(bb);
     });
     this.invalidate(dirty);
+    if (!this.scene) performance.mark("isle:scene");
     this.layout = layout;
     this.scene = scene;
     this.wells = wellsOf(layout);
@@ -1489,6 +1532,7 @@ export class IsleEngine {
     if (!pat) throw new Error("isle renderer: no ocean pattern");
     this.oceanPat = pat;
     this.oceanJob = null;
+    performance.mark("isle:ocean");
     for (const e of this.tileCache.values()) e.stale = true;
   }
 
@@ -1518,6 +1562,7 @@ export class IsleEngine {
     if (!this.seaNext?.step(left)) return;
     this.sea = this.seaNext;
     this.seaNext = null;
+    performance.mark("isle:sea");
     for (const e of this.tileCache.values()) e.stale = true;
   }
 
@@ -1539,6 +1584,7 @@ export class IsleEngine {
       if (r.done) {
         this.previews.set(j.I.id, r.value);
         this.previewJobs.splice(i, 1);
+        if (!this.previewJobs.length) performance.mark("isle:previews");
         for (const k of this.groundKeys) {
           if (this.ground.has(k)) continue;
           const [tx, ty] = k.split(":").map(Number) as [number, number];
@@ -1546,7 +1592,7 @@ export class IsleEngine {
         }
       } else i++;
     }
-    if (this.previewJobs.length || !left()) return this.readyCheck();
+    if (this.previewJobs.length || !left()) return;
     // the buildings about the view painted ahead, nearest first, so a tile
     // reaching several never paints them all in one frame
     const near = this.buildings
@@ -1564,7 +1610,7 @@ export class IsleEngine {
           Math.hypot(b.x - view[4]!, b.y - view[5]!),
       );
     for (const b of near) {
-      if (!left()) return this.readyCheck();
+      if (!left()) return;
       this.art.bake(b);
     }
     const cand: [number, string][] = [];
@@ -1583,7 +1629,7 @@ export class IsleEngine {
         Math.hypot(cx - view[4]!, cy - view[5]!) +
           (inView ? 0 : 1e6) -
           (this.gJobs.has(k) ? 200 : 0) -
-          (homeT ? 1e7 : 0),
+          (homeT ? 5e5 : 0),
         k,
       ]);
     }
@@ -1610,39 +1656,68 @@ export class IsleEngine {
       while (!r.done && r.value !== WAIT && left()) r = j.it.next();
       if (r.done) {
         this.gJobs.delete(best);
+        this.loadCost.ground++;
         this.ground.set(best, { ...r.value, used: this.frameNo });
         this.dropLod(tx, ty);
       }
     }
-    this.readyCheck();
   }
 
   /**
-   * The title card waits for the home island's ground and the view the game
-   * opens on — the first time. Coming back, the island opens as play draws
-   * it, the islands' previews standing in for ground still baking: the
-   * player has seen it drawn before, and a view left far out (the whole
-   * island's ground, more than the engine keeps) would hold the card for
-   * half a minute or more.
+   * The canvas is revealed (and the title card's Start, or the cover coming
+   * back, let go) on the first frame whose whole view is drawn as it will stay:
+   * every tile in view built at the view's zoom from its finished inputs, and
+   * — the first time — the tiles of the view the game opens on, so Start shows
+   * a finished map. Nothing waits on what is not on screen (the rest of the
+   * home island's ground bakes on behind it).
    */
-  private readyCheck(): void {
+  private readyCheck(lod: number): void {
     if (this.readySent || this.previewJobs.length || !this.layout) return;
-    const home = this.layout.islands.find((I) => I.home);
-    if (!home) return;
-    if (!this.resume) {
-      const homeDone = this.groundKeys.every((k) => {
-        if (this.ground.has(k)) return true;
-        const [tx, ty] = k.split(":").map(Number) as [number, number];
-        return !this.islandAt(tx, ty, true);
-      });
-      if (
-        !homeDone ||
-        !this.openingTiles().every(([tx, ty]) => this.tileFinal(tx, ty))
-      )
-        return;
-    }
+    if (!this.layout.islands.some((I) => I.home)) return;
+    const { cam, vw, vh } = this;
+    const hw = vw / 2 / cam.z;
+    const hh = vh / 2 / cam.z;
+    for (
+      let ty = Math.floor((cam.y - hh) / TILE);
+      ty <= Math.floor((cam.y + hh) / TILE);
+      ty++
+    )
+      for (
+        let tx = Math.floor((cam.x - hw) / TILE);
+        tx <= Math.floor((cam.x + hw) / TILE);
+        tx++
+      ) {
+        const e = this.tileCache.get(`${lod}:${tx}:${ty}`);
+        if (!e || e.stale || !e.final) return;
+      }
+    if (
+      !this.resume &&
+      !this.openingTiles().every(([tx, ty]) => this.tileFinal(tx, ty))
+    )
+      return;
     this.readySent = true;
+    this.revealed = true;
+    this.canvas.style.opacity = "1";
+    performance.mark("isle:ready", {
+      detail: {
+        ...this.loadCost,
+        groundKeys: this.groundKeys.length,
+        islands: this.layout.islands.length,
+      },
+    });
     this.hooks.onReady();
+  }
+
+  /**
+   * Whether a tile built now would be final (`paintGround`): the sea's texture
+   * and colour are in, the islands' previews too, and its ground is baked
+   * (unless no land reaches it). Before the reveal nothing else is built: a
+   * tile no one sees would only be built again.
+   */
+  private inputsFinal(tx: number, ty: number): boolean {
+    if (!this.seaFinal() || this.previewJobs.length) return false;
+    const k = tileKey(tx, ty);
+    return !!this.ground.get(k)?.c || !this.groundKeySet.has(k);
   }
 
   /**
@@ -1743,9 +1818,9 @@ export class IsleEngine {
         ey - sy,
       );
     }
+    // no land reaches it (`groundKeys`): the sea and the previews over it are all it will ever have
     return (
-      this.seaFinal() &&
-      !this.islandAt(Math.floor(X0 / GT), Math.floor(Y0 / GT))
+      this.seaFinal() && !this.previewJobs.length && !this.groundKeySet.has(k)
     );
   }
 
@@ -1807,7 +1882,11 @@ export class IsleEngine {
     if (!filled) o = null; // nothing stands here: no object layer to keep or draw
     const key = `${lod}:${tx}:${ty}`;
     const old = this.tileCache.get(key);
-    if (old) this.tilePixels -= old.px;
+    this.loadCost.tiles++;
+    if (old) {
+      this.tilePixels -= old.px;
+      this.loadCost.rebuilt++;
+    }
     const e: Tile = {
       c,
       o,
@@ -2969,8 +3048,11 @@ export class IsleEngine {
     //    while something (another zoom's tile, or the stale one) can stand in
     const ccx = cam.x / TILE - 0.5;
     const ccy = cam.y / TILE - 0.5;
+    // (and one drawn short of final whose inputs are in since: nothing else would build it again)
+    const due = (e: Tile | null, tx: number, ty: number) =>
+      !e || e.stale || (!e.final && this.inputsFinal(tx, ty));
     const todo = inView
-      .filter((v) => !v.e || v.e.stale)
+      .filter((v) => due(v.e, v.tx, v.ty))
       .sort(
         (a, b) =>
           (a.tx - ccx) ** 2 +
@@ -2980,6 +3062,8 @@ export class IsleEngine {
     let built = 0;
     for (const v of todo) {
       if (performance.now() >= budget) break;
+      // before the reveal no one sees a tile: each is built once, final
+      if (!this.revealed && !this.inputsFinal(v.tx, v.ty)) continue;
       if (this.started && built >= 3 && (v.e || v.fb)) continue;
       // its ground's colour was dropped and bakes again: another zoom's tile stands in till then, not one from the coarse preview
       if (
@@ -2990,6 +3074,38 @@ export class IsleEngine {
       v.e = this.buildTile(lod, v.tx, v.ty);
       built++;
     }
+    // on the title card, also build the tiles of the view the game opens on, so Start shows a
+    // finished map; and, once shown, those one tile beyond the view, so its slow drift never
+    // brings one in unbuilt
+    if (!this.started) {
+      const ahead = (tx: number, ty: number) => {
+        const e = this.tileCache.get(`${lod}:${tx}:${ty}`) ?? null;
+        if (
+          due(e, tx, ty) &&
+          (this.revealed || this.inputsFinal(tx, ty)) &&
+          performance.now() < budget + 30
+        )
+          this.buildTile(lod, tx, ty);
+      };
+      for (const [tx, ty] of this.openingTiles()) ahead(tx, ty);
+      if (this.revealed)
+        for (let ty = ty0 - 1; ty <= ty1 + 1; ty++)
+          for (let tx = tx0 - 1; tx <= tx1 + 1; tx++)
+            if (tx < tx0 || tx > tx1 || ty < ty0 || ty > ty1) ahead(tx, ty);
+    }
+    // how much of the view is short of its final picture (User Timing, for load measurements:
+    // marked until play starts, so a long session never fills the page's timeline)
+    let short = 0;
+    for (const v of inView) if (!v.e || v.e.stale || !v.e.final) short++;
+    if (short !== this.viewShort && !this.started) {
+      this.viewShort = short;
+      performance.mark("isle:view", {
+        detail: { short, of: inView.length, shown: this.revealed },
+      });
+    }
+    this.readyCheck(lod);
+    // nothing is drawn until the whole view can be
+    if (!this.revealed) return;
     // 3. drawn: the tile, else the nearest zoom's, else the bare ground over the
     //    world's sea — drawn once under them all, the very colour the tile will have
     const sea = this.sea;
@@ -3025,13 +3141,6 @@ export class IsleEngine {
         g.restore();
       }
     }
-    // on the title card, also build the tiles of the view the game opens on, so Start shows a finished map
-    if (!this.started)
-      for (const [tx, ty] of this.openingTiles()) {
-        const e = this.tileCache.get(`${lod}:${tx}:${ty}`);
-        if ((!e || e.stale) && performance.now() < budget + 30)
-          this.buildTile(lod, tx, ty);
-      }
     const vis = (x: number, y: number, m = 80) =>
       x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m * 3;
 

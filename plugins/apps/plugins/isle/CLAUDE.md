@@ -33,11 +33,19 @@ Phase 5 is in: the bakes run in module workers, and the `dev` plugin's growth ex
   the time of day). One engine state, `setSnow`, the twin of `setTime`: everything baked for the other
   season is baked again. It flows into every bake — the ground's pixel colour (`groundPixel(…, snow)`, carried
   by the `ground` and `preview` worker jobs, so page and worker stay identical), the ground's texture, roads,
-  squares and lots (`paint.ts`), the scenery's sprites (`makeSprites(snow)`), and buildings: `PaintState.snow`
+  squares and lots (`paint.ts`), the scenery's sprites (`spritesFor(snow)`: one set per season for the page, shared by every engine), and buildings: `PaintState.snow`
   (each building lays the kit's `snow.cover` / `crown` / `cap` on its own roof), plus `snowCap` (`snow-cap.ts`)
   along the top of every baked painting's silhouette, so a building that lays none still reads wintry. Dusk
   and night are a tint over the frame: a snowy bake has no light of its own.
-- **Measuring**: `world-view/e2e/perf-sweep.ts` (long tasks before ready, a pan/zoom sweep's frames; `/isle`
+- **Never shown half-drawn.** The engine's canvas stays hidden until its first frame whose whole view is
+  final (every tile in view built at its zoom from baked ground, the sea's colour and texture and the
+  previews — and, the first time, the view the game opens on); only then does `onReady` fire (Start, or the
+  cover coming back). Before that a frame only bakes and builds, and builds no tile whose inputs are not in
+  (it would be built again). Nothing waits on what is off screen: the rest of the home island bakes on
+  behind it, and under the title card the tiles one beyond the drifting view are built ahead.
+- **Measuring**: `world-view/e2e/load-timeline.ts` (from the engine's creation to its complete view, on
+  opening and on coming back: the engine's `isle:*` User Timing marks, canvas samples, `--profile` for a
+  main-thread CPU profile), `world-view/e2e/perf-sweep.ts` (long tasks before ready, a pan/zoom sweep's frames; `/isle`
   or the exhibit at `--apps N`, `--bake workers|page`).
 
 Isle owns the world; each app owns its building (an `Isle.Building` contribution in its own

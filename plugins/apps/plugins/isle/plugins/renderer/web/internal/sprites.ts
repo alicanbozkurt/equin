@@ -908,12 +908,24 @@ export interface SpriteSet {
   readonly campStones: Sprite;
   /** The fire ring's near stones and logs alone, laid over the flame's foot each frame. */
   readonly campFront: Sprite;
-  /** The scene's stream, past the sprites (ripples, clouds, gulls, villagers draw from it). */
-  readonly rnd: Rnd;
+}
+
+const SPRITE_SETS = new Map<boolean, SpriteSet>();
+
+/**
+ * The scenery's sprites for a season: one set for every engine on the page.
+ * They are painted from fixed seeds and never painted on once made, so an
+ * island opened again (or a season toggled back) draws the very same set
+ * rather than painting it all again.
+ */
+export function spritesFor(snow: boolean): SpriteSet {
+  let set = SPRITE_SETS.get(snow);
+  if (!set) SPRITE_SETS.set(snow, (set = makeSprites(snow)));
+  return set;
 }
 
 /** `snow`: the December set — the same sprites in the same boxes, under snow. */
-export function makeSprites(snow: boolean): SpriteSet {
+function makeSprites(snow: boolean): SpriteSet {
   const rnd = seeded(20251111);
   const rocks = Array.from({ length: ROCK_COUNT }, (_, i) => {
     const s = rockSize(i);
@@ -1116,6 +1128,5 @@ export function makeSprites(snow: boolean): SpriteSet {
     ferry,
     campStones,
     campFront,
-    rnd,
   };
 }

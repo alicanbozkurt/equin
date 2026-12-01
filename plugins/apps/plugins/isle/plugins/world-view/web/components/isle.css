@@ -451,6 +451,21 @@
   opacity: 1;
   transform: none;
 }
+.isle-iris.isle-back {
+  /* coming back: the island behind it is drawn, so it closes quicker than it opened */
+  transition-duration: 0.6s;
+  /* left some other way than a door: the island's own night, closing on the middle */
+  background: var(--isle-hue, #0d1420);
+}
+.isle-iris.isle-back:not(.isle-on) {
+  pointer-events: none;
+}
+.isle-iris.isle-back .isle-iris-app {
+  transition: opacity 0.25s, transform 0.25s;
+}
+.isle-iris.isle-back:not(.isle-on) .isle-iris-app {
+  transform: scale(0.9);
+}
 .isle-iris-app svg {
   font-size: 96px;
   display: block;
