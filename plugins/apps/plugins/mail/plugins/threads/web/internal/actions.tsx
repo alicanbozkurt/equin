@@ -8,8 +8,16 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { TagPickerPopover } from "@plugins/tag-tree/plugins/picker/web";
+import type {
+  DataViewRowEntry,
+  DataViewSection,
+  DataViewSectionSet,
+} from "@plugins/primitives/plugins/data-view/core";
+import { encodeFilter } from "@plugins/network/plugins/live/plugins/filter/core";
+import { setMailPin } from "@plugins/apps/plugins/mail/plugins/pins/core";
 import {
   applyMailOp,
+  applyMailSpanOp,
   applyMailThreadOp,
   inMailTrash,
   mailOpColumns,
@@ -28,9 +36,14 @@ const restoreIcon = symbol("restore-from-trash");
 const notSpamIcon = symbol("report-off");
 const readIcon = symbol("drafts");
 const unreadIcon = symbol("mark-email-unread");
+const pinIcon = symbol("keep");
+const doneAllIcon = symbol("done-all");
 
 /** The facts a triage op reads of a thread (any row of `mail.threads`). */
-export type MailActionRow = Pick<MailThreadRow, "id" | "mailboxes" | "unread">;
+export type MailActionRow = Pick<
+  MailThreadRow,
+  "id" | "mailboxes" | "unread" | "pinned"
+>;
 
 /** How each op reads in a toast, for `n` threads. */
 function sentence(op: MailThreadOp, n: number): string {
@@ -73,6 +86,12 @@ export function useMailActions(): {
     op: MailThreadOp,
     opts?: { toast?: boolean },
   ) => void;
+  runSpan: (
+    whole: DataViewSectionSet,
+    loaded: readonly string[],
+    op: MailThreadOp,
+  ) => void;
+  pin: (id: string, pinned: boolean) => void;
 } {
   const fetchEndpoint = useFetchEndpoint();
   const toast = useToast();
@@ -121,7 +140,148 @@ export function useMailActions(): {
       },
     });
   };
-  return { run };
+  /**
+   * Done all: `op` on a section's whole set (`whole`, rows not loaded
+   * included), pinned threads left out — the server reads the set and
+   * answers what it acted on. `loaded` (the section's loaded threads the op
+   * changes, pinned ones left out) are drawn at once; the rest move as the
+   * server's notification arrives.
+   */
+  const runSpan = (
+    whole: DataViewSectionSet,
+    loaded: readonly string[],
+    op: MailThreadOp,
+  ) => {
+    const where =
+      whole.where === undefined
+        ? undefined
+        : encodeFilter(whole.where, mailThreads.filterable);
+    const sent = writeRows(mailThreads, {
+      ids: loaded,
+      columns: mailOpColumns(op),
+      apply: (row) => applyMailOp(row, op),
+      send: () =>
+        fetchEndpoint(
+          applyMailSpanOp,
+          {},
+          {
+            body: {
+              ...(where === undefined ? {} : { where }),
+              from: whole.from,
+              to: whole.to,
+              op,
+            },
+          },
+        ),
+    });
+    sent.then(({ ids, kept, undo }) => {
+      if (ids.length === 0) {
+        toast({
+          type: "mail-op",
+          title:
+            kept > 0
+              ? `Nothing to mark done · ${kept} pinned kept`
+              : "Nothing to mark done",
+          description: "",
+          category: "confirmations",
+          replaces: "mail-op",
+        });
+        return;
+      }
+      toast({
+        type: "mail-op",
+        title:
+          sentence(op, ids.length) + (kept > 0 ? ` · ${kept} pinned kept` : ""),
+        description: "",
+        category: "confirmations",
+        replaces: "mail-op",
+        liveAction: {
+          label: "Undo",
+          onClick: () => {
+            for (const u of undo) send(u.ids, u.op).catch(failed);
+          },
+        },
+      });
+    }, failed);
+  };
+  /** Pins or unpins one thread: drawn at once, then stored. */
+  const pin = (id: string, pinned: boolean) => {
+    writeRows(mailThreads, {
+      ids: [id],
+      columns: ["pinned"],
+      apply: (row) => ({ ...row, pinned }),
+      send: () =>
+        fetchEndpoint(setMailPin, {}, { body: { threadId: id, pinned } }),
+    }).catch(failed);
+  };
+  return { run, runSpan, pin };
+}
+
+/** The threads of a section's loaded entries (fold rows' members included). */
+function entryThreads(
+  entries: readonly DataViewRowEntry<unknown>[],
+): MailThreadRow[] {
+  return entries.flatMap((e) => [
+    ...(e.foldGroup === undefined ? [e.row as MailThreadRow] : []),
+    ...entryThreads(e.children ?? []),
+  ]);
+}
+
+/**
+ * What a day section's Done all acts on, or `null` when it offers none: its
+ * whole set (`whole`, rows not loaded included — known on a live read
+ * grouped by date) and its loaded threads the Done changes, pinned ones left
+ * out (drawn at once). Offered while one such loaded thread exists. Plain,
+ * so `headerActions` answers `null` for a section with nothing to offer.
+ */
+export function sectionDoneAll(
+  section: DataViewSection<unknown>,
+  whole: DataViewSectionSet | null,
+): { whole: DataViewSectionSet; loaded: string[] } | null {
+  if (whole === null) return null;
+  // The day's own threads as drawn: a fold row in it may hold members of
+  // other days, which the server's span leaves alone — so does the prediction.
+  const inSpan = entryThreads(section.entries).filter((t) => {
+    const at = t.date.getTime();
+    return (
+      (whole.from === null || at >= whole.from) &&
+      (whole.to === null || at < whole.to)
+    );
+  });
+  const newest = Math.max(...inSpan.map((t) => t.date.getTime()));
+  const loaded = inSpan
+    .filter(
+      (t) =>
+        primaryMailAction(t.mailboxes).op === "archive" && t.pinned !== true,
+    )
+    .map((t) => t.id);
+  if (loaded.length === 0) return null;
+  // The span ends just past the newest thread drawn in it: mail that arrived
+  // since (not on screen yet) is not swept up; older threads not loaded are.
+  const to = whole.to === null ? newest + 1 : Math.min(whole.to, newest + 1);
+  return { whole: { ...whole, to }, loaded };
+}
+
+/**
+ * A day section's Done all (the prototype's, in the section header): Done on
+ * every conversation of the section — the whole day, not only the rows
+ * loaded — but the pinned ones, with Undo.
+ */
+export function SectionDoneAll({
+  target,
+}: {
+  target: { whole: DataViewSectionSet; loaded: string[] };
+}): ReactNode {
+  const { runSpan } = useMailActions();
+  return (
+    <Button
+      variant="ghost"
+      onClick={() => runSpan(target.whole, target.loaded, { kind: "archive" })}
+    >
+      <Icon icon={doneAllIcon} />
+      Done all
+    </Button>
+  );
 }
 
 /** The icon of a thread's primary action. */
@@ -153,8 +313,9 @@ export function ThreadActions({
    */
   onLeave?: () => void;
 }): ReactNode {
-  const { run } = useMailActions();
+  const { run, pin } = useMailActions();
   const primary = primaryMailAction(row.mailboxes);
+  const pinned = row.pinned === true;
   const leave = (op: MailThreadOp) => {
     // Leave first: the reader steps on over the list as it was drawn.
     onLeave?.();
@@ -162,6 +323,18 @@ export function ThreadActions({
   };
   return (
     <Line className="gap-2xs">
+      {/* Pin: kept out of a Done all; only where Done is the thread's action (the Inbox). */}
+      {primary.op === "archive" ? (
+        <IconButton
+          icon={pinIcon}
+          label={pinned ? "Unpin" : "Pin"}
+          tooltip={
+            pinned ? "Unpin" : "Pin: keep it in the Inbox through Done all"
+          }
+          active={pinned}
+          onClick={() => pin(row.id, !pinned)}
+        />
+      ) : null}
       <LabelPicker ids={[row.id]} selected={row.mailboxes} />
       {place === "reader" ? (
         <IconButton

@@ -77,7 +77,7 @@ export const serverContributors: Readonly<Record<string, readonly string[]>> = {
   "live.columns.scoped": ["primitives/plugins/data-view/plugins/custom-columns"],
   "mail.enricher": ["apps/plugins/mail/plugins/cache","apps/plugins/mail/plugins/sorting#machine"],
   "mail.provider": ["apps/plugins/mail/plugins/providers/plugins/gmail","apps/plugins/mail/plugins/providers/plugins/local"],
-  "mail.row-deriver": ["apps/plugins/mail/plugins/sorting"],
+  "mail.row-deriver": ["apps/plugins/mail/plugins/pins","apps/plugins/mail/plugins/sorting"],
   "mail.sorting-rule": ["apps/plugins/mail/plugins/sorting/plugins/rules"],
   "mandateCapability": ["conversations/plugins/conversation-view/plugins/push-and-exit","conversations/plugins/conversation-view/plugins/push-and-exit/plugins/handoff","conversations/plugins/self-compact","tasks","tasks#machine","tasks/plugins/decisions","tasks/plugins/orchestration/plugins/message","tasks/plugins/orchestration/plugins/watch#machine","tasks/plugins/outcome-report#machine","tasks/plugins/supervisor-roles","tasks/plugins/supervisor-run","tasks/plugins/task-mandate/plugins/manage-grant"],
   "mandateDefinition": ["tasks/plugins/mandate-presets","tasks/plugins/supervisor-roles"],

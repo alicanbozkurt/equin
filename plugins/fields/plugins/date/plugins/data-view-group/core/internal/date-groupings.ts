@@ -41,6 +41,7 @@ import type {
   FieldGrouping,
   FieldValue,
   GroupBucket,
+  GroupBucketSpan,
   GroupingPlanContext,
   GroupingRow,
 } from "@plugins/primitives/plugins/data-view/core";
@@ -139,6 +140,21 @@ function dayOf(
 }
 
 /**
+ * A bucket's span `[from, to)` in epoch ms (`GroupBucket.span`), or nothing
+ * over a field with an all-day flag: its flagged rows are dates held at UTC
+ * midnight, so its buckets are no contiguous span of the column (the same
+ * reason the groupings are not `monotone` there — `instantsOnly`).
+ */
+function spanner(
+  ctx: GroupingPlanContext,
+): (from: Date | null, to: Date | null) => { span?: GroupBucketSpan } {
+  if (!instantsOnly(ctx.field)) return () => ({});
+  return (from, to) => ({
+    span: { from: from?.getTime() ?? null, to: to?.getTime() ?? null },
+  });
+}
+
+/**
  * The absolute name of a day outside the ±1 relative window, e.g. "Wed, May 20"
  * — with the year appended only when it differs from the year being viewed
  * from, which is the only case where it carries information.
@@ -178,31 +194,75 @@ function planSmart(ctx: GroupingPlanContext): Bucketer {
 
   const yearStart = new Date(today.getFullYear(), 0, 1);
   const nextYearStart = new Date(today.getFullYear() + 1, 0, 1);
+  const dayAfterTomorrow = addDays(today, 2);
+
+  // Each rung's span: from where the nearer rung ends to where the next one
+  // starts. A far rung's nominal start (the week, the month) may lie inside a
+  // nearer rung (proximity wins), so a span starts at the later of the two —
+  // the rungs then tile time with no overlap.
+  const span = spanner(ctx);
+  const later = (a: Date, b: Date) => (a.getTime() >= b.getTime() ? a : b);
+  const earlier = (a: Date, b: Date) => (a.getTime() <= b.getTime() ? a : b);
+  // Past rungs, nearest first: each ends where the nearer one starts.
+  const earlierWeekFrom = earlier(weekStart, yesterday);
+  const lastWeekFrom = earlier(lastWeekStart, earlierWeekFrom);
+  const earlierMonthFrom = earlier(monthStart, lastWeekFrom);
+  const lastMonthFrom = earlier(lastMonthStart, earlierMonthFrom);
+  const earlierYearFrom = earlier(yearStart, lastMonthFrom);
+  // Future rungs, nearest first: each starts where the nearer one ends.
+  const thisWeekTo = later(nextWeekStart, dayAfterTomorrow);
+  const nextWeekTo = later(weekAfterNextStart, thisWeekTo);
+  const thisMonthTo = later(nextMonthStart, nextWeekTo);
+  const nextMonthTo = later(monthAfterNextStart, thisMonthTo);
+  const laterYearTo = later(nextYearStart, nextMonthTo);
+  const B = {
+    today: { ...SMART.today, ...span(today, tomorrow) },
+    tomorrow: { ...SMART.tomorrow, ...span(tomorrow, dayAfterTomorrow) },
+    yesterday: { ...SMART.yesterday, ...span(yesterday, today) },
+    thisWeek: { ...SMART.thisWeek, ...span(dayAfterTomorrow, thisWeekTo) },
+    nextWeek: { ...SMART.nextWeek, ...span(thisWeekTo, nextWeekTo) },
+    thisMonth: { ...SMART.thisMonth, ...span(nextWeekTo, thisMonthTo) },
+    nextMonth: { ...SMART.nextMonth, ...span(thisMonthTo, nextMonthTo) },
+    laterYear: { ...SMART.laterYear, ...span(nextMonthTo, laterYearTo) },
+    later: { ...SMART.later, ...span(laterYearTo, null) },
+    earlierWeek: { ...SMART.earlierWeek, ...span(earlierWeekFrom, yesterday) },
+    lastWeek: { ...SMART.lastWeek, ...span(lastWeekFrom, earlierWeekFrom) },
+    earlierMonth: {
+      ...SMART.earlierMonth,
+      ...span(earlierMonthFrom, lastWeekFrom),
+    },
+    lastMonth: { ...SMART.lastMonth, ...span(lastMonthFrom, earlierMonthFrom) },
+    earlierYear: {
+      ...SMART.earlierYear,
+      ...span(earlierYearFrom, lastMonthFrom),
+    },
+    older: { ...SMART.older, ...span(null, earlierYearFrom) },
+  } satisfies Record<keyof typeof SMART, GroupBucket>;
 
   return (value, row) => {
     const day = toDay(value, row);
     if (day === null) return null;
 
-    if (isSameDay(day, today)) return SMART.today;
-    if (isSameDay(day, tomorrow)) return SMART.tomorrow;
-    if (isSameDay(day, yesterday)) return SMART.yesterday;
+    if (isSameDay(day, today)) return B.today;
+    if (isSameDay(day, tomorrow)) return B.tomorrow;
+    if (isSameDay(day, yesterday)) return B.yesterday;
 
     const ms = day.getTime();
     if (ms > today.getTime()) {
-      if (ms < nextWeekStart.getTime()) return SMART.thisWeek;
-      if (ms < weekAfterNextStart.getTime()) return SMART.nextWeek;
-      if (ms < nextMonthStart.getTime()) return SMART.thisMonth;
-      if (ms < monthAfterNextStart.getTime()) return SMART.nextMonth;
-      if (ms < nextYearStart.getTime()) return SMART.laterYear;
-      return SMART.later;
+      if (ms < nextWeekStart.getTime()) return B.thisWeek;
+      if (ms < weekAfterNextStart.getTime()) return B.nextWeek;
+      if (ms < nextMonthStart.getTime()) return B.thisMonth;
+      if (ms < monthAfterNextStart.getTime()) return B.nextMonth;
+      if (ms < nextYearStart.getTime()) return B.laterYear;
+      return B.later;
     }
 
-    if (ms >= weekStart.getTime()) return SMART.earlierWeek;
-    if (ms >= lastWeekStart.getTime()) return SMART.lastWeek;
-    if (ms >= monthStart.getTime()) return SMART.earlierMonth;
-    if (ms >= lastMonthStart.getTime()) return SMART.lastMonth;
-    if (ms >= yearStart.getTime()) return SMART.earlierYear;
-    return SMART.older;
+    if (ms >= weekStart.getTime()) return B.earlierWeek;
+    if (ms >= lastWeekStart.getTime()) return B.lastWeek;
+    if (ms >= monthStart.getTime()) return B.earlierMonth;
+    if (ms >= lastMonthStart.getTime()) return B.lastMonth;
+    if (ms >= yearStart.getTime()) return B.earlierYear;
+    return B.older;
   };
 }
 
@@ -211,6 +271,7 @@ function planDay(ctx: GroupingPlanContext): Bucketer {
   const fmt = ctx.format;
   const toDay = dayOf(ctx);
   const today = startOfDay(new Date(ctx.now));
+  const span = spanner(ctx);
   return (value, row) => {
     const day = toDay(value, row);
     if (day === null) return null;
@@ -218,12 +279,14 @@ function planDay(ctx: GroupingPlanContext): Bucketer {
       key: `day:${toISODay(day)}`,
       label: relativeDayLabel(day, today) ?? absoluteDayLabel(day, today, fmt),
       order: day.getTime(),
+      ...span(day, addDays(day, 1)),
     };
   };
 }
 
 /** Week: one section per `WEEK_STARTS_ON`-aligned week, named by its first day. */
 function planWeek(ctx: GroupingPlanContext): Bucketer {
+  const span = spanner(ctx);
   const fmt = ctx.format;
   const toDay = dayOf(ctx);
   const today = startOfDay(new Date(ctx.now));
@@ -235,12 +298,14 @@ function planWeek(ctx: GroupingPlanContext): Bucketer {
       key: `week:${toISODay(weekStart)}`,
       label: weekLabel(weekStart, today, fmt),
       order: weekStart.getTime(),
+      ...span(weekStart, addDays(weekStart, 7)),
     };
   };
 }
 
 /** Month: one section per calendar month, e.g. "May 2026". */
 function planMonth(ctx: GroupingPlanContext): Bucketer {
+  const span = spanner(ctx);
   const fmt = ctx.format;
   const toDay = dayOf(ctx);
   return (value, row) => {
@@ -253,12 +318,14 @@ function planMonth(ctx: GroupingPlanContext): Bucketer {
       key: `month:${toISODay(monthStart).slice(0, 7)}`,
       label: monthTitle(monthStart, fmt),
       order: monthStart.getTime(),
+      ...span(monthStart, addMonths(monthStart, 1)),
     };
   };
 }
 
 /** Year: one section per calendar year, e.g. "2026". */
 function planYear(ctx: GroupingPlanContext): Bucketer {
+  const span = spanner(ctx);
   const toDay = dayOf(ctx);
   return (value, row) => {
     const day = toDay(value, row);
@@ -268,6 +335,7 @@ function planYear(ctx: GroupingPlanContext): Bucketer {
       key: `year:${year}`,
       label: String(year),
       order: new Date(year, 0, 1).getTime(),
+      ...span(new Date(year, 0, 1), new Date(year + 1, 0, 1)),
     };
   };
 }

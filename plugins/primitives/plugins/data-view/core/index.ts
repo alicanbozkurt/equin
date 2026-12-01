@@ -115,6 +115,7 @@ export type {
   GroupingRow,
   GroupBucket,
   GroupBucketAncestor,
+  GroupBucketSpan,
   GroupByRule,
 } from "./internal/grouping";
 
@@ -160,6 +161,7 @@ export type {
   DataViewFoldByConfig,
   DataViewFoldLines,
   DataViewSection,
+  DataViewSectionSet,
   DataViewSectionIdentity,
   DataViewDeclaredSection,
   DataViewSectioning,

@@ -152,4 +152,30 @@ describe("data-view list: fold by a field", () => {
     });
     expect(screen.queryByText("Open news as a view")).toBeNull();
   });
+
+  it("draws the surface's actions on the fold row, each pressed apart from the row", () => {
+    const acted: string[] = [];
+    const { changes } = renderList({
+      foldBy: {
+        renderActions: (g) =>
+          g.valueKey === "news" ? null : (
+            <button
+              type="button"
+              onClick={() => acted.push(g.rows.map((r) => r.id).join("+"))}
+            >
+              Done all
+            </button>
+          ),
+      },
+    });
+    // A hover cluster mounts once its row is reached (row-actions).
+    for (const row of document.querySelectorAll("[data-fold-row]"))
+      fireEvent.pointerOver(row);
+    // One per group that offers it: news offers none.
+    expect(screen.getAllByText("Done all")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Done all"));
+    expect(acted).toEqual(["a+c+e"]);
+    // The action is no press on the row: nothing opened.
+    expect(changes).toEqual([]);
+  });
 });

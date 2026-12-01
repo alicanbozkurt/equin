@@ -10,6 +10,8 @@ import {
 import type {
   DataViewLockedView,
   DataViewReadFailure,
+  DataViewSection,
+  DataViewSectionSet,
 } from "@plugins/primitives/plugins/data-view/core";
 import { ResourceError } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
@@ -44,7 +46,11 @@ import { mailThreadPane } from "../panes";
 import { useSortFieldOverrides } from "../internal/sort-fields";
 import { ThreadItemActions } from "../slots";
 import { MailBulkActions } from "./thread-triage";
-import { useMailActions } from "../internal/actions";
+import {
+  SectionDoneAll,
+  sectionDoneAll,
+  useMailActions,
+} from "../internal/actions";
 import { mailThreadsStepper } from "../internal/stepper";
 import { MailSidebar } from "./mail-sidebar";
 import { MAIL_MEASURE, mailToolbar } from "./mail-toolbar";
@@ -156,6 +162,8 @@ export function MailScreen(): ReactNode {
         starred: { visible: false, filterable: false, groupable: false },
         hasAttachment: { label: "Attachment", visible: false },
         query: { visible: false, filterable: false, groupable: false },
+        // Drawn by the row itself (a quiet pin by the time).
+        pinned: { visible: false, groupable: false },
         ...sortFields,
       }),
     [options, run, sortFields],
@@ -249,10 +257,20 @@ export function MailScreen(): ReactNode {
       emptyState={<EmptyMail inbox={activeViewId === MAIL_INBOX_VIEW.id} />}
           itemActions={ThreadItemActions}
           selection={selection}
+          headerActions={doneAllAction}
     />
       </div>
     </PaneScroll>
   );
+}
+
+/** Each day's Done all, in its header (the whole day; pinned threads kept). */
+function doneAllAction(
+  section: DataViewSection<unknown>,
+  whole: DataViewSectionSet | null,
+): ReactNode {
+  const target = sectionDoneAll(section, whole);
+  return target === null ? null : <SectionDoneAll target={target} />;
 }
 
 /** What defines the label views, as one comparable string (counts left out). */

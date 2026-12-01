@@ -61,7 +61,22 @@ overlay start), as the prototype's `.pane` does.
   server answers, each thread as the cache held it). A failed send raises an
   error toast; nothing reverts silently. Actions take thread ids — the
   selection bar never reads the selected threads' rows.
-- **Where**: each row's hover cluster (`ThreadItemActions` "triage": Label,
+- **Done all** (each day section's header, the prototype's ✓✓): Done on the
+  WHOLE day — not only its loaded rows — but pinned threads, with Undo.
+  `headerActions` hands the section's `DataViewSectionSet` (the read's filter
+  and the day's span; data-view); `sectionDoneAll` offers it while a loaded
+  row of the day is in the Inbox and not pinned, and ends the span just past
+  the newest thread of the day drawn (mail that arrived since, not on screen
+  yet, is left; older ones not loaded are included); `runSpan` draws the
+  loaded ones of the day (a fold row's members of other days excluded) gone
+  at once and sends `POST /api/mail/threads/apply-span` (cache),
+  whose answer (ids, pinned kept, undo) makes the toast ("12 marked done ·
+  2 pinned kept").
+- **Pin** (`mail/pins`): the row's hover Pin / Unpin and the reader's, only
+  where the thread's action is Done (the Inbox); pinned, a quiet pin by the
+  row's time. It never moves the row. A pin ends when the thread leaves the
+  Inbox.
+- **Where**: each row's hover cluster (`ThreadItemActions` "triage": Pin, Label,
   Delete — not in the trash — and the primary action), the reader's bar
   (`panes.tsx`: the same plus Mark as read / unread; Done, Delete and the
   rest open the next thread of the list — the one below, else above, through

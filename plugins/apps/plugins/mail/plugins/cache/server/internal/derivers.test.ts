@@ -155,6 +155,7 @@ function harness() {
     id: "test",
     reads: { tables: [], reason: "test: in memory" },
     label: "Test",
+    reads: { tables: [], reason: "a test's memory" },
     summarized: async (_account, summaries) => {
       heard.push(...summaries);
     },
@@ -162,9 +163,13 @@ function harness() {
       new Map<string, Partial<MailDerivedRow>>(
         summaries.map((s) => [
           s.id,
-          s.messages.some((m) => m.list.listId !== null)
-            ? { bundle: "code", needsYou: false, sortState: "sorted" }
-            : { bundle: null, needsYou: true, sortState: "sorted" },
+          {
+            ...(s.messages.some((m) => m.list.listId !== null)
+              ? { bundle: "code", needsYou: false, sortState: "sorted" }
+              : { bundle: null, needsYou: true, sortState: "sorted" }),
+            // t15 is pinned: a span op leaves it.
+            pinned: s.id === "t15",
+          },
         ]),
       ),
   });
@@ -234,5 +239,41 @@ describe("mail cache: row derivers and the residual", () => {
     const [row] = await h.cache.rows(["t27"]);
     expect(row!.bundle).toBe("code");
     expect(row!.sortState).toBe("sorted");
+  });
+});
+
+describe("mail cache: an op on a span (Done all)", () => {
+  const at = (minute: number) => Date.UTC(2026, 0, 1, 10, minute);
+
+  test("acts on every thread of the read in [from, to) but the pinned one, loaded or not", async () => {
+    const h = harness();
+    // Nothing read yet: the span op reads the window itself.
+    const done = await h.cache.applySpan(
+      { where: inbox, from: new Date(at(10)), to: new Date(at(20)) },
+      { kind: "archive" },
+    );
+    // t20 sits on `to` (exclusive), t10 on `from` (inclusive); t15 is pinned.
+    expect([...done.ids].sort()).toEqual(
+      ["t10", "t11", "t12", "t13", "t14", "t16", "t17", "t18", "t19"].sort(),
+    );
+    expect(done.kept).toBe(1);
+    expect(done.undo.length).toBeGreaterThan(0);
+    const left = (await h.cache.window(win(inbox, 30))).map((r) => r.id);
+    expect(left).toContain("t15");
+    expect(left).toContain("t20");
+    expect(left).toContain("t9");
+    expect(left).not.toContain("t12");
+  });
+
+  test("an unbounded end runs to the end of the read; a thread the op would not change is left out", async () => {
+    const h = harness();
+    await h.cache.apply(["t3"], { kind: "archive" });
+    const done = await h.cache.applySpan(
+      { where: undefined, from: null, to: new Date(at(5)) },
+      { kind: "archive" },
+    );
+    // t0..t4, t3 already out of the Inbox.
+    expect([...done.ids].sort()).toEqual(["t0", "t1", "t2", "t4"]);
+    expect(done.kept).toBe(0);
   });
 });

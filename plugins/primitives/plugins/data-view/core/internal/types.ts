@@ -28,7 +28,7 @@ import type {
   RowSelectionState,
 } from "@plugins/primitives/plugins/tree/core";
 import type { DataViewId } from "./define-data-view";
-import type { GroupByRule } from "./grouping";
+import type { GroupBucketSpan, GroupByRule } from "./grouping";
 import type { FieldOptionsWindow } from "./options-window";
 import type { FilterScope } from "./filter-scope";
 import type { Nesting } from "./nesting";
@@ -1218,6 +1218,32 @@ export interface DataViewSection<TRow> {
    * with no identity, the "None" section and the implicit section.
    */
   identity?: DataViewSectionIdentity;
+  /**
+   * The span of the grouped value the section holds (`GroupBucket.span`):
+   * present only on a bucket section whose grouping declares one (the date
+   * groupings). With the read's filter it names the section's WHOLE set,
+   * loaded or not ({@link DataViewSectionSet}).
+   */
+  span?: GroupBucketSpan;
+}
+
+/**
+ * A section's WHOLE set on a live source, rows not loaded yet included: the
+ * rows of the read `where` (the source's scope, the view's filter and its
+ * search, canonical over the collection's columns) whose `column` value lies
+ * in `[from, to)` — the read's order is on that column, so the set is one
+ * contiguous range of it. Handed to `DataViewProps.headerActions`, for an
+ * action on the whole section (Mail's "Done all" on Today): the consumer's
+ * server reads the range itself (and with it the read's own value semantics,
+ * which ANDing a clause onto `where` might change — Mail's `date` is the
+ * latest message matching the filter). Bounds are the span's numeric form
+ * (instants: epoch ms).
+ */
+export interface DataViewSectionSet {
+  where: Filter | undefined;
+  column: string;
+  from: number | null;
+  to: number | null;
 }
 
 /**
@@ -1367,6 +1393,14 @@ export interface DataViewFoldByConfig<TRow> {
    * grow (its loaded members are then a lower bound). Absent: not offered.
    */
   openAsView?: (group: DataViewFoldGroup<TRow>) => void;
+  /**
+   * The fold row's own actions (Mail's bundle: Done all over its members,
+   * its ⋯ menu), drawn in the row's hover cluster like a row's item actions;
+   * `null` for a group with nothing to offer. The members are
+   * `group.rows`; an action on members not loaded yet is the surface's
+   * (the read's `where` ∧ `by` = the value).
+   */
+  renderActions?: (group: DataViewFoldGroup<TRow>) => ReactNode;
 }
 
 /**
@@ -2733,8 +2767,16 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * A section-scoped affordance in each group header's hover cluster (a "+",
    * a "⋯" menu); `null` for a section with nothing to offer. Drawn by the
    * views rendering through `GroupedSections`.
+   *
+   * `whole` names the section's WHOLE set, rows not loaded included
+   * ({@link DataViewSectionSet}) — given on a live source's flat read whose
+   * section is a bucket with a `span` (a date grouping), `null` otherwise
+   * (in memory the section's rows are the whole set already).
    */
-  headerActions?: (section: DataViewSection<unknown>) => ReactNode;
+  headerActions?: (
+    section: DataViewSection<unknown>,
+    whole: DataViewSectionSet | null,
+  ) => ReactNode;
   /**
    * What each group header says about its section AT REST, trailing its
    * label run (the `+a −d` sums of a section of changed files); `null` for a

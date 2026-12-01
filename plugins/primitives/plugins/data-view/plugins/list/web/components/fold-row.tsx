@@ -35,6 +35,7 @@ const openViewIcon = symbol("filter-list");
  * aligned slots) and a chevron. A press opens it in place onto its members,
  * indented beneath it like attached rows; open while the read can grow, it
  * ends in "Open <value> as a view" when the surface says where that goes.
+ * The surface's `foldBy.renderActions` are its hover cluster.
  */
 export function FoldRow({
   entry,
@@ -57,6 +58,7 @@ export function FoldRow({
 }): ReactNode {
   const summary = foldBy?.renderSummary?.(group);
   const openAsView = foldBy?.openAsView;
+  const actions = foldBy?.renderActions?.(group) ?? null;
   const members = entry.children ?? [];
   return (
     <Stack gap="none" {...dataPart("dv.fold-row-group")}>
@@ -72,6 +74,7 @@ export function FoldRow({
         onClick={onToggle}
         aria-expanded={open}
         icon={<DataViewIdentityGlyph identity={group.identity} />}
+        {...(actions === null ? {} : { actions })}
       >
         <Text
           variant="label"

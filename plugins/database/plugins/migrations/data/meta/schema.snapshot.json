@@ -1,6 +1,6 @@
 {
-  "id": "6f95c8e8-0e58-4452-a287-04135944befd",
-  "prevId": "ebb280f6-8cb7-457e-b455-856c964d8b1c",
+  "id": "eb200e28-f174-408e-aa14-8b7c5c633621",
+  "prevId": "6f95c8e8-0e58-4452-a287-04135944befd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5322,6 +5322,46 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mail_pins": {
+      "name": "mail_pins",
+      "schema": "",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pinned_at": {
+          "name": "pinned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "mail_pins_account_id_thread_id_pk": {
+          "name": "mail_pins_account_id_thread_id_pk",
+          "columns": [
+            "account_id",
+            "thread_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

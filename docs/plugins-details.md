@@ -7485,6 +7485,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mail.threads:rows` (keyed, point)
             - Routes:
               - `POST /api/mail/threads/apply`
+              - `POST /api/mail/threads/apply-span`
               - `POST /api/mail/labels`
               - `PATCH /api/mail/labels/:id`
               - `DELETE /api/mail/labels/:id`
@@ -7520,6 +7521,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailThreadsRefusal`
             - Exports (values):
               - `applyMailOp`
+              - `applyMailSpanOp`
               - `applyMailThreadOp`
               - `createMailLabel`
               - `deleteMailLabel`
@@ -7553,12 +7555,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `apps/mail/compose`
+              - `apps/mail/pins`
               - `apps/mail/reader`
               - `apps/mail/sorting`
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
             - Endpoint callers:
               - `gmail`
+              - `pins`
               - `reader`
           - Exemptions:
             - Exempts itself from: `timer/no-unlisted-timer` — `server/internal/sync.ts` (sanctioned)
@@ -7757,6 +7761,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: 23 symbols — full list in [`plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md)
               - `apps/isle/buildings` ×23
             - Exports (values): `pillarBox`
+        - **`pins`** — Mail pins, server half: the mail_pins table (user data, kept in backups and forks — the provider has no pin), POST /api/mail/pins (pin or unpin a thread, its rows redrawn) and the Mail cache's row deriver answering every thread row's Pinned column — a pin held while the thread is in the Inbox, dropped once a summary shows it out (Done, Delete, Spam, here or in the provider's own app). A Done all over a section leaves pinned threads (cache, POST /api/mail/threads/apply-span).
+          - Server:
+            - Contributes: `mail.row-deriver` "Pins"
+            - Uses:
+              - `apps/mail/cache.defineMailRowDeriver`
+              - `apps/mail/cache.mailCache`
+              - `apps/mail/cache.MailRowDerivers`
+              - `database.db`
+              - `infra/endpoints.implement`
+            - DB schema: `plugins/apps/plugins/mail/plugins/pins/server/internal/tables.ts`
+            - Exports (values): `_mailPins`
+            - Routes: `POST /api/mail/pins`
+          - Core:
+            - Uses: `infra/endpoints.defineEndpoint`
+            - Exports (values): `setMailPin`
+          - Cross-plugin:
+            - Imported by: `apps/mail/threads`
         - **`provider`** — Mail providers, web half: the MailProviderUi.Connect slot — each provider kind's connect surface, drawn in place of a mail list or thread its account cannot answer (not connected) — MailProviderConnect renders the registered ones (several: each, one under the other). Registers the mail thread id kind (thread-<provider id>). Registers mail providers: MailProviders.Provider(definition) — a provider kind's id, capabilities, its pure compileQuery and open(accountId), which answers the account's one provider in this process, and the Postgres tables its own I/O reads (reads, required: the cache declares them as its loaders' reads) — and mailProviderById, the one lookup the cache uses by the id an account names.
           - Web:
             - Slots: `MailProviderUi.Connect`
@@ -7873,6 +7894,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/cache`
               - `apps/mail/compose`
               - `apps/mail/fixtures`
+              - `apps/mail/pins`
               - `apps/mail/providers/gmail`
               - `apps/mail/providers/local`
               - `apps/mail/reader`
@@ -27100,8 +27122,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 199 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×55
+    - Imported by: 200 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×56
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
@@ -40577,8 +40599,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 297 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
-          - `apps` ×92
+        - Imported by: 298 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+          - `apps` ×93
           - `conversations` ×37
           - `infra` ×24
           - `tasks` ×24
@@ -47421,22 +47443,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Types: `TestChangeFeedListenerOptions`
         - **`filter`** — The filter language's SQL half: renderOpSql renders one op's dialect-free template over a rendered target (operands as params cast to the domain's SQL type, lists as ONE array param), and filterSql compiles a whole and/or Filter tree over a column → rendered-SQL target map.
           - Cross-plugin:
-            - Imported by:
-              - `apps/deploy/analytics/collect`
-              - `apps/deploy/analytics/sessions`
-              - `apps/deploy/site-messages/inbox`
-              - `apps/deploy/site-subscribers/list`
-              - `apps/mail/cache`
-              - `apps/mail/provider`
-              - `apps/mail/providers/gmail`
-              - `apps/mail/providers/local`
-              - `fields/bool/filter`
-              - `fields/date/filter`
-              - `fields/enum/filter`
-              - `fields/location/filter`
-              - `fields/number/filter`
-              - `fields/tags/filter`
-              - `fields/text/filter`
+            - Imported by: 21 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
+              - `apps` ×9
+              - `fields` ×7
               - `infra/jobs`
               - `network/live`
               - `primitives/data-view`
@@ -57305,6 +57314,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewRenderProps`
           - `DataViewRowEntry`
           - `DataViewSection`
+          - `DataViewSectionSet`
           - `DataViewSettingContribution`
           - `DataViewSettingPromotion`
           - `DataViewSourceBundle`
@@ -57567,6 +57577,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSectionIdentity`
           - `DataViewSectioning`
           - `DataViewSectionPaging`
+          - `DataViewSectionSet`
           - `DataViewSurfaceChrome`
           - `DataViewToolbarSpec`
           - `DataViewViewEdits`
@@ -57603,6 +57614,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FoldRule`
           - `GroupBucket`
           - `GroupBucketAncestor`
+          - `GroupBucketSpan`
           - `GroupByRule`
           - `GroupEditConfig`
           - `GroupingPlanContext`

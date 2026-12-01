@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-mail-pins",
+  "description": "Mail pins: the user's own marks keeping a conversation in the Inbox through a Done all, stored by Mail (the provider has no pin).",
+  "private": true,
+  "version": "0.0.1"
+}

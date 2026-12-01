@@ -85,7 +85,7 @@ const MAIL_THREAD_FIELDS = {
    * no value on a row (always null).
    */
   query: nullable(textField({ label: "Search" })),
-  // ── Derived columns (Mail v2 sorting, design §1.5) ──
+  // ── Derived columns (Mail v2 sorting, design §1.5; pins) ──
   // Not the provider's: the cache answers them from its own tables (a
   // contributed `MailRowDerivers.Deriver`), so a filter on them is the
   // window's LOCAL RESIDUAL (`MAIL_DERIVED_COLUMNS`), checked per row over
@@ -125,6 +125,12 @@ const MAIL_THREAD_FIELDS = {
    * undated fact, or none.
    */
   when: nullable(dateField({ label: "Date in mail" })),
+  /**
+   * The user pinned the thread to keep it in the Inbox: a Done all over its
+   * section leaves it (`mail/pins`). A pin ends when the thread leaves the
+   * Inbox. Null: no pins deriver registered.
+   */
+  pinned: nullable(boolField({ label: "Pinned" })),
 };
 
 /**
@@ -140,6 +146,7 @@ export const MAIL_DERIVED_COLUMNS = {
   sortState: liveText(),
   kind: liveText(),
   when: liveInstant(),
+  pinned: liveBoolean(),
 } as const satisfies Filterable;
 
 /** The ops each derived column offers (beside `MAIL_QUERY_OPS`). */
@@ -150,6 +157,7 @@ export const MAIL_DERIVED_OPS = {
   sortState: ["eq", "ne", "in", "notIn", "isEmpty", "isNotEmpty"],
   kind: ["eq", "ne", "in", "notIn", "isEmpty", "isNotEmpty"],
   when: ["lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
+  pinned: ["eq", "ne"],
 } as const satisfies Record<
   keyof typeof MAIL_DERIVED_COLUMNS,
   readonly FilterOpId[]
@@ -168,6 +176,7 @@ export type MailDerivedRow = {
    * filterable.
    */
   fact: Readonly<Record<string, unknown>> | null;
+  pinned: boolean | null;
 };
 
 const MAIL_THREAD_CARRIED = {

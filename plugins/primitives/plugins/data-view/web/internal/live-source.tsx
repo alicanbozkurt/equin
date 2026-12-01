@@ -126,6 +126,14 @@ export interface FlatSourceView<TRow> extends SourceViewBase<TRow> {
   /** How the read pages; `complete` once every row of the query is loaded. */
   paging: DataViewPaging<TRow>;
   sectionOrder: "bucket" | "appearance";
+  /**
+   * What the read reads, while it reads: its canonical filter over the
+   * collection's columns (scope, view filter, search) and the column the
+   * view groups by (null: ungrouped) — what a section's whole set is named
+   * by (`DataViewSectionSet`). `null` while the read is not known (pending,
+   * an error) or loading (the rows drawn may still be a previous query's).
+   */
+  read: { where: Filter | undefined; groupColumn: string | null } | null;
 }
 
 /**
@@ -559,6 +567,7 @@ export function useLiveSource<TRow>(args: {
             waiting: null,
             paging: NOT_PAGING as DataViewPaging<TRow>,
             sectionOrder: "bucket",
+            read: null,
           },
     [loweringError],
   );
@@ -569,6 +578,19 @@ export function useLiveSource<TRow>(args: {
     lowering.kind === "ok" && lowering.grouped.kind === "rows"
       ? lowering.grouped.sectionOrder
       : "bucket";
+  const readWhere = lowering.kind === "ok" ? lowering.where : undefined;
+  const groupColumn =
+    lowering.kind === "ok" && plan && state.groupBy
+      ? (plan.columnOf.get(state.groupBy.fieldId) ?? null)
+      : null;
+  // Known only while the rows on screen ARE this read's: a query change keeps
+  // the previous rows drawn until its head loads, and an action on the whole
+  // set must never name a set other than the one shown.
+  const readKnown = lowering.kind === "ok" && !loading;
+  const read = useMemo(
+    () => (readKnown ? { where: readWhere, groupColumn } : null),
+    [readKnown, readWhere, groupColumn],
+  );
   const flatView = useMemo(
     (): FlatSourceView<TRow> => ({
       kind: "flat",
@@ -581,8 +603,10 @@ export function useLiveSource<TRow>(args: {
       waiting,
       paging: paging as DataViewPaging<TRow>,
       sectionOrder,
+      read,
     }),
     [
+      read,
       rows,
       ancestors,
       ancestorsPending,

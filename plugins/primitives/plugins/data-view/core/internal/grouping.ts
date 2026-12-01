@@ -146,6 +146,23 @@ export interface GroupBucket {
    *  is the user's rather than a declared token. Reaches its section as
    *  `DataViewSection.identity.swatch`. */
   readonly swatch?: string;
+  /**
+   * The values the bucket holds, as one half-open span `[from, to)` of the
+   * grouped value's numeric form (an instant: epoch ms; `null`: unbounded on
+   * that side) — declared only by a `monotone` grouping, whose buckets ARE
+   * contiguous spans of the value order. It reaches the section as
+   * `DataViewSection.span`, so an action on the WHOLE section (rows not loaded
+   * yet included — Mail's "Done all" on Today) can name what it covers
+   * (`DataViewSectionSet`). Absent: the bucket is no span (an enum value, a
+   * tag), or the grouping does not say.
+   */
+  readonly span?: GroupBucketSpan;
+}
+
+/** A bucket's values as a half-open span `[from, to)`; `null` = unbounded. */
+export interface GroupBucketSpan {
+  readonly from: number | null;
+  readonly to: number | null;
 }
 
 /** One ancestor of a nested {@link GroupBucket}: a section with its own

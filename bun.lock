@@ -858,6 +858,10 @@
       "name": "@equin/plugin-apps-mail-isle-building",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/mail/plugins/pins": {
+      "name": "@equin/plugin-apps-mail-pins",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/mail/plugins/provider": {
       "name": "@equin/plugin-apps-mail-provider",
       "version": "0.0.1",
@@ -9142,6 +9146,8 @@
     "@equin/plugin-apps-mail-fixtures": ["@equin/plugin-apps-mail-fixtures@workspace:plugins/apps/plugins/mail/plugins/fixtures"],
 
     "@equin/plugin-apps-mail-isle-building": ["@equin/plugin-apps-mail-isle-building@workspace:plugins/apps/plugins/mail/plugins/isle-building"],
+
+    "@equin/plugin-apps-mail-pins": ["@equin/plugin-apps-mail-pins@workspace:plugins/apps/plugins/mail/plugins/pins"],
 
     "@equin/plugin-apps-mail-provider": ["@equin/plugin-apps-mail-provider@workspace:plugins/apps/plugins/mail/plugins/provider"],
 

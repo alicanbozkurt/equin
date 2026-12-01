@@ -32,6 +32,7 @@ import {
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
 
 const attachIcon = symbol("attach-file");
+const pinIcon = symbol("keep");
 
 /** What a row needs besides its thread: the account's mailboxes, and whose names it shows. */
 /** How a label reads on a row: its `/` path and colour. */
@@ -165,6 +166,18 @@ export function ThreadRow({
       {listTime(thread.date, ctx.now, fmt)}
     </Text>
   );
+  // Pinned (kept through a Done all): a quiet pin by the time, faint ink.
+  const pin =
+    thread.pinned === true ? (
+      <RowIsland presses="row">
+        <Icon
+          icon={pinIcon}
+          className="size-3.5 text-faint-foreground"
+          aria-label="Pinned"
+          title="Pinned: Done all keeps it"
+        />
+      </RowIsland>
+    ) : null;
   // ONE grid, the prototype's `.row`: one line on a wide list (who in 164px,
   // the subject, the marks, the time in 76px); below 640px (the reader open
   // beside it) the same cells restack — who and the time, the subject under
@@ -194,8 +207,9 @@ export function ThreadRow({
         </div>
         {/* The time ends the row (`.row` last track), right-aligned. */}
         {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
-        <Line className="@max-[640px]/thread:col-start-2 @max-[640px]/thread:row-start-1">
+        <Line className="gap-xs @max-[640px]/thread:col-start-2 @max-[640px]/thread:row-start-1">
           <Fill />
+          {pin}
           {time}
         </Line>
       </div>

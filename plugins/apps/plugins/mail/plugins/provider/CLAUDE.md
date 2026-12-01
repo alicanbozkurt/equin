@@ -288,6 +288,7 @@ The cache and e2e tests run on it, never on Gmail.
     - `apps/mail/cache`
     - `apps/mail/compose`
     - `apps/mail/fixtures`
+    - `apps/mail/pins`
     - `apps/mail/providers/gmail`
     - `apps/mail/providers/local`
     - `apps/mail/reader`

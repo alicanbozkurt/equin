@@ -5,6 +5,9 @@ import type {
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { roleMailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import type { MailDerivedRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
+
+/** The derived columns sorting answers (the others are other derivers': pins). */
+export type SortingDerivedRow = Omit<MailDerivedRow, "pinned">;
 import { labelBundle } from "./bundles";
 import { matchRule, type MailSortRule } from "./rules";
 import { factWhen, type MailFact } from "./fact";
@@ -234,7 +237,7 @@ export function threadDerived(
   sorts: ReadonlyMap<string, MailMessageSort>,
   labelBundleOf: (labelIds: readonly string[]) => string | null,
   now: Date,
-): MailDerivedRow {
+): SortingDerivedRow {
   const received = s.messages.filter(isSortable);
   if (received.length === 0)
     return {

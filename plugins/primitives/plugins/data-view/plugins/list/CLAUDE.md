@@ -208,7 +208,9 @@ slots) and a chevron. A press toggles `foldGroupExpandKey(…)` in the view's
 expand map; open, its members are drawn beneath it, indented and folding
 with `FoldMotion` like attached rows (no rank, no drag), ending in "Open
 <value> as a view" when `foldBy.openAsView` is given and the count is a lower
-bound. A fold row is no row to select, step to (j / k), rank or drop on.
+bound. `foldBy.renderActions(group)` is its hover cluster (`Row`'s `actions`;
+a press on one never toggles the row). A fold row is no row to select, step
+to (j / k), rank or drop on.
 
 ## Grouping
 

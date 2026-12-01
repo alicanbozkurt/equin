@@ -314,6 +314,27 @@ function isForeignKeyViolation(err: unknown): boolean {
 }
 
 /** A cut key `[at ISO text, thread id]`, decoded. */
+/** A span op's page: the window read down the span, this many at a time. */
+const SPAN_PAGE = 100;
+/** The most threads one span op acts on (the apply endpoint's own bound). */
+export const SPAN_OP_MAX = 1000;
+
+/** A span op that would act on more than {@link SPAN_OP_MAX} threads: refused whole. */
+export class SpanTooLargeError extends Error {
+  constructor(max: number) {
+    super(
+      `This section holds more than ${max.toLocaleString("en-US")} conversations to act on; nothing was changed. Narrow the view (a label, a search) first.`,
+    );
+    this.name = "SpanTooLargeError";
+  }
+}
+
+function sameSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const s = new Set(a);
+  return b.every((x) => s.has(x));
+}
+
 function cutOf(key: LiveCutKey): { at: Date; id: string } {
   const [at, id] = key;
   if (at === null || at === undefined || id === null || id === undefined) {
@@ -380,6 +401,7 @@ const NOT_DERIVED: MailDerivedRow = {
   kind: null,
   when: null,
   fact: null,
+  pinned: null,
 };
 
 /** Every column the cache answers itself: the provider's query columns and the derived ones. */
@@ -483,6 +505,7 @@ function rowOf(
     kind: d.kind,
     when: d.when,
     fact: d.fact,
+    pinned: d.pinned,
   } as MailThreadRow;
 }
 
@@ -3261,6 +3284,65 @@ export function createMailCache(deps: MailCacheDeps) {
     });
   }
 
+  /**
+   * Done all (an op on a section's WHOLE set — DataView's
+   * `DataViewSectionSet`): `op` on every thread of the read `where` whose
+   * `date` (the read's: its latest message matching `where`) lies in
+   * `[from, to)`, threads not loaded on screen included — read through
+   * `window` from `to` down to `from`, filled from the provider as a list
+   * scrolled that far would be. Left out: a pinned thread (what a pin is
+   * for) and one the op would not change (Done on a thread already out of
+   * the Inbox). More than {@link SPAN_OP_MAX} to act on is refused whole,
+   * before anything is written.
+   */
+  async function applySpan(
+    set: { where: Filter | undefined; from: Date | null; to: Date | null },
+    op: MailThreadOp,
+  ): Promise<{ ids: string[]; kept: number; undo: MailOpUndo[] }> {
+    const ids: string[] = [];
+    let kept = 0;
+    let after: LiveCutKey | undefined =
+      set.to === null ? undefined : [set.to.toISOString(), ""];
+    for (;;) {
+      const rows = await window({
+        where: set.where,
+        limit: SPAN_PAGE,
+        ...(after === undefined ? {} : { after }),
+      });
+      for (const r of rows) {
+        const at = r.date.getTime();
+        if (set.to !== null && at >= set.to.getTime()) continue;
+        if (set.from !== null && at < set.from.getTime()) {
+          return finish();
+        }
+        const changed = applyMailOp(r, op);
+        if (
+          changed.unread === r.unread &&
+          sameSet(changed.mailboxes, r.mailboxes)
+        )
+          continue;
+        if (r.pinned === true) {
+          kept++;
+          continue;
+        }
+        ids.push(r.id);
+        if (ids.length > SPAN_OP_MAX) {
+          throw new SpanTooLargeError(SPAN_OP_MAX);
+        }
+      }
+      const last = rows.at(-1);
+      if (rows.length < SPAN_PAGE || last === undefined) return finish();
+      after = [last.date.toISOString(), last.id];
+    }
+    async function finish() {
+      return {
+        ids,
+        kept,
+        undo: ids.length === 0 ? [] : await apply(ids, op),
+      };
+    }
+  }
+
   async function applyHeld(
     a: Account,
     ids: readonly string[],
@@ -3715,8 +3797,14 @@ export function createMailCache(deps: MailCacheDeps) {
   return {
     /** The account's provider as last resolved (null before the first read): its push is the change signal. */
     currentProvider: (): MailProviderDefinition | null => current,
+    /**
+     * The account Mail reads now (its connection checked): what another
+     * plugin's own rows about it are keyed by (a pin).
+     */
+    accountId: async (): Promise<string> => (await account()).id,
     sender,
     apply,
+    applySpan,
     applyAtProvider,
     restoreThreads,
     createLabel,

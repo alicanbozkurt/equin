@@ -349,10 +349,12 @@ message processed once by an AI model").
   summarized?, rows }))` (`server/internal/derivers.ts`, `deps.derivers`).
   `summarized(account, summaries)` hears every summary `upsertSummaries`
   writes, awaited in that step (Mail sorting's stage 1); `rows(account,
-  summaries)` answers each thread's `MailDerivedRow`. Two derivers answering
-  one column of a thread throws. Registered: `mail/sorting`.
+  summaries)` answers each thread's `MailDerivedRow`; `reads` declares the
+  tables `rows` reads (in `mailCacheReads`, notified). Two derivers answering
+  one column of a thread throws. Registered: `mail/sorting`, `mail/pins`.
 - **The columns** (`core`, `MAIL_DERIVED_COLUMNS`): `bundle`, `needsYou`,
-  `sortState`, `kind`, `when` — per THREAD, null when no deriver answers;
+  `sortState`, `kind`, `when` (`mail/sorting`), `pinned` (`mail/pins`) — per
+  THREAD, null when no deriver answers;
   `fact` is carried (the cache does not know its kinds: its owner parses it). Ops:
   `MAIL_DERIVED_OPS`, part of `mail.threads`' `filterOps`.
 - **The split** (`splitWhere`): a window's canonical filter's root
@@ -424,6 +426,17 @@ message processed once by an AI model").
   name taken, a move under itself, a colour off the palette) is a 400. Not
   optimistic: the tag picker shows the relisted tree. The account status
   carries the provider's `mailboxColors` for the picker's palette.
+- **Done all: an op on a span** — `POST /api/mail/threads/apply-span`
+  (`applyMailSpanOp` → `mailCache.applySpan`): the op on a DataView section's
+  WHOLE set (`DataViewSectionSet`): every thread of the read `where` (encoded
+  canonically) whose `date` lies in `[from, to)`, rows never loaded included.
+  It reads the same `window` the list reads, from `to` down past `from` (100
+  a page, filled from the provider as a scroll that far would), so `date`
+  means what the list's sections mean (the latest message matching the
+  read). Left out: pinned threads (`kept` counts them) and threads the op
+  would not change. More than 1,000 to act on is refused whole (400,
+  `SpanTooLargeError`), nothing written; a refused read is a 400 too. Then
+  `apply(ids, op)`: answered with the ids and the undo ops.
 - **Undo is per thread, not per message**: it restores the thread's union
   facts on every message (Undo Done puts INBOX on each message of the
   thread, Undo mark-read marks each unread).
@@ -551,6 +564,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mail.threads:rows` (keyed, point)
   - Routes:
     - `POST /api/mail/threads/apply`
+    - `POST /api/mail/threads/apply-span`
     - `POST /api/mail/labels`
     - `PATCH /api/mail/labels/:id`
     - `DELETE /api/mail/labels/:id`
@@ -586,6 +600,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailThreadsRefusal`
   - Exports (values):
     - `applyMailOp`
+    - `applyMailSpanOp`
     - `applyMailThreadOp`
     - `createMailLabel`
     - `deleteMailLabel`
@@ -619,12 +634,14 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
 - Cross-plugin:
   - Imported by:
     - `apps/mail/compose`
+    - `apps/mail/pins`
     - `apps/mail/reader`
     - `apps/mail/sorting`
     - `apps/mail/thread-chip`
     - `apps/mail/threads`
   - Endpoint callers:
     - `gmail`
+    - `pins`
     - `reader`
 - Exemptions:
   - Exempts itself from: `timer/no-unlisted-timer` — `server/internal/sync.ts` (sanctioned)

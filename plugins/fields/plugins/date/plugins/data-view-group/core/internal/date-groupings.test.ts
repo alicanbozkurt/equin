@@ -117,9 +117,10 @@ describe("smart", () => {
 
   it("buckets every distance from the pinned day", () => {
     for (const [value, key, label, order] of cases) {
+      const { span: _span, ...b } = bucket("smart", value);
       expect({
         value: value.toDateString(),
-        ...bucket("smart", value),
+        ...b,
       }).toEqual({
         value: value.toDateString(),
         key,
@@ -224,6 +225,10 @@ describe("day", () => {
       key: "day:2026-05-20",
       label: "Wed, May 20",
       order: new Date(2026, 4, 20).getTime(),
+      span: {
+        from: new Date(2026, 4, 20).getTime(),
+        to: new Date(2026, 4, 21).getTime(),
+      },
     });
   });
 
@@ -253,6 +258,10 @@ describe("week", () => {
       key: "week:2026-05-11",
       label: "Week of May 11",
       order: new Date(2026, 4, 11).getTime(),
+      span: {
+        from: new Date(2026, 4, 11).getTime(),
+        to: new Date(2026, 4, 18).getTime(),
+      },
     });
   });
 
@@ -289,6 +298,10 @@ describe("month", () => {
       key: "month:2026-05",
       label: "May 2026",
       order: new Date(2026, 4, 1).getTime(),
+      span: {
+        from: new Date(2026, 4, 1).getTime(),
+        to: new Date(2026, 5, 1).getTime(),
+      },
     });
   });
 
@@ -304,6 +317,10 @@ describe("year", () => {
       key: "year:2026",
       label: "2026",
       order: new Date(2026, 0, 1).getTime(),
+      span: {
+        from: new Date(2026, 0, 1).getTime(),
+        to: new Date(2027, 0, 1).getTime(),
+      },
     });
   });
 
@@ -312,6 +329,46 @@ describe("year", () => {
       "year:2026",
     );
     expect(bucket("year", new Date(2027, 0, 1, 0, 0)).key).toBe("year:2027");
+  });
+});
+
+describe("spans", () => {
+  // Every case's bucket holds its value, and Smart's fifteen rungs tile time:
+  // sorted by start, each ends where the next begins, open at both ends.
+  const days = Array.from({ length: 900 }, (_, i) =>
+    at(2025, 1, 1 + i, (i * 7) % 24, (i * 13) % 60),
+  );
+  it("each bucket's span holds the value it was given", () => {
+    for (const id of ["smart", "day", "week", "month", "year"]) {
+      for (const d of days) {
+        const { span } = bucket(id, d);
+        expect(span).toBeDefined();
+        expect(span!.from === null || span!.from <= d.getTime()).toBe(true);
+        expect(span!.to === null || d.getTime() < span!.to).toBe(true);
+      }
+    }
+  });
+  it("smart's rungs tile time with no gap and no overlap", () => {
+    const spans = new Map<string, { from: number | null; to: number | null }>();
+    for (const d of days) {
+      const b = bucket("smart", d);
+      spans.set(b.key, b.span!);
+    }
+    expect(spans.size).toBe(15);
+    const sorted = [...spans.values()].sort(
+      (a, b) => (a.from ?? -Infinity) - (b.from ?? -Infinity),
+    );
+    expect(sorted[0]!.from).toBeNull();
+    expect(sorted.at(-1)!.to).toBeNull();
+    for (let i = 1; i < sorted.length; i++) {
+      expect(sorted[i]!.from).toBe(sorted[i - 1]!.to);
+    }
+  });
+  it("Today is today's local midnight to tomorrow's", () => {
+    expect(bucket("smart", at(2026, 5, 13)).span).toEqual({
+      from: new Date(2026, 4, 13).getTime(),
+      to: new Date(2026, 4, 14).getTime(),
+    });
   });
 });
 

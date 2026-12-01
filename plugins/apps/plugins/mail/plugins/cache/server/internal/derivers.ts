@@ -1,6 +1,6 @@
-import type { PgTable } from "drizzle-orm/pg-core";
 import { defineServerContribution } from "@plugins/framework/plugins/server-core/core";
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import type { PgTable } from "drizzle-orm/pg-core";
 import type { MailDerivedRow } from "../../core";
 
 // Row derivers: what the cache shows of a thread beyond its summary and its

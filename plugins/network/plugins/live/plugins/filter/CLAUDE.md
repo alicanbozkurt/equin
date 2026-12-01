@@ -87,22 +87,9 @@ renderOpSql("contains", "text", sql`${t.title}`, "abc");    // one op
 
 - Description: The filter language's SQL half: renderOpSql renders one op's dialect-free template over a rendered target (operands as params cast to the domain's SQL type, lists as ONE array param), and filterSql compiles a whole and/or Filter tree over a column → rendered-SQL target map.
 - Cross-plugin:
-  - Imported by:
-    - `apps/deploy/analytics/collect`
-    - `apps/deploy/analytics/sessions`
-    - `apps/deploy/site-messages/inbox`
-    - `apps/deploy/site-subscribers/list`
-    - `apps/mail/cache`
-    - `apps/mail/provider`
-    - `apps/mail/providers/gmail`
-    - `apps/mail/providers/local`
-    - `fields/bool/filter`
-    - `fields/date/filter`
-    - `fields/enum/filter`
-    - `fields/location/filter`
-    - `fields/number/filter`
-    - `fields/tags/filter`
-    - `fields/text/filter`
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×9
+    - `fields` ×7
     - `infra/jobs`
     - `network/live`
     - `primitives/data-view`

@@ -853,6 +853,15 @@ per-section affordance (a `+`, a `⋯` menu) to `GroupedSections` (list).
 
 - It sits in a nested `<RowActions pin={null}>`, hover-revealed (the count stays
   at rest).
+- **`whole`, its second argument — the section's WHOLE set**
+  (`DataViewSectionSet`, core): over a live source's flat read whose sections
+  are buckets with a `span` (`GroupBucket.span`, declared by a monotone
+  grouping — the date groupings), `{ where, column, from, to }`: the rows of
+  the read `where` (scope, filter, search; canonical) whose `column` lies in
+  `[from, to)`, loaded or not. `null` in memory (the rows are the whole set),
+  for sections in row order or declared ones, and without a span. The
+  consumer's server reads that range itself — Mail's Done all on Today
+  (`section-set.ts`; the read is `FlatSourceView.read`).
 - No click guard needed (`RowActions` stops propagation).
 - Not `hover-reveal` (that primitive defers to `row-actions` for row-action
   clusters).
@@ -1077,7 +1086,9 @@ fold line.
 - **`DataViewProps.foldBy`** (`DataViewFoldByConfig`, live sources too):
   `renderSummary(group)` — more on the fold row (Mail's peek and senders);
   `openAsView(group)` — the "Open <value> as a view" row at the end of an open
-  fold row while its count is a lower bound (absent: not offered).
+  fold row while its count is a lower bound (absent: not offered);
+  `renderActions(group)` — the fold row's own hover cluster (Mail's bundle
+  Done all), `null` for a group with nothing to offer.
 - **The setting**: the Fold rows section's "One row per" row (a pushed radio
   list of groupable fields, "Every row" first) — offered on a `foldsBy` view;
   picking a field drops `limit`, and "Show first" hides while `by` is set.
@@ -2854,6 +2865,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewRenderProps`
     - `DataViewRowEntry`
     - `DataViewSection`
+    - `DataViewSectionSet`
     - `DataViewSettingContribution`
     - `DataViewSettingPromotion`
     - `DataViewSourceBundle`
@@ -3116,6 +3128,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSectionIdentity`
     - `DataViewSectioning`
     - `DataViewSectionPaging`
+    - `DataViewSectionSet`
     - `DataViewSurfaceChrome`
     - `DataViewToolbarSpec`
     - `DataViewViewEdits`
@@ -3152,6 +3165,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `FoldRule`
     - `GroupBucket`
     - `GroupBucketAncestor`
+    - `GroupBucketSpan`
     - `GroupByRule`
     - `GroupEditConfig`
     - `GroupingPlanContext`
