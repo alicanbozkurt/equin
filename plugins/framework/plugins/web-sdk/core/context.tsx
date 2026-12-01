@@ -17,7 +17,13 @@ import type {
   WebCatalog,
   WebListEntry,
 } from "@plugins/framework/plugins/list-catalog/core";
-import { CatalogContext, catalogEntriesOf, indexCatalog } from "./catalog";
+import {
+  CatalogContext,
+  catalogContributorsIn,
+  catalogEntriesOf,
+  indexCatalog,
+} from "./catalog";
+import { useDeferredLoadComplete } from "./deferred-load-store";
 import {
   createPluginRegistry,
   excludingReader,
@@ -264,6 +270,53 @@ export function useFactsOf<P>(slot: SlotHandle): readonly EntryFact<P>[] {
     byList.set(entries, out);
   }
   return out as readonly EntryFact<P>[];
+}
+
+const LOADING: CompleteContributions = Object.freeze({ kind: "loading" });
+
+/** A slot's whole list, or that some of its entries have not registered yet. */
+export type CompleteContributions =
+  | { readonly kind: "loading" }
+  | { readonly kind: "ready"; readonly list: readonly Contribution[] };
+
+/**
+ * `slot`'s stamped contributions once EVERY entry the page's list catalog
+ * lists for it (kept to the enclosing view) has registered — `loading`
+ * before. For a reader that must never act on part of a list (a world laid
+ * out from every app's building): it waits for exactly the plugins that
+ * contribute, never for the whole deferred tier, whose drain holds every
+ * other app's code too.
+ *
+ * Where the catalog cannot say (a provider given none, a slot left out of
+ * it), and once the deferred tier has settled (a contributor that failed to
+ * load: its absence is reported by `catalogMismatches` and the plugin-load
+ * report), the list is whatever registered.
+ */
+export function useCompleteContributionsOf(
+  slot: SlotHandle,
+): CompleteContributions {
+  const reader = useContext(PluginRegistryContext);
+  const catalog = useContext(CatalogContext);
+  if (!reader) {
+    throw new Error("slot contributions must be read within PluginProvider");
+  }
+  const list = useRawContributions(slot);
+  const settled = useDeferredLoadComplete();
+  return useMemo((): CompleteContributions => {
+    if (settled) return { kind: "ready", list };
+    // (a slot whose declaring plugin has not loaded has no id to look up yet)
+    if (
+      catalog === null ||
+      slot.meta.catalog !== undefined ||
+      slot._pluginId === undefined
+    )
+      return LOADING;
+    return catalogContributorsIn(catalog, slot, list, (id) =>
+      reader.keeps(slot, id),
+    )
+      ? { kind: "ready", list }
+      : LOADING;
+  }, [reader, catalog, slot, list, settled]);
 }
 
 /**

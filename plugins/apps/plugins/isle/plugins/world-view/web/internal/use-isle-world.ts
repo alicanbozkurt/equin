@@ -86,6 +86,24 @@ function buildingOf(
   return s;
 }
 
+/**
+ * An `isle:input` User Timing mark the first time each of the world's inputs
+ * is in (detail `{ input }`), so the load timeline splits the wait before the
+ * world is handed to the engine (`world-view/e2e/load-timeline.ts`).
+ */
+function useInputMarks(inputs: Record<string, boolean>): void {
+  const seen = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    for (const [input, ready] of Object.entries(inputs))
+      if (ready && !seen.current.has(input)) {
+        seen.current.add(input);
+        performance.mark("isle:input", { detail: { input } });
+      }
+  });
+}
+
+const IN = { ready: () => true, loading: () => false, error: () => false };
+
 const TIMES = ["auto", "day", "dusk", "night"] as const;
 export const timeOf = (v: string): TimeOfDay | "auto" => {
   const t = TIMES.find((x) => x === v);
@@ -206,6 +224,19 @@ export function useIsleWorld(): IsleWorld {
     // eslint-disable-next-line reactive-server-io/no-reactive-server-io -- idempotent by construction: a compare-and-set batch every tab computes alike; the first lands, the rest answer `stale` and write nothing
     claim.mutate({ body: { world, writes: pending } });
   }, [pending, world, claim]);
+
+  useInputMarks({
+    config: foldResource(config, IN),
+    listed: foldResource(listed, IN),
+    categories: foldResource(categories, IN),
+    plots: stored !== null,
+    fonts: fonts === "ready",
+    glyphs: glyphs.kind === "ready",
+    buildings: buildings.kind === "ready",
+    residents: residents !== null,
+    shapes: shapes === "ready" && stored !== null,
+    placed: placed !== null && placed !== "loading" && !pending?.length,
+  });
 
   const base = combineResources({ config, listed, plots, categories });
   return foldResource(base, {

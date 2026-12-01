@@ -1016,8 +1016,13 @@ export class IsleEngine {
       this.districtPick.clear();
     }
     this.placement = placement;
-    this.apps = new Map(apps.map((a) => [a.id, a]));
-    this.residents = apps.map((a) => residentOf(a, a.spec));
+    // the same apps (a caller handing them over again, as a re-render does)
+    // keep their residents, and with them the layout (`realize`)
+    const prev = [...this.apps.values()];
+    if (prev.length !== apps.length || apps.some((a, i) => a !== prev[i])) {
+      this.apps = new Map(apps.map((a) => [a.id, a]));
+      this.residents = apps.map((a) => residentOf(a, a.spec));
+    }
     const s = this.settling;
     if (s?.awaiting && placement.occupant[s.b.appId] === s.awaiting) {
       this.settling = null;

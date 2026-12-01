@@ -7,7 +7,12 @@ import {
 import type { ComponentType } from "react";
 import { createPluginRegistry } from "./registry";
 import { defineRootSlot, defineSlot } from "./slots";
-import { catalogMismatches } from "./catalog";
+import {
+  catalogContributorsIn,
+  catalogMismatches,
+  indexCatalog,
+} from "./catalog";
+import { readerOf } from "./registry";
 import type { Contribution, LoadedPlugin } from "./types";
 
 const Root = defineRootSlot();
@@ -188,5 +193,41 @@ describe("catalogMismatches", () => {
       await catalogMismatches(registry, page, all, scopeLoadsMidway),
     ).toEqual([]);
     expect(joined).toBe(true);
+  });
+});
+
+describe("catalogContributorsIn", () => {
+  const a = Labels({ label: "A", component: Nothing });
+  const b = Labels({ label: "B", component: Nothing });
+  const catalog = indexCatalog({
+    lists: LISTS,
+    entries: [entry("owner.labels", "l1", a), entry("owner.labels", "l2", b)],
+    companionProviders: {},
+  });
+
+  it("is whole only once every contributor the catalog names has registered", () => {
+    const registry = createPluginRegistry();
+    registry.append([owner, plugin("l1", [a])]);
+    const reader = readerOf(registry);
+    expect(
+      catalogContributorsIn(catalog, Labels, reader.read(Labels), all),
+    ).toBe(false);
+    registry.append([plugin("l2", [b])]);
+    expect(
+      catalogContributorsIn(catalog, Labels, reader.read(Labels), all),
+    ).toBe(true);
+  });
+
+  it("does not wait for a contributor the reading view leaves out", () => {
+    const registry = createPluginRegistry();
+    registry.append([owner, plugin("l1", [a])]);
+    expect(
+      catalogContributorsIn(
+        catalog,
+        Labels,
+        readerOf(registry).read(Labels),
+        (id) => id !== "l2",
+      ),
+    ).toBe(true);
   });
 });

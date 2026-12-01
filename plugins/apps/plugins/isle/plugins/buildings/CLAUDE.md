@@ -38,8 +38,9 @@ with, and the generator that gives every app without bespoke art a building.
   `web/` only the contribution). That sub-plugin is Isle's code, not its
   app's (apps-core/app-preload's `appRootOf`): it loads and is preloaded with
   Isle, never in its own app's first paint. `useIsleBuildings()` reads them by app id and
-  stays `loading` until the deferred tier has settled — a plot is sized from
-  the building, so an app is never placed with a stand-in. No contribution: a
+  stays `loading` until every one the page's list catalog names has registered
+  (`Isle.Building.useComplete()`; never the rest of the deferred tier) — a plot
+  is sized from the building, so an app is never placed with a stand-in. No contribution: a
   `kitBuilding`.
 - **`kitBuilding(app, style, seed?)`** — the generator. `style` is one of the
   closed `BUILDING_STYLES` (workshop, atelier, music hall, homestead, archive,
@@ -151,7 +152,7 @@ every stroke by √2 (it cannot know the join), which the declared pads allow fo
 
 ## Plugin reference
 
-- Description: Isle's building contract (BuildingSpec: a declared footprint, preferred setting, sign, night lights, paint/animate on any 2D context), the watercolour-and-ink painting kit bespoke buildings reuse, and kitBuilding — a generated building per app, seeded from its id and shaped by its style (one of a closed set, picked by hashing a key). Its testing barrel measures a painter's ink without a canvas. Isle.Building: the slot an app contributes its bespoke building to (keyed by its AppRef, from its own isle-building sub-plugin); useIsleBuildings reads them by app id, loading until the deferred tier has settled.
+- Description: Isle's building contract (BuildingSpec: a declared footprint, preferred setting, sign, night lights, paint/animate on any 2D context), the watercolour-and-ink painting kit bespoke buildings reuse, and kitBuilding — a generated building per app, seeded from its id and shaped by its style (one of a closed set, picked by hashing a key). Its testing barrel measures a painter's ink without a canvas. Isle.Building: the slot an app contributes its bespoke building to (keyed by its AppRef, from its own isle-building sub-plugin); useIsleBuildings reads them by app id, loading until every contributor the page's list catalog names has registered.
 - Web:
   - Slots: `Isle.Building`
   - Slot contributors:

@@ -145,7 +145,7 @@ interface Mark {
 }
 
 async function readTimeline(page: Page, tag: string): Promise<string[]> {
-  const { marks, shots, lt } = await page.evaluate(() => {
+  const { marks, shots, lt, engineFromNav } = await page.evaluate(() => {
     const rec = (window as RecWindow).__isleLoad!;
     const all = performance
       .getEntriesByType("mark")
@@ -156,10 +156,16 @@ async function readTimeline(page: Page, tag: string): Promise<string[]> {
         detail: (m as PerformanceMark).detail as Mark["detail"],
       }));
     const t0 = [...all].reverse().find((m) => m.name === "isle:engine")!.t;
+    // the inputs this mount's world waited on: marked from the previous engine on
+    const prev =
+      [...all].reverse().filter((m) => m.name === "isle:engine")[1]?.t ?? 0;
     const shots = rec.shots.filter(([t]) => t >= t0);
     rec.shots = [];
     return {
-      marks: all.filter((m) => m.t >= t0).map((m) => ({ ...m, t: m.t - t0 })),
+      marks: all
+        .filter((m) => m.t >= t0 || (m.name === "isle:input" && m.t > prev))
+        .map((m) => ({ ...m, t: m.t - t0 })),
+      engineFromNav: t0,
       shots: shots.map(([t, u]) => [t - t0, u] as [number, string]),
       lt: rec.lt
         .filter(([t]) => t >= t0)
@@ -194,6 +200,10 @@ async function readTimeline(page: Page, tag: string): Promise<string[]> {
     x === undefined ? "—" : `${Math.round(x)} ms`;
   return [
     `  world ${f(at("isle:world"))} · scene ${f(at("isle:scene"))} · first frame ${f(views[0]?.t)} · ready ${f(ready)} · view complete ${f(complete)}`,
+    `  engine ${f(engineFromNav)} after navigation · inputs in (from the engine): ${marks
+      .filter((m) => m.name === "isle:input")
+      .map((m) => `${String(m.detail?.input)}@${Math.round(m.t)}`)
+      .join(" ")}`,
     `  previews ${f(at("isle:previews"))} · ocean texture ${f(at("isle:ocean"))} · sea colour ${f(at("isle:sea"))} · cost by ready ${JSON.stringify(marks.find((m) => m.name === "isle:ready")?.detail ?? null)}`,
     `  long tasks to complete: ${lt.filter(([t]) => t <= (complete ?? Infinity)).length} (sum ${f(sumLt(complete ?? Infinity))}, max ${f(Math.max(0, ...lt.filter(([t]) => t <= (complete ?? Infinity)).map(([, d]) => d)))})`,
     `  shown short of final after ready: ${shownShort.length ? shownShort.map((m) => `${m.detail?.short}/${m.detail?.of}@${Math.round(m.t)}`).join(" ") : "never"}`,

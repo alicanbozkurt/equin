@@ -6,6 +6,7 @@ import {
 } from "@plugins/framework/plugins/list-catalog/core";
 import type { SlotHandle } from "@plugins/framework/plugins/slot-declaration/core";
 import { readerOf, type PluginRegistry } from "./registry";
+import type { Contribution } from "./types";
 
 /**
  * The list catalog a page was shipped (`@composition-web-catalog`, kept to its
@@ -52,6 +53,23 @@ export function catalogEntriesOf(
   slot: SlotHandle,
 ): readonly WebListEntry[] {
   return catalog.entries.get(slot.id) ?? NO_ENTRIES;
+}
+
+/**
+ * Whether every plugin the catalog lists as contributing to `slot` — of those
+ * the reading view `keeps` — has registered a contribution in `list` (the
+ * slot's stamped contributions): the list is whole.
+ */
+export function catalogContributorsIn(
+  catalog: PageCatalog,
+  slot: SlotHandle,
+  list: readonly Contribution[],
+  keeps: (pluginId: string) => boolean,
+): boolean {
+  const registered = new Set<string | undefined>(list.map((c) => c._pluginId));
+  return catalogEntriesOf(catalog, slot).every(
+    (e) => !keeps(e.plugin) || registered.has(e.plugin),
+  );
 }
 
 /**

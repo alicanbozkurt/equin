@@ -1,4 +1,9 @@
-import { useFactsOf, useRawContributions, type EntryFact } from "./context";
+import {
+  useCompleteContributionsOf,
+  useFactsOf,
+  useRawContributions,
+  type EntryFact,
+} from "./context";
 import {
   recordCreatedSlot,
   slotIdFor,
@@ -22,12 +27,33 @@ export interface Slot<P> extends SlotHandle {
    * (`component`) is a compile error: an entry's code is its plugin's.
    */
   useFacts: Hook<() => readonly EntryFact<P>[]>;
+  /**
+   * The whole list, once every entry the page's list catalog lists for this
+   * slot has registered — `loading` before. Waits for exactly this slot's
+   * contributors, never for the rest of the deferred tier. For a reader that
+   * must not act on part of the list; `useContributions()` is the list as it
+   * grows.
+   */
+  useComplete: Hook<
+    () =>
+      | { readonly kind: "loading" }
+      | {
+          readonly kind: "ready";
+          readonly contributions: readonly SealContributions<P>[];
+        }
+  >;
 }
 
 // The sealed view of a slot's list, shared by every reader of that list: keyed
 // by the registry's array, which is stable while the slot is unchanged — so the
 // sealed array is stable too, across components and across plugin appends.
 const sealedByList = new WeakMap<readonly Contribution[], readonly unknown[]>();
+
+// The `ready` answer of `slot.useComplete()`, one per list: stable as the list is.
+const completeByList = new WeakMap<
+  readonly Contribution[],
+  { readonly kind: "ready"; readonly contributions: readonly unknown[] }
+>();
 
 function sealed(list: readonly Contribution[]): readonly unknown[] {
   let out = sealedByList.get(list);
@@ -158,6 +184,21 @@ export function defineSlot<P>(
   slot.useFacts = () =>
     // eslint-disable-next-line react-hooks/rules-of-hooks -- method named useFacts; ESLint doesn't recognize object.useX as a hook
     useFactsOf<P>(slot);
+  slot.useComplete = () => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- method named useComplete; ESLint doesn't recognize object.useX as a hook
+    const state = useCompleteContributionsOf(slot);
+    if (state.kind === "loading") return state;
+    let ready = completeByList.get(state.list);
+    if (!ready)
+      completeByList.set(
+        state.list,
+        (ready = { kind: "ready", contributions: sealed(state.list) }),
+      );
+    return ready as {
+      readonly kind: "ready";
+      readonly contributions: readonly SealContributions<P>[];
+    };
+  };
 
   return slot;
 }

@@ -342,14 +342,20 @@ export function IsleView() {
     };
   }, [enter, onMove, onRestore, near_, sfx]);
 
+  // handed over when one of them changes, never on every render (`world` is
+  // a fresh object each time; its parts are stable while unchanged)
+  const readyWorld = world.kind === "ready" ? world : null;
+  const worldModel = readyWorld?.model;
+  const worldPlacement = readyWorld?.placement;
+  const worldResidents = readyWorld?.residents;
   useEffect(() => {
-    if (world.kind !== "ready") return;
+    if (!worldModel || !worldPlacement || !worldResidents) return;
     engineRef.current?.setWorld(
-      world.model,
-      world.placement,
-      world.residents.map((r) => r.app),
+      worldModel,
+      worldPlacement,
+      worldResidents.map((r) => r.app),
     );
-  }, [world]);
+  }, [worldModel, worldPlacement, worldResidents]);
 
   useEffect(() => engineRef.current?.setTime(time), [time]);
   useEffect(() => engineRef.current?.setSnow(snow), [snow]);
