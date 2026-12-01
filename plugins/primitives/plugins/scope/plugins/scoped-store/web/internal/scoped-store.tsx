@@ -55,6 +55,12 @@ export interface ScopedStoreHandle<S> {
    * used outside the handle's own `<Provider>`.
    */
   useStoreApi: Hook<() => ScopedStore<S>>;
+  /**
+   * Whether a `<Provider>` of this handle is above the caller. For a
+   * component that carries its own scope where none is given (provides one
+   * only when its host did not) — never to skip a read.
+   */
+  useIsProvided: Hook<() => boolean>;
   /** Reactive whole-state read — re-renders the caller on every change. */
   useStore: Hook<() => S>;
   /**
@@ -150,6 +156,10 @@ export function defineScopedStore<S>(
     return s;
   }
 
+  function useIsProvided(): boolean {
+    return useContext(Ctx) !== null;
+  }
+
   function useStore(): S {
     const store = useStoreApi();
     return useSyncExternalStore(
@@ -200,6 +210,7 @@ export function defineScopedStore<S>(
   return {
     Provider,
     useStoreApi,
+    useIsProvided,
     useStore,
     useSelector,
     relay: relayOf(Ctx),

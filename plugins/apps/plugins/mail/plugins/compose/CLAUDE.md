@@ -71,12 +71,23 @@ Mail has moved to another), the bytes built by `packages/mime`.
 
 ## The UI (`web`)
 
-- `ComposeProvider` (the Mail layout wraps the surface in it: the compose
-  state is per Mail surface) and `ComposeLayer`: the compose windows
+- `ComposeSurface` (the Mail layout wraps the surface in it: the compose
+  state is per Mail surface) draws the compose layer over the surface (a
+  `SurfaceOverlay`): the compose windows
   (bottom right, the prototype's — minimise, To / Cc / Bcc, Subject, the
   body, Send, Attach, Discard; closing saves, an empty one is discarded; at
   most three) and the outbox pill ("Sending…" with Undo, then "Message
   sent"; a send given up reopens its window with the reason). Key `c`.
+- **Every component that opens compose carries its scope** (`ComposeScope`
+  around `ReplyBox` and `ComposeButton`): under a `ComposeSurface` it adds
+  nothing; anywhere else (a Mail thread pane opened in the Agent Manager) it
+  provides a compose of its own with its layer over that surface, no `c`
+  key, lasting as long as the component. Mail's panes wrap themselves in
+  `ComposeScope` too, so outside Mail the scope lasts as long as the pane
+  (not the reply box, keyed per thread). A send whose pane closed before it
+  landed loses its pill, not its report: one given up is in the bell. So a
+  Mail pane works in any app's surface; nothing exported needs an ancestor
+  to be put there by hand.
 - `ReplyBox`, the reading pane's foot (`ThreadReader`'s `footer`): Reply to
   the sender (Follow up on your own message), Reply all (more than one
   other party), Forward (a window), or Continue writing when the thread's
@@ -154,12 +165,12 @@ footer's Add signature puts it back.
 
 ## Plugin reference
 
-- Description: The Mail app's compose, web half: ComposeLayer — the compose windows over the Mail surface (the prototype's, bottom right: minimise, To / Cc / Bcc / Subject, the body with the account's signature as a block under it — removable for this message, Add signature puts it back — Send, Attach, Discard; closing saves the draft, an empty one is discarded; the c key) and the outbox pill (Sending… with Undo for the undo-send delay, which reopens the draft, then Message sent; a send given up reopens it with its reason) — ComposeButton (the sidebar's Compose) and ReplyBox (the reading pane's foot: Reply / Follow up, Reply all, Forward, or Continue writing on a draft; a reply written in place, Open in a window; the r, a and f keys). Every editor saves into its server draft as it is typed (mail.draft), which the server mirrors to the provider's drafts; registers the undo-send delay for Settings → Config. The Mail app's compose, server half: mail_drafts — each draft's working copy (recipients as typed, subject, body, files, the thread it answers, In-Reply-To / References and the quote of what it answers) and the outbox — mail.draft (one draft, pushed on every save), mail.signature (the account's signature as the editor shows it, read from the provider when an editor opens), and the writes: start (blank, reply, reply all, forward — recipients, Re:/Fwd:, quote and threading derived from the message answered — or continue a draft message a thread holds, adopting a draft made elsewhere), save, send (queued for the undo-send delay, Settings → Config mail-compose, 10 s by default), undo send and discard; mail.draft-mirror (settled per draft) copies a draft to the provider's drafts and deletes it there on discard; mail.send sends a due draft through the provider, built by packages/mime, never twice (claimed before the call, its own Message-ID, a lost answer settled with findMessage), and a send given up reopens the draft with the reason and a notification. Left out of worktree forks.
+- Description: The Mail app's compose, web half: ComposeSurface — the compose state of a Mail surface and its layer, the compose windows drawn over the surface (the prototype's, bottom right: minimise, To / Cc / Bcc / Subject, the body with the account's signature as a block under it — removable for this message, Add signature puts it back — Send, Attach, Discard; closing saves the draft, an empty one is discarded; the c key) and the outbox pill (Sending… with Undo for the undo-send delay, which reopens the draft, then Message sent; a send given up reopens it with its reason) — ComposeButton (the sidebar's Compose) and ReplyBox — each carrying a compose of its own where no ComposeSurface is above (a Mail pane opened in another app) — (the reading pane's foot: Reply / Follow up, Reply all, Forward, or Continue writing on a draft; a reply written in place, Open in a window; the r, a and f keys). Every editor saves into its server draft as it is typed (mail.draft), which the server mirrors to the provider's drafts; registers the undo-send delay for Settings → Config. The Mail app's compose, server half: mail_drafts — each draft's working copy (recipients as typed, subject, body, files, the thread it answers, In-Reply-To / References and the quote of what it answers) and the outbox — mail.draft (one draft, pushed on every save), mail.signature (the account's signature as the editor shows it, read from the provider when an editor opens), and the writes: start (blank, reply, reply all, forward — recipients, Re:/Fwd:, quote and threading derived from the message answered — or continue a draft message a thread holds, adopting a draft made elsewhere), save, send (queued for the undo-send delay, Settings → Config mail-compose, 10 s by default), undo send and discard; mail.draft-mirror (settled per draft) copies a draft to the provider's drafts and deletes it there on discard; mail.send sends a due draft through the provider, built by packages/mime, never twice (claimed before the call, its own Message-ID, a lost answer settled with findMessage), and a send given up reopens the draft with the reason and a notification. Left out of worktree forks.
 - Web:
   - Contributes:
     - `IdKinds.Kind` "mdraft"
     - `ConfigV2.WebRegister` "mail-compose"
-  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×4
     - `config_v2` ×3
     - `page/document-field` ×3
@@ -179,6 +190,7 @@ footer's Add signature puts it back.
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
     - `primitives/loading.Loading`
+    - `primitives/overlay/surface-overlay.SurfaceOverlay`
     - `primitives/scope/scoped-store.defineScopedStore`
     - `primitives/shortcuts.useSurfaceShortcuts`
     - `shell/notifications.useToast`
@@ -186,8 +198,8 @@ footer's Add signature puts it back.
   - Exports (types): `ReplyThread`
   - Exports (values):
     - `ComposeButton`
-    - `ComposeLayer`
-    - `ComposeProvider`
+    - `ComposeScope`
+    - `ComposeSurface`
     - `ReplyBox`
 - Server:
   - Contributes:

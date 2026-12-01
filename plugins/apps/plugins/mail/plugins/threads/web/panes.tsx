@@ -20,7 +20,10 @@ import {
 import { mailThread } from "@plugins/apps/plugins/mail/plugins/reader/core";
 import { threadIdKind } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { ThreadReader } from "@plugins/apps/plugins/mail/plugins/reader/web";
-import { ReplyBox } from "@plugins/apps/plugins/mail/plugins/compose/web";
+import {
+  ComposeScope,
+  ReplyBox,
+} from "@plugins/apps/plugins/mail/plugins/compose/web";
 import { mailAccountStatus } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import { labelChips, MailScreen } from "./components/mail-screen";
 import { LabelChip, threadLabelChips } from "./components/thread-row";
@@ -37,8 +40,19 @@ export const mailThreadsPane = Pane.define({
   route: mailThreadsRoute,
   app: mailApp,
   appIndex: true,
-  component: MailScreen,
+  component: MailIndexPaneView,
 });
+
+// Each Mail pane carries its compose scope (the Mail surface's inside Mail, its
+// own in another app's surface), held by the pane rather than by the reply box
+// keyed per thread, so moving to another thread keeps its windows and outbox.
+function MailIndexPaneView() {
+  return (
+    <ComposeScope>
+      <MailScreen />
+    </ComposeScope>
+  );
+}
 
 /**
  * One thread, open beside the list: `/mail/thread/<id>` (the reader's
@@ -58,8 +72,16 @@ export const mailThreadPane = Pane.define({
   // keeps the row's whole width under it.
   chrome: { overlayBelow: 1080 },
   title: { useText: useThreadTitle, fallback: "Conversation" },
-  component: MailThreadPaneView,
+  component: MailThreadPaneScoped,
 });
+
+function MailThreadPaneScoped() {
+  return (
+    <ComposeScope>
+      <MailThreadPaneView />
+    </ComposeScope>
+  );
+}
 
 function useThreadTitle(params: { threadId: string }): string | undefined {
   const read = useLive(mailThread, { id: threadIdKind.key(params.threadId) });

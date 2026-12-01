@@ -21,8 +21,7 @@ groups without counts), selected in `config/ui/theme-engine/@app/mail/theme.json
     - `Apps.App` "Mail" → `MailLayout`
   - Uses:
     - `apps-core.Apps`
-    - `apps/mail/compose.ComposeLayer`
-    - `apps/mail/compose.ComposeProvider`
+    - `apps/mail/compose.ComposeSurface`
     - `layouts/miller.MillerColumns`
     - `primitives/app-shell.AppShellLayout`
     - `primitives/css/spacing.Stack`

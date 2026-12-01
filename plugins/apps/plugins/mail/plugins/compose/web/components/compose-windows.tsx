@@ -9,6 +9,7 @@ import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
+import { SurfaceOverlay } from "@plugins/primitives/plugins/overlay/plugins/surface-overlay/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import {
   Inset,
@@ -50,39 +51,74 @@ const closeIcon = symbol("close");
 const SENT_SHOWN_MS = 4_000;
 
 /**
- * The compose state of one Mail surface (its open windows, its outbox): the
- * layout wraps everything that opens compose — the list, the reader — and
- * the `ComposeLayer` that draws it.
+ * The compose of one Mail surface: its state (the open windows, the outbox)
+ * around everything in it that opens compose — the list, the reader — and the
+ * layer that draws it over the whole surface, with the `c` key. The Mail
+ * layout wraps its surface in it, so the windows and the outbox outlive the
+ * pane they were opened from.
  */
-export function ComposeProvider({
+export function ComposeSurface({
   children,
 }: {
   children: ReactNode;
 }): ReactNode {
-  return <ComposeStore.Provider>{children}</ComposeStore.Provider>;
+  return (
+    <ComposeStore.Provider>
+      {children}
+      <ComposeLayer newMessageKey />
+    </ComposeStore.Provider>
+  );
 }
 
 /**
- * Mail's compose layer, drawn over the whole surface: the open compose
+ * What every component that opens compose is wrapped in (`ReplyBox`,
+ * `ComposeButton`), so it works wherever its pane is opened — the Mail
+ * thread pane in the Agent Manager too. Under a {@link ComposeSurface}
+ * (the Mail app) it adds nothing; elsewhere it carries a compose of its own:
+ * the state and the layer over the surface it is in, without the `c` key
+ * (that surface is another app's). Its windows then last as long as the
+ * component.
+ */
+export function ComposeScope({ children }: { children: ReactNode }): ReactNode {
+  if (ComposeStore.useIsProvided()) return children;
+  return (
+    <ComposeStore.Provider>
+      {children}
+      <ComposeLayer newMessageKey={false} />
+    </ComposeStore.Provider>
+  );
+}
+
+/**
+ * Mail's compose layer, drawn over the whole surface (a `SurfaceOverlay`, so
+ * it covers the surface wherever in it the scope is): the open compose
  * windows (bottom right, the prototype's: a title bar to minimise, the header
  * fields, the body, Send / Attach / Discard) and the outbox pill — "Sending…"
  * with Undo for the undo-send delay of every send made from this surface,
- * then "Message sent". The `c` key opens a new message.
+ * then "Message sent". `newMessageKey`: the `c` key opens a new message.
  */
-export function ComposeLayer(): ReactNode {
+function ComposeLayer({
+  newMessageKey,
+}: {
+  newMessageKey: boolean;
+}): ReactNode {
   const { windows, sending } = ComposeStore.useStore();
   const openCompose = useOpenCompose();
-  useSurfaceShortcuts([
-    {
-      id: "mail.compose",
-      keys: "c",
-      label: "Compose a new message",
-      group: "Mail",
-      handler: () => void openCompose({ kind: "new" }),
-    },
-  ]);
+  useSurfaceShortcuts(
+    newMessageKey
+      ? [
+          {
+            id: "mail.compose",
+            keys: "c",
+            label: "Compose a new message",
+            group: "Mail",
+            handler: () => void openCompose({ kind: "new" }),
+          },
+        ]
+      : [],
+  );
   return (
-    <>
+    <SurfaceOverlay className="pointer-events-none">
       {windows.length > 0 ? (
         <Pin
           to="bottom-right"
@@ -113,7 +149,7 @@ export function ComposeLayer(): ReactNode {
           </Stack>
         </Pin>
       ) : null}
-    </>
+    </SurfaceOverlay>
   );
 }
 

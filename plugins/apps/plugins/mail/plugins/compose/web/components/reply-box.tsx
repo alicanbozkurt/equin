@@ -23,6 +23,7 @@ import {
   useStartDraft,
 } from "../internal/use-draft";
 import { useComposeActions } from "../internal/windows";
+import { ComposeScope } from "./compose-windows";
 import {
   AttachmentList,
   EditorBody,
@@ -59,12 +60,25 @@ const nameOf = (p: { name: string | null; address: string }) =>
  * thread whose last message is a draft offers "Continue writing" instead.
  * Keys: r reply, a reply all, f forward.
  */
-export function ReplyBox({
+export function ReplyBox(props: {
+  thread: ReplyThread;
+  /** The account's address (its own messages are answered as "Follow up"), or null while not known. */
+  me: string | null;
+}): ReactNode {
+  // Its compose is the Mail surface's, or its own where the thread pane is
+  // opened in another app.
+  return (
+    <ComposeScope>
+      <ReplyBoxBody {...props} />
+    </ComposeScope>
+  );
+}
+
+function ReplyBoxBody({
   thread,
   me,
 }: {
   thread: ReplyThread;
-  /** The account's address (its own messages are answered as "Follow up"), or null while not known. */
   me: string | null;
 }): ReactNode {
   const startDraft = useStartDraft();

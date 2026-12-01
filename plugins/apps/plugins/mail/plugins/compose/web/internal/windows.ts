@@ -3,7 +3,8 @@ import { defineScopedStore } from "@plugins/primitives/plugins/scope/plugins/sco
 import type { MailDraftId } from "../../core";
 
 // The Mail surface's compose state (one per Mail surface: the store's
-// Provider is the layout's): the open compose windows (bottom right, the
+// Provider is `ComposeSurface`, the layout's — or a `ComposeScope`'s own where
+// a compose component is drawn outside Mail): the open compose windows (bottom right, the
 // newest last) and the drafts sent from this surface whose send has not landed
 // (the outbox pill). The drafts themselves are the server's (`mail.draft`);
 // this holds only which are shown.
