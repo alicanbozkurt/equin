@@ -75,7 +75,7 @@ else {
   );
   for (const c of out.changed)
     console.log(
-      `  ${c.id}: ${c.before.bundle}${c.before.needs ? "+needs" : ""} → ${c.after.bundle}${c.after.needs ? "+needs" : ""}${c.factChanged ? " (fact changed)" : ""}`,
+      `  ${c.id}: ${c.before.bundle}${c.before.needs ? "+needs" : ""} → ${c.after.bundle}${c.after.needs ? "+needs" : ""}${c.factChanged ? ` (fact changed: ${c.factKind.before ?? "none"} → ${c.factKind.after ?? "none"})` : ""}`,
     );
   r.ok("replay ran", true);
 }

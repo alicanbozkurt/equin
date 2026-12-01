@@ -25,6 +25,11 @@ export const ReplayResultSchema = z.object({
       after: SortSchema,
       /** The replayed fact differs from the one judged (it counts as unjudged). */
       factChanged: z.boolean(),
+      /** The fact's kind as drawn and as replayed (null: none), so a fact that only reworded can be told from one that changed kind. */
+      factKind: z.object({
+        before: z.string().nullable(),
+        after: z.string().nullable(),
+      }),
     }),
     { max: SAMPLE_MAX },
   ),

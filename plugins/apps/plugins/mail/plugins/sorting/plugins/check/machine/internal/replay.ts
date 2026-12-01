@@ -218,6 +218,10 @@ export function replayResponse(req: Request): Response {
             before: { bundle: r.sortBundle, needs: r.sortNeeds },
             after: { bundle: again.bundle, needs: again.needs },
             factChanged: !sameFact,
+            factKind: {
+              before: r.fact?.kind ?? null,
+              after: again.fact?.kind ?? null,
+            },
           });
       }
       send({

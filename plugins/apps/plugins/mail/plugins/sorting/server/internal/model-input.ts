@@ -227,6 +227,15 @@ export function systemPrompt(): string {
 
 1. bundle: the one bundle it belongs in (always give one, even when it needs the person):
 ${bundles}
+When two bundles could fit, decide by what the message is mainly about, in this order:
+- code: anything from a code host, a package registry or an open-source project (releases and release notes included).
+- account: notices about the person's account with a service: sign-ins, verifying an address, security, terms, privacy, pricing and usage-limit changes, data breaches.
+- purchases: something they ordered, paid for or that is being delivered to them.
+- money: their bank, brokerage, insurance or health accounts.
+- going-out: dated things to attend in person (shows, classes, venues, parties, dance or sports sessions), including a venue's or organiser's newsletter that announces them. A work meeting or video call is not going out.
+- reading: articles, essays, news and stories to read, with nothing to attend or buy.
+- social: notifications and digests from social networks and community platforms.
+- updates: everything else, including promotions selling a product, product news, meeting and call invitations, and personal mail whose topic fits no bundle above.
 
 2. needs: true only when the person must read or act on it themselves:
 - a real person writing to them (not a mass mailing), expecting a reply or telling them something personal;
@@ -243,7 +252,7 @@ Newsletters, promotions, offers, digests, notifications, receipts of things alre
 - deadline: something to do by a date (dueAt);
 - event: an invitation to the person (startsAt, endsAt, allDay, place);
 - booking: their own reservation or tickets (startsAt, endsAt, allDay, place, balanceDue if a balance remains);
-- offer: an event or deal offered to them, not booked (title, startsAt, place, price, deadline as written);
+- offer: ONE specific event or deal offered to them, not booked, that the message is mainly about and that has a date or a price (title, startsAt, place, price, deadline as written). A newsletter or programme listing several events, or a promotion with no date and no price, has no fact;
 - delivery: a parcel (item, carrier, step 1 ordered / 2 shipped / 3 out for delivery / 4 delivered, eta);
 - receipt: a payment made (amount);
 - pr: a pull request or issue (repo, number, title, isIssue, state, waitingOnYou when a review or answer is asked of them);
