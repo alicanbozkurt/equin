@@ -315,15 +315,29 @@ export class Pokes {
 // only the cells in view are drawn and density holds at every zoom.
 
 const SNOW_CELL = 160;
-const SNOW_PER_CELL = 3;
-/** The flake sprite's radius in its own px (drawn scaled to the flake's world size). */
+const SNOW_PER_CELL = 4;
+/** The flake sprites' radius in their own px (drawn scaled to the flake's world size). */
 const FLAKE_R = 64;
 
-let flakeSprite: HTMLCanvasElement | null = null;
+/** How snow looks in a light: its colour (r,g,b) and how bright it shows. */
+export interface SnowLight {
+  readonly rgb: string;
+  readonly alpha: number;
+}
 
-/** A round flake: a solid core with a short soft edge, drawn large so it stays crisp zoomed in. */
-function flake(): HTMLCanvasElement {
-  if (flakeSprite) return flakeSprite;
+interface FlakeSprites {
+  /** Most flakes: a bright heart thinning to a soft edge, crisp at any zoom. */
+  readonly crisp: HTMLCanvasElement;
+  /** The odd flake close to the eye: large and out of focus. */
+  readonly soft: HTMLCanvasElement;
+}
+
+const flakeSprites = new Map<string, FlakeSprites>();
+
+function flakeSprite(
+  rgb: string,
+  stops: readonly (readonly [number, number])[],
+) {
   const c = canvas(FLAKE_R * 2, FLAKE_R * 2);
   const g = ctx2d(c);
   const gr = g.createRadialGradient(
@@ -334,19 +348,42 @@ function flake(): HTMLCanvasElement {
     FLAKE_R,
     FLAKE_R,
   );
-  gr.addColorStop(0, "rgba(255,255,255,1)");
-  gr.addColorStop(0.55, "rgba(248,251,255,.95)");
-  gr.addColorStop(0.78, "rgba(235,242,252,.45)");
-  gr.addColorStop(1, "rgba(225,235,250,0)");
+  for (const [at, a] of stops) gr.addColorStop(at, `rgba(${rgb},${a})`);
   g.fillStyle = gr;
   g.fillRect(0, 0, FLAKE_R * 2, FLAKE_R * 2);
-  flakeSprite = c;
   return c;
+}
+
+function flakes(rgb: string): FlakeSprites {
+  let f = flakeSprites.get(rgb);
+  if (!f) {
+    f = {
+      crisp: flakeSprite(rgb, [
+        [0, 1],
+        [0.2, 0.95],
+        [0.5, 0.62],
+        [0.72, 0.28],
+        [1, 0],
+      ]),
+      soft: flakeSprite(rgb, [
+        [0, 0.55],
+        [0.4, 0.35],
+        [1, 0],
+      ]),
+    };
+    flakeSprites.set(rgb, f);
+  }
+  return f;
 }
 
 /**
  * Snowflakes over the world rect [x0, x1] × [y0, y1], drawn on `g` under the
- * world transform (world px), `z` the zoom (screen px per world px).
+ * world transform (world px), `z` the zoom (screen px per world px), in `light`.
+ *
+ * Depth is drawn, not simulated: most flakes are small, faint and slow (far
+ * from the eye), some mid-sized, and a rare one large, soft and quick (close
+ * to it). Each is round, brightest at its heart and thinning to its edge, so
+ * it reads as a puff of snow rather than a flat disc.
  */
 export function drawSnow(
   g: Ctx,
@@ -356,8 +393,9 @@ export function drawSnow(
   y1: number,
   z: number,
   t: number,
+  light: SnowLight,
 ): void {
-  const sp = flake();
+  const sp = flakes(light.rgb);
   const cx0 = Math.floor(x0 / SNOW_CELL) - 1;
   const cx1 = Math.floor(x1 / SNOW_CELL) + 1;
   const cy0 = Math.floor(y0 / SNOW_CELL) - 1;
@@ -372,25 +410,29 @@ export function drawSnow(
         const h1 = frac(Math.sin(k * 12.9898) * 43758.5453);
         const h2 = frac(Math.sin(k * 78.233) * 12543.1234);
         const h3 = frac(Math.sin(k * 39.425) * 24634.6345);
-        if (h3 > 0.35 + 0.65 * far) continue;
-        // near flakes (big, quick) and far ones (small, slow, faint)
-        const depth = 0.35 + h3 * 0.65;
-        const r = 1.6 + depth * 2.6 + h1 * 1.2;
-        if (r * z < 0.5) continue;
-        const fall = 22 + depth * 26;
+        const h4 = frac(Math.sin(k * 93.989) * 35791.2468);
+        if (h4 > 0.3 + 0.7 * far) continue;
+        // 0 far … 1 near, most flakes far
+        const depth = h3 * h3 * h3;
+        const near = depth > 0.75;
+        const r = near ? 5 + depth * 6 : 0.9 + depth * 4.5 + h1 * 0.6;
+        if (r * z < 0.45) continue;
+        const fall = 16 + depth * 50;
         // a flake's life: one fall through its cell, then it melts and starts again at the top
         const span = SNOW_CELL * 1.6;
         const life = frac((t * fall) / span + h2);
         const x =
           (cx + h1) * SNOW_CELL +
-          Math.sin(t * (0.6 + h2 * 0.6) + h1 * 20) * (6 + depth * 8) +
-          life * span * 0.18;
+          Math.sin(t * (0.5 + h2 * 0.7) + h1 * 20) * (4 + depth * 12) +
+          life * span * 0.15;
         const y = (cy + h2) * SNOW_CELL - span * 0.5 + life * span;
         const a =
-          Math.min(1, life / 0.15, (1 - life) / 0.2) * (0.35 + depth * 0.55);
+          Math.min(1, life / 0.15, (1 - life) / 0.2) *
+          (near ? 0.45 : 0.3 + depth * 0.7) *
+          light.alpha;
         if (a <= 0.01) continue;
         g.globalAlpha = a;
-        g.drawImage(sp, x - r, y - r, r * 2, r * 2);
+        g.drawImage(near ? sp.soft : sp.crisp, x - r, y - r, r * 2, r * 2);
       }
   g.restore();
 }

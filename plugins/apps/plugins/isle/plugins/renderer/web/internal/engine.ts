@@ -117,6 +117,7 @@ import {
   drawSnow,
   Fireworks,
   isSnowSeason,
+  type SnowLight,
   Pokes,
   SERPENT_REACH,
   serpentGone,
@@ -148,6 +149,13 @@ import { DOCK_LEN, makeSprites, type SpriteSet } from "./sprites";
 import { WaterLife } from "./water";
 
 export type TimeOfDay = "day" | "dusk" | "night";
+
+/** Snow takes the light it falls in: white by day, warm at dusk, a dim moonlit blue at night. */
+const SNOW_LIGHT: Record<TimeOfDay, SnowLight> = {
+  day: { rgb: "255,255,255", alpha: 0.95 },
+  dusk: { rgb: "255,236,224", alpha: 0.85 },
+  night: { rgb: "196,214,240", alpha: 0.62 },
+};
 
 /** An app as the engine draws it. */
 export interface IsleApp {
@@ -3574,7 +3582,7 @@ export class IsleEngine {
     this.drawChatter(t, z);
     if (!this.opts.reducedMotion && isSnowSeason(new Date())) {
       world2screen();
-      drawSnow(g, x0, y0, x1, y1, z, t);
+      drawSnow(g, x0, y0, x1, y1, z, t, SNOW_LIGHT[this.time]);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     const vg = g.createRadialGradient(
