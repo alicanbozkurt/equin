@@ -20,7 +20,9 @@ import {
   type FieldDef,
 } from "@plugins/primitives/plugins/data-view/web";
 import type { DataViewPagePlaceholders } from "@plugins/primitives/plugins/data-view/core";
+import { symbol } from "@plugins/ui/plugins/icons/core";
 import { IconsView } from "../components/icons-view";
+import type { IconsViewOptions } from "../../core";
 
 const plugin = {
   id: "data-view-icons-paged-phase-test",
@@ -53,7 +55,11 @@ const releasedAbove = (rows: number): DataViewPagePlaceholders => ({
   after: [],
 });
 
-function view(rows: Row[], placeholders: DataViewPagePlaceholders | undefined) {
+function view(
+  rows: Row[],
+  placeholders: DataViewPagePlaceholders | undefined,
+  options?: IconsViewOptions<Row>,
+) {
   const p: DataViewRenderProps<Row> = {
     revealSelection: true,
     placement: {},
@@ -73,7 +79,7 @@ function view(rows: Row[], placeholders: DataViewPagePlaceholders | undefined) {
     groupOrder: "asc",
     rowsComplete: true,
     sectioning: { kind: "bucket" },
-    options: undefined,
+    options,
     rowActivation: () => () => {},
     placeholders,
   };
@@ -186,5 +192,26 @@ describe("icons: a release above keeps every tile's column", () => {
     rerender(view(rowsOf(0, 200), NONE));
     expect(keys.map(columnOf)).toEqual(columns);
     expect(keys.map(tile)).toEqual(nodes);
+  });
+
+  it("windowed: the add tile follows the last tile — in its lane, or on a line of its own", () => {
+    const addTile: IconsViewOptions<Row> = {
+      addTile: { label: "New app", icon: symbol("add"), activation: () => {} },
+    };
+    const addTiles = () =>
+      [...document.querySelectorAll("[role=button]")].filter((el) =>
+        el.textContent?.includes("New app"),
+      );
+    // 201 tiles: the last lane holds one, so the add tile takes its next cell.
+    const { rerender } = render(view(rowsOf(0, 201), NONE, addTile));
+    expect(addTiles()).toHaveLength(1);
+    const lastCell = tile("r200").parentElement!;
+    expect(lastCell.parentElement!.contains(addTiles()[0]!)).toBe(true);
+    // 200 tiles: the last lane is full, so it gets a line of its own.
+    rerender(view(rowsOf(0, 200), NONE, addTile));
+    expect(addTiles()).toHaveLength(1);
+    expect(
+      tile("r199").parentElement!.parentElement!.contains(addTiles()[0]!),
+    ).toBe(false);
   });
 });

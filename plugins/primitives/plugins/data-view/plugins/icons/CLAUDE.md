@@ -51,8 +51,9 @@ phone home screen. Contributes one `DataViewSlots.View("icons")` entry.
   after the last one that makes one more (Home's "New app") — an empty dashed
   squircle around `icon`, the label under it, faint until hovered. It is no
   row: search, sort, drag and the arrow keys never see it, and it is hidden
-  while nothing matches (the empty state speaks then). Drawn in the last
-  section's plain grid only (not in a windowed one).
+  while nothing matches (the empty state speaks then). Drawn after the
+  last section's last tile — in a windowed grid, in its last lane while that
+  has a free cell, else on a line of its own after the window.
 - **Roving focus**: the activating tiles are ONE tab stop — the last-focused
   tile, else the selected one, else the first. The view root owns the keys:
   ArrowLeft/Right step in render order, ArrowUp/Down go to the nearest tile
@@ -89,7 +90,8 @@ insertion bar on that edge.
 ## Grouping + windowing
 
 Grouped sections render through the shared `GroupedSections` chrome, one grid
-per section. Above 120 tiles a section windows through `VirtualRows`, one lane
+per section. Above 120 tiles across the surface (data-view's
+`windowsSurface`) every section windows through `VirtualRows`, one lane
 per windowed row; the lane count is read off a zero-height probe grid carrying
 the same classes (its resolved `grid-template-columns` track count). While a
 drag is in flight the lane holding the drag source is kept mounted.

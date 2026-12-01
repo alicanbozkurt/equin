@@ -44,6 +44,23 @@
   window draws `drawPastEnd` extra rows so rows sliding through the viewport
   exist. See [`plugins/row-fold/CLAUDE.md`](plugins/row-fold/CLAUDE.md).
 
+- **Overscan is a distance, and a region away from the screen draws
+  nothing.** A window draws its rows within `OVERSCAN_PX` (320 px) past the
+  scroller's visible box: the default `overscan` is that distance in rows of
+  the size the rows measured (a 36 px list row: 9; a 230 px gallery line: 2),
+  never a fixed count — eight rows were 290 px of list but 1,840 px of
+  gallery, which drew every short section of a grouped gallery whole. And a
+  window whose whole region lies farther than that from the viewport draws
+  no rows at all (its pinned `keepMounted` rows aside): virtual-core always
+  draws its range's nearest row plus the overscan, so a section below the
+  fold (or scrolled past) still drew 1 + overscan rows. Read in render from
+  the virtualizer's own numbers (`scrollOffset`, `scrollRect`, the region's
+  `scrollMargin` + total size), so a region on screen is never painted
+  empty; one passive `scroll` listener on the scroller re-renders the window
+  when its region crosses the distance (virtual-core does not: its range
+  indexes stay at the region's edge while it is away). Measured on the
+  Sonata library (four gallery sections, 65 cards): 65 cards mounted → ~29.
+
 - **`offscreenSkipClass` — the browser's windowing for what stays
   mounted.** `content-visibility: auto` (+ a 0.5rem `overflow-clip-margin`):
   off screen, the box's content is not styled, laid out or painted, but stays
@@ -65,6 +82,7 @@
     - `primitives/css/ui-kit.cn`
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/element-size.useResizeObserver`
+    - `primitives/latest-ref.useLatestRef`
     - `primitives/virtual-rows/row-fold.useRowFold`
   - Exports (types):
     - `UseVirtualRowsOptions`

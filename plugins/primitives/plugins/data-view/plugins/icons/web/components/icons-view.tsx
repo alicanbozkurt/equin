@@ -63,9 +63,10 @@ import {
   type ItemActionsDescriptor,
   type ManualOrderConfig,
 } from "@plugins/primitives/plugins/data-view/web";
-import type {
-  DataViewPagePlaceholders,
-  ViewSlots,
+import {
+  windowsSurface,
+  type DataViewPagePlaceholders,
+  type ViewSlots,
 } from "@plugins/primitives/plugins/data-view/core";
 import type { IconsViewOptions } from "../../core";
 import { useIconColumns } from "./use-icon-columns";
@@ -536,6 +537,8 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
   // One section's body: its grid inside the section's `SectionBody` band, which
   // pays the rail and ends in the fold line.
   const lastSection = sections.at(-1);
+  // Whether the surface windows: on every tile it holds, across its sections.
+  const surfaceWindowed = windowsSurface(sections, VIRTUALIZE_THRESHOLD);
   const renderSection = (
     section: DataViewSection<unknown>,
     activeId: string | null,
@@ -550,6 +553,7 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
       {section.entries.length === 0 ? null : (
         <IconsGrid
           section={section}
+          windowed={surfaceWindowed}
           placeholders={props.placeholders}
           geometry={geometry}
           gridColumns={gridColumns}
@@ -606,14 +610,11 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
   );
 
   if (!manualOrder) return root(null);
-  const anyWindowed = sections.some(
-    (s) => s.entries.length > VIRTUALIZE_THRESHOLD,
-  );
   return (
     <RankReorderProvider
       items={manualOrderItems(sections, manualOrder)}
       layout="grid"
-      measuringAlways={anyWindowed}
+      measuringAlways={surfaceWindowed}
       onMove={(id, dest) =>
         manualOrder.onMove(id, {
           rank: dest.rank,
@@ -649,6 +650,7 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
  */
 function IconsGrid({
   section,
+  windowed,
   placeholders,
   geometry,
   gridColumns,
@@ -658,6 +660,8 @@ function IconsGrid({
   trailing,
 }: {
   section: DataViewSection<unknown>;
+  /** Whether the SURFACE windows (its whole tile count against the threshold). */
+  windowed: boolean;
   placeholders: DataViewPagePlaceholders | undefined;
   geometry: Geometry;
   gridColumns: GridColumns;
@@ -669,7 +673,7 @@ function IconsGrid({
     entry: DataViewRowEntry<unknown>,
     group: string | null,
   ) => ReactNode;
-  /** A cell after the last tile (the add tile), in the plain grid only. */
+  /** A cell after the last tile (the add tile): in the last lane when windowed, or on a line after it. */
   trailing: ReactNode;
 }): ReactNode {
   const entries = section.entries;
@@ -683,7 +687,6 @@ function IconsGrid({
   const { probeRef, columns: measured } = useIconColumns();
   // A menu's column count is declared; fixed-width cells' is measured.
   const columns = "cols" in gridColumns ? gridColumns.cols : measured;
-  const windowed = entries.length > VIRTUALIZE_THRESHOLD;
   // A new tile (an app just added) fades in and its neighbours — the add tile
   // included — glide to their new cells instead of jumping a column.
   const gridRef = useRef<HTMLElement>(null);
@@ -726,6 +729,14 @@ function IconsGrid({
   const activeLane = activeId
     ? lanes.find((lane) => lane.cells.some((e) => e?.key === activeId))
     : undefined;
+  // The trailing cell (the add tile) after the last tile, windowed too: in
+  // the last lane while it has a free cell, else on a line of its own after
+  // the window — never dropped because the surface windows.
+  const lastLane = lanes.at(-1);
+  const trailingInLastLane =
+    trailing != null &&
+    lastLane !== undefined &&
+    lastLane.cells.length < columns;
   return (
     <>
       {probe}
@@ -746,9 +757,21 @@ function IconsGrid({
               {lane.cells.map((entry, i) =>
                 entry === null ? spacer(i) : renderEntry(entry, section.key),
               )}
+              {trailingInLastLane && lane.key === lastLane?.key
+                ? trailing
+                : null}
             </Grid>
           )}
         </VirtualRows>
+      ) : null}
+      {columns > 0 && trailing != null && !trailingInLastLane ? (
+        <Grid
+          {...gridColumns}
+          gap={geometry.gap}
+          className={cn(geometry.classes, geometry.lanePad)}
+        >
+          {trailing}
+        </Grid>
       ) : null}
     </>
   );

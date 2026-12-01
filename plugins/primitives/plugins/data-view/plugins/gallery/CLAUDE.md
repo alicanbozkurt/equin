@@ -124,7 +124,8 @@ navigational aid whether a group holds rows or cards. The policy lives in the
 data-view parent, not here; see its CLAUDE.md ("Grouped sections: one pipeline, one
 chrome").
 
-Windowing is per-section and orthogonal: above **60 cards** a section swaps its
+Windowing is decided for the whole surface (data-view's `windowsSurface`):
+above **60 cards** across every section, each section swaps its
 auto-fill `<Grid>` for a lane-aware `<VirtualRows>` (each windowed row is one
 measured row of `columns` cards, the count read off an `aria-hidden h-0` probe
 grid's resolved `grid-template-columns` tracks, so a themed card minimum or gap

@@ -42,17 +42,18 @@ import {
   type GridLine,
   type ItemActionsDescriptor,
 } from "@plugins/primitives/plugins/data-view/web";
-import type {
-  CoverContent,
-  DataViewPagePlaceholders,
-  ViewSlots,
+import {
+  windowsSurface,
+  type CoverContent,
+  type DataViewPagePlaceholders,
+  type ViewSlots,
 } from "@plugins/primitives/plugins/data-view/core";
 import { DataCard } from "./data-card";
 import { PanelCard } from "./panel-card";
 import type { GalleryViewOptions } from "../internal/options";
 import { useGridColumns } from "./use-grid-columns";
 
-/** Above this card count the gallery windows its grid (lane-aware: each windowed
+/** Above this card count — the surface's, every section's cards — the gallery windows its grid (lane-aware: each windowed
  *  row holds one measured row of `columns` cards). Smaller galleries keep the
  *  plain auto-fill `.map`. */
 const VIRTUALIZE_THRESHOLD = 60;
@@ -343,6 +344,9 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     );
   };
 
+  // Whether the surface windows: on every card it holds, across its sections.
+  const windowed = windowsSurface(sections, VIRTUALIZE_THRESHOLD);
+
   // Render one section's cells: plain auto-fill grid below the threshold, else
   // the lane-aware windowed grid — inside the section's `SectionBody` band, which
   // pays the rail and ends in the fold line.
@@ -367,6 +371,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
           cells={cells}
           cardMin={gridMin}
           renderCell={renderCell}
+          windowed={windowed}
         />
       )}
     </SectionBody>
@@ -487,12 +492,15 @@ function GalleryGrid({
   cells,
   cardMin,
   renderCell,
+  windowed,
 }: {
   section: DataViewSection<unknown>;
   placeholders: DataViewPagePlaceholders | undefined;
   cells: GalleryCell[];
   cardMin: string;
   renderCell: (cell: GalleryCell) => ReactNode;
+  /** Whether the SURFACE windows (its whole card count against the threshold). */
+  windowed: boolean;
 }): ReactNode {
   const phase = useGridPhase(
     section,
@@ -503,7 +511,6 @@ function GalleryGrid({
   // branches when the band pages, so the pad is right in the render a release
   // happens in.
   const { probeRef, columns } = useGridColumns();
-  const windowed = cells.length > VIRTUALIZE_THRESHOLD;
   const probe =
     windowed || phase.paged ? (
       <Grid

@@ -131,6 +131,7 @@ import {
 import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import {
   rowsQueryOf,
+  windowsSurface,
   type ViewSlots,
 } from "@plugins/primitives/plugins/data-view/core";
 import type { ListDetailControls, ListViewOptions } from "../../core";
@@ -1019,6 +1020,8 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     ) : (
       renderEntry(entry, group)
     );
+  // Whether the surface windows: on every row it holds, across its sections.
+  const surfaceWindowed = windowsSurface(sections, VIRTUALIZE_THRESHOLD);
   // One section's body: its rows — windowed past the threshold, else a plain
   // `.map` — inside the section's `SectionBody` band, which pays the rail and
   // ends in the fold line, so the line's caption sits on the rows' own column.
@@ -1030,7 +1033,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     listed: ReadonlySet<string>,
   ): ReactNode => {
     const { entries, key: group } = section;
-    const windowed = entries.length > VIRTUALIZE_THRESHOLD;
+    const windowed = surfaceWindowed;
     return (
       <DropBackground
         dnd={dnd}
@@ -1192,9 +1195,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   if (manualOrder || sortableGroups) {
     // Any windowed section ⇒ rows mount/unmount mid-drag as autoscroll runs, so
     // the shell must re-measure droppables every frame.
-    const anyWindowed = sections.some(
-      (s) => s.entries.length > VIRTUALIZE_THRESHOLD,
-    );
+    const anyWindowed = surfaceWindowed;
     return (
       <RankReorderProvider
         items={manualItems}

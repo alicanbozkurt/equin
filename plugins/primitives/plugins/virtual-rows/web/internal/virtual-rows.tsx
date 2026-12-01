@@ -21,7 +21,17 @@ import {
 } from "@tanstack/react-virtual";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { useRowFold } from "@plugins/primitives/plugins/virtual-rows/plugins/row-fold/web";
+
+/**
+ * How far past the viewport a window draws, in px, on each side: the distance
+ * a scroll can cover before a row it brings in is drawn. A distance, never a
+ * row count — eight rows were 290 px of list rows but 1,840 px of gallery
+ * lines, which drew every short section of a grouped gallery whole. The
+ * window's rows are that distance in rows of the size the rows measured.
+ */
+const OVERSCAN_PX = 320;
 
 /** How far past its window a fold in flight draws (rows) — enough for any
  *  viewport's worth of rows sliding through, without drawing a whole subtree. */
@@ -102,7 +112,8 @@ export interface UseVirtualRowsOptions<T> {
    * measurement refines it after mount.
    */
   estimateSize: number | ((index: number) => number);
-  /** Rows rendered beyond the viewport on each side. Default 8. */
+  /** Rows rendered beyond the viewport on each side. Default: as many as
+   *  fill `OVERSCAN_PX` at the rows' measured size. */
   overscan?: number;
   getKey: (item: T, index: number) => string;
   /** The key of the item to reveal — once per key, never again on an index shift (see `VirtualRowsProps.revealKey`). */
@@ -168,6 +179,22 @@ function boxesAbove(sizer: Element, scroller: Element): Element[] {
   return out;
 }
 
+const NO_ITEMS: VirtualItem[] = [];
+
+/**
+ * Whether a window's region — `[top, bottom)` in its scroller's content
+ * coordinates — lies within `OVERSCAN_PX` of the scroller's visible box
+ * (`offset`, `height`).
+ */
+function regionNear(
+  top: number,
+  bottom: number,
+  offset: number,
+  height: number,
+): boolean {
+  return bottom > offset - OVERSCAN_PX && top < offset + height + OVERSCAN_PX;
+}
+
 /**
  * Headless windowing engine shared by `VirtualRows` and the data-table body.
  * Discovers the scroll container at runtime (`findScrollParent`) rather than
@@ -179,7 +206,7 @@ function boxesAbove(sizer: Element, scroller: Element): Element[] {
 export function useVirtualRows<T>({
   items,
   estimateSize,
-  overscan = 8,
+  overscan: overscanRows,
   getKey,
   revealKey,
   keepMounted,
@@ -228,6 +255,10 @@ export function useVirtualRows<T>({
   // The items `scrollMargin` was last measured with (see the adjustment gate
   // below the virtualizer).
   const [marginItems, setMarginItems] = useState<readonly T[] | null>(null);
+  // Whether the region was near the viewport at the last scroll (the
+  // listener below): set to re-render when it flips, read nowhere — the
+  // render reads the virtualizer's own numbers.
+  const [, setNearAtScroll] = useState(true);
 
   // Indexes of the pinned (keepMounted) items. Empty (cheap early-out) whenever
   // nothing is pinned, which is the common, non-dragging case.
@@ -334,6 +365,13 @@ export function useVirtualRows<T>({
     return out;
   }, [items, getKey]);
 
+  // The size a row has (measured, else probed, else the caller's guess): what
+  // the default overscan distance is counted in.
+  const rowSize =
+    learnedSize.size ??
+    probedSize ??
+    (typeof estimateSize === "number" ? estimateSize : estimateSize(0));
+
   // eslint-disable-next-line react-hooks/incompatible-library -- @tanstack/react-virtual is genuinely compiler-incompatible (returns a mutable Virtualizer mutated outside render); this hook is the sanctioned exempt, opted out of compilation via the "use no memo" directive above.
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -364,7 +402,7 @@ export function useVirtualRows<T>({
       if (learnedSize.size === null && size > 0) learnedSize.size = size;
       return size;
     },
-    overscan,
+    overscan: overscanRows ?? Math.max(1, Math.ceil(OVERSCAN_PX / rowSize)),
     getItemKey: (index) => getKey(items[index]!, index),
     rangeExtractor,
     scrollMargin,
@@ -430,15 +468,75 @@ export function useVirtualRows<T>({
         : items.reduce<number>((sum, _, i) => sum + estimateSize(i), 0)
       : virtualizer.getTotalSize();
 
+  // A window whose whole region is farther than the overscan distance from
+  // the viewport draws no rows (the pinned ones aside). virtual-core always
+  // draws its range's nearest row plus the overscan — so a short section
+  // below the fold, or one scrolled past, was drawn whole, and a grouped
+  // surface of short sections mounted every row it windowed. Read from the
+  // virtualizer's own numbers in render (no frame drawn without the rows of
+  // a region on screen); the scroll listener below re-renders when the
+  // region crosses that distance, which virtual-core does not (its range
+  // indexes stay at the region's edge while it is away).
+  // Near or not, from the virtualizer's own numbers — the render and the
+  // listeners below read the SAME inputs (virtual-core's offset can differ
+  // from the element's `scrollTop`: a held or pending anchor, a read-back
+  // write), so they never disagree into a region left blank.
+  const nearNow = (): boolean => {
+    const offset = virtualizer.scrollOffset;
+    const height = virtualizer.scrollRect?.height ?? scroller?.rect.height;
+    if (offset === null || height === undefined) return true;
+    return regionNear(
+      scrollMargin,
+      scrollMargin + virtualizer.getTotalSize(),
+      offset,
+      height,
+    );
+  };
+  const near = nearNow();
+  const latestNearNow = useLatestRef(nearNow);
+  useEffect(() => {
+    if (scrollEl === null) return;
+    // The document's own scroller reports its scrolls on the window.
+    const isDocument =
+      scrollEl === document.scrollingElement ||
+      scrollEl === document.documentElement;
+    const target: EventTarget = isDocument ? window : scrollEl;
+    // virtual-core's own listener (attached when the virtualizer mounted,
+    // in a layout effect — before this one) has updated its offset.
+    const onScroll = () => setNearAtScroll(latestNearNow.current());
+    target.addEventListener("scroll", onScroll, { passive: true });
+    return () => target.removeEventListener("scroll", onScroll);
+  }, [scrollEl, latestNearNow]);
+  // A viewport that grows (or shrinks) without a scroll can bring a region
+  // within reach too. Debounced to the next frame: virtual-core's own
+  // observer has updated its `scrollRect` by then.
+  useResizeObserver(
+    () => scrollEl,
+    () => setNearAtScroll(latestNearNow.current()),
+    { deps: [scrollEl] },
+  );
+  const allItems = virtualizer.getVirtualItems();
+  const virtualItems = near
+    ? allItems
+    : pinnedIndexes.length === 0
+      ? NO_ITEMS
+      : allItems.filter((item) => pinnedIndexes.includes(item.index));
+
   return {
     measureRef,
     virtualizer,
-    virtualItems: virtualizer.getVirtualItems(),
+    virtualItems,
     totalSize,
     scrollMargin,
+    // Only before the scroller is found — the one commit the probe is
+    // measured in (the mount's layout effect). Later, a window with no row
+    // drawn (a region away from the viewport) is not a window waiting for
+    // its estimate: a caller drawing the probe as a real row (data-table)
+    // would draw row 0 twice.
     probe:
       typeof estimateSize === "number" &&
       probedSize === null &&
+      scroller === null &&
       items.length > 0
         ? setProbe
         : null,
@@ -460,7 +558,7 @@ export function useVirtualRows<T>({
 export function VirtualRows<T>({
   items,
   estimateSize,
-  overscan = 8,
+  overscan,
   getKey,
   itemClassName,
   revealKey,

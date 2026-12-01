@@ -2713,19 +2713,28 @@ list, table and `primitives/tree` share it.
 - It **self-discovers the scroll container** (`findScrollParent`) and measures
   `scrollMargin` — not a threaded ref, since the DataView never owns its scroll.
 - Windowing is always **within** a group section (headers stay mounted).
+- **Whether a view windows is decided for the whole surface** —
+  `windowsSurface(sections, threshold)` (core): every entry of every section
+  against the view's threshold; past it, every section's body windows. Never
+  a section's own count: a grouped surface of any size then mounted every
+  row (the Sonata library — four source sections, 65 cards, ~16k fibers for
+  ~15 cards on screen). Gallery, list and icons; **not yet the table**:
+  data-table's content-sized columns size to the rows mounted, so a
+  windowed table's columns move as rows scroll in and out — it windows per
+  group past 100 until its columns hold their width.
 
-| View | Threshold | Notes |
+| View | Threshold (the surface's whole count) | Notes |
 |---|---|---|
 | **list** | 100 entries | Composes with drag via `keepMounted` + `raisedKey`. |
 | **gallery** | 60 cards | Lane-aware: a windowed row is one line of `columns` cards. |
 | **icons** | 120 tiles | Lane-aware; lanes from the probe grid's track count. |
-| **table** | 100 rows (grouped: per section) | Grid-flow spacers, not absolute positioning (subgrid tracks stay aligned). Nested: windows visible lines, keeps drag source and selected row mounted, `revealKey` for reveal (once per selected key, never on an index shift). |
+| **table** | 100 rows (grouped: per section — not yet the whole surface: a windowed table's content-sized columns move as rows mount, see data-table's CLAUDE.md) | Grid-flow spacers, not absolute positioning (subgrid tracks stay aligned). Nested: windows visible lines, keeps drag source and selected row mounted, `revealKey` for reveal (once per selected key, never on an index shift). |
 
-**Below the threshold, the browser skips what is off screen.** The threshold is
-per section, so a grouped surface can hold several sections of mounted cards —
-the Sonata library (four source sections, 64 cards) held 4.3k elements of
-which ~520 were in its window, and every ancestor restyle (a theme or
-custom-property change, a surface switch) styled them all. The gallery card's
+**Below the threshold, the browser skips what is off screen.** A surface
+under its threshold mounts every card, and every ancestor restyle (a theme or
+custom-property change, a surface switch) styles them all — the Sonata library
+(64 cards, before it windowed) held 4.3k elements of which ~520 were in its
+window. The gallery card's
 parts sized from outside their content — the cover (`aspect-ratio`; the list's
 thumbnail too) and each token-sized text line (`CardMeta`, `CardTokens`) —
 wear `virtual-rows`' `offscreenSkipClass` (`content-visibility: auto`), so off
@@ -3284,6 +3293,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `UNGROUPED_FOLD_KEY`
     - `valuePosition`
     - `visibleSections`
+    - `windowsSurface`
 - Cross-plugin:
   - Uses tokens: 103 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×53
