@@ -32,7 +32,6 @@ import {
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
-import { useHasPreview } from "@plugins/primitives/plugins/file-viewer/web";
 import {
   AssetThumbnail,
   ImageGallery,
@@ -48,7 +47,6 @@ import {
   listTime,
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
 import {
-  isAttachedMessage,
   mailAttachment,
   mailThread,
   type MailThreadRefusal,
@@ -61,11 +59,12 @@ import {
   withInlineImages,
 } from "../internal/inline-images";
 import { mailFrameDocument } from "../internal/mail-frame";
-import { formatFileSize } from "./file-chip";
 import {
   attachmentFile,
   attachmentName,
+  formatFileSize,
   opensInImageViewer,
+  useOpensInPane,
 } from "../internal/attachment-file";
 import { mailAttachmentPane } from "../panes";
 
@@ -487,7 +486,7 @@ function AttachmentChip({
 }): ReactNode {
   const name = attachmentName(a);
   const file = attachmentFile(threadId, messageId, a);
-  const previews = useHasPreview(file);
+  const inPane = useOpensInPane(file, a);
   // An element's own load: the path on the page's server, a blob URL of the
   // bytes on an in-browser one (which no URL reaches).
   const save = useAssetSrc(
@@ -530,7 +529,7 @@ function AttachmentChip({
         image={{ name, sourceLabel: "Attached" }}
       />
     );
-  } else if (previews || isAttachedMessage(a)) {
+  } else if (inPane) {
     open = (
       <button
         type="button"

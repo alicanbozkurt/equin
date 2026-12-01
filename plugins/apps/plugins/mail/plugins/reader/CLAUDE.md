@@ -85,6 +85,12 @@ The reader opens a file in the app, never in a browser tab
   files);
 - anything else → the chip downloads it.
 
+A list row's file chip (`MailFileChip`, the threads list) takes the same
+decision (`useOpensInPane`): a file the viewer shows or an attached message
+opens the thread and the attachment pane beside it (an image too: the row has
+no gallery, the file viewer draws it), anything else downloads — never a
+browser tab.
+
 ### Attached messages (`core/internal/attached.ts`, `server/internal/message.ts`)
 
 An attached message is addressed as a message of its own:
@@ -122,7 +128,7 @@ the painted body, prefetched vs cold.
 
 ## Plugin reference
 
-- Description: The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files: an image as a thumbnail chip opening the image viewer (the thread's images one gallery), a file the file viewer previews (PDF, media, text, markdown, HTML…) opening the attachment pane beside the thread (/mail/attachment/<thread>/<message>/<part>: the file viewer over the attachment route's bytes as an untrusted endpoint-served file, its renderer tabs in the header), anything else downloaded — each with a Download beside it. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened in a tab. The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved; mail.message — one message of a thread or one attached to another (a forwarded mail, message/rfc822, addressed <message>~<part> and parsed from that part, its own parts served through the same routes) — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
+- Description: The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files: an image as a thumbnail chip opening the image viewer (the thread's images one gallery), a file the file viewer previews (PDF, media, text, markdown, HTML…) opening the attachment pane beside the thread (/mail/attachment/<thread>/<message>/<part>: the file viewer over the attachment route's bytes as an untrusted endpoint-served file, its renderer tabs in the header), anything else downloaded — each with a Download beside it. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened as the reader's chip opens it (the attachment pane beside the row's thread, or a download). The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved; mail.message — one message of a thread or one attached to another (a forwarded mail, message/rfc822, addressed <message>~<part> and parsed from that part, its own parts served through the same routes) — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
 - Web:
   - Slots: `mail-attachment.actions`
   - Slot contributors:
@@ -131,9 +137,9 @@ the painted body, prefetched vs cold.
   - Contributes:
     - `Pane.Register` "mail-attachment"
     - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×7
     - `primitives/file-viewer` ×6
-    - `primitives/pane` ×5
     - `network/live/live-state` ×3
     - `infra/endpoints` ×2
     - `primitives/css/rigid` ×2

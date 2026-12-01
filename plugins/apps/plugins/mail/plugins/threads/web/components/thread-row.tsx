@@ -22,6 +22,8 @@ import type { FieldDef } from "@plugins/primitives/plugins/data-view/core";
 import type { LiveValueTupleRead } from "@plugins/network/plugins/live/web";
 import type { MailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { MailFileChip } from "@plugins/apps/plugins/mail/plugins/reader/web";
+import { paneColumn } from "@plugins/primitives/plugins/pane/web";
+import { mailThreadPane } from "../panes";
 import {
   avatarColor,
   fullName,
@@ -265,10 +267,8 @@ function ThreadFiles({
         <Island>
           <MailFileChip
             threadId={thread.id}
-            messageId={file.messageId}
-            partId={file.partId}
-            filename={file.filename}
-            size={file.size}
+            attachment={file}
+            thread={paneColumn(mailThreadPane, { threadId: thread.id })}
           />
         </Island>
         {more > 0 ? (
