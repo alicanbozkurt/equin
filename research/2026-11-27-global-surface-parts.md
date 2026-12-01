@@ -4,6 +4,8 @@ Status: step 1 is built and on main (task-1795993089-bc3gol): the parts, the res
 
 **In short.** A closed list of surfaces and parts, none of which can state an inset, covers the app's screens well by archetype (94%, an upper bound) and a held-out quarter of the prototypes badly (43% for the frozen list). Two ways of producing the edges were built and measured; the one the brief describes loses, and the recommendation is the rail reduced to two variables and a reset. Nothing here asks for a visual decision yet.
 
+**Assessment, 2026-12-01:** which parts are worth keeping after the three tests (the twenty panes, the recut, the Places pilot), and what the Tasks pilot should be judged on: [`2026-12-01-global-surface-parts-keep-or-cut.md`](2026-12-01-global-surface-parts-keep-or-cut.md). A recommendation awaiting the user's decision; nothing below is changed by it.
+
 Supersedes the direction of [`2026-11-09-global-surface-owned-inset.md`](2026-11-09-global-surface-owned-inset.md) (its slices 1-3 stay on main and are absorbed, see "Migration"). Companion: [`2026-11-27-global-prototype-fidelity-eval-harness.md`](2026-11-27-global-prototype-fidelity-eval-harness.md), which can measure whether this change helps agents.
 
 ## Context
