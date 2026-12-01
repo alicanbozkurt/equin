@@ -44,8 +44,8 @@ export interface ScenePalette {
 export interface SceneOptions {
   /** The stage: an empty box the scene fills (a canvas, and the labels over it). */
   stage: HTMLElement;
-  /** The pane's scroll container: pointer and click are read from it. */
-  scroller: HTMLElement;
+  /** The pane's scroll container, as it is now: pointer and click count only over it. */
+  scroller(): HTMLElement;
   palette: ScenePalette;
   /** How far below the scroller's top the header and the chapter strip reach: the pointer is not read there. */
   coveredTop(): number;
@@ -117,14 +117,16 @@ function spanEnd(key: string): number {
 }
 const CUSTOMIZE_END = spanEnd("customize");
 /**
- * When the first standalone build starts to light (as Standalone's card sticks), and how far apart the
- * builds light: every build, the last included, gets the same stretch of the held card.
+ * When the first standalone build starts to light, and how far apart the builds light. The first one lights
+ * while Standalone's card comes in, so it is whole as the card sticks (the scroll there runs at about the
+ * held card's pace); the others light while the card is held, the last one whole as it lets go. Every build
+ * gets the same stretch.
  */
-const BUILD_AT = 7;
+const BUILD_AT = 6.5;
 const BUILD_STEP = 0.65;
 
 export function mountScene(opts: SceneOptions): Scene {
-  const { stage, scroller, palette } = opts;
+  const { stage, palette } = opts;
   const world = buildWorld();
   const { blocks, towers, systems, builds, studs } = world;
   const AM = world.agent;
@@ -386,6 +388,8 @@ export function mountScene(opts: SceneOptions): Scene {
     .map((t) => ({
       t,
       full: t.name,
+      /** The side its text takes by default: away from the middle of the city. */
+      left: t !== AM && t !== CH && t.cx - t.cy < CX - CY,
       l: mkLabel(
         t.name,
         [
@@ -426,7 +430,7 @@ export function mountScene(opts: SceneOptions): Scene {
     const r = stage.getBoundingClientRect();
     const top = Math.max(
       r.top,
-      scroller.getBoundingClientRect().top + opts.coveredTop(),
+      opts.scroller().getBoundingClientRect().top + opts.coveredTop(),
     );
     mouse =
       e.pointerType === "touch" ||
@@ -443,7 +447,9 @@ export function mountScene(opts: SceneOptions): Scene {
   let ring: Ring | null = null;
   const onClick = (e: MouseEvent) => {
     if (calm) return;
-    if (e.target instanceof Element && e.target.closest("a, button")) return;
+    if (!(e.target instanceof Element) || !opts.scroller().contains(e.target))
+      return;
+    if (e.target.closest("a, button")) return;
     const r = stage.getBoundingClientRect();
     const n = pickBlock(e.clientX - r.left, e.clientY - r.top);
     if (n < 0) return;
@@ -456,9 +462,10 @@ export function mountScene(opts: SceneOptions): Scene {
       set: hovKey ? hovTest : (o) => o === b,
     };
   };
-  scroller.addEventListener("pointermove", onMove, { passive: true });
-  scroller.addEventListener("pointerleave", onLeave);
-  scroller.addEventListener("click", onClick);
+  // read on the document, so they never depend on which element the scroll container turned out to be
+  document.addEventListener("pointermove", onMove, { passive: true });
+  document.documentElement.addEventListener("pointerleave", onLeave);
+  document.addEventListener("click", onClick);
 
   const QC = [0, 0, 0, 0, 0, 0, 0, 0];
   // the nearest brick whose silhouette holds the point: the last one in draw order
@@ -867,10 +874,20 @@ export function mountScene(opts: SceneOptions): Scene {
           share(k) > 0 &&
           builds.every((_, j) => j === k || share(j) < share(k));
       }
-    for (const { t, l, full } of names) {
+    // each name's wish (where, how visible, which side), then laid out without overlaps
+    const wants: {
+      n: (typeof names)[number];
+      a: number;
+      x: number;
+      y: number;
+      lit: number;
+    }[] = [];
+    for (const n of names) {
+      const { t, l, full } = n;
       let a = shown;
       const lit = m > 0 ? litOf(world.firstOf[t.id]!) : 0;
-      if (m > 0) a *= lerp(1, lerp(0.16, 1, lit), m);
+      // while a build is shown, only the apps it ships keep their names: the others are noise
+      if (m > 0) a *= lerp(1, lit, m);
       // a lit app's name takes the build's colour with its tower
       const tint = Math.round(lit * m * 20) / 20;
       if (tint !== l.tint) {
@@ -882,12 +899,68 @@ export function mountScene(opts: SceneOptions): Scene {
         l.name.textContent = text;
         l.w = 0;
       }
-      place(
-        l,
+      wants.push({
+        n,
         a,
-        PX(t.tip[0], t.tip[1]),
-        PY(t.tip[0], t.tip[1], t.tip[2] - (t === CH ? 1 : 0) + 0.15),
-      );
+        lit,
+        x: PX(t.tip[0], t.tip[1]),
+        y: PY(t.tip[0], t.tip[1], t.tip[2] - (t === CH ? 1 : 0) + 0.15),
+      });
+    }
+    layoutNames(wants);
+  }
+
+  /**
+   * Names never overlap: placed in order of importance (lit first, then the Agent manager and the first app),
+   * each on its own side, else the other side, else hidden while it would cover a name already placed.
+   */
+  const taken: number[] = [];
+  function layoutNames(
+    wants: {
+      n: (typeof names)[number];
+      a: number;
+      x: number;
+      y: number;
+      lit: number;
+    }[],
+  ) {
+    const rank = (w: (typeof wants)[number]) =>
+      w.lit * 4 + (w.n.t === AM ? 2 : 0) + (w.n.t === CH ? 1 : 0);
+    wants.sort((p, q) => rank(q) - rank(p));
+    taken.length = 0;
+    for (const w of wants) {
+      const { l, left } = w.n;
+      if (w.a < 0.01) {
+        place(l, 0, 0, 0);
+        continue;
+      }
+      if (!l.w) {
+        l.w = l.el.offsetWidth;
+        l.h = l.el.offsetHeight;
+      }
+      let side: boolean | null = null;
+      for (const s of [left, !left]) {
+        const x0 = s ? w.x - l.w + 3 : w.x - 3;
+        const y0 = w.y - l.h / 2;
+        let clear = true;
+        for (let i = 0; i < taken.length && clear; i += 4)
+          clear =
+            x0 + l.w + 4 <= taken[i]! ||
+            x0 >= taken[i + 2]! + 4 ||
+            y0 + l.h <= taken[i + 1]! ||
+            y0 >= taken[i + 3]!;
+        if (clear) {
+          side = s;
+          taken.push(x0, y0, x0 + l.w, y0 + l.h);
+          break;
+        }
+      }
+      if (side === null) {
+        place(l, 0, 0, 0);
+        continue;
+      }
+      l.el.classList.toggle("is-left", side);
+      place(l, w.a, w.x, w.y);
     }
   }
 
@@ -950,9 +1023,9 @@ export function mountScene(opts: SceneOptions): Scene {
       document.removeEventListener("visibilitychange", setRunning);
       running = false;
       cancelAnimationFrame(raf);
-      scroller.removeEventListener("pointermove", onMove);
-      scroller.removeEventListener("pointerleave", onLeave);
-      scroller.removeEventListener("click", onClick);
+      document.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+      document.removeEventListener("click", onClick);
       stage.style.cursor = "";
       gl.dispose();
       canvas.remove();

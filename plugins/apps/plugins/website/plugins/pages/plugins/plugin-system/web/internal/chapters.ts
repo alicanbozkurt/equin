@@ -73,7 +73,7 @@ export const CHAPTERS: readonly Chapter[] = [
     name: "Standalone apps",
     title: "Each app can be shipped as standalone.",
     body: "A release is a selection of plugins. Select what one app needs and it ships on its own. Select fewer for a lighter variant.",
-    p: [7, 9.45],
+    p: [7, 8.95],
   },
   {
     key: "personal-os",

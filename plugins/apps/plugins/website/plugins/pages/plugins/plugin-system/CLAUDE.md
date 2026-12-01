@@ -27,9 +27,12 @@ at the options picked on it: `block: #63a5f8`, `swap: #fb923c`,
   check it too).
 - The scroll takes precedence over the pointer: a scroll parks it (nothing
   lights up under a cursor left on the picture) until it really moves again
-  (`e2e/hover-yields-to-scroll.ts`). Labels never run off the stage; an app's
-  name turns the build's orange with its tower, and a lighter build names
-  itself ("Agent manager (light version)").
+  (`e2e/hover-yields-to-scroll.ts`). Labels never run off the stage, and app
+  names never overlap (placed by importance, flipped to their other side, else
+  hidden). While a build is shown only the apps it ships keep their names, in
+  the build's orange; a lighter build names itself ("Agent manager (light
+  version)"). The first build lights while Standalone's card comes in, so it
+  is whole as the card sticks.
 - Where every brick is, is a pure function of p. Only the light plays on its
   own: bricks breathing, a band climbing the towers, the pointer's highlight
   (one plugin up close, a sub-system around the first app, a whole app once the
@@ -47,8 +50,11 @@ exactly as the prototype's script owned its page. Never let React re-render it.
 
 - `internal/scroll.ts` — the scroll skeleton: the page's measures (`--screen`,
   `--ps-head`), scroll → p, the cards' lit state, the chapter strip. Everything
-  scrolls inside the PANE: reads go through the pane's scroll container
-  (`findScrollParent`), never `window`.
+  scrolls inside the PANE: reads go through the pane's scroll container,
+  never `window`. That container is never trusted from one look at mount (a
+  tab reloaded in the background mounts before its styles apply, when no
+  ancestor scrolls yet): it is looked up again on resize, and the ancestor a
+  scroll event comes from is adopted (`e2e/late-styles-scroll.ts`).
 - `internal/world.ts` — the city, generated once from a fixed seed: the
   terraced ground, the towers (a few shapes, Mail as the first app, the Agent
   manager in the middle), the sub-systems of the foundation, the standalone

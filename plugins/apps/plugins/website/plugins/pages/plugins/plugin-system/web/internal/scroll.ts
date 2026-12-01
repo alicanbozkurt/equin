@@ -50,7 +50,11 @@ function paletteColor(root: HTMLElement, name: string): RGB {
 }
 
 export function mountPluginSystemScroll(root: HTMLElement): PluginSystemScroll {
-  const scroller = findScrollParent(root);
+  // The pane's scroll container. Never trusted from one look at mount: a page loaded in the background
+  // can mount before its stylesheets apply, when no ancestor scrolls yet and the look answers the
+  // document. So it is looked up again on every resize (the styles arriving resize the page) and the
+  // ancestor a scroll event actually comes from is adopted.
+  let scroller = findScrollParent(root);
   const page = root.closest<HTMLElement>(".plugin-system-page");
   const zoom = one<HTMLElement>(root, ".psys");
   const stage = one<HTMLElement>(root, ".psys-stage");
@@ -83,7 +87,7 @@ export function mountPluginSystemScroll(root: HTMLElement): PluginSystemScroll {
 
   const scene = mountScene({
     stage,
-    scroller,
+    scroller: () => scroller,
     palette: {
       block: paletteColor(root, "--ps-block"),
       swap: paletteColor(root, "--ps-swap"),
@@ -188,7 +192,22 @@ export function mountPluginSystemScroll(root: HTMLElement): PluginSystemScroll {
   const queue = () => {
     if (!queued && !disposed) queued = requestAnimationFrame(measure);
   };
-  scroller.addEventListener("scroll", queue, { passive: true });
+  // every scroll in the document, capture phase (scroll does not bubble): the one from an ancestor of the page
+  // is ours, whichever element that turns out to be
+  const onScroll = (e: Event) => {
+    const t = e.target === document ? document.scrollingElement : e.target;
+    if (!(t instanceof HTMLElement) || !t.contains(root)) return;
+    if (t !== scroller) {
+      scroller = t;
+      fit();
+      scene.resize();
+    }
+    queue();
+  };
+  document.addEventListener("scroll", onScroll, {
+    capture: true,
+    passive: true,
+  });
   // the cards and labels can still change size after this first measure, with no scroll to tell: web fonts arriving
   void document.fonts.ready.then(() => {
     if (disposed) return;
@@ -199,6 +218,7 @@ export function mountPluginSystemScroll(root: HTMLElement): PluginSystemScroll {
   measure();
   return {
     resize() {
+      scroller = findScrollParent(root);
       fit();
       scene.resize();
       queue();
@@ -206,7 +226,7 @@ export function mountPluginSystemScroll(root: HTMLElement): PluginSystemScroll {
     dispose() {
       disposed = true;
       cancelAnimationFrame(queued);
-      scroller.removeEventListener("scroll", queue);
+      document.removeEventListener("scroll", onScroll, { capture: true });
       for (const b of segs) b.removeEventListener("click", onSeg);
       scene.dispose();
     },
