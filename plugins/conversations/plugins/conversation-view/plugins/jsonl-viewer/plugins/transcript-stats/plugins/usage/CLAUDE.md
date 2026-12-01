@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: Context and output token usage as a transcript stat: the current context window and the output produced, folded from each message's own usage record up to the reading position. Serves the usage stat's fold of a conversation's transcript before the page's window.
+- Description: Context and output token usage as a transcript stat: the current context window, the output produced and the compactions so far (the hover card adds the whole conversation's input, cache and output totals), folded from each message's own usage record up to the reading position. Serves the usage stat's fold of a conversation's transcript before the page's window.
 - Web:
   - Contributes: `TranscriptStats.Item` "usage" → `UsageStat`
   - Uses:
