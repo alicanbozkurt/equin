@@ -279,6 +279,7 @@ block keep taking a plain `ClaudeCliCall`.
     - `apps/events/sources/source-detail/runs/model-call`
     - `apps/events/sources/url-extract`
     - `apps/mail/sorting`
+    - `apps/mail/sorting/check`
     - `apps/pages/auto-icon`
     - `apps/places/places-core`
     - `config_v2/auto-merge`

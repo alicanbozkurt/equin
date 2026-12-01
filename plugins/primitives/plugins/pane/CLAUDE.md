@@ -940,9 +940,9 @@ out of the way: **what it opens takes its column**.
 - Load-bearing: yes
 - Web:
   - Slots: `Pane.Register`
-  - Slot contributors: 107 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `Pane.Register` ×107
-  - Contributes: 138 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Slot contributors: 108 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `Pane.Register` ×108
+  - Contributes: 140 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `FileBrowserHeader` "title" → `PaneTitleItem`
     - `FilePreviewHeader` "title" → `PaneTitleItem`
     - `SlotRender.ListMiddleware`
@@ -1062,6 +1062,8 @@ out of the way: **what it opens takes its column**.
     - `sonataLibraryPane.Actions` "title" → `PaneTitleItem`
     - `sonataPlayerPane.Actions` "title" → `PaneTitleItem`
     - `songPeekPane.Actions` "title" → `PaneTitleItem`
+    - `sorting-check-message.actions` "title" → `PaneTitleItem`
+    - `sorting-check.actions` "title" → `PaneTitleItem`
     - `statsPane.Actions` "title" → `PaneTitleItem`
     - `supervisor-role.actions` "title" → `PaneTitleItem`
     - `supervisors-shared.actions` "title" → `PaneTitleItem`
@@ -1256,8 +1258,8 @@ out of the way: **what it opens takes its column**.
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/shape --spacing`
-  - Imported by: 225 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×82
+  - Imported by: 226 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×83
     - `conversations` ×33
     - `debug` ×29
     - `active-data` ×14

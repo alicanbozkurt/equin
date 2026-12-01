@@ -28,6 +28,7 @@
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `apps-core/app-launcher`
+    - `apps/mail/sorting/check`
     - `build`
     - `config_v2/auto-merge`
     - `config_v2/git-defaults-preview`

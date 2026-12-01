@@ -53,6 +53,7 @@ groups without counts), selected in `config/ui/theme-engine/@app/mail/theme.json
     - `apps/mail/compose`
     - `apps/mail/isle-building`
     - `apps/mail/reader`
+    - `apps/mail/sorting/check`
     - `apps/mail/threads`
     - `apps/mail/unsubscribe`
     - `apps/mail/upcoming`

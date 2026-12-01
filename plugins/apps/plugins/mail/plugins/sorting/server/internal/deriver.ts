@@ -9,6 +9,7 @@ import type { MailDerivedRow } from "@plugins/apps/plugins/mail/plugins/cache/co
 import type {
   Mailbox,
   MailboxId,
+  MessageFacts,
   ThreadSummary,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
@@ -221,3 +222,34 @@ export const sortingDeriver = defineMailRowDeriver({
   summarized: sortNew,
   rows: rowsOf,
 });
+
+/**
+ * Stage 1 as it would decide `m` NOW, for the sorting check's replay
+ * (design §5): the user's rule for its sender, else the built-in rules —
+ * no sender memo (what the memo holds was learnt from the very sorts being
+ * replayed). Writes nothing.
+ */
+export async function replayStage1(
+  accountId: string,
+  m: MessageFacts,
+): Promise<MailMessageSort> {
+  const key = senderKeyOf(m);
+  let userRule: MailSenderRule | null = null;
+  if (key !== null) {
+    const [r] = await db
+      .select()
+      .from(_mailSenderRules)
+      .where(
+        and(
+          eq(_mailSenderRules.accountId, accountId),
+          eq(_mailSenderRules.senderKey, key),
+        ),
+      );
+    if (r) userRule = { bundle: r.bundle, needs: r.needs };
+  }
+  return stage1(m, {
+    userRule,
+    memo: null,
+    rules: MailSorting.Rule.getContributions(),
+  });
+}

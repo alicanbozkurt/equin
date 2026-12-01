@@ -4,7 +4,6 @@ import { heldAtClaudeLimit } from "@plugins/conversations/plugins/runtime-sdk/ma
 import {
   ClaudeCliError,
   ClaudeOutputError,
-  runClaudePrint,
 } from "@plugins/infra/plugins/claude-cli/server";
 import { checkLaunchReadiness } from "@plugins/infra/plugins/claude-cli/plugins/availability/server";
 import { requireModel } from "@plugins/conversations/plugins/model-provider/core";
@@ -31,11 +30,7 @@ import {
   type ModelLane,
   type QueuedSort,
 } from "../../server/internal/stage2";
-import {
-  ModelAnswerSchema,
-  systemPrompt,
-  userPrompt,
-} from "../../server/internal/model-input";
+import { callModel } from "./model-call";
 import {
   blockReason,
   noteClaudeReadiness,
@@ -54,11 +49,8 @@ import {
 const SETTLE_QUIET_MS = 3_000;
 const SETTLE_MAX_WAIT_MS = 15_000;
 
-/** One call's ceiling: up to 8 messages of ~2.5k tokens in, a JSON answer out. */
-const MODEL_TIMEOUT_MS = 120_000;
-
 /** The user's own zone: the backend runs on their computer. A mail naming no zone means theirs. */
-function userZone(): string {
+export function userZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
@@ -231,22 +223,7 @@ async function sortOneBatch(ctx: JobCtx, lane: ModelLane): Promise<boolean> {
   const model = requireModel("haiku", getModelCatalog());
   let answer;
   try {
-    answer = await heldAtClaudeLimit(ctx, () =>
-      runClaudePrint({
-        tier: "haiku",
-        system: systemPrompt(),
-        prompt: userPrompt(items.map((i) => i.message)),
-        output: ModelAnswerSchema,
-        timeoutMs: MODEL_TIMEOUT_MS,
-        source: {
-          name: "mail-sorting",
-          context: {
-            messages: items.length,
-            threads: [...new Set(items.map((i) => i.sort.threadId))],
-          },
-        },
-      }),
-    );
+    answer = await heldAtClaudeLimit(ctx, () => callModel(items));
   } catch (err) {
     if (!(err instanceof ClaudeCliError)) throw err;
     const kind = err instanceof ClaudeOutputError ? "output" : "call";

@@ -645,10 +645,12 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `apps/mail/pins`
     - `apps/mail/reader`
     - `apps/mail/sorting`
+    - `apps/mail/sorting/check`
     - `apps/mail/thread-chip`
     - `apps/mail/threads`
     - `apps/mail/unsubscribe`
   - Endpoint callers:
+    - `check`
     - `gmail`
     - `pins`
     - `reader`

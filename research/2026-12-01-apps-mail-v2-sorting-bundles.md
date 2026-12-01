@@ -583,6 +583,30 @@ served with `serveCollection` from SQL over `mail_message_sorts` joined with `ma
   the prompt or rules. It costs Haiku calls only and no Gmail calls.
 - **Ongoing.** The Mail health row's detail counts corrections ("moves") per bundle per week. A
   rising count names the bundle to look at.
+- **Built (task 5)** — plugin `mail/sorting/check` (its CLAUDE.md), developer only, at
+  `/mail/sorting-check`:
+  - **The sample is drawn, not taken from sorts already there.** On main nothing is sorted while
+    sorting is off, so a draw (a button; sorting must be on, the view offers to switch it on)
+    reads the Inbox's newest 200 threads in full through the reader's body store (the job
+    `mail-sorting-check.draw`, 10 threads a run) and hands them to the sorter (stage 1, then the
+    drain's model calls). Once none of their newest received messages is still sorting, ~150 are
+    picked: every one that needs you, every one with a fact, up to 15 more per bundle (by a hash
+    of the id). Measured on the real account (worktree, read-only): 200 threads read and sorted
+    in ~25 min, 168 picked (29 needs you, 53 with a fact, 86 for their bundle), 0 failed.
+  - **The answer is the sort, corrected.** The reader's "Move to another bundle" does not exist
+    before task 7, so the check pane shows the sort pre-filled (bundle, needs you, fact exactly
+    right) above the mail; Right or Save correction opens the next unchecked message.
+    `mail_sort_reviews` holds the sort as drawn (a snapshot) and the answer; the draw's pool and
+    progress are `mail_sort_check_draws` / `mail_sort_check_pool`.
+  - **Targets as numbers** (`check/core/internal/numbers.ts`): needs-you recall ≥ 95% (at most 5%
+    of the mail that needs you hidden), precision ≥ 85%, bundle accuracy ≥ 90%, facts exactly
+    right ≥ 95% (of the judged ones), per bundle and per decider. The sample is stratified, so
+    bundle accuracy is the sample's, not the mailbox's share.
+  - **Replay** is `check/e2e/replay.ts` (the design's `scripts/replay.ts`: a script reaching the
+    app is an e2e tool here), over `POST /api/mail/sorting-check/replay` (NDJSON): stage 1 without
+    the memo, then the drain's own `callModel`; it writes nothing and prints both tables. A
+    replayed fact that differs from the judged one counts as unjudged. Seen on the first run: the
+    same mail re-asked moved from Going out to Reading — the instability task 3 noted.
 
 ## 6. Storage summary
 
@@ -594,8 +618,8 @@ Built (task 1): only the columns task 1 uses. `mail_message_sorts` has thread_id
 (`sorting` | `sorted`), bundle, needs, by (`rule` | `memo`), rule, sender_key, sorted_at;
 `held_until` (task 4), `needs_until`, `kind`, `fact`, `links`, `model`, `error` (task 3) are added
 with their tasks. `mail_sender_memo` has bundle, agree_count, ever_needs, ever_fact; `seen`,
-`unread_seen`, `unsubscribed_at` come with task 9. `mail_sort_corrections` (task 7) and
-`mail_sort_reviews` (task 5) are not created yet.
+`unread_seen`, `unsubscribed_at` come with task 9. `mail_sort_corrections` (task 7) is not created yet;
+`mail_sort_reviews` is task 5's (see §5, "Built (task 5)").
 
 | Table | Key | Holds |
 |---|---|---|

@@ -565,6 +565,18 @@
       "parent": null
     },
     {
+      "paneId": "mail-sorting-check",
+      "segment": "sorting-check",
+      "appIndex": false,
+      "parent": null
+    },
+    {
+      "paneId": "mail-sorting-check-message",
+      "segment": "check/:messageId",
+      "appIndex": false,
+      "parent": "mail-sorting-check"
+    },
+    {
       "paneId": "mail-thread",
       "segment": "thread/:threadId",
       "appIndex": false,

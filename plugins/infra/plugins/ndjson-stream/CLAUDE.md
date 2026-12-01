@@ -57,6 +57,7 @@ not compile.
   - Imported by:
     - `apps/deploy/box-link/box`
     - `apps/deploy/box-link/link`
+    - `apps/mail/sorting/check`
     - `debug/worktree-cleanup`
 - Exemptions:
   - Exempts itself from: `endpoints/no-raw-web-fetch` — `web` (sanctioned)

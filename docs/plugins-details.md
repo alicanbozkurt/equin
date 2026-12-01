@@ -7563,10 +7563,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/pins`
               - `apps/mail/reader`
               - `apps/mail/sorting`
+              - `apps/mail/sorting/check`
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
               - `apps/mail/unsubscribe`
             - Endpoint callers:
+              - `check`
               - `gmail`
               - `pins`
               - `reader`
@@ -8147,6 +8149,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-weight-semibold`
               - `ui/tokens/type-scale --line-height-3xs`
             - Imported by:
+              - `apps/mail/sorting/check`
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
         - **`shell`** — The Mail app's rail entry and frame: the standard sidebar-less app shell around the column renderer (the threads list is the index pane, the thread being read the column beside it), and the app's own dark theme from the approved prototype.
@@ -8188,6 +8191,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/compose`
               - `apps/mail/isle-building`
               - `apps/mail/reader`
+              - `apps/mail/sorting/check`
               - `apps/mail/threads`
               - `apps/mail/unsubscribe`
               - `apps/mail/upcoming`
@@ -8232,11 +8236,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/jobs.EnqueueTx`
               - `network/live.serveCollection`
             - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
+            - Exports (types):
+              - `BatchItem`
+              - `QueuedSort`
+              - `SortOutcome`
             - Exports (values):
               - `_mailMessageSorts`
               - `_mailSenderMemo`
               - `_mailSenderRules`
+              - `accountAddress`
+              - `batchItems`
               - `MailSorting`
+              - `MODEL_BATCH_MAX`
+              - `outcomeOf`
+              - `queueForModel`
+              - `replayStage1`
+              - `sortingEnabled`
             - Register: `defineJob('mail-sorting.hold-expired')`
             - Resources:
               - `mail-sorting.status` (push, notified)
@@ -8246,6 +8261,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `conversations/runtime-sdk.heldAtClaudeLimit`
               - `network/live.serveValue`
+            - Exports (values):
+              - `callModel`
+              - `kickModel`
+              - `userZone`
             - Register:
               - `defineJob('mail-sorting.model')`
               - `defineJob('mail-sorting.model-new')`
@@ -8330,11 +8349,140 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `upcomingTitle`
           - Cross-plugin:
             - Imported by:
+              - `apps/mail/sorting/check`
               - `apps/mail/sorting/rules`
               - `apps/mail/threads`
               - `apps/mail/unsubscribe`
               - `apps/mail/upcoming`
           - Plugins:
+            - **`check`** — Mail sorting's hand check, browser half (developer only): the Sorting check pane at /mail/sorting-check — switch sorting on, draw a sample (the Inbox's newest 200 conversations read and sorted, about 150 messages picked: every one needing you, every one with a fact, up to 15 more per bundle), its progress, the sample as a DataView, and the numbers its answers give against the targets (needs you not hidden ≥ 95%, shown as needing you and does ≥ 85%, bundle right ≥ 90%, fact exactly right ≥ 95%; per bundle and per decider) — and one sampled message beside it (/mail/sorting-check/check/<id>): its sort pre-filled as the answer (bundle, needs you, fact right), the mail read below, Right or Save correction opening the next unchecked one. Mail sorting's hand check, server half: the mail_sort_reviews table (the sample — each message's sort as drawn and the user's answer: the right bundle, whether it needs them, whether its fact is exactly right; user data, kept in backups and forks), the draw's pool and progress (mail_sort_check_draws, mail_sort_check_pool), the mail-sorting-check.sample collection and mail-sorting-check.status value, and the review write (POST /api/mail/sorting-check/review).
+              - Web:
+                - Slots:
+                  - `sorting-check.actions`
+                  - `sorting-check-message.actions`
+                - Slot contributors:
+                  - `sorting-check.actions` ← `primitives.pane`
+                  - `sorting-check-message.actions` ← `primitives.pane`
+                - Contributes:
+                  - `Pane.Register` "mail-sorting-check"
+                  - `Pane.Register` "mail-sorting-check-message"
+                - Uses: 24 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/plugins/check/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/plugins/check/REFERENCE.md)
+                  - `primitives/pane` ×6
+                  - `config_v2` ×2
+                  - `primitives/css/spacing` ×2
+                  - `primitives/css/ui-kit` ×2
+                  - `primitives/data-view` ×2
+                  - `apps/mail/reader.ThreadReader`
+                  - `audience/developer-mark.DeveloperMark`
+                  - `audience.useAudience`
+                  - `infra/endpoints.useEndpointMutation`
+                  - `network/live/live-state.matchResource`
+                  - `network/live.useLive`
+                  - `primitives/css/cluster.Cluster`
+                  - `primitives/css/placeholder.Placeholder`
+                  - `primitives/css/text.Text`
+                  - `primitives/loading.Loading`
+              - Server:
+                - Contributes:
+                  - `resource.declare` "mail-sorting-check.sample"
+                  - `resource.declare` "mail-sorting-check.sample:rows"
+                  - `resource.declare` "mail-sorting-check.status"
+                - Uses:
+                  - `apps/mail/cache._mailAccounts`
+                  - `apps/mail/sorting._mailMessageSorts`
+                  - `database.db`
+                  - `fields/date/format.serverDateFormatter`
+                  - `infra/endpoints.implement`
+                  - `infra/entities.defineEntity`
+                  - `network/live.serveCollection`
+                  - `network/live.serveValue`
+                - DB schema: `plugins/apps/plugins/mail/plugins/sorting/plugins/check/server/internal/tables.ts`
+                - Exports (types): `DrawKey`
+                - Exports (values):
+                  - `_mailSortCheckDraws`
+                  - `_mailSortCheckPool`
+                  - `_mailSortReviews`
+                  - `checkedReviews`
+                  - `failDraw`
+                  - `listPool`
+                  - `mailAccountId`
+                  - `markPoolRead`
+                  - `openDraw`
+                  - `pickIfSettled`
+                  - `recordRead`
+                  - `SortCheckRefusal`
+                  - `startDraw`
+                  - `unqueuedPool`
+                  - `unreadPool`
+                - Resources:
+                  - `mail-sorting-check.sample` (keyed)
+                  - `mail-sorting-check.sample:rows` (keyed, point)
+                  - `mail-sorting-check.status` (push)
+                - Routes: `POST /api/mail/sorting-check/review`
+              - Machine:
+                - Uses:
+                  - `apps/mail/sorting.callModel`
+                  - `apps/mail/sorting.kickModel`
+                  - `apps/mail/sorting.userZone`
+                  - `infra/endpoints.implementMachine`
+                  - `infra/endpoints.machineHandler`
+                - Register: `defineJob('mail-sorting-check.draw')`
+                - Routes:
+                  - `POST /api/mail/sorting-check/draw`
+                  - `POST /api/mail/sorting-check/replay`
+              - Core:
+                - Uses:
+                  - `apps/mail/sorting.MAIL_BUNDLE_IDS`
+                  - `apps/mail/sorting.MAIL_BUNDLES`
+                  - `apps/mail/sorting.MAIL_SORT_BY`
+                  - `fields.FieldsRecord`
+                  - `fields.nullable`
+                  - `fields/bool/config.boolField`
+                  - `fields/date/config.dateField`
+                  - `fields/text/config.enumTextField`
+                  - `fields/text/config.textField`
+                  - `ids.externalIdField`
+                  - `infra/endpoints.defineEndpoint`
+                  - `infra/entities.entityRef`
+                  - `network/live.liveCollection`
+                  - `network/live.LiveRowsCollection`
+                  - `network/live.liveValue`
+                  - `packages/list-bound.cappedList`
+                  - `packages/string-hash.hash53`
+                - Exports (types):
+                  - `CheckedSort`
+                  - `CheckNumbers`
+                  - `CheckTargetId`
+                  - `PoolSort`
+                  - `Ratio`
+                  - `ReplayFrame`
+                  - `ReplayResult`
+                  - `SampleStratum`
+                  - `SortCheckStatus`
+                  - `SortReviewRow`
+                - Exports (values):
+                  - `CHECK_TARGETS`
+                  - `checkNumbers`
+                  - `CheckNumbersSchema`
+                  - `drawSortSample`
+                  - `factText`
+                  - `mailSortCheckStatus`
+                  - `mailSortReviewsEntityRef`
+                  - `mailSortSample`
+                  - `meets`
+                  - `numbersText`
+                  - `pickSample`
+                  - `ReplayFrameSchema`
+                  - `ReplayResultSchema`
+                  - `replaySortSample`
+                  - `reviewSortSample`
+                  - `SAMPLE_MAX`
+                  - `SAMPLE_PER_BUNDLE`
+                  - `SAMPLE_POOL_THREADS`
+                  - `SAMPLE_STRATA`
+                  - `share`
+                  - `SortCheckStatusSchema`
+                  - `sortReviewFields`
             - **`rules`** — Mail sorting's built-in sender rules, as MailSorting.Rule data: well-known senders (GitHub and npm to Code, social networks to Social, banks to Money, ticketing to Going out, Google's sign-in alerts to Account & security, …) sorted at stage 1 with no model call; those expecting a fact (a code, a booking, a delivery, an alert) still go through stage 2.
               - Server:
                 - Contributes: 24 contributions — full list in [`plugins/apps/plugins/mail/plugins/sorting/plugins/rules/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/plugins/rules/REFERENCE.md)
@@ -16704,6 +16852,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Imported by:
       - `apps-core`
       - `apps-core/app-launcher`
+      - `apps/mail/sorting/check`
       - `audience/developer-mark`
       - `audience/view-option`
       - `build`
@@ -16736,6 +16885,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --spacing`
         - Imported by:
           - `apps-core/app-launcher`
+          - `apps/mail/sorting/check`
           - `build`
           - `config_v2/auto-merge`
           - `config_v2/git-defaults-preview`
@@ -19408,8 +19558,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withOverrideLegend`
       - `withValueAtMergePath`
   - Cross-plugin:
-    - Imported by: 170 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `apps` ×48
+    - Imported by: 171 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `apps` ×49
       - `debug` ×18
       - `conversations` ×15
       - `backup` ×12
@@ -27300,8 +27450,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 201 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×57
+    - Imported by: 202 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×58
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
@@ -32559,9 +32709,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Fields.Identity` ×37
     - Exports (values): `Fields`
   - Cross-plugin:
-    - Imported by: 155 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
+    - Imported by: 156 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
       - `fields` ×68
-      - `apps` ×30
+      - `apps` ×31
       - `conversations` ×12
       - `tasks` ×9
       - `infra` ×6
@@ -32732,8 +32882,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 94 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
-              - `apps` ×32
+            - Imported by: 95 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+              - `apps` ×33
               - `debug` ×14
               - `backup` ×11
               - `conversations` ×7
@@ -33001,8 +33151,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `DateFieldDef`
             - Exports (values): `dateField`
           - Cross-plugin:
-            - Imported by: 76 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
-              - `apps` ×22
+            - Imported by: 77 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
+              - `apps` ×23
               - `conversations` ×12
               - `tasks` ×9
               - `infra` ×7
@@ -33114,8 +33264,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatterFor`
               - `prefsOf`
           - Cross-plugin:
-            - Imported by: 57 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
-              - `apps` ×20
+            - Imported by: 58 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
+              - `apps` ×21
               - `debug` ×8
               - `conversations` ×7
               - `infra` ×6
@@ -33925,8 +34075,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-caption`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-caption`
-            - Imported by: 51 plugins — full list in [`plugins/fields/plugins/json/plugins/config/REFERENCE.md`](../plugins/fields/plugins/json/plugins/config/REFERENCE.md)
-              - `apps` ×14
+            - Imported by: 52 plugins — full list in [`plugins/fields/plugins/json/plugins/config/REFERENCE.md`](../plugins/fields/plugins/json/plugins/config/REFERENCE.md)
+              - `apps` ×15
               - `conversations` ×8
               - `tasks` ×6
               - `debug` ×5
@@ -34968,8 +35118,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 126 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
-              - `apps` ×38
+            - Imported by: 127 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+              - `apps` ×39
               - `conversations` ×22
               - `tasks` ×18
               - `infra` ×8
@@ -37522,8 +37672,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 219 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
-              - `apps` ×69
+            - Imported by: 220 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+              - `apps` ×70
               - `primitives` ×31
               - `conversations` ×26
               - `page` ×26
@@ -39021,8 +39171,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `storedIdSchema`
       - `UUID_BODY`
   - Cross-plugin:
-    - Imported by: 68 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `apps` ×26
+    - Imported by: 69 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `apps` ×27
       - `conversations` ×8
       - `tasks` ×8
       - `infra` ×4
@@ -39596,6 +39746,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/events/sources/source-detail/runs/model-call`
           - `apps/events/sources/url-extract`
           - `apps/mail/sorting`
+          - `apps/mail/sorting/check`
           - `apps/pages/auto-icon`
           - `apps/places/places-core`
           - `config_v2/auto-merge`
@@ -40780,8 +40931,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 299 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
-          - `apps` ×94
+        - Imported by: 300 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+          - `apps` ×95
           - `conversations` ×37
           - `infra` ×24
           - `tasks` ×24
@@ -40897,8 +41048,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `entityRef`
           - `wireSchema`
       - Cross-plugin:
-        - Imported by: 63 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
-          - `apps` ×15
+        - Imported by: 64 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
+          - `apps` ×16
           - `conversations` ×9
           - `infra` ×7
           - `page` ×7
@@ -42838,8 +42989,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 105 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
-          - `apps` ×29
+        - Imported by: 106 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+          - `apps` ×30
           - `conversations` ×19
           - `infra` ×16
           - `debug` ×13
@@ -43837,6 +43988,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/deploy/box-link/box`
           - `apps/deploy/box-link/link`
+          - `apps/mail/sorting/check`
           - `debug/worktree-cleanup`
       - Exemptions:
         - Exempts itself from: `endpoints/no-raw-web-fetch` — `web` (sanctioned)
@@ -47406,8 +47558,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 382 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×101
+        - Imported by: 383 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×102
           - `conversations` ×75
           - `debug` ×36
           - `tasks` ×36
@@ -47825,8 +47977,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 338 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
-              - `apps` ×91
+            - Imported by: 339 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+              - `apps` ×92
               - `conversations` ×49
               - `debug` ×31
               - `tasks` ×30
@@ -48411,9 +48563,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `createCoalescer`
           - `createKeyedCoalescer`
       - Cross-plugin:
-        - Imported by: 28 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
+        - Imported by: 29 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
           - `infra` ×11
-          - `apps` ×4
+          - `apps` ×5
           - `conversations` ×3
           - `debug` ×3
           - `database/migrations/schema-question`
@@ -48676,8 +48828,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wholeRecord`
           - `wholeTuple`
       - Cross-plugin:
-        - Imported by: 150 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
-          - `apps` ×38
+        - Imported by: 151 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
+          - `apps` ×39
           - `debug` ×21
           - `conversations` ×17
           - `infra` ×17
@@ -49374,8 +49526,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withForegroundPriority`
     - **`string-hash`** — Portable string hashes in plain JS (no node:crypto, no Bun.hash), so every host — the Bun server, central and a browser page — computes the same value: hash53 (cyrb53, a 53-bit number, optionally seeded), hashHex (two seeded cyrb53s, ~106 bits as hex), hash64 (a 64-bit bigint), fnv1a32 (32-bit FNV-1a, for seeding), sha256Hex (a synchronous SHA-256, identical to node:crypto's hex digest), createSha256 (the same SHA-256, incremental over strings and bytes) and sha1Hex (SHA-1 for values already stored as one).
       - Cross-plugin:
-        - Imported by: 57 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
-          - `apps` ×16
+        - Imported by: 58 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
+          - `apps` ×17
           - `database` ×6
           - `network` ×5
           - `framework` ×4
@@ -55442,8 +55594,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ClusterProps`
             - Exports (values): `Cluster`
           - Cross-plugin:
-            - Imported by: 70 plugins — full list in [`plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md)
-              - `apps` ×28
+            - Imported by: 71 plugins — full list in [`plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md)
+              - `apps` ×29
               - `debug` ×12
               - `conversations` ×7
               - `primitives` ×7
@@ -56081,8 +56233,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-body`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-body`
-            - Imported by: 103 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
-              - `apps` ×30
+            - Imported by: 104 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
+              - `apps` ×31
               - `debug` ×19
               - `primitives` ×13
               - `conversations` ×6
@@ -56405,8 +56557,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 489 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×123
+            - Imported by: 490 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×124
               - `conversations` ×79
               - `primitives` ×58
               - `debug` ×39
@@ -56764,8 +56916,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 463 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
-              - `apps` ×121
+            - Imported by: 464 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+              - `apps` ×122
               - `conversations` ×84
               - `primitives` ×51
               - `debug` ×39
@@ -57098,8 +57250,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×121
+            - Imported by: 499 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×122
               - `primitives` ×115
               - `conversations` ×54
               - `page` ×27
@@ -57420,8 +57572,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 122 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×112
+        - Contributes: 123 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×113
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -57721,8 +57873,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useViewRowCounts`
           - `wearsTimeInk`
       - Server:
-        - Contributes: 114 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×112
+        - Contributes: 115 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×113
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -57944,9 +58096,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×6
           - `ui/tokens/shadow` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 134 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Imported by: 135 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `fields` ×40
-          - `apps` ×31
+          - `apps` ×32
           - `debug` ×17
           - `primitives` ×10
           - `conversations` ×9
@@ -60713,8 +60865,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 249 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
-          - `apps` ×76
+        - Imported by: 250 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+          - `apps` ×77
           - `conversations` ×26
           - `ui` ×24
           - `primitives` ×21
@@ -61995,9 +62147,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`pane`** — Unified pane primitive: Pane.define and chrome components.
       - Web:
         - Slots: `Pane.Register`
-        - Slot contributors: 107 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `Pane.Register` ×107
-        - Contributes: 138 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Slot contributors: 108 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `Pane.Register` ×108
+        - Contributes: 140 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `FileBrowserHeader` "title" → `PaneTitleItem`
           - `FilePreviewHeader` "title" → `PaneTitleItem`
           - `SlotRender.ListMiddleware`
@@ -62117,6 +62269,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sonataLibraryPane.Actions` "title" → `PaneTitleItem`
           - `sonataPlayerPane.Actions` "title" → `PaneTitleItem`
           - `songPeekPane.Actions` "title" → `PaneTitleItem`
+          - `sorting-check-message.actions` "title" → `PaneTitleItem`
+          - `sorting-check.actions` "title" → `PaneTitleItem`
           - `statsPane.Actions` "title" → `PaneTitleItem`
           - `supervisor-role.actions` "title" → `PaneTitleItem`
           - `supervisors-shared.actions` "title" → `PaneTitleItem`
@@ -62311,8 +62465,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 225 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `apps` ×82
+        - Imported by: 226 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `apps` ×83
           - `conversations` ×33
           - `debug` ×29
           - `active-data` ×14
@@ -64882,8 +65036,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 322 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×322
+    - Contributes: 324 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×324
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -64907,8 +65061,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 321 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×321
+    - Contributes: 323 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×323
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:

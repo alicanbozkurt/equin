@@ -1,0 +1,30 @@
+// @hash 6ec84829688d
+{
+  "views": [
+    {
+      // The sample newest first: the order "Start checking" and each
+      // confirm step through, so the next message opened is the next row.
+      "id": "sample",
+      "name": "Sample",
+      "icon": "fact-check",
+      "view": {
+        "type": "table",
+        "sort": { "fieldId": "receivedAt", "direction": "desc" }
+      }
+    },
+    {
+      // By the bundle the sorter chose: a bundle's misses read together.
+      "id": "by-bundle",
+      "name": "By bundle",
+      "icon": "folder",
+      "view": {
+        "type": "list",
+        "groupBy": "sortBundle",
+        "sort": { "fieldId": "receivedAt", "direction": "desc" }
+      }
+    }
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

@@ -8,6 +8,17 @@ import { mailUpcomingServed } from "./internal/upcoming";
 import { mailSortingHoldExpiredJob } from "./internal/hold";
 
 export { MailSorting } from "./internal/rules-slot";
+export { replayStage1, sortingEnabled } from "./internal/deriver";
+export {
+  accountAddress,
+  batchItems,
+  outcomeOf,
+  queueForModel,
+  type BatchItem,
+  type QueuedSort,
+  type SortOutcome,
+} from "./internal/stage2";
+export { MODEL_BATCH_MAX } from "./internal/model-input";
 export {
   _mailMessageSorts,
   _mailSenderMemo,

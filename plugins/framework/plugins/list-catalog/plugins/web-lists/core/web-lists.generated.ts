@@ -104,6 +104,8 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps.isle.world-view.isle.actions","plugin":"apps.isle.world-view","key":"isle.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.mail.provider.connect","plugin":"apps.mail.provider","key":"connect","meta":{"kind":"slot","reorderable":false},"inMain":true},
   {"id":"apps.mail.reader.mail-attachment.actions","plugin":"apps.mail.reader","key":"mail-attachment.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
+  {"id":"apps.mail.sorting.check.sorting-check-message.actions","plugin":"apps.mail.sorting.check","key":"sorting-check-message.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
+  {"id":"apps.mail.sorting.check.sorting-check.actions","plugin":"apps.mail.sorting.check","key":"sorting-check.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.mail.threads.mail-thread.actions","plugin":"apps.mail.threads","key":"mail-thread.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.mail.threads.mail.actions","plugin":"apps.mail.threads","key":"mail.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.mail.threads.sources","plugin":"apps.mail.threads","key":"sources","meta":{"kind":"render","reorderable":true},"inMain":true},
