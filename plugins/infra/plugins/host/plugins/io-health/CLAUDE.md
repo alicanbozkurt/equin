@@ -57,9 +57,10 @@ in a file nobody read.
 | `cache-collapse` | canaries read 60–180 s ago mostly evicted although every tick since their read was disk-quiet (< 500 new vnodes/s) and none measured memory reclaim (≥ 4 MB/s), ≥ 20 such ticks | the fleet's vnode churn evicts the cache every busy minute (during and after the fix), so only a quiet-machine eviction is news. A tick without the `memory` field (a monitor before 2026-11-11) counts as no reclaim measured: the finding never goes silent for want of a reading, and its evidence counts those ticks |
 | `memory-pressure` | the same eviction on disk-quiet ticks, where some tick since the canary's read reclaimed ≥ 4 MB/s of clean pages (`memory.file_reclaim_mb_s`), ≥ 20 such ticks | a quiet disk reads ≤ ~2 MB/s, so reclaim above it is anonymous memory demand taking the cache back. 2026-11-11: RAM full (0.4 GB free, 11 GB compressed, Chrome ~29 GB), 1–25 MB/s reclaimed, every canary gone within a minute — which `cache-collapse` used to report as an unexplained quiet-machine eviction. The finding names the largest memory users by footprint |
 | `fsevents-flood` | median FSEvents ids/s ≥ 20k between ticks of the same fseventsd pid (≥ 40 ticks); holds down to 10k | ≤ 39k on every tick without a runaway writer, builds included (p50 0.7k, p99 19k, 11-09/10); three orphaned create/unlink loops held 50–150k for 25 h and grew fseventsd to 82–97 GB until jetsam killed it twice (research/2026-11-10-global-fseventsd-relapse-orphaned-churn.md). Replayed: raised 30 min after they started, 3 h before fseventsd pinned. Once it pins, its throughput (the id rate) drops to 1–3k/s and `daemon-cpu` carries on |
+| `fseventsd-stuck` | the newest tick's `fseventsd_peak` (fseventsd's highest RSS under its running pid, carried by the monitor) is ≥ 256 MB; holds until the pid changes (a restart) — no window, no load | a healthy fseventsd peaked at 75 MB in the whole history (11-09 → 11-30) and sits at 12–30 MB; every stuck one crossed 256 MB within minutes of its onset (11-09 15:50, 11-10 02:24 and 10:18, 11-30 16:10) and keeps its memory until restarted. Its current RSS falls as the kernel compresses it, and its CPU falls with the load: on 11-30 `daemon-cpu` cleared in the quiet hours (0–3 % CPU) with fseventsd still stuck at 4.6 GB. The report says to restart it |
 | `root-daemon` | the newest tick carries `root_daemon`: the root daemon's plist is installed but it is not the one writing | the opt-in silently does nothing (and, before the user agent stopped deferring to a plist's existence, the whole monitor stopped) |
 
-`daemon-cpu:fseventsd` and `fsevents-flood` also carry the window's newest
+`daemon-cpu:fseventsd`, `fsevents-flood` and `fseventsd-stuck` also carry the window's newest
 **fseventsd capture** (`fseventsd_capture`, taken by the monitor every half
 hour while fseventsd stays over either bar): where file events land, and with
 the root daemon fseventsd's `sample` / `footprint` and who writes
@@ -125,6 +126,8 @@ enough ticks.
     - `Finding`
     - `FseventsdCapture`
     - `FseventsdCaptureTrigger`
+    - `FseventsdPeak`
+    - `FseventsdStuckBar`
     - `IoHealth`
     - `IoHealthDetector`
     - `IoHealthRule`
@@ -144,6 +147,7 @@ enough ticks.
     - `FS_LATENCY_LOG_NAME`
     - `FSEVENTSD_CAPTURE_HOT_TICKS`
     - `FseventsdCaptureSchema`
+    - `FseventsdPeakSchema`
     - `HOST_IO_DEGRADED_KIND`
     - `HostIoDegradedPayloadSchema`
     - `hostIoHealth`

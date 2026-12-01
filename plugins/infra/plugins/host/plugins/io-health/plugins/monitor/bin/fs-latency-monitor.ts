@@ -82,6 +82,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import type {
+  FseventsdPeak,
   ProbeReading,
   WrittenTick,
 } from "@plugins/infra/plugins/host/plugins/io-health/core";
@@ -113,6 +114,7 @@ import {
   writeRootTick,
   type RootDaemonSpec,
 } from "./root-daemon";
+import { nextFseventsdPeak } from "./fseventsd-peak";
 import { run } from "./run";
 
 const STALL_MS = 1000;
@@ -163,6 +165,8 @@ interface State {
   last_incident?: number;
   /** The fseventsd capture's trigger: hot ticks in a row, the last id read, the last capture. */
   fseventsd_capture?: CaptureState;
+  /** fseventsd's peak RSS under its current pid (`fseventsd-peak.ts`). */
+  fseventsd_peak?: FseventsdPeak;
   /**
    * Epoch seconds of the root daemon's last tick, as binaries before its own
    * file (`readRootTick`) wrote it: read only while that file does not exist
@@ -727,6 +731,13 @@ async function runTick(spec: RootDaemonSpec): Promise<void> {
     memory: memory(now, state),
   };
   if (rootDaemon !== undefined) rec.root_daemon = rootDaemon;
+  state.fseventsd_peak = nextFseventsdPeak(
+    state.fseventsd_peak,
+    rec.daemon_procs["fseventsd"],
+    rec.t,
+  );
+  if (state.fseventsd_peak !== undefined)
+    rec.fseventsd_peak = state.fseventsd_peak;
   if (isRoot) {
     writeRootTick(dir, clock);
     Object.assign(rec, diskReaders(now, state));

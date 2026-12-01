@@ -126,6 +126,27 @@ export const FseventsdCaptureSchema = z.object({
 });
 export type FseventsdCapture = z.infer<typeof FseventsdCaptureSchema>;
 
+/**
+ * fseventsd's peak resident size under one pid, carried by the monitor from
+ * tick to tick in its state file (from 2026-12-01): the most `ps` RSS it has
+ * seen this fseventsd at since it first saw the pid, when, and when it first
+ * reached io-health's stuck bar (`fseventsdStuckRssMb`; null while it never
+ * has). A new pid starts over. A stuck fseventsd never returns its memory
+ * until it is restarted, but its RSS can fall as the kernel compresses it
+ * (49 GB footprint at 25 MB RSS on 2026-11-10), so the peak — not the
+ * current size — is what says the state is still there.
+ */
+export const FseventsdPeakSchema = z.object({
+  pid: z.number(),
+  /** The highest RSS (MB, ps) seen under this pid. */
+  rss_mb: z.number(),
+  /** Epoch seconds of the tick that first saw that peak. */
+  at: z.number(),
+  /** Epoch seconds of the first tick at or over the stuck bar, or null. */
+  over_at: z.number().nullable(),
+});
+export type FseventsdPeak = z.infer<typeof FseventsdPeakSchema>;
+
 /** Consecutive hot ticks before a capture: a build's spike is not a pinned daemon. */
 export const FSEVENTSD_CAPTURE_HOT_TICKS = 3;
 
@@ -177,6 +198,8 @@ export const MonitorTickSchema = z.object({
   fseventsd_capture: FseventsdCaptureSchema.optional(),
   /** A capture that was due and threw: its error, on the tick that tried. */
   fseventsd_capture_error: z.string().optional(),
+  /** fseventsd's peak RSS under its current pid (from 2026-12-01; absent while fseventsd is not running). */
+  fseventsd_peak: FseventsdPeakSchema.optional(),
 });
 export type MonitorTick = z.infer<typeof MonitorTickSchema>;
 
@@ -258,6 +281,8 @@ export interface WrittenTick {
   fseventsd_capture?: FseventsdCapture;
   /** A capture that was due and threw: its error (the tick is still written). */
   fseventsd_capture_error?: string;
+  /** fseventsd's peak RSS under its current pid; absent while fseventsd is not running. */
+  fseventsd_peak?: FseventsdPeak;
 }
 
 type Holds<T extends true> = T;

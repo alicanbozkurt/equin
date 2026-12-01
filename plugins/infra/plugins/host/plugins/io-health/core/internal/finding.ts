@@ -22,6 +22,8 @@ export const IO_HEALTH_RULES = [
   "memory-pressure",
   /** The machine generates file events at a rate no healthy hour reaches (a runaway writer). */
   "fsevents-flood",
+  /** fseventsd grew past any healthy size under its current pid: stuck until it is restarted. */
+  "fseventsd-stuck",
   /** The monitor's root daemon is installed but not the one writing (its plist empty, invalid or unloaded, or it is silent). */
   "root-daemon",
 ] as const;

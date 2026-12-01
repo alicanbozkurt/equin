@@ -1,4 +1,9 @@
-import { findingKey, type Evidence, type Finding } from "./finding";
+import {
+  EVIDENCE_MAX,
+  findingKey,
+  type Evidence,
+  type Finding,
+} from "./finding";
 import {
   FSEVENTSD_CAPTURE_HOT_TICKS,
   type FseventsdCapture,
@@ -96,7 +101,29 @@ export const IO_HEALTH_THRESHOLDS = {
   fseventsFloodIdsS: 20_000,
   /** Once raised, it holds until the median falls below this. */
   fseventsFloodHoldIdsS: 10_000,
+  /**
+   * fseventsd's peak RSS (MB, ps) under one pid at or over this is the stuck
+   * state, held until the pid changes (a restart). From every tick that
+   * carried `rss_mb` (2026-11-09 → 11-30, 49.9k ticks, 6 pids): a healthy
+   * fseventsd peaked at 75 MB (11-27 01:11, back to 16–30 MB after) and sat
+   * at 12–30 MB; every stuck one crossed 256 MB within minutes of its onset
+   * and never came back under it as a peak — 11-09 15:50 (pinned 15:57),
+   * 11-10 02:24 and 10:18 (the orphaned churn loops, jetsam at 82 / 97 GB),
+   * 11-30 16:10 (the event table full at 16:06:46, 4.9 GB by 22:49). Its
+   * CURRENT size is no measure: the kernel compresses a stuck one (ps showed
+   * 21–30 MB for hours with a 49 GB footprint, 11-09/10), and its CPU falls
+   * with the load (0–3 % in the quiet hours of 11-30 while still stuck) —
+   * the reasons `daemon-cpu` cleared that night. The peak never falls.
+   */
+  fseventsdStuckRssMb: 256,
 } as const;
+
+/**
+ * The stuck bar as the monitor spells it (it imports no repo module at run
+ * time): a threshold changed here is a tsc error there.
+ */
+export type FseventsdStuckBar =
+  (typeof IO_HEALTH_THRESHOLDS)["fseventsdStuckRssMb"];
 
 /**
  * When the monitor captures why fseventsd is busy: the HOLD bars of the two
@@ -482,6 +509,63 @@ function fseventsFlood(win: readonly MonitorTick[], held: Held): Observation[] {
   ];
 }
 
+function mbOrGb(mb: number): string {
+  return mb < 1024 ? `${mb} MB` : `${fmt(mb / 1024)} GB`;
+}
+
+/**
+ * fseventsd stuck: its peak RSS under the running pid reached the bar. Read
+ * from the newest tick alone — the monitor carries the peak per pid — so it
+ * holds for as long as that fseventsd lives, however quiet the machine gets,
+ * across this backend's restarts, and clears on the first tick of a new pid.
+ */
+function fseventsdStuck(win: readonly MonitorTick[]): Observation[] {
+  const r = win.at(-1);
+  const peak = r?.fseventsd_peak;
+  if (r === undefined || peak === undefined) return [];
+  const now = r.daemon_procs?.fseventsd;
+  if (now?.pid !== peak.pid || peak.rss_mb < T.fseventsdStuckRssMb) return [];
+  const cpu = median(win.flatMap((t) => t.daemon_cpu["fseventsd"] ?? []));
+  const rates = fseventsRates(win);
+  const ids = median(rates);
+  return [
+    {
+      rule: "fseventsd-stuck",
+      subject: "fseventsd",
+      severity: "attention",
+      summary: `fseventsd (pid ${peak.pid}) grew to ${mbOrGb(peak.rss_mb)} (healthy stays under 80 MB): it stays stuck, slow on every file event, until it is restarted (\`sudo killall fseventsd\`)`,
+      evidence: [
+        {
+          label: "peak resident size under this pid (ps)",
+          value: `${mbOrGb(peak.rss_mb)} at ${new Date(peak.at * 1000).toISOString()}`,
+        },
+        {
+          label: `over ${T.fseventsdStuckRssMb} MB since`,
+          value:
+            peak.over_at === null
+              ? "-"
+              : new Date(peak.over_at * 1000).toISOString(),
+        },
+        {
+          label:
+            "resident size now (ps; a stuck one's memory is compressed, not returned)",
+          value: now.rss_mb === undefined ? "-" : mbOrGb(now.rss_mb),
+        },
+        {
+          label:
+            "fseventsd %CPU, hour median (falls with the load; the state does not)",
+          value: cpu === null ? "-" : fmt(cpu),
+        },
+        {
+          label: "FSEvents ids/s, hour median",
+          value: ids === null ? "-" : fmt(ids, 0),
+        },
+        ...captureEvidence(win),
+      ].slice(0, EVIDENCE_MAX),
+    },
+  ];
+}
+
 function procsOf(
   r: MonitorTick,
 ): Record<string, { pid: number; age_s: number }> {
@@ -725,6 +809,7 @@ const RULES: ((win: readonly MonitorTick[], held: Held) => Observation[])[] = [
   cacheCollapse,
   memoryPressure,
   fseventsFlood,
+  fseventsdStuck,
   rootDaemon,
 ];
 

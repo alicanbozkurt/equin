@@ -146,6 +146,70 @@ describe("io-health detector", () => {
     expect(busy.raised).toEqual([]);
   });
 
+  test("a stuck fseventsd holds at any load until its pid changes, and a healthy peak is not one", () => {
+    // 11-30's shape: stuck at tick 10, hot, then quiet for hours (CPU 1 %,
+    // RSS compressed down to 25 MB) — then restarted at tick 600.
+    const fsd = (i: number): Partial<MonitorTick> => {
+      if (i >= 600)
+        return {
+          daemon_cpu: { fseventsd: 0.5 },
+          daemon_procs: { fseventsd: { pid: 2, age_s: 1, rss_mb: 11 } },
+          fseventsd_peak: { pid: 2, rss_mb: 11, at: T0, over_at: null },
+        };
+      const stuck = i >= 10;
+      const at = T0 + 10 * 30;
+      return {
+        daemon_cpu: { fseventsd: stuck && i < 200 ? 100 : 1 },
+        daemon_procs: {
+          fseventsd: {
+            pid: 1,
+            age_s: 9e5,
+            rss_mb: i < 10 ? 20 : i < 200 ? 4600 : 25,
+          },
+        },
+        fseventsd_peak: stuck
+          ? { pid: 1, rss_mb: 4600, at, over_at: at }
+          : { pid: 1, rss_mb: 20, at: T0, over_at: null },
+      };
+    };
+    const { raised, cleared, d } = run(700, fsd);
+    expect(raised.filter((r) => r.key === "fseventsd-stuck:fseventsd")).toEqual(
+      [{ i: 10, key: "fseventsd-stuck:fseventsd" }],
+    );
+    // daemon-cpu clears in the quiet hours; the stuck finding only at the restart.
+    expect(cleared).toEqual([
+      expect.objectContaining({ key: "daemon-cpu:fseventsd" }),
+      { i: 600, key: "fseventsd-stuck:fseventsd" },
+    ]);
+    expect(d.active()).toEqual([]);
+
+    const healthy = run(240, () => ({
+      daemon_procs: { fseventsd: { pid: 1, age_s: 9e5, rss_mb: 75 } },
+      fseventsd_peak: { pid: 1, rss_mb: 75, at: T0, over_at: null },
+    }));
+    expect(healthy.raised).toEqual([]);
+  });
+
+  test("a stuck finding says to restart fseventsd, with its peak and onset", () => {
+    const { d } = run(3, () => ({
+      daemon_procs: { fseventsd: { pid: 55179, age_s: 9e5, rss_mb: 30 } },
+      fseventsd_peak: {
+        pid: 55179,
+        rss_mb: 4967,
+        at: T0,
+        over_at: T0 - 600,
+      },
+    }));
+    const f = d.active()[0]!;
+    expect(f.rule).toBe("fseventsd-stuck");
+    expect(f.summary).toContain("fseventsd (pid 55179) grew to 4.9 GB");
+    expect(f.summary).toContain("sudo killall fseventsd");
+    expect(f.evidence[1]).toEqual({
+      label: `over ${T.fseventsdStuckRssMb} MB since`,
+      value: new Date((T0 - 600) * 1000).toISOString(),
+    });
+  });
+
   test("only deltas between ticks of the same fseventsd pid are rates", () => {
     // A new pid on every tick, each counter 1e9 above the last: read across
     // the relaunches, every delta would be a 3.3e7/s flood. None is a rate.

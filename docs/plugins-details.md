@@ -41761,6 +41761,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Finding`
               - `FseventsdCapture`
               - `FseventsdCaptureTrigger`
+              - `FseventsdPeak`
+              - `FseventsdStuckBar`
               - `IoHealth`
               - `IoHealthDetector`
               - `IoHealthRule`
@@ -41780,6 +41782,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FS_LATENCY_LOG_NAME`
               - `FSEVENTSD_CAPTURE_HOT_TICKS`
               - `FseventsdCaptureSchema`
+              - `FseventsdPeakSchema`
               - `HOST_IO_DEGRADED_KIND`
               - `HostIoDegradedPayloadSchema`
               - `hostIoHealth`

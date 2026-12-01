@@ -102,6 +102,7 @@ deferring to the file's existence, stopped too. Nothing ticked for hours.
 | root only | `disk_readers_mb_s`, `disk_read_attributed_mb_s`, `disk_read_born_mb_s`, `fseventsd_logs`, `incident` (above) |
 | `root_daemon` | user agent only, while a root daemon's plist is installed but it does not write (above) |
 | `fseventsd_capture` | on the tick that took it: why fseventsd is busy (below) |
+| `fseventsd_peak` | `{pid, rss_mb, at, over_at}`: the highest RSS the monitor has seen fseventsd at under its current pid, when, and when it first reached io-health's stuck bar (256 MB, held to it by the `FseventsdStuckBar` type). Carried in the state file (`fseventsd-peak.ts`); a new pid starts over. io-health's `fseventsd-stuck` reads it from the newest tick |
 
 ### Why fseventsd is busy (`fseventsd-capture.ts`)
 
