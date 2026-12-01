@@ -139,6 +139,20 @@ build; a purge on every activation removes that reason, so:
 - `deploy check-edge` now expects `/` to be a `HIT` that is `no-cache` to
   the browser.
 
+### Email Routing (added 2026-12-01, after the mail outage)
+
+Moving the nameservers ended Namecheap's email forwarding while the MX still
+named it (550 for hello@), the visitor notification of Nov 24 bounced in
+Resend while `site_messages` said `sent`, Resend then suppressed hello@, and
+after the switch to Cloudflare Email Routing the catch-all was left Disabled
+(another 550, which Cloudflare does not log). The checklist step that was
+missing — Email Routing enabled with its MX and SPF, a rule or an Enabled
+catch-all for hello@, the Gmail account verified, a Gmail filter against
+Spam, the token's two read permissions, Resend's webhook — is now step 6 of
+`framework/cli/deploy`'s CLAUDE.md checklist; `deploy check-edge --mx
+cloudflare` checks the MX, and the health report's Email row watches the
+whole path (`research/2026-12-01-global-email-health-flow.md`).
+
 ## Rollout order (each step reversible)
 
 1. **Code lands with `edge: "direct"`** for equin.ai. This is a no-op converge: Caddyfile, firewall and TLS are byte-identical, which a test asserts.

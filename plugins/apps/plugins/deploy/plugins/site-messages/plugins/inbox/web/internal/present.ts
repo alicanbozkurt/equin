@@ -1,3 +1,9 @@
+import {
+  NOTIFY_DELIVERY_OPTIONS,
+  NOTIFY_STATE_OPTIONS,
+  type SiteMessageRow,
+} from "../../core";
+import type { BadgeVariant } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import type { VisitorSpamReason } from "@plugins/apps/plugins/deploy/plugins/visitor-guard/core";
 
 export const SPAM_REASON_LABEL: Record<VisitorSpamReason, string> = {
@@ -14,4 +20,23 @@ export function replyHref(replyTo: string): string {
 /** A message's first line: what a list row shows of it. */
 export function firstLine(message: string): string {
   return message.split("\n")[0]!;
+}
+
+/** A chip's words and tone. */
+export interface BadgeChip {
+  label: string;
+  variant: BadgeVariant;
+}
+
+/**
+ * A message's notification chip: its state, or — once sent and Resend's
+ * webhook said what became of it — its delivery ("Email bounced" rather than
+ * a plain "Emailed").
+ */
+export function notifyChip(
+  m: Pick<SiteMessageRow, "notifyState" | "notifyDelivery">,
+): BadgeChip {
+  return m.notifyState === "sent" && m.notifyDelivery !== null
+    ? NOTIFY_DELIVERY_OPTIONS[m.notifyDelivery]
+    : NOTIFY_STATE_OPTIONS[m.notifyState];
 }

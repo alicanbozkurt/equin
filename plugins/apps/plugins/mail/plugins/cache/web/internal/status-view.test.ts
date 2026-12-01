@@ -46,7 +46,7 @@ describe("the Mail row", () => {
     });
   });
 
-  test("a disconnected account needs attention", () => {
+  test("a disconnected account is critical: no new mail arrives at all", () => {
     const h = mailHealth(
       ready({
         kind: "not-connected",
@@ -55,7 +55,7 @@ describe("the Mail row", () => {
       }),
       fmt,
     );
-    expect(h.state).toBe("attention");
+    expect(h.state).toBe("critical");
     expect(h.summary).toContain("consent revoked");
   });
 

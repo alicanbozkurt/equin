@@ -72,4 +72,25 @@ describe("resendRequestBody", () => {
       text: "Body",
     });
   });
+
+  test("sends tags only when there are some", () => {
+    const email = {
+      from: "equin <noreply@equin.ai>",
+      to: "hello@equin.ai",
+      replyTo: "visitor@example.com",
+      subject: "Hi",
+      text: "Body",
+    };
+    expect(
+      JSON.parse(
+        resendRequestBody({
+          ...email,
+          tags: [{ name: "equin_send", value: "msend-1-abc" }],
+        }),
+      ).tags,
+    ).toEqual([{ name: "equin_send", value: "msend-1-abc" }]);
+    expect(
+      JSON.parse(resendRequestBody({ ...email, tags: [] })),
+    ).not.toHaveProperty("tags");
+  });
 });

@@ -519,6 +519,10 @@
       "name": "@equin/plugin-apps-deploy-site-messages-intake",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/deploy/plugins/site-messages/plugins/mail-flow": {
+      "name": "@equin/plugin-apps-deploy-site-messages-mail-flow",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/deploy/plugins/site-mirror": {
       "name": "@equin/plugin-apps-deploy-site-mirror",
       "version": "0.0.1",
@@ -852,6 +856,10 @@
     },
     "plugins/apps/plugins/mail/plugins/fixtures": {
       "name": "@equin/plugin-apps-mail-fixtures",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/mail/plugins/health": {
+      "name": "@equin/plugin-apps-mail-health",
       "version": "0.0.1",
     },
     "plugins/apps/plugins/mail/plugins/isle-building": {
@@ -8999,6 +9007,8 @@
 
     "@equin/plugin-apps-deploy-site-messages-intake": ["@equin/plugin-apps-deploy-site-messages-intake@workspace:plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake"],
 
+    "@equin/plugin-apps-deploy-site-messages-mail-flow": ["@equin/plugin-apps-deploy-site-messages-mail-flow@workspace:plugins/apps/plugins/deploy/plugins/site-messages/plugins/mail-flow"],
+
     "@equin/plugin-apps-deploy-site-mirror": ["@equin/plugin-apps-deploy-site-mirror@workspace:plugins/apps/plugins/deploy/plugins/site-mirror"],
 
     "@equin/plugin-apps-deploy-site-mirror-box": ["@equin/plugin-apps-deploy-site-mirror-box@workspace:plugins/apps/plugins/deploy/plugins/site-mirror/plugins/box"],
@@ -9164,6 +9174,8 @@
     "@equin/plugin-apps-mail-compose": ["@equin/plugin-apps-mail-compose@workspace:plugins/apps/plugins/mail/plugins/compose"],
 
     "@equin/plugin-apps-mail-fixtures": ["@equin/plugin-apps-mail-fixtures@workspace:plugins/apps/plugins/mail/plugins/fixtures"],
+
+    "@equin/plugin-apps-mail-health": ["@equin/plugin-apps-mail-health@workspace:plugins/apps/plugins/mail/plugins/health"],
 
     "@equin/plugin-apps-mail-isle-building": ["@equin/plugin-apps-mail-isle-building@workspace:plugins/apps/plugins/mail/plugins/isle-building"],
 

@@ -1,0 +1,15 @@
+export {
+  CLOUDFLARE_SPF_INCLUDE,
+  EmailRoutingRuleSchema,
+  EmailRoutingSettingsSchema,
+  isCloudflareEmailRoutingMx,
+  judgeMx,
+  routeFor,
+  spfIncludesCloudflare,
+  type EmailRoute,
+  type EmailRouting,
+  type EmailRoutingRule,
+  type EmailRoutingSettings,
+  type MxRecord,
+  type MxVerdict,
+} from "./internal/email-routing";

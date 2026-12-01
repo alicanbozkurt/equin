@@ -221,8 +221,8 @@ hover.
     - `ui/tokens/type-scale --font-weight-bold`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --font-weight-semibold`
-  - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×24
+  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×25
     - `companions/browser-extension/equin-site`
     - `hints/help-menu`
 

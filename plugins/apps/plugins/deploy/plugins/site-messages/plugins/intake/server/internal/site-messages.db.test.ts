@@ -19,8 +19,10 @@ import type {
   ResendEmail,
   ResendSendResult,
 } from "@plugins/integrations/plugins/resend/server";
+import { CANARY_SUBJECT_PREFIX } from "../../core/internal/mail-send";
 import {
   SPAM_RETENTION_DAYS,
+  canarySendIdOfSubject,
   SiteMessageBodySchema,
   siteMessageIdKind,
   type SiteMessageId,
@@ -33,7 +35,10 @@ import {
 import { recordSiteMessage, type IntakeContext } from "./intake";
 import { DAILY_EMAIL_CAP, notifySiteMessage, type NotifyDeps } from "./notify";
 import { SPAM_ONLY } from "./retention";
-import { siteMessages } from "./tables";
+import { checkSiteMail, type MailCheckDeps } from "./mail-sends";
+import { handleResendEvent } from "./resend-events";
+import { svixSignature } from "./svix";
+import { siteMailSends, siteMessages } from "./tables";
 
 const CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
@@ -52,6 +57,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await t.db.delete(siteMessages);
+  await t.db.delete(siteMailSends);
   enqueued = [];
 });
 
@@ -199,6 +205,19 @@ describe("notify", () => {
       .from(siteMessages)
       .where(eq(siteMessages.id, id));
     expect(row).toMatchObject({ notifyState: "sent", notifyError: null });
+    // Its send is recorded, and tagged with the row's id.
+    const sends = await t.db.select().from(siteMailSends);
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toMatchObject({
+      purpose: "notify",
+      messageId: id,
+      sendState: "sent",
+      emailId: "email-1",
+      delivery: null,
+    });
+    expect(d.sent[0]!.tags).toEqual([
+      { name: "equin_send", value: sends[0]!.id },
+    ]);
     // Settled: a second run does nothing.
     expect(await notifySiteMessage(t.db, id, d)).toEqual({
       kind: "nothing-to-do",
@@ -233,6 +252,22 @@ describe("notify", () => {
       .from(siteMessages)
       .where(eq(siteMessages.id, id));
     expect(row!.notifyState).toBe("failed");
+    // One send row across the retries, settled failed with the error.
+    const sends = await t.db.select().from(siteMailSends);
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toMatchObject({
+      purpose: "notify",
+      messageId: id,
+      sendState: "failed",
+      sendError: "Resend answered 403: domain not verified",
+      emailId: null,
+    });
+  });
+
+  test("without a key no send is recorded", async () => {
+    const id = await accepted();
+    await notifySiteMessage(t.db, id, deps({ apiKey: { kind: "unset" } }));
+    expect(await t.db.select().from(siteMailSends)).toEqual([]);
   });
 
   test("past the daily cap a message is held, and the next email counts it", async () => {
@@ -368,6 +403,231 @@ describe("confirm", () => {
     // Another address is not affected.
     const other = await accepted({ replyTo: "someone@example.com" });
     expect((await confirmSiteMessage(t.db, other, d)).kind).toBe("sent");
+  });
+});
+
+describe("mail check", () => {
+  // Resend's ids are unique across every send (site_mail_sends.email_id is):
+  // one counter for the whole block, never one per deps().
+  let emails = 0;
+  beforeEach(() => {
+    emails = 0;
+  });
+  function deps(over: Partial<MailCheckDeps> = {}): MailCheckDeps & {
+    sent: ResendEmail[];
+  } {
+    const sent: ResendEmail[] = [];
+    return {
+      apiKey: { kind: "set", value: "re_test" },
+      to: "hello@equin.ai",
+      send: async (_key, email): Promise<ResendSendResult> => {
+        sent.push(email);
+        return { ok: true, id: `check-${++emails}` };
+      },
+      attempt: 1,
+      maxAttempts: 3,
+      now: NOW,
+      sent,
+      ...over,
+    };
+  }
+
+  test("sends a marked email to the site's own address, recorded as a canary", async () => {
+    const d = deps();
+    const outcome = await checkSiteMail(t.db, d);
+    expect(outcome.kind).toBe("sent");
+    const [send] = await t.db.select().from(siteMailSends);
+    expect(send).toMatchObject({
+      id: outcome.id,
+      purpose: "canary",
+      messageId: null,
+      sendState: "sent",
+      emailId: "check-1",
+      sentAt: NOW,
+    });
+    expect(d.sent[0]).toMatchObject({
+      from: "equin <noreply@equin.ai>",
+      to: "hello@equin.ai",
+      replyTo: "hello@equin.ai",
+      tags: [{ name: "equin_send", value: outcome.id }],
+    });
+    expect(d.sent[0]!.subject.startsWith(CANARY_SUBJECT_PREFIX)).toBe(true);
+    expect(canarySendIdOfSubject(d.sent[0]!.subject)).toBe(outcome.id);
+  });
+
+  test("without a key: a not-configured row, nothing sent or thrown", async () => {
+    const d = deps({ apiKey: { kind: "unset" } });
+    expect((await checkSiteMail(t.db, d)).kind).toBe("not-configured");
+    expect(d.sent).toEqual([]);
+    expect((await t.db.select().from(siteMailSends))[0]!.sendState).toBe(
+      "not-configured",
+    );
+  });
+
+  test("a retry reuses the pending check; the last attempt records failed", async () => {
+    const refusing = deps({
+      send: async () => ({ ok: false, status: 500, error: "down" }),
+    });
+    expect(checkSiteMail(t.db, refusing)).rejects.toThrow(/down/);
+    expect(
+      checkSiteMail(t.db, { ...refusing, attempt: 3 }),
+    ).rejects.toBeInstanceOf(Error);
+    const sends = await t.db.select().from(siteMailSends);
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toMatchObject({
+      sendState: "failed",
+      sendError: "Resend answered 500: down",
+    });
+  });
+
+  test("is outside the notification's daily cap", async () => {
+    for (let i = 0; i < DAILY_EMAIL_CAP + 1; i++) {
+      await checkSiteMail(t.db, deps());
+    }
+    await send({}, { ip: "192.0.2.77" });
+    const id = enqueued.at(-1)!;
+    const outcome = await notifySiteMessage(t.db, id, {
+      ...deps(),
+      maxAttempts: 5,
+    });
+    expect(outcome.kind).toBe("sent");
+  });
+});
+
+describe("resend webhook", () => {
+  const SECRET = `whsec_${btoa("site webhook test key")}`;
+  const NOW_MS = NOW.getTime();
+
+  async function request(event: unknown, secret = SECRET): Promise<Request> {
+    const body = JSON.stringify(event);
+    const ts = String(Math.floor(NOW_MS / 1000));
+    return new Request("http://box/api/site-messages/resend-events", {
+      method: "POST",
+      body,
+      headers: {
+        "content-type": "application/json",
+        "svix-id": "msg_1",
+        "svix-timestamp": ts,
+        "svix-signature": await svixSignature(secret, "msg_1", ts, body),
+      },
+    });
+  }
+
+  const post = async (req: Promise<Request>, secret: string | null = SECRET) =>
+    handleResendEvent(await req, {
+      dbx: t.db,
+      secret:
+        secret === null ? { kind: "unset" } : { kind: "set", value: secret },
+      nowMs: NOW_MS,
+    });
+
+  async function notified(): Promise<{
+    messageId: SiteMessageId;
+    sendId: string;
+  }> {
+    await send({}, { ip: "192.0.2.90" });
+    const messageId = enqueued.at(-1)!;
+    await notifySiteMessage(t.db, messageId, {
+      apiKey: { kind: "set", value: "re_test" },
+      to: "hello@equin.ai",
+      send: async () => ({ ok: true, id: "email-x" }),
+      attempt: 1,
+      maxAttempts: 5,
+      now: NOW,
+    });
+    const [s] = await t.db.select().from(siteMailSends);
+    return { messageId, sendId: s!.id };
+  }
+
+  const bounced = (
+    data: Record<string, unknown>,
+    at = "2026-10-24T12:01:00.000Z",
+  ) => ({
+    type: "email.bounced",
+    created_at: at,
+    data: {
+      email_id: "email-x",
+      bounce: { type: "Permanent", message: "No such user." },
+      ...data,
+    },
+  });
+
+  test("a bounce stamps the send and the notified message", async () => {
+    const { messageId, sendId } = await notified();
+    const res = await post(request(bounced({ tags: { equin_send: sendId } })));
+    expect(res.status).toBe(204);
+    const [s] = await t.db.select().from(siteMailSends);
+    expect(s).toMatchObject({
+      delivery: "bounced",
+      deliveryDetail: "Permanent: No such user.",
+      deliveryAt: new Date("2026-10-24T12:01:00.000Z"),
+    });
+    const [m] = await t.db
+      .select()
+      .from(siteMessages)
+      .where(eq(siteMessages.id, messageId));
+    expect(m).toMatchObject({
+      notifyState: "sent",
+      notifyDelivery: "bounced",
+      notifyDeliveryDetail: "Permanent: No such user.",
+    });
+  });
+
+  test("without a tag the send is found by Resend's email id", async () => {
+    await notified();
+    expect((await post(request(bounced({})))).status).toBe(204);
+    expect((await t.db.select().from(siteMailSends))[0]!.delivery).toBe(
+      "bounced",
+    );
+  });
+
+  test("a later delayed never overwrites the bounce; an older event is dropped", async () => {
+    await notified();
+    await post(request(bounced({})));
+    await post(
+      request({
+        type: "email.delivery_delayed",
+        created_at: "2026-10-24T12:05:00.000Z",
+        data: { email_id: "email-x" },
+      }),
+    );
+    await post(
+      request({
+        type: "email.delivered",
+        created_at: "2026-10-24T12:00:30.000Z",
+        data: { email_id: "email-x" },
+      }),
+    );
+    expect((await t.db.select().from(siteMailSends))[0]!.delivery).toBe(
+      "bounced",
+    );
+  });
+
+  test("mail the site did not record, and other event types, are 204 and dropped", async () => {
+    await notified();
+    expect(
+      (await post(request(bounced({ email_id: "someone-elses" })))).status,
+    ).toBe(204);
+    expect(
+      (
+        await post(
+          request({
+            type: "email.opened",
+            created_at: "2026-10-24T12:01:00.000Z",
+            data: { email_id: "email-x" },
+          }),
+        )
+      ).status,
+    ).toBe(204);
+    expect((await t.db.select().from(siteMailSends))[0]!.delivery).toBeNull();
+  });
+
+  test("a wrong signature is 401, no secret 503, and nothing is recorded", async () => {
+    await notified();
+    const other = `whsec_${btoa("not the site's key")}`;
+    expect((await post(request(bounced({}), other))).status).toBe(401);
+    expect((await post(request(bounced({})), null)).status).toBe(503);
+    expect((await t.db.select().from(siteMailSends))[0]!.delivery).toBeNull();
   });
 });
 

@@ -6,6 +6,7 @@ import { readDeploySecret } from "@plugins/apps/plugins/deploy/plugins/deploy-se
 import { CONTACT_EMAIL } from "@plugins/apps/plugins/website/plugins/shell/core";
 import { RESEND_API_KEY, siteMessageIdKind } from "../../core";
 import { confirmSiteMessage } from "./confirm";
+import { checkSiteMail } from "./mail-sends";
 import { notifySiteMessage } from "./notify";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 
@@ -76,6 +77,46 @@ export const siteMessagesConfirmJob = defineJob({
         }),
       attempt: ctx.attempt,
       maxAttempts: NOTIFY_MAX_ATTEMPTS,
+      now: new Date(),
+    });
+  },
+});
+
+/** Attempts of one mail check before it is recorded `failed`. */
+export const MAIL_CHECK_MAX_ATTEMPTS = 3;
+
+/**
+ * Every 4 hours, a marked email from the site to its own address
+ * (`checkSiteMail`): the computer's Mail account looks for its arrival, and
+ * Resend's webhook says what became of it. A schedule is the documented
+ * exception to no-polling here: mail that fails to arrive sends no signal,
+ * so only a check that should have arrived can show it. `perWorktree`, so it
+ * runs on a deployed release (never main); without a key it records
+ * `not-configured` and sends nothing.
+ */
+export const siteMessagesMailCheckJob = defineJob({
+  name: "site-messages.mail-check",
+  description:
+    "Sends a marked check email from the site to its own address every few hours, so a break in the mail reaching you shows before a visitor's message is lost.",
+  hold: "seconds",
+  input: z.object({}),
+  event: z.never(),
+  dedup: "singleton",
+  schedule: { cron: "0 */4 * * *", perWorktree: true },
+  maxAttempts: MAIL_CHECK_MAX_ATTEMPTS,
+  async run({ ctx }) {
+    await checkSiteMail(db, {
+      apiKey: await readDeploySecret(RESEND_API_KEY),
+      to: CONTACT_EMAIL,
+      send: (apiKey, email) =>
+        sendEmail(apiKey, email, {
+          signal: AbortSignal.any([
+            ctx.signal,
+            awakeTimeoutSignal(SEND_TIMEOUT_MS),
+          ]),
+        }),
+      attempt: ctx.attempt,
+      maxAttempts: MAIL_CHECK_MAX_ATTEMPTS,
       now: new Date(),
     });
   },

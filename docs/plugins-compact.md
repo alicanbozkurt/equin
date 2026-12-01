@@ -12,14 +12,14 @@ Slim, always-loaded index of every plugin. Shows only `name — description`; lo
     - **`browser`** [exempt] [11 sub-plugins] — Web browser app: each tab is a page in a real Chromium on the machine (persistent profile, so logins stick), streamed to a canvas with input sent back.
     - **`chord`** [test helpers] [exempt] [9 sub-plugins] — Chord — a chord ear trainer that plays loops of real songs whose chords you have turned on, asks you to name each chord, and keeps track of how well you know each one.
     - **`debug`** [2 sub-plugins] — Debug app.
-    - **`deploy`** [test helpers] [exempt] [49 sub-plugins] — The Deploy task category: the category tasks filed from the Deploy app, such as a failed deploy's investigation, are grouped under.
+    - **`deploy`** [test helpers] [exempt] [50 sub-plugins] — The Deploy task category: the category tasks filed from the Deploy app, such as a failed deploy's investigation, are grouped under.
     - **`desktop`** [exempt] [12 sub-plugins] — Desktop — the floating-window desktop mode as an app: windows over a wallpaper, one bottom shelf (launcher, pinned apps, running windows, tray), virtual desktops, overview and a window switcher.
     - **`events`** [exempt] [23 sub-plugins] — Events — track events from pluggable sources in one database.
     - **`file-explorer`** [exempt] [7 sub-plugins] — File explorer app.
     - **`home`** [exempt] [6 sub-plugins] — Home — app launcher and entry point. The Apps task category: the category tasks filed from the Home app's cards, such as building a new app, are grouped under.
     - **`isle`** [test helpers] [exempt] [8 sub-plugins] — Isle — the island launcher: every installed app is a building on an illustrated archipelago you walk around; new apps get a generated building and are placed append-only, districts fill, then new…
     - **`keyboard-party`** [exempt] [3 sub-plugins] — Keyboard Party — a keyboard toy for a small child: every key answers with its own animation and sound.
-    - **`mail`** [test helpers] [exempt] [18 sub-plugins] — Mail (rebuild) — umbrella for the new Mail app: the provider-neutral mail contract, its providers (Gmail first), the cache, the shell and the threads list.
+    - **`mail`** [test helpers] [exempt] [19 sub-plugins] — Mail (rebuild) — umbrella for the new Mail app: the provider-neutral mail contract, its providers (Gmail first), the cache, the shell and the threads list.
     - **`pages`** [exempt] [18 sub-plugins] — Notion-like pages app.
     - **`places`** [test helpers] [exempt] [10 sub-plugins] — Places — the places you want to go and have been, on a map: saved Google places organised by one nested tag tree, coloured by their tags.
     - **`plugin-studio`** [exempt] [28 sub-plugins] — Plugin inspection and visualization; home for the plugin graph and contribution tables.
@@ -175,7 +175,7 @@ Slim, always-loaded index of every plugin. Shows only `name — description`; lo
     - **`google-maps`** [exempt] [5 sub-plugins] — Google Maps Platform access broker (web): per-capability readiness (Places lookups vs the live map), the public browser config read, the 'set up Google Maps' / 'set up the live map' affordances…
     - **`google-pubsub`** — The Pub/Sub scope on the shared Google connection, web half: usePubSubAccess() (granted / missing / disconnected, as a read) and PubSubGrantButton (the scope-grant popup), so a consumer never…
     - **`hooktheory`** [test helpers] — Hooktheory (TheoryTab) API client: getTrendNodes / getTrendSongs (signed-in account, token read from auth/central) and getTheorytabSection (public), every body zod-parsed at the fetch boundary; plus…
-    - **`resend`** — Stateless Resend client: sendEmail(apiKey, email) makes one POST to Resend's emails API (from, to, reply-to, subject, plain text) and answers { ok: true, id } or { ok: false, status, error } with…
+    - **`resend`** — Stateless Resend client: sendEmail(apiKey, email) makes one POST to Resend's emails API (from, to, reply-to, subject, plain text, optional tags Resend echoes on its webhook events) and answers { ok…
     - **`youtube`** [test helpers] [exempt] [3 sub-plugins] — Embedded YouTube player the app controls: loadYouTubeIframeApi (the IFrame API, loaded once), <YouTubePlayer controller videoId loop autoplay audio onReady onPlaying onError onStateChange/> bound to…
 
 - **`layouts`** — Umbrella for layout renderers that map the pane chain to a visible arrangement (columns, tabs, grid, overlays).

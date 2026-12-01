@@ -323,27 +323,13 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --line-height-caption`
-  - Imported by:
-    - `apps/deploy/deployments`
-    - `apps/mail/providers/gmail`
-    - `apps/settings/accounts`
-    - `auth/apple-signing/setup-wizard`
-    - `auth/cloudflare`
-    - `auth/google`
-    - `auth/google-maps`
-    - `auth/google-maps/setup-wizard`
-    - `auth/google/setup-wizard`
-    - `auth/hooktheory`
-    - `auth/notion`
-    - `backup/runs-arm`
-    - `backup/targets/google-drive`
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `auth` ×8
+    - `integrations` ×5
+    - `apps` ×4
+    - `backup` ×2
     - `companions/browser-extension/accounts-row`
     - `framework/cli/deploy`
-    - `integrations/gmail`
-    - `integrations/google-maps`
-    - `integrations/google-maps/usage`
-    - `integrations/google-pubsub`
-    - `integrations/hooktheory`
 - Exemptions:
   - Exempts itself from:
     - `timer/no-unlisted-timer` — `central/internal/refresh-loop.ts` (sanctioned)

@@ -2,7 +2,7 @@ import { and, count, eq, gt, sql } from "drizzle-orm";
 import type { ResendEmail } from "@plugins/integrations/plugins/resend/server";
 import type { SiteMessageId } from "../../core";
 import type { SiteMessagesDb } from "./db";
-import { NOTIFY_FROM, sendOrRecord, type SendDeps } from "./notify";
+import { NOTIFY_FROM, sendOrRecord, type SendDeps } from "./notify-send";
 import { siteMessages } from "./tables";
 
 /** At most this many confirmations in any 24 hours, whoever they go to. */

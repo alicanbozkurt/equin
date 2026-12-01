@@ -1,6 +1,18 @@
-export { siteMessageIdKind } from "./internal/id-kinds";
-export type { SiteMessageId } from "./internal/id-kinds";
-export { RESEND_API_KEY } from "./internal/secret";
+export { siteMailSendIdKind, siteMessageIdKind } from "./internal/id-kinds";
+export type { SiteMailSendId, SiteMessageId } from "./internal/id-kinds";
+export { RESEND_API_KEY, RESEND_WEBHOOK_SECRET } from "./internal/secret";
+export {
+  MAIL_DELIVERIES,
+  MAIL_DELIVERY_PROBLEMS,
+  MAIL_SEND_RETENTION_DAYS,
+  MAIL_SEND_TAG,
+  MailDeliverySchema,
+  SITE_MAIL_PURPOSES,
+  SiteMailPurposeSchema,
+  canarySendIdOfSubject,
+  canarySubject,
+} from "./internal/mail-send";
+export type { MailDelivery, SiteMailPurpose } from "./internal/mail-send";
 export {
   MAX_MESSAGE_LENGTH,
   MAX_REPLY_TO_LENGTH,
@@ -17,5 +29,12 @@ export {
   SiteMessageVerdictSchema,
 } from "./internal/record";
 export type { NotifyState, SiteMessageVerdict } from "./internal/record";
-export { sendSiteMessageEndpoint } from "./internal/endpoints";
-export { SITE_MESSAGES_MIRROR_SET_ID } from "./internal/mirror-set";
+export {
+  MAX_RESEND_EVENT_BODY_BYTES,
+  resendEventsEndpoint,
+  sendSiteMessageEndpoint,
+} from "./internal/endpoints";
+export {
+  SITE_MAIL_SENDS_MIRROR_SET_ID,
+  SITE_MESSAGES_MIRROR_SET_ID,
+} from "./internal/mirror-set";

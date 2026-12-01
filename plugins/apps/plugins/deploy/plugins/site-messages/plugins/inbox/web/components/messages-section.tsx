@@ -6,6 +6,7 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { RowView, useLive } from "@plugins/network/plugins/live/web";
@@ -27,7 +28,12 @@ import {
 } from "@plugins/apps/plugins/deploy/plugins/deployments/web";
 import { siteMessagesInbox, type SiteMessageRow } from "../../core";
 import { INTAKE_PLUGIN_ID } from "../internal/intake-plugin-id";
-import { SPAM_REASON_LABEL, firstLine, replyHref } from "../internal/present";
+import {
+  SPAM_REASON_LABEL,
+  firstLine,
+  notifyChip,
+  replyHref,
+} from "../internal/present";
 import { useMessagesCopy } from "../internal/use-messages-copy";
 import {
   useMarkMessagesSeen,
@@ -77,7 +83,14 @@ const overrides = fieldOverrides(siteMessagesInbox, {
   message: { cell: (m) => firstLine(m.message) },
   createdAt: { width: "7rem" },
   verdict: { width: "7rem" },
-  notifyState: { width: "9rem" },
+  // A sent notification reads as its delivery, once Resend's webhook said.
+  notifyState: {
+    cell: (m) => {
+      const chip = notifyChip(m);
+      return <Badge variant={chip.variant}>{chip.label}</Badge>;
+    },
+    width: "9rem",
+  },
   deploymentId: { visible: false, filterable: false, groupable: false },
 });
 
@@ -252,6 +265,20 @@ function MessageDetail({
               Email: {message.notifyError}
             </Text>
           )}
+          {message.notifyState === "sent" &&
+            message.notifyDelivery !== null &&
+            message.notifyDelivery !== "delivered" && (
+              <Text
+                variant="caption"
+                tone={
+                  message.notifyDelivery === "delayed" ? "muted" : "destructive"
+                }
+              >
+                {notifyChip(message).label}
+                {message.notifyDeliveryDetail &&
+                  `: ${message.notifyDeliveryDetail}`}
+              </Text>
+            )}
         </Stack>
       </Stack>
     </Card>

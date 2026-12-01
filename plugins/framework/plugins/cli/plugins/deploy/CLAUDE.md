@@ -168,13 +168,40 @@ What converge cannot do — the Cloudflare zone — is a checklist, in order:
 4. Proxy the records (orange), then set the deployment's edge to
    `cloudflare` and converge. Between the two, visitors briefly read as
    Cloudflare addresses, so keep it to minutes.
-5. Check it: `./equin deploy check-edge <hostname> [--uncached <path…>]`
+5. Check it: `./equin deploy check-edge <hostname> [--uncached <path…>] [--mx cloudflare]`
    asks the live site, twice per URL, whether the shell is stored at the edge
    (`HIT`) yet `no-cache` to the browser, the API is never stored, a
    content-addressed module is (`HIT`), a missing module
    is not pinned, and each `--uncached` path (none today) is never stored. Public requests
    only; it also passes with no CDN in front, on the origin's headers alone.
-6. Rollback is the reverse order: grey records, then `direct` and converge.
+   `--mx cloudflare` also requires every MX host to be Cloudflare Email
+   Routing's (`integrations/cloudflare`'s `judgeMx`).
+6. **Email Routing** — moving the nameservers ends the registrar's email
+   forwarding, so mail to the domain must be routed by Cloudflare before the
+   switch (2026-11-23…26: the MX still named Namecheap's forwarder, then the
+   catch-all was left Disabled; ~2.5 days of mail refused, nothing alerted):
+   - Email → Email Routing → enable it; let it add its MX records
+     (`route1/2/3.mx.cloudflare.net`) and its SPF include
+     (`include:_spf.mx.cloudflare.net`), and delete any other MX.
+   - Destination addresses: add the Gmail account and verify it.
+   - Routing rules: a rule for the contact address (`hello@`) → that
+     account, or the catch-all **Enabled** with the same action. A Disabled
+     catch-all with no matching rule answers 550, and Cloudflare's activity
+     log does not show it.
+   - Gmail: filter `to:(<domain>)` → **Never send it to Spam** (forwarded
+     mail fails SPF at Gmail; without it the notifications land in Spam).
+   - The Cloudflare token (Settings → Accounts) also needs `Zone · Email
+     Routing Rules · Read` and `Zone · Zone Settings · Read`, so the health
+     report's Email row can read the rule.
+   - Resend → Webhooks: an endpoint at `https://<hostname>/api/site-messages/resend-events`
+     for `email.delivered`, `email.delivery_delayed`, `email.bounced`,
+     `email.complained`, `email.suppressed` and `email.failed`; its signing
+     secret is the site's `RESEND_WEBHOOK_SECRET` deploy secret (Deploy → the
+     site → Secrets, approve, deploy).
+   - Check it: `./equin deploy check-edge <hostname> --mx cloudflare`, and
+     the health report's **Email** row (the path a mail takes, verified by a
+     mail check every 4 h — `apps/deploy/site-messages/mail-flow`).
+7. Rollback is the reverse order: grey records, then `direct` and converge.
 
 Design: `research/2026-11-23-global-cloudflare-in-front-of-equin-ai.md`.
 

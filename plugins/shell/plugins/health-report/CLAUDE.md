@@ -206,7 +206,7 @@ probes, is mounted per page.
   - Slots: `HealthReport.Row`
   - Slot contributors:
     - `HealthReport.Row` ← `apps.deploy.box-link.site-row`
-    - `HealthReport.Row` ← `apps.mail.cache`
+    - `HealthReport.Row` ← `apps.mail.health`
     - `HealthReport.Row` ← `apps.mail.sorting`
     - `HealthReport.Row` ← `backup`
     - `HealthReport.Row` ← `build`
@@ -279,7 +279,7 @@ probes, is mounted per page.
     - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by:
     - `apps/deploy/box-link/site-row`
-    - `apps/mail/cache`
+    - `apps/mail/health`
     - `apps/mail/sorting`
     - `backup`
     - `build`

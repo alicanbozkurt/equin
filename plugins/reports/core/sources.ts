@@ -86,6 +86,11 @@ export const SERVER_REPORT_SOURCES = [
   // minutes running. A scheduled observation of the public path, not an
   // error anyone caught.
   "server-site-probe",
+  // A step of a deployed site's mail path failed a check (apps/deploy/
+  // site-messages/mail-flow): Resend's delivery event on a send to the site's
+  // own address, a mail check that never arrived, or the domain's MX / Email
+  // Routing rule. An observation of another system, not an error anyone caught.
+  "server-mail-flow",
   // A report filed by a process with NO server — a CLI run, a supervised child —
   // through the report outbox (plugins/reports/plugins/outbox), and recorded by
   // main's drain. Server-only so the browser endpoint cannot claim it: nothing

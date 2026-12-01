@@ -8,5 +8,5 @@ export {
 
 export default {
   description:
-    "Stateless Resend client: sendEmail(apiKey, email) makes one POST to Resend's emails API (from, to, reply-to, subject, plain text) and answers { ok: true, id } or { ok: false, status, error } with Resend's own words — no answer at all throws. Takes the key per call; never touches auth or storage.",
+    "Stateless Resend client: sendEmail(apiKey, email) makes one POST to Resend's emails API (from, to, reply-to, subject, plain text, optional tags Resend echoes on its webhook events) and answers { ok: true, id } or { ok: false, status, error } with Resend's own words — no answer at all throws. Takes the key per call; never touches auth or storage.",
 } satisfies ServerPluginDefinition;

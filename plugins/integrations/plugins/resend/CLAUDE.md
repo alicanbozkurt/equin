@@ -4,8 +4,10 @@ A stateless client for [Resend](https://resend.com)'s send-email API, in the
 style of `integrations/google-maps/places-api`: the key is a parameter, and the
 plugin knows nothing about who sends or why.
 
-- `sendEmail(apiKey, { from, to, replyTo, subject, text }, { signal? })` — one
+- `sendEmail(apiKey, { from, to, replyTo, subject, text, tags? }, { signal? })` — one
   `fetch`, no retry (retrying is the caller's policy, usually a job's).
+  - `tags` (`{ name, value }[]`) come back on every webhook event of the
+    email, so a caller can name its own record of it.
   - An answer is always `{ ok: true, id } | { ok: false, status, error }`; a
     2xx without an id is a failure, so nothing reads as sent unless Resend
     said so.
@@ -18,7 +20,7 @@ First consumer: `apps/deploy/site-messages/intake`'s notify job.
 
 ## Plugin reference
 
-- Description: Stateless Resend client: sendEmail(apiKey, email) makes one POST to Resend's emails API (from, to, reply-to, subject, plain text) and answers { ok: true, id } or { ok: false, status, error } with Resend's own words — no answer at all throws. Takes the key per call; never touches auth or storage.
+- Description: Stateless Resend client: sendEmail(apiKey, email) makes one POST to Resend's emails API (from, to, reply-to, subject, plain text, optional tags Resend echoes on its webhook events) and answers { ok: true, id } or { ok: false, status, error } with Resend's own words — no answer at all throws. Takes the key per call; never touches auth or storage.
 - Cross-plugin:
   - Imported by: `apps/deploy/site-messages/intake`
 - Server:

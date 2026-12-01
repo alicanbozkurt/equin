@@ -50,6 +50,8 @@ const COLUMNS = {
   notifyState: siteMessages.notifyState,
   notifyError: siteMessages.notifyError,
   notifiedAt: siteMessages.notifiedAt,
+  notifyDelivery: siteMessages.notifyDelivery,
+  notifyDeliveryDetail: siteMessages.notifyDeliveryDetail,
 };
 
 const createdAtMs = sql`date_trunc('milliseconds', ${siteMessages.createdAt})`;
@@ -112,6 +114,8 @@ function toRow(
     notifyState: SiteMessageRow["notifyState"];
     notifyError: string | null;
     notifiedAt: Date | null;
+    notifyDelivery: SiteMessageRow["notifyDelivery"];
+    notifyDeliveryDetail: string | null;
   },
 ): SiteMessageRow {
   return {

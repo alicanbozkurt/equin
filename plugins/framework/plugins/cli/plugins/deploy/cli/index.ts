@@ -118,10 +118,10 @@ export default defineCliCommand({
       ],
       run: () => import("./restart"),
     }),
-    defineCliCommand<[string], { uncached?: string[] }>({
+    defineCliCommand<[string], { uncached?: string[]; mx?: string }>({
       name: "check-edge",
       description:
-        "Check a live site's caches against the code: the shell and API never stored at the edge, a content-addressed module stored, a missing module not pinned, and every --uncached path never stored. Public requests only.",
+        "Check a live site's caches against the code: the shell and API never stored at the edge, a content-addressed module stored, a missing module not pinned, and every --uncached path never stored; with --mx cloudflare, also that the domain's MX records are Cloudflare Email Routing's. Public requests only.",
       arguments: [
         {
           name: "<hostname>",
@@ -133,6 +133,11 @@ export default defineCliCommand({
           flags: "--uncached <path...>",
           description:
             "Paths that must never be stored at the edge (e.g. the site's film)",
+        },
+        {
+          flags: "--mx <expected>",
+          description:
+            "Where the domain's mail must go: `cloudflare` (every MX host Cloudflare Email Routing's — route1/2/3.mx.cloudflare.net)",
         },
       ],
       run: () => import("./check-edge"),

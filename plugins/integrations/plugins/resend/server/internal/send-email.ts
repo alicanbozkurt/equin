@@ -11,6 +11,11 @@ export interface ResendEmail {
   replyTo: string;
   subject: string;
   text: string;
+  /**
+   * Resend's tags (ASCII letters, digits, `_` and `-`): carried back on every
+   * webhook event of this email, so the caller can name its own record.
+   */
+  tags?: readonly { name: string; value: string }[];
 }
 
 /**
@@ -80,6 +85,9 @@ export function resendRequestBody(email: ResendEmail): string {
     reply_to: email.replyTo,
     subject: email.subject,
     text: email.text,
+    ...(email.tags !== undefined && email.tags.length > 0
+      ? { tags: email.tags }
+      : {}),
   });
 }
 

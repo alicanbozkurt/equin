@@ -38,8 +38,8 @@ defined in exactly one place. The distinct export buys two things:
   - Exports (types): `ClusterProps`
   - Exports (values): `Cluster`
 - Cross-plugin:
-  - Imported by: 71 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×29
+  - Imported by: 72 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×30
     - `debug` ×12
     - `conversations` ×7
     - `primitives` ×7

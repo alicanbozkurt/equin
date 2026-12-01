@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-deploy-site-messages-mail-flow",
+  "description": "The site-side steps of the health report's Email row (the site, Resend, the MX record, Cloudflare Email Routing, Gmail), on this computer: the deployed site's sends to its own address and Resend's word on them, where each scheduled mail check landed in the Mail account, and the domain's MX and Email Routing rule — each critical state also a report.",
+  "private": true,
+  "version": "0.0.1"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-mail-health",
+  "description": "The health report's Email row, drawn as the path a mail takes (the site, Resend, the MX record, Cloudflare Email Routing, Gmail, the Mail app): one dot per step, the line green up to the first broken one, the diagnosis on the step that caused it. Each step is contributed by the plugin that owns its facts.",
+  "private": true,
+  "version": "0.0.1"
+}

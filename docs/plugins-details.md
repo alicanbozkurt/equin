@@ -4393,7 +4393,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `SiteVisitors.Note` "new-messages" → `NewMessagesNote`
                   - `SiteTabs.View` "Messages" → `MessagesSection`
                   - `SiteOverview.Card` "messages" → `MessagesCard`
-                - Uses: 36 symbols — full list in [`plugins/apps/plugins/deploy/plugins/site-messages/plugins/inbox/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/site-messages/plugins/inbox/REFERENCE.md)
+                - Uses: 37 symbols — full list in [`plugins/apps/plugins/deploy/plugins/site-messages/plugins/inbox/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/site-messages/plugins/inbox/REFERENCE.md)
                   - `apps/deploy/deployments` ×8
                   - `primitives/data-view` ×4
                   - `apps/deploy/host-query` ×3
@@ -4405,6 +4405,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `fields/date/format.useDateFormatter`
                   - `infra/endpoints.useEndpointMutation`
                   - `network/live/live-state.ResourceErrorInline`
+                  - `primitives/css/badge.Badge`
                   - `primitives/css/card.Card`
                   - `primitives/css/fill.Fill`
                   - `primitives/css/line.Line`
@@ -4448,7 +4449,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Routes: `POST /api/deploy/deployments/:id/messages-seen`
               - Core:
                 - Uses:
+                  - `apps/deploy/site-messages/intake.MAIL_DELIVERIES`
+                  - `apps/deploy/site-messages/intake.MailDelivery`
                   - `apps/deploy/site-messages/intake.NOTIFY_STATES`
+                  - `apps/deploy/site-messages/intake.NotifyState`
                   - `apps/deploy/site-messages/intake.SITE_MESSAGE_VERDICTS`
                   - `apps/deploy/visitor-guard.VISITOR_SPAM_REASONS`
                   - `fields.nullable`
@@ -4459,6 +4463,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `network/live.LiveRowsCollection`
                 - Exports (types): `SiteMessageRow`
                 - Exports (values):
+                  - `NOTIFY_DELIVERY_OPTIONS`
+                  - `NOTIFY_STATE_OPTIONS`
                   - `parseSiteMessageRowId`
                   - `SITE_MESSAGES_INBOX_MAX_LIMIT`
                   - `siteMessageRowId`
@@ -4472,17 +4478,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `markSiteMessagesSeen`
                   - `messagesSeenShape`
                   - `siteMessagesSeen`
-            - **`intake`** — useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message id kind (smsg) with the web id registry — the server barrel registers the same kind. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted).
+            - **`intake`** — useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message (smsg) and site-mail-send (msend) id kinds with the web id registry — the server barrel registers the same kinds. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted). Owns site_mail_sends: one row per email the site sends to its own address (each notification, and the site-messages.mail-check job's marked check email every 4 hours), tagged in Resend so the public POST /api/site-messages/resend-events webhook (Svix-signed with the optional RESEND_WEBHOOK_SECRET deploy secret, 503 without it) records whether each was delivered, delayed, bounced, complained of, suppressed or failed — on the notified message too; its own site_mail_sends mirror set and a 30-day sweep.
               - Web:
-                - Contributes: `IdKinds.Kind` "smsg"
+                - Contributes:
+                  - `IdKinds.Kind` "msend"
+                  - `IdKinds.Kind` "smsg"
                 - Uses:
                   - `ids.IdKinds`
                   - `infra/endpoints.useFetchEndpoint`
                 - Exports (values): `useSendSiteMessage`
               - Server:
                 - Contributes:
+                  - `ids.kind` "msend"
                   - `ids.kind` "smsg"
+                  - `change-feed-exclusion` "site_mail_sends"
                   - `change-feed-exclusion` "site_messages"
+                  - `table-mirror-set` "site_mail_sends"
                   - `table-mirror-set` "site_messages"
                 - Uses:
                   - `apps/deploy/analytics/host-only.capBodySize`
@@ -4505,12 +4516,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - DB schema: `plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/server/internal/tables.ts`
                 - Exports (values):
                   - `insertReceivedSiteMessage`
+                  - `siteMailSends`
                   - `siteMessages`
                 - Register:
                   - `defineJob('site-messages.notify')`
                   - `defineJob('site-messages.confirm')`
+                  - `defineJob('site-messages.mail-check')`
                   - `defineJob('retention.site_messages')`
-                - Routes: `POST /api/site-messages`
+                  - `defineJob('retention.site_mail_sends')`
+                - Routes:
+                  - `POST /api/site-messages`
+                  - `POST /api/site-messages/resend-events`
               - Core:
                 - Uses:
                   - `apps/deploy/analytics/collect.PagePathSchema`
@@ -4522,21 +4538,38 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ids.IdOf`
                   - `infra/endpoints.defineEndpoint`
                 - Exports (types):
+                  - `MailDelivery`
                   - `NotifyState`
+                  - `SiteMailPurpose`
+                  - `SiteMailSendId`
                   - `SiteMessageBody`
                   - `SiteMessageId`
                   - `SiteMessageResponse`
                   - `SiteMessageVerdict`
                 - Exports (values):
+                  - `canarySendIdOfSubject`
+                  - `canarySubject`
+                  - `MAIL_DELIVERIES`
+                  - `MAIL_DELIVERY_PROBLEMS`
+                  - `MAIL_SEND_RETENTION_DAYS`
+                  - `MAIL_SEND_TAG`
+                  - `MailDeliverySchema`
                   - `MAX_MESSAGE_LENGTH`
                   - `MAX_REPLY_TO_LENGTH`
+                  - `MAX_RESEND_EVENT_BODY_BYTES`
                   - `MAX_SITE_MESSAGE_BODY_BYTES`
                   - `NOTIFY_STATES`
                   - `NotifyStateSchema`
                   - `RESEND_API_KEY`
+                  - `RESEND_WEBHOOK_SECRET`
+                  - `resendEventsEndpoint`
                   - `sendSiteMessageEndpoint`
+                  - `SITE_MAIL_PURPOSES`
+                  - `SITE_MAIL_SENDS_MIRROR_SET_ID`
                   - `SITE_MESSAGE_VERDICTS`
                   - `SITE_MESSAGES_MIRROR_SET_ID`
+                  - `SiteMailPurposeSchema`
+                  - `siteMailSendIdKind`
                   - `SiteMessageBodySchema`
                   - `siteMessageIdKind`
                   - `SiteMessageResponseSchema`
@@ -4546,9 +4579,112 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by:
                   - `apps/deploy/fixtures`
                   - `apps/deploy/site-messages/inbox`
+                  - `apps/deploy/site-messages/mail-flow`
                   - `apps/website/landing/contact`
               - Deploy-secrets:
-                - Deploy secrets: `RESEND_API_KEY` — Resend API key the site uses to email you each message a visitor sends through its contact form.
+                - Deploy secrets:
+                  - `RESEND_API_KEY` — Resend API key the site uses to email you each message a visitor sends through its contact form.
+                  - `RESEND_WEBHOOK_SECRET` — Signing secret of the Resend webhook that tells the site whether its emails to you were delivered, bounced or suppressed.
+            - **`mail-flow`** — The site-side steps of the health report's Email row, from site-mail-flow.state and the Mail account's status: the site (visitor notifications not delivered or waiting, the mail check gone stale), Resend (the newest send refused, bounced, suppressed, complained, failed or delayed — red after 2 h — or accepted with no delivery events set up), the MX record (Cloudflare's, elsewhere, none, SPF without Cloudflare's include), Cloudflare Email Routing (forwarded, dropped, nowhere; unknown while not connected or refused) and Gmail (the newest settled mail check in the Inbox with its round trip, in Spam, missing after 15 min — unknown, never green, while the Mail app cannot look or the check never left Resend), each step's callout naming the fix (Resend, Cloudflare DNS / Email Routing, a Gmail filter, Check now), and the lead line (the mail check every 4 h, its newest send and sighting). One timer re-reads the steps at the next deadline. The Email row's site-side facts, on this computer: the box's site_mail_sends read through the mirror's sink into site_mail_flow_sends (per deployment, no visitor content) — a mail check that just left the box gets its 15-min deadline job and a routing check, a send newly refused, bounced, complained, suppressed or failed files a site-mail-delivery report (a fact over a day old is stored, never reported); the Mail cache's row deriver recording where each mail check landed (Inbox or Spam, site_mail_canary_arrivals) as the change sync first sees it, and filing one in the Inbox away (archived, read); the deadline job filing site-mail-canary-missing when none arrived while the Mail account is connected (unknown otherwise, never reported); site-mail-flow.check-routing (hourly on main — no change signal for DNS or Cloudflare — plus every mail check, every deadline and POST /api/site-mail-flow/check-routing) keeping the contact domain's MX, SPF and Cloudflare Email Routing rule in site_mail_routing and filing site-mail-routing when mail goes nowhere; and the site-mail-flow.state live value the steps read.
+              - Web:
+                - Contributes:
+                  - `EmailFlow.Lead` "site-mail-check"
+                  - `EmailFlow.Hop` "gmail"
+                  - `EmailFlow.Hop` "mx"
+                  - `EmailFlow.Hop` "resend"
+                  - `EmailFlow.Hop` "routing"
+                  - `EmailFlow.Hop` "site"
+                - Uses:
+                  - `apps/mail/health.EmailFlow`
+                  - `fields/date/format.useDateFormatter`
+                  - `infra/endpoints.useFetchEndpoint`
+                  - `network/live.useClockParam`
+                  - `network/live.useLive`
+                  - `network/live/live-state.foldResource`
+                  - `network/live/live-state.ResourceResult`
+                  - `network/live/live-state.ResourceUnavailable`
+                  - `primitives/css/badge.Badge`
+                  - `primitives/css/cluster.Cluster`
+                  - `primitives/css/spacing.Stack`
+                  - `primitives/css/text.Text`
+                  - `primitives/css/ui-kit.Button`
+                  - `primitives/link-gesture/new-tab.NewTabButton`
+              - Server:
+                - Contributes:
+                  - `report-kind` "site-mail-canary-missing"
+                  - `report-kind` "site-mail-delivery"
+                  - `report-kind` "site-mail-routing"
+                  - `resource.declare` "site-mail-flow.state"
+                  - `mail.row-deriver` "Site mail checks"
+                  - `site-mirror-sink` "site_mail_sends"
+                - Uses:
+                  - `apps/deploy/site-mirror/pull.SiteMirrorSink`
+                  - `apps/mail/cache.defineMailRowDeriver`
+                  - `apps/mail/cache.mailCache`
+                  - `apps/mail/cache.MailRowDerivers`
+                  - `auth.getTokenFromCentral`
+                  - `database.db`
+                  - `database/sql-column.parsedJson`
+                  - `database/sql-column.parsedText`
+                  - `infra/endpoints.implement`
+                  - `infra/jobs.defineJob`
+                  - `integrations/cloudflare.CloudflareApiError`
+                  - `integrations/cloudflare.listZones`
+                  - `integrations/cloudflare.readEmailRouting`
+                  - `integrations/cloudflare.zoneOfHostname`
+                  - `network/live.serveValue`
+                  - `reports.ReportKind`
+                  - `reports.ReportRow`
+                  - `reports/engine.recordReport`
+                - DB schema: `plugins/apps/plugins/deploy/plugins/site-messages/plugins/mail-flow/server/internal/tables.ts`
+                - Register:
+                  - `defineJob('site-mail-flow.check-routing')`
+                  - `defineJob('site-mail-flow.canary-deadline')`
+                  - `defineJob('site-mail-flow.tidy-canary')`
+                - Resources: `site-mail-flow.state` (push)
+                - Routes: `POST /api/site-mail-flow/check-routing`
+              - Core:
+                - Uses:
+                  - `apps/deploy/site-messages/intake.MailDeliverySchema`
+                  - `apps/deploy/site-messages/intake.NotifyStateSchema`
+                  - `apps/deploy/site-messages/intake.SiteMailPurposeSchema`
+                  - `apps/website/shell.CONTACT_EMAIL`
+                  - `infra/endpoints.defineEndpoint`
+                  - `network/live.clockParam`
+                  - `network/live.liveValue`
+                - Exports (types):
+                  - `Canary`
+                  - `CanaryArrival`
+                  - `Clock`
+                  - `CloudflareRead`
+                  - `MailReach`
+                  - `MailRouting`
+                  - `MailSend`
+                  - `MxRead`
+                  - `NotifySummary`
+                  - `SiteHopId`
+                  - `SiteMailFlowState`
+                  - `SiteMailHops`
+                - Exports (values):
+                  - `CANARY_DEADLINE_MS`
+                  - `CANARY_EVERY_MS`
+                  - `CANARY_STALE_MS`
+                  - `CanaryArrivalSchema`
+                  - `CanarySchema`
+                  - `checkSiteMailRoutingEndpoint`
+                  - `CloudflareReadSchema`
+                  - `DELAYED_ALARM_MS`
+                  - `MailRoutingSchema`
+                  - `MailSendSchema`
+                  - `MX_HOSTS_MAX`
+                  - `MxReadSchema`
+                  - `NOTIFY_WINDOW_DAYS`
+                  - `NotifySummarySchema`
+                  - `SITE_MAIL_DOMAIN`
+                  - `SITE_MAIL_TODAY`
+                  - `siteMailFlowState`
+                  - `SiteMailFlowStateSchema`
+                  - `siteMailHops`
         - **`site-mirror`** — The table mirror between a deployed site's box and this computer: the host-only route contracts both halves speak (changes, copy, keys, rows), the box half serving them over the source's readers, and the pull half keeping one replica per deployment and set.
           - Core:
             - Uses:
@@ -4672,6 +4808,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/deploy/analytics/dashboard`
                   - `apps/deploy/analytics/sessions`
                   - `apps/deploy/site-messages/inbox`
+                  - `apps/deploy/site-messages/mail-flow`
                   - `apps/deploy/site-reports/import`
                   - `apps/deploy/site-subscribers/list`
         - **`site-reports`** — Umbrella for the error reports a deployed site's visitors' browsers send: the intake that ships inside the site (public bounded endpoint, aggregated table, mirror set) and the page channel that sends them (deduped, capped, batched).
@@ -7403,26 +7540,32 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
-        - **`cache`** — The Mail cache, browser half: the health report's Mail row (absent until Mail has been opened with an account) — attention while the account needs reconnecting, the last sync step failed or push is set up but down, grey while offline (cached mail still shown), ok once synced, saying how changes arrive (instant updates by push, or the fallback tick and why).; registers the cache's budgets (message body budget, conversations kept in the list cache, bodies prefetched per run) and the Mail account's provider (automatic: the connected one; or a registered provider by name, offered from their connect surfaces) for Settings → Config; MailProviderChoice — the same choice drawn in place of a mail list or thread refused provider-not-chosen (several accounts connected). The Mail cache, server half: the mail_* tables (one account, its mailboxes, cached thread summaries, per-query coverage and members), mail.threads served external — a window answered from coverage, else filled from the provider's date-ordered message list (cut at the coverage floor widened by the provider's declared clock slack, summaries fetched only when not cached, stale or missing the listed message), one sync step per account (coalesced: a read's catch-up, every change the provider's push signals, a 30 s tick while any mail view is subscribed and push is not live — the documented no-polling exception — and a 10-min job on main) applying the provider's changes since the cursor, re-checking locally maintained queries per message and re-listing the others, notifying open windows and relisting the mailbox counts, a reset marking everything stale — mail.account-status (connection, change signal — push state and whether the fallback ticks — last sync and its failure), refused typed when not connected / offline and not cached / a filter rule the provider cannot run — mail.mailboxes with the provider's counts, the eviction sweeps and the summary cap (least recently used out, threads no query holds first, a held one's query coverage cut back above it) — and triage (POST /api/mail/threads/apply): an op (Done, read / unread, labels, trash, spam, move to Inbox) written into the cache first (each message as the op leaves it, the locally maintained queries re-checked, the windows notified), then to the provider by the durable mail.apply-op job (serial, retried; given up, the threads re-read from the provider) — and label create (a / path, missing levels made), rename and delete.
+        - **`cache`** — The Mail cache, browser half: the Mail app's step of the health report's Email row (absent until Mail has been opened with an account; its callout reconnects a lost account) — attention while the account needs reconnecting, the last sync step failed or push is set up but down, grey while offline (cached mail still shown), ok once synced, saying how changes arrive (instant updates by push, or the fallback tick and why).; registers the cache's budgets (message body budget, conversations kept in the list cache, bodies prefetched per run) and the Mail account's provider (automatic: the connected one; or a registered provider by name, offered from their connect surfaces) for Settings → Config; MailProviderChoice — the same choice drawn in place of a mail list or thread refused provider-not-chosen (several accounts connected). The Mail cache, server half: the mail_* tables (one account, its mailboxes, cached thread summaries, per-query coverage and members), mail.threads served external — a window answered from coverage, else filled from the provider's date-ordered message list (cut at the coverage floor widened by the provider's declared clock slack, summaries fetched only when not cached, stale or missing the listed message), one sync step per account (coalesced: a read's catch-up, every change the provider's push signals, a 30 s tick while any mail view is subscribed and push is not live — the documented no-polling exception — and a 10-min job on main) applying the provider's changes since the cursor, re-checking locally maintained queries per message and re-listing the others, notifying open windows and relisting the mailbox counts, a reset marking everything stale — mail.account-status (connection, change signal — push state and whether the fallback ticks — last sync and its failure), refused typed when not connected / offline and not cached / a filter rule the provider cannot run — mail.mailboxes with the provider's counts, the eviction sweeps and the summary cap (least recently used out, threads no query holds first, a held one's query coverage cut back above it) — and triage (POST /api/mail/threads/apply): an op (Done, read / unread, labels, trash, spam, move to Inbox) written into the cache first (each message as the op leaves it, the locally maintained queries re-checked, the windows notified), then to the provider by the durable mail.apply-op job (serial, retried; given up, the threads re-read from the provider) — and label create (a / path, missing levels made), rename and delete.
           - Web:
             - Contributes:
               - `ConfigV2.WebRegister` "mail-account"
               - `ConfigV2.WebRegister` "mail-cache"
               - `DynamicEnum.Options` "Mail provider"
-              - `HealthReport.Row` "Mail"
+              - `EmailFlow.Hop` "mailapp"
             - Uses:
+              - `apps/mail/health.EmailFlow`
+              - `apps/mail/provider.MailProviderConnect`
               - `apps/mail/provider.MailProviderUi`
               - `config_v2.ConfigV2`
               - `config_v2.useSetConfig`
               - `fields/date/format.useDateFormatter`
               - `fields/dynamic-enum/config.DynamicEnum`
               - `network/live.useLive`
+              - `network/live/live-state.foldResource`
               - `primitives/css/center.Center`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.Button`
-              - `shell/health-report.HealthReport`
-            - Exports (values): `MailProviderChoice`
+            - Exports (values):
+              - `MailAppCalloutView`
+              - `mailAppHop`
+              - `mailHealthOf`
+              - `MailProviderChoice`
           - Server:
             - Contributes: 30 contributions — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
               - `backup-data-exclusion` ×7
@@ -7562,6 +7705,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `updateMailLabel`
           - Cross-plugin:
             - Imported by:
+              - `apps/deploy/site-messages/mail-flow`
               - `apps/mail/compose`
               - `apps/mail/pins`
               - `apps/mail/reader`
@@ -7766,6 +7910,63 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailFixtureMessage`
               - `MailFixtureParticipant`
               - `MailFixtureThread`
+        - **`health`** — The health report's Email row, drawn as the path a mail takes (EMAIL_HOP_IDS: the site, Resend, the MX record, Cloudflare Email Routing, Gmail, the Mail app): one dot per step, the rail green up to the first step that is not ok, the diagnosis (the step's own Callout) on the step that caused the failure — the last broken step before the first unreadable one, else the first broken — and who it affects. Owns the EmailFlow.Hop slot (each step contributed by the plugin that owns its facts, its verdict read by an always-mounted probe at the page root into a page store, a step not reported yet pending, never green) and EmailFlow.Lead (a line above the path). Knows no step's owner.
+          - Web:
+            - Slots:
+              - `EmailFlow.Hop`
+              - `EmailFlow.Lead`
+            - Slot contributors:
+              - `EmailFlow.Hop` ← `apps.deploy.site-messages.mail-flow`
+              - `EmailFlow.Hop` ← `apps.mail.cache`
+              - `EmailFlow.Lead` ← `apps.deploy.site-messages.mail-flow`
+            - Contributes:
+              - `Core.Root` → `EmailHopProbes`
+              - `HealthReport.Row` "Email" → `EmailFlowDetail`
+            - Uses:
+              - `primitives/css/fill.Fill`
+              - `primitives/css/spacing.Inset`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/status-dot.StatusDot`
+              - `primitives/css/text.Text`
+              - `primitives/css/ui-kit.cn`
+              - `primitives/error-boundary.boundaryReportSink`
+              - `primitives/scope/install-sink.defineInstallSink`
+              - `primitives/scope/install-sink.InstallSink`
+              - `shell/health-report.HealthReport`
+              - `ui/icons.Icon`
+            - Exports (types):
+              - `EmailHop`
+              - `EmailLead`
+            - Exports (values):
+              - `EmailFlow`
+              - `EmailFlowView`
+          - Cross-plugin:
+            - Uses tokens:
+              - `ui/tokens/color-palette --border`
+              - `ui/tokens/color-palette --destructive`
+              - `ui/tokens/color-palette --success`
+              - `ui/tokens/color-palette --warning`
+              - `ui/tokens/shape --radius`
+              - `ui/tokens/shape --spacing`
+              - `ui/tokens/type-scale --font-weight-semibold`
+            - Imported by:
+              - `apps/deploy/site-messages/mail-flow`
+              - `apps/mail/cache`
+          - Exemptions:
+            - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/hop-probes.tsx` (debt)
+          - Core:
+            - Exports (types):
+              - `EmailFlow`
+              - `EmailFlowStep`
+              - `EmailHopEntry`
+              - `EmailHopId`
+              - `EmailHopLevel`
+              - `EmailHopStatus`
+              - `EmailHopVerdict`
+            - Exports (values):
+              - `EMAIL_HOP_IDS`
+              - `emailFlow`
+              - `focusIndex`
         - **`isle-building`** — Mail's building on Isle: a post office built as a giant cast-iron pillar box in faded post-office red (the app's colour only on its signal flag) — letters fly into its slot, the signal arm rises when one lands, a carrier pigeon comes and goes.
           - Web:
             - Contributes: `Isle.Building` "mail"
@@ -7904,6 +8105,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `threadVersion`
           - Cross-plugin:
             - Imported by:
+              - `apps/deploy/site-messages/mail-flow`
               - `apps/mail/cache`
               - `apps/mail/compose`
               - `apps/mail/fixtures`
@@ -15921,8 +16123,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-weight-bold`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --font-weight-semibold`
-            - Imported by: 26 plugins — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
-              - `apps` ×24
+            - Imported by: 27 plugins — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
+              - `apps` ×25
               - `companions/browser-extension/equin-site`
               - `hints/help-menu`
         - **`subscribe`** — The website's product-updates signup: <SubscribeField source /> — one rounded address field and a quiet Subscribe (enabled only for a valid address, pending while it sends; honeypot and time-on-field as the contact form), turning into 'Thanks for subscribing, <address>!' with Use another address, a rate limit or a failure said inline. Contributes it to the footer of every page (Website.FooterLead); the homepage's Try it renders it under its buttons.
@@ -17124,27 +17326,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/type-scale --font-weight-medium`
       - `ui/tokens/type-scale --font-weight-normal`
       - `ui/tokens/type-scale --line-height-caption`
-    - Imported by:
-      - `apps/deploy/deployments`
-      - `apps/mail/providers/gmail`
-      - `apps/settings/accounts`
-      - `auth/apple-signing/setup-wizard`
-      - `auth/cloudflare`
-      - `auth/google`
-      - `auth/google-maps`
-      - `auth/google-maps/setup-wizard`
-      - `auth/google/setup-wizard`
-      - `auth/hooktheory`
-      - `auth/notion`
-      - `backup/runs-arm`
-      - `backup/targets/google-drive`
+    - Imported by: 21 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+      - `auth` ×8
+      - `integrations` ×5
+      - `apps` ×4
+      - `backup` ×2
       - `companions/browser-extension/accounts-row`
       - `framework/cli/deploy`
-      - `integrations/gmail`
-      - `integrations/google-maps`
-      - `integrations/google-maps/usage`
-      - `integrations/google-pubsub`
-      - `integrations/hooktheory`
   - Exemptions:
     - Exempts itself from:
       - `timer/no-unlisted-timer` — `central/internal/refresh-loop.ts` (sanctioned)
@@ -17239,7 +17427,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses: `auth.registerAuthProvider`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --destructive`
-        - Imported by: `framework/cli/deploy`
+        - Imported by:
+          - `apps/deploy/site-messages/mail-flow`
+          - `framework/cli/deploy`
       - Core:
         - Exports (values):
           - `CLOUDFLARE_PROVIDER_ID`
@@ -27460,8 +27650,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 202 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×58
+    - Imported by: 203 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×59
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
@@ -28457,8 +28647,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`sql-column`** — Decoded columns: `parsedText` / `parsedJson` derive a column's type from a zod schema that really decodes it — on every read and every write — so a column can no longer declare a string-literal union, or a jsonb shape, that nothing verifies. `withWire` declares a column type's JSON wire form (a codec applied in JS by whatever projects the column onto the wire), carried on the built column's type so a row schema must match it.
       - Cross-plugin:
-        - Imported by: 42 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
-          - `apps` ×14
+        - Imported by: 43 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
+          - `apps` ×15
           - `fields` ×6
           - `infra` ×6
           - `conversations` ×3
@@ -33274,8 +33464,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatterFor`
               - `prefsOf`
           - Cross-plugin:
-            - Imported by: 58 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
-              - `apps` ×21
+            - Imported by: 59 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
+              - `apps` ×22
               - `debug` ×8
               - `conversations` ×7
               - `infra` ×6
@@ -38543,8 +38733,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `Core.Root`
           - `Core.Boot`
-        - Slot contributors: 51 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `Core.Root` ×49
+        - Slot contributors: 52 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `Core.Root` ×50
           - `Core.Boot` ×2
       - Core:
         - Uses:
@@ -38634,9 +38824,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 129 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+        - Imported by: 130 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
           - `primitives` ×31
-          - `apps` ×23
+          - `apps` ×24
           - `ui` ×11
           - `reports` ×9
           - `apps-core` ×7
@@ -40941,8 +41131,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 300 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
-          - `apps` ×95
+        - Imported by: 301 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+          - `apps` ×96
           - `conversations` ×37
           - `infra` ×24
           - `tasks` ×24
@@ -42999,8 +43189,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 106 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
-          - `apps` ×30
+        - Imported by: 107 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+          - `apps` ×31
           - `conversations` ×19
           - `infra` ×16
           - `debug` ×13
@@ -45721,9 +45911,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`integrations`** — Umbrella for third-party service integrations that consume an auth connection (Gmail, …).
   - Plugins:
-    - **`cloudflare`** — Stateless Cloudflare API client: listZones(token) (the zones a token can read), zoneOfHostname(zones, hostname) (the zone a hostname belongs to) and purgeCacheTags(token, zone, tags) (drop what the edge cached under a Cache-Tag), every answer's v4 envelope zod-parsed and a refusal thrown in Cloudflare's own words. Takes the token per call.
+    - **`cloudflare`** — Stateless Cloudflare API client: listZones(token) (the zones a token can read), zoneOfHostname(zones, hostname) (the zone a hostname belongs to) and purgeCacheTags(token, zone, tags) (drop what the edge cached under a Cache-Tag) and readEmailRouting(token, zone) (a zone's Email Routing settings, address rules and catch-all), every answer's v4 envelope zod-parsed and a refusal thrown in Cloudflare's own words. Takes the token per call.
       - Cross-plugin:
-        - Imported by: `framework/cli/deploy`
+        - Imported by:
+          - `apps/deploy/site-messages/mail-flow`
+          - `framework/cli/deploy`
       - Server:
         - Exports (types): `CloudflareZone`
         - Exports (values):
@@ -45731,7 +45923,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CloudflareApiError`
           - `listZones`
           - `purgeCacheTags`
+          - `readEmailRouting`
           - `zoneOfHostname`
+      - Core:
+        - Exports (types):
+          - `EmailRoute`
+          - `EmailRouting`
+          - `EmailRoutingRule`
+          - `EmailRoutingSettings`
+          - `MxRecord`
+          - `MxVerdict`
+        - Exports (values):
+          - `CLOUDFLARE_SPF_INCLUDE`
+          - `EmailRoutingRuleSchema`
+          - `EmailRoutingSettingsSchema`
+          - `isCloudflareEmailRoutingMx`
+          - `judgeMx`
+          - `routeFor`
+          - `spfIncludesCloudflare`
     - **`github-events`** — GitHub events in the browser: the health report's GitHub events row (on the publisher's main only — absent elsewhere): connected once GitHub pinged every watched repo's forwarder, pulsing while one connects, attention while one reconnects or gave up (naming why) or while forwarding is not set up (with the command that sets it up); and the github-run-failed report kind's Debug → Reports summary line. GitHub events, every host's half: the GitHubEvents.Watch contribution (repo, workflow file, releases?, remedy? — an open set each repo's owner contributes, read through githubWatches / watchedRepos / watchFor), the github_runs table (one row per run attempt of a watched workflow: status, conclusion, head, failed jobs and steps, reported_at) and github_releases (one per release of a watched repo: draft, asset names), served as the github-events.runs / github-events.releases live windows and swept after 180 days / 2 years, and the github-run-failed report kind (fingerprint repo + workflow + head; its task names the failed jobs and steps, the run, `gh run view <id> --log-failed`, and the watch's own remedy).
       - Web:
         - Contributes:
@@ -46414,7 +46623,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `LET_IT_BE_VERSE` — `GET /v1/songs/public/_NgbRXeYgQA?fields=ID,song,jsonData` — the verse of "Let It Be", captured 2026-09-15. `jsonData` is the Hookpad document as a JSON string, editor state (bands, lyrics, cursor, settings, mixer) included; `youtube.id` is a `youtu.be` share link, not a bare id.
           - `TRENDS_NODES_401_HTML` — `GET /v1/trends/nodes?cp=1,4` with no Authorization header, captured 2026-09-16: a 401 whose body is Hooktheory's HTML error page, not its JSON envelope.
           - `UNKNOWN_SECTION_400_JSON` — `GET /v1/songs/public/1?fields=ID,song,jsonData`, captured 2026-09-16: the JSON envelope Hooktheory answers an unknown section id with.
-    - **`resend`** — Stateless Resend client: sendEmail(apiKey, email) makes one POST to Resend's emails API (from, to, reply-to, subject, plain text) and answers { ok: true, id } or { ok: false, status, error } with Resend's own words — no answer at all throws. Takes the key per call; never touches auth or storage.
+    - **`resend`** — Stateless Resend client: sendEmail(apiKey, email) makes one POST to Resend's emails API (from, to, reply-to, subject, plain text, optional tags Resend echoes on its webhook events) and answers { ok: true, id } or { ok: false, status, error } with Resend's own words — no answer at all throws. Takes the key per call; never touches auth or storage.
       - Cross-plugin:
         - Imported by: `apps/deploy/site-messages/intake`
       - Server:
@@ -47568,8 +47777,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 383 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×102
+        - Imported by: 384 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×103
           - `conversations` ×75
           - `debug` ×36
           - `tasks` ×36
@@ -47987,8 +48196,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 339 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
-              - `apps` ×92
+            - Imported by: 341 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+              - `apps` ×94
               - `conversations` ×49
               - `debug` ×31
               - `tasks` ×30
@@ -48587,9 +48796,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 94 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 95 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×25
-          - `apps` ×15
+          - `apps` ×16
           - `debug` ×14
           - `framework` ×13
           - `conversations` ×6
@@ -55462,8 +55671,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 205 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
-              - `apps` ×42
+            - Imported by: 207 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+              - `apps` ×44
               - `debug` ×42
               - `conversations` ×31
               - `reports` ×20
@@ -55608,8 +55817,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ClusterProps`
             - Exports (values): `Cluster`
           - Cross-plugin:
-            - Imported by: 71 plugins — full list in [`plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md)
-              - `apps` ×29
+            - Imported by: 72 plugins — full list in [`plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md)
+              - `apps` ×30
               - `debug` ×12
               - `conversations` ×7
               - `primitives` ×7
@@ -55848,8 +56057,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 204 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
-              - `apps` ×59
+            - Imported by: 205 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+              - `apps` ×60
               - `primitives` ×34
               - `conversations` ×28
               - `debug` ×18
@@ -56583,8 +56792,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 490 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×124
+            - Imported by: 492 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×126
               - `conversations` ×79
               - `primitives` ×58
               - `debug` ×39
@@ -56670,8 +56879,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
-              - `apps` ×13
+            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
+              - `apps` ×14
               - `conversations` ×11
               - `debug` ×9
               - `tasks` ×5
@@ -56942,8 +57151,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 464 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
-              - `apps` ×122
+            - Imported by: 466 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+              - `apps` ×124
               - `conversations` ×84
               - `primitives` ×51
               - `debug` ×39
@@ -57276,8 +57485,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 500 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×122
+            - Imported by: 502 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×124
               - `primitives` ×116
               - `conversations` ×54
               - `page` ×27
@@ -59894,6 +60103,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --line-height-caption`
         - Imported by:
           - `apps-core/app-embed`
+          - `apps/mail/health`
           - `apps/prototypes/canvas`
           - `layouts/full-pane`
           - `layouts/miller`
@@ -60863,8 +61073,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `NewTabLink`
               - `NewTabMenuItem`
           - Cross-plugin:
-            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md)
-              - `apps` ×13
+            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md)
+              - `apps` ×14
               - `conversations` ×3
               - `page` ×2
               - `primitives` ×2
@@ -63167,6 +63377,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps-core/tabs`
               - `apps/desktop/windows`
+              - `apps/mail/health`
               - `primitives/link-gesture`
               - `primitives/overlay/overlay-boundary`
               - `primitives/pane`
@@ -65478,12 +65689,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewCode`
       - `versionSkewExplains`
   - Cross-plugin:
-    - Imported by: 98 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+    - Imported by: 99 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×34
       - `debug` ×23
       - `conversations` ×7
       - `infra` ×7
-      - `apps` ×5
+      - `apps` ×6
       - `build` ×4
       - `database` ×4
       - `framework` ×3
@@ -65787,13 +65998,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Machine:
         - Uses: `infra/endpoints.implementMachine`
       - Cross-plugin:
-        - Imported by: 37 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
+        - Imported by: 38 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
           - `debug` ×14
           - `conversations` ×5
           - `infra` ×4
+          - `apps` ×3
           - `database` ×3
           - `reports` ×3
-          - `apps` ×2
           - `backup`
           - `build/failure-report`
           - `framework/cli/push`
@@ -67296,7 +67507,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots: `HealthReport.Row`
         - Slot contributors:
           - `HealthReport.Row` ← `apps.deploy.box-link.site-row`
-          - `HealthReport.Row` ← `apps.mail.cache`
+          - `HealthReport.Row` ← `apps.mail.health`
           - `HealthReport.Row` ← `apps.mail.sorting`
           - `HealthReport.Row` ← `backup`
           - `HealthReport.Row` ← `build`
@@ -67369,7 +67580,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-weight-semibold`
         - Imported by:
           - `apps/deploy/box-link/site-row`
-          - `apps/mail/cache`
+          - `apps/mail/health`
           - `apps/mail/sorting`
           - `backup`
           - `build`
@@ -72588,8 +72799,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 632 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
-          - `apps` ×165
+        - Imported by: 633 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+          - `apps` ×166
           - `conversations` ×123
           - `primitives` ×59
           - `page` ×51
@@ -73938,8 +74149,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 578 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×130
+            - Tokens used by: 579 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×131
               - `conversations` ×92
               - `primitives` ×87
               - `debug` ×44
@@ -74562,9 +74773,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 436 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 437 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
-              - `apps` ×86
+              - `apps` ×87
               - `primitives` ×66
               - `page` ×36
               - `debug` ×28
@@ -74765,8 +74976,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 254 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
-              - `apps` ×69
+            - Tokens used by: 255 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+              - `apps` ×70
               - `primitives` ×41
               - `conversations` ×39
               - `debug` ×15

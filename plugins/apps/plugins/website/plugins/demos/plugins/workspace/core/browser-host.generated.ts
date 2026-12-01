@@ -91,6 +91,7 @@ export const browserHost = {
     "apps.mail",
     "apps.mail.cache",
     "apps.mail.compose",
+    "apps.mail.health",
     "apps.mail.isle-building",
     "apps.mail.provider",
     "apps.mail.providers.local",

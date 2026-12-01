@@ -44,7 +44,9 @@ credential.
   - Uses: `auth.registerAuthProvider`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --destructive`
-  - Imported by: `framework/cli/deploy`
+  - Imported by:
+    - `apps/deploy/site-messages/mail-flow`
+    - `framework/cli/deploy`
 - Core:
   - Exports (values):
     - `CLOUDFLARE_PROVIDER_ID`

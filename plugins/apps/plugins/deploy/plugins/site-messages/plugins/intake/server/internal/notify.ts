@@ -1,15 +1,10 @@
 import { and, count, desc, eq, gt, isNotNull } from "drizzle-orm";
-import type {
-  ResendEmail,
-  ResendSendResult,
-} from "@plugins/integrations/plugins/resend/server";
-import type { DeploySecretValue } from "@plugins/apps/plugins/deploy/plugins/deploy-secrets/server";
+import type { ResendEmail } from "@plugins/integrations/plugins/resend/server";
 import type { SiteMessageId } from "../../core";
 import type { SiteMessagesDb } from "./db";
+import { pendingNotifySend, sendTagged } from "./mail-sends";
+import { NOTIFY_FROM, type SendDeps } from "./notify-send";
 import { siteMessages } from "./tables";
-
-/** The notification's sender, on the domain verified in Resend. */
-export const NOTIFY_FROM = "equin <noreply@equin.ai>";
 
 /** At most this many notification emails in any 24 hours; the rest are held. */
 export const DAILY_EMAIL_CAP = 30;
@@ -23,54 +18,9 @@ export type NotifyOutcome =
   /** The row is gone (swept, or never committed) or already settled. */
   | { kind: "nothing-to-do" };
 
-/** What one email job needs to send: the key, the client, its attempt budget. */
-export interface SendDeps {
-  /** The approved Resend key, as the box sees it. */
-  apiKey: DeploySecretValue;
-  send: (apiKey: string, email: ResendEmail) => Promise<ResendSendResult>;
-  /** 1-based, and the job's budget: the last attempt records `failed`. */
-  attempt: number;
-  maxAttempts: number;
-  now: Date;
-}
-
 export interface NotifyDeps extends SendDeps {
   /** Where the email goes: the site's own published address. */
   to: string;
-}
-
-/** Thrown for a failed send, so the job retries (and, finally, dead-letters). */
-export class NotifySendError extends Error {
-  override name = "NotifySendError";
-}
-
-/**
- * Send one email with an approved key. A failure — Resend refusing it, or no
- * answer at all — is recorded through `recordError` (with `final` on the
- * job's last attempt, so the row can say `failed`) and THROWN, so the job
- * retries. Answers the provider's id.
- */
-export async function sendOrRecord(
-  apiKey: string,
-  email: ResendEmail,
-  deps: SendDeps,
-  recordError: (error: string, final: boolean) => Promise<unknown>,
-): Promise<string> {
-  const final = deps.attempt >= deps.maxAttempts;
-  let result: ResendSendResult;
-  try {
-    result = await deps.send(apiKey, email);
-  } catch (err) {
-    // No answer at all (network, timeout): the same retry path as a refusal.
-    await recordError(err instanceof Error ? err.message : String(err), final);
-    throw err;
-  }
-  if (!result.ok) {
-    const error = `Resend answered ${result.status}: ${result.error}`;
-    await recordError(error, final);
-    throw new NotifySendError(error);
-  }
-  return result.id;
 }
 
 /**
@@ -160,6 +110,8 @@ export function notificationEmail(
  * - The cap reached → `throttled`; the next email counts it.
  * - A failed send records the error and THROWS so the job retries; on the
  *   last attempt it records `failed` first, so the inbox says so.
+ * - The send is recorded in `site_mail_sends` too (`purpose: notify`): one
+ *   row per message, kept across retries, settled `sent` or `failed`.
  */
 export async function notifySiteMessage(
   dbx: SiteMessagesDb,
@@ -187,7 +139,12 @@ export async function notifySiteMessage(
   }
 
   const held = await heldSinceLastEmail(dbx);
-  const providerId = await sendOrRecord(
+  // Its own `site_mail_sends` row (`pending` before the send, its id the
+  // Resend tag), so Resend's webhook can say what became of the email.
+  const sendId = await pendingNotifySend(dbx, messageId, deps.now);
+  const providerId = await sendTagged(
+    dbx,
+    sendId,
     deps.apiKey.value,
     notificationEmail(row, held, deps.to),
     deps,

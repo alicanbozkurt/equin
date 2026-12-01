@@ -28,6 +28,7 @@
 //   - apps/plugins/home/plugins/tour: watched boot slot Core.Root
 //   - apps/plugins/keyboard-party/plugins/party: dependency closure (imported by an eager plugin)
 //   - apps/plugins/mail/plugins/compose: dependency closure (imported by an eager plugin)
+//   - apps/plugins/mail/plugins/health: watched boot slot Core.Root
 //   - apps/plugins/pages/plugins/auto-icon: dependency closure (imported by an eager plugin)
 //   - apps/plugins/pages/plugins/page-tree: dependency closure (imported by an eager plugin)
 //   - apps/plugins/plugin-studio/plugins/compositions: dependency closure (imported by an eager plugin)
@@ -90,6 +91,7 @@ export const DEFERRED_PLUGIN_PATHS: ReadonlySet<string> = new Set([
   "apps/plugins/deploy/plugins/site-feeds/plugins/syndication",
   "apps/plugins/deploy/plugins/site-messages/plugins/inbox",
   "apps/plugins/deploy/plugins/site-messages/plugins/intake",
+  "apps/plugins/deploy/plugins/site-messages/plugins/mail-flow",
   "apps/plugins/deploy/plugins/site-mirror/plugins/pull",
   "apps/plugins/deploy/plugins/site-reports/plugins/import",
   "apps/plugins/deploy/plugins/site-subscribers/plugins/intake",
@@ -304,6 +306,8 @@ export const APP_CODE_HOSTS: ReadonlyMap<string, string> = new Map([
   ["apps/plugins/debug/plugins/isle-building", "apps/plugins/isle/"],
   // contributes into @plugins/apps/plugins/isle/plugins/buildings/web
   ["apps/plugins/deploy/plugins/isle-building", "apps/plugins/isle/"],
+  // contributes into @plugins/apps/plugins/mail/plugins/health/web
+  ["apps/plugins/deploy/plugins/site-messages/plugins/mail-flow", "apps/plugins/mail/"],
   // contributes into @plugins/apps/plugins/isle/plugins/buildings/web
   ["apps/plugins/desktop/plugins/isle-building", "apps/plugins/isle/"],
   // contributes into @plugins/apps/plugins/isle/plugins/buildings/web

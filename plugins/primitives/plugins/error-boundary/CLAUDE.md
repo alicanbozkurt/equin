@@ -85,6 +85,7 @@ barrel.
     - `ui/tokens/type-scale --line-height-caption`
   - Imported by:
     - `apps-core/app-embed`
+    - `apps/mail/health`
     - `apps/prototypes/canvas`
     - `layouts/full-pane`
     - `layouts/miller`

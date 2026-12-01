@@ -9,10 +9,36 @@ import {
   type LiveRowsCollection,
 } from "@plugins/network/plugins/live/core";
 import {
+  MAIL_DELIVERIES,
   NOTIFY_STATES,
   SITE_MESSAGE_VERDICTS,
+  type MailDelivery,
+  type NotifyState,
 } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/core";
 import { VISITOR_SPAM_REASONS } from "@plugins/apps/plugins/deploy/plugins/visitor-guard/core";
+
+/** How a notification's state reads: the list's chip. */
+export const NOTIFY_STATE_OPTIONS = {
+  pending: { label: "Sending", variant: "live" },
+  sent: { label: "Emailed", variant: "success" },
+  failed: { label: "Email failed", variant: "failed" },
+  "not-configured": { label: "No email key", variant: "attention" },
+  throttled: { label: "Held (daily cap)", variant: "attention" },
+  skipped: { label: "Not emailed", variant: "muted" },
+} as const satisfies Record<NotifyState, { label: string; variant: string }>;
+
+/**
+ * How a sent notification's delivery reads, when Resend's webhook said what
+ * became of it: in place of plain "Emailed".
+ */
+export const NOTIFY_DELIVERY_OPTIONS = {
+  delivered: { label: "Delivered", variant: "success" },
+  delayed: { label: "Email delayed", variant: "attention" },
+  bounced: { label: "Email bounced", variant: "failed" },
+  complained: { label: "Marked as spam", variant: "failed" },
+  suppressed: { label: "Email suppressed", variant: "failed" },
+  failed: { label: "Email failed", variant: "failed" },
+} as const satisfies Record<MailDelivery, { label: string; variant: string }>;
 
 // The fields of one message, as the inbox lists, filters and searches them.
 // `deploymentId` is the scope every read states
@@ -30,14 +56,7 @@ const SITE_MESSAGE_FIELDS = {
   }),
   notifyState: enumTextField(NOTIFY_STATES, {
     label: "Notification",
-    options: {
-      pending: { label: "Sending", variant: "live" },
-      sent: { label: "Emailed", variant: "success" },
-      failed: { label: "Email failed", variant: "failed" },
-      "not-configured": { label: "No email key", variant: "attention" },
-      throttled: { label: "Held (daily cap)", variant: "attention" },
-      skipped: { label: "Not emailed", variant: "muted" },
-    },
+    options: NOTIFY_STATE_OPTIONS,
   }),
   deploymentId: textField({ label: "Site" }),
 };
@@ -55,6 +74,10 @@ const SITE_MESSAGE_CARRIED = {
   /** The provider's (or the network's) last error; null once sent. */
   notifyError: nullable(textField()),
   notifiedAt: nullable(dateField()),
+  /** What Resend's webhook last said became of the notification; null: nothing yet. */
+  notifyDelivery: nullable(enumTextField(MAIL_DELIVERIES)),
+  /** One line of the provider's words for a delivery problem. */
+  notifyDeliveryDetail: nullable(textField()),
 };
 
 /** How many messages one window of {@link siteMessagesInbox} holds at most. */

@@ -41,9 +41,9 @@ function arrival(
 }
 
 /**
- * The Mail row. Absent until Mail has been opened with an account (nothing
- * cached, nothing to say); attention while the account needs reconnecting,
- * the last sync step failed, or push is set up but down (changes then come
+ * The Mail app's verdict (the Email row's last step). Absent until Mail has
+ * been opened with an account (nothing cached, nothing to say); critical
+ * while the account needs reconnecting; attention while the last sync step failed, or push is set up but down (changes then come
  * by the slower fallback); unknown (still) while offline; ok once synced,
  * saying how changes arrive — pushed, or the fallback tick.
  */
@@ -55,13 +55,23 @@ export function mailHealth(
   if (read.status === "loading") return { state: "unknown" };
   if (read.status === "error")
     return { state: "unknown", summary: "Couldn't read the mail account" };
-  const s = read.data;
+  return mailHealthOf(read.data, fmt);
+}
+
+/** The Mail app's verdict from a known account status (the exhibits' fixtures too). */
+export function mailHealthOf(
+  s: MailAccountStatus,
+  fmt: DateFormatter,
+): HealthStatus {
   switch (s.kind) {
     case "none":
       return { state: "absent" };
     case "not-connected":
+      // Critical: no new mail arrives at all, and nothing read through the
+      // account (the site's mail check) can be checked. The refused grant
+      // itself is reported by auth (auth-refresh-failed).
       return {
-        state: "attention",
+        state: "critical",
         title: "Mail not connected",
         summary: `${s.address} needs reconnecting: ${s.message}`,
       };

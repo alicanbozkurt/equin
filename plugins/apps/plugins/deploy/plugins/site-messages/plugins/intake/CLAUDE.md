@@ -93,16 +93,83 @@ from before the set answers the deploy app `unknown-set` ("deploy it again").
 The inbox reads the copy with this plugin's `siteMessages` table (server
 barrel), so its SQL names the intake's own columns.
 
+## Sends to the site's own address — `site_mail_sends`
+
+Design: `research/2026-12-01-global-email-health-flow.md` (Box half).
+
+One row per email the site sends to `CONTACT_EMAIL` (`tables.ts`, id kind
+`msend`): `purpose` `notify` (with `message_id`) or `canary`, the send
+(`send_state` in `NotifyState`, `send_error`, `sent_at`, Resend's `email_id`)
+and what Resend's webhook said of it (`delivery` in `MailDelivery` —
+`delivered | delayed | bounced | complained | suppressed | failed` —
+`delivery_detail`, `delivery_at`). `mail-sends.ts`:
+
+- The row is written `pending` BEFORE the send and its id travels as the
+  Resend tag `equin_send` (`ResendEmail.tags`), so a webhook event names its
+  row even before the send's answer was stored. A retry of the same job
+  reuses the pending row (one row, one tag); the send goes through the shared
+  `sendOrRecord` path (`notify-send.ts`), settling `sent` (with `email_id`) or,
+  on the last attempt, `failed`.
+- **The notification** writes one per message it sends or finally fails (not
+  for `not-configured` / `throttled` / `skipped`).
+- **The mail check — `site-messages.mail-check`**: a scheduled `defineJob`
+  (`0 */4 * * *`, `perWorktree: true` so it runs on a deployed release,
+  `singleton`, 3 attempts). A marked email from `NOTIFY_FROM` to
+  `CONTACT_EMAIL` (reply-to the same), subject `CANARY_SUBJECT_PREFIX` + the
+  send id (`canarySendIdOfSubject` in `core` reads it back — the computer's
+  Mail account matches arrivals with it). It goes to hello@ itself, so a
+  suppression of that address shows. Without a key: a `not-configured` row,
+  nothing sent. Outside the notification's daily cap (that counts
+  `site_messages` only). The schedule is the documented exception to
+  no-polling: mail that fails to arrive sends no signal.
+
+## The Resend webhook — `POST /api/site-messages/resend-events`
+
+`resend-events.ts`, `svix.ts`. Public (`resendEventsEndpoint`, `internal`:
+no browser calls it); body capped at 64 KB.
+
+- **Authentication**: the Svix signature, verified over the raw bytes before
+  parsing — HMAC-SHA256 of `<svix-id>.<svix-timestamp>.<body>` keyed by the
+  base64 after `whsec_` of the `RESEND_WEBHOOK_SECRET` deploy secret
+  (optional), any `v1,` entry matching in constant time, the timestamp within
+  5 minutes. No secret → 503; a mismatch → 401; a body that is not an event → 400.
+- Maps `email.delivered | delivery_delayed | bounced | complained | suppressed
+  | failed`; any other type → 204. The row is found by the `equin_send` tag,
+  then by `email_id`; none (a visitor's confirmation, which is not tagged) →
+  204 and dropped.
+- `shouldApplyDelivery`: an older event never overwrites a newer one, and
+  `delayed` never overwrites a terminal state. Applied under a row lock.
+  `delivery_detail` is one line of the provider's words (≤ 500 chars).
+- A `notify` send also stamps `site_messages.notify_delivery`,
+  `notify_delivery_detail` and `notify_delivery_at` — mirrored, so the
+  inbox's Messages tab shows "Email bounced" instead of "Emailed".
+
+## The mirror set — `site_mail_sends`
+
+`SITE_MAIL_SENDS_MIRROR_SET_ID` (`site_mail_sends`) = the whole table (it
+holds no visitor data), read on the computer through a sink
+(`apps/deploy/site-messages/mail-flow`, which parses rows with this plugin's
+`siteMailSends`, server barrel). `ExcludeFromChangeFeed`, like
+`site_messages`. Rows are swept after 30 days (`retention.ts`,
+`perWorktree: true`); the deletes reach the copy as tombstones.
+
 ## Tests
 
 - `core/internal/message.test.ts` — the body's zod limits.
+- `core/internal/mail-send.test.ts` — the mail check's subject round trip.
+- `server/internal/svix.test.ts` — signature, rotation entries, replay window.
+- `server/internal/resend-events.test.ts` — event types, tag reading, the
+  detail line, `shouldApplyDelivery`.
 - `server/internal/mirror.test.ts` — the set mirrors `site_messages` without
-  `ip_hash`.
+  `ip_hash`; `site_mail_sends` is its own whole set.
 - The classifier and rate-limit rules are tested in `visitor-guard`.
 - `server/internal/site-messages.db.test.ts` — real Postgres: intake (stored,
   spam, rate limit), notify (not-configured, sent, retry then failed, the
   cap and the held count), confirm (sent, not-configured, retry then failed,
-  the per-address cap), the spam sweep.
+  the per-address cap), the send rows (sent, one across retries, none
+  without a key), the mail check (sent and tagged, not-configured, retries,
+  outside the cap), the webhook (bounce on send and message, by email id,
+  ordering, unknown mail, 401 / 503), the spam sweep.
 
 Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
 
@@ -110,17 +177,22 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
 
 ## Plugin reference
 
-- Description: useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message id kind (smsg) with the web id registry — the server barrel registers the same kind. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted).
+- Description: useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message (smsg) and site-mail-send (msend) id kinds with the web id registry — the server barrel registers the same kinds. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted). Owns site_mail_sends: one row per email the site sends to its own address (each notification, and the site-messages.mail-check job's marked check email every 4 hours), tagged in Resend so the public POST /api/site-messages/resend-events webhook (Svix-signed with the optional RESEND_WEBHOOK_SECRET deploy secret, 503 without it) records whether each was delivered, delayed, bounced, complained of, suppressed or failed — on the notified message too; its own site_mail_sends mirror set and a 30-day sweep.
 - Web:
-  - Contributes: `IdKinds.Kind` "smsg"
+  - Contributes:
+    - `IdKinds.Kind` "msend"
+    - `IdKinds.Kind` "smsg"
   - Uses:
     - `ids.IdKinds`
     - `infra/endpoints.useFetchEndpoint`
   - Exports (values): `useSendSiteMessage`
 - Server:
   - Contributes:
+    - `ids.kind` "msend"
     - `ids.kind` "smsg"
+    - `change-feed-exclusion` "site_mail_sends"
     - `change-feed-exclusion` "site_messages"
+    - `table-mirror-set` "site_mail_sends"
     - `table-mirror-set` "site_messages"
   - Uses:
     - `apps/deploy/analytics/host-only.capBodySize`
@@ -143,12 +215,17 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
   - DB schema: `plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/server/internal/tables.ts`
   - Exports (values):
     - `insertReceivedSiteMessage`
+    - `siteMailSends`
     - `siteMessages`
   - Register:
     - `defineJob('site-messages.notify')`
     - `defineJob('site-messages.confirm')`
+    - `defineJob('site-messages.mail-check')`
     - `defineJob('retention.site_messages')`
-  - Routes: `POST /api/site-messages`
+    - `defineJob('retention.site_mail_sends')`
+  - Routes:
+    - `POST /api/site-messages`
+    - `POST /api/site-messages/resend-events`
 - Core:
   - Uses:
     - `apps/deploy/analytics/collect.PagePathSchema`
@@ -160,21 +237,38 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
     - `ids.IdOf`
     - `infra/endpoints.defineEndpoint`
   - Exports (types):
+    - `MailDelivery`
     - `NotifyState`
+    - `SiteMailPurpose`
+    - `SiteMailSendId`
     - `SiteMessageBody`
     - `SiteMessageId`
     - `SiteMessageResponse`
     - `SiteMessageVerdict`
   - Exports (values):
+    - `canarySendIdOfSubject`
+    - `canarySubject`
+    - `MAIL_DELIVERIES`
+    - `MAIL_DELIVERY_PROBLEMS`
+    - `MAIL_SEND_RETENTION_DAYS`
+    - `MAIL_SEND_TAG`
+    - `MailDeliverySchema`
     - `MAX_MESSAGE_LENGTH`
     - `MAX_REPLY_TO_LENGTH`
+    - `MAX_RESEND_EVENT_BODY_BYTES`
     - `MAX_SITE_MESSAGE_BODY_BYTES`
     - `NOTIFY_STATES`
     - `NotifyStateSchema`
     - `RESEND_API_KEY`
+    - `RESEND_WEBHOOK_SECRET`
+    - `resendEventsEndpoint`
     - `sendSiteMessageEndpoint`
+    - `SITE_MAIL_PURPOSES`
+    - `SITE_MAIL_SENDS_MIRROR_SET_ID`
     - `SITE_MESSAGE_VERDICTS`
     - `SITE_MESSAGES_MIRROR_SET_ID`
+    - `SiteMailPurposeSchema`
+    - `siteMailSendIdKind`
     - `SiteMessageBodySchema`
     - `siteMessageIdKind`
     - `SiteMessageResponseSchema`
@@ -184,8 +278,11 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
   - Imported by:
     - `apps/deploy/fixtures`
     - `apps/deploy/site-messages/inbox`
+    - `apps/deploy/site-messages/mail-flow`
     - `apps/website/landing/contact`
 - Deploy-secrets:
-  - Deploy secrets: `RESEND_API_KEY` — Resend API key the site uses to email you each message a visitor sends through its contact form.
+  - Deploy secrets:
+    - `RESEND_API_KEY` — Resend API key the site uses to email you each message a visitor sends through its contact form.
+    - `RESEND_WEBHOOK_SECRET` — Signing secret of the Resend webhook that tells the site whether its emails to you were delivered, bounced or suppressed.
 
 <!-- AUTOGENERATED:END -->

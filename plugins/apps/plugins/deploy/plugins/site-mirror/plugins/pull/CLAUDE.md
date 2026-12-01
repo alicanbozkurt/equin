@@ -156,6 +156,7 @@ list cut, the doorbell's spacing); the engine's own round trips are `table-mirro
     - `apps/deploy/analytics/dashboard`
     - `apps/deploy/analytics/sessions`
     - `apps/deploy/site-messages/inbox`
+    - `apps/deploy/site-messages/mail-flow`
     - `apps/deploy/site-reports/import`
     - `apps/deploy/site-subscribers/list`
 

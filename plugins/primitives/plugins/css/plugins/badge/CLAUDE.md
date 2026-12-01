@@ -97,8 +97,8 @@ string at compile time. See status-dot's CLAUDE.md.
     - `ui/tokens/type-scale` ×6
     - `ui/tokens/shape` ×3
     - `ui/tokens/font-family --font-mono`
-  - Imported by: 205 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×42
+  - Imported by: 207 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×44
     - `debug` ×42
     - `conversations` ×31
     - `reports` ×20

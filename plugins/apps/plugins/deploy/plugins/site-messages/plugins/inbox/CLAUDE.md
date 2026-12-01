@@ -85,7 +85,7 @@ search, count, groups, `:rows`, an unscoped read refused).
     - `SiteVisitors.Note` "new-messages" → `NewMessagesNote`
     - `SiteTabs.View` "Messages" → `MessagesSection`
     - `SiteOverview.Card` "messages" → `MessagesCard`
-  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/deploy/deployments` ×8
     - `primitives/data-view` ×4
     - `apps/deploy/host-query` ×3
@@ -97,6 +97,7 @@ search, count, groups, `:rows`, an unscoped read refused).
     - `fields/date/format.useDateFormatter`
     - `infra/endpoints.useEndpointMutation`
     - `network/live/live-state.ResourceErrorInline`
+    - `primitives/css/badge.Badge`
     - `primitives/css/card.Card`
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
@@ -140,7 +141,10 @@ search, count, groups, `:rows`, an unscoped read refused).
   - Routes: `POST /api/deploy/deployments/:id/messages-seen`
 - Core:
   - Uses:
+    - `apps/deploy/site-messages/intake.MAIL_DELIVERIES`
+    - `apps/deploy/site-messages/intake.MailDelivery`
     - `apps/deploy/site-messages/intake.NOTIFY_STATES`
+    - `apps/deploy/site-messages/intake.NotifyState`
     - `apps/deploy/site-messages/intake.SITE_MESSAGE_VERDICTS`
     - `apps/deploy/visitor-guard.VISITOR_SPAM_REASONS`
     - `fields.nullable`
@@ -151,6 +155,8 @@ search, count, groups, `:rows`, an unscoped read refused).
     - `network/live.LiveRowsCollection`
   - Exports (types): `SiteMessageRow`
   - Exports (values):
+    - `NOTIFY_DELIVERY_OPTIONS`
+    - `NOTIFY_STATE_OPTIONS`
     - `parseSiteMessageRowId`
     - `SITE_MESSAGES_INBOX_MAX_LIMIT`
     - `siteMessageRowId`

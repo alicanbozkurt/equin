@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  EmailRoutingRuleSchema,
+  EmailRoutingSettingsSchema,
+  type EmailRouting,
+} from "../../core";
 
 /** Root of Cloudflare's v4 REST API. Every call here hangs off it. */
 export const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4";
@@ -161,3 +166,48 @@ export async function purgeCacheTags(
     z.object({ id: z.string() }),
   );
 }
+
+/**
+ * A zone's Email Routing as one read: its settings (`Zone Settings · Read`),
+ * its address rules and its catch-all (`Email Routing Rules · Read`). A token
+ * without either is a `CloudflareApiError` in Cloudflare's words — the
+ * caller says which permission to add.
+ */
+export async function readEmailRouting(
+  token: string,
+  zone: CloudflareZone,
+): Promise<EmailRouting> {
+  const base = `/zones/${encodeURIComponent(zone.id)}/email/routing`;
+  const [settings, rules, catchAll] = await Promise.all([
+    cloudflareCall(
+      token,
+      `reading ${zone.name}'s Email Routing settings`,
+      base,
+      { method: "GET" },
+      EmailRoutingSettingsSchema,
+    ),
+    cloudflareCall(
+      token,
+      `listing ${zone.name}'s Email Routing rules`,
+      `${base}/rules?per_page=${EMAIL_RULES_PAGE}`,
+      { method: "GET" },
+      z.array(EmailRoutingRuleSchema),
+    ),
+    cloudflareCall(
+      token,
+      `reading ${zone.name}'s Email Routing catch-all`,
+      `${base}/rules/catch_all`,
+      { method: "GET" },
+      EmailRoutingRuleSchema,
+    ),
+  ]);
+  if (rules.length >= EMAIL_RULES_PAGE) {
+    throw new Error(
+      `${zone.name} has ${EMAIL_RULES_PAGE} or more Email Routing rules — more than one page; reading only part of them could miss the one that matters.`,
+    );
+  }
+  return { settings, rules, catchAll };
+}
+
+/** Most address rules one read takes (Cloudflare's own page cap). */
+const EMAIL_RULES_PAGE = 50;

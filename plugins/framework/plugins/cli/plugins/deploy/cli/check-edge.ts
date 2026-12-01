@@ -1,5 +1,5 @@
 /**
- * `./equin deploy check-edge <hostname> [--uncached <path>…]` — ask the live
+ * `./equin deploy check-edge <hostname> [--uncached <path>…] [--mx cloudflare]` — ask the live
  * site whether its caches do what the code says: the shell stored at the edge
  * yet revalidated by the browser, the API never
  * stored at the edge, a content-addressed module stored, a missing module not
@@ -8,7 +8,9 @@
  * Reads only public answers, so it is safe against production and needs no
  * deployment record. Exits 1 on any failed probe, naming each.
  */
+import { promises as dns } from "node:dns";
 import type { CliAction } from "@plugins/framework/plugins/cli/core";
+import { judgeMx } from "@plugins/integrations/plugins/cloudflare/core";
 import {
   answeringEdge,
   edgeProbes,
@@ -32,7 +34,41 @@ async function probe(url: string): Promise<ProbeAnswer & { body: string }> {
   return { status: res.status, headers, body };
 }
 
-const run: CliAction<[string], { uncached?: string[] }> = async (
+/**
+ * `--mx cloudflare`: every MX host of the hostname is Cloudflare Email
+ * Routing's. Mail to a domain whose MX names anything else (2026-11-23: the
+ * registrar's old forwarder, after the nameservers moved) is refused or lost
+ * while the site itself looks fine. Answers whether it passed.
+ */
+async function checkMx(hostname: string, expected: string): Promise<boolean> {
+  if (expected !== "cloudflare") {
+    refuse(`--mx ${expected}: the one mail route checked is \`cloudflare\`.`);
+  }
+  const records = await dns.resolveMx(hostname).catch((err: unknown) => {
+    const code = (err as { code?: unknown } | null)?.code;
+    if (code === "ENODATA" || code === "ENOTFOUND") return [];
+    throw err;
+  });
+  const v = judgeMx(records);
+  switch (v.kind) {
+    case "cloudflare":
+      console.log(`  ✓ MX — Cloudflare Email Routing (${v.hosts.join(", ")})`);
+      return true;
+    case "elsewhere":
+      console.log(
+        `  ✗ MX — ${v.others.join(", ")} is not Cloudflare Email Routing's (all: ${v.hosts.join(", ")})`,
+      );
+      console.log(
+        `      expected route1/2/3.mx.cloudflare.net: mail sent elsewhere never reaches the forwarding rules`,
+      );
+      return false;
+    case "none":
+      console.log(`  ✗ MX — ${hostname} has no MX record: mail to it bounces`);
+      return false;
+  }
+}
+
+const run: CliAction<[string], { uncached?: string[]; mx?: string }> = async (
   hostname,
   opts,
 ) => {
@@ -70,11 +106,16 @@ const run: CliAction<[string], { uncached?: string[] }> = async (
       console.log(`      expected ${p.expect}: ${p.why}`);
     }
   }
+  let total = probes.length;
+  if (opts.mx !== undefined) {
+    total++;
+    if (!(await checkMx(hostname, opts.mx))) failed++;
+  }
   if (failed > 0) {
-    console.error(`\ncheck-edge: ${failed} of ${probes.length} probes failed.`);
+    console.error(`\ncheck-edge: ${failed} of ${total} probes failed.`);
     process.exit(1);
   }
-  console.log(`\n[done] ${probes.length} probes pass.`);
+  console.log(`\n[done] ${total} probes pass.`);
 };
 
 export default run;
