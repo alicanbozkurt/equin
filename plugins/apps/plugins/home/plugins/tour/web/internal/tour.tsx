@@ -94,6 +94,12 @@ export const homeTour = defineTour<HomeTourData>({
           </>
         ) : null,
       advanceOn: (d) => (d.barFloating ? "anchor-hover" : null),
+      // A phone draws no toolbar: the step lands on the ⋯ that stands in for
+      // it (its More sheet holds the toolbar's actions), and there is no
+      // hover to unfold anything.
+      phone: {
+        body: "This button is your entry point to talk with equin. It's on every screen: tap it, then More for everything the toolbar holds.",
+      },
     },
     {
       id: "wish",
@@ -112,8 +118,9 @@ export const homeTour = defineTour<HomeTourData>({
       next: {
         label: "Try it",
         run: (ctl) => {
-          openWish({ seed: FIRST_PROMPT });
-          ctl.go("ask");
+          // The step's anchor is Wish's own, so a surface drawing the draft
+          // is there; should none be, the card stays on this step.
+          if (openWish({ seed: FIRST_PROMPT }) === "opened") ctl.go("ask");
         },
       },
       advanceOn: "anchor-click",

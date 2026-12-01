@@ -89,6 +89,10 @@ error. Where the anchor is drawn on a phone is the anchor owner's business,
 not the tip's: the app launcher's tip keeps `appLauncherAnchor`, which the
 phone action button carries on a phone (`PhoneActions.Action` `anchors`), so
 "Switch apps" lands on the ⋯ there ("Tap ⋯, then Apps, to switch apps").
+A tour step obeys the same rule: one whose `advanceOn` is, or may resolve to,
+`"anchor-hover"` must carry `phone: { body, footnote? }` (`TourStepActOn`), drawn
+in place of its body and footnote in the phone frame, where its hover gesture
+is not listened for (Next moves on).
 
 **A tip can replace another** (`supersedes: [otherHint]`): once it was shown
 (seen, or answered this session) in a scope — or while it is asked for there —
@@ -451,6 +455,8 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `TourEndOutcome`
     - `TourIntro`
     - `TourStep`
+    - `TourStepActOn`
+    - `TourStepPhone`
     - `TourTrigger`
   - Exports (values):
     - `defineHint`

@@ -16,11 +16,21 @@ export interface PhoneActionSheetProps {
  * dismissing the sheet `setOpen(false)`. So code that opens the same thing on
  * every surface (Wish's `openWish`, whose desktop form is the toolbar popover)
  * opens the sheet on a phone without knowing the button exists.
+ *
+ * Open only while drawn: the button calls `present()` for as long as it would
+ * show the sheet when open (not while the button is hidden, nor on a `held`
+ * button until the user held it and picked this action) and releases it when
+ * it stops. The owner refuses an outside open while nothing presents it and
+ * closes once the last presenter is gone, so the state "open, but nowhere to
+ * be seen" — which would pop the sheet up later, in another app — cannot be
+ * held.
  */
 export interface PhoneActionOpenState {
   subscribe: (listener: () => void) => () => void;
   isOpen: () => boolean;
   setOpen: (open: boolean) => void;
+  /** The button draws this sheet whenever it is open, until the release. */
+  present: () => () => void;
 }
 
 export interface PhoneActionContribution {

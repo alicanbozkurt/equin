@@ -133,6 +133,7 @@ export {
 } from "./components/ui/sheet";
 export { BottomSheet } from "./components/ui/bottom-sheet";
 export type { PhoneForm } from "./components/sheet-form";
+export { useCloseFloatingStack } from "./components/sheet-form";
 export {
   Sidebar,
   SidebarContent,

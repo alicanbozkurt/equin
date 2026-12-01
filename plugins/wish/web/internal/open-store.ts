@@ -44,26 +44,69 @@ function emit(): void {
 }
 
 /**
- * Open the Improve popover and insert `text` into the draft, preserving anything
- * already drafted. Fire-and-forget setter; each call is its own request, so
- * inserting the same snippet twice inserts it twice.
+ * What an outside open answers: `opened`, or `not-drawn` — no surface that
+ * draws the Wish draft is on the page (a phone button that is hidden, or
+ * `held` for a child's app), so nothing was opened and nothing is kept for
+ * later.
  */
-export function insertIntoWishDraft(text: string): void {
-  state = { open: true, insert: draftInsert(text) };
-  emit();
+export type WishOpenResult = "opened" | "not-drawn";
+
+/**
+ * How many surfaces draw the Wish draft whenever it is open — the toolbar
+ * popover (`WishButton`), the phone action button's Wish sheet (through
+ * `wishOpenState.present`). The draft is open only while one does: an
+ * outside open with none is refused, and the last one leaving closes it. So
+ * an open can never wait unseen and pop up later, in another app.
+ */
+let presenters = 0;
+
+/**
+ * A surface that draws the Wish draft whenever it is open, from now until the
+ * returned release. Released last, the draft closes — after the current
+ * commit, so a surface handing over to another (the popover replacing the
+ * phone sheet as the window widens past 768px) keeps it open.
+ */
+export function presentWish(): () => void {
+  presenters += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    presenters -= 1;
+    if (presenters > 0) return;
+    queueMicrotask(() => {
+      if (presenters === 0) setWishOpen(false);
+    });
+  };
 }
 
 /**
- * Open the Improve popover. `seed` is a suggested first request: it fills the
- * draft only when nothing is drafted yet, so work in progress is never mixed
- * with it (the onboarding tour's "Try it").
+ * Open the Wish draft and insert `text` into it, preserving anything already
+ * drafted. Fire-and-forget setter; each call is its own request, so inserting
+ * the same snippet twice inserts it twice. `not-drawn` when no surface draws
+ * the draft here (nothing opened, nothing inserted).
  */
-export function openWish({ seed }: { seed?: string } = {}): void {
+export function insertIntoWishDraft(text: string): WishOpenResult {
+  if (presenters === 0) return "not-drawn";
+  state = { open: true, insert: draftInsert(text) };
+  emit();
+  return "opened";
+}
+
+/**
+ * Open the Wish draft. `seed` is a suggested first request: it fills the
+ * draft only when nothing is drafted yet, so work in progress is never mixed
+ * with it (the onboarding tour's "Try it"). `not-drawn` when no surface draws
+ * the draft here.
+ */
+export function openWish({ seed }: { seed?: string } = {}): WishOpenResult {
+  if (presenters === 0) return "not-drawn";
   state = {
     open: true,
     insert: seed === undefined ? state.insert : draftSeed(seed),
   };
   emit();
+  return "opened";
 }
 
 /**
@@ -78,7 +121,11 @@ export function takeWishInsert(id: number): void {
   emit();
 }
 
-/** Controlled `onOpenChange` handler: opening keeps the pending insert, closing clears it. */
+/**
+ * Controlled `onOpenChange` handler of a surface drawing the draft: opening
+ * keeps the pending insert, closing clears it. Called by the surface itself
+ * (its trigger, its bubble), so it is drawn by the open it asks for.
+ */
 export function setWishOpen(open: boolean): void {
   if (open === state.open) return;
   state = open
@@ -104,6 +151,7 @@ export const wishOpenState: PhoneActionOpenState = {
   subscribe: subscribeWishOpen,
   isOpen: () => state.open,
   setOpen: setWishOpen,
+  present: presentWish,
 };
 
 /** `useSyncExternalStore` snapshot — the current open state (stable ref between changes). */

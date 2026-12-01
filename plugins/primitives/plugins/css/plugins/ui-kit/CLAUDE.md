@@ -641,6 +641,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `TooltipProvider`
     - `TooltipTrigger`
     - `trackInputModality`
+    - `useCloseFloatingStack`
     - `useControlSize`
     - `useHoldPopoverOpen`
     - `useInSidebarPanel`
@@ -671,7 +672,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `ui/tokens/chart` ×5
     - `ui/tokens/font-family` ×4
     - `ui/tokens/scrollbar --scrollbar-color`
-  - Imported by: 497 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 498 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×120
     - `primitives` ×115
     - `conversations` ×54
@@ -693,8 +694,8 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `active-data` ×3
     - `companions` ×3
     - `framework` ×3
+    - `hints` ×3
     - `backup` ×2
-    - `hints` ×2
     - `layouts` ×2
     - `music` ×2
     - `screenshot` ×2

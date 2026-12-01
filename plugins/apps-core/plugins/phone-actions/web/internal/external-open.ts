@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { PhoneActionOpenState } from "../slots";
 
 /**
@@ -21,4 +21,21 @@ export function useExternallyOpenAction(
   );
   const read = () => actions.find((a) => a.open?.isOpen())?.id ?? null;
   return useSyncExternalStore(subscribe, read, read);
+}
+
+/**
+ * Presents every action of `shown` that keeps its open state outside the
+ * button (`PhoneActionOpenState.present`), for as long as it is in the list:
+ * the actions whose sheet the button would draw were they open. Memoize
+ * `shown` — a new list releases and presents again.
+ */
+export function usePresentOpenActions(
+  shown: readonly { open?: PhoneActionOpenState | undefined }[],
+): void {
+  useEffect(() => {
+    const releases = shown.flatMap((a) => (a.open ? [a.open.present()] : []));
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [shown]);
 }

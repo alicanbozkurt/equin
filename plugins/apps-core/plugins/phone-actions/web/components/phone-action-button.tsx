@@ -48,7 +48,10 @@ import { useTuckOnScroll } from "../internal/use-tuck-on-scroll";
 import { usePhoneButtonOwner } from "../internal/owner";
 import { useDock, type DockPoint } from "../internal/dock";
 import { phoneActionsThemeScope } from "../internal/theme";
-import { useExternallyOpenAction } from "../internal/external-open";
+import {
+  useExternallyOpenAction,
+  usePresentOpenActions,
+} from "../internal/external-open";
 import { ViewportOverlay } from "@plugins/primitives/plugins/css/plugins/viewport-overlay/web";
 import { layerClasses } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import {
@@ -153,6 +156,25 @@ function PhoneActionHost() {
   if (externalId !== null && pickedId !== null && pickedId !== externalId) {
     setPickedId(null);
   }
+  // A picked action whose open state lives outside was closed there (Wish
+  // sent from its sheet): it is no longer picked — or a held button would
+  // keep presenting it, and show the next outside open it was not held for.
+  const picked = actions.find((a) => a.id === pickedId);
+  if (picked?.open && openedOutside !== picked.id) setPickedId(null);
+  // What the button would draw were it open — what it presents to the
+  // actions that keep their open state outside (`present`): nothing while it
+  // draws nothing, and on a `held` button only the one the user held it for.
+  const drawn = vp !== null && mode !== "hidden";
+  const presented = useMemo(
+    () =>
+      !drawn
+        ? NO_ACTIONS
+        : mode === "held"
+          ? actions.filter((a) => a.id === pickedId)
+          : actions,
+    [drawn, mode, actions, pickedId],
+  );
+  usePresentOpenActions(presented);
   // Where focus returns when a sheet closes: the button (the bubble that
   // opened it is hidden by then).
   const fabRef = useRef<HTMLElement>(null);

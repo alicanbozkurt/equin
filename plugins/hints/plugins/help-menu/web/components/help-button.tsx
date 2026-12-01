@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
+import { useCloseFloatingStack } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   ControlPanel,
   ControlPanelPopover,
@@ -25,7 +26,14 @@ export function HelpButton() {
   const [open, setOpen] = useState(false);
   const anchorRef = useHintAnchor(hintsHelpAnchor);
   const pulsing = useHintAnchorPulse(hintsHelpAnchor);
-  const close = useCallback(() => setOpen(false), []);
+  // An entry's action closes the menu and every surface the ? sits in: on a
+  // phone the ? is a row of the ⋯'s More sheet, which must not stay open
+  // under the tour or the dialog the entry starts.
+  const closeAround = useCloseFloatingStack();
+  const close = useCallback(() => {
+    setOpen(false);
+    closeAround();
+  }, [closeAround]);
 
   return (
     <ControlPanelPopover

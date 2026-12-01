@@ -9,6 +9,7 @@ import { WishSlots } from "./slots";
 import { wishButtonAnchor } from "../core";
 
 export { insertIntoWishDraft, openWish } from "./internal/open-store";
+export type { WishOpenResult } from "./internal/open-store";
 export { WishSlots } from "./slots";
 export { WishField } from "./components/wish-field";
 export type {

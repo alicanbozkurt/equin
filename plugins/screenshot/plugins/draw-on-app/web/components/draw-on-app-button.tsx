@@ -107,8 +107,24 @@ export function DrawOnAppButton() {
         "drawing.png",
         "image/png",
       );
+      // No Wish surface on this page (a phone button held for a child's
+      // app): say so and keep the drawing, rather than drop it unseen.
+      if (
+        insertIntoWishDraft(attachmentMarkdown(uploaded.id, "drawing.png")) ===
+        "not-drawn"
+      ) {
+        toast({
+          type: "screenshot",
+          category: "other",
+          title: "Wish isn't available here",
+          description:
+            "Your drawing is still here: press Done again in an app that shows Wish.",
+          variant: "error",
+        });
+        setChromeVisible(true);
+        return;
+      }
       teardown();
-      insertIntoWishDraft(attachmentMarkdown(uploaded.id, "drawing.png"));
     } catch (err) {
       toast({
         type: "screenshot",

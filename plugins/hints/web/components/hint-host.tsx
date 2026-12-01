@@ -307,14 +307,15 @@ function ElectedHintHost() {
   useEffect(() => {
     if (hoverAnchor) answerIfHovered(hoverAnchor);
   }, [hoverAnchor, shownTip?.key, answerIfHovered]);
-  useStepEffects(run && step ? { run, step } : null, el);
-  // In the phone frame a tip says what to do with the ⋯ (`hint.phone`).
+  // In the phone frame a tip or a step says what to do with the ⋯ (`phone`),
+  // and a step's hover gesture is not listened for: there is no hover.
   const phone = useIsPhone();
+  useStepEffects(run && step ? { run, step } : null, el, phone);
   usePointerEffects(pointer, rect);
 
   const scene: StageScene = {
     ...(run
-      ? tourScene(run, step, el, rect, cueEl, cueRect)
+      ? tourScene(run, step, el, rect, cueEl, cueRect, phone)
       : pointer
         ? pointerScene(pointer, rect)
         : shownTip
@@ -447,6 +448,7 @@ function tourScene(
   rect: HintRect | null,
   cueEl: HTMLElement | null,
   cueRect: HintRect | null,
+  phone: boolean,
 ): StageScene {
   const end = (outcome: TourEndOutcome) => () =>
     dispatchTour({ type: "end", outcome });
@@ -480,11 +482,12 @@ function tourScene(
 
   const target = resolveStepAnchor(step, run.data);
   const next = step.next;
+  const copy = phone && step.phone ? step.phone : step;
   const content = (
     <HintCard
       title={resolveContent(step.title, run.data)}
-      body={resolveContent(step.body, run.data)}
-      footnote={step.footnote && resolveContent(step.footnote, run.data)}
+      body={resolveContent(copy.body, run.data)}
+      footnote={copy.footnote && resolveContent(copy.footnote, run.data)}
       steps={{ count: run.tour.steps.length, index: stepIndex(run) }}
       onClose={end("dismissed")}
       alt={
@@ -548,6 +551,7 @@ function isFullyInViewport(el: HTMLElement): boolean {
 function useStepEffects(
   current: { run: TourRun; step: TourStep<object> } | null,
   el: HTMLElement | null,
+  phone: boolean,
 ) {
   const stepId = current?.run.stepId ?? null;
   // A step brings its target into view when it lands on it (a conversation
@@ -573,8 +577,10 @@ function useStepEffects(
   const advance = current
     ? resolveStepAdvance(current.step, current.run.data)
     : null;
-  useElementEvent(el, advance === "anchor-hover" ? "pointerenter" : null, () =>
-    actOnAnchor("anchor-hover"),
+  useElementEvent(
+    el,
+    advance === "anchor-hover" && !phone ? "pointerenter" : null,
+    () => actOnAnchor("anchor-hover"),
   );
   useActivation(el, advance === "anchor-click", () =>
     actOnAnchor("anchor-click"),

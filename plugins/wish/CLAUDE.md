@@ -36,6 +36,7 @@
     - `WishFooterActionProps`
     - `WishHeaderActionContribution`
     - `WishHeaderActionProps`
+    - `WishOpenResult`
     - `WishSegmentContribution`
   - Exports (values):
     - `insertIntoWishDraft`

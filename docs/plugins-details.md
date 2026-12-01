@@ -38250,6 +38250,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `TourEndOutcome`
       - `TourIntro`
       - `TourStep`
+      - `TourStepActOn`
+      - `TourStepPhone`
       - `TourTrigger`
     - Exports (values):
       - `defineHint`
@@ -38438,6 +38440,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `hints.useTours`
           - `primitives/css/control-panel.ControlPanel`
           - `primitives/css/control-panel.ControlPanelPopover`
+          - `primitives/css/ui-kit.useCloseFloatingStack`
           - `primitives/icon-button.IconButton`
           - `primitives/link-gesture.openInBrowserTab`
           - `primitives/link-gesture/new-tab.NewTabGlyph`
@@ -56654,6 +56657,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TooltipProvider`
               - `TooltipTrigger`
               - `trackInputModality`
+              - `useCloseFloatingStack`
               - `useControlSize`
               - `useHoldPopoverOpen`
               - `useInSidebarPanel`
@@ -56684,7 +56688,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 497 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×120
               - `primitives` ×115
               - `conversations` ×54
@@ -56706,8 +56710,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `active-data` ×3
               - `companions` ×3
               - `framework` ×3
+              - `hints` ×3
               - `backup` ×2
-              - `hints` ×2
               - `layouts` ×2
               - `music` ×2
               - `screenshot` ×2
@@ -74586,6 +74590,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `WishFooterActionProps`
       - `WishHeaderActionContribution`
       - `WishHeaderActionProps`
+      - `WishOpenResult`
       - `WishSegmentContribution`
     - Exports (values):
       - `insertIntoWishDraft`

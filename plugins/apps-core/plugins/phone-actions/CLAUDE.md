@@ -77,11 +77,15 @@ nothing sits in the top-right corner over an app's header.
   and the toast stack sits above the largest reservation. Docked, it
   reserves up to the tab bar's top.
 - **Opened from elsewhere** — `PhoneActions.Action` `open` (`{ subscribe,
-  isOpen, setOpen }`): the sheet's open state lives outside the button, so
-  code that opens the thing the action stands for opens its sheet (Wish's
-  store: `openWish` / `insertIntoWishDraft`, the Home tour's Try it). Such an
-  open replaces the sheet the user had picked. A `held` button shows it only
-  when the user held the button and picked it.
+  isOpen, setOpen, present }`): the sheet's open state lives outside the
+  button, so code that opens the thing the action stands for opens its sheet
+  (Wish's store: `openWish` / `insertIntoWishDraft`, the Home tour's Try it).
+  Such an open replaces the sheet the user had picked. The button `present`s
+  each such action while it would draw its sheet — not while it is hidden or
+  has no actions, and on a `held` button only the one the user held it and
+  picked — and the owner refuses an outside open nothing presents and closes
+  when the last presenter goes. So an open can never wait unseen and pop up
+  later in another app.
 - **The anchors sit on the ⋯ only while it is shown** (not away — a sheet
   open, the keyboard up).
 - **`PhoneTabBar`** — an app's optional bottom tab bar on a phone

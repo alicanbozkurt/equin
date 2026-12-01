@@ -1,6 +1,9 @@
 import { createContext, useContext } from "react";
 
-/** Closes the help menu — provided by the ? button around its entries. */
+/**
+ * Closes the help menu and every floating surface the ? sits in (a phone's
+ * More sheet) — provided by the ? button around its entries.
+ */
 export const CloseHelpMenuContext = createContext<(() => void) | null>(null);
 
 /**

@@ -143,7 +143,54 @@ export type GestureAdvance = "anchor-hover" | "anchor-click";
 export type StepAdvance<D> =
   GestureAdvance | HintSignal<any> | SignalAdvance<D, any>;
 
-export interface TourStep<D> {
+/**
+ * What a tour step says in the phone frame — `HintPhone`'s rule for a step:
+ * a step whose gesture is a hover (`advanceOn` that can resolve to
+ * `"anchor-hover"`) teaches hover-revealed chrome, which a phone replaces by
+ * its ⋯, so it must say what to do there (a type error otherwise). In the
+ * phone frame the step shows `body` and `footnote` (none when omitted) in
+ * place of its own, and its hover gesture is not listened for — there is no
+ * hover; Next moves on.
+ */
+export interface TourStepPhone<D> {
+  readonly body: HintContent<D>;
+  readonly footnote?: HintContent<D>;
+}
+
+/** A step gesture that is never a hover. */
+type NoHoverAdvance<D> =
+  | "anchor-click"
+  | HintSignal<any>
+  | SignalAdvance<D, any>
+  | ((data: D) => "anchor-click" | null);
+
+/**
+ * How a step is acted on. Like `HintActOn`: `phone` is required when the
+ * step's gesture can be a hover, optional else.
+ */
+export type TourStepActOn<D> =
+  | {
+      /**
+       * What moves the tour on besides the primary button. A gesture
+       * (`"anchor-click"`, `"anchor-hover"`) means the user did the primary
+       * themselves, on the target: it runs `next.run` with `ctl.via ===
+       * "anchor"` (else the default move), after the anchor's own handler. A
+       * gesture may depend on the tour's data — `(data) => GestureAdvance |
+       * null` — for an anchor whose gesture only means something in some
+       * states (hovering the toolbar unfolds it while it floats; docked, it
+       * is already open, so only Next moves on).
+       */
+      readonly advanceOn?: NoHoverAdvance<D>;
+      readonly phone?: TourStepPhone<D>;
+    }
+  | {
+      readonly advanceOn: "anchor-hover" | ((data: D) => GestureAdvance | null);
+      readonly phone: TourStepPhone<D>;
+    };
+
+export type TourStep<D> = TourStepFields<D> & TourStepActOn<D>;
+
+interface TourStepFields<D> {
   readonly id: string;
   /**
    * The element the step points at, or a function of the tour's data (the
@@ -190,16 +237,6 @@ export interface TourStep<D> {
    * (a step in another app, whose previous anchor is not on this page).
    */
   readonly back?: string | null;
-  /**
-   * What moves the tour on besides the primary button. A gesture
-   * (`"anchor-click"`, `"anchor-hover"`) means the user did the primary
-   * themselves, on the target: it runs `next.run` with `ctl.via === "anchor"`
-   * (else the default move), after the anchor's own handler. A gesture may depend on
-   * the tour's data — `(data) => GestureAdvance | null` — for an anchor whose
-   * gesture only means something in some states (hovering the toolbar unfolds
-   * it while it floats; docked, it is already open, so only Next moves on).
-   */
-  readonly advanceOn?: StepAdvance<D> | ((data: D) => GestureAdvance | null);
   /**
    * Where to go when the anchor, once shown, leaves the page (the Improve
    * panel closed without sending → back to the Improve step). Without it the

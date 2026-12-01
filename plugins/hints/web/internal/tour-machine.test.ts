@@ -37,7 +37,14 @@ const tour = defineTour<{ taskId?: string }>({
       body: "",
       alt: { label: "Skip", to: "three" },
     },
-    { id: "hover", anchor: a, title: "2", body: "", advanceOn: "anchor-hover" },
+    {
+      id: "hover",
+      anchor: a,
+      title: "2",
+      body: "",
+      advanceOn: "anchor-hover",
+      phone: { body: "" },
+    },
     {
       id: "three",
       anchor: a,
@@ -303,6 +310,7 @@ describe("tour machine", () => {
           title: "",
           body: "",
           advanceOn: (d) => (d.floating ? "anchor-hover" : null),
+          phone: { body: "" },
         },
         { id: "after", anchor: a, title: "", body: "" },
       ],

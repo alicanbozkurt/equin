@@ -44,6 +44,7 @@ started" popover. Plan: section 6 of
     - `hints.useTours`
     - `primitives/css/control-panel.ControlPanel`
     - `primitives/css/control-panel.ControlPanelPopover`
+    - `primitives/css/ui-kit.useCloseFloatingStack`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.openInBrowserTab`
     - `primitives/link-gesture/new-tab.NewTabGlyph`

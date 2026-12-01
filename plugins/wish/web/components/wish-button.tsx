@@ -5,9 +5,13 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { Contribution } from "@plugins/framework/plugins/web-sdk/core";
 import { renderIsolated } from "@plugins/primitives/plugins/slot-render/web";
-import { Fragment } from "react";
+import { Fragment, useEffect } from "react";
 import { TaskDraftPopover } from "@plugins/tasks/plugins/task-draft-form/web";
-import { setWishOpen, useWishOpenState } from "../internal/open-store";
+import {
+  presentWish,
+  setWishOpen,
+  useWishOpenState,
+} from "../internal/open-store";
 import {
   WISHES_CATEGORY_ID,
   wishButtonAnchor,
@@ -47,6 +51,9 @@ export function WishButton() {
   const headerActions = WishSlots.HeaderAction.useContributions();
   const footerActions = WishSlots.FooterAction.useContributions();
   const anchorRef = useHintAnchor(wishButtonAnchor);
+  // The popover draws the draft whenever it is open: while this button is
+  // mounted, an outside open (`openWish`) has somewhere to show.
+  useEffect(presentWish, []);
 
   return (
     <ButtonGroup shape="pill">

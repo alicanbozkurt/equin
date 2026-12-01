@@ -36,6 +36,8 @@ export type {
   TourEndOutcome,
   TourIntro,
   TourStep,
+  TourStepActOn,
+  TourStepPhone,
   TourTrigger,
 } from "./internal/declarations";
 export {

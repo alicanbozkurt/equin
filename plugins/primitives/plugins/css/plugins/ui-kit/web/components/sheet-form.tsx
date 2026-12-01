@@ -1,7 +1,9 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   type CSSProperties,
   type ReactNode,
@@ -41,9 +43,49 @@ interface SheetHost {
   close(): void;
 }
 
-const SheetHostContext = createContext<SheetHost | null>(null);
+/** A surface's host, and the host of the surface it was opened from. */
+interface SheetHostChain {
+  readonly host: SheetHost;
+  readonly parent: SheetHostChain | null;
+}
 
-export const SheetHostProvider = SheetHostContext.Provider;
+const SheetHostContext = createContext<SheetHostChain | null>(null);
+
+/**
+ * Provides `value` as the host of the surface rendered inside — linked to the
+ * surface around it (React context crosses the portal), so
+ * `useCloseFloatingStack` closes the whole stack.
+ */
+export function SheetHostProvider({
+  value,
+  children,
+}: {
+  value: SheetHost;
+  children?: ReactNode;
+}) {
+  const parent = useContext(SheetHostContext);
+  const chain = useMemo(() => ({ host: value, parent }), [value, parent]);
+  return (
+    <SheetHostContext.Provider value={chain}>
+      {children}
+    </SheetHostContext.Provider>
+  );
+}
+
+/**
+ * Closes every floating surface the caller sits in: the innermost popover,
+ * menu, select, dialog or sheet, and each one it was opened from. For an
+ * action that starts something the surfaces would sit over — a tour, a
+ * dialog of its own — wherever it is drawn: the ? menu's "Replay the tour" is
+ * a popover on the desktop toolbar and, on a phone, a sheet over the ⋯'s
+ * More sheet, and both must go. Nothing to close outside any surface.
+ */
+export function useCloseFloatingStack(): () => void {
+  const chain = useContext(SheetHostContext);
+  return useCallback(() => {
+    for (let at = chain; at !== null; at = at.parent) at.host.close();
+  }, [chain]);
+}
 
 /** Whether a surface asking for `phone` draws as a sheet here. */
 export function useSheetForm(phone: PhoneForm = "sheet"): boolean {
@@ -119,7 +161,7 @@ export function SheetTop({
   header?: ReactNode;
   className?: string;
 }) {
-  const host = useContext(SheetHostContext);
+  const host = useContext(SheetHostContext)?.host ?? null;
   if (host === null)
     throw new Error(
       "SheetTop: a sheet's top strip outside a SheetHostProvider — its root (Popover, DropdownMenu, DropdownMenuSub, Select, Dialog, BottomSheet) provides the host its drag closes",
