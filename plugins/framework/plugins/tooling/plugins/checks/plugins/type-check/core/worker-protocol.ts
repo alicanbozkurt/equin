@@ -107,11 +107,17 @@ export interface RawLintMessage {
 
 /**
  * What became of one typed part the job named. `cached`: its key is among
- * `known`, so the stored result under `key` stands. `ran`: fresh messages, to
- * be stored under `key`.
+ * the job's `known` — the plan's own read of the per-file store — so the
+ * result the plan read under `key` stands. `stored`: a part of a base file
+ * whose key moved, reused under a key the WORKER read from the per-file
+ * store, with the messages it read: the check takes them from here and never
+ * reads the store again for them, since another run on the same host may
+ * have rewritten that entry in between (evicted the key). `ran`: fresh
+ * messages, to be stored under `key`.
  */
 export type TypedPartOutcome =
   | { group: string; kind: "cached"; key: string }
+  | { group: string; kind: "stored"; key: string; messages: RawLintMessage[] }
   | { group: string; kind: "ran"; key: string; messages: RawLintMessage[] };
 
 /** What the worker lints of one file: its unit and its stale syntactic groups. */
@@ -124,8 +130,9 @@ export interface LintTarget {
 
 /**
  * One job's results, part by part — returned only for a file where something
- * happened: a part ran, or a typed key it reused is not already among the
- * newest of its stored keys (the record moves it up). Every other file's
+ * happened: a part ran, a typed key it reused is not already among the
+ * newest of its stored keys (the record moves it up), or a base file whose
+ * key moved reused a key the worker read (`stored`). Every other file's
  * typed parts reused stored keys, which the check reads back by its result
  * key (`TypeCheckWorkerResult.lintKeys`).
  */

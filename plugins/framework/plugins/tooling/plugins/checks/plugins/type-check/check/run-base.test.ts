@@ -19,6 +19,9 @@
  *      moves an importer's result key, its revert, an add/remove, a directive
  *      file edit), the verdict and the recorded state of every file with a
  *      base equal those of the full path (an empty store).
+ *   9. a carried file whose key moved to one the per-file store knows is
+ *      decided from the WORKER's read of the store: another run rewriting
+ *      that entry before finalize (evicting the key) changes nothing.
  *
  * The worker is not spawned: a stand-in drives the worker's own decisions
  * (`../shared/lint-decisions.ts`) with a fake linter whose messages are a
@@ -865,6 +868,44 @@ test(
         );
       }
     }
+  },
+  TIMEOUT_MS * 2,
+);
+
+test(
+  "a carried file reused under a key the worker read stands when another run rewrites its store entry before finalize",
+  async () => {
+    // b's key under two APIs of a: X, then Y, then X again — the third run
+    // carries b (its text did not move) to a key the store already holds.
+    write(A, "export const a: boolean = true;\n// race 1\n");
+    await run();
+    write(A, "export const a = 1;\n// race 2\n");
+    await run();
+    write(A, "export const a: boolean = true;\n// race 3\n");
+    const session = await prepare();
+    expect(sent(session.plan)).toEqual([A]);
+    const worked = await work(session.plan);
+    expect(worked.typed).toEqual([A]);
+    const answeredB = worked.outcome.lint.find(
+      (r) => relative(root, r.file) === B,
+    );
+    expect(answeredB?.typed.length).toBeGreaterThan(0);
+    expect(answeredB?.typed.every((p) => p.kind === "stored")).toBe(true);
+
+    // Another run on the host, meanwhile: b's entry no longer holds the key.
+    const view = await openRepoView(root, session.plan.tree);
+    const store = openLintResultStore();
+    const entry = store.read(B, view.version(B)!);
+    expect(entry).toBeDefined();
+    store.put(B, view.version(B)!, { ...entry!, typed: [], messages: {} });
+
+    const done = await session.finalize(worked.outcome);
+    expect(done.lintLine).toContain("1 carried with a moved key");
+    const full = await fullPath();
+    expect(done.lintViolations).toBe(full.done.lintViolations);
+    expect(Object.fromEntries(await recordedState())).toEqual(
+      Object.fromEntries(full.state),
+    );
   },
   TIMEOUT_MS * 2,
 );

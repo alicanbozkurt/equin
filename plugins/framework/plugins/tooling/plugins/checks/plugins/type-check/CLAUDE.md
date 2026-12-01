@@ -187,7 +187,7 @@ Results are stored per **(file, blob version)** (`shared/lint-results.ts`, `type
 - **Only the worker knows R**:
   - Prepare sends each non-carried file with its stale syntactic groups and its typed parts' `known` keys.
   - The worker runs the parts whose `typedResultKey(fp, R)` is not known, in the program holding the file (a file with a stale typed part but a valid tsc result joins program 2).
-  - Carried files whose R moved are decided in the worker (`shared/lint-decisions.ts`).
+  - Carried files whose R moved are decided in the worker (`shared/lint-decisions.ts`), from its own read of the per-file store; a part reused from it is answered as `stored`, with its messages. **Every reuse is judged on the same read that decided it** — prepare's for a job, the worker's for a carried file — never a second read in `finalize`: other runs on the host write the store meanwhile and can evict the key.
   - The worker always runs; only the outer read-set replay skips the check entirely.
 - **Syntactic groups run with no program** (`typeSource: { none: true }`).
   - A type-aware rule that forgot to declare itself throws in `getParserServices` (and `rule-kind-safety/type-aware-rule-declared` catches lazy ones).

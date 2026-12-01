@@ -778,13 +778,14 @@ export async function openPreparation({
     }
     let storeWrites = 0;
     let leftToBase = 0;
-    /** Write a file's per-file store entry when the merge changes it. */
-    const record = (
-      rel: string,
-      v: string,
-      stored: LintEntry | undefined,
-      update: LintEntryUpdate,
-    ): void => {
+    /**
+     * Write a file's per-file store entry when the merge changes it — merged
+     * into the entry as it is NOW, not as prepare or the worker read it: other
+     * runs on the host write it meanwhile, and merging into an older read
+     * would drop the keys they recorded.
+     */
+    const record = (rel: string, v: string, update: LintEntryUpdate): void => {
+      const stored = store.read(rel, v);
       const merged = mergeLintEntry(stored, update);
       if (stored !== undefined && sameEntry(stored, merged)) return;
       store.put(rel, v, merged);
@@ -795,13 +796,23 @@ export async function openPreparation({
      * A file's typed results under its result key `r`: each part ran (fresh)
      * or known under that key — anything else is a part nobody
      * linted, which the worker's own check should have refused.
+     *
+     * What is known comes from ONE read, shared with the worker: `entry` —
+     * the plan's read of the per-file store (a job's `known`) or the base's
+     * own state — or, for a base file whose key moved, `worker`: what the
+     * worker read from the store, answered as `stored` with its messages.
+     * Never a second read of the store here: other runs on the host write it
+     * meanwhile, and an entry rewritten between the worker's read and this
+     * one (a key evicted) failed a build its rerun passed
+     * (task-1796150043-4tw3m8).
      */
     const typedOf = (
       rel: string,
       directive: boolean,
       r: string,
       res: LintFileResult | undefined,
-      known: LintEntry | undefined,
+      known:
+        { from: "entry"; entry: LintEntry | undefined } | { from: "worker" },
       fresh: Map<string, RawLintMessage[]>,
     ): Record<string, RawLintMessage[]> => {
       const parts = directive ? wholeParts : typedParts;
@@ -811,6 +822,7 @@ export async function openPreparation({
       }));
       const partKeys = new Set(keyed.map((p) => p.key));
       const ranByKey = new Map<string, RawLintMessage[]>();
+      const storedByKey = new Map<string, RawLintMessage[]>();
       for (const p of res?.typed ?? []) {
         if (!partKeys.has(p.key)) {
           throw new Error(
@@ -818,6 +830,11 @@ export async function openPreparation({
           );
         }
         if (p.kind === "ran") ranByKey.set(p.key, p.messages);
+        else if ((p.kind === "stored") !== (known.from === "worker")) {
+          throw new Error(
+            `type-check: the worker answered ${rel}'s typed part ${p.group} as ${p.kind}, and ${known.from === "worker" ? "only the worker read its stored keys" : "the plan read its stored keys"}`,
+          );
+        } else if (p.kind === "stored") storedByKey.set(p.key, p.messages);
       }
       const out: Record<string, RawLintMessage[]> = {};
       for (const { group, key } of keyed) {
@@ -828,12 +845,18 @@ export async function openPreparation({
           count(typedLabel(group, directive));
           continue;
         }
-        if (!known?.typed.includes(key)) {
+        const reused =
+          known.from === "worker"
+            ? storedByKey.get(key)
+            : known.entry?.typed.includes(key)
+              ? (known.entry.messages[key] ?? [])
+              : undefined;
+        if (reused === undefined) {
           throw new Error(
             `type-check: ${rel}'s typed part ${group} is stale under its result key and the worker did not lint it`,
           );
         }
-        out[group] = known.messages[key] ?? [];
+        out[group] = reused;
       }
       return out;
     };
@@ -925,7 +948,14 @@ export async function openPreparation({
         }
       }
       const freshT = new Map<string, RawLintMessage[]>();
-      const t = typedOf(rel, st.directive, r, res, st.stored, freshT);
+      const t = typedOf(
+        rel,
+        st.directive,
+        r,
+        res,
+        { from: "entry", entry: st.stored },
+        freshT,
+      );
       if (st.directive) {
         tallyDirective(r, freshT);
         const split = verdictAndRaw(t);
@@ -940,7 +970,6 @@ export async function openPreparation({
       record(
         rel,
         st.version,
-        st.stored,
         st.stored === undefined
           ? {
               directive: st.directive,
@@ -1059,11 +1088,19 @@ export async function openPreparation({
         count(g);
       }
       // Its typed parts: what ran, else known under its key — the base's
-      // (same key: every part whose rules did not move), or the store's.
-      const stored = r === b.r ? undefined : store.read(rel, b.v);
-      const known = r === b.r ? baseEntry(b, baseLint!) : stored;
+      // (same key: every part whose rules did not move), or, when its key
+      // moved, the store's as the worker read it (its `stored` answers).
       const freshT = new Map<string, RawLintMessage[]>();
-      const t = typedOf(rel, directive, r, res, known, freshT);
+      const t = typedOf(
+        rel,
+        directive,
+        r,
+        res,
+        r === b.r
+          ? { from: "entry", entry: baseEntry(b, baseLint!) }
+          : { from: "worker" },
+        freshT,
+      );
       if (directive) {
         tallyDirective(r, freshT);
         const split = verdictAndRaw(t);
@@ -1094,7 +1131,7 @@ export async function openPreparation({
       const keptT = new Map([...freshT].filter(([k]) => unmoved.has(k)));
       if (want.length + freshT.size > keptT.size) leftToBase++;
       if (keptT.size === 0) continue;
-      record(rel, b.v, stored, {
+      record(rel, b.v, {
         directive,
         syntactic: new Map(),
         typed: keptT,

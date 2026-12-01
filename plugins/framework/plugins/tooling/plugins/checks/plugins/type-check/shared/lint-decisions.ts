@@ -16,7 +16,10 @@
 //     stands under the base's key. When R moved, every typed part of it is
 //     stale under the base's key, and it is decided like a job with `known`
 //     its stored typed keys (the per-file lint store) — so a key another run
-//     already linted under is reused. Only a file the type check KEYED can
+//     already linted under is reused. That read is the worker's own, so a
+//     part reused from it is answered as `stored`, with the messages read:
+//     the check takes them from the answer, never from a second read of a
+//     store other runs on the host write meanwhile. Only a file the type check KEYED can
 //     have moved: the walk base is the one the lint base's run ended in, so
 //     every file the walk did not visit has the base's key
 //     (`TypeCheckWorkerJob.walkBase`).
@@ -171,6 +174,12 @@ type Known = "no" | "newest" | "older" | "base";
 /** A file under its result key: what runs of it, and what is known. */
 interface Decision {
   target: LintTarget;
+  /**
+   * Who read the keys it knows: the plan (a job's `known`, which the check
+   * holds too), or this worker (a base file whose key moved — answered with
+   * the messages it read, as `stored`).
+   */
+  readBy: "plan" | "worker";
   known(part: Part, key: string): Known;
   /** A known raw part's stored messages (a directive file's). */
   messages(part: Part, key: string): readonly RawLintMessage[];
@@ -219,6 +228,7 @@ export function createLintDecisions(input: LintDecisionsInput): LintDecisions {
   /** A decision from keys known for the text (the job's, or the store's). */
   const fromKeys = (
     target: LintTarget,
+    readBy: Decision["readBy"],
     keys: readonly string[],
     messages: Readonly<Record<string, RawLintMessage[]>>,
   ): Decision => {
@@ -231,6 +241,7 @@ export function createLintDecisions(input: LintDecisionsInput): LintDecisions {
     );
     return {
       target,
+      readBy,
       known: (_p, key) =>
         !all.has(key) ? "no" : newest.has(key) ? "newest" : "older",
       messages: (_p, key) => messages[key] ?? [],
@@ -242,6 +253,7 @@ export function createLintDecisions(input: LintDecisionsInput): LintDecisions {
     if (d === undefined) {
       d = fromKeys(
         { file: f.file, unit: f.unit, syntactic: f.syntactic },
+        "plan",
         f.typed.known,
         f.unit === "whole" ? f.knownMessages : {},
       );
@@ -277,7 +289,7 @@ export function createLintDecisions(input: LintDecisionsInput): LintDecisions {
       let d = storeDecisions.get(path);
       if (d === undefined) {
         const known = input.knownTyped(path, b.v);
-        d = fromKeys(targetOf(path, b), known.keys, known.messages);
+        d = fromKeys(targetOf(path, b), "worker", known.keys, known.messages);
         storeDecisions.set(path, d);
       }
       return d;
@@ -292,6 +304,7 @@ export function createLintDecisions(input: LintDecisionsInput): LintDecisions {
           : moved!.all;
     return {
       target: targetOf(path, b),
+      readBy: "plan",
       known: (p) => (movedPart(p) ? "no" : "base"),
       messages: (p) => b.w?.[p.group] ?? [],
     };
@@ -356,8 +369,20 @@ export function createLintDecisions(input: LintDecisionsInput): LintDecisions {
     const reuse = (part: Part, key: string): boolean => {
       const k = d.known(part, key);
       if (k === "no") return false;
+      if (k === "base") return true;
+      if (d.readBy === "worker") {
+        // Read here, so answered here: the check has no read of its own.
+        answer = true;
+        typed.push({
+          group: part.group,
+          kind: "stored",
+          key,
+          messages: [...d.messages(part, key)],
+        });
+        return true;
+      }
       if (k === "older") answer = true;
-      if (k !== "base") typed.push({ group: part.group, kind: "cached", key });
+      typed.push({ group: part.group, kind: "cached", key });
       return true;
     };
     const raw: RawLintMessage[] = [];
