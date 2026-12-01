@@ -35,6 +35,7 @@ import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
 import { createKeyedCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { createInflight } from "@plugins/packages/plugins/inflight/core";
+import { beginWait } from "@plugins/infra/plugins/runtime-profiler/core";
 import {
   runInRootContext,
   runTracked,
@@ -992,6 +993,8 @@ export function createMailCache(deps: MailCacheDeps) {
     return (enrichWanted.get(accountId) ?? []).some((w) => onScreen.has(w.id));
   }
 
+  /** The profiler layer a `screenFirst` waiter is held under. */
+  const SCREEN_FIRST_WAIT = "mail-screen-first";
   /** Per account: what waits for the rows on screen to be read first (`screenFirst`). */
   const screenWaiters = new Map<string, (() => void)[]>();
 
@@ -1002,14 +1005,24 @@ export function createMailCache(deps: MailCacheDeps) {
    * queue, first come first served — on the real account (2026-11-30) a cold
    * Inbox's 25-body prefetch took ~3 of every 5 idle reads for 8 minutes
    * while "With attachments" showed rows waiting on their file names.
+   *
+   * Metered as the `mail-screen-first` queue wait: the waiter is held by the
+   * enrichment run, itself mostly waiting on the account's quota. Unmetered,
+   * a prefetch held here 183 s read as `mail-cache:prefetch took 183,700 ms
+   * of its own` (report-1796089614-txchw7, 2026-12-01) with no work done.
    */
-  function screenFirst(accountId: string): Promise<void> {
-    if (!screenPending(accountId)) return Promise.resolve();
-    return new Promise((resolve) => {
-      const list = screenWaiters.get(accountId) ?? [];
-      list.push(resolve);
-      screenWaiters.set(accountId, list);
-    });
+  async function screenFirst(accountId: string): Promise<void> {
+    if (!screenPending(accountId)) return;
+    const end = beginWait(SCREEN_FIRST_WAIT, "queue");
+    try {
+      await new Promise<void>((resolve) => {
+        const list = screenWaiters.get(accountId) ?? [];
+        list.push(resolve);
+        screenWaiters.set(accountId, list);
+      });
+    } finally {
+      end();
+    }
   }
 
   /** Re-checks every waiter of `screenFirst` (a pick, a run's end, a row leaving the screen). */
