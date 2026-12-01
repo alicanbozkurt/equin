@@ -111,9 +111,7 @@ async function runAtCommit(
   root: AppPath,
   commit: string,
   files: readonly string[],
-): Promise<
-  { ran: true; slug: string } | { ran: false; exitCode: number }
-> {
+): Promise<{ ran: true; slug: string } | { ran: false; exitCode: number }> {
   return withScratchCheckout(root, commit, async (dir) => {
     const slug = await checkoutNamespace(dir);
     const r = await runTests(dir, files);
