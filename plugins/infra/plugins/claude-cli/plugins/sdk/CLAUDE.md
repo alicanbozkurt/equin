@@ -38,7 +38,8 @@ exec at a path (~3 s for claude). An install can leave a new claude file (a
 new main slot, a re-cloned store); without the step the restarted backend's
 first Claude Code probe pays the scan, and syspolicyd's other callers
 (`codesign -v`) queue behind it. The step runs the checkout's claude once
-(`--version`, background priority) before the backend restarts.
+(`--version`, foreground: the build waits on it, and darwinbg starved it
+past its 60 s bound on a loaded host) before the backend restarts.
 
 Which account: one-shot generations take `activeClaudeAccountId()`
 (`plugins/accounts`); an agent the account its launch chose; availability and the

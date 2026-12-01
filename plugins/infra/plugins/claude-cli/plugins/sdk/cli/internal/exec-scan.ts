@@ -1,15 +1,18 @@
 import { sep } from "node:path";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
-import { backgroundArgv } from "@plugins/packages/plugins/spawn-priority/core";
 import { realpath } from "@plugins/packages/plugins/timed-fs/core";
 import { bundledClaudeBin } from "../../machine";
 
-/** A `--version` run takes milliseconds once scanned; the scan itself ~3 s. */
+/**
+ * A `--version` run takes milliseconds once scanned; the scan itself ~3 s.
+ * A bound on syspolicyd's scan, which we do not control — not on host load:
+ * the run is foreground, so a saturated host does not starve it into this.
+ */
 const SCAN_TIMEOUT_MS = 60_000;
 
 /**
  * Have macOS scan the checkout's Claude Code now, before its backend starts:
- * run `<root>'s bundled claude --version` once, at background priority.
+ * run `<root>'s bundled claude --version` once, in the foreground.
  *
  * Why: macOS scans an executable on its first exec at a path (Gatekeeper's
  * malware scan — ~3 s for the 344 MB claude, then 0.02 s). An install can give
@@ -21,6 +24,12 @@ const SCAN_TIMEOUT_MS = 60_000;
  * gateway-drift `codesign -v`, 3–4 s for 0.1 s of work). Paid in the build
  * instead, the restart finds a scanned file. Already scanned, this costs one
  * ~20 ms exec.
+ *
+ * Foreground, never darwinbg: the build awaits this exec, and it is ~20 ms of
+ * work, so demoting it frees nothing for anyone and only makes the build wait.
+ * Under load darwinbg starves it: build-1796087113-v1ccta (main, 2026-12-01,
+ * load avg ~110, CPU 99% busy) saw an already-scanned claude's `--version`
+ * run past 60 s and the build fail; the same file ran in 29 ms an hour later.
  *
  * Not an SDK read: the output is not read, only the exec matters. This is the
  * only scan of claude an agent start depends on: every agent runs this one
@@ -54,7 +63,8 @@ export async function scanBundledClaudeNow({
     );
   }
   const started = performance.now();
-  const run = await spawnCaptured(backgroundArgv([bin, "--version"]), {
+  const run = await spawnCaptured([bin, "--version"], {
+    tier: "foreground",
     timeoutMs: SCAN_TIMEOUT_MS,
   });
   if (run.exitCode !== 0 || run.timedOut) {

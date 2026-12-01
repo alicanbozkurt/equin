@@ -48880,7 +48880,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `debug/profiling/cold-start`
           - `framework/cli/run`
           - `framework/tooling/e2e-harness`
-          - `infra/claude-cli/sdk`
           - `infra/host/host-admission`
           - `infra/spawn`
       - Exemptions:
