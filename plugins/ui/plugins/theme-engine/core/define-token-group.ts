@@ -19,15 +19,19 @@ export interface TokenGroupField {
    */
   darkDefault?: string;
   /**
-   * The token's value on a touch device (input-mode's `touch`: a finger, or
-   * Touch mode on), in both modes. It wins over EVERY theme — the selected
-   * one, an app's, a sub-theme, a fixed theme — so a preset or a saved theme
-   * cannot opt a phone out of finger-sized targets. A token without one keeps
-   * its theme value on touch. For the sizes a finger needs (control and row
-   * heights), never a look: write an absolute length, or a `var()` of another
-   * token (resolved where it is painted, so it reads that token's touch value).
+   * The token's least value on a touch device (input-mode's `touch`: a
+   * finger, or Touch mode on), in both modes. Every theme's value is raised to
+   * it — the selected theme, an app's, a sub-theme, a fixed theme — so a
+   * preset or a saved theme cannot opt a phone out of finger-sized targets,
+   * and a theme already larger keeps its own size (the website's 72px header
+   * is not shrunk to a pane header's 44px). Painted as `max(<theme value>,
+   * <touchMin>)`; a theme value that is a CSS-wide keyword (`initial`: unset)
+   * paints `touchMin` alone. A token without one keeps its theme value on
+   * touch. For the sizes a finger needs (control and row heights), never a
+   * look: write an absolute length, or a `var()` of another token (resolved
+   * where it is painted, so it reads that token's touch value).
    */
-  touch?: string;
+  touchMin?: string;
   label?: string;
   /**
    * The closed set of values the token may take — an enumerated token (a role

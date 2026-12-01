@@ -13,8 +13,8 @@ import { touchRule } from "@plugins/primitives/plugins/dom/plugins/input-mode/co
 
 type VarsDescriptor = {
   vars: Record<string, string>;
-  /** The schema, for the tokens' `touch` values; absent paints none. */
-  schema?: Record<string, { touch?: string }>;
+  /** The schema, for the tokens' `touchMin` floors; absent paints none. */
+  schema?: Record<string, { touchMin?: string }>;
 };
 
 /** Serialize a value map into `  --css-var: value;` lines, skipping unknown keys. */
@@ -56,15 +56,21 @@ export function renderGroupBlock(
 }
 
 /**
- * The block's touch values: every token it declares that has a `touch` value,
- * re-declared `!important` on the same elements while the page is touch. The
- * light selector alone, since a touch value is the same in both schemes and
- * the dark half's elements are among the light half's. `!important` because
- * the touch value wins over every theme (`TokenGroupField.touch`): over a
- * scoped block on the same element whatever its weight or order, and over a
- * carrier's re-declaration of the base tokens. Each block repeats it for the
- * tokens IT declares, so a scope setting its own control height is overridden
- * there too, and a scope that leaves one out inherits the touch value.
+ * The block's touch floors: every token it declares that has a `touchMin`,
+ * re-declared `!important` on the same elements while the page is touch, as
+ * the larger of the block's own value and the floor. The light selector
+ * alone, since a floor is the same in both schemes and the dark half's
+ * elements are among the light half's. `!important` because the floor holds
+ * over every theme (`TokenGroupField.touchMin`): over a scoped block on the
+ * same element whatever its weight or order, and over a carrier's
+ * re-declaration of the base tokens. Each block repeats it for the tokens IT
+ * declares, raising its own value, so a scope setting a smaller control
+ * height is raised there too, a scope setting a larger one keeps it, and a
+ * scope that leaves one out inherits its parent's raised value.
+ *
+ * It was the touch value outright until 2026-12-01, which SHRANK every size a
+ * theme had set above it: equin.ai's 72px header (`chromePaneH`) drew 44px
+ * tall on every phone.
  */
 function touchBlock(
   descriptor: VarsDescriptor,
@@ -74,12 +80,28 @@ function touchBlock(
   const schema = descriptor.schema;
   if (schema === undefined) return undefined;
   const lines: string[] = [];
-  for (const key of Object.keys(declared)) {
-    const touch = schema[key]?.touch;
+  for (const [key, value] of Object.entries(declared)) {
+    const floor = schema[key]?.touchMin;
     const cssVar = descriptor.vars[key];
-    if (touch === undefined || cssVar === undefined) continue;
-    lines.push(`  ${cssVar}: ${touch} !important;`);
+    if (floor === undefined || cssVar === undefined) continue;
+    lines.push(`  ${cssVar}: ${atLeast(value, floor)} !important;`);
   }
   if (lines.length === 0) return undefined;
   return touchRule(selectors.light, lines.join("\n"));
+}
+
+/** CSS-wide keywords: not a size, so `max()` over one is invalid. */
+const CSS_WIDE_KEYWORDS = new Set([
+  "initial",
+  "inherit",
+  "unset",
+  "revert",
+  "revert-layer",
+]);
+
+/** `value` raised to `floor`, as CSS. An unset (keyword) value is the floor. */
+function atLeast(value: string, floor: string): string {
+  const v = value.trim();
+  if (v === floor || CSS_WIDE_KEYWORDS.has(v.toLowerCase())) return floor;
+  return `max(${v}, ${floor})`;
 }

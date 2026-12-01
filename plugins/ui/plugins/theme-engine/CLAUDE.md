@@ -111,17 +111,23 @@ still paints it, and the load failure is reported on its own. Only a stored
 theme can name a group no code defines; that is what `unregistered-group`
 reports.
 
-## Touch values: what a finger needs wins over every theme
+## Touch floors: what a finger needs is a minimum over every theme
 
-A token may declare `touch` beside `default` / `darkDefault`
-(`defineTokenGroup`): its value while the page is touch (input-mode's
+A token may declare `touchMin` beside `default` / `darkDefault`
+(`defineTokenGroup`): its least value while the page is touch (input-mode's
 `touch` — a finger, or Touch mode on). Every painted block that declares the
-token re-declares it `!important` under that condition (`touchRule`, input-mode
-core), so it wins over the selected theme, an app's, a sub-theme and a fixed
-theme alike: a preset or a saved theme cannot opt a phone out. A scope that
-leaves the token out inherits the touch value. The density group uses it for
-its control and row heights (32–44px controls, 44px rows); a token without
-one keeps its theme value on touch. Nothing changes for a mouse.
+token re-declares it `!important` under that condition as
+`max(<the block's value>, <touchMin>)` (`touchRule`, input-mode core; a
+CSS-wide keyword value such as `initial` paints the floor alone), so it holds
+over the selected theme, an app's, a sub-theme and a fixed theme alike: a
+preset or a saved theme cannot opt a phone out, and a theme that is already
+larger keeps its size. A scope that leaves the token out inherits its parent's
+raised value. The density group uses it for its control and row heights
+(32–44px controls, 44px rows); a token without one keeps its theme value on
+touch. Nothing changes for a mouse.
+
+Before 2026-12-01 it was the touch value outright, which shrank what a theme
+had set larger: equin.ai's 72px header (`chromePaneH`) drew 44px on phones.
 
 ## Editing makes a copy
 

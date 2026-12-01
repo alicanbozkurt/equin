@@ -11,7 +11,7 @@ export const densityGroup = defineTokenGroup("density", {
   padRowX: { default: "0.5rem", label: "Row padding X" },
   // On touch a row's block padding brings a one-line row (a 20px label) to
   // 44px, a finger's target (research/2026-11-30-global-phone-primitives-*.md).
-  padRowY: { default: "0.375rem", touch: "0.75rem", label: "Row padding Y" },
+  padRowY: { default: "0.375rem", touchMin: "0.75rem", label: "Row padding Y" },
   padCard: { default: "0.75rem", label: "Card padding" },
   // The compact row rung — a table on a surface that declared itself compact
   // (`DataTable density="compact"`, `py-row-compact`). Default = a third of the
@@ -53,22 +53,22 @@ export const densityGroup = defineTokenGroup("density", {
   // in app.css), not its look.
   controlHeightXs: {
     default: "1.5rem",
-    touch: "2rem",
+    touchMin: "2rem",
     label: "Control height XS",
   },
   controlHeightSm: {
     default: "1.75rem",
-    touch: "2.25rem",
+    touchMin: "2.25rem",
     label: "Control height SM",
   },
   controlHeightMd: {
     default: "2rem",
-    touch: "2.5rem",
+    touchMin: "2.5rem",
     label: "Control height MD",
   },
   controlHeightLg: {
     default: "2.25rem",
-    touch: "2.75rem",
+    touchMin: "2.75rem",
     label: "Control height LG",
   },
   // An avatar's box per density tier (`Avatar` reads the ambient
@@ -120,7 +120,7 @@ export const densityGroup = defineTokenGroup("density", {
   // their hit areas.
   chromePaneH: {
     default: "2.5rem",
-    touch: "2.75rem",
+    touchMin: "2.75rem",
     label: "Chrome pane header height",
   },
   // The row height of a floating-card pane header (`PaneChrome header="card"`).
@@ -165,7 +165,11 @@ export const densityGroup = defineTokenGroup("density", {
   // A tree row (`TreeRowChrome`): its minimum height. Default = the old
   // `min-h-7`.
   // On touch: 44px, a finger's target.
-  treeRowH: { default: "1.75rem", touch: "2.75rem", label: "Tree row height" },
+  treeRowH: {
+    default: "1.75rem",
+    touchMin: "2.75rem",
+    label: "Tree row height",
+  },
   // The width of a tree row's chevron box (`w-tree-chevron`): the column
   // disclosure's chevron, an icon-less row's chevron, and the space a leaf
   // reserves for it. Default = the 20px (`size-5`) box it always had.
@@ -264,7 +268,7 @@ export const densityGroup = defineTokenGroup("density", {
   // On touch a menu row is a finger's 44px, above the `md` control's 40px.
   panelRowH: {
     default: "var(--control-height-md)",
-    touch: "2.75rem",
+    touchMin: "2.75rem",
     label: "Panel row height",
   },
   // A DataView section header's block padding (the `sections` chrome's

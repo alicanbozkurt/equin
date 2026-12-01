@@ -206,7 +206,18 @@ const STYLESHEET_PENDING_CLASS = "global-stylesheet-pending";
  * Instead, what the stylesheet DOES style waits for it: while it is pending,
  * `<html>` carries a class that hides the body's children (not the body,
  * whose background is the canvas), so nothing — the boot screen, the app, a
- * portal — is ever drawn unstyled. `media="print"` keeps the preload
+ * portal — is ever drawn unstyled.
+ *
+ * Hidden by `display: none`, never `visibility: hidden`: a hidden-but-laid-out
+ * subtree is laid out WITHOUT the stylesheet, and a component measuring its
+ * own layout reads widths no styled page has and may keep them. On a cold
+ * first visit to equin.ai (the module graph beating the stylesheet) the
+ * header's adaptive bar measured every item as a full-width block, moved the
+ * wordmark into the ☰ and never measured it again (2026-12-01). A subtree
+ * with no boxes is no reading at all — the bar, and every `ResizeObserver`,
+ * decide once the boxes appear, styled. The app still mounts and loads its
+ * plugins meanwhile; holding the mount back for the stylesheet instead cost
+ * the throttled cold load 15 s. `media="print"` keeps the preload
  * scanner's early fetch while matching nothing; the reveal script flips it to
  * `all` and drops the class in the same task, so the sheet applies and the
  * content shows in one frame. A
@@ -221,7 +232,7 @@ const STYLESHEET_PENDING_CLASS = "global-stylesheet-pending";
 function stylesheetHead(cssHref: string): string[] {
   const href = JSON.stringify(cssHref);
   return [
-    `<style>html.${STYLESHEET_PENDING_CLASS} body>*{visibility:hidden}</style>`,
+    `<style>html.${STYLESHEET_PENDING_CLASS} body>*{display:none}</style>`,
     `<link rel="stylesheet" href=${href} media="print" id="${STYLESHEET_ID}" />`,
     `<noscript><link rel="stylesheet" href=${href} /></noscript>`,
     `<script>(function(){var d=document.documentElement,l=document.getElementById("${STYLESHEET_ID}");function show(){l.media="all";d.classList.remove("${STYLESHEET_PENDING_CLASS}")}if(l.sheet){show();return}d.classList.add("${STYLESHEET_PENDING_CLASS}");l.addEventListener("load",show)})()</script>`,

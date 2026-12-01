@@ -430,7 +430,9 @@ Key invariants:
 - **The global stylesheet never blocks the first paint.** Compose writes it
   `media="print"` (fetched at t0, matching nothing) with an inline script that
   applies it on `load`, and hides the body's children until then
-  (`stylesheetHead`): the first frame is the themed canvas, whose CSS is inline,
+  (`stylesheetHead`) with `display: none` — never `visibility: hidden`, under
+  which the app is laid out unstyled and a measuring component (the adaptive
+  bar) keeps the wrong widths: the first frame is the themed canvas, whose CSS is inline,
   instead of a blank tab until the stylesheet wins its share of a connection
   carrying the whole modulepreload closure. A failed load is web-core's
   boot-failure screen. The markup is hashed into the graph identity.

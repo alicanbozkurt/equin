@@ -288,9 +288,7 @@ describe("composeDist with an address dir", () => {
     expect(html).toContain(
       `<link rel="stylesheet" href="/artifacts/a.web.1/index.js" media="print"`,
     );
-    expect(html).toContain(
-      "global-stylesheet-pending body>*{visibility:hidden}",
-    );
+    expect(html).toContain("global-stylesheet-pending body>*{display:none}");
   });
 
   test("an existing name linking another store path throws", () => {

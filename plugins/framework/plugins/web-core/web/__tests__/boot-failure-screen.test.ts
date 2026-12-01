@@ -158,7 +158,7 @@ describe("boot-failure screen", () => {
     await settle();
     const screen = document.getElementById("boot-failure-screen");
     // Visible even while the page is hidden waiting for that stylesheet.
-    expect(screen?.style.visibility).toBe("visible");
+    expect(screen?.style.display).toBe("block");
     expect(reports()).toHaveLength(1);
   });
 

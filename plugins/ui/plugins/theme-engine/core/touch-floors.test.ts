@@ -6,17 +6,18 @@ import { defineSubTheme } from "./sub-theme";
 import { NEUTRAL_COLOR_ADJUSTMENT } from "./theme";
 
 const sizes = defineTokenGroup("touch-sizes-test", {
-  height: { default: "2rem", touch: "2.5rem" },
+  height: { default: "2rem", touchMin: "2.5rem" },
+  inset: { default: "initial", touchMin: "1rem" },
   gap: { default: "0.25rem" },
 });
 
-const values = (height: string) => ({
-  light: { height, gap: "0.25rem" },
-  dark: { height, gap: "0.25rem" },
+const values = (height: string, inset = "initial") => ({
+  light: { height, gap: "0.25rem", inset },
+  dark: { height, gap: "0.25rem", inset },
 });
 
-describe("touch token values", () => {
-  it("paints a token's touch value, !important, under the touch condition", () => {
+describe("touch floors", () => {
+  it("raises a token to its floor, !important, under the touch condition", () => {
     const css = renderThemeGroupBlock(
       sizes,
       values("1.75rem"),
@@ -26,7 +27,7 @@ describe("touch token values", () => {
     expect(css).toContain("@media (hover: none) and (pointer: coarse)");
     expect(css).toContain('[data-touch-mode="on"]');
     expect(css).toContain('[data-touch-mode="off"]');
-    expect(css).toContain("--height: 2.5rem !important;");
+    expect(css).toContain("--height: max(1.75rem, 2.5rem) !important;");
     // A token without a touch value keeps its theme value on touch.
     expect(css).not.toContain("--gap: 0.25rem !important");
   });
@@ -41,7 +42,26 @@ describe("touch token values", () => {
     expect(css).toContain(
       ':where([data-theme-scope="app:x"]):where([data-touch-mode="on"]',
     );
-    expect(css).toContain("--height: 2.5rem !important;");
+    expect(css).toContain("--height: max(1.75rem, 2.5rem) !important;");
+  });
+
+  it("keeps a theme's value above the floor (never shrinks it)", () => {
+    const css = renderThemeGroupBlock(
+      sizes,
+      values("4.5rem"),
+      NEUTRAL_COLOR_ADJUSTMENT,
+    );
+    expect(css).toContain("--height: max(4.5rem, 2.5rem) !important;");
+  });
+
+  it("paints the floor alone over an unset (keyword) value", () => {
+    const css = renderThemeGroupBlock(
+      sizes,
+      values("2rem", "initial"),
+      NEUTRAL_COLOR_ADJUSTMENT,
+    );
+    expect(css).toContain("--inset: 1rem !important;");
+    expect(css).not.toContain("max(initial");
   });
 
   it("covers only the tokens a sparse block declares", () => {
@@ -56,7 +76,7 @@ describe("touch token values", () => {
     expect(css).not.toContain("!important");
   });
 
-  it("paints nothing extra for a group with no touch values", () => {
+  it("paints nothing extra for a group with no touch floors", () => {
     const plain = defineTokenGroup("touch-plain-test", {
       gap: { default: "0.25rem" },
     });
