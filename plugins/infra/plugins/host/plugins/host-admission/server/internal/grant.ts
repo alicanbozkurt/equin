@@ -309,8 +309,11 @@ function describeAdmission(admission: FleetAdmission, lane: Lane): string {
     `${gb(window.allowedBytes)} left for agent ops beside the rest of the machine ` +
     `(${gb(reading.otherBytes)} + ${gb(reading.wiredBytes)} wired), ` +
     `ops charged ${gb(window.chargedBytes)} (${reading.heldUnits} slots held, ${gb(reading.opsBytes)} measured` +
+    (window.peakRoomWork !== null
+      ? ` + ${gb(window.peakRoomBytes)} for one ${window.peakRoomWork} to peak`
+      : "") +
     (reading.holders.length > 0
-      ? `; holders measured/charged: ${describeHolders(reading.holders)}`
+      ? `; holders used/peak: ${describeHolders(reading.holders)}`
       : "") +
     `)`
   );

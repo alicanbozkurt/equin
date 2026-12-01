@@ -128,7 +128,7 @@ describe("fleetCharge", () => {
     expect(fleetCharge(r).bytes).toBeCloseTo(6 * PER_UNIT_BYTES);
   });
 
-  test("a measured reservation charges a share what its work peaks at", () => {
+  test("measured reservations book every holder's use plus one peak", () => {
     const r = reading({
       otherBytes: 40 * GB,
       heldUnits: 6,
@@ -150,9 +150,11 @@ describe("fleetCharge", () => {
       ],
     });
     const c = fleetCharge(r);
-    expect(c.bytes).toBeCloseTo(7 * GB);
-    expect(c.headroomBytes).toBeCloseTo(5 * GB);
-    // 68.72 − 5 − 40 = 23.72 left, 7 charged → 4 more quanta beside the 6 held: B caps at 9.
+    // 2.0 GB used, plus the build's 3.5 GB to its peak (the test's 1.5 is not booked).
+    expect(c.bytes).toBeCloseTo(5.5 * GB);
+    expect(c.peakRoomBytes).toBeCloseTo(3.5 * GB);
+    expect(c.peakRoomWork).toBe("build");
+    // 68.72 − 5 − 40 = 23.72 left, 5.5 charged → 5 more quanta beside the 6 held: B caps at 9.
     expect(fleetWindow(r, BOX).slots).toBe(9);
     // The same reading charged a quantum per slot leaves 23.72 − 21.6: no slot more.
     expect(fleetWindow({ ...r, holders: [] }, BOX).slots).toBe(6);
@@ -188,6 +190,89 @@ describe("fleetCharge", () => {
       ],
     });
     expect(fleetCharge(r).bytes).toBeGreaterThanOrEqual(6 * GB);
+  });
+
+  test("holders far below their peaks book one peak, not each", () => {
+    const build = (bytes: number): HolderReading =>
+      holder({ bytes, reserveBytes: 7.9 * GB, reserveBasis: "measured" });
+    const r = reading({
+      heldUnits: 3,
+      opsBytes: 6 * GB,
+      holders: [build(3 * GB), build(0.7 * GB), build(2.3 * GB)],
+    });
+    const c = fleetCharge(r);
+    // The just-started build (0.7 GB) has the most room to its peak: 7.2 GB.
+    expect(c.peakRoomBytes).toBeCloseTo(7.2 * GB);
+    expect(c.bytes).toBeCloseTo(6 * GB + 7.2 * GB);
+  });
+
+  test("a holder past its reservation leaves the room to the next one", () => {
+    const r = reading({
+      heldUnits: 2,
+      opsBytes: 10 * GB,
+      holders: [
+        holder({
+          bytes: 9 * GB,
+          reserveBytes: 7.9 * GB,
+          reserveBasis: "measured",
+        }),
+        holder({
+          work: "test",
+          bytes: 1 * GB,
+          reserveBytes: 2.9 * GB,
+          reserveBasis: "measured",
+        }),
+      ],
+    });
+    const c = fleetCharge(r);
+    expect(c.peakRoomWork).toBe("test");
+    expect(c.bytes).toBeCloseTo(10 * GB + 1.9 * GB);
+  });
+
+  test("a holder with no record keeps its whole reservation beside the one peak", () => {
+    const r = reading({
+      heldUnits: 2,
+      opsBytes: 2 * GB,
+      holders: [
+        holder({ work: "job", bytes: 0.5 * GB }), // unmeasured: one quantum
+        holder({
+          bytes: 1.5 * GB,
+          reserveBytes: 7.9 * GB,
+          reserveBasis: "measured",
+        }),
+      ],
+    });
+    const c = fleetCharge(r);
+    expect(c.peakRoomWork).toBe("build");
+    expect(c.bytes).toBeCloseTo(PER_UNIT_BYTES + 7.9 * GB);
+  });
+
+  // 2026-12-01 20:40 local (fleet-memory.json): agent ops waited up to 2h50m
+  // on a 3-slot window while ~24 GB was available.
+  test("2026-12-01 — push, build, two tests at 3.2 GB used: window 3 → 6", () => {
+    const m = (
+      work: HolderReading["work"],
+      bytes: number,
+      reserveBytes: number,
+    ): HolderReading =>
+      holder({ work, bytes, reserveBytes, reserveBasis: "measured" });
+    const r = reading({
+      wiredBytes: 4.37 * GB,
+      otherBytes: 40.41 * GB,
+      opsBytes: 9.4 * GB,
+      heldUnits: 4,
+      holders: [
+        m("push", 0.2 * GB, 5.57 * GB),
+        m("build", 1.33 * GB, 7.92 * GB),
+        m("test", 0.15 * GB, 2.86 * GB),
+        m("test", 1.56 * GB, 2.86 * GB),
+      ],
+    });
+    const w = fleetWindow(r, BOX);
+    expect(w.peakRoomWork).toBe("build");
+    expect(w.chargedBytes).toBeCloseTo(9.4 * GB + 6.59 * GB);
+    expect(w.chargedBytes).toBeGreaterThanOrEqual(r.opsBytes);
+    expect(w.slots).toBe(6);
   });
 
   test("slots held without a marker (an older CLI) are charged a quantum each", () => {

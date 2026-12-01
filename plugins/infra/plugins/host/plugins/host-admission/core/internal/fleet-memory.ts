@@ -41,15 +41,26 @@ import { HolderReadingSchema, type HolderReading } from "./holders";
 //   reclaimable slab);
 //   the file cache is reclaimable and not charged. What is left of RAM is what
 //   the fleet can have.
-// - **The fleet, holder by holder: what each share is reserved, or what it
-//   uses if larger.** A share is reserved from the moment it is taken (a
-//   just-started build has not grown yet), and what it is reserved is what
-//   holders of its kind of work have been MEASURED to peak at
-//   (`holderReserve`, from main's holder-peak ledger) — not a whole
-//   `PER_UNIT_BYTES` quantum per slot, which is the heavy type-check worker's
-//   footprint per unit and ~3.6× what the fleet's slots used (p50 1.0 GB per
-//   held slot, 2026-11-13). A holder whose tree measures more than its
-//   reservation is charged the measurement. Ops holding no recorded share
+// - **The fleet: what every holder uses, plus room for ONE of them to peak.**
+//   Each share has a reservation — what holders of its kind of work have been
+//   MEASURED to peak at (`holderReserve`, from main's holder-peak ledger), not
+//   a whole `PER_UNIT_BYTES` quantum per slot, which is the heavy type-check
+//   worker's footprint per unit and ~3.6× what the fleet's slots used (p50
+//   1.0 GB per held slot, 2026-11-13). Every holder is charged its measured
+//   tree, and the fleet is charged in addition the largest growth any one
+//   holder still has left to its reservation (`peakRoomBytes`): a
+//   just-started build (measured ≈ 0) still books its whole reservation when
+//   it is the largest outstanding. Summing every holder's reservation instead
+//   booked every holder at its p95 peak at the same instant; peaks are short
+//   and rarely line up, and on 2026-12-01 that booking held the window at 1–3
+//   of 9 slots (3 builds: 5.9 GB measured, 23.8 GB booked) while the machine
+//   had ~24 GB available, and agent ops waited up to 2h50m. Holders that DO
+//   peak together are caught by the 30 s re-measure (the window closes to new
+//   acquires as their trees grow) and by the duress gate (agent builds one at
+//   a time while the compressor thrashes); the overcommit is bounded by the
+//   headroom of every holder but the largest. A holder whose work has no
+//   record yet (reserved a whole quantum per unit, a guess rather than a
+//   measured peak) keeps its whole reservation. Ops holding no recorded share
 //   (scripts, e2e runs, ops waiting for their grant) and slots held with no
 //   holder marker (an older CLI) are charged as before: the larger of a
 //   quantum per such slot and what those ops measure. So the charge is never
@@ -128,8 +139,12 @@ export type AdmissionNow = ClockStamp;
 export interface FleetWindow {
   /** RAM left for the fleet: RAM − wired − every non-op process's footprint. */
   allowedBytes: number;
-  /** The fleet's charge: each holder's max(reservation, measured), plus the rest of the ops (`fleetCharge`). */
+  /** The fleet's charge: every holder's measured tree, room for one to peak, and the rest of the ops (`fleetCharge`). */
   chargedBytes: number;
+  /** Of the charge, the room booked for one holder to reach its reservation (`FleetCharge.peakRoomBytes`). */
+  peakRoomBytes: number;
+  /** The work that room is booked for, null when it is 0. */
+  peakRoomWork: HolderReading["work"] | null;
   /** Slots the fleet may hold now, held ones included: `1 … B`. */
   slots: number;
 }
@@ -141,22 +156,39 @@ export function fleetWindow(
 ): FleetWindow {
   const allowedBytes =
     reading.ramBytes - reading.wiredBytes - reading.otherBytes;
-  const chargedBytes = fleetCharge(reading).bytes;
+  const charge = fleetCharge(reading);
+  const chargedBytes = charge.bytes;
   const more = Math.floor((allowedBytes - chargedBytes) / PER_UNIT_BYTES);
   const slots = Math.min(
     cpuBudget(host).B,
     Math.max(1, reading.heldUnits + more),
   );
-  return { allowedBytes, chargedBytes, slots };
+  return {
+    allowedBytes,
+    chargedBytes,
+    peakRoomBytes: charge.peakRoomBytes,
+    peakRoomWork: charge.peakRoomWork,
+    slots,
+  };
 }
 
 /** The fleet's charge, split as `fleetWindow` sums it. */
 export interface FleetCharge {
   bytes: number;
-  /** Σ over recorded holders of max(reservation, measured tree). */
+  /**
+   * Σ over recorded holders of their measured tree, plus `peakRoomBytes`, plus
+   * the whole remaining reservation of every holder whose work has no record
+   * yet (`reserveBasis: "unmeasured"`).
+   */
   holdersBytes: number;
-  /** Their reservations not yet grown into: Σ max(0, reservation − measured). */
-  headroomBytes: number;
+  /**
+   * The room booked for ONE holder to reach its reservation: the largest
+   * max(0, reservation − measured) over the holders with a measured
+   * reservation (0 with none).
+   */
+  peakRoomBytes: number;
+  /** The work of the holder `peakRoomBytes` is booked for (null when it is 0). */
+  peakRoomWork: HolderReading["work"] | null;
   /** Held slots no holder marker accounts for. */
   unrecordedUnits: number;
   /** max(unrecorded slots × quantum, what the ops outside recorded holders measure). */
@@ -164,21 +196,35 @@ export interface FleetCharge {
 }
 
 /**
- * What the fleet is charged at one reading: every recorded holder at the
- * larger of its reservation and its measured tree, plus everything else the
- * ops hold — measured, or a whole quantum per held slot no marker accounts
- * for if that is larger. With no holder marker this is exactly the old
- * `max(heldUnits × quantum, opsBytes)`; it is never below `opsBytes`.
+ * What the fleet is charged at one reading: every recorded holder at its
+ * measured tree, plus room for the one holder furthest below its reservation
+ * to reach it (see the file comment: one peak, not every holder's at once),
+ * plus everything else the ops hold — measured, or a whole quantum per held
+ * slot no marker accounts for if that is larger. With no holder marker this
+ * is exactly the old `max(heldUnits × quantum, opsBytes)`; it is never below
+ * `opsBytes`.
  */
 export function fleetCharge(reading: FleetMemoryReading): FleetCharge {
-  let holdersBytes = 0;
   let measuredHolders = 0;
   let recordedUnits = 0;
+  let peakRoomBytes = 0;
+  let peakRoomWork: HolderReading["work"] | null = null;
+  // A share whose work has no record yet is reserved a whole quantum per unit
+  // (`holderReserve`'s "unmeasured"): a guess, not a measured peak, so nothing
+  // says its peak is brief — it keeps its whole reservation.
+  let unmeasuredRoomBytes = 0;
   for (const h of reading.holders) {
-    holdersBytes += Math.max(h.reserveBytes, h.bytes);
     measuredHolders += h.bytes;
     recordedUnits += h.units;
+    const room = h.reserveBytes - h.bytes;
+    if (h.reserveBasis === "unmeasured") {
+      unmeasuredRoomBytes += Math.max(0, room);
+    } else if (room > peakRoomBytes) {
+      peakRoomBytes = room;
+      peakRoomWork = h.work;
+    }
   }
+  const holdersBytes = measuredHolders + unmeasuredRoomBytes + peakRoomBytes;
   const unrecordedUnits = Math.max(0, reading.heldUnits - recordedUnits);
   const restBytes = Math.max(
     unrecordedUnits * PER_UNIT_BYTES,
@@ -187,23 +233,29 @@ export function fleetCharge(reading: FleetMemoryReading): FleetCharge {
   return {
     bytes: holdersBytes + restBytes,
     holdersBytes,
-    headroomBytes: holdersBytes - measuredHolders,
+    peakRoomBytes,
+    peakRoomWork,
     unrecordedUnits,
     restBytes,
   };
 }
 
-/** The holders of a reading, grouped by work, for the words a waiter reads. */
+/**
+ * The holders of a reading, grouped by work, for the words a waiter reads:
+ * what each group uses now / what it peaks at (Σ max(reservation, measured)).
+ * The peak is not what is charged — only the largest one holder's room to it
+ * is (`fleetCharge`).
+ */
 export function describeHolders(holders: readonly HolderReading[]): string {
   const byWork = new Map<
     string,
-    { n: number; units: number; reserved: number; used: number }
+    { n: number; units: number; peak: number; used: number }
   >();
   for (const h of holders) {
-    const g = byWork.get(h.work) ?? { n: 0, units: 0, reserved: 0, used: 0 };
+    const g = byWork.get(h.work) ?? { n: 0, units: 0, peak: 0, used: 0 };
     g.n++;
     g.units += h.units;
-    g.reserved += Math.max(h.reserveBytes, h.bytes);
+    g.peak += Math.max(h.reserveBytes, h.bytes);
     g.used += h.bytes;
     byWork.set(h.work, g);
   }
@@ -211,7 +263,7 @@ export function describeHolders(holders: readonly HolderReading[]): string {
   return [...byWork]
     .map(
       ([work, g]) =>
-        `${g.n} ${work} (${g.units} slot${g.units === 1 ? "" : "s"}, ${gb(g.used)}/${gb(g.reserved)} GB)`,
+        `${g.n} ${work} (${g.units} slot${g.units === 1 ? "" : "s"}, ${gb(g.used)}/${gb(g.peak)} GB)`,
     )
     .join(", ");
 }

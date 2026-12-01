@@ -95,8 +95,9 @@ async function tick(): Promise<void> {
 //
 // Each `cpu` share's holder (its marker: pid, kind of work, units) is measured
 // on its own process tree, and reserved what its kind of work has been
-// recorded to peak at (`holderLedger`) — so admission charges a held slot what
-// its holder will use, not a whole quantum (host-admission `fleetCharge`).
+// recorded to peak at (`holderLedger`) — admission charges each holder its
+// measured tree plus room for one of them to reach its reservation, not a
+// whole quantum (host-admission `fleetCharge`).
 async function publishFleetReading({
   procs,
   holders,

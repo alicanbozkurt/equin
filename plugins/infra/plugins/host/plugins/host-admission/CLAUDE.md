@@ -90,7 +90,10 @@ So every `cpu` acquire is capped to a **measured window** of `B`
 
 ```
 allowed = RAM − wired − otherBytes                    // the rest of the machine, measured
-charged = Σ holders max(reserve(work), treeBytes)      // each share: reserved, or measured if larger
+charged = Σ holders treeBytes                          // what every holder uses now
+        + max over measured holders of                 // room for ONE of them to peak
+            max(0, reserve(work) − treeBytes)
+        + Σ unmeasured holders max(0, reserve − tree)  // no record yet: the whole quantum per unit
         + max(unmarkedUnits × PER_UNIT_BYTES,          // slots no holder marker accounts for
               opsBytes − Σ holders treeBytes)          // ops holding no share (scripts, e2e, waiters)
 window  = clamp(heldUnits + floor((allowed − charged) / PER_UNIT_BYTES), 1, B)
@@ -124,9 +127,14 @@ window  = clamp(heldUnits + floor((allowed − charged) / PER_UNIT_BYTES), 1, B)
   on 2026-11-23 one 55 GB hand-run suite, as the recent max, charged every
   test holder 55 GB and closed the window), or — under 10
   records — `units × PER_UNIT_BYTES`, the whole quantum per slot, as every
-  share was charged before. A holder reserves from the moment it is taken
-  (a just-started build has not grown) and is charged its measured tree
-  once that is larger. The charge is never below the ops' measured
+  share was charged before. **The fleet books one peak, not every holder's
+  at once:** each holder is charged its measured tree, plus the largest room
+  any ONE measured holder has left to its reservation (`peakRoomBytes`); an
+  unmeasured holder keeps its whole reservation. Summing every reservation
+  assumed all holders peak together and held the window at 1–3 slots with
+  ~24 GB free. Holders that do peak together are caught by the 30 s
+  re-measure and the duress gate; the overcommit is at most every other
+  holder's room. The charge is never below the ops' measured
   footprint, and a reservation only drops by a record of holders that used
   less — so it follows what the work does instead of a number someone picks.
   Why: a held slot used to reserve a whole quantum, the heavy type-check
