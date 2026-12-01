@@ -7,6 +7,8 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { resolveFramed, type FramedCopy } from "../../core";
 
 const closeIcon = symbol("close");
 const helpIcon = symbol("help");
@@ -196,8 +198,28 @@ export function WelcomeCard({
   );
 }
 
+/**
+ * Where the tour lives, named for the frame drawn: the ? on the desktop
+ * toolbar, or — a phone draws no toolbar — the ? row of the ⋯'s More sheet.
+ */
+const TOUR_HOME: FramedCopy = {
+  body: (
+    <>
+      <Icon icon={helpIcon} /> in the toolbar → Replay the tour
+    </>
+  ),
+  phone: {
+    body: (
+      <>
+        ⋯ → More → <Icon icon={helpIcon} /> Getting started → Replay the tour
+      </>
+    ),
+  },
+};
+
 /** The farewell toast's content: where the tour lives from now on. */
 export function TourFarewell() {
+  const phone = useIsPhone();
   return (
     <>
       <Icon icon={helpIcon} />
@@ -206,7 +228,7 @@ export function TourFarewell() {
           The tour is here whenever you want it
         </Text>
         <Text as="small" variant="caption" tone="faint">
-          <Icon icon={helpIcon} /> in the toolbar → Replay the tour
+          {resolveFramed(TOUR_HOME, phone)}
         </Text>
       </div>
     </>

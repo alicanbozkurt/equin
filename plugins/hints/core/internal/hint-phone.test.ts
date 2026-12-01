@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { defineHintAnchor } from "./anchors";
-import { defineHint, defineTour } from "./declarations";
+import {
+  defineHint,
+  defineTour,
+  resolveFramed,
+  type FramedCopy,
+} from "./declarations";
 
 const anchor = defineHintAnchor("test.hint-touch");
 
@@ -117,5 +122,22 @@ describe("defineTour step phone copy", () => {
       ],
     });
     expect(tour.steps[0].phone).toBeUndefined();
+  });
+});
+
+describe("framed copy (chrome the frame decides)", () => {
+  it("answers the phone copy in the phone frame, the body else", () => {
+    const where: FramedCopy = {
+      body: "? in the toolbar",
+      phone: { body: "⋯ → More" },
+    };
+    expect(resolveFramed(where, true)).toBe("⋯ → More");
+    expect(resolveFramed(where, false)).toBe("? in the toolbar");
+  });
+
+  it("is refused by the type without its phone copy", () => {
+    // @ts-expect-error — FramedCopy requires `phone`.
+    const where: FramedCopy = { body: "? in the toolbar" };
+    expect(where.body).toBe("? in the toolbar");
   });
 });

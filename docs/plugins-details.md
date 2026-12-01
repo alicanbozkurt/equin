@@ -38228,6 +38228,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `network/live.liveCollection`
     - Exports (types):
       - `BoundHintAnchor`
+      - `FramedCopy`
       - `GestureAdvance`
       - `Hint`
       - `HintActOn`
@@ -38271,6 +38272,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ResetHintsBodySchema`
       - `resetHintsEndpoint`
       - `resolveContent`
+      - `resolveFramed`
       - `resolveLabel`
       - `resolveStepAdvance`
       - `resolveStepAnchor`

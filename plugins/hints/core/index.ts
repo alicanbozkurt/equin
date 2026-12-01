@@ -17,11 +17,13 @@ export {
   defineTour,
   onSignal,
   resolveContent,
+  resolveFramed,
   resolveLabel,
   resolveStepAdvance,
   resolveStepAnchor,
 } from "./internal/declarations";
 export type {
+  FramedCopy,
   GestureAdvance,
   Hint,
   HintActOn,

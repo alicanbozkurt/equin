@@ -31,6 +31,23 @@ export interface HintPhone {
 }
 
 /**
+ * Copy that names where something is drawn ("? in the toolbar"): the window's
+ * frame decides it, so it is declared for both — `phone` is required. Every
+ * line the hints engine writes about chrome (the tour-end toast's "where the
+ * tour lives") is one, as a tip's (`HintActOn`) and a step's
+ * (`TourStepActOn`) hover copy are: a frame-blind string has no spelling.
+ */
+export interface FramedCopy {
+  readonly body: ReactNode;
+  readonly phone: HintPhone;
+}
+
+/** The copy of `copy` for the frame drawn (`phone`: the window under 768px). */
+export function resolveFramed(copy: FramedCopy, phone: boolean): ReactNode {
+  return phone ? copy.phone.body : copy.body;
+}
+
+/**
  * How a tip is acted on. A tip acted on by hover teaches hover-revealed
  * chrome, which the phone frame replaces by its ⋯, so it must say what to do
  * there: `phone` is required with `actOn: "hover"` (a type error otherwise),

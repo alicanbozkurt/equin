@@ -92,7 +92,11 @@ phone action button carries on a phone (`PhoneActions.Action` `anchors`), so
 A tour step obeys the same rule: one whose `advanceOn` is, or may resolve to,
 `"anchor-hover"` must carry `phone: { body, footnote? }` (`TourStepActOn`), drawn
 in place of its body and footnote in the phone frame, where its hover gesture
-is not listened for (Next moves on).
+is not listened for (Next moves on). A line the engine itself writes about
+chrome — the tour-end toast's "? in the toolbar → Replay the tour" — is a
+`FramedCopy` (`{ body, phone: { body } }`, both required), resolved with
+`resolveFramed(copy, useIsPhone())`: on a phone it reads "⋯ → More → Getting
+started → Replay the tour".
 
 **A tip can replace another** (`supersedes: [otherHint]`): once it was shown
 (seen, or answered this session) in a scope — or while it is asked for there —
@@ -433,6 +437,7 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `network/live.liveCollection`
   - Exports (types):
     - `BoundHintAnchor`
+    - `FramedCopy`
     - `GestureAdvance`
     - `Hint`
     - `HintActOn`
@@ -476,6 +481,7 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `ResetHintsBodySchema`
     - `resetHintsEndpoint`
     - `resolveContent`
+    - `resolveFramed`
     - `resolveLabel`
     - `resolveStepAdvance`
     - `resolveStepAnchor`
