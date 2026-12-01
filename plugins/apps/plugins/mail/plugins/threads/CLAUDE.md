@@ -54,8 +54,9 @@ overlay start), as the prototype's `.pane` does.
   `not-connected` refusal through the provider's connect surface
   (`MailProviderUi.Connect`), the empty Inbox is "All done".
 - `mail-sidebar.tsx` — the `aside`: the active view's name, the views list
-  (`DataViewViewList`, counts from the mailbox counts, Spam / Trash under
-  More), "+ New view" (the active view's filter as a view of one's own), the
+  (`DataViewViewList`, counts from the mailbox counts, Spam / Trash
+  `tucked`: listed after every other view — the user's own included —
+  folded under More until asked for), "+ New view" (the active view's filter as a view of one's own), the
   label tree — the shared tag picker's tree (`TagPickerPanel`, see Labels).
 - `mail-toolbar.tsx` — the toolbar arrangement: the search box (the
   provider's own search, the `query` column) with Filter and Display inside,

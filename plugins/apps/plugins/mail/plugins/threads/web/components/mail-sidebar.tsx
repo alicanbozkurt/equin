@@ -63,9 +63,9 @@ const OVERLAY_START = "anchor-pane-overlay-start";
 
 /**
  * The Mail surface's `aside`: the active view's name, ONE list of views — the
- * built-ins (Inbox, Sent, Drafts, Done; Spam and Trash folded under More
- * until asked for), then the user's own views and "+ New view", all
- * drag-reorderable — then the label tree, each label a view. Reads and drives
+ * built-ins (Inbox, Sent, Drafts, Done), the user's own views, then Spam and
+ * Trash (folded under More until asked for — always last, whatever the
+ * order) and "+ New view", all drag-reorderable — then the label tree, each label a view. Reads and drives
  * the DataView's views through `useDataViewControls()`, so the sidebar IS the
  * list's view switcher.
  */
@@ -94,10 +94,13 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
     (v: { id: string }) => labelOfView(v.id) === null,
     [],
   );
-  const folded = useCallback(
-    (v: { id: string }) =>
-      !more && MAIL_TUCKED_VIEWS.has(v.id) && v.id !== activeViewId,
-    [more, activeViewId],
+  // Spam and Trash: listed last, folded under More until asked for.
+  const tucked = useMemo(
+    () => ({
+      has: (v: { id: string }) => MAIL_TUCKED_VIEWS.has(v.id),
+      open: more,
+    }),
+    [more],
   );
   if (drafts === null) {
     throw new Error(
@@ -149,7 +152,7 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
             newLabel="New view"
             onNew={newView}
             include={include}
-            folded={folded}
+            tucked={tucked}
             countFor={countFor}
           />
           <Row

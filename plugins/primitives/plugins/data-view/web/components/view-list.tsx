@@ -35,33 +35,46 @@ export function DataViewViewList(props: {
    */
   countFor?: (id: string) => number | undefined;
   /**
-   * Which listed views are folded away behind a disclosure the surface draws
-   * (a sidebar's "More") — default none. Unlike `include`, a folded view
-   * keeps its row, which folds open and shut with motion as this flips.
+   * The views tucked behind a disclosure the surface draws (a sidebar's
+   * "More"), and whether it is open. A tucked view is always listed after
+   * every other view — only the "+ {newLabel}" row comes after it — and is
+   * folded away while the disclosure is shut, unless it is the active view.
+   * Its row folds open and shut with motion in place.
    */
-  folded?: (instance: { id: string; locked: boolean }) => boolean;
+  tucked?: {
+    has: (instance: { id: string; locked: boolean }) => boolean;
+    open: boolean;
+  };
 }): ReactNode {
-  const { newLabel, onNew, include, folded } = props;
+  const { newLabel, onNew, include, tucked } = props;
   const { viewModel, activeViewId } = useDataViewControls();
   const rowCounts = useViewRowCounts();
   const countFor = props.countFor ?? rowCounts;
-  const instances = useMemo(
-    () =>
+  const instances = useMemo(() => {
+    const listed =
       include === undefined
         ? viewModel.instances
-        : viewModel.instances.filter((r) =>
-            include({
-              id: r.instance.id,
-              locked: r.instance.locked === true,
-            }),
-          ),
-    [include, viewModel.instances],
+        : viewModel.instances.filter((r) => include(meta(r)));
+    if (tucked === undefined) return listed;
+    return [
+      ...listed.filter((r) => !tucked.has(meta(r))),
+      ...listed.filter((r) => tucked.has(meta(r))),
+    ];
+  }, [include, tucked, viewModel.instances]);
+  const folded = useMemo(
+    () =>
+      tucked === undefined || tucked.open
+        ? undefined
+        : (v: { id: string; locked: boolean }) =>
+            v.id !== activeViewId && tucked.has(v),
+    [tucked, activeViewId],
   );
-  // The list's positions are among the views it lists; the model's are among
-  // all of them — a drop lands at the full index of the view it lands on.
+  // The list's positions are among the views it lists, in its own order; the
+  // model's are among all of them — a drop lands at the full index of the
+  // view it lands on.
   const actions = useMemo(
     () =>
-      include === undefined
+      include === undefined && tucked === undefined
         ? viewModel.actions
         : {
             ...viewModel.actions,
@@ -74,7 +87,7 @@ export function DataViewViewList(props: {
               viewModel.actions.reorderView(id, full);
             },
           },
-    [include, instances, viewModel.actions, viewModel.instances],
+    [include, tucked, instances, viewModel.actions, viewModel.instances],
   );
   const create =
     onNew ??
@@ -104,6 +117,13 @@ export function DataViewViewList(props: {
       folded={folded}
     />
   );
+}
+
+function meta(r: { instance: { id: string; locked?: boolean } }): {
+  id: string;
+  locked: boolean;
+} {
+  return { id: r.instance.id, locked: r.instance.locked === true };
 }
 
 /**
