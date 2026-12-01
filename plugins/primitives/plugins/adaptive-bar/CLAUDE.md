@@ -408,6 +408,21 @@ minted container** (`bar-item.tsx`).
 **Only an inline item is measurable.** `write` refuses a width read in the panel;
 everything not inline is inference.
 
+**A relocated occupant's widths last only as long as the layout they were read
+in.** The bar sees the layout change only through what is still in the row:
+when an occupant measures differently at the rung it was already at, or the
+visible `⋯` changes width (a late stylesheet, a font swap, a density change), every relocated occupant's widths and H2 bars are
+forgotten (and the hidden trigger's cached width). `assign` then runs each one
+as a **trial**: the search seats everyone else as if it were still out, and it
+is admitted only into the room the settled row leaves (with the promote band),
+measured inline, relocated again — and barred by H2 — if it really does not fit.
+The admitting round costs no seated occupant anything; once measured, the
+admitted one competes on yield priority like any occupant. One pre-paint round trip per
+change, only while the row has room to try (an inline occupant's content change
+reads as a layout change too). Without it, a width read under a
+transient layout (equin.ai's header before its stylesheet landed: every occupant
+a full-width block) kept an occupant in the panel for the whole mount.
+
 **An estimate may refuse a fit; it may never fabricate one.** An unmeasured rung
 is bounded by the nearest *wider* measured rung; with none, `assign` reports
 `fits: false`, never a 0. Keep `usedEstimate` ("probably fits") distinct from
@@ -415,7 +430,7 @@ is bounded by the nearest *wider* measured rung; with none, `assign` reports
 
 **One estimated step per pass.** An item whose next rung is a guess is demoted
 at most once per `assign` — otherwise a guess chain relocates a widget compaction
-would have saved, unlearnably (panelled widgets are never re-measured).
+would have saved, unlearnably (a panelled widget is re-measured only after the row's layout moves).
 
 **A node already in the right place is never touched** — `planMoves` is an LIS
 diff.

@@ -1316,13 +1316,14 @@ function AdaptiveBarShell({
     }
 
     const gapPx = metrics.gapPx;
-    const triggerPx =
-      overflow === "panel"
-        ? measureTrigger(trigger, measure, triggerWidthRef)
-        : 0;
 
     /** Every occupant this pass could legitimately read — the round's premise. */
     const measured: RoundItem[] = [];
+    /**
+     * Did an occupant in the row measure differently at the rung it was already
+     * at? See "The row's layout moved" below the loop.
+     */
+    let layoutMoved = false;
     for (const { id, anchor, entry } of order) {
       const rung = rungOf(placement, id);
       if (rung === null) continue;
@@ -1399,7 +1400,9 @@ function AdaptiveBarShell({
       // blank — reachable only at rung 0, since a blank rung above that is never
       // offered again and so is never sat on.
       const rendersAgain = isAbsentRung(absentRef.current, id, rung);
-      if (rendersAgain || (known.kind === "exact" && known.px !== px)) {
+      const widthMoved = known.kind === "exact" && known.px !== px;
+      if (widthMoved) layoutMoved = true;
+      if (rendersAgain || widthMoved) {
         // The item's own size changed, so what we believe about its OTHER rungs
         // is hearsay. Kept as estimates rather than deleted: an item sitting at
         // rung 1 is only measurable at rung 1, so dropping the rest would strand
@@ -1431,6 +1434,61 @@ function AdaptiveBarShell({
       // rendered nothing, which the `hidden` flag above already recorded.
       if (result.ok) cacheRef.current = result.cache;
     }
+
+    // ── The row's layout moved: re-ask what the row cannot see ───────────
+    // Only an inline occupant is measurable, so a width read while an occupant
+    // was in the row is all the bar will ever know about it once it leaves —
+    // and that reading is only as good as the layout it was taken in. A
+    // stylesheet arriving after the first pass, a font swap, a density change:
+    // each changes every occupant's width at once, and the bar sees it ONLY
+    // through the occupants still in the row (an inline one measuring
+    // differently at an unchanged rung). The relocated ones change too,
+    // unobserved — so their readings are forgotten here, with the bars that
+    // were judged from them. `assign` then runs each as a TRIAL: the search
+    // seats everyone else as if it were still out, and it is admitted only
+    // into the room the settled row leaves (with the promote band), measured
+    // inline next pass, and relocated again — barred by H2 at this width — if
+    // it really does not fit. No seated occupant pays for the unknown width;
+    // measured, it competes on yield priority like any occupant.
+    // Cost: one pre-paint round trip of the relocated occupant per change,
+    // and only while the row has room to try it. An inline occupant's content
+    // change (a ticking label) reads the same as a layout change here, so it
+    // pays that too.
+    //
+    // Without this, one early reading taken under a transient layout (the
+    // global stylesheet landing after the first pass: every occupant a
+    // full-width block) kept an occupant behind the `⋯` for the whole mount,
+    // beside a row with room to spare (equin.ai's header wordmark, 2026-12-01).
+    //
+    // A blank-rung mark is not forgotten: "renders nothing as compact" is
+    // about the widget's content, not the layout it was read in. The hidden
+    // trigger's cached width is: it was read in the same layout.
+    //
+    // The visible `⋯` is the other witness, and the only one left when every
+    // occupant is out: a fixed icon button whose width moves only when the
+    // layout it is drawn in does.
+    if (
+      overflow === "panel" &&
+      trigger !== null &&
+      !trigger.hidden &&
+      triggerWidthRef.current !== null
+    ) {
+      const px = measure(trigger);
+      if (px > 0 && px !== triggerWidthRef.current) layoutMoved = true;
+    }
+    if (layoutMoved) {
+      for (const { id } of order) {
+        if (rungOf(placement, id) !== null) continue;
+        cacheRef.current = dropItem(cacheRef.current, id);
+        blockedRef.current = unbarItem(blockedRef.current, id);
+      }
+      triggerWidthRef.current = null;
+    }
+
+    const triggerPx =
+      overflow === "panel"
+        ? measureTrigger(trigger, measure, triggerWidthRef)
+        : 0;
 
     // ── The premise ───────────────────────────────────────────────────────
     // Was this round asking the same question as the last one? Only then is a

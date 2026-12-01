@@ -329,6 +329,16 @@ export function assign(input: FitInput): FitResult {
   // wherever they are, because moving a widget mid-drag or mid-popover destroys
   // the interaction the freeze exists to protect.
   const frozen = new Set<string>();
+  /**
+   * Relocated occupants whose widest allowed rung has no known width — the
+   * driver forgot what they measured because the row's layout moved since
+   * (see "The row's layout moved" in `web/internal/adaptive-bar.tsx`). Each is
+   * a TRIAL, not an occupant to search over: seeded at a width of 0 it would
+   * make `doesFit` false for the whole search and push every other occupant
+   * to its floor. So the search runs as if it were still out, and it is
+   * offered whatever room the settled row has left (below, after H1).
+   */
+  const trials: { p: Placed; rung: number }[] = [];
   for (const p of states) {
     if (p.item.pinned === true) {
       frozen.add(p.item.id);
@@ -336,6 +346,16 @@ export function assign(input: FitInput): FitResult {
       continue;
     }
     const start = nextAllowedFrom(p, 0);
+    if (
+      start !== null &&
+      p.item.evictable &&
+      clampCurrent(p.item) === null &&
+      resolveWidth(p.item.inlineWidths, start).kind === "unbounded"
+    ) {
+      trials.push({ p, rung: start });
+      place(p, null);
+      continue;
+    }
     if (start !== null) {
       place(p, start);
     } else if (p.item.evictable) {
@@ -416,6 +436,20 @@ export function assign(input: FitInput): FitResult {
   );
   if (promoting.length > 0 && !(total() + hysteresisPx <= available)) {
     for (const p of promoting) place(p, clampCurrent(p.item));
+  }
+
+  // ── Trials: a relocated occupant of unknown width, offered the leftover ──
+  // Admitted only while the row, with it in (its width counted as 0, its gap
+  // paid, the trigger dropped if it was the last one out), still clears the
+  // promote band — so this round costs no seated occupant anything. Once in,
+  // the next pass measures it and it competes on yield priority like any
+  // occupant; if it does not fit, the search relocates it again and H2 bars
+  // that rung at this width. An admitted trial leaves `fits`
+  // false (its width is unknown), which keeps the row-overflow guard off the
+  // one pass that cannot be judged.
+  for (const { p, rung } of trials) {
+    place(p, rung);
+    if (!(total() + hysteresisPx <= available)) place(p, null);
   }
 
   // Cohorts leave together: a member evicted above takes the rest of its

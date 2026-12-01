@@ -23,7 +23,8 @@ import { AdaptiveBarMeasure } from "../testing";
  * browser; only the source of the numbers differs.
  */
 
-const TRIGGER_PX = 30;
+/** The `⋯` trigger's width. Mutated per test to move the layout under it. */
+let triggerPx = 30;
 
 /** Per-item widths, by rung. Mutated per test to drive a relocation. */
 const WIDTHS: Record<string, Partial<Record<ActionForm, number>>> = {
@@ -41,7 +42,7 @@ const unmounts: Record<string, number> = {};
 let instanceSeq = 0;
 
 function measureFake(el: Element): number {
-  if (el.hasAttribute("data-adaptive-bar-trigger")) return TRIGGER_PX;
+  if (el.hasAttribute("data-adaptive-bar-trigger")) return triggerPx;
   const id = el.getAttribute("data-adaptive-bar-item");
   if (id === null) return available;
   const child = el.querySelector("[data-form]");
@@ -146,6 +147,7 @@ function formOf(id: string): string | null {
 
 beforeEach(() => {
   available = 1000;
+  triggerPx = 30;
   instanceSeq = 0;
   for (const key of Object.keys(mounts)) delete mounts[key];
   for (const key of Object.keys(unmounts)) delete unmounts[key];
@@ -693,5 +695,121 @@ describe("absence", () => {
     expect(containerOf("ghost").hidden).toBe(true);
     expect(containerOf("alpha").hidden).toBe(false);
     expect(isInline("ghost")).toBe(true);
+  });
+});
+
+describe("a relocated occupant's widths last only as long as the layout they were read in", () => {
+  function Rigid(): ReactElement {
+    return (
+      <Bar>
+        <AdaptiveBar.Item id="alpha">
+          <Probe id="alpha" shrinks={false} />
+        </AdaptiveBar.Item>
+        <AdaptiveBar.Item id="beta">
+          <Probe id="beta" shrinks={false} />
+        </AdaptiveBar.Item>
+        <AdaptiveBar.Item id="gamma">
+          <Probe id="gamma" shrinks={false} />
+        </AdaptiveBar.Item>
+      </Bar>
+    );
+  }
+
+  /**
+   * equin.ai's header, 2026-12-01: the first pass ran before the global
+   * stylesheet landed, so every occupant was a full-width block (395px). Only
+   * one fitted; the rest were relocated. Once styled, each is 76px and the row
+   * has room for all three — but a relocated occupant is never measured, so
+   * its 395 stayed, and it stayed behind the `⋯` for the whole mount.
+   */
+  it("re-asks a relocated occupant once the row's layout moves", () => {
+    available = 450;
+    for (const id of ["alpha", "beta", "gamma"]) WIDTHS[id] = { full: 395 };
+    const { rerender } = render(<Rigid />);
+    expect(isInline("alpha")).toBe(true);
+    expect(isInline("beta")).toBe(false);
+    expect(isInline("gamma")).toBe(false);
+
+    // The stylesheet lands: every occupant, relocated or not, is now 76px.
+    for (const id of ["alpha", "beta", "gamma"]) WIDTHS[id] = { full: 76 };
+    rerender(<Rigid />);
+
+    expect(isInline("alpha")).toBe(true);
+    expect(isInline("beta")).toBe(true);
+    expect(isInline("gamma")).toBe(true);
+    // Back as itself: re-asking is a re-dock, never a remount.
+    expect(mounts["beta"]).toBe(1);
+    expect(unmounts["beta"] ?? 0).toBe(0);
+  });
+
+  it("relocates it again when, measured in the row, it really does not fit", () => {
+    available = 450;
+    for (const id of ["alpha", "beta", "gamma"]) WIDTHS[id] = { full: 395 };
+    const { rerender } = render(<Rigid />);
+    expect(isInline("gamma")).toBe(false);
+
+    // The layout moved, but gamma is still too wide for what is left.
+    WIDTHS["alpha"] = { full: 76 };
+    WIDTHS["beta"] = { full: 76 };
+    rerender(<Rigid />);
+
+    expect(isInline("alpha")).toBe(true);
+    expect(isInline("beta")).toBe(true);
+    expect(isInline("gamma")).toBe(false);
+
+    // Settled: nothing moved since, so nothing is re-asked.
+    rerender(<Rigid />);
+    expect(isInline("beta")).toBe(true);
+    expect(isInline("gamma")).toBe(false);
+  });
+
+  it("never empties a nearly full row to re-ask a relocated occupant", () => {
+    // 215 + 200 + the 30px trigger = 445 of 450; gamma (395) is out.
+    available = 450;
+    WIDTHS["alpha"] = { full: 215 };
+    WIDTHS["beta"] = { full: 200 };
+    WIDTHS["gamma"] = { full: 395 };
+    const { rerender } = render(<Rigid />);
+    expect(isInline("gamma")).toBe(false);
+
+    // A 2px content change in the row: gamma is re-asked, and must cost alpha
+    // and beta nothing — re-measured at 395 it goes back out, and they stay.
+    WIDTHS["alpha"] = { full: 217 };
+    rerender(<Rigid />);
+    expect(isInline("alpha")).toBe(true);
+    expect(isInline("beta")).toBe(true);
+    expect(isInline("gamma")).toBe(false);
+  });
+
+  it("re-asks through the trigger when every occupant is out", () => {
+    // Nothing left in the row to measure differently — only the `⋯`, whose
+    // width the same late stylesheet moves.
+    available = 300;
+    for (const id of ["alpha", "beta", "gamma"]) WIDTHS[id] = { full: 395 };
+    triggerPx = 60;
+    const { rerender } = render(<Rigid />);
+    expect(isInline("alpha")).toBe(false);
+    expect(isInline("beta")).toBe(false);
+    expect(isInline("gamma")).toBe(false);
+
+    for (const id of ["alpha", "beta", "gamma"]) WIDTHS[id] = { full: 76 };
+    triggerPx = 30;
+    rerender(<Rigid />);
+    expect(isInline("alpha")).toBe(true);
+    expect(isInline("beta")).toBe(true);
+    expect(isInline("gamma")).toBe(true);
+  });
+
+  it("keeps a relocated occupant's widths while the row's layout holds", () => {
+    available = 450;
+    for (const id of ["alpha", "beta", "gamma"]) WIDTHS[id] = { full: 395 };
+    const { rerender } = render(<Rigid />);
+    // Only the relocated ones changed — unobservable, and nothing in the row
+    // says the layout moved, so the bar keeps what it measured.
+    WIDTHS["beta"] = { full: 76 };
+    WIDTHS["gamma"] = { full: 76 };
+    rerender(<Rigid />);
+    expect(isInline("beta")).toBe(false);
+    expect(isInline("gamma")).toBe(false);
   });
 });

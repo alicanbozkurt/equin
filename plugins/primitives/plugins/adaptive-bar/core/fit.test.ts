@@ -707,3 +707,58 @@ describe("assign — cohorts leave together", () => {
     expect(r).toEqual({ a: 0, b: null, c: null, other: null });
   });
 });
+
+describe("assign — a relocated occupant of unknown width is a trial", () => {
+  // The driver forgets a relocated occupant's widths when the row's layout
+  // moves, so it arrives here evicted and unmeasured. It must never cost an
+  // occupant the search seated: seeded at a width of 0 it would make the whole
+  // search "not fitting" and push everyone else to their floor.
+
+  test("is admitted into the room the settled row leaves", () => {
+    const r = assign(
+      fit({
+        available: 450,
+        triggerPx: 24,
+        items: [
+          item({ id: "a", inlineWidths: [76] }),
+          item({ id: "r", inlineWidths: [undefined], currentRung: null }),
+        ],
+      }),
+    );
+    expect(Object.fromEntries(r.placement)).toEqual({ a: 0, r: 0 });
+    // Its width is unknown, so the pass claims nothing.
+    expect(r.fits).toBe(false);
+  });
+
+  test("never moves an occupant the search seated", () => {
+    // a + b = 443 of 450: no room for the promote band once r comes in, and
+    // no reason to compact a or take b out for a width nobody knows.
+    expect(
+      placed(
+        fit({
+          available: 450,
+          items: [
+            item({ id: "a", inlineWidths: [222, 100] }),
+            item({ id: "b", inlineWidths: [221] }),
+            item({ id: "r", inlineWidths: [undefined], currentRung: null }),
+          ],
+        }),
+      ),
+    ).toEqual({ a: 0, b: 0, r: null });
+  });
+
+  test("stays out while H2 bars it at this width", () => {
+    expect(
+      placed(
+        fit({
+          available: 450,
+          items: [
+            item({ id: "a", inlineWidths: [76] }),
+            item({ id: "r", inlineWidths: [undefined], currentRung: null }),
+          ],
+          blocked: barRung(emptyBlockedRungs, "r", 0, 450),
+        }),
+      ),
+    ).toEqual({ a: 0, r: null });
+  });
+});
