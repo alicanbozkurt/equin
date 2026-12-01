@@ -32,11 +32,8 @@ import {
 import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
   installQueueSchema,
   registerPluginJobs,
@@ -74,8 +71,7 @@ beforeAll(async () => {
   // register phase does.
   installWorkspaceImpl(worktreeWorkspace);
   await registerPluginJobs(["conversations", "database/plugins/fork"]);
-  t = await createTestDb({ prefix: "autolaunch_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "autolaunch_test" });
   await installQueueSchema(t.connectionString);
   await installTaskDerivedSchema(t.db);
   racePool = new Pool({ connectionString: t.connectionString, max: 4 });

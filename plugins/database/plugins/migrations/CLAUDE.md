@@ -874,7 +874,7 @@ only agreement that matters.
   - Non-standard folders: `data/`
 - Test helpers:
   - Server: `@plugins/database/plugins/migrations/server/testing`
-    - `runMigrations` — Every migration this host's `MigrationSource` lists, applied to `db` in one transaction, with no derived layer — for a throwaway test database.
+    - `runMigrations`
 - Sub-plugins:
   - **`bundled-source`** (excluded) — The migration history bundled as text: provides the MigrationSource host service from the committed data/*.sql inlined at build time, for a host without the repo on disk (a browser worker host).…
   - **`phases`** — The phased-migration file grammar (expand / claimed data migrations / contract, snapshot lineage headers): parse and render, shared by the generator (cli/migrations), the runner (migrations/server)…

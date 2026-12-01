@@ -17,11 +17,8 @@ import {
   test,
 } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { writeAtomically } from "@plugins/database/server";
 import {
   usageLedgerUpsert,
@@ -81,8 +78,7 @@ const use = (
 });
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "stats_cost_answers_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "stats_cost_answers_test" });
   await installSpendHoursView(t.db);
   await installDbTriggers(t.db, [costRollupTriggers]);
   await writeAtomically(t.db, [

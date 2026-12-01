@@ -186,8 +186,8 @@ other doors.
 
 - Description: Parsed raw-SQL row reads: queryRows / executeRows parse every row against a zod schema and throw a SqlRowError naming the column, the value and its Postgres type OID — closing the pool.query<T>() assertion hole.
 - Cross-plugin:
-  - Imported by: 63 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `database` ×16
+  - Imported by: 65 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `database` ×18
     - `apps` ×11
     - `debug` ×7
     - `tasks` ×7

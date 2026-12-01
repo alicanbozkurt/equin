@@ -28,11 +28,8 @@ import {
 } from "bun:test";
 import { sql } from "drizzle-orm";
 import { pgTable, text } from "drizzle-orm/pg-core";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { entityRef } from "@plugins/infra/plugins/entities/core";
 import { attachmentLinkFields } from "../../core";
 import { applyLinkDiff, defineLink } from "./define-link";
@@ -50,10 +47,9 @@ const link = defineLink(
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "att_link_test" });
+  t = await createMigratedTestDb({ prefix: "att_link_test" });
   // The REAL schema via the real migration chain, so the composite primary key
   // and both cascading FKs are exactly what production applies.
-  await runMigrations(t.db);
   // Owners and attachments both sit behind FKs, so the fixtures must exist
   // before any link row can.
   let rank = 0;

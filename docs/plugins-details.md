@@ -26947,7 +26947,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 197 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+    - Imported by: 198 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×54
       - `tasks` ×26
       - `conversations` ×22
@@ -26955,7 +26955,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `page` ×14
       - `debug` ×12
       - `active-data` ×8
-      - `database` ×7
+      - `database` ×8
       - `primitives` ×4
       - `build` ×3
       - `network` ×3
@@ -27108,6 +27108,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `database`
           - `database/admin`
+          - `database/db-test-fixture`
           - `database/lock-watch`
           - `database/query-deadline`
           - `infra/events-test`
@@ -27154,23 +27155,41 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `startBlackHoleProxy` — Start a black-hole proxy on 127.0.0.1 forwarding to `upstream` (e.g. the cluster's Unix socket).
           - Types: `BlackHoleProxy`
     - **`db-test-fixture`** — Shared throwaway-database fixture for DB-backed test suites.
+      - Server:
+        - Uses: `database/connection.createDbClient`
+        - Exports (types): `TestPoolLease`
+        - Exports (values): `tryLeaseTestPoolDb`
       - Cross-plugin:
         - Imported by:
           - `backup/sources/databases`
           - `database/db-test-fixture/sweep`
       - Core:
-        - Exports (types): `TestDbName`
+        - Exports (types):
+          - `TestDbName`
+          - `TestPoolRecord`
         - Exports (values):
           - `parseTestDbName`
+          - `parseTestPoolDbName`
+          - `parseTestPoolRecord`
           - `TEST_DB_SUFFIX`
           - `TEST_DB_TTL_MS`
+          - `TEST_POOL_IDLE_TTL_MS`
+          - `TEST_POOL_LEASE_CLASS`
+          - `TEST_POOL_SUFFIX`
+          - `testPoolDbName`
+          - `testPoolRecordSchema`
       - Test helpers:
         - Server: `@plugins/database/plugins/db-test-fixture/server/testing`
-          - `createTestDb` — Provision a throwaway database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`.
-          - Types: `CreateTestDbOptions`, `TestDb`
+          - `createTestDb` — Lease an isolated database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`.
+          - Types: `CreateTestDbOptions`, `TestDb`, `TestDbBaseline`
         - Core: `@plugins/database/plugins/db-test-fixture/core/testing`
           - `mintTestDbName` — `<prefix>_<pid>_<base36 mintedAt>__testdb`.
       - Plugins:
+        - **`migrated`** — createMigratedTestDb: a leased test database holding every migration (the real schema), reused across suites with only its rows cleared while its schema is untouched.
+          - Test helpers:
+            - Server: `@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing`
+              - `createMigratedTestDb` — `createTestDb` holding the full real schema, exactly what production's migrations create.
+              - `migratedBaseline` — Every migration this host's `MigrationSource` lists, as a test-database baseline: applied in one transaction, with no derived layer.
         - **`sweep`** — Reclaims throwaway test databases left behind when a test process is killed before its afterAll can drop them — the backstop half of createTestDb's lifetime, since a hook cannot run in a process that died. Every drop files a test-database-leaked report, so a destructive sweep is never silent.
           - Server:
             - Contributes: `report-kind` "test-database-leaked"
@@ -27178,7 +27197,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database/admin.countActiveConnections`
               - `database/admin.databaseSizeBytes`
               - `database/admin.dropDatabase`
+              - `database/admin.getAdminPool`
               - `database/admin.listDatabases`
+              - `database/db-test-fixture.tryLeaseTestPoolDb`
               - `infra/jobs.defineJob`
               - `reports.ReportKind`
               - `reports/engine.recordReport`
@@ -27726,7 +27747,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Non-standard folders: `data/`
       - Test helpers:
         - Server: `@plugins/database/plugins/migrations/server/testing`
-          - `runMigrations` — Every migration this host's `MigrationSource` lists, applied to `db` in one transaction, with no derived layer — for a throwaway test database.
+          - `runMigrations`
       - Plugins:
         - **`bundled-source`** (excluded) — The migration history bundled as text: provides the MigrationSource host service from the committed data/*.sql inlined at build time, for a host without the repo on disk (a browser worker host). Never booted by the desktop, which reads the files off disk (migrations#machine).
           - Server:
@@ -28001,8 +28022,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `toMapper`
     - **`sql-rows`** — Parsed raw-SQL row reads: queryRows / executeRows parse every row against a zod schema and throw a SqlRowError naming the column, the value and its Postgres type OID — closing the pool.query<T>() assertion hole.
       - Cross-plugin:
-        - Imported by: 63 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
-          - `database` ×16
+        - Imported by: 65 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
+          - `database` ×18
           - `apps` ×11
           - `debug` ×7
           - `tasks` ×7
@@ -39531,7 +39552,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `tasks/supervisor-roles/spend`
               - Test helpers:
                 - Server: `@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing`
-                  - `installSpendHoursView` — Create the priced view (`claude_spend_hours_v`) on a throwaway test database, after `runMigrations` — a derived view is rebuilt by the boot layer, which a test database never runs.
+                  - `installSpendHoursView` — Create the priced view (`claude_spend_hours_v`) on a throwaway test database, from `createMigratedTestDb` — a derived view is rebuilt by the boot layer, which a test database never runs.
               - Plugins:
                 - **`price-table`** — The Claude price table as a file and a fetch, and what keeps the dated price history current: our merge-only copy of LiteLLM's model_prices_and_context_window.json (parseLiteLlmTable — the Anthropic-relevant slice; mergePriceTable — never drops a key) persisted in the host's cost-usage data dir (loadPriceTable / savePriceTable, the vendored litellm-fallback.json floor), the daily claude-cli.pricing.refresh job on main (fetch, merge, save, record a new price version when a rate moved, file cost-unpriced-model for every model the priced view leaves unpriced) and the boot warm-up recording the held table as the first version. Not portable (file persistence); the price history itself (versions, rates, the priced view) is its portable parent's.
                   - Server:

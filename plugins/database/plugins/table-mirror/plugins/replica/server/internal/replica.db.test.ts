@@ -16,11 +16,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { Client } from "pg";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
   executeOne,
   executeRows,
@@ -119,9 +116,8 @@ let t: TestDb;
 let db: NodePgDatabase;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "tm_replica" });
+  t = await createMigratedTestDb({ prefix: "tm_replica" });
   db = t.db;
-  await runMigrations(db);
   await db.execute(
     sql.raw(`
     CREATE TABLE rp_parent (id uuid PRIMARY KEY, name text NOT NULL UNIQUE,

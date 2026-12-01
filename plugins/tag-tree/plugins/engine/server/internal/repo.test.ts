@@ -19,11 +19,8 @@ import {
 } from "bun:test";
 import { asc, sql } from "drizzle-orm";
 import { pgTable, text } from "drizzle-orm/pg-core";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { defineIdKind } from "@plugins/ids/core";
 import { textField } from "@plugins/fields/plugins/text/plugins/config/core";
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
@@ -105,8 +102,7 @@ let t: TestDb;
 let database: TagTreeDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "tag_tree" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "tag_tree" });
   await t.db.execute(sql`
     CREATE TABLE tag_tree_test_tags (
       id text PRIMARY KEY NOT NULL,

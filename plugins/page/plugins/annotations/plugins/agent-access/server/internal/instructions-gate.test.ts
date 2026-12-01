@@ -18,11 +18,8 @@ import {
   test,
 } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
 import { pageBlockHandle } from "@plugins/page/plugins/editor/core";
@@ -42,8 +39,7 @@ import { pageInstructionsPromptsConfig } from "../../core";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "instructions_gate_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "instructions_gate_test" });
 });
 
 afterAll(async () => {

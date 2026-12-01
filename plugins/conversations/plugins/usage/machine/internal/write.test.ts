@@ -14,11 +14,8 @@ import {
   test,
 } from "bun:test";
 import { asc, eq } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { registeredDerivedUpdatedAt } from "@plugins/database/plugins/derived-updated-at/server";
 import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import {
@@ -41,8 +38,7 @@ setDefaultTimeout(120_000);
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "usage_write_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "usage_write_test" });
   const spec = registeredDerivedUpdatedAt().filter(
     (s) => s.table === "conversations_ext_usage",
   );

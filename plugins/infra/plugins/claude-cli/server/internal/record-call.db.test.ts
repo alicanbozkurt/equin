@@ -7,11 +7,8 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { asc, eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { trimToNewest } from "@plugins/database/server";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
 import { CLAUDE_CLI_RING_ID } from "../../core/resources";
@@ -27,8 +24,7 @@ import { _claudeCliCallHorizon, _claudeCliCalls } from "./tables";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "claude_cli_ring_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "claude_cli_ring_test" });
 });
 
 afterAll(async () => {

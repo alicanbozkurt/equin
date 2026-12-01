@@ -7,11 +7,8 @@ import {
   test,
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
 import {
   createFakeMailProvider,
@@ -46,8 +43,7 @@ const ana = { name: "Ana", address: "ana@x.test" };
 
 let t: TestDb;
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "mail_compose" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "mail_compose" });
 });
 afterAll(async () => {
   await t?.drop();

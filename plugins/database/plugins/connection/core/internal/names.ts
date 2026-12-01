@@ -35,6 +35,12 @@ export const DB_POOL_NAMES = [
    */
   "fork-lease",
   /**
+   * The session holding a test-pool member's lease (`database/db-test-fixture`):
+   * a test process holds it from lease to `drop()`; the pool sweep tries it
+   * before dropping an idle member.
+   */
+  "test-db-lease",
+  /**
    * The PgBouncer admin console (`KILL` / `RESUME` around a database
    * recreate, so the pooler never caches a login to the missing database).
    */

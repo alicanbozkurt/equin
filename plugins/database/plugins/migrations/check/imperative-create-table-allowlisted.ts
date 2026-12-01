@@ -58,8 +58,10 @@ const ALLOWLIST_SRC_REL =
 // data dir it did not make (an `idb://` name, a shared path) is storage that
 // can outlive the test, and stays covered.
 const TEST_FILE_RE = /\.test\.tsx?$/;
+// The fixture's barrel, its migrated child's, or (the fixture's own suite) its
+// module by relative path.
 const TEST_DB_FIXTURE_IMPORT_RE =
-  /from\s+["']@plugins\/database\/plugins\/db-test-fixture\/server\/testing["']/;
+  /from\s+["'](?:@plugins\/database\/plugins\/db-test-fixture\/(?:plugins\/migrated\/)?server\/testing|\.\/create-test-db)["']/;
 const IN_MEMORY_PGLITE_RE = /\b(?:createPgliteDriver|new\s+PGlite)\s*\(\s*\)/;
 const PGLITE_OPEN_RE = /\b(?:createPgliteDriver|new\s+PGlite)\s*\(/;
 const TEMP_DIR_RE = /\bmkdtemp(?:Sync)?\s*\(/;

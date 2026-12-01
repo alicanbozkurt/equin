@@ -18,11 +18,8 @@ import {
   beforeEach,
 } from "bun:test";
 import { and, desc, eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { matchesFilter } from "@plugins/network/plugins/live/plugins/filter/core";
 import { reachesAudience, type Audience } from "@plugins/audience/core";
 import { countUnreadNotifications } from "./resources";
@@ -46,8 +43,7 @@ describe("countUnreadNotifications (real DB)", () => {
   let t: TestDb;
 
   beforeAll(async () => {
-    t = await createTestDb({ prefix: "notif_unread_test" });
-    await runMigrations(t.db);
+    t = await createMigratedTestDb({ prefix: "notif_unread_test" });
   });
 
   afterAll(async () => {

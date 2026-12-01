@@ -1,5 +1,11 @@
 # sweep
 
+**Test-pool members** (`test_<n>__testpool`, `createTestDb`'s leased databases)
+are dropped once nobody leased them for 24 h (`TEST_POOL_IDLE_TTL_MS`, read
+from the member's record), under the member's own lease. No report: that is the
+pool shrinking. Everything below is about the legacy `__testdb` throwaways that
+checkouts older than the pool still mint.
+
 The backstop half of `createTestDb`'s lifetime. `drop()` runs in the suite's
 `afterAll`, so it reclaims the throwaway on every path the test process survives
 — and on no other. A killed run (Ctrl+C, crash, OOM, SIGKILL) leaves a
@@ -46,7 +52,9 @@ would close an import cycle. Same split, same reason, as its sibling
     - `database/admin.countActiveConnections`
     - `database/admin.databaseSizeBytes`
     - `database/admin.dropDatabase`
+    - `database/admin.getAdminPool`
     - `database/admin.listDatabases`
+    - `database/db-test-fixture.tryLeaseTestPoolDb`
     - `infra/jobs.defineJob`
     - `reports.ReportKind`
     - `reports/engine.recordReport`

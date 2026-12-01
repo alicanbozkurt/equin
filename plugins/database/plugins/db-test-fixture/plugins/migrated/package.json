@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-database-db-test-fixture-migrated",
+  "description": "A leased test database holding the real migrated schema.",
+  "private": true,
+  "version": "0.0.1"
+}

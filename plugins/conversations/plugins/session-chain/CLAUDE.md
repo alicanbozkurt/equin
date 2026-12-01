@@ -72,8 +72,8 @@ Design: `research/2026-10-24-global-live-narrowed-reads.md` §4.
 
 `server/internal/record.test.ts` (bun:test, real DB): the ON CONFLICT guard, the
 tail no-op, and the ordering all live in SQL, so the suite drives the real
-statements against a throwaway database (`db-test-fixture` + the real
-`runMigrations`). Requires the running embedded cluster (`./equin build`
+statements against a throwaway database (`createMigratedTestDb`: the real
+migrations). Requires the running embedded cluster (`./equin build`
 first):
 
 ```bash

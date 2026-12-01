@@ -18,11 +18,8 @@ import {
   beforeEach,
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { mountProducersForTest } from "@plugins/network/plugins/live/plugins/change-feed/server/testing";
 import { _reports } from "@plugins/reports/server";
 import { reportIdKind, type ReportInput } from "@plugins/reports/core";
@@ -46,8 +43,7 @@ describe("syncStandingConditions (real DB)", () => {
   let filedInputs: string[] = [];
 
   beforeAll(async () => {
-    t = await createTestDb({ prefix: "standing_report_test" });
-    await runMigrations(t.db);
+    t = await createMigratedTestDb({ prefix: "standing_report_test" });
     unmount = mountProducersForTest([reportsProducer], { route: () => {} });
   });
 

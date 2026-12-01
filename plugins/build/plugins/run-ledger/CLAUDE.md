@@ -102,8 +102,8 @@ fail a deploy it only observes.
 Both writes are exported as db-parametrized bodies — `insertRunOn` / `closeRunOn`
 beside `claimInflightRun` — and `createBuildRunRecorder` is nothing but the pool
 binding over them, so `missing-ledger.test.ts` drives exactly the code the CLI
-runs. That suite's database is deliberately UNMIGRATED (`createTestDb` without
-`runMigrations`), which is the 42P01 scenario itself.
+runs. That suite's database is deliberately UNMIGRATED (`createTestDb`, not
+`createMigratedTestDb`), which is the 42P01 scenario itself.
 
 ## A dead holder is settled at the claim
 

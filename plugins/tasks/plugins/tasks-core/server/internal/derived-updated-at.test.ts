@@ -13,11 +13,8 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { _conversations, _tasks, tasksCoreDerivedUpdatedAt } from "./tables";
 import { taskClusterTriggers } from "./cluster-triggers";
 import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
@@ -79,8 +76,7 @@ async function setConv(
 }
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "tasks_derived_updated_at" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "tasks_derived_updated_at" });
   const results = await installDbTriggers(t.db, [
     spec(tasksCoreDerivedUpdatedAt.tasks, "tasks").triggerSet,
     spec(tasksCoreDerivedUpdatedAt.attempts, "attempts").triggerSet,

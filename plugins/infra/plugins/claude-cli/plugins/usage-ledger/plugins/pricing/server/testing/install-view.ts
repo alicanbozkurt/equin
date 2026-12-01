@@ -5,7 +5,7 @@ import { claudeSpendHoursView } from "../internal/views";
 
 /**
  * Create the priced view (`claude_spend_hours_v`) on a throwaway test
- * database, after `runMigrations` — a derived view is rebuilt by the boot
+ * database, from `createMigratedTestDb` — a derived view is rebuilt by the boot
  * layer, which a test database never runs.
  */
 export async function installSpendHoursView(db: NodePgDatabase): Promise<void> {

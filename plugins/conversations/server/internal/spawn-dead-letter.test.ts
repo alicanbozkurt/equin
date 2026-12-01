@@ -30,11 +30,8 @@ import {
   type DatabaseDriverImpl,
   type Db,
 } from "@plugins/database/server";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
 import { registerPluginJobs } from "@plugins/infra/plugins/jobs/server/testing";
 import { JobQueue } from "@plugins/infra/plugins/jobs/server";
@@ -100,8 +97,7 @@ function throwawayDriver(database: Db): DatabaseDriverImpl {
 }
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "spawn_dead_letter_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "spawn_dead_letter_test" });
   await installTaskDerivedSchema(t.db);
   await registerPluginJobs(["conversations"]);
 });

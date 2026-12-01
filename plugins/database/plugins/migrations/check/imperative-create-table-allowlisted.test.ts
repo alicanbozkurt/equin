@@ -230,6 +230,13 @@ describe("usesThrowawayTestDb", () => {
     expect(usesThrowawayTestDb(TEST_PATH, FIXTURE_IMPORT)).toBe(true);
   });
 
+  test("accepts the migrated fixture's barrel and the fixture's own module", () => {
+    const migrated = `import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";`;
+    expect(usesThrowawayTestDb(TEST_PATH, migrated)).toBe(true);
+    const own = `import { createTestDb } from "./create-test-db";`;
+    expect(usesThrowawayTestDb(TEST_PATH, own)).toBe(true);
+  });
+
   test("rejects a NON-test file even if it imports the fixture", () => {
     expect(usesThrowawayTestDb(SRC_PATH, FIXTURE_IMPORT)).toBe(false);
   });

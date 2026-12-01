@@ -7,11 +7,8 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { asc } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { writeAtomically } from "@plugins/database/server";
 import type { UsageTokens } from "../../core";
 import { _claudeUsageHours, _claudeUsageSources } from "./tables";
@@ -24,8 +21,7 @@ import {
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "usage_ledger_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "usage_ledger_test" });
 });
 
 afterAll(async () => {

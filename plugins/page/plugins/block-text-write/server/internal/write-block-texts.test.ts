@@ -32,11 +32,8 @@ import {
 } from "bun:test";
 import { sql } from "drizzle-orm";
 import { encodeStateAsUpdate } from "yjs";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { tokenExtension } from "@plugins/primitives/plugins/text-editor/plugins/token-extension/core";
 import { defineInlineTokenNode } from "@plugins/primitives/plugins/text-editor/plugins/token-extension/plugins/node/core";
@@ -86,8 +83,7 @@ const PAGE = "page-under-test";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "block_text_write_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "block_text_write_test" });
 });
 
 afterAll(async () => {

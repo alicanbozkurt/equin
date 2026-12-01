@@ -317,6 +317,7 @@ runtimes read, not a slot:
 | `admin-short-lived` | one-off pools opened and closed around a single operation | `database/admin` `pool.ts` `openShortLivedClient` |
 | `lock-watch` | the lock watch's held session on its worktree's database, kept open between looks so a look still runs while new connections stall | `database/admin` `pool.ts` `openHeldClient`, held by `database/lock-watch` |
 | `fork-lease` | the session holding a DB fork's temp lease (an advisory lock), from before its temp exists to after the rename; the temp sweep tries it before a drop | `database/admin` `fork-lease.ts` |
+| `test-db-lease` | the session holding a test-pool member's lease (an advisory lock on `postgres`), from a suite's `createTestDb` to its `drop()`; the pool sweep tries it before dropping an idle member | `database/db-test-fixture` `server/internal/lease.ts` |
 | `change-feed` | the change-feed LISTEN client | this plugin's `listen-session.ts` (`openListenSession`), opened by `database#machine`'s `DatabaseDriver.listen` for `network/live/change-feed`'s `listener.ts` |
 | `schema-wait` | an `exec` child's LISTEN for its owner's schema stamp, while it waits out a deploy | `DatabaseDriver.listen("schema-wait", …)`, from `database`'s `await-schema-layer.ts` |
 | `replica-notify` | the table mirror's LISTEN for a replica's applied pages | `DatabaseDriver.listen("replica-notify", …)`, from `database/table-mirror/replica`'s `notify.ts` |
@@ -415,6 +416,7 @@ deadline sees it go silent. That needs a heartbeat.
   - Imported by:
     - `database`
     - `database/admin`
+    - `database/db-test-fixture`
     - `database/lock-watch`
     - `database/query-deadline`
     - `infra/events-test`

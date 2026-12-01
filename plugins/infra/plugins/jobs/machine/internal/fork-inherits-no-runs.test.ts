@@ -23,12 +23,9 @@ import {
   forkExclusionsFrom,
   openShortLivedClient,
 } from "@plugins/database/plugins/admin/server";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { mintTestDbName } from "@plugins/database/plugins/db-test-fixture/core/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { executeOne } from "@plugins/database/plugins/sql-rows/core";
 import { installQueueSchema } from "../../server/internal/queue-schema";
 import { defineJob } from "../../server/internal/registry";
@@ -72,8 +69,7 @@ const target = mintTestDbName("fork_runs_dst", process.pid, Date.now());
 let targetPool: Awaited<ReturnType<typeof openShortLivedClient>> | undefined;
 
 beforeAll(async () => {
-  source = await createTestDb({ prefix: "fork_runs_src" });
-  await runMigrations(source.db);
+  source = await createMigratedTestDb({ prefix: "fork_runs_src" });
   await installQueueSchema(source.connectionString);
   // The suspended run: a performed step, its pending wait, its waker queued.
   await source.db.transaction((tx) => racer.enqueue({ key: "conv-1" }, { tx }));

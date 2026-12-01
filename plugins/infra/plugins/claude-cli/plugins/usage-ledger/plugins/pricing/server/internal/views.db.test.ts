@@ -11,11 +11,8 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { asc, eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { compileCreateView } from "@plugins/database/plugins/derived-views/core";
 import { writeAtomically } from "@plugins/database/server";
 import {
@@ -38,8 +35,7 @@ import { claudeSpendHoursView } from "./views";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "claude_pricing_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "claude_pricing_test" });
   await t.db.execute(
     sql.raw(
       compileCreateView({

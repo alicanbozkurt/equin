@@ -7,11 +7,8 @@ import {
   test,
 } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-protocol/core";
 import {
   clause,
@@ -39,8 +36,7 @@ const inbox = clause("mailboxes", "hasAny", [INBOX]) as Filter;
 
 let t: TestDb;
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "mail_providers" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "mail_providers" });
 });
 afterAll(async () => {
   await t?.drop();

@@ -13,11 +13,8 @@
 
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { count } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import { compileCollection } from "@plugins/network/plugins/live/server/testing";
 import { Rank } from "@plugins/primitives/plugins/rank/core";
@@ -51,8 +48,7 @@ function tagTreeBound(): number {
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "places_all" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "places_all" });
   const base = Date.now() - PLACE_COUNT * 1000;
   await t.db.insert(_places).values(
     placeIds.map((id, i) => ({

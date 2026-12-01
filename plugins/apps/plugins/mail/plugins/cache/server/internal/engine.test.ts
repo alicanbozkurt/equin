@@ -7,11 +7,8 @@ import {
   test,
 } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-protocol/core";
 import {
   clause,
@@ -43,8 +40,7 @@ const bo = { name: "Bo", address: "bo@x.test" };
 
 let t: TestDb;
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "mail_cache" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "mail_cache" });
 });
 afterAll(async () => {
   await t?.drop();

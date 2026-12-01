@@ -9,8 +9,14 @@ import {
 } from "@plugins/database/plugins/admin/server";
 import {
   parseTestDbName,
+  parseTestPoolDbName,
+  parseTestPoolRecord,
   TEST_DB_TTL_MS,
+  TEST_POOL_IDLE_TTL_MS,
 } from "@plugins/database/plugins/db-test-fixture/core";
+import { tryLeaseTestPoolDb } from "@plugins/database/plugins/db-test-fixture/server";
+import { queryRows } from "@plugins/database/plugins/sql-rows/core";
+import { getAdminPool } from "@plugins/database/plugins/admin/server";
 import { recordReport } from "@plugins/reports/plugins/engine/server";
 
 /**
@@ -48,7 +54,7 @@ import { recordReport } from "@plugins/reports/plugins/engine/server";
 export const testDbSweepJob = defineJob({
   name: "database.test-db-sweep",
   description:
-    "Drops throwaway test databases left behind by killed test runs, filing a report for each one dropped.",
+    "Drops throwaway test databases left behind by killed test runs, filing a report for each one dropped, and test-pool members nobody leased for 24 h.",
   // instant: a catalog query plus a `DROP DATABASE` per orphan — no subprocess,
   // no dump/restore.
   hold: "instant",
@@ -58,6 +64,7 @@ export const testDbSweepJob = defineJob({
   schedule: { cron: "23 * * * *" },
   async run() {
     const now = wallNow("retention");
+    await reclaimIdlePoolMembers(now);
     for (const name of await listDatabases()) {
       const minted = parseTestDbName(name);
       if (minted === null) continue;
@@ -82,3 +89,45 @@ export const testDbSweepJob = defineJob({
     }
   },
 });
+
+/**
+ * Drops test-pool members nobody leased for `TEST_POOL_IDLE_TTL_MS`: built for
+ * a migration set no checkout runs any more, or grown for a burst of parallel
+ * suites that ended. Taken under the member's lease, so no suite can be
+ * leasing it meanwhile. No report: an idle member is the pool shrinking, not a
+ * leak.
+ */
+async function reclaimIdlePoolMembers(now: number): Promise<void> {
+  const members = await queryRows(await getAdminPool(), {
+    sql: `SELECT datname::text AS name, shobj_description(oid, 'pg_database') AS comment FROM pg_database`,
+    row: z.object({ name: z.string(), comment: z.string().nullable() }),
+  });
+  for (const { name, comment } of members) {
+    if (parseTestPoolDbName(name) === null) continue;
+    // A member with no record yet is being built by its first lease: the
+    // lease below refuses it, or (a killed first lease) it is dropped.
+    const leasedAt = parseTestPoolRecord(comment)?.leasedAt ?? 0;
+    if (now - leasedAt < TEST_POOL_IDLE_TTL_MS) continue;
+    const lease = await tryLeaseTestPoolDb(name);
+    if (lease === null) continue;
+    try {
+      // Read again under the lease: a suite may have leased and released it
+      // since the listing.
+      const [current] = await queryRows(await getAdminPool(), {
+        sql: `SELECT shobj_description(oid, 'pg_database') AS comment FROM pg_database WHERE datname = $1`,
+        params: [name],
+        row: z.object({ comment: z.string().nullable() }),
+      });
+      if (current === undefined) continue;
+      const leasedNow = parseTestPoolRecord(current.comment)?.leasedAt ?? 0;
+      if (now - leasedNow < TEST_POOL_IDLE_TTL_MS) continue;
+      await dropDatabase({
+        unserved: name,
+        reason:
+          "a test-pool member nobody leased for a day: no backend boots on it",
+      });
+    } finally {
+      await lease.release();
+    }
+  }
+}

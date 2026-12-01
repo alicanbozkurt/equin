@@ -9,11 +9,8 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { eq } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
 import type { TrashEntry } from "../../core/schemas";
 import { consumeTrashEntry } from "./entry-lifecycle";
@@ -24,8 +21,7 @@ import { _trashEntries } from "./tables";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "trash_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "trash_test" });
 });
 
 afterAll(async () => {

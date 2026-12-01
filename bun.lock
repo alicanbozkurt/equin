@@ -2914,6 +2914,10 @@
       "name": "@equin/plugin-database-db-test-fixture",
       "version": "0.0.1",
     },
+    "plugins/database/plugins/db-test-fixture/plugins/migrated": {
+      "name": "@equin/plugin-database-db-test-fixture-migrated",
+      "version": "0.0.1",
+    },
     "plugins/database/plugins/db-test-fixture/plugins/sweep": {
       "name": "@equin/plugin-database-db-test-fixture-sweep",
       "version": "0.0.1",
@@ -10130,6 +10134,8 @@
     "@equin/plugin-database-connection": ["@equin/plugin-database-connection@workspace:plugins/database/plugins/connection"],
 
     "@equin/plugin-database-db-test-fixture": ["@equin/plugin-database-db-test-fixture@workspace:plugins/database/plugins/db-test-fixture"],
+
+    "@equin/plugin-database-db-test-fixture-migrated": ["@equin/plugin-database-db-test-fixture-migrated@workspace:plugins/database/plugins/db-test-fixture/plugins/migrated"],
 
     "@equin/plugin-database-db-test-fixture-sweep": ["@equin/plugin-database-db-test-fixture-sweep@workspace:plugins/database/plugins/db-test-fixture/plugins/sweep"],
 

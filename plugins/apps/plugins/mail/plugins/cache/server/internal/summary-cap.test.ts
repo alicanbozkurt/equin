@@ -8,11 +8,8 @@ import {
 } from "bun:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import {
   clause,
@@ -32,8 +29,7 @@ const ana = { name: "Ana", address: "ana@x.test" };
 
 let t: TestDb;
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "mail_summary_cap" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "mail_summary_cap" });
 });
 afterAll(async () => {
   await t?.drop();

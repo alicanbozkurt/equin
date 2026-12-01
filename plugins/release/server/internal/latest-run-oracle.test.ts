@@ -29,11 +29,8 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   createChangeFeedListener,
@@ -126,8 +123,7 @@ const FOREIGN_NS = "foreign-ns";
 const COMPOSITIONS = ["comp-a", "comp-b"] as const;
 
 beforeAll(async () => {
-  testDb = await createTestDb({ prefix: "release_latest_oracle" });
-  await runMigrations(testDb.db);
+  testDb = await createMigratedTestDb({ prefix: "release_latest_oracle" });
   // The collection's resources, compiled from the REAL declaration with the
   // options `release-runs-resource.ts` serves it with (its base predicate over
   // a fixed namespace: a test process declares none) — registered on the

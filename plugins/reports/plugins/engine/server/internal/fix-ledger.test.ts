@@ -16,11 +16,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { mountProducersForTest } from "@plugins/network/plugins/live/plugins/change-feed/server/testing";
 import {
   collectContributions,
@@ -71,8 +68,7 @@ describe("fix ledger (real DB)", () => {
       .orderBy(desc(_notifications.createdAt));
 
   beforeAll(async () => {
-    t = await createTestDb({ prefix: "report_fixes_test" });
-    await runMigrations(t.db);
+    t = await createMigratedTestDb({ prefix: "report_fixes_test" });
     unmount = mountProducersForTest([reportsProducer], { route: () => {} });
     collectContributions([
       {

@@ -32,11 +32,8 @@ import { z } from "zod";
 import { asc, eq, sql } from "drizzle-orm";
 import { Client, Pool, type QueryConfig } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { installRollups } from "@plugins/database/plugins/derived-tables/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
@@ -127,8 +124,7 @@ let countingPool: Pool;
 let countingDb: NodePgDatabase;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "page_doc_rank_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "page_doc_rank_test" });
   // `loadPages` reads each page's `editedAt` off the content rollup, which a
   // backend installs at boot (`installRollups` is the boot rollup install) — the same path.
   await installRollups(t.db, PAGE_ROLLUPS);

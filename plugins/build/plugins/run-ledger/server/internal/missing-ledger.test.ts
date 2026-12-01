@@ -10,8 +10,8 @@
  * outcome rather than failing a build the ledger is only observing.
  *
  * `createTestDb()` hands back an UNMIGRATED database by construction: the
- * fixture applies schema only when the caller calls `runMigrations` itself (as
- * `stale-holder.test.ts` does). Not calling it IS the scenario.
+ * real schema comes only from `createMigratedTestDb` (as
+ * `stale-holder.test.ts` uses). Not calling it IS the scenario.
  *
  * Run: `./equin test plugins/build/plugins/run-ledger`
  * (requires the running embedded cluster — `./equin build` first).
@@ -41,7 +41,7 @@ const NS = asNamespace("ledger-missing-test");
 let t: TestDb;
 
 beforeAll(async () => {
-  // NO runMigrations: this suite's whole subject is the tableless database.
+  // NOT createMigratedTestDb: this suite's whole subject is the tableless database.
   t = await createTestDb({ prefix: "build_runs_missing_test" });
 });
 

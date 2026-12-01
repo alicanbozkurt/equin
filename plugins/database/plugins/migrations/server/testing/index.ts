@@ -1,3 +1,4 @@
-// For DB test suites that build a throwaway database's own tables
-// (`createTestDb` + `runMigrations`). Boot runs `applySchemaLayer`.
-export { runMigrations } from "./run-migrations";
+// The migrations alone, no derived layer, in one transaction: the baseline of a
+// test database (`db-test-fixture/migrated`'s `createMigratedTestDb`). Boot runs
+// `applySchemaLayer`.
+export { runMigrations } from "../internal/runner";

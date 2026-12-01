@@ -18,12 +18,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { EnqueueTx } from "./registry";
 import { RESUME_KEYS, type ResumeInput } from "./resume-contract";
 import { resolveWait } from "./resume-job";
@@ -38,8 +35,7 @@ const TRIGGER_TABLE = "supervisedRun_ended_triggers";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "wait_trigger_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "wait_trigger_test" });
   await installDbTriggers(t.db, [waitTriggerLifetime]);
 });
 

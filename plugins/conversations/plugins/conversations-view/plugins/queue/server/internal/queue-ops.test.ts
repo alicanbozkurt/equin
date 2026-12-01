@@ -17,11 +17,8 @@ import {
   beforeEach,
 } from "bun:test";
 import { asc, eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
 import { Rank } from "@plugins/primitives/plugins/rank/core";
 import {
@@ -114,8 +111,7 @@ async function expectHttp(p: Promise<unknown>, status: number): Promise<void> {
 const unknownId = (): ConversationSectionId => conversationSectionIdKind.mint();
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "queue_sections_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "queue_sections_test" });
 });
 
 afterAll(async () => {

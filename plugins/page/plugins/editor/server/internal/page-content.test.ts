@@ -32,11 +32,8 @@ import {
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
 import { TrashEntrySchema } from "@plugins/infra/plugins/trash/core";
@@ -87,8 +84,7 @@ const textCalls: {
 }[] = [];
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "page_content_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "page_content_test" });
 });
 
 afterAll(async () => {

@@ -27,11 +27,8 @@ import {
   beforeEach,
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
 import { _trashEntries } from "@plugins/infra/plugins/trash/server";
@@ -59,8 +56,7 @@ let t: TestDb;
 const copyCalls: CopiedBlock[][] = [];
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "page_clipboard_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "page_clipboard_test" });
   collectContributions([
     {
       id: "page-clipboard-test",

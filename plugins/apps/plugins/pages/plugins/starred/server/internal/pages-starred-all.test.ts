@@ -11,11 +11,8 @@
 
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import { compileCollection } from "@plugins/network/plugins/live/server/testing";
 import { starredPages } from "../../shared/resources";
@@ -30,8 +27,7 @@ const LAST = `ps-${COUNT}`;
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "pages_starred_all" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "pages_starred_all" });
   await t.db.execute(sql`
     INSERT INTO page_blocks (id, page_id, parent_id, type, data, rank)
     SELECT 'ps-' || g, NULL, NULL, 'page',

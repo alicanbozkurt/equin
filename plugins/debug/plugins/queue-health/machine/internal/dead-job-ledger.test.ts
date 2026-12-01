@@ -10,11 +10,8 @@
  */
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { DeadJobDeath } from "@plugins/infra/plugins/jobs/machine";
 import type { DeadJobGroup } from "./dead-job-cause";
 import { _queueDeadJobsReported } from "../../server/internal/tables";
@@ -56,8 +53,7 @@ describe("dead-job ledger (real DB)", () => {
     );
 
   beforeAll(async () => {
-    t = await createTestDb({ prefix: "queue_dead_ledger_test" });
-    await runMigrations(t.db);
+    t = await createMigratedTestDb({ prefix: "queue_dead_ledger_test" });
   });
   afterAll(async () => {
     await t.drop();

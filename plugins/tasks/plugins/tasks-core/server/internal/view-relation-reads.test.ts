@@ -22,11 +22,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   buildViewDeps,
@@ -112,8 +109,7 @@ async function write(statement: string): Promise<Record<string, number>> {
 }
 
 beforeAll(async () => {
-  testDb = await createTestDb({ prefix: "tc_view_reads" });
-  await runMigrations(testDb.db);
+  testDb = await createMigratedTestDb({ prefix: "tc_view_reads" });
   await installTaskDerivedSchema(testDb.db);
   await testDb.db.execute(
     sql`CREATE TABLE lf_unrelated (id text PRIMARY KEY, n integer NOT NULL)`,

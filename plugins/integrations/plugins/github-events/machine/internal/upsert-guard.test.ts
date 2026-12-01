@@ -10,19 +10,15 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { _githubReleases, _githubRuns } from "../../server";
 import { newerAndDifferent } from "./upsert-guard";
 
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "gh_upsert_guard" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "gh_upsert_guard" });
 });
 
 afterAll(async () => {

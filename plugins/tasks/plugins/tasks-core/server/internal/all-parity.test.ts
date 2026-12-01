@@ -42,11 +42,8 @@ import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import { compileWindowQuery } from "@plugins/network/plugins/live/plugins/query-resource/server/testing";
@@ -208,8 +205,7 @@ async function seed(db: NodePgDatabase, n: number): Promise<void> {
 }
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "all_parity" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "all_parity" });
   // The rollups and the views, as a backend installs them.
   await installTaskDerivedSchema(t.db);
   await seed(t.db, 40);

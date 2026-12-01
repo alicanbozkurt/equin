@@ -9,11 +9,8 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { mountProducersForTest } from "@plugins/network/plugins/live/plugins/change-feed/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { clearCollectedContributions } from "@plugins/framework/plugins/server-core/core/testing";
@@ -55,8 +52,7 @@ describe("untrusted report sources", () => {
   let unmount: () => void;
 
   beforeAll(async () => {
-    t = await createTestDb({ prefix: "report_untrusted_test" });
-    await runMigrations(t.db);
+    t = await createMigratedTestDb({ prefix: "report_untrusted_test" });
     unmount = mountProducersForTest([reportsProducer], { route: () => {} });
     collectContributions([
       {

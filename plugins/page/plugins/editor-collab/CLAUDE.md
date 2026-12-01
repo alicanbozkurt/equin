@@ -55,9 +55,8 @@ Originated as Plan B (`research/2026-07-07-page-per-block-crdt-plan-b.md`).
 
 ## Tests
 
-`server/internal/doc-store.test.ts` (bun:test, real DB): provisions a throwaway
-database via `db-test-fixture` and applies the REAL migration chain with the
-db-parametrized `runMigrations(t.db)` — no hand-mirrored DDL. Requires the
+`server/internal/doc-store.test.ts` (bun:test, real DB): leases a test
+database holding the REAL migration chain (`createMigratedTestDb`) — no hand-mirrored DDL. Requires the
 running embedded cluster (`./equin build` first):
 
 ```bash

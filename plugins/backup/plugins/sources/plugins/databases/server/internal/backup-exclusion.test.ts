@@ -24,7 +24,7 @@ import {
   createTestDb,
   type TestDb,
 } from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
   backupDatabase,
   inspectBackup,
@@ -48,11 +48,10 @@ async function countRows(db: NodePgDatabase, table: string): Promise<number> {
 }
 
 beforeAll(async () => {
-  source = await createTestDb({ prefix: "bk_excl_src" });
+  source = await createMigratedTestDb({ prefix: "bk_excl_src" });
   restored = await createTestDb({ prefix: "bk_excl_dst" });
   dir = await mkdtemp(join(tmpdir(), "backup-exclusion-test-"));
   // The real schema, so `traces` and `tasks` carry their production DDL.
-  await runMigrations(source.db);
   await source.db.execute(sql`
     INSERT INTO traces (worktree, trigger_kind, trigger_label, duration_ms, threshold_ms, snapshot)
     VALUES ('test', 'span', 'slow thing', 1200, 1000, '{}'::jsonb)

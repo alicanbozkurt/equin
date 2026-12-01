@@ -11,11 +11,8 @@
  */
 
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import { compileCollection } from "@plugins/network/plugins/live/server/testing";
 import { eventSourceIdKind, eventSources } from "../../core";
@@ -31,8 +28,7 @@ const ids = Array.from({ length: COUNT }, () => eventSourceIdKind.mint());
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "event_sources_all" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "event_sources_all" });
   const base = Date.now() - COUNT * 1000;
   await t.db.insert(_eventSources).values(
     ids.map((id, i) => ({

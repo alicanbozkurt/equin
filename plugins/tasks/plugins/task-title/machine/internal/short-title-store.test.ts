@@ -13,11 +13,8 @@ import {
   test,
 } from "bun:test";
 import { eq } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { _tasks } from "@plugins/tasks/plugins/tasks-core/server";
 import { storeIfTitleUnchanged } from "./short-title-job";
 import { _tasksShortTitleExt } from "../../server/internal/tables";
@@ -27,8 +24,7 @@ setDefaultTimeout(120_000);
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "short_title_store_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "short_title_store_test" });
   await t.db.insert(_tasks).values({
     id: "task-s",
     clusterId: "task-s",

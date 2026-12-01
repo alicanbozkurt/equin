@@ -28,11 +28,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type {
   OpEvent,
   OpSummary,
@@ -161,8 +158,7 @@ const drain = (seedBytes?: number) =>
   drainOpLog({ db: t.db, path, seedBytes, chunkBytes: 64 });
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "opstore_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "opstore_test" });
 });
 
 afterAll(async () => {

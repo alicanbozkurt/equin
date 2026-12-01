@@ -1,58 +1,100 @@
 # db-test-fixture
 
-The sanctioned primitive for DB-backed test suites: `createTestDb()` provisions
-an isolated, throwaway database on the already-running gateway-owned Postgres
-cluster (via admin's public barrel — the same primitives `forkDatabase` and the
-backup sources use), hands back a drizzle handle plus a raw libpq connection
-string, and drops the database on `drop()`.
+The sanctioned primitive for DB-backed test suites. `createTestDb()` leases an
+isolated database on the running gateway-owned cluster and hands back a drizzle
+handle, its name and a libpq connection string; `drop()` gives it back.
 
-Use it whenever a suite must run **real SQL** (triggers, `NOTIFY`, `ON CONFLICT`
-upserts, ordering predicates) against a real Postgres in isolation, rather than a
-fake `db`. Pass a `prefix` so the ephemeral database stays identifiable in
-Postgres logs (e.g. `createTestDb({ prefix: "cf_test" })`).
-
-Import it from a `.test.ts` (or a check) via the server testing barrel:
-`import { createTestDb } from "@plugins/database/plugins/db-test-fixture/server/testing"`.
-
-**Need drizzle-tracked tables in the throwaway DB?** Do NOT hand-write mirror
-`CREATE TABLE` DDL in the test (it drifts from the real schema, and the
-`imperative-create-table-allowlisted` check rejects any raw `CREATE TABLE`
-outside the imperative allowlist). Apply the real migration chain instead — the
-runner is db-parametrized:
+Use it whenever a suite must run **real SQL** (triggers, `NOTIFY`, `ON CONFLICT`,
+ordering predicates) against a real Postgres in isolation. `prefix` labels the
+lease (recorded as the member's comment, see `\l+`).
 
 ```ts
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
-const t = await createTestDb({ prefix: "my_test" });
-await runMigrations(t.db); // the full real schema, exactly what production runs
+import { createTestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+const t = await createTestDb({ prefix: "cf_test" }); // empty `public`
+
+// The full real schema, exactly what production's migrations create:
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
+const m = await createMigratedTestDb({ prefix: "my_test" });
 ```
 
-Genuinely imperative tables keep their own DDL helpers (e.g. live-state-snapshot's
-`ensureSnapshotTable`), interpolating an `IMPERATIVE_PUBLIC_TABLES` constant.
-The `page/editor-collab` suite (`server/internal/doc-store.test.ts`) is the
-`runMigrations` precedent.
+Never hand-write mirror `CREATE TABLE` DDL (it drifts; the
+`imperative-create-table-allowlisted` check rejects it). Genuinely imperative
+tables keep their own DDL helpers (e.g. live-state-snapshot's
+`ensureSnapshotTable`).
+
+## A pool, never CREATE / DROP DATABASE per suite
+
+Members are `test_<n>__testpool` (`core/internal/pool-name.ts`), never dropped
+by a suite. Why: Postgres forces an immediate checkpoint on every `DROP DATABASE`
+(~18/min while tests ran, WAL mostly full-page images), and a throwaway per
+suite was ~1,500 files created and removed under `data-pg18/base/` (most of
+the machine's file events while fseventsd was saturated, Nov 30).
+
+- **Lease**: a session-held advisory lock on `postgres` (`server/internal/lease.ts`,
+  connection `test-db-lease`). A killed run releases it with its connection.
+  Prefers a free member already holding the wanted baseline; grows the pool
+  (smallest free index) when all are leased.
+- **Reset on lease** (`server/testing/reset.ts`), after ending every other
+  session on the member:
+  - same baseline key and the schema fingerprint unchanged → rows only:
+    non-kept tables emptied (`session_replication_role = replica`), vacuumed
+    to zero pages, sequences restarted. No file created or removed.
+  - otherwise → back to template1's state (user schemas, extensions, event
+    triggers, publications, large objects, casts, languages, database settings
+    dropped; a fresh `public`), then `baseline.build`. Anything left with a
+    user OID → the member is dropped and recreated, with a warning naming it.
+- **Fingerprint**: per database-local catalog, row count + every row's `xmin`
+  (any DDL, TRUNCATE or COMMENT moves it; VACUUM/ANALYZE's in-place updates
+  don't), the database's settings, and the kept tables' content.
+- **Record**: key, fingerprint, called sequences, last lease — the member's
+  `COMMENT ON DATABASE` (a shared catalog, invisible to the suite's schema).
+- A **baseline** (`TestDbBaseline`) is `{ key, build, keptTables }`; the key
+  must name everything `build` depends on (`migratedBaseline` hashes the
+  migration list), so a member is never reused across migration sets.
+- The `test-db-sweep` job drops members unleased for 24 h
+  (`TEST_POOL_IDLE_TTL_MS`), under their lease. It still reclaims legacy
+  `__testdb` throwaways (older checkouts mint them).
+
+A suite therefore sees a database whose tables are empty but not freshly
+created: OIDs, relfilenodes and `pg_stat_*` counters carry over. Don't assert on
+them.
 
 <!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->
 
 ## Plugin reference
 
 - Description: Shared throwaway-database fixture for DB-backed test suites.
+- Server:
+  - Uses: `database/connection.createDbClient`
+  - Exports (types): `TestPoolLease`
+  - Exports (values): `tryLeaseTestPoolDb`
 - Cross-plugin:
   - Imported by:
     - `backup/sources/databases`
     - `database/db-test-fixture/sweep`
 - Core:
-  - Exports (types): `TestDbName`
+  - Exports (types):
+    - `TestDbName`
+    - `TestPoolRecord`
   - Exports (values):
     - `parseTestDbName`
+    - `parseTestPoolDbName`
+    - `parseTestPoolRecord`
     - `TEST_DB_SUFFIX`
     - `TEST_DB_TTL_MS`
+    - `TEST_POOL_IDLE_TTL_MS`
+    - `TEST_POOL_LEASE_CLASS`
+    - `TEST_POOL_SUFFIX`
+    - `testPoolDbName`
+    - `testPoolRecordSchema`
 - Test helpers:
   - Server: `@plugins/database/plugins/db-test-fixture/server/testing`
-    - `createTestDb` — Provision a throwaway database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`.
-    - Types: `CreateTestDbOptions`, `TestDb`
+    - `createTestDb` — Lease an isolated database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`.
+    - Types: `CreateTestDbOptions`, `TestDb`, `TestDbBaseline`
   - Core: `@plugins/database/plugins/db-test-fixture/core/testing`
     - `mintTestDbName` — `<prefix>_<pid>_<base36 mintedAt>__testdb`.
 - Sub-plugins:
+  - **`migrated`** [test helpers] — createMigratedTestDb: a leased test database holding every migration (the real schema), reused across suites with only its rows cleared while its schema is untouched.
   - **`sweep`** — Reclaims throwaway test databases left behind when a test process is killed before its afterAll can drop them — the backstop half of createTestDb's lifetime, since a hook cannot run in a process…
   - **`worktree-db`** [test helpers] — Rolled-back-transaction harness for suites that must drive the REAL worktree DB (derived views included) rather than a throwaway: one scenario per transaction, always rolled back, with the…
 

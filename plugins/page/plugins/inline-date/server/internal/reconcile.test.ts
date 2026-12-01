@@ -22,11 +22,8 @@ import {
   beforeEach,
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import {
   installQueueSchema,
@@ -63,8 +60,7 @@ const REMINDER_ID = "11111111-2222-4333-8444-555555555555";
 const FIRE_AT = "2030-06-17T09:00:00.000Z";
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "reminders_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "reminders_test" });
   await installQueueSchema(t.connectionString);
   // The reconcile enqueues the fire job its plugin registers.
   await registerPluginJobs(["page/plugins/inline-date"]);

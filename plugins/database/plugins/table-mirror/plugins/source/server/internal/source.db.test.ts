@@ -14,11 +14,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { Client } from "pg";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type {
   MirrorChange,
   MirrorChangesPage,
@@ -84,9 +81,8 @@ let t: TestDb;
 let db: NodePgDatabase;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "tm_source" });
+  t = await createMigratedTestDb({ prefix: "tm_source" });
   db = t.db;
-  await runMigrations(db);
   await db.execute(
     sql.raw(`
     CREATE TABLE tm_parent (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL,

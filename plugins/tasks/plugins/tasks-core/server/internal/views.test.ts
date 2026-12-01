@@ -36,11 +36,8 @@ import {
   setDefaultTimeout,
 } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
 import { compileCreateView } from "@plugins/database/plugins/derived-views/core";
 import { installRollups } from "@plugins/database/plugins/derived-tables/server/testing";
@@ -57,9 +54,8 @@ let t: TestDb;
 setDefaultTimeout(120_000);
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "tv_test" });
+  t = await createMigratedTestDb({ prefix: "tv_test" });
   // The real migration chain — the real base tables, FKs and cascades.
-  await runMigrations(t.db);
 
   // The migration chain still contains the historical CREATE VIEW statements
   // from before plain views became derived code, so drop whatever it left

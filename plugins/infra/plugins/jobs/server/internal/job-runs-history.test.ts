@@ -11,11 +11,8 @@
 
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import { compileWindowQuery } from "@plugins/network/plugins/live/plugins/query-resource/server/testing";
 import { compileCollection } from "@plugins/network/plugins/live/server/testing";
@@ -30,8 +27,7 @@ const COUNT = 250;
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "job_runs_history" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "job_runs_history" });
   // A ring of 20 per job name, run `g` finishing `g` seconds after the epoch
   // base — so run 1 is the oldest. Each waited 250 ms for a slot, and came
   // from graphile job `100 + g`.

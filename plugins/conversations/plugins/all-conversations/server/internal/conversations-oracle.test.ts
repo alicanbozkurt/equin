@@ -43,11 +43,8 @@
 import { defineMandate } from "@plugins/tasks/plugins/orchestration/plugins/mandate/plugins/policy/core";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   createChangeFeedListener,
@@ -160,8 +157,7 @@ const tupleKey = (key: string, params: ResourceParams) =>
   `${key} ${JSON.stringify(params)}`;
 
 beforeAll(async () => {
-  testDb = await createTestDb({ prefix: "conv_lists_oracle" });
-  await runMigrations(testDb.db);
+  testDb = await createMigratedTestDb({ prefix: "conv_lists_oracle" });
   const db = testDb.db as unknown as QueryDb;
   // Both collections, compiled from the REAL declarations with the options
   // `collection.ts` serves them with, against this database — registered on

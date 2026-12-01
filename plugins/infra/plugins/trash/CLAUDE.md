@@ -114,8 +114,7 @@ await trashWithUndo({
 
 ## Tests
 
-`server/internal/trash.test.ts` (bun:test, real DB via `db-test-fixture` +
-`runMigrations`) — requires the running embedded cluster (`./equin build`
+`server/internal/trash.test.ts` (bun:test, real DB via `createMigratedTestDb`) — requires the running embedded cluster (`./equin build`
 first):
 
 ```bash

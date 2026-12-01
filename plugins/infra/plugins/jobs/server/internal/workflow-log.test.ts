@@ -20,11 +20,8 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { NonRetryableError } from "./non-retryable";
 import { _jobSteps, _jobWaits } from "./tables";
 import {
@@ -129,8 +126,7 @@ describe("deleteWorkflowLog", () => {
   let t: TestDb;
 
   beforeAll(async () => {
-    t = await createTestDb({ prefix: "workflow_log_test" });
-    await runMigrations(t.db);
+    t = await createMigratedTestDb({ prefix: "workflow_log_test" });
   });
 
   afterAll(async () => {

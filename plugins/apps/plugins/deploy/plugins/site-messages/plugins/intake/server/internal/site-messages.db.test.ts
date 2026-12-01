@@ -12,11 +12,8 @@ import {
   test,
 } from "bun:test";
 import { eq } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { sweepExpired } from "@plugins/infra/plugins/retention/server/testing";
 import type {
   ResendEmail,
@@ -46,8 +43,7 @@ let t: TestDb;
 let enqueued: SiteMessageId[];
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "site_messages_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "site_messages_test" });
 });
 
 afterAll(async () => {

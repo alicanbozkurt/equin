@@ -46,12 +46,9 @@ import {
 import { inArray, sql } from "drizzle-orm";
 import { Pool } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { worktreeDbScenario } from "@plugins/database/plugins/db-test-fixture/plugins/worktree-db/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { _tasks } from "../tables";
 import type { DbExecutor } from "../status-batch";
 import {
@@ -152,10 +149,9 @@ describe("the cluster triggers", () => {
   const D = "clu-d";
 
   beforeAll(async () => {
-    t = await createTestDb({ prefix: "clusters_test" });
+    t = await createMigratedTestDb({ prefix: "clusters_test" });
     // The REAL schema via the db-parametrized runner, then the trigger set the
     // boot schema layer installs — no hand-mirrored DDL to drift.
-    await runMigrations(t.db);
     await installDbTriggers(t.db, [taskClusterTriggers]);
     poolA = new Pool({ connectionString: t.connectionString, max: 1 });
     poolB = new Pool({ connectionString: t.connectionString, max: 1 });

@@ -13,11 +13,8 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import * as Y from "yjs";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { yDocContent } from "@plugins/primitives/plugins/collab-doc/core";
 import {
   plainOf,
@@ -39,11 +36,10 @@ import { initBlockDoc, loadBlockDocs, mergeBlockDocUpdate } from "./doc-store";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "ec_test" });
+  t = await createMigratedTestDb({ prefix: "ec_test" });
   // The REAL schema, via the real migration chain (db-parametrized runner) — no
   // hand-mirrored DDL to drift, and the page_blocks FK + ON DELETE CASCADE are
   // exactly what production applies.
-  await runMigrations(t.db);
 });
 
 afterAll(async () => {

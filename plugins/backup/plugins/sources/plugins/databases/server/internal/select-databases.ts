@@ -1,5 +1,8 @@
 import { isForkTempName } from "@plugins/database/plugins/admin/server";
-import { parseTestDbName } from "@plugins/database/plugins/db-test-fixture/core";
+import {
+  parseTestDbName,
+  parseTestPoolDbName,
+} from "@plugins/database/plugins/db-test-fixture/core";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import {
   classifyNamespace,
@@ -13,7 +16,8 @@ import {
 // are backed up, a worktree's fork is disposable, an orphan is named on the
 // run card so a person can drop it). Two more kinds exist only on the cluster:
 //
-//   - `test` — a throwaway test database (`parseTestDbName`, swept hourly).
+//   - `test` — a test database: a legacy throwaway (`parseTestDbName`) or a
+//     test-pool member (`parseTestPoolDbName`), both swept hourly.
 //   - `fork-temp` — a fork's in-flight temp (`isForkTempName`, swept).
 //
 // Neither is backed up; both are counted on the run card.
@@ -33,7 +37,8 @@ export async function classifyDatabase(
   name: string,
   hasMarker: (ns: Namespace) => Promise<boolean>,
 ): Promise<DatabaseKind> {
-  if (parseTestDbName(name) !== null) return "test";
+  if (parseTestDbName(name) !== null || parseTestPoolDbName(name) !== null)
+    return "test";
   if (isForkTempName(name)) return "fork-temp";
   return classifyNamespace(name, hasMarker);
 }

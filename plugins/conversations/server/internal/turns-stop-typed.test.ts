@@ -20,11 +20,8 @@ import {
   type DatabaseDriverImpl,
   type Db,
 } from "@plugins/database/server";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
 import { installTaskDerivedSchema } from "@plugins/tasks/plugins/tasks-core/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
@@ -128,8 +125,7 @@ const fakeRuntime = partialFake<ConversationRuntime>("ConversationRuntime", {
 });
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "turns_stop_typed_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "turns_stop_typed_test" });
   await installTaskDerivedSchema(t.db);
   await Runtime.define(fakeRuntime).register();
 });

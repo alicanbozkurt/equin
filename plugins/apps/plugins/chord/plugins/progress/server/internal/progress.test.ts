@@ -20,11 +20,8 @@ import {
   test,
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { ChordToken } from "@plugins/apps/plugins/chord/plugins/song-index/core";
 import type { RecordedBlanks } from "@plugins/apps/plugins/chord/plugins/curriculum/core";
 import {
@@ -53,8 +50,7 @@ const LISTED: ReadonlySet<ChordToken> = new Set([I, IV, V]);
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "chord_progress_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "chord_progress_test" });
 });
 
 afterAll(async () => {

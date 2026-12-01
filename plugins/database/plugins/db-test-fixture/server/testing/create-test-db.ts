@@ -1,93 +1,266 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { Pool } from "pg";
+import { z } from "zod";
 import {
-  ensureDatabase,
+  databaseExists,
   dropDatabase,
+  ensureDatabase,
+  getAdminPool,
   openShortLivedClient,
 } from "@plugins/database/plugins/admin/server";
 import {
   buildConnectionString,
-  readDatabaseConfigSync,
+  loadDatabaseConfig,
 } from "@plugins/database/core";
-import { mintTestDbName } from "../../core/internal/scratch-name";
+import { queryRows } from "@plugins/database/plugins/sql-rows/core";
+import {
+  parseTestPoolDbName,
+  parseTestPoolRecord,
+  testPoolDbName,
+  TEST_POOL_SUFFIX,
+  type TestPoolRecord,
+} from "../../core/internal/pool-name";
+import { tryLeaseTestPoolDb, type TestPoolLease } from "../internal/lease";
+import {
+  calledSequences,
+  clearRows,
+  endOtherSessions,
+  fingerprint,
+  leftAfterReset,
+  resetToTemplate,
+} from "./reset";
 
-// A throwaway, isolated database on the ALREADY-RUNNING gateway-owned cluster,
-// for DB-backed test suites. The whole value of these tests is running the REAL
-// SQL (triggers, NOTIFY, xid8 monotonicity, ON CONFLICT upsert, text[] round-trip,
-// replay ordering) against a real Postgres — a fake `db` would prove nothing — so
-// we provision an isolated database via admin's public barrel (the same primitives
-// forkDatabase / the backup sources use), hand back a drizzle handle plus a raw
-// libpq connection string, and drop the database after.
+// An isolated database on the ALREADY-RUNNING gateway-owned cluster, for
+// DB-backed test suites that must run REAL SQL (triggers, NOTIFY, xid8,
+// ON CONFLICT, …) — a fake `db` would prove nothing.
 //
-// `drop()` is the FAST path, not the guarantee. It runs in the suite's `afterAll`
-// and so reclaims the database on every path the process survives — and on no
-// other. The backstop for a killed run is the name itself: it is minted through
-// `mintTestDbName`, which stamps it disposable and dated, and the
-// `database.test-db-sweep` job (db-test-fixture/plugins/sweep) reclaims what a
-// dead process left behind. See `../../core/internal/scratch-name.ts`.
+// It is a LEASED member of a pool (`test_<n>__testpool`), never created and
+// dropped per suite: Postgres forces a checkpoint on every DROP DATABASE, and
+// a throwaway per suite was ~1,500 files created and removed. The lease resets
+// the member in place first (./reset.ts):
+//
+//   - it holds this suite's baseline (same key) and the last suite changed no
+//     schema (same fingerprint) → only its rows are cleared;
+//   - otherwise → back to template1's state, then the baseline is built.
+//
+// The lease is a session-held advisory lock (../internal/lease.ts): a killed
+// run releases it with its connection, and the next lease resets the member.
+
+/**
+ * A state every leased database starts from, built once per member and kept
+ * across leases while no suite changes its schema.
+ */
+export interface TestDbBaseline {
+  /** Names what `build` leaves, as a function of its inputs (e.g. the migration list's hashes). */
+  readonly key: string;
+  build(db: NodePgDatabase): Promise<void>;
+  /** Tables whose rows `build` writes (unqualified names in `public`): kept across leases, checked unchanged. */
+  readonly keptTables: readonly string[];
+}
+
 export interface TestDb {
-  /** The throwaway database's name, for a suite that builds its own pools on it. */
+  /** The leased database's name, for a suite that builds its own pools on it. */
   name: string;
   db: NodePgDatabase;
   /**
-   * Raw libpq connection string to THIS test database, for suites that open their
+   * Raw libpq connection string to THIS database, for suites that open their
    * own `new Client({ connectionString })` (e.g. a dedicated LISTEN connection).
-   * Same format `openShortLivedClient` uses internally, so a raw pg.Client
-   * connects with it identically.
    */
   connectionString: string;
+  /** Close the handle and give the database back to the pool (the next lease resets it). */
   drop(): Promise<void>;
 }
 
 export interface CreateTestDbOptions {
-  /**
-   * Short prefix for the generated database name so it stays identifiable in
-   * Postgres logs / `\l` output (e.g. `"cf_test"` for the change-feed suite).
-   * Defaults to `"db_test"`.
-   */
+  /** The suite's label, recorded on the member (`\l+`) as who leased it last. Defaults to `"db_test"`. */
   prefix?: string;
+  /** The state to start from; none means template1's (an empty `public`). */
+  baseline?: TestDbBaseline;
 }
 
-/** Provision a throwaway database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`. */
+/** Lease an isolated database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`. */
 export async function createTestDb(
   options: CreateTestDbOptions = {},
 ): Promise<TestDb> {
   const prefix = options.prefix ?? "db_test";
-  // Unique per run: pid disambiguates parallel test processes, the base-36
-  // timestamp disambiguates repeated runs within one process. `Date.now()` /
-  // `process.pid` are available under bun:test (the `Date.now` ban is a
-  // Workflow-script constraint only). Both facts, and the disposable-marker
-  // suffix, are composed by the one module the sweep reads them back with.
-  const name = mintTestDbName(prefix, process.pid, Date.now());
-
+  const baseline = options.baseline ?? null;
+  let lease: TestPoolLease;
   try {
-    await ensureDatabase(name);
+    lease = await leaseMember(baseline?.key ?? null);
   } catch (err) {
-    // Loud, actionable failure — never a silent skip. If the cluster isn't up,
-    // ensureDatabase can't reach `postgres` to CREATE the throwaway database.
+    // Loud, actionable failure — never a silent skip.
     const detail = err instanceof Error ? err.message : String(err);
     throw new Error(
-      `createTestDb: could not provision throwaway database "${name}". ` +
-        `These tests require a running embedded Postgres cluster — run ./equin build first. (${detail})`,
+      `createTestDb: could not lease a test database. These tests require a ` +
+        `running embedded Postgres cluster — run ./equin build first. (${detail})`,
     );
   }
 
-  const pool = await openShortLivedClient(name);
-  const db = drizzle(pool);
-  const connectionString = buildConnectionString(
-    readDatabaseConfigSync().connection,
-    name,
-  );
+  let pool: Pool | null = null;
+  let connectionString: string;
+  try {
+    await prepareMember(lease.name, baseline, `${prefix} pid ${process.pid}`);
+    connectionString = buildConnectionString(
+      (await loadDatabaseConfig()).connection,
+      lease.name,
+    );
+    pool = await openShortLivedClient(lease.name);
+  } catch (err) {
+    try {
+      if (pool) await pool.end();
+    } finally {
+      await lease.release();
+    }
+    throw err;
+  }
 
+  const open = pool;
   return {
-    name,
-    db,
+    name: lease.name,
+    db: drizzle(open),
     connectionString,
     async drop() {
-      await pool.end();
-      await dropDatabase({
-        unserved: name,
-        reason: "a test's throwaway database: no backend boots on it",
-      });
+      try {
+        await open.end();
+        // What `DROP DATABASE … WITH (FORCE)` did: no client the suite left
+        // open (a LISTEN, a worker) outlives it into the next lease.
+        const member = await openShortLivedClient(lease.name);
+        try {
+          await endOtherSessions(member);
+        } finally {
+          await member.end();
+        }
+      } finally {
+        await lease.release();
+      }
     },
   };
+}
+
+/**
+ * A free member, preferring one that already holds `key`, then one with no
+ * baseline, then any; a new one (the smallest free index) when all are leased.
+ */
+async function leaseMember(key: string | null): Promise<TestPoolLease> {
+  const rows = await queryRows(await getAdminPool(), {
+    sql: `SELECT datname::text AS name, shobj_description(oid, 'pg_database') AS comment
+          FROM pg_database WHERE right(datname, ${TEST_POOL_SUFFIX.length}) = $1`,
+    params: [TEST_POOL_SUFFIX],
+    row: z.object({ name: z.string(), comment: z.string().nullable() }),
+  });
+  const rank = (comment: string | null): number => {
+    const record = parseTestPoolRecord(comment);
+    if (record?.key === key) return 0;
+    return record === null || record.key === null ? 1 : 2;
+  };
+  const members = rows
+    .map((r) => ({
+      name: r.name,
+      index: parseTestPoolDbName(r.name)!,
+      rank: rank(r.comment),
+    }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index);
+  for (const m of members) {
+    const lease = await tryLeaseTestPoolDb(m.name);
+    if (lease === null) continue;
+    // The sweep drops a member only under its lease, so it may have dropped
+    // this one between the listing and the lock.
+    if (await databaseExists(m.name)) return lease;
+    await lease.release();
+  }
+  const taken = new Set(members.map((m) => m.index));
+  for (let index = 0; ; index++) {
+    if (taken.has(index)) continue;
+    const name = testPoolDbName(index);
+    const lease = await tryLeaseTestPoolDb(name);
+    if (lease === null) continue; // another process is creating it
+    try {
+      await ensureDatabase(name);
+    } catch (err) {
+      await lease.release();
+      throw err;
+    }
+    return lease;
+  }
+}
+
+/** Reset the leased member for this suite and record what it now holds. */
+async function prepareMember(
+  name: string,
+  baseline: TestDbBaseline | null,
+  leasedBy: string,
+): Promise<void> {
+  const record = await readRecord(name);
+  const kept = baseline?.keptTables ?? [];
+  let member: Pool | null = await openShortLivedClient(name);
+  try {
+    await endOtherSessions(member);
+    let next: TestPoolRecord;
+    if (
+      record !== null &&
+      record.key === (baseline?.key ?? null) &&
+      (await fingerprint(member, kept)) === record.fingerprint
+    ) {
+      await clearRows(member, kept, record.sequences);
+      next = record;
+    } else {
+      await resetToTemplate(member, name);
+      const left = await leftAfterReset(member);
+      if (left.length > 0) {
+        // Something the reset does not know how to take away: start this
+        // member over (a forced checkpoint, as every suite once paid).
+        console.warn(
+          `createTestDb: ${name} kept ${left.join(", ")} after its reset; recreating it. ` +
+            `Teach db-test-fixture's resetToTemplate to drop it.`,
+        );
+        const ended = member;
+        member = null;
+        await ended.end();
+        await dropDatabase({
+          unserved: name,
+          reason: "a leased test-pool member its reset could not clean",
+        });
+        await ensureDatabase(name);
+        member = await openShortLivedClient(name);
+      }
+      if (baseline) await baseline.build(drizzle(member));
+      next = {
+        v: 1,
+        key: baseline?.key ?? null,
+        fingerprint: await fingerprint(member, kept),
+        sequences: await calledSequences(member),
+        leasedAt: 0,
+        leasedBy: "",
+      };
+    }
+    await writeRecord(member, name, {
+      ...next,
+      leasedAt: Date.now(),
+      leasedBy,
+    });
+  } finally {
+    await member?.end();
+  }
+}
+
+async function readRecord(name: string): Promise<TestPoolRecord | null> {
+  const rows = await queryRows(await getAdminPool(), {
+    sql: `SELECT shobj_description(oid, 'pg_database') AS comment FROM pg_database WHERE datname = $1`,
+    params: [name],
+    row: z.object({ comment: z.string().nullable() }),
+  });
+  return parseTestPoolRecord(rows[0]?.comment ?? null);
+}
+
+async function writeRecord(
+  member: Pool,
+  name: string,
+  record: TestPoolRecord,
+): Promise<void> {
+  const [stmt] = await queryRows(member, {
+    sql: "SELECT format('COMMENT ON DATABASE %I IS %L', $1::text, $2::text) AS stmt",
+    params: [name, JSON.stringify(record)],
+    row: z.object({ stmt: z.string() }),
+  });
+  await member.query(stmt!.stmt);
 }

@@ -26,11 +26,8 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   createChangeFeedListener,
@@ -132,8 +129,7 @@ async function insertSource(id: string): Promise<void> {
 }
 
 beforeAll(async () => {
-  testDb = await createTestDb({ prefix: "events_runs_oracle" });
-  await runMigrations(testDb.db);
+  testDb = await createMigratedTestDb({ prefix: "events_runs_oracle" });
   // The collection's resources, compiled from the REAL declaration with the
   // options `resources.ts` serves it with, against this database — registered
   // on the suite's runtime `routeChange` feeds, every loader run recorded.

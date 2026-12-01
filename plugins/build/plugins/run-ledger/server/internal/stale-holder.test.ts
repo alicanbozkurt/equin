@@ -35,11 +35,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { HARD_KILL_EXIT_CODE } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
 import {
   worktreeArtifacts,
@@ -68,8 +65,7 @@ const priorDataRoot = readEnv("DIR");
 beforeAll(async () => {
   // DB first: the admin connection config is resolved (and cached) before the
   // data root is pointed at the temp dir below.
-  t = await createTestDb({ prefix: "build_runs_settle_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "build_runs_settle_test" });
   dataRoot = mkdtempSync(join(tmpdir(), "sg-ledger-settle-"));
   // `worktreesDir()` reads this on every call, so the run-marker paths resolve
   // under the temp root for the rest of the suite.

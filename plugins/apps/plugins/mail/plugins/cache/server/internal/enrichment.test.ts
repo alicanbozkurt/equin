@@ -9,11 +9,8 @@ import {
 } from "bun:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
   and as fAnd,
   clause,
@@ -55,8 +52,7 @@ const logo = {
 
 let t: TestDb;
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "mail_enrich" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "mail_enrich" });
 });
 afterAll(async () => {
   await t?.drop();

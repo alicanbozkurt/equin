@@ -7,11 +7,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { asc, eq } from "drizzle-orm";
 import { RESULTS_KEPT_PER_FILE } from "../../core";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { TestRunRecord } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
 import { capResults } from "./cap-job";
 import { ingestRunRecord } from "./ingest-record";
@@ -30,8 +27,7 @@ let t: TestDb;
 const OWN = "main-ns";
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "debug_tests_status" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "debug_tests_status" });
 });
 
 afterAll(async () => {

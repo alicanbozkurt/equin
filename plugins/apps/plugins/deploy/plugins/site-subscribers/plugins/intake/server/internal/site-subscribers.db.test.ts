@@ -13,11 +13,8 @@ import {
   test,
 } from "bun:test";
 import { eq } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { sweepExpired } from "@plugins/infra/plugins/retention/server/testing";
 import { SUBSCRIBER_SPAM_RETENTION_DAYS } from "../../core";
 import { SubscribeBodySchema } from "../../core/internal/subscribe";
@@ -32,8 +29,7 @@ const NOW = new Date("2026-11-30T12:00:00Z");
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "site_subscribers_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "site_subscribers_test" });
 });
 
 afterAll(async () => {

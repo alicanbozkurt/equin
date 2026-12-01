@@ -16,11 +16,8 @@ import {
   test,
 } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { readHistory, readHourHistory, recordWindow } from "./baseline-store";
 import {
   bucketOf,
@@ -40,8 +37,7 @@ const at = (day: number, hour: number, minute = 30) =>
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "op_rate_store" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "op_rate_store" });
 });
 
 afterAll(async () => {

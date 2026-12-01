@@ -20,11 +20,8 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { asc, eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { _blocks } from "./tables";
 import { liveBlocks } from "./live-blocks";
 import { BLOCK_WIRE_COLUMNS } from "./wire-columns";
@@ -32,8 +29,7 @@ import { BLOCK_WIRE_COLUMNS } from "./wire-columns";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "live_blocks_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "live_blocks_test" });
   // Two live root blocks and one trashed one. Raw SQL: the point is to read
   // back through drizzle what Postgres holds, not what a drizzle write encoded.
   // `rank` values are deliberately mixed-case: `rank_text` is a C-collation

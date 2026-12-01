@@ -27,11 +27,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
   _attempts,
   _conversations,
@@ -53,8 +50,7 @@ let t: TestDb;
 let projects: string;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "usage_session_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "usage_session_test" });
   projects = await mkdtemp(join(tmpdir(), "usage-sessions-"));
   await t.db.insert(_tasks).values({
     id: "task-s",

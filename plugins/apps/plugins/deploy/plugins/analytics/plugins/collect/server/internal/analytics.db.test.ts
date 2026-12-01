@@ -19,11 +19,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TransactionRollbackError, and, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import {
@@ -184,8 +181,7 @@ beforeAll(async () => {
   );
   countries = createIpCountryLookup(() => snapshotPath);
 
-  t = await createTestDb({ prefix: "analytics_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "analytics_test" });
 
   // Visitor A, visit 1: HN → / → /harness, opens Improve, reads /harness a minute.
   await hit(

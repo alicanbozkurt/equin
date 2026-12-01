@@ -20,11 +20,8 @@ import {
   test,
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { createFanOutGate } from "@plugins/reports/server";
 import type { StallClient } from "@plugins/reports/plugins/main-thread-stall/core";
 import {
@@ -61,8 +58,7 @@ const crashKind: IntakeKind = {
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "site_reports_load" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "site_reports_load" });
 });
 
 afterAll(async () => {

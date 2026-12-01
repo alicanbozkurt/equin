@@ -10,11 +10,8 @@ import {
   expect,
   test,
 } from "bun:test";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
   defineSiteFeed,
   siteFeedEntryIdKind,
@@ -33,8 +30,7 @@ const feed = defineSiteFeed({
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "site_feeds_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "site_feeds_test" });
 });
 
 afterAll(async () => {

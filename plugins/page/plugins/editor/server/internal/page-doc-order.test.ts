@@ -40,11 +40,8 @@ import {
 } from "@plugins/framework/plugins/server-core/core/testing";
 import { compileCollection } from "@plugins/network/plugins/live/server/testing";
 import { pagesTree } from "../../core/resources";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { installRollups } from "@plugins/database/plugins/derived-tables/server/testing";
 import { recordTrashEntry } from "@plugins/infra/plugins/trash/server";
 import {
@@ -81,8 +78,7 @@ const toggleBlockStub = defineBlock({
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "page_doc_order_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "page_doc_order_test" });
   // `loadPages` reads each page's `editedAt` off the content rollup, which a
   // backend installs at boot (`installRollups` is the boot rollup install) — the same path.
   await installRollups(t.db, PAGE_ROLLUPS);

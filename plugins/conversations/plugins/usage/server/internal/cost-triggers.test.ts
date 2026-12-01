@@ -18,11 +18,8 @@ import {
   test,
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import { writeAtomically } from "@plugins/database/server";
 import {
@@ -61,8 +58,7 @@ const flat = (rate: number) => ({
 });
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "usage_cost_triggers_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "usage_cost_triggers_test" });
   await installSpendHoursView(t.db);
   await installDbTriggers(t.db, [usageCostTriggers]);
   await t.db.insert(_tasks).values({

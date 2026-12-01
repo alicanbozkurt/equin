@@ -24,11 +24,8 @@ import {
 import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
 import { wrapEventTurn } from "../../core/event-envelope";
 import { turnIdKind } from "../../core/id-kind";
@@ -64,8 +61,7 @@ let conn: NodePgDatabase;
 setDefaultTimeout(120_000);
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "turn_ledger_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "turn_ledger_test" });
   pool = new Pool({ connectionString: t.connectionString, max: 6 });
   conn = drizzle(pool);
 });

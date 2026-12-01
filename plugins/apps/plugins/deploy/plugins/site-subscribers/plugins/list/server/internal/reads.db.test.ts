@@ -6,11 +6,8 @@
  * run on site-mirror's copy, whose search_path names the copy's table instead.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
 import { siteSubscriberIdKind } from "@plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake/core";
 import { siteSubscribers } from "@plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake/server";
@@ -46,8 +43,7 @@ const where = (...more: Filter[]): Filter =>
   more.length === 0 ? scope : { and: [scope, ...more] };
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "site_subscribers_list_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "site_subscribers_list_test" });
   // Three addresses at one instant (the id breaks the tie), one before, one after.
   const rows = (
     [

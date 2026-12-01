@@ -11,19 +11,15 @@ import {
   expect,
   test,
 } from "bun:test";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { siteReportLedger } from "./ledger";
 import { siteReportImports } from "./tables";
 
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "site_report_ledger" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "site_report_ledger" });
 });
 
 afterAll(async () => {

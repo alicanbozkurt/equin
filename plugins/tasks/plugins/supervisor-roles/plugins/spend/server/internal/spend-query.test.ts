@@ -14,11 +14,8 @@ import {
   test,
 } from "bun:test";
 import { sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { UNKNOWN_ACCOUNT } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/core";
 import { recordPriceVersion } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server";
 import { installSpendHoursView } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
@@ -75,8 +72,7 @@ async function spend(
 }
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "supervisors_spend_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "supervisors_spend_test" });
   await installSpendHoursView(t.db);
   // A role with two sessions; the second has a worker.
   await t.db.execute(

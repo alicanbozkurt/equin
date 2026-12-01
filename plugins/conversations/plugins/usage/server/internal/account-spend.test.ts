@@ -12,11 +12,8 @@ import {
   setDefaultTimeout,
   test,
 } from "bun:test";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { writeAtomically } from "@plugins/database/server";
 import { usageLedgerUpsert } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/server";
 import type { SpendSource } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/core";
@@ -53,8 +50,7 @@ const use = (
 });
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "usage_account_spend_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "usage_account_spend_test" });
   await installSpendHoursView(t.db);
   await writeAtomically(t.db, [
     usageLedgerUpsert(t.db, [

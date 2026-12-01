@@ -30,11 +30,8 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, inArray, isNull } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
   assertRouteTablesCovered,
   createChangeRouter,
@@ -126,8 +123,7 @@ const tupleKey = (key: string, params: ResourceParams) =>
   `${key} ${JSON.stringify(params)}`;
 
 beforeAll(async () => {
-  testDb = await createTestDb({ prefix: "reports_oracle" });
-  await runMigrations(testDb.db);
+  testDb = await createMigratedTestDb({ prefix: "reports_oracle" });
   // The collection's three resources, compiled from the REAL declaration with
   // the options `list-resource.ts` serves it with, against this database —
   // registered on the suite's runtime `routeChange` feeds, every loader

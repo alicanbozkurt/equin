@@ -2,11 +2,8 @@ import { getTableName, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { snapshotWatermark } from "@plugins/database/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
@@ -226,11 +223,10 @@ async function until(cond: () => boolean, what: () => string): Promise<void> {
 export async function createTreeOracle(
   options: TreeOracleOptions,
 ): Promise<TreeOracle> {
-  const testDb: TestDb = await createTestDb({ prefix: options.prefix });
+  const testDb: TestDb = await createMigratedTestDb({ prefix: options.prefix });
   const client = new Client({ connectionString: testDb.connectionString });
   await client.connect();
   const db = drizzle(client);
-  await runMigrations(testDb.db);
   await installTaskDerivedSchema(testDb.db);
   // Re-installed together with this plugin's own, as one boot installs every
   // declared rollup: the per-table trigger signatures then cover them all.

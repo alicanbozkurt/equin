@@ -27,11 +27,8 @@ import {
   afterEach,
 } from "bun:test";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
 import { TrashEntrySchema } from "@plugins/infra/plugins/trash/core";
@@ -68,8 +65,7 @@ const restoreCalls: string[][] = [];
 const onDeleteCalls: string[][] = [];
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "patch_blocks_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "patch_blocks_test" });
   collectContributions([
     {
       id: "handle-patch-blocks-test",

@@ -24,11 +24,8 @@ import {
   afterEach,
 } from "bun:test";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { TrashEntrySchema } from "@plugins/infra/plugins/trash/core";
 import { _trashEntries } from "@plugins/infra/plugins/trash/server";
@@ -66,8 +63,7 @@ const restoreCalls: string[][] = [];
 const onDeleteCalls: string[][] = [];
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "trash_blocks_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "trash_blocks_test" });
 
   // Fake consumer hooks. OnDelete mimics the history hook: it reads the page ids
   // straight off the handed ROWS (no DB round-trip — the point of the rows-not-ids

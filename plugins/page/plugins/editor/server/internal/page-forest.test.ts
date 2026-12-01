@@ -28,11 +28,8 @@ import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { Pool } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { _trashEntries } from "@plugins/infra/plugins/trash/server";
 import {
@@ -93,8 +90,7 @@ const handedDeletes: DeletedBlockRow[][] = [];
 const handedTrashes: DeletedBlockRow[][] = [];
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "page_forest_test" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "page_forest_test" });
   poolA = new Pool({ connectionString: t.connectionString, max: 1 });
   poolB = new Pool({ connectionString: t.connectionString, max: 1 });
   dbA = drizzle(poolA);
