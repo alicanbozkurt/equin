@@ -10,7 +10,7 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
-import { ActionFormShield } from "@plugins/primitives/plugins/action-presentation/web";
+import { ActionFormShield } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { matchResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import {

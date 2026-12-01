@@ -1,7 +1,7 @@
 import { KeepScope } from "@plugins/primitives/plugins/kept-state/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { PanelRowsForm } from "@plugins/primitives/plugins/action-presentation/web";
+import { PanelRowsForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { ActionBar } from "@plugins/shell/plugins/action-bar/web";
 import { useBarActivities } from "../internal/use-bar-activities";
 import { renderItemForAudience } from "../internal/render-for-audience";

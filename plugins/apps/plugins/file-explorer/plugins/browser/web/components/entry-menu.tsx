@@ -7,7 +7,7 @@ import {
   CursorAnchoredMenu,
   type CursorAnchor,
 } from "@plugins/primitives/plugins/overlay/plugins/cursor-menu/web";
-import { MenuItemForm } from "@plugins/primitives/plugins/action-presentation/web";
+import { MenuItemForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { renderIsolated } from "@plugins/primitives/plugins/slot-render/web";
 import {
   isNodeData,

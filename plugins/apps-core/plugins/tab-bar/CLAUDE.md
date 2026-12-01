@@ -14,7 +14,7 @@
     - `ui/tab-bar` ×2
     - `apps-core/chrome-theme.chromeThemeScope`
     - `apps-core.Apps`
-    - `primitives/action-presentation.useActionForm`
+    - `primitives/action-presentation/action-form.useActionForm`
     - `primitives/adaptive-bar.AdaptiveBar`
     - `primitives/css/center.Center`
     - `primitives/css/grow-relay.GrowRelay`

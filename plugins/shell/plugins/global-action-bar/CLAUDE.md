@@ -150,7 +150,7 @@ tab bar, which an embed does not paint.
     - `apps-core/phone-actions.PhoneActions`
     - `apps-core.Apps`
     - `hints.useHintAnchor`
-    - `primitives/action-presentation.PanelRowsForm`
+    - `primitives/action-presentation/action-form.PanelRowsForm`
     - `primitives/css/control-panel.ControlPanelPopover`
     - `primitives/css/line.Line`
     - `primitives/css/spacing.Stack`

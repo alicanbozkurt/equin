@@ -52,7 +52,7 @@
     - `shell/notifications` ×2
     - `companions/menu-bar/app-window.useNativeFileDrag`
     - `fields/date/format.useDateFormatter`
-    - `primitives/action-presentation.MenuItemForm`
+    - `primitives/action-presentation/action-form.MenuItemForm`
     - `primitives/bar.Bar`
     - `primitives/css/center.Center`
     - `primitives/css/column.Column`

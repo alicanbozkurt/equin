@@ -6479,6 +6479,10 @@
       "name": "@equin/plugin-primitives-action-presentation",
       "version": "0.0.1",
     },
+    "plugins/primitives/plugins/action-presentation/plugins/action-form": {
+      "name": "@equin/plugin-primitives-action-presentation-action-form",
+      "version": "0.0.1",
+    },
     "plugins/primitives/plugins/adaptive-bar": {
       "name": "@equin/plugin-primitives-adaptive-bar",
       "version": "0.0.1",
@@ -11834,6 +11838,8 @@
     "@equin/plugin-primitives": ["@equin/plugin-primitives@workspace:plugins/primitives"],
 
     "@equin/plugin-primitives-action-presentation": ["@equin/plugin-primitives-action-presentation@workspace:plugins/primitives/plugins/action-presentation"],
+
+    "@equin/plugin-primitives-action-presentation-action-form": ["@equin/plugin-primitives-action-presentation-action-form@workspace:plugins/primitives/plugins/action-presentation/plugins/action-form"],
 
     "@equin/plugin-primitives-adaptive-bar": ["@equin/plugin-primitives-adaptive-bar@workspace:plugins/primitives/plugins/adaptive-bar"],
 

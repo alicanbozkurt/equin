@@ -75,7 +75,7 @@ Verify with `e2e/improve-verify.ts` after `./equin build`.
     - `primitives/css/spacing` ×2
     - `primitives/kept-state` ×2
     - `apps/deploy/analytics/collect.track`
-    - `primitives/action-presentation.useActionForm`
+    - `primitives/action-presentation/action-form.useActionForm`
     - `primitives/css/badge.Badge`
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`

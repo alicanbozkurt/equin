@@ -5,7 +5,7 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { DeferredSortableItem } from "@plugins/primitives/plugins/sortable-list/plugins/deferred-item/web";
 import { RemoveNodeButton } from "@plugins/reorder/plugins/node-types/web";
-import { useActionForm } from "@plugins/primitives/plugins/action-presentation/web";
+import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { useOrphanRule } from "../internal/use-orphan-rule";
 
 // A divider renders as a hairline rule between the items either side of it,

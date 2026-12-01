@@ -95,10 +95,12 @@ export function useSheetForm(phone: PhoneForm = "sheet"): boolean {
 
 /**
  * The scrim under a sheet-form popup: a tap on it is an outside press, which
- * closes the popup. The same paint and fade as `Sheet`'s and `Dialog`'s.
+ * closes the popup. The same fade as `Sheet`'s and `Dialog`'s, in the phone
+ * sheet's own deeper backdrop (`sheet-scrim`, not a desktop dialog's faint
+ * `scrim`), so every sheet on a phone dims the page alike.
  */
 export const SHEET_SCRIM =
-  "fixed inset-0 z-popover bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0";
+  "fixed inset-0 z-popover bg-sheet-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0";
 
 /**
  * A base-ui positioner pinned to the bottom edge, its full width, sitting on

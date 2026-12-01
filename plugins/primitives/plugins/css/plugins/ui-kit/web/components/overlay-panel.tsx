@@ -17,6 +17,7 @@ import { scopeSelectAllKeyDown } from "@plugins/primitives/plugins/select-scope/
 import { useRailGuard } from "@plugins/primitives/plugins/css/plugins/rail/web";
 import { OverlayBoundary } from "@plugins/primitives/plugins/overlay/plugins/overlay-boundary/web";
 import { PopupSurface } from "@plugins/primitives/plugins/overlay/plugins/popup-open/web";
+import { ActionFormShield } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { useScrollFade } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/use-scroll-fade";
 import type { Passthrough } from "@plugins/primitives/plugins/passthrough/core";
 import { IconScopeProvider } from "@plugins/ui/plugins/icons/web";
@@ -281,6 +282,12 @@ export function OverlayPanel({
         {/* A drawn box: a table inside squeezes rather than spilling past the
             panel's edge (see `sideways-scroll.tsx`). */}
         <SidewaysScrollProvider value={false}>
+          {/* Nor does a form region reach in (`action-form`): the trigger may
+              be an action drawn as a labelled row (a touch `⋯`, a bar's
+              overflow), but what its popup holds — a calendar's month
+              arrows, a picker's buttons — is drawn as itself. A region that
+              wants rows inside a panel says so inside it (`PanelRowsForm`). */}
+          <ActionFormShield>
           <OverlayBoundary>
             {sheet !== undefined && (
               // A sheet's top strip: the grabber, then the header.
@@ -329,6 +336,7 @@ export function OverlayPanel({
               </div>
             )}
           </OverlayBoundary>
+          </ActionFormShield>
         </SidewaysScrollProvider>
       </SingleLineProvider>
     </div>

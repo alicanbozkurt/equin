@@ -176,6 +176,7 @@ export const staticHosts: Record<string, StaticHost> = {
       "network/plugins/live/plugins/live-state-snapshot",
       "network/plugins/live/plugins/optimistic-mutation",
       "primitives/plugins/action-presentation",
+      "primitives/plugins/action-presentation/plugins/action-form",
       "primitives/plugins/adaptive-bar",
       "primitives/plugins/announce",
       "primitives/plugins/app-shell",

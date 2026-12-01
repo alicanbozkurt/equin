@@ -492,13 +492,14 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
 - Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
 - Web:
   - Contributes: `Core.Root` → `InputModalityTracker`
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/overlay/popup-open` ×4
     - `primitives/latest-ref` ×2
     - `primitives/link-gesture` ×2
     - `primitives/select-scope` ×2
     - `primitives/shortcuts` ×2
     - `ui/icons` ×2
+    - `primitives/action-presentation/action-form.ActionFormShield`
     - `primitives/css/motion.useSizeMotion`
     - `primitives/css/rail.useRailGuard`
     - `primitives/dom/after-layout.afterLayout`
@@ -657,10 +658,10 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `useSingleLine`
     - `WithTooltip`
 - Cross-plugin:
-  - Uses tokens: 398 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 399 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×106
     - `ui/tokens/density` ×92
-    - `ui/tokens/color-palette` ×63
+    - `ui/tokens/color-palette` ×64
     - `ui/tokens/type-scale` ×44
     - `ui/tokens/overlay` ×16
     - `ui/tokens/shape` ×16

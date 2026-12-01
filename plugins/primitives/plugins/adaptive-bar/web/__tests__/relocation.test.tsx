@@ -5,7 +5,7 @@ import {
   useActionForm,
   type ActionForm,
   type YieldEagerness,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { PortalForwardProvider } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useReportPopupOpen } from "@plugins/primitives/plugins/overlay/plugins/popup-open/web";
 import { AdaptiveBar } from "../index";

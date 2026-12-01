@@ -86,6 +86,7 @@ export type ColorTokenRef =
   | "--selected"
   | "--selected-foreground"
   | "--selected-meta-foreground"
+  | "--sheet-scrim"
   | "--slider-knob"
   | "--slider-knob-ring"
   | "--strong-foreground"

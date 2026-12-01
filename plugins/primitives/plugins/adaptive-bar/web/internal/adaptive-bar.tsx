@@ -51,7 +51,7 @@ import { collectLineage } from "@plugins/primitives/plugins/ui-context/web";
 import type {
   ActionForm,
   ShrinkLadder,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   cn,
   SingleLineProvider,

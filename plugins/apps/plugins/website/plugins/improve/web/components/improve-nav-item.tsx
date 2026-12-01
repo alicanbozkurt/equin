@@ -7,7 +7,7 @@ import {
 import { keptPart } from "@plugins/primitives/plugins/kept-state/core";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { useActionForm } from "@plugins/primitives/plugins/action-presentation/web";
+import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   WebsiteNavLead,
   WebsiteNavLink,

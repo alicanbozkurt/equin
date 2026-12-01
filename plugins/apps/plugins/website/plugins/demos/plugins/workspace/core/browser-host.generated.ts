@@ -618,6 +618,7 @@ export const browserHost = {
     "plugin-meta.exhibits",
     "plugin-meta.plugin-view",
     "primitives.action-presentation",
+    "primitives.action-presentation.action-form",
     "primitives.adaptive-bar",
     "primitives.announce",
     "primitives.app-shell",

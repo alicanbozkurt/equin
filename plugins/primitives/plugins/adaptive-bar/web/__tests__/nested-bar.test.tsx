@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { type ReactElement } from "react";
-import { useActionForm } from "@plugins/primitives/plugins/action-presentation/web";
+import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { AdaptiveBar, adaptiveBarReportSink } from "../index";
 import { AdaptiveBarMeasure } from "../testing";
 import type { AdaptiveBarFault } from "../internal/diagnostics";

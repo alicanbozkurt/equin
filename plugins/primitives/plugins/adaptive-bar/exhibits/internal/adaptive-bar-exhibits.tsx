@@ -8,7 +8,7 @@ import {
 import {
   useActionForm,
   useHoldShrink,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   AdaptiveBar,
   type AdaptiveBarAlign,

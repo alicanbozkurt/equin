@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import {
   useActionForm,
   type YieldEagerness,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { AdaptiveBar, adaptiveBarReportSink } from "../index";
 import { AdaptiveBarMeasure } from "../testing";
 import type { AdaptiveBarFault } from "../internal/diagnostics";

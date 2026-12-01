@@ -6373,7 +6373,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell/notifications` ×2
               - `companions/menu-bar/app-window.useNativeFileDrag`
               - `fields/date/format.useDateFormatter`
-              - `primitives/action-presentation.MenuItemForm`
+              - `primitives/action-presentation/action-form.MenuItemForm`
               - `primitives/bar.Bar`
               - `primitives/css/center.Center`
               - `primitives/css/column.Column`
@@ -10489,7 +10489,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/hover-reveal` ×3
               - `primitives/kept-state` ×3
               - `network/live/live-state` ×2
-              - `primitives/action-presentation` ×2
+              - `primitives/action-presentation/action-form` ×2
               - `primitives/css/spacing` ×2
               - `primitives/icon-button` ×2
               - `primitives/latest-ref` ×2
@@ -14705,7 +14705,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing` ×2
               - `primitives/kept-state` ×2
               - `apps/deploy/analytics/collect.track`
-              - `primitives/action-presentation.useActionForm`
+              - `primitives/action-presentation/action-form.useActionForm`
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
               - `primitives/css/cluster.Cluster`
@@ -15633,7 +15633,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ThemeEngine.SubTheme` "equin page heading"
             - Uses: 38 symbols — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
               - `primitives/pane` ×7
-              - `primitives/action-presentation` ×3
+              - `primitives/action-presentation/action-form` ×3
               - `primitives/css/spacing` ×3
               - `apps/deploy/analytics/collect` ×2
               - `primitives/css/text` ×2
@@ -16483,7 +16483,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tab-bar` ×2
           - `apps-core/chrome-theme.chromeThemeScope`
           - `apps-core.Apps`
-          - `primitives/action-presentation.useActionForm`
+          - `primitives/action-presentation/action-form.useActionForm`
           - `primitives/adaptive-bar.AdaptiveBar`
           - `primitives/css/center.Center`
           - `primitives/css/grow-relay.GrowRelay`
@@ -54549,6 +54549,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`action-presentation`** — The shrink-ladder seam between a widget and the bar that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room to its neighbours) and reads back the form the region assigned — one hook, both directions. A region can only hand a widget a form that widget declared, so a rich control can never be transformed into something it is not; PanelActionRow renders the 'row' rung, the one IconButton declares — a labelled row that stands alone in the always-mounted overflow panel, never a menu item.
       - Web:
         - Uses:
+          - `primitives/action-presentation/action-form.MenuItemForm`
+          - `primitives/action-presentation/action-form.PanelRowsForm`
+          - `primitives/action-presentation/action-form.useActionForm`
           - `primitives/css/fill.Fill`
           - `primitives/css/row.Row`
           - `primitives/css/row.RowControlProps`
@@ -54560,44 +54563,55 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/ui-kit.DropdownMenuTrigger`
           - `primitives/css/ui-kit.MenuSurfaceProvider`
           - `primitives/css/ui-kit.Separator`
-          - `primitives/latest-ref.useLatestRef`
           - `primitives/overlay/tooltip.Kbd`
           - `primitives/shortcuts.formatShortcutLabel`
           - `ui/icons.Icon`
         - Exports (types):
-          - `ActionForm`
           - `ActionMenuProps`
-          - `ItemFormChannel`
           - `PanelActionRowProps`
-          - `ShrinkLadder`
-          - `YieldEagerness`
         - Exports (values):
-          - `ActionFormProvider`
-          - `ActionFormShield`
           - `ActionMenu`
-          - `MenuItemForm`
           - `PanelActionRow`
-          - `PanelRowsForm`
-          - `useActionForm`
-          - `useHoldShrink`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --destructive`
         - Imported by:
-          - `apps-core/tab-bar`
-          - `apps/file-explorer/browser`
           - `apps/pages/page-tree`
-          - `apps/prototypes/canvas`
-          - `apps/website/improve`
-          - `apps/website/shell`
-          - `primitives/adaptive-bar`
           - `primitives/icon-button`
-          - `reorder/node-types/divider`
-          - `shell/global-action-bar`
+      - Plugins:
+        - **`action-form`** — The form channel between a widget and the region that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room) and reads back the form the region assigned; ActionFormProvider is a region's per-item channel; MenuItemForm / PanelRowsForm are the static regions that draw actions as menu items or as labelled rows. A leaf (React only), so a primitive below action-presentation's row renderer — row-actions' touch fold — can ask its actions for their labelled form.
+          - Web:
+            - Uses: `primitives/latest-ref.useLatestRef`
+            - Exports (types):
+              - `ActionForm`
+              - `ItemFormChannel`
+              - `ShrinkLadder`
+              - `YieldEagerness`
+            - Exports (values):
+              - `ActionFormProvider`
+              - `ActionFormShield`
+              - `MenuItemForm`
+              - `PanelRowsForm`
+              - `useActionForm`
+              - `useHoldShrink`
+          - Cross-plugin:
+            - Imported by:
+              - `apps-core/tab-bar`
+              - `apps/file-explorer/browser`
+              - `apps/prototypes/canvas`
+              - `apps/website/improve`
+              - `apps/website/shell`
+              - `primitives/action-presentation`
+              - `primitives/adaptive-bar`
+              - `primitives/css/ui-kit`
+              - `primitives/icon-button`
+              - `primitives/row-actions`
+              - `reorder/node-types/divider`
+              - `shell/global-action-bar`
     - **`adaptive-bar`** — Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an always-mounted panel. Each occupant owns one stable portal container the bar re-parents imperatively, so a relocated slider is still the same slider mid-drag; measurement reads the real nodes, and every policy (which forms exist, how eagerly to yield) comes from the widget through action-presentation rather than from the host.
       - Web:
         - Uses:
-          - `primitives/action-presentation.ActionFormProvider`
-          - `primitives/action-presentation.ItemFormChannel`
+          - `primitives/action-presentation/action-form.ActionFormProvider`
+          - `primitives/action-presentation/action-form.ItemFormChannel`
           - `primitives/css/fill.fillClasses`
           - `primitives/css/grow-relay.useRequestGrow`
           - `primitives/css/rigid.rigidClass`
@@ -56858,13 +56872,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 24 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses: 25 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `primitives/overlay/popup-open` ×4
               - `primitives/latest-ref` ×2
               - `primitives/link-gesture` ×2
               - `primitives/select-scope` ×2
               - `primitives/shortcuts` ×2
               - `ui/icons` ×2
+              - `primitives/action-presentation/action-form.ActionFormShield`
               - `primitives/css/motion.useSizeMotion`
               - `primitives/css/rail.useRailGuard`
               - `primitives/dom/after-layout.afterLayout`
@@ -57023,10 +57038,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 398 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses tokens: 399 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `ui/tokens/data-view` ×106
               - `ui/tokens/density` ×92
-              - `ui/tokens/color-palette` ×63
+              - `ui/tokens/color-palette` ×64
               - `ui/tokens/type-scale` ×44
               - `ui/tokens/overlay` ×16
               - `ui/tokens/shape` ×16
@@ -60134,7 +60149,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Uses:
           - `primitives/action-presentation.PanelActionRow`
-          - `primitives/action-presentation.useActionForm`
+          - `primitives/action-presentation/action-form.useActionForm`
           - `primitives/css/ui-kit.Button`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.DensityControlled`
@@ -62782,6 +62797,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`row-actions`** — Hover-revealed row-action cluster: a row of ordinary IconButtons revealed when their row is hovered/focused. The primitive owns the reveal (opacity↔pointer-events coupled, so a hidden action is never a live click-target), the right-edge Pin positioning, and the icon-xs sizing and muted resting tone it applies to its children — so it ships no button of its own and stays BELOW icon-button, which is what lets css/row compose it. Reveal is driven by the primitive's own `group/row-actions` group, applied to the row via the exported `rowActionsAnchor` class — so it never piggybacks on a consumer's group name.
       - Web:
         - Uses:
+          - `primitives/action-presentation/action-form.PanelRowsForm`
           - `primitives/css/pin.Pin`
           - `primitives/css/pin.PinAnchor`
           - `primitives/css/spacing.insetClass`
@@ -64969,7 +64985,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Contributes: `ReorderNodes.NodeType` "divider"
             - Uses:
-              - `primitives/action-presentation.useActionForm`
+              - `primitives/action-presentation/action-form.useActionForm`
               - `primitives/adaptive-bar.isAdaptiveBarItem`
               - `primitives/css/ui-kit.cn`
               - `primitives/css/ui-kit.ControlSize`
@@ -66996,7 +67012,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps-core/phone-actions.PhoneActions`
           - `apps-core.Apps`
           - `hints.useHintAnchor`
-          - `primitives/action-presentation.PanelRowsForm`
+          - `primitives/action-presentation/action-form.PanelRowsForm`
           - `primitives/css/control-panel.ControlPanelPopover`
           - `primitives/css/line.Line`
           - `primitives/css/spacing.Stack`

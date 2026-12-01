@@ -119,7 +119,7 @@ hover.
     - `ThemeEngine.SubTheme` "equin page heading"
   - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×7
-    - `primitives/action-presentation` ×3
+    - `primitives/action-presentation/action-form` ×3
     - `primitives/css/spacing` ×3
     - `apps/deploy/analytics/collect` ×2
     - `primitives/css/text` ×2

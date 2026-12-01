@@ -239,6 +239,15 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     default: "oklch(0 0 0 / 0.1)",
     label: "Modal backdrop",
   },
+  // The backdrop under a phone's bottom sheet (a popover, menu, select or
+  // dialog in its sheet form, `sheet-form.tsx`). Its own role, not `scrim`:
+  // a sheet covers the screen's foot and the page must read as behind it,
+  // where the faint 10% a desktop dialog lays down vanishes on a dark page.
+  // Default = the 60% black of the phone action button's sheets.
+  sheetScrim: {
+    default: "oklch(0 0 0 / 0.6)",
+    label: "Phone sheet backdrop",
+  },
   // A slider's knob (`css/slider`) and the halo ring drawn round it. Defaults
   // = the primary knob with no halo it always wore; a theme sets a text-colour
   // knob in a soft accent ring. The track and fill stay `border` / `primary`.

@@ -5,7 +5,7 @@ import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
   ActionFormShield,
   useActionForm,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   HoverPopover,
   type HoverPopoverApi,

@@ -5,6 +5,7 @@ import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins
 import { usePopupOpenMirror } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-open-mirror";
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/overlay-panel";
 import {
+  SHEET_SCRIM,
   SheetHostProvider,
   closeVia,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sheet-form";
@@ -83,7 +84,7 @@ export function BottomSheet({
             {modal && (
               <DialogPrimitive.Backdrop
                 {...forwarded}
-                className="fixed inset-0 z-popover bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
+                className={SHEET_SCRIM}
               />
             )}
             <DialogPrimitive.Popup

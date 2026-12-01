@@ -30,6 +30,7 @@ import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/eleme
 import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
+import { PanelRowsForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { createPortal } from "react-dom";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -452,8 +453,17 @@ function MenuLine({
  * popover holds the cluster revealed (`PopupOpenScope`), and so does any
  * popup an action opens from inside it. A {@link RowActionsMenu} among the
  * children lists its entries on a line under the buttons.
+ *
+ * On touch the actions are labelled rows, one under the other (their `row`
+ * form, `PanelRowsForm` — an `IconButton` draws itself as its icon and
+ * label): no tooltip names an icon under a finger, and on a phone the
+ * popover is a full-width sheet, where a strip of bare icons read as an
+ * empty sheet. A widget with no row form (an error mark) draws as itself.
+ * Off touch (a narrow row folding to fit) they stay the strip of icons, each
+ * named by its tooltip.
  */
 function FoldedActions({ children }: { children: ReactNode }) {
+  const touch = useIsTouch();
   const [open, setOpen] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -498,9 +508,15 @@ function FoldedActions({ children }: { children: ReactNode }) {
           if (e.key !== "Escape") e.stopPropagation();
         }}
       >
-        <Stack direction="row" gap="none" align="center">
+        <Stack
+          direction={touch ? "col" : "row"}
+          gap="none"
+          align={touch ? "stretch" : "center"}
+        >
           <FoldedMenuContext.Provider value={menu}>
-            <ControlSizeProvider size="xs">{children}</ControlSizeProvider>
+            <ControlSizeProvider size="xs">
+              {touch ? <PanelRowsForm>{children}</PanelRowsForm> : children}
+            </ControlSizeProvider>
           </FoldedMenuContext.Provider>
           <Text
             variant="caption"

@@ -1,17 +1,5 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 
-export {
-  ActionFormProvider,
-  ActionFormShield,
-  MenuItemForm,
-  PanelRowsForm,
-  useActionForm,
-  useHoldShrink,
-  type ActionForm,
-  type ItemFormChannel,
-  type ShrinkLadder,
-  type YieldEagerness,
-} from "./internal/action-form";
 export { ActionMenu, type ActionMenuProps } from "./components/action-menu";
 export {
   PanelActionRow,

@@ -8,6 +8,8 @@ import {
   screen,
 } from "@testing-library/react";
 import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
+import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import {
   RowActions,
   RowActionsMenu,
@@ -17,6 +19,13 @@ import {
 afterEach(cleanup);
 
 const action = <button data-testid="act">x</button>;
+
+/** An action offering a labelled row form, as `IconButton` does: it shows
+ *  which form it was handed. */
+function FormProbe() {
+  const form = useActionForm({ shrinksTo: ["row"] });
+  return <button data-testid="probe">{form}</button>;
+}
 
 describe("RowActions — a hover-revealed cluster mounts when its row is reached", () => {
   it("waits for the pointer on a row with a focus stop of its own", () => {
@@ -294,6 +303,20 @@ describe("RowActions — a pinned cluster folds rather than cover its row", () =
     expect(screen.getByTestId("act")).toBeTruthy();
   });
 
+  it("keeps its actions as icons there, named by their tooltips", () => {
+    layOut(284);
+    render(
+      <div className={rowActionsAnchor}>
+        <span>label</span>
+        <RowActions>
+          <FormProbe />
+        </RowActions>
+      </div>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getByTestId("probe").textContent).toBe("full");
+  });
+
   it("never folds a float chip", () => {
     layOut(100);
     render(
@@ -333,6 +356,37 @@ describe("RowActions — on touch, a hover cluster is one visible ⋯", () => {
     expect(screen.queryByTestId("act")).toBeNull();
     // Shown at rest: no hover reveal on the cluster or its pin.
     expect(more.closest(".opacity-0")).toBeNull();
+  });
+
+  it("lists its actions as labelled rows once opened (no tooltip names an icon under a finger)", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions>
+          <FormProbe />
+        </RowActions>
+      </div>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getByTestId("probe").textContent).toBe("row");
+  });
+
+  it("draws what an action's own popup holds as itself, not as rows", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions>
+          <InlinePopover trigger={<button>Pick</button>}>
+            <FormProbe />
+          </InlinePopover>
+        </RowActions>
+      </div>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+    expect(screen.getByTestId("probe").textContent).toBe("full");
   });
 
   it("leaves an alwaysVisible cluster as it is", () => {

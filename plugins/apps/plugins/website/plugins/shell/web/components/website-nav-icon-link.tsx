@@ -3,7 +3,7 @@ import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import {
   ActionFormShield,
   useActionForm,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { SOURCE_REPO_URL } from "@plugins/framework/plugins/product-name/core";
 import { brand, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { DISCORD_URL } from "../../core";

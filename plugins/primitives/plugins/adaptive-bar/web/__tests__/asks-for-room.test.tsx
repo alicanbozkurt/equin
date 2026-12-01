@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { type ReactElement, type ReactNode } from "react";
-import { useActionForm } from "@plugins/primitives/plugins/action-presentation/web";
+import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { GrowRelay } from "@plugins/primitives/plugins/css/plugins/grow-relay/web";
 import { AdaptiveBar, adaptiveBarReportSink } from "../index";
 import { AdaptiveBarMeasure } from "../testing";

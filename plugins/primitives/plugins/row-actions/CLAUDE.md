@@ -53,6 +53,13 @@ untouched. Every placement keeps working: a card's hover arm becomes a `⋯`
 float chip beside its at-rest arm. A cluster that is ONE main verb (a card's primary
 Play) passes `onTouch="show"`: on touch its buttons are drawn at rest instead.
 
+On touch the `⋯` lists its actions as **labelled rows**, one under the other —
+each action's `row` form (`PanelRowsForm`, `action-presentation/action-form`;
+an `IconButton` draws its icon and label). No tooltip names an icon under a
+finger, and on a phone the popover is a full-width sheet, where a strip of
+bare icons read as an empty sheet. A narrow desktop row folding to fit keeps
+the strip of icons, each named by its tooltip.
+
 ### `RowActionsMenu`: entries only the fold carries
 
 A `<RowActionsMenu>{(close) => …}</RowActionsMenu>` among the cluster's
@@ -206,6 +213,7 @@ each, moved, never drawn twice — and unfolds once the row has room again.
 - Description: Hover-revealed row-action cluster: a row of ordinary IconButtons revealed when their row is hovered/focused. The primitive owns the reveal (opacity↔pointer-events coupled, so a hidden action is never a live click-target), the right-edge Pin positioning, and the icon-xs sizing and muted resting tone it applies to its children — so it ships no button of its own and stays BELOW icon-button, which is what lets css/row compose it. Reveal is driven by the primitive's own `group/row-actions` group, applied to the row via the exported `rowActionsAnchor` class — so it never piggybacks on a consumer's group name.
 - Web:
   - Uses:
+    - `primitives/action-presentation/action-form.PanelRowsForm`
     - `primitives/css/pin.Pin`
     - `primitives/css/pin.PinAnchor`
     - `primitives/css/spacing.insetClass`

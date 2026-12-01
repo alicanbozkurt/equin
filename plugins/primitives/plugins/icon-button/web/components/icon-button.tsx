@@ -9,10 +9,8 @@ import {
 import type { ComponentProps, ReactNode } from "react";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
 import { formatShortcutLabel } from "@plugins/primitives/plugins/shortcuts/web";
-import {
-  useActionForm,
-  PanelActionRow,
-} from "@plugins/primitives/plugins/action-presentation/web";
+import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
+import { PanelActionRow } from "@plugins/primitives/plugins/action-presentation/web";
 
 export interface IconButtonProps
   extends

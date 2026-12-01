@@ -2,7 +2,7 @@ import { type ReactElement, type ReactNode } from "react";
 import {
   ActionFormShield,
   useActionForm,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { Separator } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";

@@ -49,7 +49,7 @@ insert popover, and contributes one `ReorderNodes.NodeType(...)` to the
 - Web:
   - Contributes: `ReorderNodes.NodeType` "divider"
   - Uses:
-    - `primitives/action-presentation.useActionForm`
+    - `primitives/action-presentation/action-form.useActionForm`
     - `primitives/adaptive-bar.isAdaptiveBarItem`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.ControlSize`

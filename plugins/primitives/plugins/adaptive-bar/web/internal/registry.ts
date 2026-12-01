@@ -3,7 +3,7 @@ import type { PortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugi
 import type {
   ActionForm,
   ShrinkLadder,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 
 /**
  * Everything the bar knows about one occupant, held OUTSIDE React state on

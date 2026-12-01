@@ -2,7 +2,7 @@ import type {
   ActionForm,
   ShrinkLadder,
   YieldEagerness,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 
 /**
  * What a widget that never declared anything gets: one rung, normal eagerness.

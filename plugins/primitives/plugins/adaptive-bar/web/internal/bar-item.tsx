@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import {
   ActionFormProvider,
   type ItemFormChannel,
-} from "@plugins/primitives/plugins/action-presentation/web";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   cn,
   useRegionForwardedAttrs,

@@ -170,8 +170,13 @@ function DialogContent({
     <MenuSurfaceProvider value={false}>
       <DialogPortal>
         {/* The backdrop is part of the popup: it wears the theme the popup
-            opens in (its `--scrim`), not the page root's. */}
-        <DialogOverlay {...forwarded} />
+            opens in (its `--scrim`, or `--sheet-scrim` in its sheet form),
+            not the page root's. */}
+        {/* In its sheet form, the phone sheet's backdrop, like every sheet. */}
+        <DialogOverlay
+          {...forwarded}
+          {...(sheet ? { className: "bg-sheet-scrim" } : {})}
+        />
         {/* The popup's box IS the panel's box — never a full-viewport wrapper.
           base-ui dismisses on an outside press by asking "is the press target
           inside the floating element?", and the floating element is THIS node.

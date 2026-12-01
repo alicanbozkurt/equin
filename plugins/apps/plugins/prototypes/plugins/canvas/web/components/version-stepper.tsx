@@ -23,7 +23,7 @@ import {
 import { useToast, type Toast } from "@plugins/shell/plugins/notifications/web";
 import { matchResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { useLive } from "@plugins/network/plugins/live/web";
-import { ActionFormShield } from "@plugins/primitives/plugins/action-presentation/web";
+import { ActionFormShield } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   prototypeHistory,
   restorePrototypeVersion,

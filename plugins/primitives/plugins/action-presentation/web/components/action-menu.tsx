@@ -13,7 +13,7 @@ import {
   MenuItemForm,
   PanelRowsForm,
   useActionForm,
-} from "../internal/action-form";
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 
 /** Offered so a bar that relocates the menu hands it `"row"` (see `formFor`). */
 const ACTION_MENU_LADDER = { shrinksTo: ["row"] } as const;
