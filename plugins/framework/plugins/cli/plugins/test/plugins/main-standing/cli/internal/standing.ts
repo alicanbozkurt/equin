@@ -42,6 +42,12 @@ export interface FailingFile {
   path: string;
   /** Its failing case ids (`<suite> > … > <case>`), for the new-case warning. */
   failedCaseIds: readonly string[];
+  /**
+   * The judgement a caller already made on evidence it chose (the push gate's,
+   * on its own fresh run at the merge base): printed as is, never re-judged
+   * on every record — which would print what the caller set aside.
+   */
+  judgement?: FailureJudgement;
 }
 
 /** Where one failing file stands on main. */
@@ -90,7 +96,9 @@ export async function standingOnMain(
   return {
     standings: failing.map((f) => ({
       path: f.path,
-      judgement: judgeFailure(f.path, base.get(f.path), f.failedCaseIds, index),
+      judgement:
+        f.judgement ??
+        judgeFailure(f.path, base.get(f.path), f.failedCaseIds, index),
       report: reports.get(f.path) ?? null,
     })),
     reportsError,

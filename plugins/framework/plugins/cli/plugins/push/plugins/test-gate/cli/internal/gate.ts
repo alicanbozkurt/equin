@@ -26,6 +26,7 @@ import {
   judgeFailure,
   restsOnMergeBase,
   type FailureJudgement,
+  type RecordedVerdict,
   type VerdictIndex,
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/main-standing/core";
 import {
@@ -35,6 +36,7 @@ import {
   standingOnMain,
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/main-standing/cli";
 import type { TestRunRecord } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
+import { checkoutNamespace } from "@plugins/infra/plugins/paths/core";
 import { withScratchCheckout } from "./scratch-checkout";
 import { affectedTests } from "../../core";
 
@@ -101,14 +103,22 @@ async function runTests(
  * `files` run at `commit`: `./equin test` in a throwaway detached checkout of
  * it, removed afterwards. Its harvest records each file under the digest of
  * that commit's code — exactly the key `judgeFailure` reads the merge base's
- * verdicts by, so the judgement then rests on the base itself.
+ * verdicts by, so the judgement then rests on the base itself. `slug` is the
+ * checkout's namespace, which its run's records carry: the gate judges on
+ * those alone.
  */
 async function runAtCommit(
   root: AppPath,
   commit: string,
   files: readonly string[],
-): Promise<{ ran: true } | { ran: false; exitCode: number }> {
-  return withScratchCheckout(root, commit, (dir) => runTests(dir, files));
+): Promise<
+  { ran: true; slug: string } | { ran: false; exitCode: number }
+> {
+  return withScratchCheckout(root, commit, async (dir) => {
+    const slug = await checkoutNamespace(dir);
+    const r = await runTests(dir, files);
+    return r.ran ? { ran: true, slug } : r;
+  });
 }
 
 /**
@@ -142,6 +152,12 @@ interface Failing {
    * (the file failed there too) — set when that is what made it a suspect.
    */
   casesOnlyHere?: readonly string[];
+  /**
+   * The recorded passes at the merge base's digest that the gate's own run
+   * there contradicted (it failed) — set when the file was settled as
+   * pre-existing against them, so that is said, not silently overruled.
+   */
+  overruledPasses?: readonly RecordedVerdict[];
 }
 
 /**
@@ -223,14 +239,25 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
       });
   }
 
-  // A failure no verdict at the merge base's code settles (main's last run of
-  // the file is about another digest, or there is none) is settled here:
-  // the file runs at the merge base, then is judged again on that verdict.
-  const unsettled = failing.filter((f) => !restsOnMergeBase(f.judgement));
+  // Every failure that could refuse the push — one no verdict at the merge
+  // base's code settles, AND one a recorded verdict there says passed — is
+  // settled here: the file runs at the merge base on this host now, and is
+  // judged again on THAT run alone. A recorded verdict is keyed by the test
+  // digest, which leaves out the host (its tzdata, locale, OS, binaries): on
+  // 2026-12-01 a macOS tzdata update broke wall-clock.test.ts on every
+  // checkout, and a pass recorded the night before at the merge base blamed
+  // the break on an unrelated change (task-1796124815-r9h3s7). So a refusal
+  // always rests on the base failing to fail here, now. Only a would-be
+  // refusal pays this run; a recorded failure at the base still settles a
+  // file as pre-existing without one.
+  const unsettled = failing.filter(
+    (f) =>
+      !restsOnMergeBase(f.judgement) || f.judgement.reason === "passed-at-base",
+  );
   const unknownAtBase: string[] = [];
   if (unsettled.length > 0) {
     console.log(
-      `\nTest gate: ${unsettled.length} failing file(s) have no recorded verdict at the merge base's code — ` +
+      `\nTest gate: ${unsettled.length} failing file(s) are not known to fail at the merge base's code on this host now — ` +
         `running them at ${mergeBase.slice(0, 10)} in a scratch checkout, to tell whether this change broke them.`,
     );
     const atBase = await runAtCommit(
@@ -239,15 +266,24 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
       unsettled.map((f) => f.file),
     );
     if (!atBase.ran) return refuseUnrun(atBase.exitCode);
-    records = await readTestRunRecords();
-    const withBase = buildVerdictIndex(records, mainSlug);
+    // Only the run just made, in the scratch checkout: an older verdict at
+    // the same digest may be another host state's and would outvote it, and
+    // another checkout's run finishing meanwhile (a flaky failure at the base,
+    // main's idle runner) is not the evidence this run was made to be.
+    const fresh = buildVerdictIndex(
+      (await readTestRunRecords()).filter((r) => r.slug === atBase.slug),
+      mainSlug,
+    );
     for (const f of unsettled) {
-      f.judgement = judgeFailure(
-        f.file,
-        base.get(f.file),
-        f.headCases,
-        withBase,
-      );
+      const recorded = f.judgement;
+      f.judgement = judgeFailure(f.file, base.get(f.file), f.headCases, fresh);
+      if (
+        recorded.reason === "passed-at-base" &&
+        f.judgement.kind === "pre-existing"
+      )
+        f.overruledPasses = recorded.evidence.filter(
+          (v) => v.outcome === "passed",
+        );
       if (!restsOnMergeBase(f.judgement)) unknownAtBase.push(f.file);
       // A merge base the gate ran itself counts as "already failing" only if
       // it failed every case that fails here: its checkout is fresh (another
@@ -294,12 +330,7 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
   if (preExisting.length > 0)
     // Judged on every record so far — the merge-base run's included — so
     // its lines say what the gate decided.
-    await printPreExisting(
-      root,
-      preExisting,
-      base,
-      buildVerdictIndex(await readTestRunRecords(), mainSlug),
-    );
+    await printPreExisting(root, preExisting, base);
   if (batchOnly.length > 0)
     console.error(
       [
@@ -389,7 +420,6 @@ async function printPreExisting(
   root: AppPath,
   items: readonly Failing[],
   base: ReadonlyMap<string, string>,
-  index: VerdictIndex,
 ): Promise<void> {
   const standing = await standingOnMain(
     root,
@@ -397,8 +427,11 @@ async function printPreExisting(
       path: i.file,
       failedCaseIds:
         i.judgement.kind === "pre-existing" ? i.judgement.newCases : [],
+      // What the gate decided, on the evidence it chose (its own run at the
+      // merge base, where it made one) — never re-judged on every record.
+      judgement: i.judgement,
     })),
-    { index, baseDigests: base },
+    { baseDigests: base },
   );
   const lines = ["Not blocking:", ...standingLines(standing)];
   for (const i of items) {
@@ -407,6 +440,16 @@ async function printPreExisting(
         `WARNING: ${i.file} — ${i.judgement.newCases.length} failing case(s) no run on main saw fail; check they are not this change's:`,
         ...i.judgement.newCases.slice(0, 10).map((c) => `  ${c}`),
       );
+  }
+  for (const i of items) {
+    const passes = i.overruledPasses;
+    if (passes === undefined || passes.length === 0) continue;
+    const newest = passes[0]!;
+    lines.push(
+      `WARNING: ${i.file} — it fails at the merge base's code on this host now, but ${passes.length} recorded run(s) there passed`,
+      `  (newest ${newest.startedAt.slice(0, 16).replace("T", " ")} UTC, ${newest.slug}). Either the host changed since (tzdata, locale, OS, a binary),`,
+      `  or the test needs something a fresh checkout lacks (a build, a served app) — then this change may still break it: check.`,
+    );
   }
   lines.push("");
   console.error(lines.join("\n"));

@@ -35,8 +35,23 @@ Agents run the tests they think of; nothing ran the tests the change reached.
    - not at the merge base → new;
    - verdicts at its merge-base digest (any checkout; `not-loaded` ignored — an
      interrupted runner leaves it for every file it did not reach) → by
-     majority, a tie counting as failing;
-   - **no verdict there → the gate establishes one**: every such file runs
+     majority, a tie counting as failing. Only a FAILING majority settles the
+     file (pre-existing). A passing one never refuses on its own: the digest
+     leaves out the host (tzdata, locale, OS, installed binaries), so a pass
+     recorded before the host changed would blame the host's break on the
+     change — on 2026-12-01 a macOS tzdata update broke
+     `wall-clock.test.ts` on every checkout, and a pass from the night before
+     refused an unrelated push (task-1796124815-r9h3s7). Such a file is
+     re-established like the next case;
+   - **no verdict there, or only a passing one → the gate establishes one on
+     this host now** and judges on that run alone — the records of the
+     scratch checkout's own namespace: older verdicts at the same digest
+     cannot outvote it, nor can another checkout's run finishing meanwhile.
+     When that run fails where recorded runs passed, the file is settled as
+     pre-existing with a WARNING naming the overruled passes (the host
+     changed, or the test needs what a fresh checkout lacks — then the change
+     may still break it), and its "Not blocking" line prints the gate's own
+     judgement, never one re-made over every record. Every such file runs
      with `./equin test` in a throwaway detached checkout of the merge base
      (`cli/internal/scratch-checkout.ts`: `infra/worktree`'s crash-safe add,
      deleted afterwards; ~1.5 min with its install), whose harvest records it
