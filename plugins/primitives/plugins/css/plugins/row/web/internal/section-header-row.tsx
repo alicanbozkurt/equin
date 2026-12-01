@@ -107,8 +107,10 @@ export type SectionHeaderMetrics = "row" | "group-header";
  * the row (the single-element path, where the row IS the run) and on the
  * row's control (`[data-focus-ring]`, the split path's run beside the actions).
  */
+// On touch the header is a finger's target too (it folds its group): at
+// least the 44px hit size, whatever block padding the theme gives it.
 const GROUP_HEADER_METRICS =
-  "py-group-header px-group-header mb-group-header gap-group-header [&>[data-focus-ring]]:gap-group-header";
+  "py-group-header px-group-header mb-group-header gap-group-header [&>[data-focus-ring]]:gap-group-header touch:min-h-[var(--hit-min)]";
 
 /**
  * Part names stamped on the pieces the header draws itself, so a caller can

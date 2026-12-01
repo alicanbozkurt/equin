@@ -4,10 +4,9 @@ export default [
   {
     rule: "hover-reveal-safety/no-hover-only-reveal",
     paths: ["web/components/list-view.tsx"],
-    kind: "debt",
-    task: "task-1796053869-8m3ev8",
+    kind: "sanctioned",
     reason:
-      "A row's selection box shows on hover only, so a finger cannot select. Showing it at rest on touch would put a checkbox over every row's icon on a phone; selection by touch is the DataView phone form's selection mode (P9).",
+      "No flaw: the hover reveal is the mouse path only. On touch the box is not rendered at all until selection mode is on (useSelectionBoxShown — entered by a long-press, useTouchSelection), so nothing hidden is ever drawn there; the lint reads class strings and cannot see the render gate.",
   },
   {
     rule: "react-compiler:no-silent-skips",

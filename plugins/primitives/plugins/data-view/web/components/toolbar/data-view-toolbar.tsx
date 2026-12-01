@@ -22,6 +22,7 @@ import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { hoverRevealGroup } from "@plugins/primitives/plugins/hover-reveal/web";
 import { DATA_VIEW_PICKS } from "@plugins/ui/plugins/tokens/plugins/data-view/core";
 import {
@@ -255,7 +256,11 @@ export function DataViewToolbar({
     [stickyRef],
   );
   const searchRef = useRef<HTMLInputElement>(null);
-  const compact = density === "compact" || stage === "compact";
+  // A phone folds every band: its width (under 768px, a DataView most often
+  // the whole of it) cannot hold the wide row's search lane, controls and
+  // views at once, and the views were the cell squeezed to a sliver.
+  const phone = useIsPhone();
+  const compact = density === "compact" || stage === "compact" || phone;
   // Below NARROW_SEARCH_BREAKPOINT (the compact stage included, as before).
   const narrowSearch = stage === "compact" || stage === "narrow-search";
   const narrow = narrowSearch || stage === "narrow";
@@ -454,6 +459,7 @@ export function DataViewToolbar({
         : {})}
       lead={titleNode}
       views={switcherCount > 1 ? (switcher.strip ?? switcher.chip) : null}
+      foldedViews={switcher.strip == null ? null : switcher.chip}
       tools={
         toolsAtRest ? (
           <>

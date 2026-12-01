@@ -1784,6 +1784,13 @@ CLAUDE.md); other views ignore it. Gate on presence: `selection={{}}` selects.
 - `bar`: `"top"` (default) — the strip pinned under the scroller's top edge;
   `"bottom"` — a raised pill centred at the bottom of the viewport ("N
   selected", the actions, a clear ✕).
+- **On touch** (multi-select's `MultiSelectWithBar` / `useTouchSelection`):
+  no box at rest; a long-press on a row selects it and enters selection
+  mode (boxes on every row, a tap toggles), the bar is the bottom pill
+  whatever `bar` says, and clearing leaves the mode. In the nested table a
+  selectable row does not drag on touch (the hold selects). A list or flat
+  table under manual order with `selection` still drags on a hold (its
+  row drag is not yet turned off on touch — a known gap).
 
 ## Row selection, and native row drag and drop
 
@@ -1902,6 +1909,33 @@ title (switched-off / archived / done).
 | flat table | **deliberate no-op** (its one per-row seam, `useRowDecoration`, is held by drag) |
 
 Prefer `rowTone` over the nested table's `labelClassName` / `rowAccent` escape hatch.
+
+## The phone form
+
+On a phone (`useIsPhone()`, the window under 768px — the same signal that
+turns overlays into sheets) the views decide; a consumer has nothing to set.
+Desktop is unchanged.
+
+- **Toolbar**: always the compact fold (views pill + tools pill, search and
+  controls behind the options trigger).
+- **View tabs** (every width): the views pill holds the strip while it fits
+  the room its row leaves it, else the collapsed chip ("Gallery ▾", opening
+  the views as a menu — a sheet on a phone) — never a clipped "Galle…"
+  (`pills-toolbar.tsx`, `useViewsFit`: the strip's max-content against the
+  pill's content box plus the slack after it, read the same folded or not).
+- **Table** (flat and nested): one column. The title wraps onto two lines;
+  every other column it would draw (in the view's column order, the flat
+  table's marks and line 2 first) is a meta line under it, an empty value
+  left out with its separator — so a column most rows leave empty costs
+  nothing. No column header (the toolbar's Sort sorts), no column widths.
+  The meta line is **read-only**: a pencil per value made every phone row
+  busy; the record's own pane edits its fields, and the title keeps its
+  select-then-edit (`table/web/internal/title-cell.tsx`, `PhoneTitleCell`).
+- **Tree indent**: 12px a level (`--tree-indent`, set on the nested table).
+- **Row actions**: the ⋯ at rest (row-actions' touch fold).
+- **Selection**: long-press, see [Checkbox multi-select](#checkbox-multi-select-selection).
+- **Group headers**: at least the 44px hit size on touch (`SectionHeaderRow`
+  `metrics="group-header"`).
 
 ## Density: how much room the surface gives the view
 
@@ -2665,7 +2699,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 154 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 155 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×24
     - `primitives/css/ui-kit` ×17
     - `primitives/data-view/view-core` ×11
@@ -2714,6 +2748,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/surface.Surface`
     - `primitives/css/yield.yieldClass`
     - `primitives/dom/in-view.createInViewWatcher`
+    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/icon-button.IconButton`

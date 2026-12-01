@@ -58,10 +58,12 @@ import { DATA_VIEW_PICKS } from "@plugins/ui/plugins/tokens/plugins/data-view/co
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
-  MultiSelectProvider,
-  SelectionBar,
+  MultiSelectWithBar,
   SelectionCheckbox,
+  useTouchSelection,
+  type TouchSelectionProps,
 } from "@plugins/primitives/plugins/multi-select/web";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import type {
   ColumnDef,
   DataTableColumnMenu,
@@ -447,8 +449,14 @@ export function DataTable<TRow>({
   // An outline's revealed cluster overlays its row's trailing edge (the tree
   // row's), so it reserves no track: a sidebar's labels keep the width a hidden
   // cluster would take. A persistent cluster is painted at rest and needs room.
+  //
+  // Except on touch: there the revealed cluster is drawn AT REST (row-actions'
+  // ⋯ fold), so overlaying would cover the end of every label — it takes the
+  // track like a persistent cluster.
+  const touch = useIsTouch();
+  const clusterOverlays = presentation === "outline" && !touch;
   const hasActionsTrack =
-    !!rowPersistentActions || (!!rowActions && presentation !== "outline");
+    !!rowPersistentActions || (!!rowActions && !clusterOverlays);
   const soft = presentation === "soft";
   const sideways = presentation !== "outline";
   // Columns `< frozenCount` pin to the scroller's left edge. A grid table only:
@@ -845,6 +853,7 @@ export function DataTable<TRow>({
         selectable={!!selection}
         frozen={frozenCount}
         metaColumns={outlineHeader}
+        clusterOverlays={clusterOverlays}
         parts={parts}
       />
     );
@@ -1069,8 +1078,33 @@ export function DataTable<TRow>({
   );
 }
 
+/** A row's touch selection handlers composed after the decoration's own
+ *  contextmenu / click capture (each runs the decoration's first). */
+function withTouchSelection(
+  decorationProps: DataTableRowDecoration["props"] | undefined,
+  touch: TouchSelectionProps,
+): TouchSelectionProps {
+  const own = decorationProps as TouchSelectionProps | undefined;
+  const out: TouchSelectionProps = {};
+  const menu = touch.onContextMenu;
+  if (menu) {
+    out.onContextMenu = (e) => {
+      own?.onContextMenu?.(e);
+      menu(e);
+    };
+  }
+  const tap = touch.onClickCapture;
+  if (tap) {
+    out.onClickCapture = (e) => {
+      own?.onClickCapture?.(e);
+      tap(e);
+    };
+  }
+  return out;
+}
+
 /** The multi-select provider over the table's rows, with its bar above them
- *  (or, `bar: "bottom"`, floating at the bottom after them). */
+ *  (or, `bar: "bottom"` or on touch, floating at the bottom after them). */
 function WithSelection({
   selection,
   orderedIds,
@@ -1081,16 +1115,14 @@ function WithSelection({
   children: ReactNode;
 }): ReactNode {
   return (
-    <MultiSelectProvider keep={selection.keep} orderedIds={orderedIds}>
-      {selection.bar === "bottom" ? null : (
-        <SelectionBar actions={selection.actions} />
-      )}
+    <MultiSelectWithBar
+      keep={selection.keep}
+      orderedIds={orderedIds}
+      actions={selection.actions}
+      bar={selection.bar}
+    >
       {children}
-      {/* A bottom bar sticks within the box it ends: after the rows. */}
-      {selection.bar === "bottom" ? (
-        <SelectionBar actions={selection.actions} placement="bottom" />
-      ) : null}
-    </MultiSelectProvider>
+    </MultiSelectWithBar>
   );
 }
 
@@ -1132,6 +1164,7 @@ function DataTableRowImpl<TRow>({
   selectable,
   frozen,
   metaColumns,
+  clusterOverlays,
   parts,
 }: {
   row: TRow;
@@ -1166,9 +1199,14 @@ function DataTableRowImpl<TRow>({
   frozen: number;
   /** Draw every column after the first as meta (a labelled outline). */
   metaColumns: boolean;
+  /** The revealed cluster overlays the row's trailing edge (an outline off
+   *  touch) instead of sitting in the reserved track. */
+  clusterOverlays: boolean;
   parts: DataTableParts | undefined;
 }): ReactNode {
   const decoration = useRowDecoration(row, key);
+  // Selection mode on touch: a long-press selects the row, then taps toggle.
+  const touchSelect = useTouchSelection(selectable ? key : null);
   // A row whose activation is a link reads the link gestures: ⌘/middle-click
   // open its href in a browser tab instead of opening it here.
   const activation = rowActivation?.(row);
@@ -1281,6 +1319,9 @@ function DataTableRowImpl<TRow>({
           : undefined
       }
       {...decorationProps}
+      // After the decoration's: its own contextmenu runs first and, if it
+      // claims the press (a row menu), the selection leaves it alone.
+      {...withTouchSelection(decorationProps, touchSelect)}
     >
       {(decorationProvide ?? identity)(
         <>
@@ -1372,7 +1413,7 @@ function DataTableRowImpl<TRow>({
           first, hover-revealed at the trailing edge). They cannot be two direct
           children: a subgrid row has no implicit tracks, so the second would be
           clamped into the last track and paint on top of the first. */}
-          {outline && revealedActions != null ? (
+          {clusterOverlays && revealedActions != null ? (
             // An outline's revealed cluster overlays the row's trailing edge, as
             // a tree row's does (pinned, masked by the row's tint) — no track.
             // A row with no actions mounts no cluster at all.
@@ -1384,11 +1425,11 @@ function DataTableRowImpl<TRow>({
                 <RowActions pin={null} alwaysVisible>
                   {rowPersistentActions(row, key)}
                 </RowActions>
-                {rowActions && !outline ? (
+                {rowActions && !clusterOverlays ? (
                   <RowActions pin={null}>{revealedActions}</RowActions>
                 ) : null}
               </Stack>
-            ) : rowActions && !outline ? (
+            ) : rowActions && !clusterOverlays ? (
               // eslint-disable-next-line layout/no-adhoc-layout -- placement class for the reserved actions track; RowActions owns everything else about the cluster
               <RowActions pin={null} className="justify-end">
                 {revealedActions}

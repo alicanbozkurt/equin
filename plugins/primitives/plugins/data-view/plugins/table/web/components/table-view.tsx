@@ -50,6 +50,8 @@ import { tableHeaderOption } from "../internal/column-captions";
 import { columnLayout, TITLE_COLUMN_WIDTH } from "../internal/column-layout";
 import {
   CoverCell,
+  PhoneTitleCell,
+  phoneMetaFields,
   StackedTitleCell,
   type StackedTitle,
 } from "../internal/title-cell";
@@ -61,6 +63,7 @@ import {
 } from "@plugins/primitives/plugins/latest-ref/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 
 /** FieldValue → data-table's `string | number | undefined` comparable projection. */
 function coerce(value: FieldValue): string | number | undefined {
@@ -131,6 +134,11 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
   const itemActions = props.itemActions as
     ItemActionsDescriptor<unknown> | undefined;
   const isChipField = useIsChipField();
+  // A phone draws each row in ONE column (the cover's aside): the title on up
+  // to two lines, every other column a read-only meta line under it
+  // (`PhoneTitleCell`) — never columns cutting the title or running off the
+  // screen.
+  const phone = useIsPhone();
   // Columns are the view's placement (the surface's recipe and pins, the
   // user's Properties). Sort/filter/search run over the FULL `props.fields`.
   const placement = usePlacement(
@@ -265,8 +273,26 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
   }
   // The badge lands on the title column (else the first one drawn).
   const primaryFieldId = titleField?.id ?? columnFields[0]?.id;
+  // A phone's one column: the title (else the first column), every other
+  // field the view draws — its marks, its line 2, the columns, in that order
+  // — on the meta line.
+  const phoneTitle = phone
+    ? columnFields.find((f) => f.id === primaryFieldId)
+    : undefined;
+  const phoneMetaSource = phoneTitle
+    ? [...afterTitle, ...line2, ...columnFields.filter((f) => f !== phoneTitle)]
+    : [];
+  const phoneMeta = phoneTitle
+    ? {
+        fields: phoneMetaFields(phoneMetaSource),
+        isChip: phoneMetaSource.map((f) => isChipField(f)),
+        resolveCell,
+        resolveEditor,
+      }
+    : null;
+  const drawnColumns = phoneTitle ? [phoneTitle] : columnFields;
 
-  const fieldColumns: ColumnDef<unknown>[] = columnFields.map((f) => ({
+  const fieldColumns: ColumnDef<unknown>[] = drawnColumns.map((f) => ({
     id: f.id,
     // `header: false` ⇒ an unlabelled column (empty header cell); the field
     // keeps its `label` everywhere a field is picked.
@@ -281,17 +307,29 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
     // A number takes the numeric cell pick (soft), as a card's token does.
     numeric: (row: unknown) => typeof f.value?.(row) === "number",
     cell: (row: unknown) => {
-      const cell =
-        stacked && f === stacked.title ? (
-          <StackedTitleCell spec={stacked} row={row} />
-        ) : (
-          <FieldCell
-            field={f}
-            row={row}
-            resolveCell={resolveCell}
-            resolveEditor={resolveEditor}
-          />
-        );
+      const cell = phoneMeta ? (
+        <PhoneTitleCell
+          title={
+            <FieldCell
+              field={f}
+              row={row}
+              resolveCell={resolveCell}
+              resolveEditor={resolveEditor}
+            />
+          }
+          meta={phoneMeta}
+          row={row}
+        />
+      ) : stacked && f === stacked.title ? (
+        <StackedTitleCell spec={stacked} row={row} />
+      ) : (
+        <FieldCell
+          field={f}
+          row={row}
+          resolveCell={resolveCell}
+          resolveEditor={resolveEditor}
+        />
+      );
       // The edge and every time wear the time ink, as in a list row.
       if (
         f.id !== primaryFieldId &&
@@ -308,9 +346,11 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
     },
     // The title takes the spare room past its width (280px unless its field
     // sets one, or the user resized it).
-    ...(f === titleField
-      ? { width: f.width ?? TITLE_COLUMN_WIDTH, grow: true }
-      : undefined),
+    ...(phoneMeta
+      ? { width: "minmax(0, 1fr)", grow: true }
+      : f === titleField
+        ? { width: f.width ?? TITLE_COLUMN_WIDTH, grow: true }
+        : undefined),
   }));
   // The props a render calls are read into locals first: `props.x?.(…)` is a
   // method call on `props`, which the compiler can only key on the whole props
@@ -390,7 +430,8 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
     ...(manualOrder ? MANUAL_ORDER_DECORATION : undefined),
     columnHeader: options.columnHeader,
     // The view's Column captions switch, else the code's `header`.
-    header: tableHeaderOption(options),
+    // A phone row has no columns to label (sort is the toolbar's Sort).
+    header: phoneMeta ? false : tableHeaderOption(options),
     density: props.density,
     // A flat table draws `soft` when asked; `grid` / `outline` flat stay the
     // grid it has always drawn (outline is the nested table's sidebar look).
@@ -399,11 +440,14 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
     parts: TABLE_PARTS,
     // The user's column widths, frozen columns and column menu, stored on the
     // view instance.
-    ...columnLayout(
-      options,
-      columns.map((c) => c.id),
-      { updateViewOptions, setSortDirection, hideField },
-    ),
+    // None on a phone's one column.
+    ...(phoneMeta
+      ? undefined
+      : columnLayout(
+          options,
+          columns.map((c) => c.id),
+          { updateViewOptions, setSortDirection, hideField },
+        )),
   };
 
   // Ungrouped renders as one flat body; grouped interleaves a header row per

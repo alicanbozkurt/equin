@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
@@ -34,6 +35,7 @@ import {
   useRowDnd,
   useResolveCell,
   useResolveCellEditor,
+  useIsChipField,
   DATA_VIEW_HEADER_OFFSET_VAR,
   type DataViewRenderProps,
   type FieldDef,
@@ -91,6 +93,15 @@ import { tableHeaderOption } from "../internal/column-captions";
 import { columnLayout, TITLE_COLUMN_WIDTH } from "../internal/column-layout";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import {
+  useIsPhone,
+  useIsTouch,
+} from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import {
+  PhoneTitleCell,
+  phoneMetaFields,
+  type PhoneMeta,
+} from "../internal/title-cell";
 
 /**
  * The slots a nested table draws: the lead in the tree head's icon box (a
@@ -107,6 +118,10 @@ const NESTED_SLOTS: ViewSlots = {
 };
 
 const linkIcon = symbol("link");
+
+/** A phone's tree indent: a shallow step per level (the theme's — 24px in the
+ *  file explorer — would eat a 390px row's title by the third level). */
+const PHONE_INDENT = { "--tree-indent": "0.75rem" } as CSSProperties;
 
 /** The widest a row's `trailing` gets before it clips (see its use). */
 const TRAILING_CAP = { maxWidth: "12rem" } as const;
@@ -202,6 +217,9 @@ function TreeHead({
  */
 interface NestedRowContextValue {
   rowAccent: TableViewOptions<unknown>["rowAccent"];
+  /** The rows drag to reorder — off on touch in a checkbox-selection view,
+   *  where a finger's hold selects (multi-select's selection mode): the
+   *  touch drag claims the press at 250ms, before the long-press at 450ms. */
   canReorder: boolean;
   canCreate: boolean;
   dnd: RowDnd<unknown> | null;
@@ -423,6 +441,12 @@ export function NestedTableView(
     ItemActionsDescriptor<unknown> | undefined;
   const resolveCell = useResolveCell();
   const resolveEditor = useResolveCellEditor();
+  const isChipField = useIsChipField();
+  // A phone draws each row in ONE column: the title wrapping onto two lines,
+  // every other column a read-only meta line under it (`PhoneTitleCell`). A
+  // 390px screen cannot hold the columns side by side: the title was cut to
+  // a few letters, or the table ran off-screen.
+  const phone = useIsPhone();
   // An outline is a tree's look: like a tree row, it reserves no permanent
   // region for actions (a sidebar's labels keep the width), so the persistent
   // zone demotes to the hover cluster there.
@@ -464,6 +488,19 @@ export function NestedTableView(
   // quiet chips, and the value most rows share left out. Its label is the
   // row's identity, never a candidate.
   const termFields = useMemo(() => [...slots.trail, ...slots.edge], [slots]);
+  // A phone row's meta line: every column after the first, read-only.
+  const phoneMeta = useMemo(
+    (): PhoneMeta | null =>
+      phone
+        ? {
+            fields: phoneMetaFields(columnFields.slice(1)),
+            isChip: columnFields.slice(1).map((f) => isChipField(f)),
+            resolveCell,
+            resolveEditor,
+          }
+        : null,
+    [phone, columnFields, isChipField, resolveCell, resolveEditor],
+  );
 
   const hierarchy = useHierarchyTree({ props, primaryField, options });
   const { treeArgs } = hierarchy;
@@ -494,8 +531,10 @@ export function NestedTableView(
       onChange: rowSelection.onChange,
     },
   });
-  const { canReorder, canCreate } = model.context;
-  if (rowDrag && canReorder) {
+  const { canReorder: treeReorders, canCreate } = model.context;
+  const touch = useIsTouch();
+  const canReorder = treeReorders && !(touch && !!props.selection);
+  if (rowDrag && treeReorders) {
     throw new Error(
       "DataView nested table: `rowDrag` and `hierarchy.onMove` both claim the row's drag — " +
         "a native drag carries rows elsewhere, a reorder moves them in the tree. Pass one.",
@@ -717,20 +756,22 @@ export function NestedTableView(
   const labelClassName = options.labelClassName;
   const labelClass = (row: unknown) =>
     cn(rowToneClass(rowTone?.(row)), labelClassName?.(row));
-  const columns: ColumnDef<Line>[] = columnFields.map((f, i) => ({
+  const drawnColumns = phoneMeta ? columnFields.slice(0, 1) : columnFields;
+  const columns: ColumnDef<Line>[] = drawnColumns.map((f, i) => ({
     id: f.id,
     header: f.header === false ? "" : (f.header ?? f.label),
     // The first column — the tree's label — takes the spare room past its
     // width, as a tree row's label does: 280px (an outline — a sidebar's tree
     // — the tree's label floor, 10rem), unless its field sets one or the
     // user resized it; the others are as wide as their content.
-    width:
-      f.width ??
-      (i === 0
-        ? options.presentation === "outline"
-          ? "minmax(10rem, 1fr)"
-          : TITLE_COLUMN_WIDTH
-        : undefined),
+    width: phoneMeta
+      ? "minmax(0, 1fr)"
+      : (f.width ??
+        (i === 0
+          ? options.presentation === "outline"
+            ? "minmax(10rem, 1fr)"
+            : TITLE_COLUMN_WIDTH
+          : undefined)),
     grow: i === 0,
     align: fieldAlign(f, placement),
     // The host's sortable set: a header click sorts every sibling group.
@@ -769,13 +810,19 @@ export function NestedTableView(
         const read = f.cell
           ? f.cell(row)
           : (resolveCell(f, value ?? null, row) ?? readFallback(f, value));
-        return (
+        const label = (
           <EditableTreeLabel
             row={row}
             field={f}
             read={read}
             className={tone || undefined}
+            wrap={phoneMeta !== null}
           />
+        );
+        return phoneMeta ? (
+          <PhoneTitleCell title={label} meta={phoneMeta} row={row} />
+        ) : (
+          label
         );
       }
       const cell = (
@@ -786,7 +833,12 @@ export function NestedTableView(
           resolveEditor={resolveEditor}
         />
       );
-      return tone ? <span className={tone}>{cell}</span> : cell;
+      const title = tone ? <span className={tone}>{cell}</span> : cell;
+      return phoneMeta ? (
+        <PhoneTitleCell title={title} meta={phoneMeta} row={row} />
+      ) : (
+        title
+      );
     },
   }));
 
@@ -911,15 +963,18 @@ export function NestedTableView(
     columnHeader: options.columnHeader,
     density: props.density,
     presentation: options.presentation,
-    header: tableHeaderOption(options),
+    // A phone row has no columns to label (sort is the toolbar's Sort).
+    header: phoneMeta ? false : tableHeaderOption(options),
     tree,
     // The user's column widths, frozen columns and column menu, stored on the
-    // view instance.
-    ...columnLayout(
-      options,
-      columns.map((c) => c.id),
-      { updateViewOptions, setSortDirection, hideField },
-    ),
+    // view instance — none on a phone's one column.
+    ...(phoneMeta
+      ? undefined
+      : columnLayout(
+          options,
+          columns.map((c) => c.id),
+          { updateViewOptions, setSortDirection, hideField },
+        )),
     selection: props.selection
       ? {
           actions: props.selection.bulkActions,
@@ -995,17 +1050,23 @@ export function NestedTableView(
               firstKey={null}
               lastKey={null}
             >
-              {options.presentation === "outline" ? (
-                <FieldPresentationProvider
-                  rows={props.rows}
-                  fields={termFields}
-                  rowsComplete={props.rowsComplete}
-                >
-                  {renderTable(activeId)}
-                </FieldPresentationProvider>
-              ) : (
-                renderTable(activeId)
-              )}
+              {/* A box-less scope: the phone indent reaches every row. */}
+              <span
+                className="contents"
+                style={phoneMeta ? PHONE_INDENT : undefined}
+              >
+                {options.presentation === "outline" ? (
+                  <FieldPresentationProvider
+                    rows={props.rows}
+                    fields={termFields}
+                    rowsComplete={props.rowsComplete}
+                  >
+                    {renderTable(activeId)}
+                  </FieldPresentationProvider>
+                ) : (
+                  renderTable(activeId)
+                )}
+              </span>
             </DropBackground>
           </NestedRowContext>
           {addLabel != null && (

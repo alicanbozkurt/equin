@@ -98,11 +98,12 @@ import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { layerClasses } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import {
-  MultiSelectProvider,
-  SelectionBar,
+  MultiSelectWithBar,
   SelectionBox,
   useClearOnEscape,
   useMultiSelectItem,
+  useSelectionBoxShown,
+  useTouchSelection,
 } from "@plugins/primitives/plugins/multi-select/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import type { Rank } from "@plugins/primitives/plugins/rank/core";
@@ -2177,16 +2178,16 @@ function ListSelection({
   root: RefObject<HTMLElement | null>;
   children: ReactNode;
 }): ReactNode {
-  const bottom = selection.bar === "bottom";
   return (
-    <MultiSelectProvider keep={selection.keep} orderedIds={orderedIds}>
+    <MultiSelectWithBar
+      keep={selection.keep}
+      orderedIds={orderedIds}
+      actions={selection.bulkActions}
+      bar={selection.bar}
+    >
       <ClearOnEscape root={root} />
-      {bottom ? null : <SelectionBar actions={selection.bulkActions} />}
       {children}
-      {bottom ? (
-        <SelectionBar actions={selection.bulkActions} placement="bottom" />
-      ) : null}
-    </MultiSelectProvider>
+    </MultiSelectWithBar>
   );
 }
 
@@ -2202,6 +2203,8 @@ function ClearOnEscape({
 /** The box's reveal: hidden (and click-through) at rest, shown while its row
  *  is hovered or holds focus — the row box's `row-actions` group. */
 const BOX_REVEAL =
+  // The mouse path. On touch the box is drawn only in selection mode
+  // (`useSelectionBoxShown`), where it is not hidden.
   "opacity-0 pointer-events-none group-hover/row-actions:opacity-100 group-hover/row-actions:pointer-events-auto group-focus-within/row-actions:opacity-100 group-focus-within/row-actions:pointer-events-auto";
 /** The glyph under the box: shown at rest, hidden whenever the box shows. */
 const GLYPH_UNDER_BOX =
@@ -2223,6 +2226,12 @@ function SelectLead({
   glyph: ReactNode;
 }): ReactNode {
   const { isActive } = useMultiSelectItem(rowKey);
+  const boxShown = useSelectionBoxShown();
+  // On touch, no box until selection mode (a long-press on the row): the
+  // glyph alone, and an icon-less row reserves nothing.
+  if (!boxShown) {
+    return glyph == null ? null : <Center as="span">{glyph}</Center>;
+  }
   const box = (
     <SelectionBox
       id={rowKey}
@@ -2257,8 +2266,12 @@ function CheckedTint({
   children: ReactNode;
 }): ReactNode {
   const { isSelected } = useMultiSelectItem(rowKey);
+  // Selection mode on touch: a long-press on the row selects it, then taps
+  // toggle — on this wrapper, so it sees the whole row's press and tap first.
+  const touchSelect = useTouchSelection(rowKey);
   return (
     <div
+      {...touchSelect}
       data-checked={isSelected ? "" : undefined}
       className={cn(
         "rounded-md transition-colors",

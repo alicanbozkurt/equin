@@ -23,8 +23,11 @@ export function EditableTreeLabel(props: {
   /** The read-rendering of the primary value (caller passes resolveCell(...) ?? String). */
   read: ReactNode;
   className?: string;
+  /** Wrap onto at most two lines instead of truncating on one (a phone's
+   *  table row, where the title has the row's whole width to itself). */
+  wrap?: boolean;
 }): ReactNode {
-  const { row, field, read, className } = props;
+  const { row, field, read, className, wrap = false } = props;
   const resolveEditor = useResolveCellEditor();
   const { shouldAutoFocus, consumeAutoFocus, isSelected } = useRowControls();
   const [editing, setEditing] = useState(false);
@@ -94,7 +97,11 @@ export function EditableTreeLabel(props: {
   return (
     <span
       // eslint-disable-next-line layout/no-adhoc-layout -- flexible truncating label, a row-level flex child of TreeRowChrome's flex row (it owns the row layout)
-      className={cn("min-w-0 flex-1 truncate", className)}
+      className={cn(
+        "min-w-0 flex-1",
+        wrap ? "line-clamp-2 break-words" : "truncate",
+        className,
+      )}
       // Selection happens on CLICK, never on press: the whole row is the drag
       // source, and selecting on mousedown navigated before dnd-kit's
       // activation distance was reached — the page opened and the drag never

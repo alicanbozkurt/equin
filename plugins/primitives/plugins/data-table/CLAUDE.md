@@ -178,7 +178,12 @@ pays the rail as padding. Its
 revealed action cluster overlays the row's trailing edge (`RowActions`' default
 pin, masked by the row's `--scrim`) instead of reserving a track, as a tree
 row's does — a sidebar's labels keep that width. A persistent cluster still
-takes the track. A decoration may state a row's revealed actions itself
+takes the track, and so does the revealed one **on touch**, where it is drawn
+at rest (row-actions' ⋯ fold) and would otherwise cover every label's end.
+**Touch selection**: a `selection` row wears multi-select's
+`useTouchSelection` (composed after the decoration's own contextmenu and
+click capture) and the bar is `MultiSelectWithBar`'s (the bottom pill on
+touch). A decoration may state a row's revealed actions itself
 (`DataTableRowDecoration.actions`, in place of `rowActions(row)`); `null` mounts
 no cluster on that row — a nested row with nothing to offer costs no hover
 cluster (and no mount-time swap of one, which on a windowed list that remounts
@@ -365,11 +370,11 @@ step renders, to check a caller.
 
 - Description: Sortable/filterable flex-layout data table primitive.
 - Web:
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×11
+    - `primitives/multi-select` ×4
     - `primitives/css/sticky/stack` ×3
     - `primitives/css/text` ×3
-    - `primitives/multi-select` ×3
     - `primitives/css/sticky` ×2
     - `primitives/dom/element-size` ×2
     - `primitives/link-gesture` ×2
@@ -380,6 +385,7 @@ step renders, to check a caller.
     - `primitives/css/scroll.useScrollsSideways`
     - `primitives/css/spacing.Stack`
     - `primitives/css/z-layers.zLayerClass`
+    - `primitives/dom/input-mode.useIsTouch`
     - `primitives/dom/movable.useDragGesture`
     - `ui/icons.Icon`
   - Exports (types):

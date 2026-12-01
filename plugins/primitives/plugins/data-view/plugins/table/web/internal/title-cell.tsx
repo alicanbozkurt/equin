@@ -4,6 +4,7 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Layer } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import {
   rolePickClass,
   rolePickScope,
@@ -107,6 +108,90 @@ export function StackedTitleCell({
               row={row}
               resolveCell={spec.resolveCell}
               resolveEditor={spec.resolveEditor}
+            />
+          </Text>
+        </span>
+      ) : null}
+    </Stack>
+  );
+}
+
+/** A phone row's second line: the fields every other column drew, read-only
+ *  (see {@link phoneMetaFields}), and which of them present as chips. */
+export interface PhoneMeta {
+  fields: readonly FieldDef<unknown>[];
+  isChip: readonly boolean[];
+  resolveCell: ReturnType<typeof useResolveCell>;
+  resolveEditor: ReturnType<typeof useResolveCellEditor>;
+}
+
+/**
+ * The fields a phone row's meta line draws: every column after the title, in
+ * the view's own column order (its priority — no new config), read-only. A
+ * phone row is a line of text under a finger: a pencil beside each value
+ * made every row busy, and the record's own pane is where its fields are
+ * edited. The title keeps its own editing (the tree label's select-then-edit).
+ */
+export function phoneMetaFields(
+  fields: readonly FieldDef<unknown>[],
+): FieldDef<unknown>[] {
+  return fields.map((f) =>
+    f.onEdit == null && f.onEditValues == null
+      ? f
+      : { ...f, onEdit: undefined, onEditValues: undefined },
+  );
+}
+
+/**
+ * A table row's phone form, in its one column: the title on up to two lines
+ * (never cut to a few letters by columns beside it), then a meta line of the
+ * other columns' values — an empty one left out with its separator
+ * (`SubtitleRun`), so a column most rows leave empty costs nothing. The meta
+ * line truncates as one leaf.
+ */
+export function PhoneTitleCell({
+  title,
+  meta,
+  row,
+}: {
+  /** The title as drawn (a tree label, a field cell). */
+  title: ReactNode;
+  meta: PhoneMeta;
+  row: unknown;
+}): ReactNode {
+  const terms = drawnSubtitleTerms(meta.fields, row);
+  return (
+    // A column Stack: the cell's single-line context stops here, so the
+    // title wraps (clamped to two lines) while the meta line truncates.
+    <Stack
+      gap="none"
+      className={yieldClass("x")}
+      {...dataPart("dv.title-cell")}
+    >
+      <div
+        className="line-clamp-2 break-words text-foreground"
+        {...dataPart("dv.title-cell-title")}
+      >
+        {title}
+      </div>
+      {terms.length > 0 ? (
+        <span className="contents" style={rolePickScope(P.titleCellSubtitle)}>
+          <Text
+            as="div"
+            className={cn(
+              rolePickClass(P.titleCellSubtitle.fallback, false),
+              "truncate text-muted-foreground",
+            )}
+            {...dataPart("dv.title-cell-subtitle")}
+          >
+            <SubtitleRun
+              fields={meta.fields}
+              isChip={meta.isChip}
+              terms={terms}
+              seam={null}
+              row={row}
+              resolveCell={meta.resolveCell}
+              resolveEditor={meta.resolveEditor}
             />
           </Text>
         </span>

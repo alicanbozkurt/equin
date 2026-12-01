@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import {
   cn,
   ControlSizeProvider,
@@ -69,6 +70,9 @@ export function ToolbarPill(props: {
   label: string;
   part: DataViewPart;
   className?: string;
+  /** The yielding pill's scroller (its content box): measured by a views
+   *  pill that folds ({@link PillsRow}'s `foldedViews`). */
+  bodyRef?: Ref<HTMLElement>;
   children: ReactNode;
 }): ReactNode {
   const {
@@ -77,6 +81,7 @@ export function ToolbarPill(props: {
     label,
     part,
     className,
+    bodyRef,
     children,
   } = props;
   const sizing = give ? yieldClass("x") : rigidClass();
@@ -84,7 +89,7 @@ export function ToolbarPill(props: {
     // Past its room the strip scrolls sideways inside the pill rather than
     // pushing the tools pill off the row. Scrollbar hidden — an overflow
     // escape hatch, not a permanent affordance.
-    <Scroll axis="x" hideScrollbar>
+    <Scroll axis="x" hideScrollbar ref={bodyRef}>
       <Line className="gap-pill">{children}</Line>
     </Scroll>
   ) : (
@@ -106,6 +111,69 @@ export function ToolbarPill(props: {
   ) : (
     surface
   );
+}
+
+/** Where a folded views strip waits: out of flow, unseen, zero-height and
+ *  clipped, so it takes no room — and max-content wide (below), so a
+ *  positioned ancestor narrower than the strip (an overlay pill's
+ *  interactive wrapper) never caps the width it is measured at. */
+const FOLDED_STRIP_HOLDER =
+  "pointer-events-none invisible absolute top-0 left-0 h-0 overflow-hidden";
+const FOLDED_STRIP_HOLDER_STYLE: CSSProperties = { width: "max-content" };
+
+/**
+ * Whether the views strip fits the room its row leaves the views pill: the
+ * pill's content box plus the slack after it (the `Fill`, which takes all the
+ * row's spare room — the pill yields, so the slack is 0 while the strip
+ * overflows). The strip's need is its own max-content width, read from it in
+ * flow and in its folded holder alike, so the answer never depends on which
+ * of the two is drawn (no flip-flop at the edge). Measured before paint.
+ */
+function useViewsFit(enabled: boolean): {
+  folded: boolean;
+  /** Callback refs (element setters) for the strip, the pill's scroller and
+   *  the slack after it. */
+  setProbe: (el: HTMLElement | null) => void;
+  setBody: (el: HTMLElement | null) => void;
+  setFill: (el: HTMLElement | null) => void;
+  /** What shares the scroller's line with the strip (an overlay's lead). */
+  setLead: (el: HTMLElement | null) => void;
+} {
+  const [lead, setLead] = useState<HTMLElement | null>(null);
+  const [probe, setProbe] = useState<HTMLElement | null>(null);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  const [fill, setFill] = useState<HTMLElement | null>(null);
+  const [overflows, setOverflows] = useState(false);
+  useResizeObserver(
+    () =>
+      enabled && probe && body && fill
+        ? lead
+          ? [probe, body, fill, lead]
+          : [probe, body, fill]
+        : null,
+    () => {
+      if (!enabled || !probe || !body || !fill) return;
+      // A box not laid out (a hidden tab) says nothing: keep the answer.
+      if (body.offsetWidth === 0 && fill.offsetWidth === 0) return;
+      // The lead rides in the same line, a gap before the views.
+      const beside =
+        lead && lead.parentElement
+          ? lead.offsetWidth +
+            (parseFloat(getComputedStyle(lead.parentElement).columnGap) || 0)
+          : 0;
+      setOverflows(
+        probe.offsetWidth + beside > body.offsetWidth + fill.offsetWidth + 0.5,
+      );
+    },
+    { beforePaint: true, deps: [enabled, probe, body, fill, lead] },
+  );
+  return {
+    folded: enabled && overflows,
+    setProbe,
+    setBody,
+    setFill,
+    setLead,
+  };
 }
 
 /**
@@ -134,6 +202,11 @@ export function PillsRow(
   props: PillsLayoutProps & {
     lead?: ReactNode;
     views: ReactNode;
+    /** The views folded into one chip (`ToolbarParts.switcher.chip`), drawn
+     *  in place of `views` while they do not fit the room the row leaves the
+     *  views pill — never a clipped strip ("Galle…"). `null` / absent: the
+     *  views never fold (a surface that asked for the chip alone). */
+    foldedViews?: ReactNode;
     /** The quick filters (`ToolbarParts.quickFilters`), in their own pill
      *  on a row under the views and tools; `null` ⇒ no row. */
     quick?: ReactNode;
@@ -147,10 +220,36 @@ export function PillsRow(
     style,
     lead,
     views,
+    foldedViews,
     quick,
     tools,
     trailing,
   } = props;
+  const { folded, setProbe, setBody, setFill, setLead } = useViewsFit(
+    foldedViews != null && views != null,
+  );
+  const viewsContent =
+    foldedViews != null && views != null ? (
+      <>
+        {/* The strip stays mounted in ONE place (its state, an open popover,
+            survives a fold): in flow while it fits, else a hidden,
+            unclipped probe of its own width beside the chip. */}
+        <span
+          aria-hidden={folded ? true : undefined}
+          inert={folded}
+          // eslint-disable-next-line layout/no-adhoc-layout -- the folded strip's measuring holder: out of flow, invisible and zero-height, so the strip keeps its max-content width without taking room or being seen
+          className={folded ? FOLDED_STRIP_HOLDER : "contents"}
+          style={folded ? FOLDED_STRIP_HOLDER_STYLE : undefined}
+        >
+          <Line as="span" ref={setProbe} className={rigidClass()}>
+            {views}
+          </Line>
+        </span>
+        {folded ? foldedViews : null}
+      </>
+    ) : (
+      views
+    );
   const row = (
     <Line
       className={cn("gap-toolbar", quick == null && className)}
@@ -161,13 +260,23 @@ export function PillsRow(
           pill; in flow it reads on the band, before the pill. */}
       {overlay ? null : lead}
       {views == null && !(overlay && lead) ? null : (
-        <ToolbarPill overlay={overlay} give label="Views" part="dv.views-pill">
-          {overlay ? lead : null}
-          {views}
+        <ToolbarPill
+          overlay={overlay}
+          give
+          label="Views"
+          part="dv.views-pill"
+          bodyRef={setBody}
+        >
+          {overlay && lead != null ? (
+            <Line as="span" ref={setLead} className={rigidClass()}>
+              {lead}
+            </Line>
+          ) : null}
+          {viewsContent}
         </ToolbarPill>
       )}
       {/* The slack between the pills — click-through over an overlay band. */}
-      <Fill />
+      <Fill ref={setFill} />
       {tools == null ? null : (
         <ToolbarPill overlay={overlay} label="Tools" part="dv.tools-pill">
           {tools}
@@ -260,6 +369,8 @@ export function PillsToolbar({
       // A surface that asked for the chip alone (`switcherForm="chip"`)
       // gets the chip.
       views={switcher.strip ?? switcher.chip}
+      // The strip folds into the chip while it does not fit.
+      foldedViews={switcher.strip == null ? null : switcher.chip}
       quick={quickFilters}
       tools={
         <>

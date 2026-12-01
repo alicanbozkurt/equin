@@ -37577,8 +37577,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`hover-reveal-safety`** — hover-reveal-safety lint rule: no-uncoupled-hover-reveal
               - Exemptions:
                 - Exempted by:
-                  - `primitives/data-view/list` (1 debt)
-                  - `primitives/multi-select` (1 debt)
+                  - `primitives/data-view/list` (0 debt)
+                  - `primitives/multi-select` (0 debt)
                   - `primitives/row-actions` (0 debt)
             - **`icon-safety`** — icon-safety lint rules: no-lucide-react
             - **`import-scan-safety`** — import-scan-safety lint rule: no-adhoc-import-scan
@@ -56791,8 +56791,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/pending-turn`
         - **`yield`** — Yielding-cell layout primitive: yieldClass(axis) is the flex child that falls below its own content width (min-w-0) but never takes slack. The half of <Fill> that gives, without the half that grows.
           - Cross-plugin:
-            - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/css/plugins/yield/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/yield/REFERENCE.md)
-              - `primitives` ×12
+            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/yield/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/yield/REFERENCE.md)
+              - `primitives` ×13
               - `apps` ×11
               - `conversations` ×9
               - `debug` ×5
@@ -56880,11 +56880,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/notifications`
     - **`data-table`** — Sortable/filterable flex-layout data table primitive.
       - Web:
-        - Uses: 38 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+        - Uses: 40 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
           - `primitives/css/ui-kit` ×11
+          - `primitives/multi-select` ×4
           - `primitives/css/sticky/stack` ×3
           - `primitives/css/text` ×3
-          - `primitives/multi-select` ×3
           - `primitives/css/sticky` ×2
           - `primitives/dom/element-size` ×2
           - `primitives/link-gesture` ×2
@@ -56895,6 +56895,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/scroll.useScrollsSideways`
           - `primitives/css/spacing.Stack`
           - `primitives/css/z-layers.zLayerClass`
+          - `primitives/dom/input-mode.useIsTouch`
           - `primitives/dom/movable.useDragGesture`
           - `ui/icons.Icon`
         - Exports (types):
@@ -56982,7 +56983,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 154 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 155 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
@@ -57031,6 +57032,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/surface.Surface`
           - `primitives/css/yield.yieldClass`
           - `primitives/dom/in-view.createInViewWatcher`
+          - `primitives/dom/input-mode.useIsPhone`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/icon-button.IconButton`
@@ -57747,10 +57749,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 98 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+            - Uses: 99 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
               - `primitives/data-view` ×50
               - `primitives/rank-reorder` ×9
-              - `primitives/multi-select` ×5
+              - `primitives/multi-select` ×6
               - `primitives/shortcuts` ×5
               - `primitives/tree` ×3
               - `primitives/css/spacing` ×2
@@ -57812,7 +57814,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/decisions/inbox`
           - Exemptions:
             - Exempts itself from:
-              - `hover-reveal-safety/no-hover-only-reveal` — `web/components/list-view.tsx` (debt)
+              - `hover-reveal-safety/no-hover-only-reveal` — `web/components/list-view.tsx` (sanctioned)
               - `react-compiler:no-silent-skips` — `web/components/use-slot-widths.ts` (debt)
           - Core:
             - Exports (types):
@@ -57847,13 +57849,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`table`** — Table view for data-view: maps the typed field schema to data-table columns with host-controlled sort, and nests its rows (a tree is a table with no columns) when the source has a hierarchy.
           - Web:
             - Contributes: `DataViewSlots.View` "Table" → `TableView`
-            - Uses: 94 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md)
+            - Uses: 97 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md)
               - `primitives/data-view` ×47
               - `primitives/tree` ×20
               - `primitives/data-table` ×7
               - `primitives/latest-ref` ×4
               - `primitives/css/text` ×3
               - `primitives/rank-reorder` ×3
+              - `primitives/dom/input-mode` ×2
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
               - `primitives/css/clip.Clip`
@@ -57863,6 +57866,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/spacing.Stack`
               - `primitives/css/ui-kit.cn`
+              - `primitives/css/yield.yieldClass`
               - `ui/icons.Icon`
             - Exports (types): `TableViewOptions`
           - Cross-plugin:
@@ -58637,8 +58641,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `media/player`
               - `phone-window`
               - `primitives/css/ui-kit`
+              - `primitives/data-table`
+              - `primitives/data-view`
+              - `primitives/data-view/table`
               - `primitives/dom/input-mode/view-option`
               - `primitives/dom/viewport-insets`
+              - `primitives/multi-select`
               - `primitives/row-actions`
               - `primitives/sortable-list`
               - `ui/theme-engine`
@@ -60755,6 +60763,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/sticky.Sticky`
           - `primitives/css/surface.Surface`
           - `primitives/css/ui-kit.cn`
+          - `primitives/dom/input-mode.useIsTouch`
           - `primitives/icon-button.IconButton`
           - `primitives/kept-state.defineKept`
           - `primitives/kept-state.useKept`
@@ -60764,17 +60773,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `MultiSelectHandle`
           - `MultiSelectItemHandle`
           - `MultiSelectProviderProps`
+          - `MultiSelectWithBarProps`
           - `SelectionBarProps`
           - `SelectionBoxProps`
           - `SelectionCheckboxProps`
+          - `TouchSelectionProps`
         - Exports (values):
           - `MultiSelectProvider`
+          - `MultiSelectWithBar`
           - `SelectionBar`
           - `SelectionBox`
           - `SelectionCheckbox`
           - `useClearOnEscape`
           - `useMultiSelect`
           - `useMultiSelectItem`
+          - `useSelectionBoxShown`
+          - `useTouchSelection`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --background`
@@ -60804,7 +60818,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/data-table`
           - `primitives/data-view/list`
       - Exemptions:
-        - Exempts itself from: `hover-reveal-safety/no-hover-only-reveal` — `web/internal/selection-checkbox.tsx` (debt)
+        - Exempts itself from: `hover-reveal-safety/no-hover-only-reveal` — `web/internal/selection-checkbox.tsx` (sanctioned)
     - **`networking`** — WebSocket / fetch primitives with reconnection, status-bus, and retry. Used by live-state internally and by terminal/logs/health/stats directly.
       - Web:
         - Uses:

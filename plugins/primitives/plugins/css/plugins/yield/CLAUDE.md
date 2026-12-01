@@ -65,8 +65,8 @@ declared as its main axis. The disagreement is the design, not an oversight.
 
 - Description: Yielding-cell layout primitive: yieldClass(axis) is the flex child that falls below its own content width (min-w-0) but never takes slack. The half of <Fill> that gives, without the half that grows.
 - Cross-plugin:
-  - Imported by: 52 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives` ×12
+  - Imported by: 53 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×13
     - `apps` ×11
     - `conversations` ×9
     - `debug` ×5

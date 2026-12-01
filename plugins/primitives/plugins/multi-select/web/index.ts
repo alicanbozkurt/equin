@@ -13,6 +13,13 @@ export type { SelectionCheckboxProps } from "./internal/selection-checkbox";
 export { SelectionBox } from "./internal/selection-box";
 export type { SelectionBoxProps } from "./internal/selection-box";
 export { useClearOnEscape } from "./internal/use-clear-on-escape";
+export {
+  useSelectionBoxShown,
+  useTouchSelection,
+} from "./internal/touch-selection";
+export type { TouchSelectionProps } from "./internal/touch-selection";
+export { MultiSelectWithBar } from "./internal/multi-select-with-bar";
+export type { MultiSelectWithBarProps } from "./internal/multi-select-with-bar";
 
 export default {
   description:
