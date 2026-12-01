@@ -32329,6 +32329,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `debug/tests/idle-runner`
+              - `framework/cli/push/test-gate`
               - `framework/cli/test/main-standing`
           - Machine:
             - Exports (values): `fileTestFailingReports`
@@ -36166,6 +36167,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`test-gate`** — The push's test gate: before the push mutex, run every test file whose test digest moved since the merge base (a pass already recorded at the same digest counts), and refuse the push when one newly fails — telling a test that already fails on main (its verdict at the merge base, established by running it there in a scratch checkout when none is recorded) from one this change broke, and a batch-only failure (passes when run again alone) from a real one.
               - Cli:
                 - Uses:
+                  - `debug/tests/failing-report.KnownTestReport`
+                  - `debug/tests/failing-report.readKnownTestReports`
                   - `framework/cli/test/main-standing.mainSlug`
                   - `framework/cli/test/main-standing.readTestRunRecords`
                   - `framework/cli/test/main-standing.standingLines`
@@ -36176,7 +36179,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Cross-plugin:
                 - Imported by: `framework/cli/push`
               - Core:
-                - Exports (values): `affectedTests`
+                - Exports (types):
+                  - `Intermittence`
+                  - `MainReport`
+                - Exports (values):
+                  - `affectedTests`
+                  - `describeIntermittence`
+                  - `INTERMITTENT_RERUNS`
+                  - `knownIntermittence`
         - **`regen-generated`** — `./equin regen-generated` — the repo-tree half of build's codegen standalone (registries, barrels, plugin docs, manifests, config origins), for the post-rebase normalize step in `push`.
           - Cli:
             - Uses: `plugin-meta/plugin-records.openRecordStore`

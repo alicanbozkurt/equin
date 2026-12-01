@@ -97,6 +97,7 @@ of diagnosing and filing it again.
 - Cross-plugin:
   - Imported by:
     - `debug/tests/idle-runner`
+    - `framework/cli/push/test-gate`
     - `framework/cli/test/main-standing`
 - Machine:
   - Exports (values): `fileTestFailingReports`

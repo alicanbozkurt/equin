@@ -37,8 +37,18 @@ import {
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/main-standing/cli";
 import type { TestRunRecord } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
 import { checkoutNamespace } from "@plugins/infra/plugins/paths/core";
+import {
+  readKnownTestReports,
+  type KnownTestReport,
+} from "@plugins/debug/plugins/tests/plugins/failing-report/cli";
 import { withScratchCheckout } from "./scratch-checkout";
-import { affectedTests } from "../../core";
+import {
+  affectedTests,
+  describeIntermittence,
+  INTERMITTENT_RERUNS,
+  knownIntermittence,
+  type Intermittence,
+} from "../../core";
 
 // A wedge-breaker for one metadata read, not a latency budget.
 const GIT_TIMEOUT_MS = 30_000;
@@ -156,6 +166,12 @@ interface Failing {
    * pre-existing against them, so that is said, not silently overruled.
    */
   overruledPasses?: readonly RecordedVerdict[];
+  /**
+   * Set once the file failed in the batch and alone while main already knows
+   * it as intermittent: its runs here (batch, alone and the reruns) and that
+   * evidence.
+   */
+  repeated?: { failed: number; runs: number; known: readonly Intermittence[] };
 }
 
 /**
@@ -324,6 +340,57 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
     else confirmed.push(s);
   }
 
+  // A file main already knows fails SOMETIMES at the base's code (its open
+  // report, or failures recorded at the merge base's digest) is not refused on
+  // two failing runs: its one passing run at the base was as likely luck as
+  // proof (2026-12-01, replica.db.test.ts refused a host-admission change it
+  // imports nothing of: task-1796165227-mq9h3x). It runs alone again, up to
+  // INTERMITTENT_RERUNS times; one pass makes it a known flake — warned, not
+  // refused. A file this change breaks for real fails every run. Only files
+  // about to refuse the push pay for this, and only those main knows as flaky.
+  const intermittent: Failing[] = [];
+  if (confirmed.length > 0) {
+    const flaky = await knownIntermittenceOf(
+      confirmed.map((c) => c.file),
+      base,
+      mainSlug,
+    );
+    for (const c of [...confirmed]) {
+      const evidence = flaky.byFile.get(c.file) ?? [];
+      if (evidence.length === 0) continue;
+      console.log(
+        `\nTest gate: ${c.file} failed in the batch and on its own, but main already knows it failing at the base's code ` +
+          `(${evidence.map(describeIntermittence).join("; ")}) — running it alone up to ${INTERMITTENT_RERUNS} more times; one pass and it is not refused.`,
+      );
+      const repeated = { failed: 2, runs: 2, known: evidence };
+      for (let i = 0; i < INTERMITTENT_RERUNS; i++) {
+        records = await readTestRunRecords();
+        const again = await runTests(root, [c.file]);
+        if (!again.ran) return refuseUnrun(again.exitCode);
+        const v = (await newRunsAt(headTree, opIdsOf(records), mainSlug)).at(
+          c.file,
+          head.get(c.file)!,
+        )[0];
+        // Nothing learned: no verdict, or a pass that ran no case (a skipIf
+        // whose dependency was missing) — try the next rerun.
+        if (v === undefined || v.outcome === "not-loaded") continue;
+        if (v.outcome === "passed" && !isProvingPass(v)) continue;
+        repeated.runs++;
+        if (v.outcome === "passed") break;
+        repeated.failed++;
+      }
+      c.repeated = repeated;
+      if (repeated.failed < repeated.runs) {
+        confirmed.splice(confirmed.indexOf(c), 1);
+        intermittent.push(c);
+      }
+    }
+    if (flaky.reportsError !== null)
+      console.error(
+        `Test gate: main's test reports could not be read (${flaky.reportsError}) — a failing file is taken as flaky only on failures recorded at the merge base.`,
+      );
+  }
+
   console.log("");
   if (preExisting.length > 0)
     // Judged on every record so far — the merge-base run's included — so
@@ -335,6 +402,24 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
         "WARNING — failed in the batch but passed on its own: another file's state leaks into it. Not blocking, but",
         "if this change made a file leak state (a registry, a global, an env var), it breaks every batched run on main:",
         ...batchOnly.map((b) => `  ${b.file}`),
+        "",
+      ].join("\n"),
+    );
+
+  if (intermittent.length > 0)
+    console.error(
+      [
+        "WARNING — known flaky: failed here, then passed on a rerun, and main already knows it fails intermittently. Not blocking,",
+        "but if this change made it fail more often, the reruns could not tell — its report's task owns the flake:",
+        ...intermittent.map((i) =>
+          [
+            `  ${i.file} — failed ${i.repeated!.failed} of ${i.repeated!.runs} runs here`,
+            ...i.repeated!.known.map((k) => `    ${describeIntermittence(k)}`),
+            ...newFlakeCases(i).map(
+              (k) => `    a case no run at the merge base saw fail: ${k}`,
+            ),
+          ].join("\n"),
+        ),
         "",
       ].join("\n"),
     );
@@ -353,15 +438,23 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
   if (confirmed.length > 0)
     console.error(
       [
-        "NEWLY FAILING — this change breaks these tests (failed in the batch and on their own, and did not fail on main):",
+        "NEWLY FAILING — this change breaks these tests (failed in the batch and on their own, and passed where the gate ran them at the merge base):",
         ...confirmed.map((c) =>
-          c.casesOnlyHere === undefined
-            ? `  ${c.file}\n    ${describeJudgement(c.judgement)}`
-            : [
-                `  ${c.file}`,
-                `    it fails at the merge base too, but not these ${c.casesOnlyHere.length} case(s), which fail here:`,
-                ...c.casesOnlyHere.slice(0, 10).map((k) => `      ${k}`),
-              ].join("\n"),
+          [
+            ...(c.casesOnlyHere === undefined
+              ? [`  ${c.file}`, `    ${describeJudgement(c.judgement)}`]
+              : [
+                  `  ${c.file}`,
+                  `    it fails at the merge base too, but not these ${c.casesOnlyHere.length} case(s), which fail here:`,
+                  ...c.casesOnlyHere.slice(0, 10).map((k) => `      ${k}`),
+                ]),
+            ...(c.repeated === undefined
+              ? []
+              : [
+                  `    main knows it failing at times (${c.repeated.known.map(describeIntermittence).join("; ")}),`,
+                  `    but it failed all ${c.repeated.runs} of its runs here (no pass on ${INTERMITTENT_RERUNS} reruns alone) — this change most likely makes it fail.`,
+                ]),
+          ].join("\n"),
         ),
         "",
       ].join("\n"),
@@ -451,6 +544,57 @@ async function printPreExisting(
   }
   lines.push("");
   console.error(lines.join("\n"));
+}
+
+/**
+ * For each of `files`, what main already knows of it failing at the merge
+ * base's code ({@link knownIntermittence}): main's `test-failing` report, and
+ * the failures every checkout recorded at the file's merge-base digest. A
+ * report read that fails is said by the caller, and leaves the recorded
+ * failures to decide alone.
+ */
+async function knownIntermittenceOf(
+  files: readonly string[],
+  base: ReadonlyMap<string, string>,
+  mainSlug: string,
+): Promise<{
+  byFile: Map<string, Intermittence[]>;
+  reportsError: string | null;
+}> {
+  let reports = new Map<string, KnownTestReport>();
+  let reportsError: string | null = null;
+  try {
+    reports = await readKnownTestReports(files);
+  } catch (err) {
+    reportsError = err instanceof Error ? err.message : String(err);
+  }
+  const index = buildVerdictIndex(await readTestRunRecords(), mainSlug);
+  const byFile = new Map<string, Intermittence[]>();
+  for (const f of files) {
+    const digest = base.get(f);
+    const baseFailures =
+      digest === undefined
+        ? []
+        : // A failure naming no case (a load error) says nothing of flakiness.
+          index
+            .at(f, digest)
+            .filter(
+              (v) => v.outcome === "failed" && v.failedCaseIds.length > 0,
+            );
+    byFile.set(f, knownIntermittence(reports.get(f) ?? null, baseFailures));
+  }
+  return { byFile, reportsError };
+}
+
+/** Cases failing here that no recorded failure at the merge base saw fail. */
+function newFlakeCases(f: Failing): string[] {
+  const atBase = (f.repeated?.known ?? []).flatMap((k) =>
+    k.kind === "failed-at-base" ? [k] : [],
+  );
+  // Known only by main's report: no recorded cases to compare with.
+  if (atBase.length === 0) return [];
+  const seen = new Set(atBase.flatMap((k) => k.failedCaseIds));
+  return f.headCases.filter((c) => !seen.has(c)).slice(0, 10);
 }
 
 function refuseUnrun(exitCode: number): TestGateResult {
