@@ -24,8 +24,6 @@ import type { ChildEntry, DependencyExtras } from "./dependency-pill";
 import type { TaskChainRelateMode } from "@plugins/tasks/core";
 import type { LaunchOptionValues } from "@plugins/tasks/plugins/launch-options/web";
 import { useShowExperimentalMarks } from "@plugins/framework/plugins/cli/plugins/build/plugins/experimental-marks/web";
-import { useCaptureUrlDefault } from "../use-capture-url-default";
-import { sharedPageUrl } from "../internal/submit";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { TASK_DRAFT_FORM_WIDTH } from "../../core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -45,11 +43,6 @@ export interface CardDraft {
   // id is the option's default, resolved on read (`launchOptionValue`), so a
   // saved draft never freezes a default that has since changed.
   options: LaunchOptionValues;
-  // Whether to attach the page URL, when the user chose; `undefined` follows
-  // the app the form is open in (`useCaptureUrlDefault`), resolved on read.
-  // Never stored as the default: the draft is shared across apps, so a copied
-  // default from one app would override every other app's.
-  includeUrl?: boolean;
   linkedToPrev: boolean;
 }
 
@@ -103,16 +96,12 @@ export interface TaskDraftHintAnchors {
   readonly send?: HintTarget;
 }
 
-/** A blank card; `options` / `includeUrl` carry choices, never defaults. */
-export function makeCard(
-  options: LaunchOptionValues = {},
-  includeUrl?: boolean,
-): CardDraft {
+/** A blank card; `options` carries choices, never defaults. */
+export function makeCard(options: LaunchOptionValues = {}): CardDraft {
   return {
     localId: crypto.randomUUID(),
     text: "",
     options,
-    includeUrl,
     linkedToPrev: true,
   };
 }
@@ -124,12 +113,7 @@ export function makeCard(
 export interface TaskDraftActionDraft {
   /** The words drafted so far: every non-empty card, in chain order, a blank line apart. */
   text: string;
-  /**
-   * The page URL the draft shares: the page's URL only when every drafted
-   * card's URL capture is on (a text joined from cards leaves one footer, so
-   * one card declining keeps the URL out); `null` otherwise, and for a draft
-   * about no page.
-   */
+  /** The URL of the page the draft is about; `null` for a draft about no page. */
   pageUrl: string | null;
 }
 
@@ -181,11 +165,7 @@ export function TaskDraftForm({
   const isMulti = cards.length > 1;
   const hasEmpty = cards.some((c) => !c.text.trim());
   const disabled = hasEmpty || submitting;
-  const captureUrlDefault = useCaptureUrlDefault();
-  const actionDraft: TaskDraftActionDraft = {
-    text: draftText(cards),
-    pageUrl: sharedPageUrl(cards, pageUrl, captureUrlDefault),
-  };
+  const actionDraft: TaskDraftActionDraft = { text: draftText(cards), pageUrl };
 
   const updateCard = (idx: number, patch: Partial<CardDraft>) => {
     const id = cards[idx]!.localId;
@@ -198,7 +178,7 @@ export function TaskDraftForm({
   // configuration in one spread, so a future option is carried along without
   // touching this. What the neighbour left at its default stays a default.
   const cardAfter = (inheritFrom: CardDraft | undefined) =>
-    makeCard({ ...inheritFrom?.options }, inheritFrom?.includeUrl);
+    makeCard({ ...inheritFrom?.options });
 
   const insertAt = (idx: number) => {
     if (submitting) return;
@@ -344,8 +324,6 @@ export function TaskDraftForm({
                   onSubmitChord={() => {
                     if (!disabled) onSubmit();
                   }}
-                  includeUrl={card.includeUrl ?? captureUrlDefault}
-                  onToggleUrl={(v) => updateCard(idx, { includeUrl: v })}
                   relateMode={isHead ? relateMode : undefined}
                   onRelateModeChange={isHead ? onRelateModeChange : undefined}
                   showIndependentRelate={

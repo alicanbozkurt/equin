@@ -4,8 +4,8 @@ import { defineExtensionShape } from "@plugins/infra/plugins/entity-extensions/c
 import { liveCollection, liveValue } from "@plugins/network/plugins/live/core";
 
 // The page a task was filed from, stored in the `tasks_ext_source_url`
-// entity-extension table (1:1 per task). Written once, when the draft form's
-// the Page URL toggle is on; never edited, and never inherited by subtasks.
+// entity-extension table (1:1 per task). Written once, when the draft form
+// files a task about a page; never edited, and never inherited by subtasks.
 export const taskSourceUrlShape = defineExtensionShape({
   key: "taskId",
   fields: { url: textField() },

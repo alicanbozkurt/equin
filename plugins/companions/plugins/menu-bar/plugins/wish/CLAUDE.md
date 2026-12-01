@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The menu-bar panel's Wish section (MenuBar.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline. The tray is about no page (DraftPage NO_DRAFT_PAGE: no Page URL toggle, no element picker). The field keeps its own draft text.
+- Description: The menu-bar panel's Wish section (MenuBar.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline. The tray is about no page (DraftPage NO_DRAFT_PAGE: no page URL filed, no element picker). The field keeps its own draft text.
 - Web:
   - Contributes: `MenuBar.Section` "Wish" → `MenuBarWishSection`
   - Uses:

@@ -17,8 +17,7 @@ export type DraftPagePicker =
  *
  * - `readUrl` — reads that page's URL; called when the draft opens (the
  *   popover snapshots it) or is filed, never while rendering. `null`: the draft
- *   is about no page (the menu-bar tray), so there is no URL to attach and the
- *   composer offers no Page URL toggle.
+ *   is about no page (the menu-bar tray), so the filed task carries no URL.
  * - `picker` — how an element of that page is picked, or `null` when none can
  *   be: the contributed prose actions that pick (the element picker) render
  *   only when there is one.

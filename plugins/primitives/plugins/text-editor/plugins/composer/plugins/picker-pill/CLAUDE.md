@@ -74,7 +74,6 @@ hand-rolled its own checkmarks.
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `conversations/workspace/launch-option`
-    - `primitives/text-editor/composer`
     - `tasks/auto-start/launch-option`
     - `tasks/launch-options`
     - `tasks/supervisor-run`

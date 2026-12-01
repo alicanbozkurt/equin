@@ -12,7 +12,7 @@ export { setTaskSourceUrl } from "./internal/mutations";
 
 export default {
   description:
-    "Owns the tasks_ext_source_url side-table: the page a task was filed from (the draft form's Page URL toggle), stored as data rather than as prompt text: handed to the task's agents as the `source-page` system-prompt section at every spawn (its words the Source page instructions config), and read back by attempt (falling back to the url of the first <ui-context> in the task's prompt).",
+    "Owns the tasks_ext_source_url side-table: the page a task was filed from (the draft form files the draft page's URL with every task), stored as data rather than as prompt text: handed to the task's agents as the `source-page` system-prompt section at every spawn (its words the Source page instructions config), and read back by attempt (falling back to the url of the first <ui-context> in the task's prompt).",
   contributions: [
     ConfigV2.Register({ descriptor: sourcePagePromptsConfig }),
     ...attemptSourceUrlServed.declare,

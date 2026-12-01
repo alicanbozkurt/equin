@@ -15879,7 +15879,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `APP_RAIL_WIDTH`
       - `documentTitle`
   - Cross-plugin:
-    - Imported by: 69 plugins — full list in [`plugins/apps-core/REFERENCE.md`](../plugins/apps-core/REFERENCE.md)
+    - Imported by: 68 plugins — full list in [`plugins/apps-core/REFERENCE.md`](../plugins/apps-core/REFERENCE.md)
       - `apps` ×32
       - `apps-core` ×17
       - `ui` ×6
@@ -15891,7 +15891,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `plugin-meta/exhibits`
       - `reports/main-thread-stall`
       - `shell/global-action-bar`
-      - `tasks/task-draft-form`
   - Exemptions:
     - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
     - Exempted by: `apps-core/layout` (0 debt)
@@ -18906,7 +18905,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-size-body`
               - `ui/tokens/type-scale --line-height-body`
-        - **`wish`** — The browser extension's Wish section (BrowserExtension.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline — about the tab the popup was opened on (DraftPage: that tab's URL for the Page URL toggle, no element picker).
+        - **`wish`** — The browser extension's Wish section (BrowserExtension.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline — about the tab the popup was opened on (DraftPage: that tab's URL filed with the task, no element picker).
           - Web:
             - Contributes: `BrowserExtension.Section` "Wish" → `ExtensionWishSection`
             - Uses:
@@ -19053,7 +19052,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/control-panel.ControlPanel`
               - `shell/action-bar.ActionBar`
               - `ui/icons.Icon`
-        - **`wish`** — The menu-bar panel's Wish section (MenuBar.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline. The tray is about no page (DraftPage NO_DRAFT_PAGE: no Page URL toggle, no element picker). The field keeps its own draft text.
+        - **`wish`** — The menu-bar panel's Wish section (MenuBar.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline. The tray is about no page (DraftPage NO_DRAFT_PAGE: no page URL filed, no element picker). The field keeps its own draft text.
           - Web:
             - Contributes: `MenuBar.Section` "Wish" → `MenuBarWishSection`
             - Uses:
@@ -19135,8 +19134,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 118 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×118
+    - Slot contributors: 117 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×117
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -19409,12 +19408,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withOverrideLegend`
       - `withValueAtMergePath`
   - Cross-plugin:
-    - Imported by: 171 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+    - Imported by: 170 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×48
       - `debug` ×18
       - `conversations` ×15
-      - `tasks` ×13
       - `backup` ×12
+      - `tasks` ×12
       - `ui` ×11
       - `config_v2` ×9
       - `infra` ×7
@@ -32733,12 +32732,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 95 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+            - Imported by: 94 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
               - `apps` ×32
               - `debug` ×14
               - `backup` ×11
-              - `tasks` ×8
               - `conversations` ×7
+              - `tasks` ×7
               - `infra` ×3
               - `shell` ×3
               - `integrations` ×2
@@ -56765,10 +56764,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 464 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 463 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×121
               - `conversations` ×84
-              - `primitives` ×52
+              - `primitives` ×51
               - `debug` ×39
               - `page` ×26
               - `tasks` ×21
@@ -61986,8 +61985,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-2xs`
               - `ui/tokens/type-scale --font-weight-medium`
               - `ui/tokens/type-scale --line-height-2xs`
-            - Imported by: 28 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/tooltip/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/tooltip/REFERENCE.md)
-              - `primitives` ×11
+            - Imported by: 27 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/tooltip/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/tooltip/REFERENCE.md)
+              - `primitives` ×10
               - `page` ×6
               - `apps` ×5
               - `tasks` ×4
@@ -63831,23 +63830,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/rigid.Rigid`
               - `primitives/css/spacing.insetClass`
               - `primitives/css/spacing.Stack`
-              - `primitives/css/text.Text`
-              - `primitives/css/ui-kit.Button`
               - `primitives/css/ui-kit.cn`
               - `primitives/css/ui-kit.controlsGapClassFor`
               - `primitives/css/ui-kit.ControlSizeProvider`
-              - `primitives/overlay/tooltip.TooltipDoc`
               - `primitives/text-editor.TextEditor`
               - `primitives/text-editor.TextEditorOptions`
               - `primitives/text-editor.TextEditorText`
-              - `primitives/text-editor/composer/picker-pill.pillHighlightClass`
               - `primitives/text-editor/paste-images.AttachFilesButton`
-              - `ui/icons.Icon`
-            - Exports (types):
-              - `ComposerAttachButtonProps`
-              - `ComposerFieldProps`
+            - Exports (types): `ComposerFieldProps`
             - Exports (values):
-              - `ComposerAttachButton`
               - `ComposerField`
               - `ComposerRule`
           - Cross-plugin:
@@ -63897,7 +63888,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/shape --spacing`
                 - Imported by:
                   - `conversations/workspace/launch-option`
-                  - `primitives/text-editor/composer`
                   - `tasks/auto-start/launch-option`
                   - `tasks/launch-options`
                   - `tasks/supervisor-run`
@@ -70808,20 +70798,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Slots: `TaskDraftFormSlots.Action`
         - Slot contributors: `TaskDraftFormSlots.Action` ← `wish.element-picker`
-        - Contributes: `ConfigV2.WebRegister` "config"
-        - Uses: 53 symbols — full list in [`plugins/tasks/plugins/task-draft-form/REFERENCE.md`](../plugins/tasks/plugins/task-draft-form/REFERENCE.md)
+        - Uses: 49 symbols — full list in [`plugins/tasks/plugins/task-draft-form/REFERENCE.md`](../plugins/tasks/plugins/task-draft-form/REFERENCE.md)
           - `tasks/launch-options` ×7
           - `primitives/kept-state` ×6
           - `infra/endpoints` ×3
           - `primitives/css/ui-kit` ×3
           - `primitives/shortcuts` ×3
           - `primitives/sortable-list` ×3
-          - `primitives/text-editor/composer` ×3
-          - `config_v2` ×2
           - `primitives/overlay/tooltip` ×2
+          - `primitives/text-editor/composer` ×2
           - `shell/notifications` ×2
           - `tasks/tasks-core` ×2
-          - `apps-core.useCurrentAppId`
           - `framework/cli/build/experimental-marks.useShowExperimentalMarks`
           - `hints.useHintAnchor`
           - `network/live/live-state.ResourceView`
@@ -70864,11 +70851,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useActiveRelateContext`
           - `useActiveRelateTask`
           - `useApplyInsert`
-          - `useCaptureUrlDefault`
           - `useDraftPage`
-      - Server:
-        - Contributes: `ConfigV2.Register` "config"
-        - Uses: `config_v2.ConfigV2`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --border`
@@ -71336,7 +71319,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `deleteTaskPreprompt`
           - `putTaskPreprompt`
           - `TaskPrepromptSchema`
-    - **`task-source-url`** — Reads back the page a task was filed from: by attempt (useAttemptSourceUrl), and by task as the task header's read-only Filed from row (TaskSourceUrlRow); registers the Source page instructions config (Settings → Config). Owns the tasks_ext_source_url side-table: the page a task was filed from (the draft form's Page URL toggle), stored as data rather than as prompt text: handed to the task's agents as the `source-page` system-prompt section at every spawn (its words the Source page instructions config), and read back by attempt (falling back to the url of the first <ui-context> in the task's prompt).
+    - **`task-source-url`** — Reads back the page a task was filed from: by attempt (useAttemptSourceUrl), and by task as the task header's read-only Filed from row (TaskSourceUrlRow); registers the Source page instructions config (Settings → Config). Owns the tasks_ext_source_url side-table: the page a task was filed from (the draft form files the draft page's URL with every task), stored as data rather than as prompt text: handed to the task's agents as the `source-page` system-prompt section at every spawn (its words the Source page instructions config), and read back by attempt (falling back to the url of the first <ui-context> in the task's prompt).
       - Web:
         - Contributes: `ConfigV2.WebRegister` "agent-instructions"
         - Uses:
@@ -72418,10 +72401,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 633 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 632 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×165
           - `conversations` ×123
-          - `primitives` ×60
+          - `primitives` ×59
           - `page` ×51
           - `fields` ×45
           - `debug` ×30
@@ -75020,8 +75003,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Contributes:
       - `ActionBar.Item` → `WishButton`
       - `PhoneActions.Action` "Wish" → `WishSheet`
-    - Uses: 32 symbols — full list in [`plugins/wish/REFERENCE.md`](../plugins/wish/REFERENCE.md)
-      - `tasks/task-draft-form` ×11
+    - Uses: 31 symbols — full list in [`plugins/wish/REFERENCE.md`](../plugins/wish/REFERENCE.md)
+      - `tasks/task-draft-form` ×10
       - `tasks/launch-options` ×4
       - `primitives/css/ui-kit` ×3
       - `primitives/kept-state` ×3

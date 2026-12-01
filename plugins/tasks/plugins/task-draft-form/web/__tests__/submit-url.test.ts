@@ -1,38 +1,31 @@
 /**
- * The filed URL: a card attaches the draft page's URL when its toggle (or the
- * app's default) says so — and never when the draft is about no page.
+ * The filed URL: every card carries the draft page's URL — there is no
+ * toggle — and nothing when the draft is about no page.
  */
 import { describe, expect, it } from "vitest";
 import type { FetchEndpoint } from "@plugins/infra/plugins/endpoints/web";
 import type { TaskChainSubmitBody } from "@plugins/tasks/core";
 import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
-import { sharedPageUrl, submitChain } from "../internal/submit";
+import { submitChain } from "../internal/submit";
 
-async function filedUrls(
-  url: string | null,
-  includeUrl: boolean | undefined,
-  captureUrlDefault: boolean,
-): Promise<(string | undefined)[]> {
+async function filedUrls(url: string | null): Promise<(string | undefined)[]> {
   let body: TaskChainSubmitBody | undefined;
   const fetchEndpoint = (async (_e: unknown, _p: unknown, init: unknown) => {
     body = (init as { body: TaskChainSubmitBody }).body;
-    return { taskIds: ["task-1"] };
+    return { taskIds: ["task-1", "task-2"] };
   }) as unknown as FetchEndpoint;
+  const card = (localId: string) => ({
+    localId,
+    text: `fix ${localId}`,
+    options: {},
+    linkedToPrev: true,
+  });
   const outcome = await submitChain(fetchEndpoint, {
-    cards: [
-      {
-        localId: "a",
-        text: "fix it",
-        options: {},
-        includeUrl,
-        linkedToPrev: false,
-      },
-    ],
+    cards: [card("a"), card("b")],
     target: { kind: "root" },
     filedFrom: asPluginId("tasks.task-draft-form"),
     relate: undefined,
     url,
-    captureUrlDefault,
     options: [],
   });
   expect(outcome.ok).toBe(true);
@@ -40,49 +33,11 @@ async function filedUrls(
 }
 
 describe("submitChain's URL", () => {
-  it("attaches the page's URL when the card's toggle is on", async () => {
-    expect(await filedUrls("http://x/", true, false)).toEqual(["http://x/"]);
+  it("attaches the page's URL to every card", async () => {
+    expect(await filedUrls("http://x/")).toEqual(["http://x/", "http://x/"]);
   });
 
-  it("follows the app's default while the toggle was never touched", async () => {
-    expect(await filedUrls("http://x/", undefined, true)).toEqual([
-      "http://x/",
-    ]);
-    expect(await filedUrls("http://x/", undefined, false)).toEqual([undefined]);
-  });
-
-  it("attaches nothing for a draft about no page, whatever the toggle", async () => {
-    expect(await filedUrls(null, true, true)).toEqual([undefined]);
-  });
-});
-
-describe("sharedPageUrl", () => {
-  const card = (text: string, includeUrl?: boolean) => ({
-    localId: text,
-    text,
-    options: {},
-    includeUrl,
-    linkedToPrev: false,
-  });
-
-  it("is the page's URL only while every drafted card captures it", () => {
-    expect(sharedPageUrl([card("a", true)], "http://x/", false)).toBe(
-      "http://x/",
-    );
-    expect(sharedPageUrl([card("a", false)], "http://x/", true)).toBeNull();
-    expect(
-      sharedPageUrl([card("a", true), card("b", false)], "http://x/", true),
-    ).toBeNull();
-  });
-
-  it("ignores blank cards and follows the default for untouched ones", () => {
-    expect(
-      sharedPageUrl([card("a"), card("  ", false)], "http://x/", true),
-    ).toBe("http://x/");
-    expect(sharedPageUrl([card("a")], "http://x/", false)).toBeNull();
-  });
-
-  it("is null for a draft about no page", () => {
-    expect(sharedPageUrl([card("a", true)], null, true)).toBeNull();
+  it("attaches nothing for a draft about no page", async () => {
+    expect(await filedUrls(null)).toEqual([undefined, undefined]);
   });
 });

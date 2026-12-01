@@ -10,8 +10,7 @@ import { WishField } from "@plugins/wish/web";
 
 /**
  * The extension's Wish section (BrowserExtension.Section 'wish'): the wish is
- * about the tab the popup was opened on — its URL is what the Page URL toggle
- * attaches. No element picker yet: picking in another tab needs a content
+ * about the tab the popup was opened on — its URL is filed with the task. No element picker yet: picking in another tab needs a content
  * script the shell does not have.
  */
 export function ExtensionWishSection() {

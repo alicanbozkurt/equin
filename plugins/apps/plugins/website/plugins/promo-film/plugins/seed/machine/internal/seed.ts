@@ -299,7 +299,7 @@ export async function seedPromoFilm(): Promise<PromoFilmSeedReport> {
  * left it: the film's instance never launches one, so the recording asks for
  * it while it plays the time-lapse. The task is the one the Wish really
  * created — the newest whose description is `prompt` (plus the page it was
- * filed from, when the Wish's Page URL was on) — and the run is written
+ * filed from, when it was about one) — and the run is written
  * through the same rows and transcript file as the seeded ones, its
  * conversation waiting on the user.
  */
@@ -312,7 +312,7 @@ export async function finishFilmAgentRun(
   const [task] = await db
     .select({ id: _tasks.id })
     .from(_tasks)
-    // The Wish files the prompt as typed, then — with its Page URL on — the
+    // The Wish files the prompt as typed, then — when about a page — the
     // page under a rule (tasks' renderTaskDescription): match either.
     .where(
       or(

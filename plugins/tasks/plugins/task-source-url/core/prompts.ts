@@ -9,9 +9,9 @@ export const sourcePagePromptsConfig = defineConfig({
     sourcePage: promptField({
       label: "Source page",
       description:
-        "Told to a task's agents when the task was filed with its page's URL.",
+        "Told to a task's agents about the page the task was filed from.",
       default:
-        "The user filed this task while on {{url}} — the page their request is about, unless it says otherwise.",
+        "The user was on {{url}} when filing this task. The request may be about something else.",
       rows: 2,
       variables: [{ name: "url", description: "the page's URL" }],
     }),

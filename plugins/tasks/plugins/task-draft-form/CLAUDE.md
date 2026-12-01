@@ -28,9 +28,10 @@ The head card honors one extra knob:
   don't inherit existing dependencies". The form builds them as the head card's
   `DependencyExtras`; nothing about them renders under the card.
 
-Every card carries one context toggle — **URL**, which attaches the URL of
-the page the draft is about to the filed task. Whether the box starts checked is
-per-app config (`captureUrlByDefault`, read through `useCaptureUrlDefault`).
+Every filed card carries the URL of the page the draft is about — there is no
+toggle. The server hands it to the task's agents as the `source-page`
+system-prompt section (`tasks/task-source-url`), worded as where the user was,
+not as what the request is about.
 
 ## The page a draft is about: `DraftPage`
 
@@ -41,8 +42,8 @@ place — so every surface inside the app says nothing. A surface that is not
 itself the page wraps its drafts in `DraftPageProvider`: a companion about
 another tab supplies that tab's URL and a `remote` picker (`pick()` resolving
 the element's `UiContextMeta`); one about no page (the menu-bar tray) passes
-`NO_DRAFT_PAGE`. The composer shows the Page URL toggle only when there is a
-`readUrl`, and the element picker (`wish/element-picker`'s
+`NO_DRAFT_PAGE`. A task carries a URL only when there is a `readUrl`, and the
+element picker (`wish/element-picker`'s
 `TaskDraftFormSlots.Action`) renders only when there is a `picker` — each reads
 the context itself, so no host passes a prop and the form names no contributor.
 
@@ -63,11 +64,9 @@ for something the user chose is the bug this shape exists to prevent.
 
 A default is never copied into the draft, because the draft outlives the
 context that produced it (it is shared across apps, and kept for 7 days). A
-card's `includeUrl` is `undefined` until the user toggles it, and follows the
-open app's `captureUrlByDefault` until then; its `options` hold only the launch
-options the user changed, the rest resolving to each option's `defaultValue`;
+card's `options` hold only the launch options the user changed, the rest resolving to each option's `defaultValue`;
 Insert-before is `undefined` (= all children) until the user unchecks one, and
-the choice is keyed by the related task. All three resolve when read — on
+the choice is keyed by the related task. Both resolve when read — on
 render, and in `submitChain`, which sends every registered option.
 
 Submits to `POST /api/tasks/chain` (handler in `plugins/tasks/server`).
@@ -79,7 +78,7 @@ pinned to its top-right corner. The grip is the one place a drag starts (so
 selecting text in the field never drags), it shows only once there are 2+ cards,
 and it is always visible — dimmed until the card is hovered. A focused grip also
 reorders from the keyboard (Space, ↑/↓, Space). `TaskDraftComposer` is the task
-itself: the field, the URL toggle, the prose actions and the launch-option pills
+itself: the field, the prose actions and the launch-option pills
 — with no dnd-kit dependency, so it renders on its own.
 
 Removing a task is not the card's job. Between two cards sits a
@@ -94,17 +93,15 @@ label says which action a click will take.
 The footer holds "+ Follow-up task" (appends a card) on the left, then the
 host's `footerActions`, then "Launch" / "Launch N tasks" with its ⌘↵ hint. There
 is no Cancel: the header's ×, Esc and a click outside already close it. Header and footer actions are both handed a `TaskDraftActionDraft`: the
-drafted text and the page URL it shares (`pageUrl`: the page's URL only while
-every drafted card's URL capture is on, via `sharedPageUrl`, which asks the same
-`capturedPageUrl` the submit path asks; `null` otherwise). There is no
+drafted text and the page URL the draft is about (`pageUrl`; `null` for a
+draft about no page). There is no
 `discard`: an action that sent the request elsewhere (Wish's File on GitHub)
 cannot know it was filed, so the draft stays until the user dismisses it.
 
 The composer alone is what the plugin exhibits (`exhibits/`, an `appExhibit`
 in the `plugin-meta/exhibits` catalog, id `task-draft/composer` — app, not
-isolated, because its pills and prose actions are slot contributions and its
-URL default is config): `exhibits/internal/composer.tsx` holds its own text /
-options / URL state, starting from the same defaults, and never submits. A
+isolated, because its pills and prose actions are slot contributions): `exhibits/internal/composer.tsx` holds its own text /
+options state, starting from the same defaults, and never submits. A
 prototype mocking the Improve composer compares against it with
 `<meta name="mocks" content="exhibit:task-draft/composer">`.
 
@@ -149,20 +146,17 @@ it is handed and knows no tour.
 - Web:
   - Slots: `TaskDraftFormSlots.Action`
   - Slot contributors: `TaskDraftFormSlots.Action` ← `wish.element-picker`
-  - Contributes: `ConfigV2.WebRegister` "config"
-  - Uses: 53 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/launch-options` ×7
     - `primitives/kept-state` ×6
     - `infra/endpoints` ×3
     - `primitives/css/ui-kit` ×3
     - `primitives/shortcuts` ×3
     - `primitives/sortable-list` ×3
-    - `primitives/text-editor/composer` ×3
-    - `config_v2` ×2
     - `primitives/overlay/tooltip` ×2
+    - `primitives/text-editor/composer` ×2
     - `shell/notifications` ×2
     - `tasks/tasks-core` ×2
-    - `apps-core.useCurrentAppId`
     - `framework/cli/build/experimental-marks.useShowExperimentalMarks`
     - `hints.useHintAnchor`
     - `network/live/live-state.ResourceView`
@@ -205,11 +199,7 @@ it is handed and knows no tour.
     - `useActiveRelateContext`
     - `useActiveRelateTask`
     - `useApplyInsert`
-    - `useCaptureUrlDefault`
     - `useDraftPage`
-- Server:
-  - Contributes: `ConfigV2.Register` "config"
-  - Uses: `config_v2.ConfigV2`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --border`

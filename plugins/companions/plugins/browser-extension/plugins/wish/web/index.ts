@@ -4,7 +4,7 @@ import { ExtensionWishSection } from "./components/extension-wish";
 
 export default {
   description:
-    "The browser extension's Wish section (BrowserExtension.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline — about the tab the popup was opened on (DraftPage: that tab's URL for the Page URL toggle, no element picker).",
+    "The browser extension's Wish section (BrowserExtension.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline — about the tab the popup was opened on (DraftPage: that tab's URL filed with the task, no element picker).",
   contributions: [
     BrowserExtension.Section({
       id: "wish",

@@ -7,7 +7,7 @@ import { tasksSourceUrl } from "./tables";
 
 /**
  * The page the agent's task was filed from, as context rather than as part of
- * the user's words: the draft form's Page URL toggle stores it as data
+ * the user's words: the draft form stores it as data
  * (`tasks_ext_source_url`), and this section hands it to the agent at every
  * spawn, in the user's words (`sourcePagePromptsConfig`). Nothing when the
  * conversation has no task or its task no stored url.

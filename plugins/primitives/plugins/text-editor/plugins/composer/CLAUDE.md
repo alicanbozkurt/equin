@@ -29,11 +29,6 @@ decision's note — is a bare `TextEditor`. It already takes a pasted or dropped
 image or file and renders chips; only the "+" and the bar are the composer's.
 - **`ComposerRule`** — the hairline separating the bar's icon actions from its
   pills.
-- **`ComposerAttachButton`** — an attach toggle ON the bar, beside the icon
-  actions (the element picker): a bare icon while off, a filled pill naming
-  what is attached ("Page URL") while on, in the same highlight a set pill
-  wears (`pillHighlightClass`). A row of its own under the prose cost the
-  field a whole line for one toggle.
 
 Density is declared once for the whole bottom slot (`sm`), so no control down
 there carries a size of its own.
@@ -58,23 +53,15 @@ should look different wears a sub-theme over them — see the
     - `primitives/css/rigid.Rigid`
     - `primitives/css/spacing.insetClass`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/text.Text`
-    - `primitives/css/ui-kit.Button`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.controlsGapClassFor`
     - `primitives/css/ui-kit.ControlSizeProvider`
-    - `primitives/overlay/tooltip.TooltipDoc`
     - `primitives/text-editor.TextEditor`
     - `primitives/text-editor.TextEditorOptions`
     - `primitives/text-editor.TextEditorText`
-    - `primitives/text-editor/composer/picker-pill.pillHighlightClass`
     - `primitives/text-editor/paste-images.AttachFilesButton`
-    - `ui/icons.Icon`
-  - Exports (types):
-    - `ComposerAttachButtonProps`
-    - `ComposerFieldProps`
+  - Exports (types): `ComposerFieldProps`
   - Exports (values):
-    - `ComposerAttachButton`
     - `ComposerField`
     - `ComposerRule`
 - Cross-plugin:

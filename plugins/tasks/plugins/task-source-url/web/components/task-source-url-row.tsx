@@ -12,7 +12,7 @@ import { taskSourceUrls } from "../../core";
 /**
  * The task header's "Filed from" row: the page the task was filed from, as a
  * link. Rendered only once the stored url is read and exists — a task filed
- * without the Page URL toggle has no row (the header's other rows are what a
+ * about no page (an agent's, the menu-bar tray's) has no row (the header's other rows are what a
  * task always has).
  */
 export function TaskSourceUrlRow({ taskId }: { taskId: string }) {

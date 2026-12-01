@@ -1,6 +1,4 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
-import { ConfigV2 } from "@plugins/config_v2/web";
-import { taskDraftConfig } from "../shared/config";
 import { TaskDraftFormSlots as TaskDraftFormSlotGroup } from "./slots";
 
 export { TaskDraftPopover } from "./components/task-draft-popover";
@@ -30,7 +28,6 @@ export type { TaskDraftComposerProps } from "./components/task-draft-composer";
 
 export { DraftPageProvider, NO_DRAFT_PAGE, useDraftPage } from "./draft-page";
 export type { DraftPage, DraftPagePicker } from "./draft-page";
-export { useCaptureUrlDefault } from "./use-capture-url-default";
 
 export { submitChain } from "./internal/submit";
 export type { SubmitArgs, SubmitOutcome } from "./internal/submit";
@@ -39,6 +36,5 @@ export type { TaskDraftInsert } from "./insert-request";
 export default {
   description:
     "Reusable popover + chain form for drafting one or more tasks. Powers the Wish toolbar button and the conversation new-child-task button.",
-  contributions: [ConfigV2.WebRegister({ descriptor: taskDraftConfig })],
   slots: TaskDraftFormSlotGroup,
 } satisfies PluginDefinition;

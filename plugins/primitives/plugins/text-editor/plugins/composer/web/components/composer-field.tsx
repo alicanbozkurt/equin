@@ -26,8 +26,7 @@ export type ComposerFieldProps = TextEditorText &
   Omit<TextEditorOptions, "bottomSlot"> & {
     /**
      * Leading half of the bar, after the composer's own "+" (attach files): icon
-     * actions and attach toggles (`ComposerAttachButton`), a
-     * {@link ComposerRule}, then pills.
+     * actions, a {@link ComposerRule}, then pills.
      *
      * Required: a composer exists to hold controls that configure what
      * submitting does. A field with nothing to put here is a plain

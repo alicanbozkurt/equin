@@ -53,7 +53,6 @@ import {
   withDraftDefaults,
 } from "@plugins/tasks/plugins/launch-options/web";
 import { useActiveRelateContext } from "../active-relate-context";
-import { useCaptureUrlDefault } from "../use-capture-url-default";
 import { useDraftPage } from "../draft-page";
 import { appendSnippet, type TaskDraftInsert } from "../insert-request";
 import { useApplyInsert } from "../use-apply-insert";
@@ -65,7 +64,7 @@ import { useApplyInsert } from "../use-apply-insert";
  * it, and a successful submit clears the whole record, so it cannot forget one either.
  *
  * Only user choices are stored, never a default copied in: a missing value
- * means "the default", resolved when read (a card's `includeUrl` / `options`,
+ * means "the default", resolved when read (a card's `options`,
  * `insertBefore` below). A copied default goes stale — it stays frozen in the
  * draft after the context that produced it changed.
  *
@@ -106,7 +105,6 @@ const taskDraftStore = defineStore<TaskDraftState>({
         localId: z.string(),
         text: z.string(),
         options: z.record(z.string(), z.unknown()),
-        includeUrl: z.boolean().optional(),
         linkedToPrev: z.boolean(),
       }),
     ),
@@ -330,7 +328,6 @@ function TaskDraftFormContent({
     });
   };
 
-  const captureUrlDefault = useCaptureUrlDefault();
   // The live launch-option registry: reading it is a hook, so it happens here
   // and `submitChain` / `describeOutcome` stay pure over an explicit list.
   const registeredOptions = TaskLaunch.Option.useContributions();
@@ -376,7 +373,6 @@ function TaskDraftFormContent({
           filedFrom,
           relate: effectiveRelate,
           url,
-          captureUrlDefault,
           options: launchOptions,
         }),
       );
@@ -559,9 +555,8 @@ export function TaskDraftPopover({
     setOpen(false);
   };
 
-  // On the open transition, snapshot the draft page's URL (what the "Page URL"
-  // toggle attaches — this document's unless a DraftPageProvider says
-  // otherwise), focus the last card, and re-arm focus return for this session.
+  // On the open transition, snapshot the draft page's URL (what every filed
+  // task carries — this document's unless a DraftPageProvider says otherwise), focus the last card, and re-arm focus return for this session.
   const wasOpenRef = useRef(false);
   useEffect(() => {
     if (open && !wasOpenRef.current) {

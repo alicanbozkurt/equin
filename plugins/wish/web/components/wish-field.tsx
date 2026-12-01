@@ -13,7 +13,6 @@ import {
   appendSnippet,
   submitChain,
   useApplyInsert,
-  useCaptureUrlDefault,
   useDraftPage,
   type TaskDraftHintAnchors,
   type TaskDraftInsert,
@@ -37,12 +36,10 @@ import { WISHES_CATEGORY_ID } from "../../core";
 
 const filedIcon = symbol("check-circle");
 
-/** What the user chose on the field besides its text: the launch options and the URL toggle. */
+/** What the user chose on the field besides its text: the launch options. */
 interface WishFieldChoices {
   /** Only the launch options the user changed; the rest resolve to their defaults. */
   options: LaunchOptionValues;
-  /** Undefined until toggled: follows the app's URL default until then. */
-  includeUrl?: boolean | undefined;
 }
 
 const wishTextStore = defineStore<string>({
@@ -64,7 +61,6 @@ const wishChoicesStore = defineStore<WishFieldChoices>({
   whenFull: "refuse",
   schema: z.object({
     options: z.record(z.string(), z.unknown()),
-    includeUrl: z.boolean().optional(),
   }),
 });
 
@@ -145,7 +141,6 @@ export function WishField({
   const fetchEndpoint = useFetchEndpoint();
   const registeredOptions = TaskLaunch.Option.useContributions();
   const draftDefaults = useDraftOptionDefaults();
-  const captureUrlDefault = useCaptureUrlDefault();
   const page = useDraftPage();
 
   const submit = async () => {
@@ -167,17 +162,15 @@ export function WishField({
           {
             localId: "wish-field",
             text: trimmed,
-            options: choices.options,
-            includeUrl: choices.includeUrl,
-            linkedToPrev: false,
+                options: choices.options,
+                linkedToPrev: false,
           },
         ],
         target: { kind: "category", categoryId: WISHES_CATEGORY_ID },
         filedFrom,
         relate: undefined,
-        url: page.readUrl?.() ?? null,
-        captureUrlDefault,
-        options: launchOptions,
+            url: page.readUrl?.() ?? null,
+            options: launchOptions,
           }),
         ),
       );
@@ -220,10 +213,6 @@ export function WishField({
           onSubmitChord={() => void submit()}
           isHead
           placeholder="Fix, change or build anything…"
-          includeUrl={choices.includeUrl ?? captureUrlDefault}
-          onToggleUrl={(includeUrl) =>
-            setChoices((prev) => ({ ...prev, includeUrl }))
-          }
           submit={{ pending: submitting }}
           submitRef={sendAnchorRef}
           relate={null}

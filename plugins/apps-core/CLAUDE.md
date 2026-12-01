@@ -187,7 +187,7 @@ so ⌘/middle-click opens a desktop in a new browser tab.
     - `APP_RAIL_WIDTH`
     - `documentTitle`
 - Cross-plugin:
-  - Imported by: 69 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 68 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×32
     - `apps-core` ×17
     - `ui` ×6
@@ -199,7 +199,6 @@ so ⌘/middle-click opens a desktop in a new browser tab.
     - `plugin-meta/exhibits`
     - `reports/main-thread-stall`
     - `shell/global-action-bar`
-    - `tasks/task-draft-form`
 - Exemptions:
   - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Exempted by: `apps-core/layout` (0 debt)

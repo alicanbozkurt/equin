@@ -36,11 +36,6 @@ export interface TaskDraftCardProps {
   insertRef?:
     React.MutableRefObject<((snippet: string) => void) | null> | undefined;
 
-  // Whether this card attaches the current page URL to the filed task. Every
-  // card has the toggle — it is not a per-host capability.
-  includeUrl: boolean;
-  onToggleUrl: (v: boolean) => void;
-
   // Head-card-only relate toggle.
   relateMode?: TaskChainRelateMode | undefined;
   onRelateModeChange?: (next: TaskChainRelateMode | undefined) => void;
@@ -62,8 +57,6 @@ export function TaskDraftCard({
   isHead = false,
   placeholder,
   insertRef: hostInsertRef,
-  includeUrl,
-  onToggleUrl,
   relateMode,
   onRelateModeChange,
   showIndependentRelate,
@@ -100,8 +93,6 @@ export function TaskDraftCard({
             isHead={isHead}
             placeholder={placeholder}
             insertRef={hostInsertRef}
-            includeUrl={includeUrl}
-            onToggleUrl={onToggleUrl}
             relate={
               showRelate
                 ? {
