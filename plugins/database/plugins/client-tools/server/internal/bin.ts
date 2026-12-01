@@ -4,12 +4,7 @@ import {
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { exists } from "@plugins/packages/plugins/timed-fs/core";
 import { join } from "node:path";
-
-/**
- * The client tools this plugin ships. Closed on purpose: a tool that is not
- * vendored has no spelling, so it cannot quietly fall through to the PATH.
- */
-export type PgClientTool = "pg_dump" | "pg_restore";
+import type { PgClientTool } from "../../core";
 
 const PLATFORMS: Record<string, Record<string, string>> = {
   darwin: { arm64: "darwin-arm64", x64: "darwin-x64" },

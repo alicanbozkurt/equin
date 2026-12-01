@@ -1,10 +1,16 @@
 # client-tools
 
-The Postgres client tools the app spawns — `pg_dump` and `pg_restore` — built from the **same Postgres release as the embedded server** and installed by `bun install`. Database forks (`admin/fork.ts`) and backups (`admin/backup.ts`) run these, never a copy on the PATH.
+The Postgres client tools the app spawns, built from the **same Postgres release as the embedded server** and installed by `bun install`:
+
+- **dump / restore:** `pg_dump`, `pg_restore`, `pg_dumpall`, `psql`. Database forks (`admin/fork.ts`) and backups (`admin/backup.ts`) run these, never a copy on the PATH.
+- **major upgrade:** `pg_upgrade`, `pg_controldata`, `pg_resetwal`, `vacuumdb`. `pg_upgrade` takes one bin dir per cluster and checks it for `postgres`, `pg_ctl` and `pg_controldata` plus `pg_resetwal` (both majors), and `initdb`, `pg_dump`, `pg_dumpall`, `pg_restore`, `psql`, `vacuumdb` (the new major) — `check_bin_dir()` in `src/bin/pg_upgrade/exec.c`. So an upgrade assembles each side's dir from the `@embedded-postgres` server binaries (`postgres`, `pg_ctl`, `initdb`) symlinked beside these tools; the new side's must print the same `major.minor` as `pg_upgrade` (the `postgres-release` group below keeps them so). The external repo's `scripts/upgrade-smoke-test.sh` does exactly that, 18 → 19.
+
+`PG_CLIENT_TOOLS` (core barrel) is the one list: the `PgClientTool` type, the release bundle's vendored copy and the lint below read it.
 
 This plugin ships:
 
 - The `@equin/pg-client-<platform>` packages as optionalDependencies in `package.json`, so `bun install` lands the binaries at `node_modules/@equin/pg-client-<platform>/native/bin/`.
+- `PG_CLIENT_TOOLS` / `PgClientTool` (core barrel) — every tool the packages ship.
 - `pgClientBin(tool)` (server barrel) — the absolute path of a vendored tool (async: the file is probed off the thread, once per tool). A release bundle points it at its own copy with `EQUIN_PG_CLIENT_BIN_DIR` (set by the launcher). A missing binary throws `PgClientToolMissingError`. There is no PATH fallback.
 
 ## Why vendored, and why never the PATH
@@ -13,20 +19,22 @@ This plugin ships:
 
 ## Where the binaries come from
 
-[github.com/equinai/pg-client-embedded](https://github.com/equinai/pg-client-embedded) builds them in CI from the official PostgreSQL source tarball for darwin/linux × arm64/x64. libpq is linked in, and on Linux zlib too, so they need nothing beyond the C library. Every build is smoke-tested with a dump → restore round trip against the matching `@embedded-postgres` server before it is published. Publishing is automatic: a daily run of its Build and Publish workflow builds, smoke-tests and publishes the release matching the newest `@embedded-postgres` (a re-run of an already-published one is a no-op); there is no manual publish step. A dispatch with a version builds that one. Same pattern as `@equin/pgbouncer-*`.
+[github.com/equinai/pg-client-embedded](https://github.com/equinai/pg-client-embedded) builds them in CI from the official PostgreSQL source tarball for darwin/linux × arm64/x64. libpq is linked in, and on Linux zlib too, so they need nothing beyond the C library. Every build is smoke-tested before it is published: a dump → restore round trip against the matching `@embedded-postgres` server (every tool's version must equal the server's), then a `pg_upgrade` from the previous major (its newest published server and client) to this build. The upgrade tools ship from 18.7.1 and 19.0.1 on; earlier releases have only `pg_dump` / `pg_restore`. Publishing is automatic: a daily run of its Build and Publish workflow builds, smoke-tests and publishes the release matching the newest `@embedded-postgres` (a re-run of an already-published one is a no-op); there is no manual publish step. A dispatch with a version builds that one. Same pattern as `@equin/pgbouncer-*`.
 
 ## Guardrails
 
 - **The `postgres-release` lockstep group** (this `package.json`'s `dependencyPolicy`, held by `deps-npm:groups-coherent`) — the `@equin/pg-client-*` and `@embedded-postgres/*` packages must resolve to the same Postgres `major.minor` (`18.3.0` ↔ `18.3.0-beta.17`); the `pg-client` and `embedded-postgres` groups keep each family's four platforms on one version. The npm updater moves them together. When a new Postgres release is out on `@embedded-postgres` but no matching client is published, the weekly upgrade task lists the move as BLOCKED with the group's prerequisite: the daily auto-publish (above) has not caught up, so check its latest run, fix it and re-run, then upgrade. A matching client that is published but still inside the 3-day cooldown is WAITING (no task). A new PostgreSQL release that NO wrapper has published yet — not even `@embedded-postgres` — is seen too: the `pg-client` group's `wraps` reads the `REL_<major>_<minor>` tags of github.com/postgres/postgres; since it is built `after` the `embedded-postgres` group (the smoke test needs the matching server), the task lists `PostgreSQL (upstream of group \`pg-client\`)` as WAITING on `@embedded-postgres` to publish it — nothing to do until Zonky ships it.
-- **`db-client-tools/no-path-pg-client`** (lint) — rejects `"pg_dump"` / `"pg_restore"` / `"pg_dumpall"` as argv[0] of an array literal passed to a function call (`spawnCaptured(["pg_dump", …])`). That shape is a bare-name spawn, which is a PATH lookup. Use `pgClientBin(…)`.
+- **`db-client-tools/no-path-pg-client`** (lint) — rejects any `PG_CLIENT_TOOLS` name (`"pg_dump"`, `"psql"`, `"pg_upgrade"`, …) as argv[0] of an array literal passed to a function call (`spawnCaptured(["pg_dump", …])`). That shape is a bare-name spawn, which is a PATH lookup. Use `pgClientBin(…)`.
 
 <!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->
 
 ## Plugin reference
 
-- Description: Postgres client tools (pg_dump, pg_restore) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
+- Description: Postgres client tools (pg_dump, pg_restore, psql, pg_upgrade, …) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
 - Cross-plugin:
-  - Imported by: `database/admin`
+  - Imported by:
+    - `database/admin`
+    - `framework/cli/release`
 - Exemptions:
   - Exempts itself from: `boundaries/no-platform-api` — `server/internal/bin.ts` (debt)
 - Server:
@@ -34,6 +42,9 @@ This plugin ships:
   - Exports (values):
     - `pgClientBin`
     - `PgClientToolMissingError`
+- Core:
+  - Exports (types): `PgClientTool`
+  - Exports (values): `PG_CLIENT_TOOLS`
 - Sub-plugins:
   - **`publish-watch`** — Watches the daily Build and Publish workflow of equinai/pg-client-embedded on GitHub (GitHubEvents.Watch): a failed publish of the @equin/pg-client-* packages client-tools vendors files a…
 

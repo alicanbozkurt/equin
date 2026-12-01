@@ -1,4 +1,5 @@
 import { lintRuleCreator } from "@plugins/framework/plugins/tooling/plugins/lint/core";
+import { PG_CLIENT_TOOLS } from "../core";
 
 const createRule = lintRuleCreator(import.meta.url);
 
@@ -11,16 +12,17 @@ const createRule = lintRuleCreator(import.meta.url);
  * install (it is what made Homebrew a prerequisite), and gets whatever version
  * that install is — an 18.6 client once ran against the 18.3 cluster.
  *
- * Flags a string literal `pg_dump` / `pg_restore` / `pg_dumpall` as the FIRST
- * element of an array literal passed straight to a function call — the argv
- * shape every spawn helper takes (`spawnCaptured(["pg_dump", …])`,
- * `Bun.spawn([…])`, `backgroundArgv([…])`). The fix is `pgClientBin("pg_dump")`.
+ * Flags a string literal naming a vendored tool (PG_CLIENT_TOOLS: `pg_dump`,
+ * `psql`, `pg_upgrade`, …) as the FIRST element of an array literal passed
+ * straight to a function call — the argv shape every spawn helper takes
+ * (`spawnCaptured(["pg_dump", …])`, `Bun.spawn([…])`, `backgroundArgv([…])`).
+ * The fix is `pgClientBin("pg_dump")`.
  *
  * Only a call argument: a list of tool NAMES (`const TOOLS = ["pg_dump", …]`,
  * `new Set([…])`) runs nothing and is not a PATH lookup.
  */
 
-const PATH_LOOKED_UP = new Set(["pg_dump", "pg_restore", "pg_dumpall"]);
+const PATH_LOOKED_UP: ReadonlySet<string> = new Set(PG_CLIENT_TOOLS);
 
 export default createRule({
   name: "no-path-pg-client",
@@ -28,7 +30,7 @@ export default createRule({
     type: "problem",
     docs: {
       description:
-        "Disallow spawning pg_dump / pg_restore by bare name — use pgClientBin() so the vendored, server-matched build runs.",
+        "Disallow spawning a vendored Postgres client tool (pg_dump, psql, pg_upgrade, …) by bare name — use pgClientBin() so the vendored, server-matched build runs.",
     },
     schema: [],
     messages: {

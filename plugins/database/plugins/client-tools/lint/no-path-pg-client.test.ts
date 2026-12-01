@@ -37,5 +37,18 @@ ruleTester.run("no-path-pg-client", rule, {
       code: `Bun.spawn(backgroundArgv(["pg_dumpall", "--globals-only"]));`,
       errors: [{ messageId: "pathLookup", data: { name: "pg_dumpall" } }],
     },
+    // The upgrade tools are vendored too.
+    {
+      code: `spawnCaptured(["pg_upgrade", "--check", "-b", oldBin], opts);`,
+      errors: [{ messageId: "pathLookup", data: { name: "pg_upgrade" } }],
+    },
+    {
+      code: `spawnCaptured(["pg_controldata", "-D", dataDir], opts);`,
+      errors: [{ messageId: "pathLookup", data: { name: "pg_controldata" } }],
+    },
+    {
+      code: `spawnCaptured(["psql", "-c", sql], opts);`,
+      errors: [{ messageId: "pathLookup", data: { name: "psql" } }],
+    },
   ],
 });

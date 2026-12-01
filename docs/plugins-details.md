@@ -27787,9 +27787,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Test helpers:
         - Server: `@plugins/database/plugins/admin/server/testing`
           - `assertExclusionsClosed` — Check a plugin's `ExcludeFromBackup` / `ExcludeFromFork` declarations against its own drizzle tables, without a database: no kept table may have a foreign key to a table whose rows are left out (pg_restore would fail re-adding it).
-    - **`client-tools`** — Postgres client tools (pg_dump, pg_restore) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
+    - **`client-tools`** — Postgres client tools (pg_dump, pg_restore, psql, pg_upgrade, …) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
       - Cross-plugin:
-        - Imported by: `database/admin`
+        - Imported by:
+          - `database/admin`
+          - `framework/cli/release`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `server/internal/bin.ts` (debt)
       - Server:
@@ -27797,6 +27799,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `pgClientBin`
           - `PgClientToolMissingError`
+      - Core:
+        - Exports (types): `PgClientTool`
+        - Exports (values): `PG_CLIENT_TOOLS`
       - Plugins:
         - **`publish-watch`** — Watches the daily Build and Publish workflow of equinai/pg-client-embedded on GitHub (GitHubEvents.Watch): a failed publish of the @equin/pg-client-* packages client-tools vendors files a github-run-failed report — the next Postgres upgrade would have nothing to pin.
           - Server:

@@ -28,6 +28,7 @@ import {
   worktreeArtifacts,
 } from "@plugins/infra/plugins/paths/server";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
+import { PG_CLIENT_TOOLS } from "@plugins/database/plugins/client-tools/core";
 import { toolchainPin } from "@plugins/infra/plugins/paths/core";
 import { loadRepoFiles } from "@plugins/framework/plugins/tooling/core";
 import {
@@ -108,7 +109,7 @@ import {
 //     pg/native/...                vendored embedded-postgres native tree
 //     pgbouncer/pgbouncer-start    compiled PgBouncer start binary
 //     pgbouncer/native/bin/pgbouncer  vendored PgBouncer native binary
-//     pg-client/bin/{pg_dump,pg_restore}  vendored Postgres client tools
+//     pg-client/bin/<tool>          vendored Postgres client tools (PG_CLIENT_TOOLS)
 //     parcel-watcher/watcher.node   vendored @parcel/watcher native addon (darwin:
 //                                  the sealed patched build; linux: the prebuild)
 //     config/                      raw git-layer config tree (EQUIN_REPO_CONFIG_DIR)
@@ -733,9 +734,6 @@ function pgbouncerNativeBin(
   return bin;
 }
 
-/** The Postgres client tools the backend spawns for forks and backups. */
-const PG_CLIENT_TOOLS = ["pg_dump", "pg_restore"] as const;
-
 /** Resolve the Postgres client tools' native bin dir for the target platform. */
 function pgClientNativeBinDir(
   root: AppPath,
@@ -1258,9 +1256,10 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
     join(out, "pgbouncer", "native", "bin", "pgbouncer"),
   );
 
-  // Postgres client tools: the backend spawns them for DB forks and backups
+  // Postgres client tools: the backend spawns them for DB forks and backups,
+  // and the major upgrade runs pg_upgrade and its helpers
   // (EQUIN_PG_CLIENT_BIN_DIR, set by launch.ts).
-  console.log("  • pg client tools (pg_dump, pg_restore)");
+  console.log(`  • pg client tools (${PG_CLIENT_TOOLS.join(", ")})`);
   mkdirSync(join(out, "pg-client", "bin"), { recursive: true });
   const pgClientBinDir = pgClientNativeBinDir(root, platform, natives);
   for (const tool of PG_CLIENT_TOOLS) {

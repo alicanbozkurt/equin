@@ -632,7 +632,7 @@ Edit `plugins/{name}/server/internal/tables.ts` → run `./equin build`. The bui
     - Types: `LanePools`
 - Sub-plugins:
   - **`admin`** — Admin operations for the database plugin — fork, backup, drop, list.
-  - **`client-tools`** — Postgres client tools (pg_dump, pg_restore) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
+  - **`client-tools`** — Postgres client tools (pg_dump, pg_restore, psql, pg_upgrade, …) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
   - **`connection`** — Every backend database connection, built one way: createDbPool / createDbClient give each pool or standalone client a name from the closed pool-name set and a pg.Client subclass that bounds…
   - **`db-test-fixture`** — Shared throwaway-database fixture for DB-backed test suites.
   - **`db-triggers`** — The one trigger installer: defineDbTriggers names a set of plpgsql functions and the triggers that call them (asserted at module eval to create what they are named, schema included), contributed as…

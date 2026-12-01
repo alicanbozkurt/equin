@@ -81,7 +81,7 @@ Slim, always-loaded index of every plugin. Shows only `name — description`; lo
 - **`database`** [load-bearing] [test helpers] [exempt] — Core database infrastructure: the app's `db` over the host's DatabaseDriver, DB readiness and the boot schema layer.
   - Plugins:
     - **`admin`** [test helpers] [exempt] — Admin operations for the database plugin — fork, backup, drop, list.
-    - **`client-tools`** [exempt] [1 sub-plugin] — Postgres client tools (pg_dump, pg_restore) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
+    - **`client-tools`** [exempt] [1 sub-plugin] — Postgres client tools (pg_dump, pg_restore, psql, pg_upgrade, …) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
     - **`connection`** [test helpers] [exempt] — Every backend database connection, built one way: createDbPool / createDbClient give each pool or standalone client a name from the closed pool-name set and a pg.Client subclass that bounds…
     - **`db-test-fixture`** [test helpers] [3 sub-plugins] — Shared throwaway-database fixture for DB-backed test suites.
     - **`db-triggers`** — The one trigger installer: defineDbTriggers names a set of plpgsql functions and the triggers that call them (asserted at module eval to create what they are named, schema included), contributed as…
