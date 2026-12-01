@@ -24,10 +24,11 @@ import { frontHead, sideHead } from "./heads";
 import type { Look } from "./looks";
 
 /**
- * How far down the screen a px toward the viewer is drawn, in the front and back views. At 0.28
- * the feet covered 2 px of screen a step while the figure moved 30: it slid up and down the screen.
+ * How far down the screen a px toward the viewer is drawn, in the front and back views. With
+ * half the knee bend at 0.28 the feet covered 2 px of screen a step while the figure moved 30:
+ * it slid up and down the screen. Higher than this and the step reads as a hop.
  */
-const DEPTH = 0.55;
+const DEPTH = 0.4;
 
 export type View = "front" | "back" | "side";
 
@@ -419,13 +420,13 @@ function frontFigure(
   // swinging toward the viewer reads as a shorter leg, a lifted knee and a foot further down
   const legsFB = G.legs.map((l, i) => {
     const kx = (i ? 1 : -1) * hipW * 0.9;
-    const ky = Math.cos(l.th) * T * 0.98;
+    const ky = Math.cos(l.th) * T;
     const kz = Math.sin(l.th) * T;
     // the whole knee bend: at half of it the lifted foot hardly left the ground, and the walk
     // up or down the screen read as a slide
     const sa = l.th - l.kn;
     const ax = kx * 1.02;
-    const ay = ky + Math.cos(sa) * S * 0.98;
+    const ay = ky + Math.cos(sa) * S;
     const az = kz + Math.sin(sa) * S;
     return {
       kx,
@@ -433,9 +434,13 @@ function frontFigure(
       ax,
       ay: ay + az * DEPTH * dirSign,
       az,
+      /** How far below the hip the ankle is, the reach toward the viewer aside. */
+      h: ay,
     };
   });
-  const ground = Math.max(...legsFB.map((l) => l.ay)) + 1.5;
+  // the body rides on the lower foot as it does in the side view (the same bob); a foot's reach
+  // toward the viewer only shifts it on screen, it does not lift the body
+  const ground = Math.max(...legsFB.map((l) => l.h)) + 1.5;
   const hipY = -ground;
   const tilt = G.sway * 0.05;
   const hipP: Point = [0, hipY];
@@ -552,22 +557,6 @@ function frontFigure(
     crease(g, e, rt, hd, 1.8 * w, ar.el * 0.7);
     return hd;
   };
-  drawLegsFB();
-  if (L.skirt) {
-    const hem = hipY + 13 * h;
-    part(
-      g,
-      smooth([
-        [-3.6 * w, hipY - 1],
-        [3.6 * w, hipY - 1],
-        [5.6 * w + G.lag * 0.4, hem + G.lag * 0.3],
-        [0, hem + 1],
-        [-5.6 * w + G.lag * 0.4, hem - G.lag * 0.3],
-      ]),
-      L.skirt,
-      { off: 1.2 },
-    );
-  }
   const coatLen = L.coat ? 7.5 * h : 0.6;
   const s0 = shAt(0);
   const s1 = shAt(1);
@@ -584,8 +573,24 @@ function frontFigure(
     [s0[0] - 0.2, s0[1] + 4],
   ];
   const torsoP = smooth(bodyFB);
-  // seen from behind, the arms hang in front of the body: the back is painted over them
+  // seen from behind, the arms hang in front of the body: painted first, under the legs and the back
   const arms = back ? [drawArmFB(0, torsoP), drawArmFB(1, torsoP)][1]! : null;
+  drawLegsFB();
+  if (L.skirt) {
+    const hem = hipY + 13 * h;
+    part(
+      g,
+      smooth([
+        [-3.6 * w, hipY - 1],
+        [3.6 * w, hipY - 1],
+        [5.6 * w + G.lag * 0.4, hem + G.lag * 0.3],
+        [0, hem + 1],
+        [-5.6 * w + G.lag * 0.4, hem - G.lag * 0.3],
+      ]),
+      L.skirt,
+      { off: 1.2 },
+    );
+  }
   part(g, torsoP, L.top, { off: 1.4 });
   if (!back) {
     if (L.coat) {
