@@ -54,8 +54,15 @@ function VersionPresentPage({
   const history = useLive(prototypeHistory, { name });
   return matchResource(history, {
     loading: () => <Loading variant="block" />,
-    ready: (h) => {
-      const version = h.versions.find((v) => v.sha === sha);
+    ready: (answer) => {
+      if (answer.kind === "no-such-prototype") {
+        return (
+          <Text as="div" variant="body" tone="muted" className="p-lg">
+            Prototype not found.
+          </Text>
+        );
+      }
+      const version = answer.value.versions.find((v) => v.sha === sha);
       return version ? (
         <PresentPageBody
           name={name}

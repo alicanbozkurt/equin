@@ -31,15 +31,18 @@ export function CanvasShortcuts(): ReactElement | null {
   // Until the history is known the keys are not registered — there is nowhere
   // to step yet. A failed read keeps stepping through the last history the
   // server vouched for, if any; the frame's own history surface shows the error.
+  // No such prototype has no versions to step.
   switch (history.status) {
     case "loading":
       return null;
     case "error":
-      return history.stale === undefined ? null : (
-        <KnownShortcuts history={history.stale} />
-      );
+      return history.stale?.kind === "found" ? (
+        <KnownShortcuts history={history.stale.value} />
+      ) : null;
     case "ready":
-      return <KnownShortcuts history={history.data} />;
+      return history.data.kind === "found" ? (
+        <KnownShortcuts history={history.data.value} />
+      ) : null;
   }
 }
 

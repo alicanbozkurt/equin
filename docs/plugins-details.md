@@ -10988,6 +10988,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DEFAULT_PROTOTYPE_VIEWPORT`
               - `describeOptionValues`
               - `foldOptions`
+              - `foundPrototype`
               - `getPrototypeEntry`
               - `getPrototypeFile`
               - `getPrototypeVersionFile`
@@ -11001,6 +11002,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `listPrototypes`
               - `MocksDeclarationSchema`
               - `mocksProblemDetail`
+              - `NO_SUCH_PROTOTYPE`
               - `nonTokenNamesOf`
               - `optionLabel`
               - `parseMocks`
@@ -11019,6 +11021,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PROTOTYPE_ENTRY_FILE`
               - `PROTOTYPE_VERSION_KINDS`
               - `PROTOTYPE_VIEWPORT_WORDS`
+              - `prototypeAnswerSchema`
               - `prototypeDocument`
               - `prototypeDocumentQuery`
               - `prototypeHistory`

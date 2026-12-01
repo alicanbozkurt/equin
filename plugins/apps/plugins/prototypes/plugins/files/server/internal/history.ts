@@ -1,6 +1,8 @@
 import { serveValue } from "@plugins/network/plugins/live/server";
 import { HttpError, implement } from "@plugins/infra/plugins/endpoints/server";
 import {
+  NO_SUCH_PROTOTYPE,
+  foundPrototype,
   protoIdKind,
   prototypeHistory,
   prototypeVersionCounts,
@@ -37,21 +39,17 @@ function store(): HistoryStore {
  *
  * Reading adopts: a prototype with no history yet gets its `v0` on first read,
  * so the stepper never meets a prototype with no versions. A missing folder or
- * a name that is not a minted id throws — the detail pane only mounts for a
- * prototype the list vouches for, so there is no empty answer to give.
+ * a name that is not a minted id answers `no-such-prototype`: the name comes
+ * from a URL, so an unknown one is the page's "not found", not a loader crash.
  */
 export const prototypeHistoryServed = serveValue(prototypeHistory, {
   source: "external",
   changes: "notified",
   loader: async ({ name }) => {
-    if (!protoIdKind.is(name)) {
-      throw new Error(`prototypes.history: not a prototype id: ${name}`);
-    }
+    if (!protoIdKind.is(name)) return NO_SUCH_PROTOTYPE;
     const read = await store().readHistory(name);
-    if (read.kind === "no-such-prototype") {
-      throw new Error(`prototypes.history: no such prototype: ${name}`);
-    }
-    return read.history;
+    if (read.kind === "no-such-prototype") return NO_SUCH_PROTOTYPE;
+    return foundPrototype(read.history);
   },
 });
 

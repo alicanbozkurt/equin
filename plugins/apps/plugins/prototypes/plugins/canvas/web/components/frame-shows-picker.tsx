@@ -175,7 +175,16 @@ function SourceVersionList({
         History unavailable
       </Text>
     ),
-    ready: (h) => (
+    ready: (answer) => {
+      if (answer.kind === "no-such-prototype") {
+        return (
+          <Text variant="caption" tone="muted">
+            No history
+          </Text>
+        );
+      }
+      const h = answer.value;
+      return (
       <VersionList
         history={h}
         picks={undefined}
@@ -193,6 +202,7 @@ function SourceVersionList({
           });
         }}
       />
-    ),
+      );
+    },
   });
 }

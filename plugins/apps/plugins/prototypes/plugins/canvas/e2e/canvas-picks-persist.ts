@@ -56,8 +56,15 @@ async function readStoredPicks(
     `/api/resources/prototypes.picks?${new URLSearchParams({ name: name }).toString()}`,
   );
   if (!res.ok) throw new Error(`prototypes.picks read: HTTP ${res.status}`);
-  const body = (await res.json()) as { value: Record<string, string> };
-  return body.value;
+  const body = (await res.json()) as {
+    value:
+      | { kind: "found"; value: Record<string, string> }
+      | { kind: "no-such-prototype" };
+  };
+  if (body.value.kind !== "found") {
+    throw new Error("prototypes.picks read: no such prototype");
+  }
+  return body.value.value;
 }
 
 const out = arg("out", "/tmp/canvas-picks-persist");

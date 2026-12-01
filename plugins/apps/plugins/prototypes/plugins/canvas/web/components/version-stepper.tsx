@@ -102,7 +102,14 @@ export function VersionStepper(props: VersionStepperProps): ReactElement {
               History unavailable
             </Text>
           ),
-          ready: (h) => <ReadyStepper history={h} {...props} narrow={narrow} />,
+          ready: (h) =>
+            h.kind === "found" ? (
+              <ReadyStepper history={h.value} {...props} narrow={narrow} />
+            ) : (
+              <Text variant="caption" tone="muted">
+                No history
+              </Text>
+            ),
         })}
       </Theme>
     </ActionFormShield>

@@ -196,9 +196,13 @@ describe.if(IN_CHILD)("writePrototypeFixture, after the host is up", () => {
 
   test("each history holds v0 then its steps, and every version's files are served", async () => {
     for (const p of parsed.prototypes) {
-      const history = (await loadResourceByKey("prototypes.history", {
+      const answer = (await loadResourceByKey("prototypes.history", {
         name: p.id,
-      })) as PrototypeHistory;
+      })) as
+        | { kind: "found"; value: PrototypeHistory }
+        | { kind: "no-such-prototype" };
+      if (answer.kind !== "found") throw new Error(`no history: ${p.id}`);
+      const history = answer.value;
       expect(history.dirty).toBe(false);
       expect(history.versions).toHaveLength(p.versions.length);
       expect(history.versions.slice(1).map((v) => v.subject)).toEqual(
@@ -230,9 +234,10 @@ describe.if(IN_CHILD)("writePrototypeFixture, after the host is up", () => {
     expect(records.length).toBeGreaterThan(0);
     for (const [path, text] of records) {
       const name = path.slice("_picks/".length, -".json".length);
-      expect(
-        (await loadResourceByKey("prototypes.picks", { name })) as StoredPicks,
-      ).toEqual(JSON.parse(text) as StoredPicks);
+      expect(await loadResourceByKey("prototypes.picks", { name })).toEqual({
+        kind: "found",
+        value: JSON.parse(text) as StoredPicks,
+      });
     }
   });
 

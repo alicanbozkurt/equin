@@ -40,6 +40,11 @@ export type {
   PrototypeFolder,
   PrototypeScan,
 } from "./validate";
+export {
+  NO_SUCH_PROTOTYPE,
+  foundPrototype,
+  prototypeAnswerSchema,
+} from "./answer";
 export { protoIdKind, prototypeIdsIn, UNTITLED_PROTOTYPE } from "./id";
 export { parseMocks, mocksProblemDetail } from "./mocks";
 export {

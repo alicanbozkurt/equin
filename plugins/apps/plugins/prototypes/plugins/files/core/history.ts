@@ -6,6 +6,7 @@ import {
 } from "@plugins/packages/plugins/list-bound/core";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { PROTOTYPE_OPTIONS_REASON, PrototypeOptionSchema } from "./prototypes";
+import { prototypeAnswerSchema } from "./answer";
 
 // The wire half of a prototype's version history. The store itself (one private
 // git repo per prototype, beside the folder) is Node-only and lives in
@@ -82,10 +83,11 @@ export type PrototypeHistory = z.infer<typeof PrototypeHistorySchema>;
  * store (`source: "external"`) and re-broadcast when a version is recorded — by
  * any backend, since the store is host-global — and when the folder is edited,
  * which is what flips `dirty`. Pending until read: never an empty history
- * standing in for one not loaded yet.
+ * standing in for one not loaded yet. A name that is not a prototype answers
+ * `no-such-prototype` (the name comes from a URL), never a thrown error.
  */
 export const prototypeHistory = liveValue("prototypes.history", {
-  schema: PrototypeHistorySchema,
+  schema: prototypeAnswerSchema(PrototypeHistorySchema),
   params: ["name"],
 });
 

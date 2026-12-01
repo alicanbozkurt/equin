@@ -36,6 +36,7 @@ import {
 } from "@plugins/apps/plugins/prototypes/plugins/shell/core";
 import {
   DEFAULT_PROTOTYPE_VIEWPORT,
+  protoIdKind,
   prototypesList,
   prototypePicks,
   prototypeDocument,
@@ -322,7 +323,8 @@ interface PrototypeDetailProviderProps {
  * shared picks record before the canvas exists at all — a canvas at a stand-in
  * size, or a frame on the default variant, would be a claim that reverses
  * itself. A prototype the list does not have opens at the default size (the
- * pane then says "not found").
+ * pane then says "not found"); the picks read answers `no-such-prototype` for
+ * it, never an error.
  */
 export function PrototypeDetailProvider(
   props: PrototypeDetailProviderProps,
@@ -382,17 +384,36 @@ function DetailGate(props: PrototypeDetailProviderProps): ReactNode {
     );
   }
   const meta = list.data.find((p) => p.name === name) ?? null;
+  const answer = stored.data;
+  if (
+    answer.kind === "no-such-prototype" &&
+    meta !== null &&
+    protoIdKind.is(name)
+  ) {
+    // The list has the folder and the picks read did not see it: the two
+    // reads crossed a mint. The watcher re-answers the picks of every folder
+    // that moved, so this settles on its own. (A listed folder whose name is
+    // no minted id can hold no picks at all — its PUT is a 404 — so it opens
+    // on nothing picked below, never on a wait that cannot end.)
+    return <Loading variant="block" />;
+  }
   const size = meta?.viewport ?? DEFAULT_PROTOTYPE_VIEWPORT;
   return (
     <DetailProvider
       {...props}
       meta={meta}
       size={size}
-      stored={stored.data}
+      // No such prototype: either the list has none either, so every body
+      // under this provider draws "Prototype not found", or it is a hand-made
+      // folder with no minted id, which cannot be picked on — nothing picked.
+      stored={answer.kind === "found" ? answer.value : NOTHING_PICKED}
       writeShared={writeShared}
     />
   );
 }
+
+/** The picks of a prototype that does not exist. */
+const NOTHING_PICKED: StoredPicks = {};
 
 function DetailProvider({
   name,

@@ -2,7 +2,12 @@ import { prototypesFiles } from "@plugins/apps/plugins/prototypes/server";
 import { serveValue } from "@plugins/network/plugins/live/server";
 import { HttpError, implement } from "@plugins/infra/plugins/endpoints/server";
 import { originOf } from "@plugins/infra/plugins/request-origin/core";
-import { prototypePicks, setPrototypePicks } from "../../core";
+import {
+  NO_SUCH_PROTOTYPE,
+  foundPrototype,
+  prototypePicks,
+  setPrototypePicks,
+} from "../../core";
 import { openPicksStore, type PicksStore } from "../../shared/picks";
 import { prototypeExists } from "./paths";
 
@@ -30,19 +35,17 @@ function store(): PicksStore {
  * the watcher (`watcher.ts`) on every backend.
  *
  * Nothing picked is `{}`, a legitimate answer. A name that is not a minted id,
- * or names no folder, throws — the detail pane reads the picks only for a
- * prototype the list vouches for, so there is no empty answer to give. A
- * malformed file throws too (`shared/picks.ts`): an unreadable record is not
- * "nothing picked".
+ * or names no folder, answers `no-such-prototype`: the name comes from a URL
+ * (a pasted link, a prototype deleted on another host), so an unknown one is
+ * the page's "not found", not a loader crash. A malformed file throws
+ * (`shared/picks.ts`): an unreadable record is not "nothing picked".
  */
 export const prototypePicksServed = serveValue(prototypePicks, {
   source: "external",
   changes: "notified",
   loader: async ({ name }) => {
-    if (!(await prototypeExists(name))) {
-      throw new Error(`prototypes.picks: no such prototype: ${name}`);
-    }
-    return store().read(name);
+    if (!(await prototypeExists(name))) return NO_SUCH_PROTOTYPE;
+    return foundPrototype(await store().read(name));
   },
 });
 

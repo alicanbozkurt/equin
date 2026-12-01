@@ -477,6 +477,16 @@ list or an empty history.
   one prototype's stored option picks (push, a value per `name`); see Option
   picks.
 
+**A per-prototype read answers "no such prototype", it never throws it.**
+`prototypes.history` and `prototypes.picks` are keyed by a name that comes from
+a URL — a pasted link, a prototype deleted or never on this host (a main-app
+link opened on the equin.ai demo) — so each answers a `PrototypeAnswer<T>`
+(`core/answer.ts`): `{ kind: "found", value }` or `{ kind: "no-such-prototype" }`
+(not a minted id, or no folder). Readers draw "Prototype not found" from it.
+A new per-prototype read uses the same `prototypeAnswerSchema`. The watcher
+re-notifies both for every folder that moved — added and removed ones too — so
+a pane open on an id flips between the two answers live.
+
 `onReady` subscribes to `prototypesFiles.watch` — the root's watch spec carries
 every extension a prototype can ship (`.html/.css/.js/.json` plus images and
 `.woff2`); on the desktop it is a declared file watcher,
@@ -676,6 +686,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `DEFAULT_PROTOTYPE_VIEWPORT`
     - `describeOptionValues`
     - `foldOptions`
+    - `foundPrototype`
     - `getPrototypeEntry`
     - `getPrototypeFile`
     - `getPrototypeVersionFile`
@@ -689,6 +700,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `listPrototypes`
     - `MocksDeclarationSchema`
     - `mocksProblemDetail`
+    - `NO_SUCH_PROTOTYPE`
     - `nonTokenNamesOf`
     - `optionLabel`
     - `parseMocks`
@@ -707,6 +719,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `PROTOTYPE_ENTRY_FILE`
     - `PROTOTYPE_VERSION_KINDS`
     - `PROTOTYPE_VIEWPORT_WORDS`
+    - `prototypeAnswerSchema`
     - `prototypeDocument`
     - `prototypeDocumentQuery`
     - `prototypeHistory`

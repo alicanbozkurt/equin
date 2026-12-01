@@ -1090,11 +1090,28 @@ describe.if(IN_CHILD)("the demo's browser host", () => {
     expect(await doc.text()).toContain("--accent: #2f6f8f");
   });
 
+  test("a prototype the demo does not hold answers not found, never a loader failure", async () => {
+    // A pasted main-app link (report-1796156274-ne5k8a): a minted id with no
+    // folder here, and a name that is no id at all.
+    for (const name of ["proto-1795638872-dneup6", "not-a-prototype"]) {
+      expect(await loadResourceByKey("prototypes.picks", { name })).toEqual({
+        kind: "no-such-prototype",
+      });
+      expect(await loadResourceByKey("prototypes.history", { name })).toEqual({
+        kind: "no-such-prototype",
+      });
+    }
+  });
+
   test("each seeded history holds its steps, and a version's files are served", async () => {
     for (const p of prototypeSeed.prototypes) {
-      const history = (await loadResourceByKey("prototypes.history", {
+      const answer = (await loadResourceByKey("prototypes.history", {
         name: p.id,
-      })) as PrototypeHistory;
+      })) as
+        | { kind: "found"; value: PrototypeHistory }
+        | { kind: "no-such-prototype" };
+      if (answer.kind !== "found") throw new Error(`no history: ${p.id}`);
+      const history = answer.value;
       expect(history.dirty).toBe(false);
       expect(history.versions.map((v) => v.subject).slice(1)).toEqual(
         p.versions.slice(1).map((v) => v.subject),
@@ -1194,7 +1211,8 @@ describe.if(IN_CHILD)("the demo's browser host", () => {
         "sub-ack prototypes.picks",
       );
       expect(await loadResourceByKey("prototypes.picks", params)).toEqual({
-        accent: "#c8553d",
+        kind: "found",
+        value: { accent: "#c8553d" },
       });
       const res = await request(
         "PUT",
@@ -1214,7 +1232,8 @@ describe.if(IN_CHILD)("the demo's browser host", () => {
       );
       expect(heard).toBeDefined();
       expect(await loadResourceByKey("prototypes.picks", params)).toEqual({
-        accent: "#2f6f8f",
+        kind: "found",
+        value: { accent: "#2f6f8f" },
       });
     } finally {
       ws.close(socket, 1000, "test");

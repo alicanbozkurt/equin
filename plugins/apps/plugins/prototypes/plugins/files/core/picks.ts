@@ -3,6 +3,7 @@ import { liveValue } from "@plugins/network/plugins/live/core";
 import { wholeKeyedRecord } from "@plugins/packages/plugins/list-bound/core";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { isOptionName, isPickValue } from "./options";
+import { prototypeAnswerSchema } from "./answer";
 
 // The wire half of a prototype's option picks: which variant of each option
 // the user has picked, ONE record per prototype, shared by every surface that
@@ -75,10 +76,11 @@ export function applyPicksChange(
  * the writer the moment it writes and by the watcher on every other backend
  * (the store is host-global). `{}` is "nothing picked", a legitimate answer
  * once loaded — and never a stand-in before: until the record is read the value
- * is pending. A name that is not a prototype throws.
+ * is pending. A name that is not a prototype answers `no-such-prototype` (the
+ * name comes from a URL), never a thrown error.
  */
 export const prototypePicks = liveValue("prototypes.picks", {
-  schema: StoredPicksSchema,
+  schema: prototypeAnswerSchema(StoredPicksSchema),
   params: ["name"],
 });
 

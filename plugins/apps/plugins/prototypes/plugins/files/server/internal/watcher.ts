@@ -186,11 +186,13 @@ async function refreshOnce(scope: RecordsScope): Promise<void> {
 
   prototypesListServed.notify();
   if (changed.length === 0) return;
-  // Only a prototype still on disk has a history to re-read: a removed one
-  // (its folder gone) would make the loader throw "no such prototype" for
-  // a pane still open on it — which unmounts once the list above reaches it.
-  for (const name of changed)
-    if (prototypeRecords.has(name)) notifyHistory(name);
+  // Every moved prototype re-answers its per-prototype reads: an edit flips
+  // the history's `dirty`, and a folder that appeared or went flips both reads
+  // between found and `no-such-prototype` for a pane open on its id.
+  for (const name of changed) {
+    notifyHistory(name);
+    if (protoIdKind.is(name)) prototypePicksServed.notify({ name });
+  }
   for (const listener of listeners) listener(changed);
 
   // A folder that appeared without the mint (made by hand, restored from a
