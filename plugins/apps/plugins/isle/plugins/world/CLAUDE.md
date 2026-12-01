@@ -27,11 +27,13 @@ No DOM, no canvas. A port of the prototype `proto-1794374690-9xmb84`'s `islands.
   it, nothing written), then lots it fits and swaps. `newPlotAt(x, y)` is a drop anywhere else: the
   nearest spot to the point, on any revealed island's land, where it stands clear and its door's lane
   reaches a road (null on water or where nothing fits) — the renderer asks it live under the cursor.
-  The plot it leaves is an empty lot in the way of every other target but a swap, so no new plot or
-  refit is ever made over it. `restoreLot` gives an empty lot back to nature (`wild`).
-- A plot is never deleted (ids are positional, `<district>:<n>`). One made over another plot — before
-  2026-11-15 a move could set a building's new plot down on the lot it left — is `retired`: kept for
-  its place, but no land at all (never drawn, never taken, in no one's way).
+  The plot it leaves is an empty lot in the way of every existing plot it takes but a swap. A NEW plot
+  may be made over it and over any empty `wild` lot (drawn as bare land — the drop must match what the
+  user sees); `applyMove` then retires each of those the new plot overlaps, so no two live plots share
+  ground. `restoreLot` gives an empty lot back to nature (`wild`).
+- A plot is never deleted (ids are positional, `<district>:<n>`). One built over (by a move's new plot,
+  or a duplicate made before 2026-11-15) is `retired`: kept for its place, but no land at all (never
+  drawn, never taken, in no one's way).
 - `layoutWorld(world, placement, residents)` — what is revealed: islands, roads (with samples and
   bridge flags), squares, buildings, empty lots, ferries, piers, the world rect.
   Roads are **laid as footpaths at layout time** (`footpath.ts`, `wornRoads` in `layout.ts`); the routed

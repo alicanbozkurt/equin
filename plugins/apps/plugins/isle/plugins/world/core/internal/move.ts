@@ -2,8 +2,10 @@
 // plot, a lot it fits, a plot it swaps with a building that fits its own, or a
 // new plot made for it wherever it is dropped on a revealed island's land),
 // and the placement once it went there. Pure, like placement: a move is validated by the same rules a new app
-// is placed by — the plot it leaves is an empty lot like any other, so nothing
-// it lands on alone may clash with it.
+// is placed by. The plot it leaves is an empty lot like any other in the way of
+// an existing plot it takes; a NEW plot may be made over it (and over an empty
+// wild lot, drawn as bare land), which retires it — so a building can be
+// nudged a little way, and dropped wherever the land looks free.
 
 import { pointIndex } from "./geometry";
 import {
@@ -18,6 +20,7 @@ import {
   laneHits,
   placed,
   plotCtx,
+  plotsClash,
   sitesOf,
   standAt,
   type Candidate,
@@ -137,6 +140,25 @@ export function moveTargets(
   return out;
 }
 
+/**
+ * The plots a new plot for a moved building may be made over: nothing stands
+ * on them once it has moved, and nothing is drawn there — the plot it leaves
+ * (hidden while it is lifted) and every empty lot given back to nature
+ * (`wild`, drawn as the land it is). `applyMove` retires the ones the new
+ * plot overlaps, so no two live plots ever share ground.
+ */
+function clearable(
+  placement: Placement,
+  residents: readonly Resident[],
+  from: Plot,
+): Set<string> {
+  const taken = standing(placement, residents);
+  const out = new Set([from.id]);
+  for (const p of allPlots(placement))
+    if (p.wild && !p.retired && !taken.has(p.id)) out.add(p.id);
+  return out;
+}
+
 /** The islands shown: home, every island holding a plot, and the islands they grew from. */
 function revealedIslands(M: WorldModel, placement: Placement): Island[] {
   const ids = new Set([0]);
@@ -162,8 +184,9 @@ const DROP_TRIES = 32;
  * A new plot for app `appId`'s building where it is dropped — door at
  * (`x`, `y`) — on any revealed island's land: the nearest spot (in the
  * district whose land it is, opening that district when it has none yet) where the
- * building stands clear of every plot (the one it leaves included) and its
- * door's lane reaches a road or the square. Null when nothing within reach
+ * building stands clear of every plot but the ones it may build over (the one
+ * it leaves, empty wild lots: {@link clearable}) and its door's lane reaches a
+ * road or the square. Null when nothing within reach
  * fits (water, too tight, no way to a road). Pure.
  */
 export function newPlotAt(
@@ -175,7 +198,9 @@ export function newPlotAt(
   y: number,
 ): Extract<MoveTarget, { kind: "new" }> | null {
   const app = residents.find((r) => r.id === appId);
-  if (!app || !placement.occupant[appId]) return null;
+  const from = plotById(placement, placement.occupant[appId]);
+  if (!app || !from) return null;
+  const clear = clearable(placement, residents, from);
   const I = revealedIslands(M, placement).find(
     (J) => J.slots.length && M.height(J, x, y) > 0.1,
   );
@@ -191,7 +216,9 @@ export function newPlotAt(
   near.sort((a, b) => a.d - b.d);
   const ctx = plotCtx(
     I.slots.flatMap((t) =>
-      (placement.plots[t.id] ?? []).filter((q) => !q.retired),
+      (placement.plots[t.id] ?? []).filter(
+        (q) => !q.retired && !clear.has(q.id),
+      ),
     ),
   );
   // the spot nearest the point (a road-side spot stands back from its road,
@@ -298,6 +325,11 @@ export function applyMove(
   if (target.kind === "new") {
     put(target.plot);
     occupant[appId] = target.plot.id;
+    // what it was made over is no land any more (kept for its positional id)
+    for (const id of clearable(placement, residents, from)) {
+      const q = plotById(placement, id)!;
+      if (plotsClash(target.plot, q)) put({ ...q, retired: true });
+    }
     return { plots, occupant };
   }
   const B = canTake(M, placement, target.plot, app, target.other ? from : null);

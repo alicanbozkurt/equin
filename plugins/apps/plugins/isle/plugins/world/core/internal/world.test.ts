@@ -312,8 +312,9 @@ describe("moving a building", () => {
     expect(unplacedResidents(shared, rs)).toEqual([b!]);
   });
 
-  test("no target it takes alone overlaps the plot it leaves", () => {
+  test("after a move no two live plots share ground: what a new plot is made over is retired", () => {
     let nextDoor = 0;
+    let builtOver = 0;
     for (const [i, r] of rs.entries()) {
       const from = fromOf(r.id);
       for (const t of [
@@ -325,11 +326,56 @@ describe("moving a building", () => {
         const N = applyMove(M, P, rs, r.id, t);
         const landed = plotById(N, N.occupant[r.id])!;
         expect(landed.id).not.toBe(from.id);
-        expect(plotsClash(landed, from)).toBe(false);
+        // an existing plot taken never overlaps the lot left
+        if (t.kind === "plot") expect(plotsClash(landed, from)).toBe(false);
+        else if (plotsClash(landed, from)) {
+          builtOver++;
+          expect(plotById(N, from.id)!.retired).toBe(true);
+        }
+        for (const q of Object.values(N.plots).flat())
+          if (q.id !== landed.id && !q.retired)
+            expect(plotsClash(landed, q)).toBe(false);
       }
     }
-    // the case that made duplicates: a new plot in the district it leaves
     expect(nextDoor).toBeGreaterThan(0);
+    // a building dropped a little way from where it stood lands there
+    expect(builtOver).toBeGreaterThan(0);
+  });
+
+  test("a building nudged a little way lands there, over the lot it left", () => {
+    // every building: some drop 120–300 px from its door makes a new plot
+    // overlapping its old one — the ground it stood on is free once it is lifted
+    let nudged = 0;
+    for (const r of rs) {
+      const from = fromOf(r.id);
+      const ok = [-1, 1].some((dx) =>
+        [0, 40].some((dy) =>
+          [160, 220].some((d) => {
+            const t = newPlotAt(M, P, rs, r.id, from.x + dx * d, from.y + dy);
+            return t !== null && plotsClash(t.plot, from);
+          }),
+        ),
+      );
+      if (ok) nudged++;
+    }
+    expect(nudged / rs.length).toBeGreaterThan(0.5);
+  });
+
+  test("an empty wild lot is no obstacle to a drop, and is retired when built over", () => {
+    const gone = rs[6]!;
+    const present = rs.filter((r) => r !== gone);
+    const lot = fromOf(gone.id);
+    const R = restoreLot(P, present, lot.id);
+    const mover = present[0]!;
+    // a drop right on the wild lot's door: a new plot over it
+    const t = newPlotAt(M, R, present, mover.id, lot.x, lot.y);
+    expect(t).not.toBeNull();
+    expect(plotsClash(t!.plot, lot)).toBe(true);
+    const N = applyMove(M, R, present, mover.id, t!);
+    expect(plotById(N, lot.id)!.retired).toBe(true);
+    expect(layoutWorld(M, N, present).lots.map((p) => p.id)).not.toContain(
+      lot.id,
+    );
   });
 
   test("a drop far away makes a new plot there, and leaves its own as a lot", () => {
