@@ -146,7 +146,7 @@ overlay start), as the prototype's `.pane` does.
     - `Pane.Register` "mail-threads"
     - `ThreadItemActions` "triage" → `RowTriage`
     - `MailSources` "Mail" → `ThreadsSource`
-  - Uses: 68 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 69 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×13
     - `network/live/live-state` ×5
     - `primitives/css/ui-kit` ×5
@@ -156,6 +156,7 @@ overlay start), as the prototype's `.pane` does.
     - `config_v2` ×2
     - `infra/endpoints` ×2
     - `network/live` ×2
+    - `primitives/css/fill` ×2
     - `primitives/css/row` ×2
     - `primitives/css/spacing` ×2
     - `primitives/data-view/list` ×2
@@ -168,7 +169,6 @@ overlay start), as the prototype's `.pane` does.
     - `primitives/collapsible.useCollapsible`
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
-    - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`
@@ -214,10 +214,10 @@ overlay start), as the prototype's `.pane` does.
     - `MAIL_UPCOMING_SOURCE`
     - `MAIL_UPCOMING_VIEW`
 - Cross-plugin:
-  - Uses tokens: 30 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 29 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/density` ×10
     - `ui/tokens/color-palette` ×8
-    - `ui/tokens/type-scale` ×7
+    - `ui/tokens/type-scale` ×6
     - `ui/tokens/shape` ×3
     - `ui/tokens/sidebar-metrics --sidebar-row-pad-x`
     - `ui/tokens/sidebar-palette --sidebar-foreground`

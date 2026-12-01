@@ -3,7 +3,10 @@ import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { RowIsland } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import {
+  Fill,
+  fillClasses,
+} from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -124,22 +127,30 @@ export function ThreadRow({
       ) : null}
     </>
   );
+  // The subject keeps its words; the snippet after it takes what is left and
+  // is cut first, with its own ellipsis in its own faint ink (one truncating
+  // span would draw the snippet's ellipsis in the subject's colour). The
+  // snippet's cell has no width of its own (`Fill`: basis 0), so a subject
+  // too long for the line is the one cut, and the snippet then shows nothing.
   const subject = (
-    <Text
-      variant="label"
-      className={cn(
-        "truncate",
-        unread ? "font-medium text-foreground" : "text-muted-foreground",
-      )}
-    >
-      {thread.subject === "" ? "(no subject)" : thread.subject}
+    <Line className={fillClasses("x")}>
+      <Text
+        variant="label"
+        className={cn(
+          unread ? "font-medium text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {thread.subject === "" ? "(no subject)" : thread.subject}
+      </Text>
       {thread.snippet !== "" ? (
-        <span className="font-normal text-faint-foreground">
-          {" — "}
-          {oneLine(thread.snippet)}
-        </span>
+        <Fill>
+          <Text variant="label" tone="faint">
+            {"\u00a0— "}
+            {oneLine(thread.snippet)}
+          </Text>
+        </Fill>
       ) : null}
-    </Text>
+    </Line>
   );
   // The files: the row's Files field, drawn here from the read the DataView
   // makes for the rows on screen (`MAIL_FILES_FIELD`).
@@ -198,7 +209,9 @@ export function ThreadRow({
         {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
         <div className="min-w-0 @max-[640px]/thread:col-span-2 @max-[640px]/thread:row-start-2">
           <Line>
-            <RowIsland presses="row">{subject}</RowIsland>
+            <RowIsland presses="row" className={fillClasses("x")}>
+              {subject}
+            </RowIsland>
           </Line>
         </div>
         {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
