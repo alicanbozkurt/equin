@@ -3,7 +3,7 @@ import { Apps } from "@plugins/apps-core/web";
 import { Fields } from "@plugins/fields/web";
 import { AppShell } from "@plugins/primitives/plugins/app-shell/web";
 import { Hints } from "@plugins/hints/web";
-import { appIconIdentity, appLauncherHint } from "../core";
+import { appIconIdentity, appLauncherAnchor, appLauncherHint } from "../core";
 import { AppBrand } from "./components/app-brand";
 import { FloatingAppLauncher } from "./components/floating-app-launcher";
 import { installedAppPresentation } from "./internal/installed-app";
@@ -33,6 +33,8 @@ export default {
       label: "Apps",
       icon: symbol("apps"),
       component: AppsSheet,
+      // "Switch apps" points at the ⋯ on a phone, where no launcher is drawn.
+      anchors: [appLauncherAnchor],
     }),
     installedAppPresentation,
     Fields.Identity({ identity: appIconIdentity }),

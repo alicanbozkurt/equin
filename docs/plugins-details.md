@@ -7341,17 +7341,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `config_v2.useSetConfig`
               - `config_v2/fields.FieldRenderer`
               - `primitives/app-shell.AppShellBrand`
+              - `primitives/css/control-panel.ControlPanelForm`
               - `primitives/css/control-panel.ControlPanelPopover`
               - `primitives/dom/audio-context.AudioGraphContext`
               - `primitives/dom/audio-context.openAudioContext`
               - `primitives/dom/audio-context.OwnedAudioContext`
               - `primitives/dom/element-fullscreen.FullscreenSupport`
               - `primitives/dom/element-fullscreen.useFullscreenSupport`
+              - `primitives/dom/input-mode.useIsPhone`
               - `primitives/dom/reload-readiness.holdReload`
               - `primitives/dom/scroll-reveal.focusElement`
               - `primitives/dom/speech-synthesis.speechSupport`
               - `primitives/icon-button.IconButton`
-            - Exports (values): `PartyStage`
+            - Exports (values):
+              - `PartySettingsSheet`
+              - `PartyStage`
           - Server:
             - Contributes: `ConfigV2.Register` "config"
             - Uses: `config_v2.ConfigV2`
@@ -7380,11 +7384,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by: `apps/keyboard-party/shell`
           - Exemptions:
             - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/party-stage.tsx` (debt)
-        - **`shell`** — App shell for Keyboard Party: registers the /keyboard-party app entry, whose one page is the party stage.
+        - **`shell`** — App shell for Keyboard Party: registers the /keyboard-party app entry, whose one page is the party stage. On a phone its ⋯ opens only on a two-second hold, and holds Party settings.
           - Web:
-            - Contributes: `Apps.App` "Tap Tap Party" → `KeyboardPartyLayout`
+            - Contributes:
+              - `Apps.App` "Tap Tap Party" → `KeyboardPartyLayout`
+              - `PhoneActions.Action` "Party settings" → `PartySettingsSheet`
             - Uses:
               - `apps-core.Apps`
+              - `apps-core/phone-actions.PhoneActions`
+              - `apps/keyboard-party/party.PartySettingsSheet`
               - `apps/keyboard-party/party.PartyStage`
               - `layouts/miller.PaneOverlayHost`
           - Core:
@@ -14979,6 +14987,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/website/shell.WebsiteHero`
                   - `apps/website/shell.websitePagePart`
                   - `primitives/css/ui-kit.Button`
+                  - `primitives/dom/viewport-insets.useBottomReserve`
                   - `primitives/pane.defineRoute`
                   - `primitives/pane.Pane`
                   - `primitives/pane.useOpenPane`
@@ -15544,6 +15553,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `AppEntry`
       - `AppEntrySpec`
       - `AppLaunch`
+      - `PhoneButtonMode`
       - `Placement`
       - `RailFramingProps`
     - Exports (values):
@@ -16054,32 +16064,40 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens: `ui/tokens/color-palette --background`
       - Exemptions:
         - Exempts itself from: `page-hosts-on-demand` — `web/index.ts` (sanctioned)
-    - **`phone-actions`** — The phone action button: on a phone (below 768px), a floating button the thumb can reach — dragged anywhere, snapping to the nearer side edge, its place remembered and kept on screen as the window resizes. A tap fans its sub-actions (PhoneActions.Action: Apps, Wish) out as labelled bubbles toward the open side, its ⋯ turning into ×; each opens its sheet from the bottom, the button hidden while one is open. While the page scrolls it tucks into a thin edge tab, back about a second after scrolling stops (or on a tap). Desktop chrome is unchanged.
+    - **`phone-actions`** — The phone action button: on a phone (below 768px), a floating button the thumb can reach — dragged anywhere, snapping to the nearer side edge, its place remembered and kept on screen as the window resizes. A tap fans its sub-actions (PhoneActions.Action: Apps, Wish, More — the action bar — and the focused app's own, an action scoped to its app) out as labelled bubbles toward the open side, its ⋯ turning into ×; each opens its sheet from the bottom, the button hidden while one is open. PhoneActions.Badge marks sit at its corner (the health report's dot), an action's hint anchors (the launcher's, the action bar's) point at it, and it reserves the screen's bottom it covers so the toasts stack above it. The focused app may make it hold-to-open (a two-second press, its ring filling) or hide it (Apps.App phoneButton). PhoneTabBar: an app's optional bottom tab bar on a phone, the ⋯ docking into its last cell. While the page scrolls it tucks into a thin edge tab, back about a second after scrolling stops (or on a tap). Desktop chrome is unchanged.
       - Web:
-        - Slots: `PhoneActions.Action`
+        - Slots:
+          - `PhoneActions.Action`
+          - `PhoneActions.Badge`
         - Slot contributors:
           - `PhoneActions.Action` ← `apps-core.app-launcher`
+          - `PhoneActions.Action` ← `apps.keyboard-party.shell`
+          - `PhoneActions.Action` ← `shell.global-action-bar`
           - `PhoneActions.Action` ← `wish`
+          - `PhoneActions.Badge` ← `shell.global-action-bar`
         - Contributes:
           - `Apps.Overlay` "Overlay" → `PhoneActionButton`
           - `ThemeEngine.FixedTheme` "Phone action button"
-        - Uses: 26 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
+        - Uses: 31 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
           - `primitives/slot-render` ×4
+          - `primitives/dom/viewport-insets` ×3
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
           - `apps-core/chrome-theme.chromeTheme`
           - `apps-core/tabs.useTabs`
           - `apps-core.Apps`
+          - `hints.useHintAnchor`
           - `network/live/live-state.foldResource`
           - `primitives/css/center.Center`
+          - `primitives/css/fill.fillClasses`
           - `primitives/css/layer.layerClasses`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/text.Text`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/viewport-overlay.ViewportOverlay`
+          - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/input-mode.useIsPhone`
-          - `primitives/dom/viewport-insets.useKeyboardInset`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`
           - `ui/icons.Icon`
@@ -16087,9 +16105,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types):
           - `PhoneActionContribution`
           - `PhoneActionSheetProps`
-        - Exports (values): `PhoneActions`
+          - `PhoneBadgeContribution`
+          - `PhoneTab`
+        - Exports (values):
+          - `PhoneActions`
+          - `PhoneTabBar`
       - Cross-plugin:
         - Uses tokens:
+          - `ui/tokens/color-palette --background`
+          - `ui/tokens/color-palette --border`
+          - `ui/tokens/color-palette --foreground`
+          - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/color-palette --popover`
           - `ui/tokens/color-palette --popover-foreground`
           - `ui/tokens/color-palette --primary`
@@ -16099,6 +16125,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --spacing`
         - Imported by:
           - `apps-core/app-launcher`
+          - `apps/keyboard-party/shell`
+          - `shell/global-action-bar`
           - `wish`
     - **`surface`** — Generic surface dispatcher: renders every open tab at once under the ONE surface mode (docked / windows / solo) selected from the Surface.Placement registry, so the modes are mutually exclusive. Owns the surface body and the mode control; each mode (docked / floating / solo) is a self-contained sub-plugin.
       - Web:
@@ -38122,7 +38150,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Shortcuts.Shortcut` "hints.tour-back (ArrowLeft)"
       - `Shortcuts.Shortcut` "hints.tour-end (Escape)"
       - `Shortcuts.Shortcut` "hints.tour-next (ArrowRight)"
-    - Uses: 30 symbols — full list in [`plugins/hints/REFERENCE.md`](../plugins/hints/REFERENCE.md)
+    - Uses: 31 symbols — full list in [`plugins/hints/REFERENCE.md`](../plugins/hints/REFERENCE.md)
       - `network/live/live-state` ×3
       - `primitives/css/ui-kit` ×3
       - `primitives/overlay/popup-open` ×3
@@ -38139,6 +38167,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/css/z-layers/stack.defineZLayer`
       - `primitives/dom/box-presence.generatesBox`
       - `primitives/dom/element-size.useResizeObserver`
+      - `primitives/dom/input-mode.useIsPhone`
       - `primitives/dom/scroll-reveal.revealElement`
       - `primitives/latest-ref.useEventCallback`
       - `primitives/scope/host-election.useElectedHost`
@@ -38199,11 +38228,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `BoundHintAnchor`
       - `GestureAdvance`
       - `Hint`
+      - `HintActOn`
       - `HintAnchor`
       - `HintAnchorFamily`
       - `HintContent`
       - `HintLabel`
       - `HintOutcome`
+      - `HintPhone`
       - `HintPlacement`
       - `HintSeen`
       - `HintSignal`
@@ -38250,21 +38281,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/color-palette --popover-foreground`
       - `ui/tokens/font-family --font-sans`
       - `ui/tokens/shadow --shadow-popover`
-    - Imported by:
-      - `active-data/id-chip`
-      - `active-data/prototype`
-      - `active-data/show-me`
-      - `apps-core/app-launcher`
-      - `apps/deploy/site-reports`
-      - `apps/desktop/windows`
-      - `apps/home/app-cards`
-      - `apps/home/tour`
-      - `apps/prototypes/canvas`
-      - `apps/website/landing/screenshot`
-      - `apps/website/promo-film`
-      - `conversations/conversation-view/open-app`
-      - `conversations/conversation-view/push-and-exit`
-      - `conversations/conversations-view/data-view`
+    - Imported by: 21 plugins — full list in [`plugins/hints/REFERENCE.md`](../plugins/hints/REFERENCE.md)
+      - `apps` ×7
+      - `active-data` ×3
+      - `conversations` ×3
+      - `apps-core` ×2
       - `debug/phone-audit`
       - `hints/help-menu`
       - `primitives/css/rail`
@@ -54198,6 +54219,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionMenu`
           - `MenuItemForm`
           - `PanelActionRow`
+          - `PanelRowsForm`
           - `useActionForm`
           - `useHoldShrink`
       - Cross-plugin:
@@ -54212,6 +54234,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/adaptive-bar`
           - `primitives/icon-button`
           - `reorder/node-types/divider`
+          - `shell/global-action-bar`
     - **`adaptive-bar`** — Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an always-mounted panel. Each occupant owns one stable portal container the bar re-parents imperatively, so a relocated slider is still the same slider mid-drag; measurement reads the real nodes, and every policy (which forms exist, how eagerly to yield) comes from the widget through action-presentation rather than from the host.
       - Web:
         - Uses:
@@ -55242,7 +55265,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 200 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+            - Imported by: 201 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
               - `apps` ×57
               - `primitives` ×34
               - `conversations` ×28
@@ -55255,11 +55278,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `config_v2` ×3
               - `plugin-meta` ×3
               - `review` ×3
+              - `apps-core` ×2
               - `build` ×2
               - `hints` ×2
               - `search` ×2
               - `active-data/go`
-              - `apps-core/app-launcher`
               - `auth`
               - `companions/panel`
               - `fields/string-list/config`
@@ -55434,7 +55457,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 150 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+            - Imported by: 151 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
               - `apps` ×48
               - `primitives` ×22
               - `conversations` ×20
@@ -55444,8 +55467,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui` ×6
               - `plugin-meta` ×4
               - `review` ×4
+              - `shell` ×4
               - `build` ×3
-              - `shell` ×3
               - `apps-core` ×2
               - `companions` ×2
               - `fields` ×2
@@ -58498,11 +58521,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserver`
               - `useResizeObserverSet`
           - Cross-plugin:
-            - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
               - `primitives` ×26
               - `apps` ×17
               - `shell` ×2
               - `active-data/go`
+              - `apps-core/phone-actions`
               - `companions/panel`
               - `conversations/conversation-view/jsonl-viewer`
               - `hints`
@@ -58630,25 +58654,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useIsTouch`
               - `useTouchMode`
           - Cross-plugin:
-            - Imported by:
-              - `apps-core/app-launcher`
-              - `apps-core/phone-actions`
-              - `apps/places/places-map`
-              - `apps/prototypes/present`
-              - `apps/sonata/library`
-              - `layouts/full-pane`
-              - `layouts/miller`
+            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
+              - `primitives` ×9
+              - `apps` ×4
+              - `apps-core` ×2
+              - `layouts` ×2
+              - `hints`
               - `media/player`
               - `phone-window`
-              - `primitives/css/ui-kit`
-              - `primitives/data-table`
-              - `primitives/data-view`
-              - `primitives/data-view/table`
-              - `primitives/dom/input-mode/view-option`
-              - `primitives/dom/viewport-insets`
-              - `primitives/multi-select`
-              - `primitives/row-actions`
-              - `primitives/sortable-list`
+              - `shell/global-action-bar`
               - `ui/theme-engine`
           - Exemptions:
             - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
@@ -58894,7 +58908,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Exports (types): `TreeFocus`
             - Exports (values): `useTreeFocus`
-        - **`viewport-insets`** — Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
+        - **`viewport-insets`** — Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. useReserveBottom(px) / useBottomReserve(): a floating control resting over the bottom edge (the phone action button) reserves what it covers, and a bottom-anchored stack (the toasts) sits above the largest reservation without naming it. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
           - Web:
             - Contributes: `Core.Root` → `KeyboardInsetVar`
             - Uses:
@@ -58904,14 +58918,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `KeyboardDock`
               - `setKeyboardSimulation`
+              - `useBottomReserve`
               - `useKeyboardInset`
               - `useKeyboardSimulation`
+              - `useReserveBottom`
               - `VIEWPORT_FRAME_CLASS`
               - `VIEWPORT_INSETS_CLASS`
           - Cross-plugin:
             - Imported by:
               - `apps-core/phone-actions`
               - `apps-core/surface`
+              - `apps/website/pages/privacy`
               - `conversations/conversation-view`
               - `primitives/css/ui-kit`
               - `primitives/dom/viewport-insets/view-option`
@@ -64404,8 +64421,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 319 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×319
+    - Contributes: 320 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×320
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -64429,8 +64446,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 318 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×318
+    - Contributes: 319 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×319
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
@@ -66567,26 +66584,32 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `frameAncestorsByPath`
           - `matchHeadFragment`
           - `mergeHeadFragments`
-    - **`global-action-bar`** — Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
+    - **`global-action-bar`** — Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. On a phone neither is drawn: the items are the phone action button's More sheet (plain icon actions as labelled rows), the health dot (with the bar's background work) its badge. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
       - Web:
         - Contributes:
           - `Core.Root` → `FloatingActionBarHost`
           - `Apps.TabBarActions` "Tab bar actions" → `DockedActionBarHost`
           - `ActionBar.Item` → `ViewOptionsButton`
           - `ConfigV2.WebRegister` "config"
-        - Uses: 27 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
+          - `PhoneActions.Action` "More" → `PhoneBarSheet`
+          - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
+        - Uses: 31 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
           - `apps-core/tabs` ×3
           - `audience/developer-mark` ×2
           - `config_v2` ×2
           - `primitives/css/ui-kit` ×2
           - `primitives/overlay/floating-action` ×2
           - `apps-core/chrome-theme.chromeThemeScope`
+          - `apps-core/phone-actions.PhoneActions`
           - `apps-core.Apps`
           - `hints.useHintAnchor`
+          - `primitives/action-presentation.PanelRowsForm`
           - `primitives/css/control-panel.ControlPanelPopover`
+          - `primitives/css/line.Line`
           - `primitives/css/spacing.Stack`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/dom/element-size.useResizeObserver`
+          - `primitives/dom/input-mode.useIsPhone`
           - `primitives/dom/movable.useDragGesture`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`
@@ -66684,6 +66707,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --destructive`
+          - `ui/tokens/color-palette --foreground`
           - `ui/tokens/color-palette --info`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
@@ -67012,24 +67036,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Core.Root` → `ToasterHost`
           - `ZStack.Layer` "Toasts and their Dismiss all strip"
-        - Uses:
-          - `apps-core/chrome-theme.chromeTheme`
-          - `apps-core/chrome-theme.chromeThemeScope`
+        - Uses: 21 symbols — full list in [`plugins/shell/plugins/toast/REFERENCE.md`](../plugins/shell/plugins/toast/REFERENCE.md)
+          - `primitives/css/ui-kit` ×3
+          - `apps-core/chrome-theme` ×2
+          - `primitives/dom/viewport-insets` ×2
+          - `primitives/overlay/portal-host` ×2
+          - `primitives/scope/render-origin` ×2
           - `audience.useAudience`
           - `primitives/css/theme-boundary.Theme`
-          - `primitives/css/ui-kit.Button`
-          - `primitives/css/ui-kit.cn`
-          - `primitives/css/ui-kit.ControlSizeProvider`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/z-layers/stack.defineZLayer`
           - `primitives/dom/element-size.useElementSize`
-          - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
           - `primitives/latest-ref.useEventCallback`
           - `primitives/log-channels.clientLog`
-          - `primitives/overlay/portal-host.PortalContainerProvider`
-          - `primitives/overlay/portal-host.usePortalContainer`
-          - `primitives/scope/render-origin.RenderOriginHandle`
-          - `primitives/scope/render-origin.useRenderOrigin`
           - `primitives/scope/tab-id.getTabId`
           - `primitives/select-scope.ContentScope`
           - `ui/icons.Icon`

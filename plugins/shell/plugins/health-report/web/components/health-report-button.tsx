@@ -44,17 +44,8 @@ function ringOf(activities: readonly Activity[]): ActivityState | null {
   return null;
 }
 
-/**
- * The dot itself, and the popover it opens.
- *
- * Reads the merge through a selector, so the button re-renders only when what
- * it shows changes — not on every status a probe republishes.
- */
-function HealthReportTrigger({
-  activities,
-}: {
-  activities: readonly Activity[];
-}) {
+/** The merged dot, read through a selector (re-renders only when it changes). */
+function useDotView(): DotView {
   const rows = HealthReport.Row.useContributions();
   // Every row that can move the dot: status rows and row sets (each set's
   // items are read from the store, so they need no key here).
@@ -62,7 +53,7 @@ function HealthReportTrigger({
     row.kind === "info" ? [] : [{ kind: row.kind, id: row.id }],
   );
   const idsKey = merged.map((row) => `${row.kind}:${row.id}`).join("\n");
-  const view = HealthStore.useSelector(
+  return HealthStore.useSelector(
     (state): DotView => {
       const statuses: ReportedStatus[] = merged.flatMap((row) =>
         reportedStatusesOf(state, row),
@@ -72,6 +63,48 @@ function HealthReportTrigger({
     [idsKey],
     sameView,
   );
+}
+
+/**
+ * The badge form: the dot alone, at the ambient size, only while it has
+ * something to point out — a row needing a look (amber / red), something
+ * worth knowing (grey), or background work (its ring) — and nothing while all
+ * is well or not known yet. Not a control: the bar it stands in for is not
+ * drawn, and the report opens from where the badge's host lists the bar.
+ */
+function HealthBadge({ activities }: { activities: readonly Activity[] }) {
+  const view = useDotView();
+  const ring = ringOf(activities);
+  if (ring === null && (view.state === "ok" || view.state === "unknown"))
+    return null;
+  return (
+    <span role="img" aria-label={view.verdict} title={view.verdict}>
+      <ActivityRing state={ring}>
+        <HealthDot
+          halo
+          level={view.state}
+          pulsing={view.pending || view.transitioning}
+        />
+      </ActivityRing>
+    </span>
+  );
+}
+
+/**
+ * The dot itself, and the popover it opens.
+ *
+ * Reads the merge through a selector, so the button re-renders only when what
+ * it shows changes — not on every status a probe republishes.
+ */
+function HealthReportTrigger({
+  activities,
+  row,
+}: {
+  activities: readonly Activity[];
+  /** A labelled row: the verdict written after the dot. */
+  row: boolean;
+}) {
+  const view = useDotView();
 
   // Narrowed here, once: the tint map is keyed only by the two states that
   // need a look, and `needsLook` below is just its presence.
@@ -94,12 +127,13 @@ function HealthReportTrigger({
       padding="xs"
       rows
       header={<HealthReportHeader />}
-      tooltip={label}
+      // A row writes its verdict out: no tooltip repeating it.
+      tooltip={row ? undefined : label}
       trigger={
         <Button
           variant="ghost"
           shape="pill"
-          aspect={needsLook || marked ? "text" : "icon"}
+          aspect={row || needsLook || marked ? "text" : "icon"}
           aria-label={label}
           data-health={view.state}
           className={tint}
@@ -113,9 +147,10 @@ function HealthReportTrigger({
               />
             </ActivityRing>
           </ControlSizeProvider>
-          {needsLook ? (
+          {needsLook && !row ? (
             <span className="font-semibold tabular-nums">{view.count}</span>
           ) : null}
+          {row ? <span className="text-foreground">{view.verdict}</span> : null}
           {view.marks.map((mark) => (
             <Icon
               key={mark.id}
@@ -155,13 +190,19 @@ function HealthReportTrigger({
  */
 export function HealthReportButton({
   activities = [],
+  form = "button",
 }: {
   activities?: readonly Activity[];
+  form?: "button" | "row" | "badge";
 }) {
   return (
     <HealthStore.Provider>
       <StatusProbes />
-      <HealthReportTrigger activities={activities} />
+      {form === "badge" ? (
+        <HealthBadge activities={activities} />
+      ) : (
+        <HealthReportTrigger activities={activities} row={form === "row"} />
+      )}
     </HealthStore.Provider>
   );
 }

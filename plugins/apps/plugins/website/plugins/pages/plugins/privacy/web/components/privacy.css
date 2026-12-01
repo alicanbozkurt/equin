@@ -140,7 +140,9 @@
   .consent-prompt {
     left: 12px;
     right: 12px;
-    bottom: max(12px, var(--safe-bottom));
+    /* Above the home bar, and above a control floating over the bottom
+       edge (the phone action button's reservation, set by the component). */
+    bottom: max(12px, var(--safe-bottom), calc(var(--consent-floating, 0px) + 8px));
     width: auto;
     padding: 18px 18px 16px;
   }

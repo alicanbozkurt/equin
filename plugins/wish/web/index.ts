@@ -5,6 +5,7 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 import { WishButton } from "./components/wish-button";
 import { WishSheet } from "./components/wish-sheet";
 import { WishSlots } from "./slots";
+import { wishButtonAnchor } from "../core";
 
 export { insertIntoWishDraft, openWish } from "./internal/open-store";
 export { WishSlots } from "./slots";
@@ -24,12 +25,17 @@ export default {
     ActionBar.Item({
       id: "improve",
       component: WishButton,
+      // On a phone Wish is the phone action button's own (below), so the
+      // button's More sheet does not list it a second time.
+      phone: "own-action",
     }),
     PhoneActions.Action({
       id: "wish",
       label: "Wish",
       icon: symbol("flare"),
       component: WishSheet,
+      // The tour's "Ask equin for anything" step points at the ⋯ on a phone.
+      anchors: [wishButtonAnchor],
     }),
   ],
   slots: WishSlots,

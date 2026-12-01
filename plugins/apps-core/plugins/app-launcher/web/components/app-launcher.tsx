@@ -122,7 +122,7 @@ function useLaunchableApps(
  * A component of its own, mounted only for the launcher that carries the tip:
  * it reads `useTabs()`, which an app shell always has.
  */
-function LauncherTip() {
+export function LauncherTip() {
   const { mode, previousMode } = useTabs();
   const apps = Apps.App.useContributions();
   const returnTips = AppLauncherSlots.ReturnTip.useContributions();

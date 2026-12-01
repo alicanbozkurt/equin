@@ -15,7 +15,7 @@ the collection.
 |---|---|---|
 | Anchor — a UI target | `defineHintAnchor(id)`, or `defineHintAnchor(id, (p) => key)` for a family (`family.at(p)`) | `const ref = useHintAnchor(target)` on the element |
 | Signal — a typed app event | `defineHintSignal<T>(id)` | `emitHintSignal(signal, payload)` |
-| Tip | `defineHint({ id, anchor, title, body, placement?, order?, gotIt?, actOn?, supersedes? })` | `Hints.Hint({ hint })` + `useHintMoment(hint, when)` |
+| Tip | `defineHint({ id, anchor, title, body, placement?, order?, gotIt?, actOn?, phone?, supersedes? })` | `Hints.Hint({ hint })` + `useHintMoment(hint, when)` |
 | Tour | `defineTour({ id, app, primary?, autoStart?, intro?, initialData, steps })` | `Hints.Tour({ tour })` + `startTour(id)` |
 | Seen state | `hintsSeen` (live collection), `markHintSeenEndpoint`, `resetHintsEndpoint` | `useHintSeen()`, `useResetHints()`, `useHintCatalog()` |
 
@@ -77,6 +77,18 @@ page): the request stays until the last of them lets go. `hint` may be
 (and, for a tip declared `actOn: "hover"` — a hover-revealed control like the
 app launcher — so does pointing at it).
 While the seen state is pending nothing shows (no flash on reload).
+
+**A tip says what to do in the phone frame.** `phone: { body }` is the tip's
+copy where the phone frame is drawn (`useIsPhone`, the window under 768px);
+the host draws it instead of `body`. Chosen by where the anchor is drawn,
+never by the pointer: a touch tablet at 1024px still draws the launcher, a
+narrow desktop window the ⋯. A tip declared `actOn: "hover"` teaches
+hover-revealed chrome, which the phone frame replaces by its ⋯, so `phone` is
+**required** with it — `HintActOn` is a union, and leaving it out is a type
+error. Where the anchor is drawn on a phone is the anchor owner's business,
+not the tip's: the app launcher's tip keeps `appLauncherAnchor`, which the
+phone action button carries on a phone (`PhoneActions.Action` `anchors`), so
+"Switch apps" lands on the ⋯ there ("Tap ⋯, then Apps, to switch apps").
 
 **A tip can replace another** (`supersedes: [otherHint]`): once it was shown
 (seen, or answered this session) in a scope — or while it is asked for there —
@@ -341,7 +353,7 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `Shortcuts.Shortcut` "hints.tour-back (ArrowLeft)"
     - `Shortcuts.Shortcut` "hints.tour-end (Escape)"
     - `Shortcuts.Shortcut` "hints.tour-next (ArrowRight)"
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/live-state` ×3
     - `primitives/css/ui-kit` ×3
     - `primitives/overlay/popup-open` ×3
@@ -358,6 +370,7 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `primitives/css/z-layers/stack.defineZLayer`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/element-size.useResizeObserver`
+    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/latest-ref.useEventCallback`
     - `primitives/scope/host-election.useElectedHost`
@@ -418,11 +431,13 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `BoundHintAnchor`
     - `GestureAdvance`
     - `Hint`
+    - `HintActOn`
     - `HintAnchor`
     - `HintAnchorFamily`
     - `HintContent`
     - `HintLabel`
     - `HintOutcome`
+    - `HintPhone`
     - `HintPlacement`
     - `HintSeen`
     - `HintSignal`
@@ -469,21 +484,11 @@ Exhibits: `hints/card`, `hints/caption`, `hints/spotlight`, `hints/welcome`.
     - `ui/tokens/color-palette --popover-foreground`
     - `ui/tokens/font-family --font-sans`
     - `ui/tokens/shadow --shadow-popover`
-  - Imported by:
-    - `active-data/id-chip`
-    - `active-data/prototype`
-    - `active-data/show-me`
-    - `apps-core/app-launcher`
-    - `apps/deploy/site-reports`
-    - `apps/desktop/windows`
-    - `apps/home/app-cards`
-    - `apps/home/tour`
-    - `apps/prototypes/canvas`
-    - `apps/website/landing/screenshot`
-    - `apps/website/promo-film`
-    - `conversations/conversation-view/open-app`
-    - `conversations/conversation-view/push-and-exit`
-    - `conversations/conversations-view/data-view`
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×7
+    - `active-data` ×3
+    - `conversations` ×3
+    - `apps-core` ×2
     - `debug/phone-audit`
     - `hints/help-menu`
     - `primitives/css/rail`

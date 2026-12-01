@@ -4,6 +4,7 @@ import { useOpenPane, usePathname } from "@plugins/primitives/plugins/pane/web";
 import { privacyPage } from "../../core";
 import { privacyPane } from "../panes";
 import { ConsentAnswers } from "./consent-answers";
+import { useBottomReserve } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 import "./privacy.css";
 
 /**
@@ -25,9 +26,16 @@ export function ConsentPrompt() {
   const consent = useAnalyticsConsent();
   const path = usePathname();
   const openPane = useOpenPane();
+  // A control floating over the screen's bottom (a phone's ⋯ button)
+  // reserves what it covers: the card sits above it (privacy.css).
+  const floating = useBottomReserve();
   if (consent !== "undecided" || path === privacyPage.path) return null;
   return (
-    <aside className="consent-prompt" aria-label="Cookie consent">
+    <aside
+      className="consent-prompt"
+      aria-label="Cookie consent"
+      style={{ "--consent-floating": `${floating}px` } as React.CSSProperties}
+    >
       <p>
         We use cookies to improve our services. Read our{" "}
         {/* A link button, not an `<a>`: an in-app link is click handlers

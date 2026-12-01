@@ -9,24 +9,19 @@
   - Contributes:
     - `Core.Root` → `ToasterHost`
     - `ZStack.Layer` "Toasts and their Dismiss all strip"
-  - Uses:
-    - `apps-core/chrome-theme.chromeTheme`
-    - `apps-core/chrome-theme.chromeThemeScope`
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×3
+    - `apps-core/chrome-theme` ×2
+    - `primitives/dom/viewport-insets` ×2
+    - `primitives/overlay/portal-host` ×2
+    - `primitives/scope/render-origin` ×2
     - `audience.useAudience`
     - `primitives/css/theme-boundary.Theme`
-    - `primitives/css/ui-kit.Button`
-    - `primitives/css/ui-kit.cn`
-    - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/z-layers/stack.defineZLayer`
     - `primitives/dom/element-size.useElementSize`
-    - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
     - `primitives/latest-ref.useEventCallback`
     - `primitives/log-channels.clientLog`
-    - `primitives/overlay/portal-host.PortalContainerProvider`
-    - `primitives/overlay/portal-host.usePortalContainer`
-    - `primitives/scope/render-origin.RenderOriginHandle`
-    - `primitives/scope/render-origin.useRenderOrigin`
     - `primitives/scope/tab-id.getTabId`
     - `primitives/select-scope.ContentScope`
     - `ui/icons.Icon`

@@ -264,6 +264,7 @@ probes, is mounted per page.
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --destructive`
+    - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`

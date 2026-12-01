@@ -1,12 +1,16 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
-  type RefObject,
 } from "react";
 import { useTabs } from "@plugins/apps-core/plugins/tabs/web";
+import { Apps } from "@plugins/apps-core/web";
+import type { PhoneButtonMode } from "@plugins/apps-core/core";
+import type { HintTarget } from "@plugins/hints/core";
+import { useHintAnchor } from "@plugins/hints/web";
 import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import {
@@ -14,7 +18,10 @@ import {
   cn,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
-import { useKeyboardInset } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
+import {
+  useKeyboardInset,
+  useReserveBottom,
+} from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   renderAsContribution,
@@ -38,6 +45,7 @@ import {
 } from "../internal/place";
 import { useTuckOnScroll } from "../internal/use-tuck-on-scroll";
 import { usePhoneButtonOwner } from "../internal/owner";
+import { useDock, type DockPoint } from "../internal/dock";
 import { phoneActionsThemeScope } from "../internal/theme";
 import { ViewportOverlay } from "@plugins/primitives/plugins/css/plugins/viewport-overlay/web";
 import { layerClasses } from "@plugins/primitives/plugins/css/plugins/layer/web";
@@ -69,6 +77,13 @@ const TAB_WIDTH = 10;
 const TAB_INSET = 6;
 /** Each bubble follows the one before it by this much as the menu opens (ms). */
 const STAGGER_MS = 30;
+/** How long a `held` button must be pressed to open (ms). */
+const HOLD_MS = 2000;
+/** How long "Hold to open" shows after a tap on a `held` button (ms). */
+const NUDGE_MS = 1600;
+/** The gap between a docked button and its slot's edges (px): the slot is
+ *  the tab bar's height and the button's width plus this on each side. */
+const DOCK_INSET = { x: 4, y: 2 };
 
 /** A sub-action as the slot hands it: its component sealed, drawn only
  *  through `renderIsolated`. */
@@ -95,7 +110,7 @@ export function PhoneActionButton() {
 
 function PhoneActionHost() {
   const order = useSlotOrder(PhoneActions.Action);
-  const actions: readonly Action[] = foldResource(order, {
+  const all: readonly Action[] = foldResource(order, {
     // Actions are offers: while their order is unknown there are none yet.
     loading: () => NO_ACTIONS,
     // A failed read with nothing to fall back on is not "no actions": throw
@@ -106,29 +121,71 @@ function PhoneActionHost() {
     },
     ready: (list) => list,
   });
+  // The focused app of the tab set drawing the button: its own actions join
+  // the shared ones, and it says how the button behaves (`phoneButton`).
+  const { tabs, focusedTabId } = useTabs();
+  const focusedAppId = tabs.find((t) => t.tabId === focusedTabId)?.appId;
+  const entries = Apps.App.useContributions();
+  const mode: PhoneButtonMode | undefined = entries.find(
+    (e) => e.app.id === focusedAppId,
+  )?.phoneButton;
+  const actions = all.filter(
+    (a) => a.app === undefined || a.app.id === focusedAppId,
+  );
   const vp = useViewport();
+  const dock = useDock();
   const [sheet, setSheet] = useState<Action | null>(null);
   // Where focus returns when a sheet closes: the button (the bubble that
   // opened it is hidden by then).
   const fabRef = useRef<HTMLElement>(null);
+  // The button's element as state: the hint anchors register on it.
+  const [fabEl, setFabEl] = useState<HTMLElement | null>(null);
+  const setFab = useCallback((el: HTMLElement | null) => {
+    fabRef.current = el;
+    setFabEl(el);
+  }, []);
   // While the on-screen keyboard is up the user is typing: the button steps
   // aside rather than sit over the field or the keyboard's top edge.
   const typing = useKeyboardInset() > 0;
-  if (vp === null || actions.length === 0) return null;
+  // The open sheet, while its action is still offered: an app's own sheet
+  // whose app lost focus (a back swipe) unmounts without closing, and must
+  // not leave the button away for good.
+  const openSheet =
+    sheet !== null && actions.some((a) => a.id === sheet.id) ? sheet : null;
+  const away = openSheet !== null || typing;
+  if (vp === null || actions.length === 0 || mode === "hidden") return null;
   return (
     <Theme name={phoneActionsThemeScope} surface="none">
       <Fab
-        ref={fabRef}
+        ref={setFab}
         vp={vp}
+        dock={dock}
+        held={mode === "held"}
         actions={actions}
-        away={sheet !== null || typing}
+        away={away}
         onPick={setSheet}
       />
+      {/* The anchors sit on the button only while it is shown (away, it keeps
+          its box at scale 0, which the anchor registry would count as drawn).
+          A held button is not tapped: a tip teaching a tap on it would be
+          wrong, so it carries none (and the tips on them wait). */}
+      {fabEl &&
+        !away &&
+        mode !== "held" &&
+        actions.flatMap((action) =>
+          (action.anchors ?? []).map((anchor) => (
+            <AnchorOn
+              key={`${action.id}:${anchor.id}`}
+              target={anchor}
+              el={fabEl}
+            />
+          )),
+        )}
       {actions.map((action) => (
         <BottomSheet
           key={action.id}
           title={action.label}
-          open={sheet?.id === action.id}
+          open={openSheet?.id === action.id}
           onOpenChange={(open) => {
             if (!open) setSheet(null);
           }}
@@ -146,6 +203,20 @@ function PhoneActionHost() {
   );
 }
 
+/**
+ * Registers hint anchor `target` on the button: the control an action stands
+ * in for (the launcher, the action bar) is not drawn on a phone, so a tip or a
+ * tour step on it points at the ⋯.
+ */
+function AnchorOn({ target, el }: { target: HintTarget; el: HTMLElement }) {
+  const ref = useHintAnchor(target);
+  useEffect(() => {
+    ref(el);
+    return () => ref(null);
+  }, [ref, el]);
+  return null;
+}
+
 interface Press {
   /** Where the press started. */
   sx: number;
@@ -159,17 +230,26 @@ interface Press {
    *  (the release can arrive before React has rendered that move). */
   left: number;
   top: number;
+  /** A `held` button's hold ran its course and opened the menu: the release
+   *  does nothing more. */
+  opened: boolean;
 }
 
 function Fab({
   ref,
   vp,
+  dock,
+  held,
   actions,
   away,
   onPick,
 }: {
-  ref: RefObject<HTMLElement | null>;
+  ref: (el: HTMLElement | null) => void;
   vp: Viewport;
+  /** The slot of a tab bar on screen: the button sits in it, still. */
+  dock: DockPoint | null;
+  /** Opens only after a {@link HOLD_MS} press (the focused app asked). */
+  held: boolean;
   actions: readonly Action[];
   away: boolean;
   onPick: (action: Action) => void;
@@ -177,17 +257,49 @@ function Fab({
   const [place, setPlace] = useFabPlace();
   const [open, setOpen] = useState(false);
   const closeMenu = useCallback(() => setOpen(false), []);
-  const { tucked, untuck } = useTuckOnScroll(closeMenu);
+  const scrollTuck = useTuckOnScroll(closeMenu);
+  // Docked in a tab bar, the button is a cell of it: it never tucks away.
+  const tucked = scrollTuck.tucked && dock === null;
+  const untuck = scrollTuck.untuck;
   // The button's top-left while it is dragged; null at rest.
   const [drag, setDrag] = useState<{ left: number; top: number } | null>(null);
   const press = useRef<Press | null>(null);
+  // A `held` button: the hold under way (its ring fills), and the "Hold to
+  // open" label a plain tap brings up.
+  const [holding, setHolding] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (!nudge) return;
+    const t = setTimeout(() => setNudge(false), NUDGE_MS);
+    return () => clearTimeout(t);
+  }, [nudge]);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
+  const stopHold = () => {
+    clearTimeout(holdTimer.current);
+    setHolding(false);
+  };
 
-  const rest = restingPoint(place, vp);
+  const rest = dock
+    ? { left: dock.left + DOCK_INSET.x, top: dock.top + DOCK_INSET.y }
+    : restingPoint(place, vp);
   const at = drag ?? rest;
   const onRight = at.left + FAB_SIZE / 2 > vp.w / 2;
   const goDown = at.top < vp.h / 2;
   const cx = at.left + FAB_SIZE / 2;
   const cy = at.top + FAB_SIZE / 2;
+  // Resting over the bottom half, the button covers the screen's bottom up
+  // to its top edge: what rises from the bottom (the toasts) stays above it.
+  useReserveBottom(!away && !drag && !goDown ? Math.ceil(vp.h - rest.top) : 0);
+
+  // A tap toggles the menu — on a `held` button it only says how to open it.
+  const tap = () => {
+    if (tucked) untuck();
+    else if (held && !open) setNudge(true);
+    else setOpen((o) => !o);
+  };
 
   return (
     // One viewport layer for the scrim, the bubbles and the button: it lets
@@ -270,10 +382,31 @@ function Fab({
           </Stack>,
         );
       })}
+      {held && (
+        // A tap on a `held` button says how to open it, on its inner side.
+        <Text
+          variant="label"
+          aria-live="polite"
+          className={cn(
+            placedClasses(),
+            insetClass({ x: "sm", y: "xsm" }),
+            "rounded-md bg-popover whitespace-nowrap text-popover-foreground shadow-[0_6px_18px_#0008] transition-opacity duration-200",
+            nudge && !away ? "opacity-100" : "opacity-0",
+          )}
+          style={placedStyle(
+            onRight
+              ? { end: vp.w - at.left + 10 }
+              : { start: at.left + FAB_SIZE + 10 },
+            { start: cy - 16 },
+          )}
+        >
+          {nudge ? "Hold to open" : ""}
+        </Text>
+      )}
       <Center
         as="button"
         ref={ref}
-        aria-label="Actions"
+        aria-label={held ? "Actions (hold to open)" : "Actions"}
         aria-expanded={open}
         data-phone-action-button=""
         className={cn(
@@ -291,6 +424,9 @@ function Fab({
           { start: tucked ? (onRight ? vp.w - TAB_WIDTH : 0) : at.left },
           { start: tucked ? at.top + TAB_INSET : at.top },
         )}
+        // The shared long-press (a `contextmenu` at 450ms) is not this
+        // button's gesture: claimed, so no OS callout covers a hold.
+        onContextMenu={(e: ReactMouseEvent<HTMLElement>) => e.preventDefault()}
         onPointerDown={(e: ReactPointerEvent<HTMLElement>) => {
           if (!e.isPrimary || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -302,7 +438,20 @@ function Fab({
             moved: false,
             left: at.left,
             top: at.top,
+            opened: false,
           };
+          if (held && !open && !tucked) {
+            setNudge(false);
+            setHolding(true);
+            clearTimeout(holdTimer.current);
+            holdTimer.current = setTimeout(() => {
+              const p = press.current;
+              setHolding(false);
+              if (!p || p.moved) return;
+              p.opened = true;
+              setOpen(true);
+            }, HOLD_MS);
+          }
         }}
         onPointerMove={(e: ReactPointerEvent<HTMLElement>) => {
           const p = press.current;
@@ -312,8 +461,12 @@ function Fab({
           if (!p.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
           if (!p.moved) {
             p.moved = true;
+            stopHold();
             setOpen(false);
           }
+          // Docked, the button is a cell of the tab bar: a finger sliding
+          // off it cancels the press, but does not move it.
+          if (dock) return;
           p.left = p.ox + dx;
           p.top = p.oy + dy;
           setDrag({ left: p.left, top: p.top });
@@ -321,29 +474,77 @@ function Fab({
         onPointerUp={() => {
           const p = press.current;
           press.current = null;
-          if (!p) return;
+          stopHold();
+          if (!p || p.opened) return;
           // Tap or drag is decided here, not in a click: a touch that moved
           // gets no click at all on a phone.
           if (p.moved) {
+            if (dock) return;
             setDrag(null);
             setPlace(snapPlace(p.left, p.top, vp));
-          } else if (tucked) untuck();
-          else setOpen((o) => !o);
+          } else tap();
         }}
         onPointerCancel={() => {
           press.current = null;
+          stopHold();
           setDrag(null);
         }}
         onClick={(e: ReactMouseEvent<HTMLElement>) => {
           // The keyboard's activation (a pointer's was handled on release).
+          // A `held` button is not opened by a key either: a child's key
+          // press is no more a grown-up's than a tap.
           if (e.detail !== 0) return;
-          if (tucked) untuck();
-          else setOpen((o) => !o);
+          tap();
         }}
       >
         <FabGlyph open={open} tucked={tucked} />
+        {held && <HoldRing holding={holding} />}
+        {!tucked && !open && (
+          // What the chrome a phone does not draw would show (the health
+          // report's dot), at the button's corner. Never a target: a press
+          // there is the button's.
+          <span
+            aria-hidden
+            className={cn(placedClasses(), "pointer-events-none")}
+            style={placedStyle({ end: 2 }, { start: 2 })}
+          >
+            <PhoneActions.Badge.Render>
+              {(badge) => <badge.component />}
+            </PhoneActions.Badge.Render>
+          </span>
+        )}
       </Center>
     </ViewportOverlay>
+  );
+}
+
+/** The ring a `held` button's press fills over {@link HOLD_MS}. */
+function HoldRing({ holding }: { holding: boolean }) {
+  const r = 26;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 56 56"
+      className={cn(layerClasses(), "pointer-events-none -rotate-90")}
+    >
+      <circle
+        cx="28"
+        cy="28"
+        r={r}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeDasharray={length}
+        style={{
+          strokeDashoffset: holding ? 0 : length,
+          transition: holding
+            ? `stroke-dashoffset ${HOLD_MS}ms linear`
+            : "none",
+        }}
+      />
+    </svg>
   );
 }
 

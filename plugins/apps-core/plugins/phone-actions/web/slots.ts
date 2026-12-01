@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
 import type { IconRef } from "@plugins/ui/plugins/icons/core";
+import type { AppRef } from "@plugins/primitives/plugins/pane/core";
+import type { HintTarget } from "@plugins/hints/core";
 import { defineRenderSlot } from "@plugins/primitives/plugins/slot-render/web";
 
 /** What a sub-action's sheet is handed. */
@@ -20,15 +22,46 @@ export interface PhoneActionContribution {
    * grid, the wish composer.
    */
   component: ComponentType<PhoneActionSheetProps>;
+  /**
+   * The app this action belongs to: offered only while that app is the
+   * focused one (Keyboard Party's Party settings). Omitted: offered in every
+   * app (Apps, Wish).
+   */
+  app?: AppRef;
+  /**
+   * Hint anchors that, on a phone, point at the button: the desktop control
+   * this action stands in for is not drawn there (the launcher, the action
+   * bar), so a tip or a tour step on it lands on the ⋯ instead of waiting
+   * for an element a phone never shows.
+   */
+  anchors?: readonly HintTarget[];
+}
+
+/** A mark drawn at the button's corner; see `PhoneActions.Badge`. */
+export interface PhoneBadgeContribution {
+  /**
+   * The mark, drawn over the button's top-end corner, not interactive (a
+   * press goes to the button). Mounted for as long as the button is, so it
+   * may hold the probes its state needs; it renders `null` when it has
+   * nothing to say.
+   */
+  component: ComponentType;
 }
 
 /**
  * The phone action button's sub-actions, fanned out from it in this slot's
  * order (`config/apps-core/phone-actions/action.jsonc`): each is a labelled
  * bubble that opens its own bottom sheet. The button names no contributor.
+ *
+ * `Badge` — what the button carries at its corner: what the desktop chrome a
+ * phone does not draw would show (the health report's dot). In slot order,
+ * side by side.
  */
 export const PhoneActions = {
   Action: defineRenderSlot<PhoneActionContribution>({
     docLabel: (p) => p.label,
+  }),
+  Badge: defineRenderSlot<PhoneBadgeContribution>({
+    docLabel: () => "Badge",
   }),
 };

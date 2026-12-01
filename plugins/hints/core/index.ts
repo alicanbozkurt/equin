@@ -24,9 +24,11 @@ export {
 export type {
   GestureAdvance,
   Hint,
+  HintActOn,
   HintContent,
   HintLabel,
   HintPlacement,
+  HintPhone,
   SignalAdvance,
   StepAdvance,
   Tour,

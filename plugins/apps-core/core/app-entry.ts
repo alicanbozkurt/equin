@@ -46,7 +46,21 @@ interface AppEntryBase {
    * dot). Painted at the icon's top-right corner; render `null` when there's
    * nothing to surface so the corner stays empty. */
   badge?: ComponentType<{ className?: string }>;
+  /**
+   * How the phone action button (the ⋯ a phone draws instead of the app
+   * rail, the launcher and the action bar) behaves while this app is
+   * focused. Omitted: a tap opens it.
+   *
+   * - `"held"` — it opens only after a two-second press, so a tap (a child
+   *   playing a toy) cannot leave the app or change its settings.
+   * - `"hidden"` — it is not drawn: an immersive surface that offers its own
+   *   way out.
+   */
+  phoneButton?: PhoneButtonMode;
 }
+
+/** See {@link AppEntryBase.phoneButton}. */
+export type PhoneButtonMode = "held" | "hidden";
 
 /** What a shell hands `Apps.App`: the app and how it launches — no icon. */
 export type AppEntrySpec = AppEntryBase & AppLaunch;

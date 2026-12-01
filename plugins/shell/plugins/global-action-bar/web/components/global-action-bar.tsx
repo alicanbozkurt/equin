@@ -16,6 +16,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useDragGesture } from "@plugins/primitives/plugins/dom/plugins/movable/web";
 import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { chromeThemeScope } from "@plugins/apps-core/plugins/chrome-theme/web";
 import { ActionBar } from "@plugins/shell/plugins/action-bar/web";
 import { actionBarConfig } from "../../shared/config";
@@ -35,7 +36,7 @@ import { actionBarAnchor } from "../../core";
  * around its 16px icon. Every item of a host shares its one height: the host
  * passes it to each slot's `.Render` (the leading mark's too), never per item.
  */
-const FLOATING_SIZE: ControlSize = "md";
+export const FLOATING_SIZE: ControlSize = "md";
 const DOCKED_SIZE: ControlSize = "sm";
 
 /**
@@ -58,7 +59,7 @@ const NO_ACTIVITIES: readonly Activity[] = [];
  * hosts open the same segment: they are mutually exclusive, and an item keeps
  * its state across a switch between them.
  */
-const BAR_KEEP_SEGMENT = "bar:global-action-bar";
+export const BAR_KEEP_SEGMENT = "bar:global-action-bar";
 
 /**
  * The always-visible leading item (`ActionBar.Lead` — the health report's dot),
@@ -386,12 +387,16 @@ function FloatingBar({
 export function FloatingActionBarHost() {
   const { enabled } = useConfig(actionBarConfig);
   const pinned = useActionBarPinned();
+  // On a phone the bar is not drawn: nothing sits in the top-right corner
+  // over the app's header. Its items are the phone action button's More
+  // sheet, its health dot that button's badge (`../phone`).
+  const isPhone = useIsPhone();
 
   // A chromeless embed (`?embed=1`, see `primitives/embed`) has no chrome at
   // all, so the floating overlay stays out too. (The docked host needs no
   // branch: it lives in the tab bar, which a chromeless embed does not
   // render.) An embed that keeps its chrome (`?embed=chrome`) draws it.
-  if (!enabled || pinned || isChromelessDocument()) return null;
+  if (!enabled || pinned || isPhone || isChromelessDocument()) return null;
 
   return (
     // The bar is chrome wherever it is mounted: floating over the app it still
@@ -464,8 +469,9 @@ export function DockedActionBarHost() {
   const { enabled } = useConfig(actionBarConfig);
   const pinned = useActionBarPinned();
   const anchorRef = useHintAnchor(actionBarAnchor);
+  const isPhone = useIsPhone();
 
-  if (!enabled || !pinned) return null;
+  if (!enabled || !pinned || isPhone) return null;
 
   return (
     <Stack

@@ -127,25 +127,15 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
     - `useIsTouch`
     - `useTouchMode`
 - Cross-plugin:
-  - Imported by:
-    - `apps-core/app-launcher`
-    - `apps-core/phone-actions`
-    - `apps/places/places-map`
-    - `apps/prototypes/present`
-    - `apps/sonata/library`
-    - `layouts/full-pane`
-    - `layouts/miller`
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×9
+    - `apps` ×4
+    - `apps-core` ×2
+    - `layouts` ×2
+    - `hints`
     - `media/player`
     - `phone-window`
-    - `primitives/css/ui-kit`
-    - `primitives/data-table`
-    - `primitives/data-view`
-    - `primitives/data-view/table`
-    - `primitives/dom/input-mode/view-option`
-    - `primitives/dom/viewport-insets`
-    - `primitives/multi-select`
-    - `primitives/row-actions`
-    - `primitives/sortable-list`
+    - `shell/global-action-bar`
     - `ui/theme-engine`
 - Exemptions:
   - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)

@@ -4,11 +4,15 @@
 
 ## Plugin reference
 
-- Description: App shell for Keyboard Party: registers the /keyboard-party app entry, whose one page is the party stage.
+- Description: App shell for Keyboard Party: registers the /keyboard-party app entry, whose one page is the party stage. On a phone its ⋯ opens only on a two-second hold, and holds Party settings.
 - Web:
-  - Contributes: `Apps.App` "Tap Tap Party" → `KeyboardPartyLayout`
+  - Contributes:
+    - `Apps.App` "Tap Tap Party" → `KeyboardPartyLayout`
+    - `PhoneActions.Action` "Party settings" → `PartySettingsSheet`
   - Uses:
     - `apps-core.Apps`
+    - `apps-core/phone-actions.PhoneActions`
+    - `apps/keyboard-party/party.PartySettingsSheet`
     - `apps/keyboard-party/party.PartyStage`
     - `layouts/miller.PaneOverlayHost`
 - Core:

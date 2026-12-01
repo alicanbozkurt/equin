@@ -10,7 +10,7 @@ import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
-import { AppLauncher } from "./app-launcher";
+import { AppLauncher, LauncherTip } from "./app-launcher";
 
 /** How close to its box's top-left corner (px) the pointer must come for the
  * launcher to show. */
@@ -69,8 +69,11 @@ export function FloatingAppLauncher() {
   const brandDrawn = useBrandDrawnOn(focusedTabId);
   const isPhone = useIsPhone();
   // On a phone the phone action button's Apps sheet switches apps: a corner
-  // launcher there would sit on the sidebar toggle.
-  if (isPhone) return null;
+  // launcher there would sit on the sidebar toggle. The launcher's tip is
+  // asked for here instead, in every app — the brand's launcher, which asks
+  // for it on a wider window, is not drawn (or sits in a closed drawer) — and
+  // lands on the ⋯, which carries its anchor.
+  if (isPhone) return isChromelessDocument() ? null : <LauncherTip />;
   // Until the surface body registers, what frames the surface is not known.
   if (caps === null || brandDrawn || isChromelessDocument()) return null;
   const noSwitcher =

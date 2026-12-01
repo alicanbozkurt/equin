@@ -114,6 +114,15 @@ orientation, so in this horizontal row it draws an upright hairline about
 The two hosts are mutually exclusive (the surface mode), which is what keeps exactly one
 `ActionBar.Lead` mark — the health button, and so one set of health probes — mounted at a time.
 
+**On a phone** (`useIsPhone`) neither host draws: the bar's items are the
+phone action button's More sheet (`components/phone-bar.tsx`, a
+`PhoneActions.Action` with `actionBarAnchor`) and its health dot that
+button's badge (`PhoneActions.Badge`, the `ActionBar.Lead` in its `badge`
+form, the bar's activities folded onto it). The badge is mounted with the
+button, so its probes run all the time; the sheet heads its list with the
+`button` form, so while the sheet is open a second set of health probes runs
+— the one exception to "one set per page", bounded by the sheet being open.
+
 In an embedded document (`?embed=1`, see `primitives/embed`) neither host
 renders: the floating one checks the flag itself, the docked one lives in the
 tab bar, which an embed does not paint.
@@ -122,26 +131,32 @@ tab bar, which an embed does not paint.
 
 ## Plugin reference
 
-- Description: Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
+- Description: Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. On a phone neither is drawn: the items are the phone action button's More sheet (plain icon actions as labelled rows), the health dot (with the bar's background work) its badge. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
 - Web:
   - Contributes:
     - `Core.Root` → `FloatingActionBarHost`
     - `Apps.TabBarActions` "Tab bar actions" → `DockedActionBarHost`
     - `ActionBar.Item` → `ViewOptionsButton`
     - `ConfigV2.WebRegister` "config"
-  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `PhoneActions.Action` "More" → `PhoneBarSheet`
+    - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tabs` ×3
     - `audience/developer-mark` ×2
     - `config_v2` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/overlay/floating-action` ×2
     - `apps-core/chrome-theme.chromeThemeScope`
+    - `apps-core/phone-actions.PhoneActions`
     - `apps-core.Apps`
     - `hints.useHintAnchor`
+    - `primitives/action-presentation.PanelRowsForm`
     - `primitives/css/control-panel.ControlPanelPopover`
+    - `primitives/css/line.Line`
     - `primitives/css/spacing.Stack`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/dom/element-size.useResizeObserver`
+    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/movable.useDragGesture`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/embed.isChromelessDocument`

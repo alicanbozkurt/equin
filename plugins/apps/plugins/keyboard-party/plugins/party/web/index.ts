@@ -3,6 +3,7 @@ import { ConfigV2 } from "@plugins/config_v2/web";
 import { partyConfig } from "../core";
 
 export { PartyStage } from "./components/party-stage";
+export { PartySettingsSheet } from "./components/party-controls";
 
 export default {
   description:

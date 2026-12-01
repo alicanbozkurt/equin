@@ -20,4 +20,7 @@ export const appLauncherHint = defineHint({
   // Hovering it opens the grid — the very gesture the tip teaches, and the
   // grid opens where the card is: pointing at it answers the tip.
   actOn: "hover",
+  // On a phone the launcher is not drawn: the anchor is the phone action
+  // button (its Apps action carries it), tapped rather than hovered.
+  phone: { body: "Tap ⋯, then Apps, to switch apps." },
 });

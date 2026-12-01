@@ -19,8 +19,46 @@ export type HintContent<D> = ReactNode | ((data: D) => ReactNode);
 /** A button label, optionally read from the tour's data. */
 export type HintLabel<D> = string | ((data: D) => string);
 
+/**
+ * What a tip says in the phone frame (`useIsPhone`, the window under 768px),
+ * where hover-revealed chrome is not drawn and its anchor is the phone action
+ * button that stands in for it ("Tap ⋯, then Apps, to switch apps"). Chosen
+ * by where the anchor is drawn, never by the pointer: the ⋯ exists exactly in
+ * the phone frame.
+ */
+export interface HintPhone {
+  readonly body: ReactNode;
+}
+
+/**
+ * How a tip is acted on. A tip acted on by hover teaches hover-revealed
+ * chrome, which the phone frame replaces by its ⋯, so it must say what to do
+ * there: `phone` is required with `actOn: "hover"` (a type error otherwise),
+ * optional else.
+ */
+export type HintActOn =
+  | {
+      /**
+       * What on the anchor counts as acting on the tip (answered `acted`):
+       * `"press"` (default) — a pointerdown on it.
+       */
+      readonly actOn?: "press";
+      readonly phone?: HintPhone;
+    }
+  | {
+      /**
+       * Pointing at the anchor counts as acting on it as well, for a control
+       * whose hover is the gesture the tip teaches (the app launcher's grid
+       * opens on hover, under the tip's card).
+       */
+      readonly actOn: "hover";
+      readonly phone: HintPhone;
+    };
+
 /** A contextual tip: shown once, at its moment, on one anchor. */
-export interface Hint {
+export type Hint = HintFields & HintActOn;
+
+interface HintFields {
   readonly kind: "hint";
   /** Unique across every hint and tour — it is the seen row's id. */
   readonly id: string;
@@ -36,13 +74,6 @@ export interface Hint {
   /** The dismiss button's label. Default "Got it". */
   readonly gotIt?: string;
   /**
-   * What on the anchor counts as acting on the tip (answered `acted`):
-   * `"press"` (default) — a pointerdown on it; `"hover"` — pointing at it as
-   * well, for a control whose hover is the gesture the tip teaches (the app
-   * launcher's grid opens on hover, under the tip's card).
-   */
-  readonly actOn?: "press" | "hover";
-  /**
    * Tips this one replaces: once it has been shown (seen, or answered this
    * session) — or while it is asked for — they never show. For a tip that
    * teaches the same control in a context that makes the other one wrong
@@ -53,9 +84,9 @@ export interface Hint {
   readonly supersedes?: readonly Hint[];
 }
 
-export function defineHint(def: Omit<Hint, "kind">): Hint {
+export function defineHint(def: Omit<HintFields, "kind"> & HintActOn): Hint {
   if (def.id.length === 0) throw new Error("defineHint: empty id");
-  return Object.freeze({ kind: "hint", ...def });
+  return Object.freeze({ kind: "hint" as const, ...def });
 }
 
 /** How a tour ended — the seen row's outcome. */

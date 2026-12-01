@@ -180,6 +180,7 @@ so ⌘/middle-click opens a desktop in a new browser tab.
     - `AppEntry`
     - `AppEntrySpec`
     - `AppLaunch`
+    - `PhoneButtonMode`
     - `Placement`
     - `RailFramingProps`
   - Exports (values):

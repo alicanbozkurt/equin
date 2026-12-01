@@ -1,8 +1,13 @@
 import { useEffect, useState, type RefObject } from "react";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import type { PhoneActionSheetProps } from "@plugins/apps-core/plugins/phone-actions/web";
 import { useConfig, useSetConfig } from "@plugins/config_v2/web";
 import { FieldRenderer } from "@plugins/config_v2/plugins/fields/web";
 import { AppShellBrand } from "@plugins/primitives/plugins/app-shell/web";
-import { ControlPanelPopover } from "@plugins/primitives/plugins/css/plugins/control-panel/web";
+import {
+  ControlPanelForm,
+  ControlPanelPopover,
+} from "@plugins/primitives/plugins/css/plugins/control-panel/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { partyConfig } from "../../core";
@@ -56,6 +61,10 @@ export function PartyControls({
   const locked = useIsLocked(stageRef);
   const fullscreen = useFullscreenSupport();
   const [open, setOpen] = useState(false);
+  // On a phone the settings are the phone action button's Party settings,
+  // which a child cannot open by a tap (Keyboard Party holds it to open):
+  // a button on the stage would be one tap away.
+  const isPhone = useIsPhone();
   if (locked) return null;
 
   const lock = (support: FullscreenSupport & { kind: "supported" }) => {
@@ -75,6 +84,7 @@ export function PartyControls({
           onClick={() => lock(fullscreen)}
         />
       )}
+      {!isPhone && (
       <ControlPanelPopover
         open={open}
         onOpenChange={(next) => {
@@ -94,7 +104,17 @@ export function PartyControls({
       >
         <PartySettings />
       </ControlPanelPopover>
+      )}
     </div>
+  );
+}
+
+/** Party settings as the phone action button's sheet (`PhoneActions.Action`). */
+export function PartySettingsSheet(_props: PhoneActionSheetProps) {
+  return (
+    <ControlPanelForm label="Party settings">
+      <PartySettings />
+    </ControlPanelForm>
   );
 }
 

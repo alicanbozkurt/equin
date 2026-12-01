@@ -49,6 +49,7 @@ records or how long it keeps it is a change to this page.
     - `apps/website/shell.WebsiteHero`
     - `apps/website/shell.websitePagePart`
     - `primitives/css/ui-kit.Button`
+    - `primitives/dom/viewport-insets.useBottomReserve`
     - `primitives/pane.defineRoute`
     - `primitives/pane.Pane`
     - `primitives/pane.useOpenPane`

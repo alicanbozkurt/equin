@@ -13,7 +13,10 @@ import { ToastLayer } from "../internal/layer";
 import { markToastHostMounted } from "../internal/toast-log";
 import { useEffect } from "react";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
+import {
+  VIEWPORT_INSETS_CLASS,
+  useBottomReserve,
+} from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 
 /**
  * Sonner's own `VIEWPORT_OFFSET` default, restated here because the stack-action
@@ -43,7 +46,15 @@ function Toasts() {
   // Measuring rather than hardcoding a height keeps the control's own density
   // tokens the single source of the reservation.
   const reserved = actionsHeight > 0 ? actionsHeight + STACK_GAP : 0;
-  const stackBottom = `calc(${VIEWPORT_OFFSET + reserved}px + var(--inset-bottom))`;
+  // A control floating over the bottom edge (a phone's ⋯ button) covers the
+  // bottom `floating` px, home bar included: the stack and its strip sit
+  // above whichever is higher, it or the home bar / keyboard.
+  const floating = useBottomReserve();
+  const above = (gap: number) =>
+    floating > 0
+      ? `max(calc(${gap}px + var(--inset-bottom)), ${floating + STACK_GAP + gap - VIEWPORT_OFFSET}px)`
+      : `calc(${gap}px + var(--inset-bottom))`;
+  const stackBottom = above(VIEWPORT_OFFSET + reserved);
 
   return (
     // The stack and its dismiss-all strip share ONE layer, so no other surface
@@ -102,7 +113,7 @@ function Toasts() {
           className={cn(VIEWPORT_INSETS_CLASS, "fixed")}
           style={{
             right: VIEWPORT_OFFSET,
-            bottom: `calc(${VIEWPORT_OFFSET}px + var(--inset-bottom))`,
+            bottom: above(VIEWPORT_OFFSET),
           }}
           // The stack's own chrome, named so a screenshot that leaves the
           // toasts out leaves it out too (e2e-harness's TOAST_STRIP).

@@ -15,6 +15,12 @@ import type { Audience } from "@plugins/audience/core";
 export interface ActionBarContribution {
   component: ComponentType;
   audience?: Audience;
+  /**
+   * `"own-action"`: on a phone this action is not listed with the bar's
+   * others (the phone action button's More sheet), because it is one of that
+   * button's own actions already (Wish). Omitted: listed there.
+   */
+  phone?: "own-action";
 }
 
 /** What the bar's leading mark is drawn with. */
@@ -25,6 +31,15 @@ export interface ActionBarLeadProps {
    * and in the docked strip, whose items show that work themselves.
    */
   activities: readonly Activity[];
+  /**
+   * `"button"` (default): the mark as the bar draws it — a control that opens
+   * what it summarises. `"row"`: the same control as a labelled row, the
+   * mark and what it says in words — heading a list of the bar's items (a
+   * phone's More sheet). `"badge"`: only the mark, not interactive, `null`
+   * while it has nothing to point out — what a phone draws at the corner of
+   * its action button, where the bar is not drawn.
+   */
+  form?: "button" | "row" | "badge";
 }
 
 /**

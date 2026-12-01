@@ -4,6 +4,7 @@ export {
   ActionFormProvider,
   ActionFormShield,
   MenuItemForm,
+  PanelRowsForm,
   useActionForm,
   useHoldShrink,
   type ActionForm,

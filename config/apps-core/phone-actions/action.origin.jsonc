@@ -1,4 +1,4 @@
-// @hash 325014117422
+// @hash cef4eccf1244
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -8,6 +8,8 @@
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
     "apps-core.app-launcher:apps",
+    "apps.keyboard-party.shell:party-settings",
+    "shell.global-action-bar:action-bar",
     "wish:wish"
   ]
 }

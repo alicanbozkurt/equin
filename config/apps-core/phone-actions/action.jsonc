@@ -1,4 +1,4 @@
-// @hash 325014117422
+// @hash cef4eccf1244
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -24,7 +24,11 @@
   // Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
+    // Fanned out from the ⋯, nearest first: switching apps and wishing are
+    // the frame's own, then the focused app's entries, then the action bar.
     "apps-core.app-launcher:apps",
-    "wish:wish"
+    "wish:wish",
+    "apps.keyboard-party.shell:party-settings",
+    "shell.global-action-bar:action-bar"
   ]
 }

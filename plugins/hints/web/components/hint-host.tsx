@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@plugins/apps-core/plugins/tabs/web";
 import { useFocusedAppId } from "@plugins/apps-core/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
@@ -307,6 +308,8 @@ function ElectedHintHost() {
     if (hoverAnchor) answerIfHovered(hoverAnchor);
   }, [hoverAnchor, shownTip?.key, answerIfHovered]);
   useStepEffects(run && step ? { run, step } : null, el);
+  // In the phone frame a tip says what to do with the ⋯ (`hint.phone`).
+  const phone = useIsPhone();
   usePointerEffects(pointer, rect);
 
   const scene: StageScene = {
@@ -315,7 +318,9 @@ function ElectedHintHost() {
       : pointer
         ? pointerScene(pointer, rect)
         : shownTip
-          ? tipScene(shownTip, el, rect, () => answerShownTip("dismissed"))
+          ? tipScene(shownTip, el, rect, phone, () =>
+              answerShownTip("dismissed"),
+            )
           : EMPTY_SCENE),
     toast: farewell,
   };
@@ -355,10 +360,12 @@ function tipScene(
   request: TipRequest,
   el: HTMLElement | null,
   rect: HintRect | null,
+  phone: boolean,
   dismiss: () => void,
 ): StageScene {
   if (!el || !rect) return EMPTY_SCENE;
   const hint = request.hint;
+  const body = phone && hint.phone ? hint.phone.body : hint.body;
   const box = boxAround(tipAnchorKey(request), el, rect, ANCHOR_PADDING);
   return {
     ...EMPTY_SCENE,
@@ -370,7 +377,7 @@ function tipScene(
       content: (
         <HintCard
           title={hint.title}
-          body={hint.body}
+          body={body}
           primary={{ label: hint.gotIt ?? "Got it", onClick: dismiss }}
         />
       ),

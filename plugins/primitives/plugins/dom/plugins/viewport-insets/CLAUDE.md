@@ -96,6 +96,17 @@ background are the caller's.
 - `float`: fixed across the viewport's bottom on the keyboard's top edge — a
   toolbar not in any column (Pages' format toolbar, in its own task).
 
+## Floating controls over the bottom edge
+
+A control floating over the viewport's bottom edge (the phone action button,
+`apps-core/phone-actions`) is not an inset of the screen, but a stack anchored
+to the bottom (the toasts) must still clear it. `useReserveBottom(px)` reserves
+the bottom `px` of the viewport (from its bottom edge, the home bar included)
+while mounted — `0` while the control rests in the top half, or hides —
+and `useBottomReserve()` reads the largest reservation, so the stack lifts
+itself above it without naming who floats there. A page-wide module store (a
+JS value, not a CSS variable: its one reader positions a fixed element by it).
+
 ## Simulated keyboard
 
 A laptop and headless Chromium have no on-screen keyboard. The **Simulated
@@ -128,7 +139,7 @@ the privacy page's stylesheets read the variables).
 
 ## Plugin reference
 
-- Description: Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
+- Description: Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. useReserveBottom(px) / useBottomReserve(): a floating control resting over the bottom edge (the phone action button) reserves what it covers, and a bottom-anchored stack (the toasts) sits above the largest reservation without naming it. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
 - Web:
   - Contributes: `Core.Root` → `KeyboardInsetVar`
   - Uses:
@@ -138,14 +149,17 @@ the privacy page's stylesheets read the variables).
   - Exports (values):
     - `KeyboardDock`
     - `setKeyboardSimulation`
+    - `useBottomReserve`
     - `useKeyboardInset`
     - `useKeyboardSimulation`
+    - `useReserveBottom`
     - `VIEWPORT_FRAME_CLASS`
     - `VIEWPORT_INSETS_CLASS`
 - Cross-plugin:
   - Imported by:
     - `apps-core/phone-actions`
     - `apps-core/surface`
+    - `apps/website/pages/privacy`
     - `conversations/conversation-view`
     - `primitives/css/ui-kit`
     - `primitives/dom/viewport-insets/view-option`

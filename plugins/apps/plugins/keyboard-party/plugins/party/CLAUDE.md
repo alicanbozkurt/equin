@@ -13,17 +13,21 @@
     - `config_v2.useSetConfig`
     - `config_v2/fields.FieldRenderer`
     - `primitives/app-shell.AppShellBrand`
+    - `primitives/css/control-panel.ControlPanelForm`
     - `primitives/css/control-panel.ControlPanelPopover`
     - `primitives/dom/audio-context.AudioGraphContext`
     - `primitives/dom/audio-context.openAudioContext`
     - `primitives/dom/audio-context.OwnedAudioContext`
     - `primitives/dom/element-fullscreen.FullscreenSupport`
     - `primitives/dom/element-fullscreen.useFullscreenSupport`
+    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/reload-readiness.holdReload`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/dom/speech-synthesis.speechSupport`
     - `primitives/icon-button.IconButton`
-  - Exports (values): `PartyStage`
+  - Exports (values):
+    - `PartySettingsSheet`
+    - `PartyStage`
 - Server:
   - Contributes: `ConfigV2.Register` "config"
   - Uses: `config_v2.ConfigV2`
