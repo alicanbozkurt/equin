@@ -37,6 +37,7 @@ import { dirname, join } from "path";
 import ts from "typescript";
 import { signatureEmitOptions } from "./emit-options";
 import { compareResults, fullCheck } from "./full-check";
+import { inProcessBatches } from "./batch-run";
 import { createSourceFileCache } from "./name-host";
 import { splitKey } from "./name-records";
 import { runNameCheck, type NameRunOutput } from "./name-run";
@@ -190,7 +191,8 @@ interface Step {
 
 /**
  * Run `trees` in order: each step incrementally from the last base, beside a
- * full walk and a full check. `between(i, store)` runs before step i.
+ * full walk and a full check. `between(i, store)` runs before step i;
+ * `batchK` checks the incremental run's sets in batches of that many files.
  */
 async function series(
   trees: Record<string, string>[],
@@ -198,6 +200,7 @@ async function series(
     i: number,
     store: ReturnType<typeof memoryNameStore>,
   ) => void = () => {},
+  opts: { batchK?: number } = {},
 ): Promise<Step[]> {
   const root = freshRoot();
   const store = memoryNameStore();
@@ -231,6 +234,9 @@ async function series(
       store,
       cache: createSourceFileCache(),
       base,
+      ...(opts.batchK !== undefined
+        ? { batching: inProcessBatches(opts.batchK) }
+        : {}),
     });
     const step = `step ${i}`;
     // Every file: the incremental walk's result equals the full walk's…
@@ -431,6 +437,49 @@ test("a fixed file whose stored .d.ts aged out is re-checked, not trusted", asyn
   );
   expect(steps[1]!.inc.checked).toContain("d.ts");
   expect(steps[1]!.inc.checked).toContain("f.ts");
+});
+
+test("a batch served a stale stored .d.ts waits for every file that text imports, even one its source no longer reaches", async () => {
+  // x.ts never changes. Its step-0 `.d.ts` names dv.ts (an inferred type
+  // reached through y.ts). At step 1 y.ts no longer reaches dv.ts, and x.ts's
+  // entry is gone (aged out): the walk serves x the base's variant — that
+  // stale `.d.ts` — to a's batch in program 1, while x's source imports y
+  // alone. The chain b → c → e makes a heavier than dv, so a's batch goes
+  // before dv's unless the plan follows the served text.
+  const before: Record<string, string> = {
+    "dv.ts":
+      "export interface DV { a: number }\nexport const mkDv = (): DV => ({ a: 1 });\n",
+    "y.ts": 'export { mkDv as mk } from "./dv";\n',
+    "x.ts": 'import { mk } from "./y";\nexport const v = mk();\n',
+    "a.ts": 'import { v } from "./x";\nexport const n = v;\n',
+    "b.ts": "export const b = 1;\n",
+    "c.ts": "export const c = 1;\n",
+    "e.ts": "export const e = 1;\n",
+  };
+  const after: Record<string, string> = {
+    "dv.ts":
+      "// edited\nexport interface DV { a: number }\nexport const mkDv = (): DV => ({ a: 1 });\n",
+    "y.ts": "export const mk = () => ({ a: 1 });\n",
+    "x.ts": before["x.ts"]!,
+    "a.ts":
+      'import { v } from "./x";\nexport const n = v;\nexport const m = 1;\n',
+    "b.ts": 'import { m } from "./a";\nexport const b = m;\n',
+    "c.ts": 'import { b } from "./b";\nexport const c = b;\n',
+    "e.ts": 'import { c } from "./c";\nexport const e = c;\n',
+  };
+  const steps = await series(
+    [before, after],
+    (i, store) => {
+      if (i !== 1) return;
+      for (const k of [...store.entries.keys()]) {
+        if (k.includes("x.ts")) store.entries.delete(k);
+      }
+    },
+    { batchK: 1 },
+  );
+  expect(steps[1]!.inc.report.walk.mode).toContain("incremental");
+  expect(steps[1]!.inc.report.p1Batches!.batches).toBeGreaterThan(1);
+  expect(steps[1]!.inc.checked).toEqual(steps[1]!.full.checked);
 });
 
 test("a global flip walks every file", async () => {

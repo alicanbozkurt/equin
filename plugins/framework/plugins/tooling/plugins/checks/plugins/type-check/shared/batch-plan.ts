@@ -9,11 +9,13 @@
 // import cycle (a strongly connected component) is never split, so a batch
 // holds at most max(K, the largest cycle) files.
 //
-// A file OUTSIDE the set is served its stored `.d.ts`, and a `.d.ts` imports
-// what its file imports: a batch loading it loads those too. So an import of
-// an outside file is followed through it, to the files of the set it reaches
-// through outside files only (an import the plan did not see otherwise: a
-// file importing an unchanged barrel over a changed file).
+// A file OUTSIDE the set is served its stored `.d.ts`, and a batch loading it
+// loads what that text imports too. So an import of an outside file is
+// followed through it, to the files of the set it reaches through outside
+// files only (an import the plan did not see otherwise: a file importing an
+// unchanged barrel over a changed file). Its edges are its source's imports
+// AND the served text's (`deps`, `./batch-run.ts` planDeps): a stored `.d.ts`
+// can name a file its source no longer reaches.
 //
 // The ENVIRONMENT goes first: the repo sources a repo `.d.ts` root imports are
 // in every program, so they (and what they import) are done before any other

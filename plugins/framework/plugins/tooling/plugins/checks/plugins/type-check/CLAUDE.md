@@ -147,7 +147,7 @@ Design: `research/2026-10-21-global-type-check-two-programs.md`.
 Batching changes which program a file is checked in, never what it is checked against or keyed on (`name-run.test.ts` repeats every fixture in batches of one).
 
 - An import cycle is one batch whatever K. A global source file counts as an import of every file. Repo sources a repo `.d.ts` root imports go first.
-- Imports are followed through files outside the set (their stored `.d.ts` imports what they import).
+- Imports are followed through files outside the set: a served file's edges are its source's imports plus those of the `.d.ts` text it is served (`planDeps`). Program 1 serves a not-yet-valid file its newest or the walk base's variant, emitted against an older state of its imports, which can name a file the source no longer reaches.
 - **Missing edge = loud**: a batch loading a not-yet-done set file throws, naming it.
 - **One process per batch, one at a time** (`shared/batch-processes.ts`, `shared/batch-worker.ts`; job file in, JSON out, `.d.ts` via a spool dir).
   - A fresh process is what K bounds (sequential programs in one process kept 11–15 GB).

@@ -32,7 +32,11 @@ import {
   type DeclScope,
   type ProgramStats,
 } from "./name-check";
-import { contractHash, type SourceFileCache } from "./name-host";
+import {
+  contractFileName,
+  contractHash,
+  type SourceFileCache,
+} from "./name-host";
 import type { RecordingResolver } from "./name-resolve";
 import type { RepoView } from "./repo-view";
 import { planBatches } from "./batch-plan";
@@ -296,6 +300,61 @@ export function declImports(
   return [...out].sort();
 }
 
+/**
+ * The plan's edges: a file of the set imports what its source imports; a file
+ * SERVED as a `.d.ts` loads, beyond those, every module the text it is served
+ * names (`import("./x").T` types the declaration emit printed). That text can
+ * name a file its source no longer reaches: program 1 serves a file whose
+ * result is not known valid yet its newest stored variant (or the walk base's),
+ * emitted against an older state of its imports, and the stored resolution
+ * record (`importsOf`) lists the specifiers of whichever variant was checked
+ * last on the host. Followed from the served text itself, the edge is the one
+ * the batch's program loads, whatever variant is served.
+ */
+function planDeps(
+  input: CheckSetInput,
+  served: ReadonlyMap<string, string>,
+): (path: string) => string[] {
+  const { ctx } = input;
+  const all = new Set(input.all);
+  /**
+   * A served text's import specifiers, by hash and contract extension (it
+   * decides each import's mode). Parsed once per text, but resolved per
+   * path: one text at two paths names different files.
+   */
+  const specsOf = new Map<string, [string, number][]>();
+  const textImports = (p: string, h: string): string[] => {
+    const name = contractFileName(`${ctx.view.root}/${p}`);
+    const key = `${h}\0${name.slice(name.lastIndexOf(".d."))}`;
+    let specs = specsOf.get(key);
+    if (specs === undefined) {
+      const text = input.fresh.get(h) ?? ctx.contractText(p, h);
+      const sf = ts.createSourceFile(
+        name,
+        text,
+        ts.ScriptTarget.Latest,
+        /*setParentNodes*/ true,
+      );
+      specs = fileImports(sf, ctx.options).map(
+        ([spec, mode]) => [spec, mode] as [string, number],
+      );
+      specsOf.set(key, specs);
+    }
+    const out: string[] = [];
+    for (const [spec, mode] of specs) {
+      const t = ctx.resolver.target(p, spec, mode);
+      if (t !== "-" && t !== "<dep>" && all.has(t)) out.push(t);
+    }
+    return out;
+  };
+  return (p) => {
+    const own = [...input.importsOf(p)];
+    const h = served.get(p);
+    if (h === undefined) return own;
+    return [...new Set([...own, ...textImports(p, h)])];
+  };
+}
+
 async function checkInBatches(
   input: CheckSetInput,
   batching: Batching,
@@ -304,9 +363,17 @@ async function checkInBatches(
   const t0 = performance.now();
   const runner = batching.open(ctx, sources.size);
   try {
+    // The `.d.ts` of every file outside the set (or in it and not checked):
+    // what it is now, asked once.
+    const outside = new Map<string, string>();
+    for (const p of input.all) {
+      if (sources.has(p) && check.has(p)) continue;
+      const h = input.hashOf(p);
+      if (h !== undefined) outside.set(p, h);
+    }
     const plan = planBatches({
       files: [...sources],
-      deps: (p) => input.importsOf(p),
+      deps: planDeps(input, outside),
       environment: declImports(
         ctx.view,
         ctx.options,
@@ -319,14 +386,6 @@ async function checkInBatches(
     });
     const planMs = performance.now() - t0;
 
-    // The `.d.ts` of every file outside the set (or in it and not checked):
-    // what it is now, asked once.
-    const outside = new Map<string, string>();
-    for (const p of input.all) {
-      if (sources.has(p) && check.has(p)) continue;
-      const h = input.hashOf(p);
-      if (h !== undefined) outside.set(p, h);
-    }
     const doneHash = new Map<string, string>();
     const texts = new Map(input.fresh);
     const published = new Set<string>();
