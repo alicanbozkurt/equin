@@ -115,7 +115,14 @@ export function CrumbPlacesMenu({
         nativeButton={nativeButton}
         render={trigger}
       />
-      <DropdownMenuContent align="start" maxHeight="xl">
+      <DropdownMenuContent
+        align="start"
+        maxHeight="xl"
+        // Opened by hovering its crumb: it hangs under that crumb on a phone
+        // too — a sheet at the bottom edge could never be reached by the
+        // pointer that opened it.
+        phone="anchored"
+      >
         <CloseMenu.Provider value={close}>{places}</CloseMenu.Provider>
       </DropdownMenuContent>
     </DropdownMenu>

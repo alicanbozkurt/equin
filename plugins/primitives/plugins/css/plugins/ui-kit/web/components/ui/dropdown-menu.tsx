@@ -7,6 +7,14 @@ import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins
 import { usePopupOpenMirror } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-open-mirror";
 import { useFrameFocusDismiss } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/frame-focus-dismiss";
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/overlay-panel";
+import {
+  SHEET_POSITIONER,
+  SHEET_SCRIM,
+  SheetHostProvider,
+  closeVia,
+  useSheetForm,
+  type PhoneForm,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sheet-form";
 import type {
   PopoverWidth,
   PopoverPadding,
@@ -46,15 +54,22 @@ function DropdownMenu({
   });
   // A click inside an iframe never reaches base-ui's outside-press listener.
   const actionsRef = useFrameFocusDismiss<MenuPrimitive.Root.Actions>(isOpen);
+  // What a sheet-form content's grabber closes (see `sheet-form.tsx`).
+  const sheetHost = React.useMemo(
+    () => ({ open: isOpen, close: () => closeVia(actionsRef) }),
+    [isOpen, actionsRef],
+  );
   return (
-    <MenuPrimitive.Root
-      data-slot="dropdown-menu"
-      open={open}
-      defaultOpen={defaultOpen}
-      onOpenChange={handleOpenChange}
-      actionsRef={actionsRef}
-      {...props}
-    />
+    <SheetHostProvider value={sheetHost}>
+      <MenuPrimitive.Root
+        data-slot="dropdown-menu"
+        open={open}
+        defaultOpen={defaultOpen}
+        onOpenChange={handleOpenChange}
+        actionsRef={actionsRef}
+        {...props}
+      />
+    </SheetHostProvider>
   );
 }
 
@@ -81,6 +96,7 @@ function DropdownMenuContent({
   width = "menu-fit",
   padding = "xs",
   maxHeight = "viewport",
+  phone = "sheet",
   className,
   header,
   children,
@@ -115,17 +131,29 @@ function DropdownMenuContent({
     maxHeight?: PopoverMaxHeight;
     /** Optional sticky header rendered above the items (skipped by keyboard nav — not an Item). */
     header?: React.ReactNode;
+    /**
+     * Its form on a phone: a bottom sheet (default; a submenu is a sheet
+     * over its menu's), or `anchored` beside its trigger (see `PhoneForm`).
+     */
+    phone?: PhoneForm;
   }) {
   const forwarded = usePortalForwardedAttrs();
+  const sheet = useSheetForm(phone);
   // Inside a PortalHost (a fullscreen region), draw there: under `body` the
   // popup would be invisible.
   const container = usePortalContainer();
   return (
     <MenuSurfaceProvider value={true}>
       <MenuPrimitive.Portal container={container}>
+        {sheet && (
+          <MenuPrimitive.Backdrop {...forwarded} className={SHEET_SCRIM} />
+        )}
         <MenuPrimitive.Positioner
           {...forwarded}
-          className="isolate z-popover outline-none"
+          className={cn(
+            "isolate z-popover outline-none",
+            sheet && SHEET_POSITIONER,
+          )}
           align={align}
           alignOffset={alignOffset}
           side={side}
@@ -149,6 +177,7 @@ function DropdownMenuContent({
                 // A menu's content is rows (`px-row`), so its header and any
                 // band inside land on the rows' text, not on the panel's rail.
                 rows
+                {...(sheet ? { sheet: "popup" as const } : {})}
                 className={className}
               >
                 {children}
@@ -398,8 +427,36 @@ function DropdownMenuItem({
   );
 }
 
-function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
-  return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
+function DropdownMenuSub({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: Omit<MenuPrimitive.SubmenuRoot.Props, "actionsRef">) {
+  // A submenu's sheet (on a phone) is its own: its drag closes the submenu,
+  // back to the menu under it, and a reopen rests it in place.
+  const [ownOpen, setOwnOpen] = React.useState(defaultOpen ?? false);
+  const isOpen = open ?? ownOpen;
+  const actionsRef = React.useRef<MenuPrimitive.Root.Actions | null>(null);
+  const sheetHost = React.useMemo(
+    () => ({ open: isOpen, close: () => closeVia(actionsRef) }),
+    [isOpen],
+  );
+  return (
+    <SheetHostProvider value={sheetHost}>
+      <MenuPrimitive.SubmenuRoot
+        data-slot="dropdown-menu-sub"
+        open={open}
+        defaultOpen={defaultOpen}
+        onOpenChange={(next, details) => {
+          setOwnOpen(next);
+          onOpenChange?.(next, details);
+        }}
+        actionsRef={actionsRef}
+        {...props}
+      />
+    </SheetHostProvider>
+  );
 }
 
 function DropdownMenuSubTrigger({

@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -20,9 +22,11 @@ import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
+  BottomSheet,
   ControlSizeProvider,
   cn,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { useSectionPaneCollapsed } from "./panels-toggle";
@@ -63,6 +67,55 @@ const sectionIcon = symbol("view-agenda");
  * through `useSonataSectionOpen` — so the rail and the cards cannot disagree.
  */
 export function SectionDock() {
+  return useIsPhone() ? <PhoneSectionDock /> : <DesktopSectionDock />;
+}
+
+/**
+ * On a phone the dock's panel is a sheet (`setOpen`), not a third of a
+ * screen it does not have: the rail and the panel's × open and close it
+ * instead of folding the desktop dock. `null` on a desktop.
+ */
+const SectionSheetContext = createContext<((open: boolean) => void) | null>(
+  null,
+);
+
+/**
+ * The dock on a phone: the rail always, and the sections in a bottom sheet
+ * over the player — closed whenever a song opens (its own state, never the
+ * desktop's persisted fold, so a phone always opens on the notes), opened
+ * by a rail icon, closed by its ×, the scrim or a drag down.
+ */
+function PhoneSectionDock() {
+  const [open, setOpen] = useState(false);
+  return (
+    <SectionSheetContext.Provider value={setOpen}>
+      <Placed
+        x={{ end: EDGE, size: RAIL_WIDTH }}
+        y={{ center: "50%" }}
+        layer="float"
+      >
+        <SectionRail />
+      </Placed>
+      <BottomSheet
+        title="Song"
+        open={open}
+        onOpenChange={setOpen}
+        header={
+          // The sheet's body is flush (each section draws its own row
+          // inset), so its title line insets itself as the desktop panel's.
+          <Line className="gap-sm pr-xs pl-lg">
+            <SongHeader />
+          </Line>
+        }
+        padding="none"
+      >
+        <SectionList />
+      </BottomSheet>
+    </SectionSheetContext.Provider>
+  );
+}
+
+function DesktopSectionDock() {
   const [collapsed] = useSectionPaneCollapsed();
   const railRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -228,6 +281,7 @@ function AvailableRailItem({
 function RailButton({ section }: { section: SonataSection & { id: string } }) {
   const [, setOpen] = useSonataSectionOpen(section.id);
   const [, setCollapsed] = useSectionPaneCollapsed();
+  const setSheetOpen = useContext(SectionSheetContext);
   return (
     <IconButton
       icon={section.icon ?? sectionIcon}
@@ -237,7 +291,8 @@ function RailButton({ section }: { section: SonataSection & { id: string } }) {
         // A section with a body opens; a one-line section has nothing to open
         // and simply shows in the panel.
         if (section.component) setOpen(true);
-        setCollapsed(false);
+        if (setSheetOpen) setSheetOpen(true);
+        else setCollapsed(false);
       }}
     />
   );
@@ -245,7 +300,6 @@ function RailButton({ section }: { section: SonataSection & { id: string } }) {
 
 /** The expanded dock: every section's title, the open ones with their body. */
 function SectionPanel() {
-  const [, setCollapsed] = useSectionPaneCollapsed();
   return (
     <Glass shape="panel" className="h-full">
       <Column
@@ -254,22 +308,43 @@ function SectionPanel() {
         header={
           // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a hand-rolled rule strip; move it onto its surface's header/footer or a Band
           <Line className="gap-sm border-b border-border py-sm pr-xs pl-lg">
-            <Fill>
-              <Text variant="subheading" className="font-bold">
-                Song
-              </Text>
-            </Fill>
-            <ControlSizeProvider size="lg">
-              <ShareSongButton />
-              <IconButton
-                icon={closeIcon}
-                label="Collapse to the rail"
-                onClick={() => setCollapsed(true)}
-              />
-            </ControlSizeProvider>
+            <SongHeader />
           </Line>
         }
-        body={
+        body={<SectionList />}
+      />
+    </Glass>
+  );
+}
+
+/** The panel's title line's cells: "Song", sharing, and the way out. */
+function SongHeader() {
+  const [, setCollapsed] = useSectionPaneCollapsed();
+  const setSheetOpen = useContext(SectionSheetContext);
+  return (
+    <>
+      <Fill>
+        <Text variant="subheading" className="font-bold">
+          Song
+        </Text>
+      </Fill>
+      <ControlSizeProvider size="lg">
+        <ShareSongButton />
+        <IconButton
+          icon={closeIcon}
+          label={setSheetOpen ? "Close" : "Collapse to the rail"}
+          onClick={() =>
+            setSheetOpen ? setSheetOpen(false) : setCollapsed(true)
+          }
+        />
+      </ControlSizeProvider>
+    </>
+  );
+}
+
+/** Every section's title, the open ones with their body. */
+function SectionList() {
+  return (
           // The order config's dividers group the RAIL; in the panel every
           // section is already closed by its own rule.
           <div className="[&_[role=separator]]:hidden">
@@ -289,9 +364,6 @@ function SectionPanel() {
                 }
               </Sonata.Section.Render>
             </SonataSectionStack>
-          </div>
-        }
-      />
-    </Glass>
+    </div>
   );
 }

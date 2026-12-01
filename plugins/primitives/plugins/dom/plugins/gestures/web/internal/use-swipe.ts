@@ -15,6 +15,13 @@ export interface UseSwipeOptions {
   edge?: SwipeEdge;
   /** How close to the edge (px) an edge swipe must start. Default 24. */
   edgeWidth?: number;
+  /**
+   * The element whose box the swipe is measured against (its extent decides
+   * the 30% commit) when that is not the swiped element itself — a sheet
+   * dragged down by its grabber commits at 30% of the SHEET's height, not of
+   * the grabber's. Read at each touch's start. Default: the swiped element.
+   */
+  measure?: () => Element | null;
   /** Off: no listeners at all. Default on. */
   enabled?: boolean;
   /** The finger moved the swipe to `offset` px along its axis — draw it. */
@@ -80,7 +87,7 @@ export function useSwipe(
       }
       const t = e.changedTouches[0];
       if (!t) return;
-      const box = el.getBoundingClientRect();
+      const box = (latest.current.measure?.() ?? el).getBoundingClientRect();
       id = tracker.start(sample(t, e.timeStamp), box) ? t.identifier : null;
     };
 

@@ -10,7 +10,9 @@ P6 of the Opus variant (T6).
 ## The variables
 
 Declared in ui-kit's `app.css` (`:root`), which CSS cannot import from here;
-`web/__tests__/app-css-vars.test.ts` keeps the two in step.
+ui-kit's `web/__tests__/viewport-inset-vars.test.ts` keeps the two in step (in
+ui-kit, which depends on this plugin: its sheets read the insets — so nothing
+here imports ui-kit).
 
 | Variable | Is | For |
 |---|---|---|
@@ -32,7 +34,7 @@ custom property changed there restyles every element of the page (300–450 ms
 measured on an 18k-element page) each time the keyboard opens or closes
 (`dom-access-safety/no-root-style-write`). So a fixed element that lays
 itself out by them adds the class (`KeyboardDock` wears it; the toast stack
-and phone-actions' `BottomSheet` add it). app.css gives `--keyboard-inset`
+and ui-kit's bottom sheets add it). app.css gives `--keyboard-inset`
 `0px` until the root mounts, and in a static render.
 
 ## The frame
@@ -54,7 +56,9 @@ and phone-actions' `BottomSheet` add it). app.css gives `--keyboard-inset`
 - **Fixed elements** (popups, overlays) are outside the frame: add
   `VIEWPORT_INSETS_CLASS` and anchor them with `--inset-bottom`, or lift a
   sheet by `--keyboard-inset` and end its body with a `KeyboardDock` so its
-  background reaches the edge (phone-actions' `BottomSheet`).
+  background reaches the edge (ui-kit's `BottomSheet` and the sheet form of
+  every popover, menu and dialog on a phone: they sit on `--keyboard-inset`
+  and run a `--dock-bottom` border under the home bar).
 
 ## The keyboard
 
@@ -128,8 +132,6 @@ the privacy page's stylesheets read the variables).
 - Web:
   - Contributes: `Core.Root` → `KeyboardInsetVar`
   - Uses:
-    - `primitives/css/rigid.rigidClass`
-    - `primitives/css/ui-kit.cn`
     - `primitives/dom/render-mode.useBrowserValue`
     - `primitives/dom/web-storage.defineStore`
   - Exports (types): `KeyboardDockProps`
@@ -145,6 +147,7 @@ the privacy page's stylesheets read the variables).
     - `apps-core/phone-actions`
     - `apps-core/surface`
     - `conversations/conversation-view`
+    - `primitives/css/ui-kit`
     - `primitives/dom/viewport-insets/view-option`
     - `shell/toast`
 - Exemptions:
@@ -159,6 +162,9 @@ the privacy page's stylesheets read the variables).
     - `SIMULATED_KEYBOARD_HEIGHT`
     - `VIEWPORT_FRAME_CLASS`
     - `VIEWPORT_INSETS_CLASS`
+- Test helpers:
+  - Core: `@plugins/primitives/plugins/dom/plugins/viewport-insets/core/testing`
+    - `VIEWPORT_INSET_VARS` — Every variable the insets publish, for the app.css agreement test.
 - Sub-plugins:
   - **`view-option`** — Simulated keyboard in the action bar's view-options popover (developer-only): while on, focusing a text field takes a phone keyboard's height off the bottom of the page, as the real one would — to…
 

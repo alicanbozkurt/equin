@@ -9,7 +9,10 @@ import {
 import { useTabs } from "@plugins/apps-core/plugins/tabs/web";
 import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  BottomSheet,
+  cn,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { useKeyboardInset } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -36,7 +39,6 @@ import {
 import { useTuckOnScroll } from "../internal/use-tuck-on-scroll";
 import { usePhoneButtonOwner } from "../internal/owner";
 import { phoneActionsThemeScope } from "../internal/theme";
-import { BottomSheet } from "./bottom-sheet";
 import { ViewportOverlay } from "@plugins/primitives/plugins/css/plugins/viewport-overlay/web";
 import { layerClasses } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import {
@@ -127,8 +129,11 @@ function PhoneActionHost() {
           key={action.id}
           title={action.label}
           open={sheet?.id === action.id}
-          onClose={() => setSheet(null)}
+          onOpenChange={(open) => {
+            if (!open) setSheet(null);
+          }}
           finalFocus={fabRef}
+          padding="lg"
         >
           {renderIsolated(
             PhoneActions.Action,

@@ -1,4 +1,4 @@
-import type * as React from "react";
+import * as React from "react";
 import { MenuSurfaceProvider } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/theme/menu-surface";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 
@@ -8,6 +8,13 @@ import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/overlay-panel";
 import { usePopupOpenMirror } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-open-mirror";
 import { usePortalContainer } from "@plugins/primitives/plugins/overlay/plugins/portal-host/web";
+import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
+import {
+  SheetHostProvider,
+  closeVia,
+  sheetMover,
+  useSheetForm,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sheet-form";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
@@ -18,23 +25,32 @@ function Dialog({
   defaultOpen,
   onOpenChange,
   ...props
-}: DialogPrimitive.Root.Props) {
+}: Omit<DialogPrimitive.Root.Props, "actionsRef">) {
   // See `usePopupOpenMirror`: an open dialog is an open popup — the enclosing
   // PopupOpenScope and the page-wide signal (the reload policy's "engaged")
   // read it.
-  const { onOpenChange: handleOpenChange } = usePopupOpenMirror({
+  const { onOpenChange: handleOpenChange, isOpen } = usePopupOpenMirror({
     open,
     defaultOpen,
     onOpenChange,
   });
+  // What the sheet form's grabber closes (see `sheet-form.tsx`).
+  const actionsRef = React.useRef<DialogPrimitive.Root.Actions | null>(null);
+  const sheetHost = React.useMemo(
+    () => ({ open: isOpen, close: () => closeVia(actionsRef) }),
+    [isOpen],
+  );
   return (
-    <DialogPrimitive.Root
-      data-slot="dialog"
-      open={open}
-      defaultOpen={defaultOpen}
-      onOpenChange={handleOpenChange}
-      {...props}
-    />
+    <SheetHostProvider value={sheetHost}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        open={open}
+        defaultOpen={defaultOpen}
+        onOpenChange={handleOpenChange}
+        actionsRef={actionsRef}
+        {...props}
+      />
+    </SheetHostProvider>
   );
 }
 
@@ -108,6 +124,14 @@ const DIALOG_SIZES = {
 const DIALOG_TOP = "min(20vh, 8rem)";
 const DIALOG_BOTTOM_GAP = "2rem";
 
+/**
+ * On a phone a dialog is a TALL bottom sheet (decision D13): as tall as its
+ * content, at most the screen above the keyboard less a strip under the
+ * notch, through which the page it was opened over stays in sight.
+ */
+const SHEET_DIALOG_STRIP = "2.5rem";
+const SHEET_DIALOG_HEIGHT = `calc(100dvh - var(--keyboard-inset) - var(--safe-top) - ${SHEET_DIALOG_STRIP})`;
+
 type DialogContentProps = Omit<DialogPrimitive.Popup.Props, "className"> & {
   /**
    * Plain override class landing LAST on the panel. Narrower than base-ui's
@@ -141,6 +165,7 @@ function DialogContent({
   ...props
 }: DialogContentProps) {
   const forwarded = usePortalForwardedAttrs();
+  const sheet = useSheetForm();
   return (
     <MenuSurfaceProvider value={false}>
       <DialogPortal>
@@ -158,23 +183,37 @@ function DialogContent({
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           {...forwarded}
+          {...(sheet ? sheetMover : {})}
           // `inset-x-(--space-md)` rather than `inset-x-0`: at phone width the
           // panel is narrower than its tier's cap, so without it the box runs
           // edge to edge and the dialog reads as a page rather than as something
           // laid over one. The margin is inset, never padding — padding on the
           // popup would be dead area INSIDE the dialog's own box, which is the
           // full-viewport-wrapper bug in miniature.
-          className={cn(
-            "fixed inset-x-(--space-md) top-(--dialog-top) z-popover mx-auto outline-none",
-            DIALOG_SIZES[size],
-          )}
+          className={
+            sheet
+              ? // The phone form: the bottom edge's whole width, on the
+                // keyboard's top edge, rising and dragged like every sheet.
+                cn(
+                  VIEWPORT_INSETS_CLASS,
+                  "fixed inset-x-0 bottom-(--keyboard-inset) z-popover outline-none sheet-motion data-open:sheet-enter data-ending-style:sheet-exit",
+                )
+              : cn(
+                  "fixed inset-x-(--space-md) top-(--dialog-top) z-popover mx-auto outline-none",
+                  DIALOG_SIZES[size],
+                )
+          }
           style={
-            {
-              "--dialog-top": DIALOG_TOP,
-              // Declared here, with the offset it is derived from, so the two can
-              // no longer drift apart (see DIALOG_TOP). The panel inherits it.
-              "--available-height": `calc(100dvh - ${DIALOG_TOP} - ${DIALOG_BOTTOM_GAP})`,
-            } as React.CSSProperties
+            sheet
+              ? ({
+                  "--available-height": SHEET_DIALOG_HEIGHT,
+                } as React.CSSProperties)
+              : ({
+                  "--dialog-top": DIALOG_TOP,
+                  // Declared here, with the offset it is derived from, so the two can
+                  // no longer drift apart (see DIALOG_TOP). The panel inherits it.
+                  "--available-height": `calc(100dvh - ${DIALOG_TOP} - ${DIALOG_BOTTOM_GAP})`,
+                } as React.CSSProperties)
           }
           {...props}
         >
@@ -210,6 +249,7 @@ function DialogContent({
           <OverlayPanel
             data-slot="dialog-panel"
             padding="lg"
+            {...(sheet ? { sheet: "body" as const } : {})}
             className={cn("w-full", className)}
           >
             {children}

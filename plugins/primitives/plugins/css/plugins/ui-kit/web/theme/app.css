@@ -740,6 +740,31 @@
   animation: overlay-exit calc(var(--overlay-enter-duration) * 0.75) var(--overlay-enter-easing) forwards;
   @media (prefers-reduced-motion: reduce) { animation: none; }
 } /* twmerge: extend animate */
+/* A floating surface in its SHEET form (on a phone: `sheet-form.tsx`) rises
+ * from the bottom edge instead (`data-open:sheet-enter`) and goes back down
+ * (`data-ending-style:sheet-exit`). While a drag runs it sits where the
+ * finger holds it (`--sheet-drag`, written inline and cleared when it ends),
+ * so the exit starts from wherever the finger let go. */
+@keyframes sheet-enter {
+  from { translate: 0 100%; }
+}
+@keyframes sheet-exit {
+  to { translate: 0 100%; }
+}
+@utility sheet-motion {
+  /* `--sheet-drag` is a whole translate value (`0 <px>`), written only while
+     a drag runs: at rest `translate` is `none` — a translated box would be
+     the containing block of every `fixed` box inside the sheet. */
+  translate: var(--sheet-drag, none);
+} /* twmerge: standalone -- the sheet's resting offset; no translate class sits on a sheet. */
+@utility sheet-enter {
+  animation: sheet-enter 320ms cubic-bezier(.2, .8, .2, 1);
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+} /* twmerge: extend animate */
+@utility sheet-exit {
+  animation: sheet-exit 240ms cubic-bezier(.4, 0, 1, 1) forwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+} /* twmerge: extend animate */
 /* A floating panel's positioning inputs stop at the panel box. The positioner
  * (base-ui's, or `FloatingSurface`'s `size` middleware) publishes the space it
  * measured as custom properties on the panel or its positioner, for the

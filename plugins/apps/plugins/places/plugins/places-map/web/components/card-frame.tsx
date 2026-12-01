@@ -23,9 +23,12 @@ export const PANEL_WIDTH = "372px";
  * - `panel` — drilled into the side panel, in the panel's own card: `back`
  *   leads it (the way back to the list it was opened from), and there is no
  *   Close — Back is it.
+ * - `sheet` — on a phone, in a bottom sheet over the map: the sheet is its
+ *   surface and the screen's width is its width; closed by its Close (or by
+ *   dragging the sheet down).
  */
 export type CardFrame =
-  { kind: "floating" } | { kind: "panel"; back: ReactNode };
+  { kind: "floating" } | { kind: "panel"; back: ReactNode } | { kind: "sheet" };
 
 function OverlayCard(props: Omit<ComponentProps<typeof Surface>, "level">) {
   return <Surface level="overlay" {...props} />;
@@ -57,6 +60,15 @@ export function cardColumnProps(
   style: CSSProperties;
 } {
   const clip = clipClasses({ axis: "both", fill: false });
+  if (frame.kind === "sheet") {
+    // The sheet is the surface and the scroller; the card spans it, photos
+    // panel included.
+    return {
+      ...(photos === null ? {} : { header: photos.header }),
+      className: "w-full",
+      style: {},
+    };
+  }
   const width = cardWidthProps(
     frame.kind === "floating" ? PLACE_CARD_WIDTH : PANEL_WIDTH,
     photos !== null,

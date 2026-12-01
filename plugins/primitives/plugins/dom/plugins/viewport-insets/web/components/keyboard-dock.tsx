@@ -1,6 +1,4 @@
 import type { CSSProperties, ReactNode } from "react";
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { VIEWPORT_INSETS_CLASS } from "../../core";
 
 /** Keeps the room the home bar needs while the keyboard is down. */
@@ -40,13 +38,18 @@ export function KeyboardDock({
   return (
     <div
       data-keyboard-dock={placement}
-      // eslint-disable-next-line layout/no-adhoc-layout -- the dock IS the viewport-bottom positioning primitive: fixed across the bottom, lifted by --keyboard-inset
-      className={cn(
-        rigidClass(),
+      // Joined, not cn()-merged: ui-kit's sheets read this plugin's insets,
+      // so it imports nothing from ui-kit (nor from `rigid`, which does) —
+      // and `className` is an addition, never a replacement of these.
+      // eslint-disable-next-line layout/no-adhoc-layout -- the dock IS the viewport-bottom positioning primitive: rigid (shrink-0), fixed across the bottom, lifted by --keyboard-inset
+      className={[
+        "shrink-0",
         VIEWPORT_INSETS_CLASS,
-        float && "fixed inset-x-0",
-        className,
-      )}
+        float ? "fixed inset-x-0" : "",
+        className ?? "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       style={float ? FLOATING : IN_FLOW}
     >
       {children}

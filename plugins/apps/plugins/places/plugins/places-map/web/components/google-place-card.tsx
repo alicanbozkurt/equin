@@ -144,7 +144,7 @@ export function GooglePlaceCard({
               }}
               onShowAll={() => setPhotosOpen(true)}
             >
-              {frame.kind === "floating" ? (
+              {frame.kind !== "panel" ? (
                 <IconButton
                   icon={closeIcon}
                   label="Close"

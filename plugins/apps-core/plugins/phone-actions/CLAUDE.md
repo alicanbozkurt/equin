@@ -22,7 +22,7 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
   `config/apps-core/phone-actions/action.jsonc`. The button names no
   contributor: `apps-core/app-launcher` contributes Apps (the app grid),
   `wish` contributes Wish (`WishField`). The host owns the chrome around each
-  — the bubble, the bottom sheet (grabber, scrim, slide) — and the
+  — the bubble, the bottom sheet (ui-kit's shared `BottomSheet`: grabber, drag to dismiss, scrim, slide) — and the
   contribution's `component` is only the sheet's body, handed `close`.
 - **Place** — dragged anywhere (a press moving 6px is a drag, else a tap),
   it snaps to the nearer side edge; `{ side, top }` is kept in a page-wide
@@ -52,12 +52,11 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
   - Contributes:
     - `Apps.Overlay` "Overlay" → `PhoneActionButton`
     - `ThemeEngine.FixedTheme` "Phone action button"
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×4
+  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/slot-render` ×4
-    - `primitives/dom/viewport-insets` ×3
     - `primitives/css/coords` ×2
     - `primitives/css/spacing` ×2
+    - `primitives/css/ui-kit` ×2
     - `apps-core/chrome-theme.chromeTheme`
     - `apps-core/tabs.useTabs`
     - `apps-core.Apps`
@@ -69,6 +68,7 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/dom/input-mode.useIsPhone`
+    - `primitives/dom/viewport-insets.useKeyboardInset`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/embed.isChromelessDocument`
     - `ui/icons.Icon`
@@ -79,15 +79,11 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
   - Exports (values): `PhoneActions`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --popover`
     - `ui/tokens/color-palette --popover-foreground`
     - `ui/tokens/color-palette --primary`
     - `ui/tokens/color-palette --primary-foreground`
     - `ui/tokens/color-palette --scrim`
-    - `ui/tokens/density --space-lg`
-    - `ui/tokens/density --space-sm`
-    - `ui/tokens/density --space-xl`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
   - Imported by:

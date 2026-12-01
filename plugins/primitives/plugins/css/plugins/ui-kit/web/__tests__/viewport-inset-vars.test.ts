@@ -1,14 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { APP_STYLESHEET_PATH } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
-import {
-  VIEWPORT_INSET_VARS,
-  VIEWPORT_INSETS_CLASS,
-} from "../../core/viewport-insets";
+import { APP_STYLESHEET_PATH } from "../../core";
+import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
+import { VIEWPORT_INSET_VARS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core/testing";
 
-// ui-kit's app.css declares the inset variables (CSS cannot import them) and
-// pads / sizes #root with them: this keeps the two in step.
+// This plugin's app.css declares viewport-insets' variables (CSS cannot
+// import them) and pads / sizes #root with them: this keeps the two in step.
+// Here, not in viewport-insets, because ui-kit depends on viewport-insets.
 
 const css = readFileSync(join(process.cwd(), APP_STYLESHEET_PATH), "utf8");
 

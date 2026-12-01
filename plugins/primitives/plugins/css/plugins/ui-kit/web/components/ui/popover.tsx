@@ -20,6 +20,15 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/steady-anchor";
 import { useTransient } from "@plugins/primitives/plugins/kept-state/web";
 import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
+import {
+  SHEET_POSITIONER,
+  SHEET_SCRIM,
+  SheetHostProvider,
+  closeVia,
+  useSheetForm,
+  type PhoneForm,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sheet-form";
 
 /**
  * Whether this popover has ever been open. Once it has, its content stays
@@ -152,8 +161,14 @@ function Popover({
     [actionsRef],
   );
   const [trigger, setTrigger] = React.useState<Element | null>(null);
+  // What a sheet-form content's grabber closes (see `sheet-form.tsx`).
+  const sheetHost = React.useMemo(
+    () => ({ open: drawn, close: () => closeVia(actionsRef) }),
+    [drawn, actionsRef],
+  );
   // Outside the Root: its children may be a payload render function.
   return (
+    <SheetHostProvider value={sheetHost}>
     <PopoverEverOpenedContext.Provider value={everOpened}>
       <PopoverAnchorLostContext.Provider value={onAnchorLost}>
       <SetPopoverTriggerContext.Provider value={setTrigger}>
@@ -172,6 +187,7 @@ function Popover({
       </SetPopoverTriggerContext.Provider>
       </PopoverAnchorLostContext.Provider>
     </PopoverEverOpenedContext.Provider>
+    </SheetHostProvider>
   );
 }
 
@@ -222,6 +238,7 @@ function PopoverContent({
   footer,
   rows,
   resetOnClose = false,
+  phone = "sheet",
   className,
   children,
   ...props
@@ -271,6 +288,12 @@ function PopoverContent({
      * `kept-state`, not here.
      */
     resetOnClose?: boolean;
+    /**
+     * Its form on a phone: a bottom sheet (default), or `anchored` beside
+     * its anchor for a panel that must stay attached to a field that keeps
+     * the focus (see `PhoneForm`).
+     */
+    phone?: PhoneForm;
   }) {
   // Portaled content escapes the originating window's DOM subtree to
   // document.body, so it no longer matches that window's [data-theme-scope]
@@ -296,16 +319,23 @@ function PopoverContent({
     positionerRef,
     onAnchorLost,
   );
+  const sheet = useSheetForm(phone);
   return (
     <MenuSurfaceProvider value={true}>
       <PopoverPrimitive.Portal
         container={container}
         keepMounted={everOpened && !resetOnClose}
       >
+        {sheet && (
+          <PopoverPrimitive.Backdrop {...forwarded} className={SHEET_SCRIM} />
+        )}
         <PopoverPrimitive.Positioner
           ref={positionerRef}
           {...forwarded}
-          className="isolate z-popover outline-none"
+          className={cn(
+            "isolate z-popover outline-none",
+            sheet && SHEET_POSITIONER,
+          )}
           align={align}
           alignOffset={alignOffset}
           side={side}
@@ -339,6 +369,7 @@ function PopoverContent({
                 header={header}
                 footer={footer}
                 rows={rows}
+                {...(sheet ? { sheet: "popup" as const } : {})}
                 className={className}
               >
                 {children}

@@ -16,6 +16,10 @@ hover). For a click-to-open popover use `overlay/popover`'s `InlinePopover`.
   the next tap clicks.
 - The trigger's click is never a toggle: base-ui's `trigger-press` is ignored.
   A click acts, and closes the panel.
+- **On a phone** it stays beside its trigger (`phone="anchored"`), unlike a
+  plain popover, which turns into a bottom sheet there: a sheet's scrim would
+  cover the trigger the next tap follows (and, under a mouse in a narrow
+  window, read as leaving the trigger).
 
 `createHoverIntent` (core) is the framework-free timing (open intent, grace
 close, re-entry always cancels the pending close). `floating-action`'s

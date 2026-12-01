@@ -381,7 +381,45 @@ Composing it through base-ui's `render` has three rules:
   data-[align-trigger=true]:animate-none`, `DropdownMenuSubContent`'s `shadow-lg`)
   — never a second copy of the surface bundle layered on the first.
 
-## Dialog: pass content, never chrome
+## On a phone, every floating surface is a bottom sheet
+
+On a phone (`useIsPhone()`, the window under 768px) `PopoverContent`,
+`DropdownMenuContent` (a submenu too, a sheet over its menu's),
+`SelectContent` and `DialogContent` draw as a **bottom sheet by
+themselves** — callers pass nothing, so no app branches on the phone, and
+the desktop forms are unchanged. Everything that wraps them (`InlinePopover`,
+`ControlPanelPopover`, `CursorAnchoredMenu`, the tag picker, the Wish form)
+follows. `web/components/sheet-form.tsx` is the one definition:
+
+- **The form.** Full width (a caller's width class does not apply), top
+  corners rounded, over a scrim (a tap on it is an outside press), sitting on
+  the on-screen keyboard's top edge (`--keyboard-inset`) with a transparent
+  `--dock-bottom` border under the home bar, at most 85% of the room above the
+  keyboard. A dialog is a TALL sheet (decision D13): up to the screen less a
+  strip under the notch, its popup moving and its panel the body
+  (`OverlayPanel sheet="body"`); the other three are their panel
+  (`sheet="popup"`). Select is never laid over its trigger in this form.
+- **The drag.** `SheetTop` is the sticky top strip — the grabber, then the
+  surface's header — and a finger dragging it down moves the sheet
+  (`--sheet-drag`, `sheet-motion`) and closes it past 30% of its height or on
+  a flick (`gestures`' `useSwipe`); short, it springs back, and so does a
+  close the root refuses. The body keeps its own scroll. Each root (Popover,
+  DropdownMenu, DropdownMenuSub, Select, Dialog, BottomSheet) provides the
+  `SheetHost` its strip closes through its `actionsRef`; a strip with none
+  throws.
+- **The opt-out** is `phone="anchored"`, for a panel that must stay attached
+  to what the user is doing: suggestions under a field that keeps the focus
+  (data-view's search), anything opened by hover (`HoverPopover`, the
+  breadcrumb's places menu) — a scrim would cover the trigger.
+- **`BottomSheet`** is the same sheet used directly, for an app panel with no
+  anchor: the phone action button's sheets, Sonata's Song sections, the
+  Places card. `modal={false}` is a panel the page stays live behind: no
+  scrim, no outside-press close, no focus taken on open.
+
+Not converted: `Tooltip` (a label), `floating-surface` (caret menus, which
+never take focus), `Sheet` (already edge-anchored).
+
+
 
 `DialogContent` is an `OverlayPanel` inside the `DialogPrimitive.Popup`. Pass
 content only — `<DialogContent size="md">…`.
@@ -451,10 +489,10 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
 
 ## Plugin reference
 
-- Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives, the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
+- Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
 - Web:
   - Contributes: `Core.Root` → `InputModalityTracker`
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/overlay/popup-open` ×4
     - `primitives/latest-ref` ×2
     - `primitives/select-scope` ×2
@@ -465,6 +503,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `primitives/dom/after-layout.afterLayout`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/element-size.useResizeObserver`
+    - `primitives/dom/gestures.useSwipe`
     - `primitives/dom/input-mode.useIsPhone`
     - `primitives/kept-state.useTransient`
     - `primitives/link-gesture.activationProps`
@@ -476,6 +515,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `DensityControlled`
     - `MenuRowAction`
     - `OverlayPanelProps`
+    - `PhoneForm`
     - `PopoverAnchorLostFault`
     - `PopoverMaxHeight`
     - `PopoverPadding`
@@ -490,6 +530,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `TooltipSide`
     - `WithTooltipProps`
   - Exports (values):
+    - `BottomSheet`
     - `Button`
     - `ButtonGroup`
     - `buttonTextClassFor`
@@ -630,9 +671,9 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `ui/tokens/chart` ×5
     - `ui/tokens/font-family` ×4
     - `ui/tokens/scrollbar --scrollbar-color`
-  - Imported by: 498 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 497 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×120
-    - `primitives` ×116
+    - `primitives` ×115
     - `conversations` ×54
     - `page` ×27
     - `debug` ×25

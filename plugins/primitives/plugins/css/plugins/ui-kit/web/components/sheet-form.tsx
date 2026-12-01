@@ -1,0 +1,197 @@
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { useSwipe } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
+import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
+
+/**
+ * How a floating surface draws on a phone (the window under 768px,
+ * `useIsPhone`):
+ *
+ * - `sheet` (the default) — a bottom sheet: full width, risen from the bottom
+ *   edge over a scrim, a grabber on top that a finger drags down to dismiss,
+ *   clear of the home bar and lifted by the on-screen keyboard.
+ * - `anchored` — beside its anchor, as on a desktop. Only for a panel that
+ *   must stay attached to what the user is doing: suggestions under a field
+ *   that keeps the focus (a sheet's scrim would cover the field being typed
+ *   in).
+ *
+ * The form is the primitive's decision, not the caller's: `PopoverContent`,
+ * `DropdownMenuContent`, `SelectContent` and `DialogContent` turn into a
+ * sheet by themselves, so no app branches on the phone.
+ */
+export type PhoneForm = "sheet" | "anchored";
+
+/**
+ * What the grabber of a sheet-form surface needs from the root that owns the
+ * popup's state: whether it is open (a reopened sheet starts where it rests,
+ * whatever the last drag left) and how to close it (a drag past the
+ * threshold). Provided by `Popover`, `DropdownMenu`, `Select`, `Dialog` and
+ * `BottomSheet` around their content.
+ */
+interface SheetHost {
+  readonly open: boolean;
+  close(): void;
+}
+
+const SheetHostContext = createContext<SheetHost | null>(null);
+
+export const SheetHostProvider = SheetHostContext.Provider;
+
+/** Whether a surface asking for `phone` draws as a sheet here. */
+export function useSheetForm(phone: PhoneForm = "sheet"): boolean {
+  const isPhone = useIsPhone();
+  return isPhone && phone === "sheet";
+}
+
+/**
+ * The scrim under a sheet-form popup: a tap on it is an outside press, which
+ * closes the popup. The same paint and fade as `Sheet`'s and `Dialog`'s.
+ */
+export const SHEET_SCRIM =
+  "fixed inset-0 z-popover bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0";
+
+/**
+ * A base-ui positioner pinned to the bottom edge, its full width, sitting on
+ * the on-screen keyboard's top edge. Floating UI writes the positioner's
+ * coordinates as inline styles (`top` / `left`, or `right` / `bottom` with an
+ * adaptive origin), so the pin is `!important`: the positioner keeps running
+ * (base-ui's popups need it) and its answer is overruled.
+ */
+export const SHEET_POSITIONER = cn(
+  VIEWPORT_INSETS_CLASS,
+  "fixed! inset-x-0! top-auto! bottom-(--keyboard-inset)! transform-none!",
+);
+
+/**
+ * The element a drag moves: the sheet itself (its popup, or its panel).
+ * Named for the move, not "sheet", so no other sheet-like box claims it.
+ */
+const SHEET_ATTR = "data-sheet-mover";
+
+/** Stamps the element a sheet's drag moves. */
+export const sheetMover = { [SHEET_ATTR]: "" } as const;
+
+function sheetOf(el: Element | null): HTMLElement | null {
+  return el?.closest<HTMLElement>(`[${SHEET_ATTR}]`) ?? null;
+}
+
+/** Back to rest: no drag offset, no leftover transition. */
+function clearDrag(sheet: HTMLElement | null): void {
+  if (!sheet) return;
+  sheet.style.removeProperty("--sheet-drag");
+  sheet.style.removeProperty("transition");
+}
+
+/** Springs a dragged sheet back to its place. */
+function settle(sheet: HTMLElement | null): void {
+  if (!sheet) return;
+  sheet.style.setProperty("transition", "translate 200ms ease-out");
+  sheet.style.removeProperty("--sheet-drag");
+}
+
+/**
+ * The sticky top strip of a sheet-form surface: the grabber (a 38×5 pill),
+ * then the surface's header when it has one — ONE sticky box, so the header
+ * never slides under the grabber. It bleeds up through the panel's block
+ * padding and across its inline padding (`rail-band`), so the strip is the
+ * sheet's whole top edge.
+ *
+ * The whole strip drags the sheet down (`useSwipe`, measured against the
+ * sheet: it closes past 30% of the sheet's height or on a flick); the body
+ * below keeps its own vertical scroll. Released short, the sheet springs
+ * back; past the threshold it closes from where the finger let go
+ * (`sheet-exit` starts from the resting `--sheet-drag`) — and springs back
+ * if its root refuses the close (a held popover). A touch gesture: a mouse
+ * closes a sheet by its scrim, Escape or a close button.
+ */
+export function SheetTop({
+  header,
+  className,
+}: {
+  header?: ReactNode;
+  className?: string;
+}) {
+  const host = useContext(SheetHostContext);
+  if (host === null)
+    throw new Error(
+      "SheetTop: a sheet's top strip outside a SheetHostProvider — its root (Popover, DropdownMenu, DropdownMenuSub, Select, Dialog, BottomSheet) provides the host its drag closes",
+    );
+  const ref = useRef<HTMLDivElement>(null);
+  const { open } = host;
+  // A sheet reopened (a kept-mounted popover) rests in place, whatever the
+  // drag that closed it left on it.
+  useLayoutEffect(() => {
+    if (open) clearDrag(sheetOf(ref.current));
+  }, [open]);
+  useSwipe(ref, {
+    axis: "y",
+    measure: () => sheetOf(ref.current),
+    onMove(offset) {
+      const sheet = sheetOf(ref.current);
+      if (!sheet) return;
+      sheet.style.removeProperty("transition");
+      // Up is not a direction a sheet goes: it holds at its place.
+      sheet.style.setProperty("--sheet-drag", `0 ${Math.max(0, offset)}px`);
+    },
+    onSwipe(direction) {
+      const sheet = sheetOf(ref.current);
+      if (direction !== "down") {
+        settle(sheet);
+        return;
+      }
+      host.close();
+      // A close the root refused (a held popover, an owner keeping it open)
+      // leaves the sheet open: it springs back rather than stay half down.
+      requestAnimationFrame(() => {
+        if (sheet?.hasAttribute("data-open")) settle(sheet);
+      });
+    },
+    onCancel: () => settle(sheetOf(ref.current)),
+  });
+  return (
+    <div
+      ref={ref}
+      data-slot="sheet-top"
+      className={cn(
+        "sticky z-raised touch-none rail-band bg-popover",
+        // The header's room below it (`my-overlay-header`; its top half is
+        // the strip's own bleed, written inline).
+        header != null && "my-overlay-header border-b pb-sm",
+        className,
+      )}
+      style={SHEET_TOP_PIN_STYLE}
+    >
+      <div aria-hidden className="grid h-6 place-items-center">
+        <div className="h-[5px] w-[38px] rounded-full bg-border" />
+      </div>
+      {header != null && <div className="rail-band-region">{header}</div>}
+    </div>
+  );
+}
+
+/** Pins the strip at the panel's true top edge, through its block padding. */
+const SHEET_TOP_PIN_STYLE: CSSProperties = {
+  top: "calc(-1 * var(--rail-block-start, 0px))",
+  marginTop: "calc(-1 * var(--rail-block-start, 0px))",
+};
+
+/**
+ * A root's imperative close, loudly: a sheet's drag that reaches a root not
+ * mounted yet is a wiring bug, never a no-op.
+ */
+export function closeVia(actionsRef: {
+  readonly current: { close(): void } | null;
+}): void {
+  const actions = actionsRef.current;
+  if (actions === null)
+    throw new Error("sheet close: the root's actionsRef is not attached");
+  actions.close();
+}

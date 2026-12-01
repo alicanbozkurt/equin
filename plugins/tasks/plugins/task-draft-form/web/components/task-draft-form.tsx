@@ -259,8 +259,10 @@ export function TaskDraftForm({
     <Stack
       ref={panelAnchorRef}
       gap="sm"
-      // Fixed px: the form is the popover's one column, shared with its exhibit.
-      style={{ width: TASK_DRAFT_FORM_WIDTH }}
+      // Fixed px: the form is the popover's one column, shared with its
+      // exhibit — and never wider than its panel, which on a phone is a
+      // sheet the screen's width.
+      style={{ width: TASK_DRAFT_FORM_WIDTH, maxWidth: "100%" }}
       className={
         isAgentWorktree ? "rounded-lg border-2 border-destructive/60 p-md" : ""
       }

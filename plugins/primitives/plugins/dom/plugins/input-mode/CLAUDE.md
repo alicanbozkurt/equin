@@ -121,7 +121,9 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
   - Imported by:
     - `apps-core/app-launcher`
     - `apps-core/phone-actions`
+    - `apps/places/places-map`
     - `apps/prototypes/present`
+    - `apps/sonata/library`
     - `media/player`
     - `phone-window`
     - `primitives/css/ui-kit`

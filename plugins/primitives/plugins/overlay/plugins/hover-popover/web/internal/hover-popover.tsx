@@ -204,6 +204,11 @@ export function HoverPopover({
         padding={padding}
         maxHeight={maxHeight}
         className={contentClassName}
+        // A hover card belongs beside its trigger, on a phone too: a tap
+        // reveals it and the next tap follows the trigger, which a sheet's
+        // scrim would cover (and under a mouse, the scrim would read as
+        // leaving the trigger and close it).
+        phone="anchored"
         // A hover or touch open must not steal focus from wherever it is; a
         // keyboard open lands on the panel's first control.
         initialFocus={() => openedBy === "keyboard"}

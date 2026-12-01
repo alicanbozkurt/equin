@@ -22,6 +22,11 @@ import type { Passthrough } from "@plugins/primitives/plugins/passthrough/core";
 import { IconScopeProvider } from "@plugins/ui/plugins/icons/web";
 import { usePortalThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/portal-theme-scope";
 import { useSizeMotion } from "@plugins/primitives/plugins/css/plugins/motion/web";
+import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
+import {
+  SheetTop,
+  sheetMover,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sheet-form";
 
 /**
  * The floating panel an element sits in, or null when it is in none — for
@@ -128,6 +133,20 @@ export interface OverlayPanelProps extends Passthrough<HTMLDivElement> {
    * something else already animates (`FloatingAction`'s morph).
    */
   motion?: boolean;
+  /**
+   * The panel's phone form (`sheet-form.tsx`), decided by the surface that
+   * contains it — never by an app:
+   *
+   * - `popup` — the panel IS the sheet (a popover, a menu, a listbox): full
+   *   width, its top corners rounded, a grabber strip on top, rising from the
+   *   bottom edge and dragged down by the grabber, at most 85% of the screen
+   *   above the keyboard, its bottom clear of the home bar.
+   * - `body` — the panel is the body of a sheet whose popup moves and sizes
+   *   itself (a dialog): the same chrome, the popup's motion and height.
+   *
+   * Omitted: the floating panel. The width role does not apply to a sheet.
+   */
+  sheet?: "popup" | "body";
   /** Landing spot for a consumer override — always the LAST `cn()` argument. */
   className?: string;
   children?: React.ReactNode;
@@ -146,6 +165,7 @@ export function OverlayPanel({
   footer,
   rows = false,
   motion = true,
+  sheet,
   className,
   children,
   ref,
@@ -210,6 +230,7 @@ export function OverlayPanel({
       // Names the box as a floating panel, so something hung off a row INSIDE
       // it can find the panel's edge (a hover card placed beside its menu).
       data-overlay-panel=""
+      {...(sheet === "popup" ? sheetMover : {})}
       data-fade-top={top ? "" : undefined}
       data-fade-bottom={bottom ? "" : undefined}
       className={cn(
@@ -222,12 +243,30 @@ export function OverlayPanel({
         // suppresses a scrollbar flash while it goes. A size change is
         // `useSizeMotion`'s (above), never a timing class: nothing
         // transitions unless it names what (`motion/no-dead-timing`).
-        "z-popover origin-(--transform-origin) outline-none data-open:overlay-enter data-ending-style:overlay-exit data-closed:overflow-hidden",
-        POPOVER_WIDTH[width],
+        "z-popover origin-(--transform-origin) outline-none data-closed:overflow-hidden",
+        sheet === undefined
+          ? [
+              "data-open:overlay-enter data-ending-style:overlay-exit",
+              POPOVER_WIDTH[width],
+            ]
+          : [
+              // The sheet's chrome: the whole width (whatever width a caller's
+              // class asks of the floating panel), its top corners rounded,
+              // its bottom edge running under the home bar (a transparent
+              // border the panel's fill paints through, outside the scroller,
+              // so the last row never sits behind the bar).
+              VIEWPORT_INSETS_CLASS,
+              "w-full! max-w-none! rounded-t-3xl rounded-b-none border-b-[length:var(--dock-bottom)] border-b-transparent",
+              // A popup sheet moves itself: up from the bottom edge, down
+              // with the grabber, and down again when it closes; it is at
+              // most 85% of the room above the keyboard.
+              sheet === "popup" &&
+                "sheet-motion data-open:sheet-enter data-ending-style:sheet-exit [--available-height:calc(0.85*(100dvh-var(--keyboard-inset)))]",
+            ],
         POPOVER_PADDING[padding],
         rows && "rail-rows",
         scroll && [
-          POPOVER_MAX_HEIGHT[maxHeight],
+          POPOVER_MAX_HEIGHT[sheet === undefined ? maxHeight : "viewport"],
           "scroll-edge-fade overflow-x-hidden overflow-y-auto part-reset",
         ],
         className,
@@ -243,7 +282,11 @@ export function OverlayPanel({
             panel's edge (see `sideways-scroll.tsx`). */}
         <SidewaysScrollProvider value={false}>
           <OverlayBoundary>
-            {header != null && (
+            {sheet !== undefined && (
+              // A sheet's top strip: the grabber, then the header.
+              <SheetTop header={header} />
+            )}
+            {sheet === undefined && header != null && (
               // `rail-band` for the inline half: it cancels whatever rail the
               // panel is ACTUALLY on and re-applies the panel's TEXT rail, so
               // the rule spans the panel while the title lines up with the

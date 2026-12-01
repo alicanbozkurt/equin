@@ -1,3 +1,5 @@
+import { BottomSheet } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   useCallback,
   useEffect,
@@ -158,6 +160,7 @@ const NO_EXPANDED: ReadonlySet<string> = new Set();
 
 /** A card floating on the map (the side panel is hidden). */
 const FLOATING: CardFrame = { kind: "floating" };
+const SHEET: CardFrame = { kind: "sheet" };
 
 /**
  * A Google place shown in the detail card: the hit, Sonnet's words when it is
@@ -571,7 +574,11 @@ function PlacesSurface({
   // The place card or the detail card: one at a time, in the same spot —
   // drilled into the side panel while it is shown, else floating.
   const cardOpen = showCard || showDetail;
-  const floatingCard = cardOpen && !panelOpen;
+  // On a phone the card is a bottom sheet over the map, the map live behind
+  // it — never a 340px column, and never drilled into the side panel.
+  const phone = useIsPhone();
+  const sheetCard = cardOpen && phone;
+  const floatingCard = cardOpen && !panelOpen && !phone;
   const closeCards = useCallback(() => {
     setSelectedId(null);
     setDetail(null);
@@ -969,7 +976,7 @@ function PlacesSurface({
         place={selected}
         places={places}
         tags={tags}
-        frame={FLOATING}
+        frame={phone ? SHEET : FLOATING}
         onClose={() => setSelectedId(null)}
         onMovePin={() => setPinPick({ kind: "move", place: selected })}
       />
@@ -979,7 +986,7 @@ function PlacesSurface({
         hit={detail.hit}
         pick={detail.pick}
         pageNote={pageNoteOf(detail)}
-        frame={FLOATING}
+        frame={phone ? SHEET : FLOATING}
         onClose={() => setDetail(null)}
         onSave={() => saveDetail(detail)}
       />
@@ -1088,7 +1095,7 @@ function PlacesSurface({
                     // Back to the plain map — `;page` cleared on this same
                     // pane: the layer goes, the camera stays where it rests.
                     onClose={onClosePage}
-                    drill={cardOpen ? drilledCard : null}
+                    drill={cardOpen && !phone ? drilledCard : null}
                     onBack={closeCards}
                   />
                 ) : (
@@ -1104,7 +1111,7 @@ function PlacesSurface({
                   onSelect={openPlace}
                     hover={placeHover}
                   onFit={() => setFitRequest((n) => n + 1)}
-                  drill={cardOpen ? drilledCard : null}
+                    drill={cardOpen && !phone ? drilledCard : null}
                   onBack={closeCards}
                 />
                 ),
@@ -1149,6 +1156,22 @@ function PlacesSurface({
           </Pin>
         ) : null}
       </Presence>
+      {/* Mounted with its card: the card's node is gone the moment it
+          closes, so a sheet sliding out after it would slide out empty (and
+          shrink to its grabber on the way). */}
+      {phone && floatingCardNode !== null ? (
+        <BottomSheet
+          title="Place"
+          open={sheetCard}
+          onOpenChange={(open) => {
+            if (!open) closeCards();
+          }}
+          modal={false}
+          padding="none"
+        >
+          {floatingCardNode}
+        </BottomSheet>
+      ) : null}
       <Presence>
         {ask.conversationId !== null && ask.shown ? (
           <Pin

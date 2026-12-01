@@ -75,6 +75,7 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { SectionDock } from "./components/section-pane";
 import { useSectionPaneCollapsed } from "./components/panels-toggle";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { PlayerHeader } from "./components/player-header";
 import { SongPeek } from "./components/song-peek";
 import { useDockReserve } from "./internal/dock-motion";
@@ -668,9 +669,14 @@ function LinkPreviewLoader({
  */
 function ImmersivePlayer({ title }: { title?: ReactNode } = {}) {
   const [collapsed] = useSectionPaneCollapsed();
+  // On a phone the panel is a sheet over the notes (`SectionDock`): only the
+  // rail takes room.
+  const phone = useIsPhone();
   // Eased on the dock's clock, so the notes (and the capsule over them) give
   // way as the panel unfolds instead of jumping.
-  const right = useDockReserve(collapsed ? RAIL_RESERVE : PANEL_RESERVE);
+  const right = useDockReserve(
+    collapsed || phone ? RAIL_RESERVE : PANEL_RESERVE,
+  );
   // The capsule is the lowest of the top chrome: a display that does not bleed
   // starts under it, so its first row is never drawn beneath the glass.
   const [capsuleRef, capsuleHeight] = useElementSize((s) => s.height);

@@ -9260,15 +9260,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
               - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
               - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-            - Uses: 150 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
+            - Uses: 152 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
               - `primitives/data-view` ×15
               - `apps/places/places-core` ×8
               - `conversations/agent-thread` ×8
               - `map` ×8
               - `network/live/live-state` ×7
               - `primitives/collapsible` ×6
+              - `primitives/css/ui-kit` ×6
               - `network/live` ×5
-              - `primitives/css/ui-kit` ×5
               - `primitives/kept-state` ×5
               - `primitives/overlay/image-viewer` ×4
               - `infra/endpoints` ×3
@@ -9317,6 +9317,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/data-view/floating-toolbar.floatingToolbar`
               - `primitives/dom/auto-scroll.KeepAnchorAcross`
               - `primitives/dom/element-size.useResizeObserver`
+              - `primitives/dom/input-mode.useIsPhone`
               - `primitives/dom/scroll-reveal.revealElement`
               - `primitives/dom/web-storage.defineStore`
               - `primitives/icon-button.IconButton`
@@ -11474,14 +11475,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "sonata-library"
               - `Pane.Register` "sonata-player"
               - `Pane.Register` "sonata-song-peek"
-            - Uses: 104 symbols — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
+            - Uses: 106 symbols — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
               - `primitives/pane` ×14
               - `apps/sonata/document` ×7
               - `network/live` ×7
+              - `primitives/css/ui-kit` ×7
               - `primitives/data-view` ×7
               - `apps/sonata/shell` ×6
               - `network/live/live-state` ×6
-              - `primitives/css/ui-kit` ×6
               - `apps/sonata/player` ×5
               - `infra/endpoints` ×3
               - `primitives/kept-state` ×3
@@ -11511,6 +11512,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/text.Text`
               - `primitives/css/yield.yieldClass`
               - `primitives/dom/element-size.useElementSize`
+              - `primitives/dom/input-mode.useIsPhone`
               - `primitives/dom/web-storage.defineStore`
               - `primitives/editable-field.useEditableField`
               - `primitives/icon-button.IconButton`
@@ -16061,12 +16063,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Apps.Overlay` "Overlay" → `PhoneActionButton`
           - `ThemeEngine.FixedTheme` "Phone action button"
-        - Uses: 30 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
-          - `primitives/css/ui-kit` ×4
+        - Uses: 26 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
           - `primitives/slot-render` ×4
-          - `primitives/dom/viewport-insets` ×3
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
+          - `primitives/css/ui-kit` ×2
           - `apps-core/chrome-theme.chromeTheme`
           - `apps-core/tabs.useTabs`
           - `apps-core.Apps`
@@ -16078,6 +16079,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/dom/input-mode.useIsPhone`
+          - `primitives/dom/viewport-insets.useKeyboardInset`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`
           - `ui/icons.Icon`
@@ -16088,15 +16090,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values): `PhoneActions`
       - Cross-plugin:
         - Uses tokens:
-          - `ui/tokens/color-palette --border`
           - `ui/tokens/color-palette --popover`
           - `ui/tokens/color-palette --popover-foreground`
           - `ui/tokens/color-palette --primary`
           - `ui/tokens/color-palette --primary-foreground`
           - `ui/tokens/color-palette --scrim`
-          - `ui/tokens/density --space-lg`
-          - `ui/tokens/density --space-sm`
-          - `ui/tokens/density --space-xl`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
         - Imported by:
@@ -55662,10 +55660,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Rigid`
               - `rigidClass`
           - Cross-plugin:
-            - Imported by: 160 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
+            - Imported by: 159 plugins — full list in [`plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/rigid/REFERENCE.md)
               - `apps` ×41
               - `conversations` ×29
-              - `primitives` ×23
+              - `primitives` ×22
               - `debug` ×14
               - `tasks` ×10
               - `page` ×8
@@ -56408,10 +56406,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `build/serve-composition`
               - `review`
               - `shell/notifications`
-        - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives, the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
+        - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 22 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses: 23 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `primitives/overlay/popup-open` ×4
               - `primitives/latest-ref` ×2
               - `primitives/select-scope` ×2
@@ -56422,6 +56420,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/after-layout.afterLayout`
               - `primitives/dom/box-presence.generatesBox`
               - `primitives/dom/element-size.useResizeObserver`
+              - `primitives/dom/gestures.useSwipe`
               - `primitives/dom/input-mode.useIsPhone`
               - `primitives/kept-state.useTransient`
               - `primitives/link-gesture.activationProps`
@@ -56433,6 +56432,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DensityControlled`
               - `MenuRowAction`
               - `OverlayPanelProps`
+              - `PhoneForm`
               - `PopoverAnchorLostFault`
               - `PopoverMaxHeight`
               - `PopoverPadding`
@@ -56447,6 +56447,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TooltipSide`
               - `WithTooltipProps`
             - Exports (values):
+              - `BottomSheet`
               - `Button`
               - `ButtonGroup`
               - `buttonTextClassFor`
@@ -56587,9 +56588,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 497 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×120
-              - `primitives` ×116
+              - `primitives` ×115
               - `conversations` ×54
               - `page` ×27
               - `debug` ×25
@@ -58473,6 +58474,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSwipe`
           - Cross-plugin:
             - Imported by:
+              - `primitives/css/ui-kit`
               - `primitives/overlay/image-viewer`
               - `primitives/sortable-list`
           - Core:
@@ -58557,7 +58559,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps-core/app-launcher`
               - `apps-core/phone-actions`
+              - `apps/places/places-map`
               - `apps/prototypes/present`
+              - `apps/sonata/library`
               - `media/player`
               - `phone-window`
               - `primitives/css/ui-kit`
@@ -58813,8 +58817,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Contributes: `Core.Root` → `KeyboardInsetVar`
             - Uses:
-              - `primitives/css/rigid.rigidClass`
-              - `primitives/css/ui-kit.cn`
               - `primitives/dom/render-mode.useBrowserValue`
               - `primitives/dom/web-storage.defineStore`
             - Exports (types): `KeyboardDockProps`
@@ -58830,6 +58832,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps-core/phone-actions`
               - `apps-core/surface`
               - `conversations/conversation-view`
+              - `primitives/css/ui-kit`
               - `primitives/dom/viewport-insets/view-option`
               - `shell/toast`
           - Exemptions:
@@ -58844,6 +58847,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SIMULATED_KEYBOARD_HEIGHT`
               - `VIEWPORT_FRAME_CLASS`
               - `VIEWPORT_INSETS_CLASS`
+          - Test helpers:
+            - Core: `@plugins/primitives/plugins/dom/plugins/viewport-insets/core/testing`
+              - `VIEWPORT_INSET_VARS` — Every variable the insets publish, for the app.css agreement test.
           - Plugins:
             - **`view-option`** — Simulated keyboard in the action bar's view-options popover (developer-only): while on, focusing a text field takes a phone keyboard's height off the bottom of the page, as the real one would — to check what stays above the keyboard on a laptop or in a headless test. Per browser, the phone window included.
               - Web:
@@ -73325,7 +73331,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 375 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+            - Tokens used by: 374 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
               - `apps` ×77
               - `primitives` ×75
               - `conversations` ×50
@@ -73339,8 +73345,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reorder` ×5
               - `review` ×5
               - `shell` ×5
-              - `apps-core` ×4
               - `stats` ×4
+              - `apps-core` ×3
               - `build` ×3
               - `companions` ×3
               - `config_v2` ×3

@@ -89,6 +89,9 @@ export function SearchWithSuggestions({
         collisionAvoidance={{ side: "none" }}
         initialFocus={false}
         finalFocus={false}
+        // Focus stays in the field being typed in: on a phone too the panel
+        // hangs under it, never a sheet whose scrim would cover the field.
+        phone="anchored"
       >
         <div ref={panelRef}>{suggestions.content}</div>
       </PopoverContent>
