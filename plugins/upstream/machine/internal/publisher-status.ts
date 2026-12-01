@@ -15,10 +15,7 @@ import {
 import { MAIN_COMPOSITION_ID } from "@plugins/infra/plugins/namespace/core";
 import { getServerCommit } from "@plugins/build/plugins/server-build-id/server";
 import { _buildRuns } from "@plugins/build/plugins/run-ledger/server";
-import {
-  inflightRunOn,
-  lastClosedRunOn,
-} from "@plugins/build/plugins/run-ledger/machine";
+import { lastClosedRunOn } from "@plugins/build/plugins/run-ledger/machine";
 import { serveValue } from "@plugins/network/plugins/live/machine";
 import {
   readOwnReleases,
@@ -41,7 +38,7 @@ import {
  * what can change it: `main` moving (the unreleased count), a tag created
  * or deleted (a cut, from the endpoint or `./equin version cut` in a
  * terminal: the latest release and the unreleased count), a write to
- * `build_runs` (a build starting or ending), and the backend serving a new
+ * `build_runs` (a build ending), and the backend serving a new
  * build (a restart reads it fresh; an adopted deploy notifies, machine barrel).
  * Nothing GitHub says reaches it: that is `upstream.publication`
  * (./publication.ts), which reads no git. Bundled here, every forwarder
@@ -130,13 +127,14 @@ function isPublisher(root: string): Promise<boolean> {
   return read;
 }
 
-/** The cut's own checks (`./equin version cut`), against main's served build. */
+/**
+ * The cut's own checks (`./equin version cut`), against main's served build.
+ * A main build in flight is not one of them: until it is up, main serves its
+ * last green build, which is what the cut tags.
+ */
 async function readReleasability(root: string): Promise<Releasability> {
   const namespace = runtimeNamespace();
   const target = { only: MAIN_COMPOSITION_ID };
-  const inflight = await inflightRunOn(db, namespace, target);
-  if (inflight.kind === "run")
-    return { kind: "building", commit: inflight.commitHash };
   const commit = await getServerCommit();
   if (commit === null) return { kind: "not-served" };
   const build = await lastClosedRunOn(db, namespace, target, commit);

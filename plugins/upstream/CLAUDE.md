@@ -113,7 +113,7 @@ a **Release 2026.11.17.2** button (the next tag of the day: `.2`, `.3`… are
 normal). Its truth is the `upstream.publisher-status` live value
 (`machine/internal/publisher-status.ts`, main's backend only; `not-publisher`
 everywhere else): git, the served dist's `.build-commit` and main's own
-`build_runs` (`inflightRunOn` / `lastClosedRunOn`, the run ledger's reads the
+`build_runs` (`lastClosedRunOn`, the run ledger's read the
 cut runs too). It recomputes on `main` moving, a tag created or deleted
 (git-watcher's `git-watcher.tags`: a cut through the button or from a
 terminal alike), a `build_runs` write and an adopted deploy. Its git reads
@@ -134,15 +134,18 @@ version cut` in the backend's checkout (main's slot): one implementation,
 every refusal its own (the cut's `CUT_REFUSED_EXIT_CODE`, shown as the toast).
 Any other exit is a crash, thrown — a 5xx, filed as an `endpoint-errors`
 report — never toasted as a refusal. The row only disables it ahead of time, for the
-reason on the commit line: `· main is building 8c1e2f0` (stricter than the cut:
-the served commit is about to be replaced), `· main's last build failed` (its
+reason on the commit line: `· main's last build failed` (its
 build of the served commit; **Open build** opens the run), no finished build on
 record, no known served commit, or the served commit already released. With
 nothing unreleased: `No unreleased commits`, no button. **The row is `ok`**
-— `info`, pulsing (blue, like every row with work under way) while main
-builds or GitHub publishes the release: unreleased commits are a publisher's
-normal state, and a failed build is reported by the build surfaces — the
-commit line says why the release is held back. All the words are
+— `info`, pulsing (blue, like every row with work under way) only while
+GitHub publishes the release: unreleased commits are a publisher's normal
+state, and a failed build is reported by the build surfaces — the commit line
+says why the release is held back. **A main build in flight holds nothing
+back**: main keeps serving its last green build until the new one is up, and
+that served commit is what the cut tags. Main rebuilds after every push, many
+times an hour, so blocking (and pulsing) while it built kept the button
+disabled and the row looking like a release in progress most of the day. All the words are
 `web/internal/releases-view.ts` (pure, tested); the `upstream/releases-row`
 exhibit draws every state.
 
@@ -226,7 +229,7 @@ that cannot run on this database).
 
 ## Plugin reference
 
-- Description: Registers the Upstream merges automation's config (schedule, push policy, model, prompt template) for the Automations pane and Settings → Config. The health report's updates row on a clone: titled by its state — 'equin is out of date' (2026.10.30 → 2026.11.14; info — being behind is not a problem but worth knowing, so the row and the dot are blue and never counted) with a Send agent to update action (the launch popover, filed about the release so it is never filed twice), 'Update in progress' with the merging conversation linked beside its own status chip (info and pulsing while it works, attention while it waits on the user), 'Installing' (info, pulsing) while main rebuilds the merged release, then 'equin is up to date'; a reminder bell in every state (the update reminders config). The update reminder's action (equin-update) on the 'equin is out of date' notification the daily check writes: Send agent to update (the row's launch popover) and Remind me later (Tomorrow / In a week / In a month / Skip this release / Never), each settling the notification. Absent on the canonical repo, before any check, and where upstream has cut no release. On the canonical repo's main instead, the 'equin releases' row (ok — unreleased commits are the normal state; info and pulsing while main builds or GitHub publishes the release): the newest release and when it was cut, the commits on main since it, and a Release <next tag> button that runs `./equin version cut` through main's backend — disabled, with the reason on the commit line, while main builds, when its build of the served commit failed (with Open build), or when the served commit cannot be released for another reason the cut would give. Upstream, portable half: the Upstream merges automation's config registration, the update reminders config, the Upstream task category, and the upstream_release_check table the desktop half records each check of upstream's releases in.
+- Description: Registers the Upstream merges automation's config (schedule, push policy, model, prompt template) for the Automations pane and Settings → Config. The health report's updates row on a clone: titled by its state — 'equin is out of date' (2026.10.30 → 2026.11.14; info — being behind is not a problem but worth knowing, so the row and the dot are blue and never counted) with a Send agent to update action (the launch popover, filed about the release so it is never filed twice), 'Update in progress' with the merging conversation linked beside its own status chip (info and pulsing while it works, attention while it waits on the user), 'Installing' (info, pulsing) while main rebuilds the merged release, then 'equin is up to date'; a reminder bell in every state (the update reminders config). The update reminder's action (equin-update) on the 'equin is out of date' notification the daily check writes: Send agent to update (the row's launch popover) and Remind me later (Tomorrow / In a week / In a month / Skip this release / Never), each settling the notification. Absent on the canonical repo, before any check, and where upstream has cut no release. On the canonical repo's main instead, the 'equin releases' row (ok — unreleased commits are the normal state; info and pulsing while GitHub publishes the release): the newest release and when it was cut, the commits on main since it, and a Release <next tag> button that runs `./equin version cut` through main's backend — disabled, with the reason on the commit line, when its build of the served commit failed (with Open build), or when the served commit cannot be released for another reason the cut would give. Upstream, portable half: the Upstream merges automation's config registration, the update reminders config, the Upstream task category, and the upstream_release_check table the desktop half records each check of upstream's releases in.
 - Web:
   - Contributes:
     - `ConfigV2.WebRegister` "reminders"
@@ -276,7 +279,6 @@ that cannot run on this database).
     - `upstream.release-status` (push, notified)
 - Machine:
   - Uses:
-    - `build/run-ledger.inflightRunOn`
     - `build/run-ledger.lastClosedRunOn`
     - `infra/endpoints.implementMachine`
     - `integrations/github-events.forwarderStatusOf`

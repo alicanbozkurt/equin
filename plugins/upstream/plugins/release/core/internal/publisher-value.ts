@@ -7,11 +7,12 @@ import { cappedList } from "@plugins/packages/plugins/list-bound/core";
  * Whether the commit main serves can be released now — the same questions
  * `./equin version cut` asks, answered from main's backend (its served dist and
  * its own `build_runs`), so the button is disabled for the reason the cut
- * would give. One stricter: while main builds, nothing is offered (the commit
- * it serves is about to be replaced).
+ * would give. A main build in flight holds nothing back: main keeps serving
+ * its last green build until the new one is up, and that is what a cut tags
+ * (main rebuilds after every push, so waiting for a quiet moment would block
+ * the button most of the day).
  *
  * - `ready`       — main serves `commit`, its build passed, no release holds it.
- * - `building`    — a main build is in flight (of `commit`, when it recorded one).
  * - `failed`      — main's newest finished build of the served `commit`
  *                   failed; `runId` opens it.
  * - `no-build`    — main has no finished build of the served `commit` on record.
@@ -25,7 +26,6 @@ import { cappedList } from "@plugins/packages/plugins/list-bound/core";
  */
 export const ReleasabilitySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ready"), commit: z.string() }),
-  z.object({ kind: z.literal("building"), commit: z.string().nullable() }),
   z.object({
     kind: z.literal("failed"),
     commit: z.string(),

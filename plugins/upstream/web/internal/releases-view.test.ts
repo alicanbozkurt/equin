@@ -20,7 +20,7 @@ const ready = (data: PublisherView) =>
   ({ status: "ready", data, refetch }) as const;
 const now = new Date("2026-11-17T14:00:00.000Z");
 const served = "247f2541c0ffee0000000000000000000000beef";
-const building = "8c1e2f0aa000000000000000000000000000cafe";
+const failedCommit = "8c1e2f0aa000000000000000000000000000cafe";
 
 function publisher(
   releasable: Releasability,
@@ -91,23 +91,10 @@ describe("the releases row", () => {
     });
   });
 
-  test("building: disabled, the commit line says so, the dot pulses", () => {
-    const status = publisher({ kind: "building", commit: building });
-    const body = releasesBody(status, now);
-    expect(commitLineParts(body.line).rest).toBe(
-      " unreleased commits · main is building 8c1e2f0",
-    );
-    expect(body.action).toMatchObject({ enabled: false, failedRunId: null });
-    expect(releasesHealth(ready(status))).toMatchObject({
-      state: "info",
-      transitioning: true,
-    });
-  });
-
   test("failed: disabled, with the build to open, still ok", () => {
     const status = publisher({
       kind: "failed",
-      commit: building,
+      commit: failedCommit,
       runId: "build-1",
     });
     expect(releasesHealth(ready(status))).toMatchObject({ state: "ok" });

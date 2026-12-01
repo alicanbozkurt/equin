@@ -53,7 +53,7 @@ export function nextRelease(latest: Publisher["latest"], now: Date): string {
 export interface CommitLine {
   /** `null`: nothing unreleased ("No unreleased commits"). */
   unreleased: number | null;
-  /** Why the release is held back now (" · main is building 8c1e2f0"). */
+  /** Why the release is held back now (" · main's last build failed"). */
   note: string | null;
 }
 
@@ -77,14 +77,6 @@ function heldBack(r: Exclude<Releasability, { kind: "ready" }>): {
   tooltip: string;
 } {
   switch (r.kind) {
-    case "building":
-      return {
-        note:
-          r.commit === null
-            ? "main is building"
-            : `main is building ${shortSha(r.commit)}`,
-        tooltip: "Main is building — you can release once its build passes",
-      };
     case "failed":
       return {
         note: "main's last build failed",
@@ -140,7 +132,7 @@ export function releasesBody(status: Publisher, now: Date): ReleasesBody {
 
 /**
  * The commit line in its parts — the count (drawn strong), the words after it
- * and the note: "142" + " unreleased commits" + " · main is building 8c1e2f0".
+ * and the note: "142" + " unreleased commits" + " · main's last build failed".
  */
 export function commitLineParts(line: CommitLine): {
   count: string | null;
@@ -242,7 +234,7 @@ export function githubPublication(g: GitHubPublication): GitHubPublicationView {
  * problem: they leave the row `ok` — the Release button lives in the glance,
  * not behind a warning colour. A failed build of the served commit stays `ok`
  * too: the build surfaces report that failure, and the commit line says why
- * the release is held back. A build in flight pulses (`info`, transitioning).
+ * the release is held back.
  *
  * What GitHub did with the newest release is the one thing that colours it:
  * a failed publication is `attention`, one in progress pulses (`info`,
@@ -258,24 +250,19 @@ export function releasesHealth(read: Read<PublisherView>): HealthStatus {
   const status = read.data;
   if (status.kind === "not-publisher") return { state: "absent" };
   const subtitle = releasesSubtitle(status.latest);
-  const building =
-    status.unreleased > 0 && status.releasable.kind === "building";
   if (status.github === null)
-    return withPulse(
-      { state: "ok", title: RELEASES_TITLE, summary: subtitle },
-      building,
-    );
+    return { state: "ok", title: RELEASES_TITLE, summary: subtitle };
   const gh = githubPublication(status.github);
   const summary = `${subtitle} · ${gh.words}`;
   if (gh.health === "unknown") return { state: "unknown", summary };
   return withPulse(
     { state: gh.health, title: RELEASES_TITLE, summary },
-    building || gh.pulsing,
+    gh.pulsing,
   );
 }
 
 /**
- * Work under way (main building, GitHub publishing) pulses: an `ok` row
+ * Release work under way (GitHub publishing) pulses: an `ok` row
  * becomes `info`, transitioning — the blue every in-progress row wears (a
  * site deploying, a backup running); an `attention` row keeps its colour.
  */
