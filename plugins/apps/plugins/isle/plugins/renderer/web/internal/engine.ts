@@ -304,6 +304,15 @@ const MOVE_SNAP = 90;
 const MOVE_CELL = 12;
 /** Where the hero stands to climb into a well: this far in front of its anchor. */
 const WELL_FRONT = 30;
+/**
+ * Seconds a click on the ground may still turn out to be a double-click's
+ * first (the OS default double-click interval is 500 ms). While it may, the
+ * walk it set going does not pan the camera, and a double-click teleports to
+ * where that first click aimed.
+ */
+const DOUBLE_CLICK_S = 0.5;
+/** Screen px a double-click's second click may land from its first. */
+const DOUBLE_CLICK_SLOP = 8;
 /** The hop into the well, then the iris closing on it (s). */
 const HOP_S = 0.55;
 const IRIS_S = 0.7;
@@ -604,6 +613,18 @@ export class IsleEngine {
   private dust: { x: number; y: number; t0: number } | null = null;
   /** The hero vanishing here and landing there (a double-click on the ground). */
   private teleport: Teleport | null = null;
+  /**
+   * The last click on the ground that set a walk going: where on screen, the
+   * world point it aimed at (read through the camera of that moment) and when.
+   * A double-click teleports there, whatever the camera did since.
+   */
+  private groundClick: {
+    readonly sx: number;
+    readonly sy: number;
+    readonly x: number;
+    readonly y: number;
+    readonly t: number;
+  } | null = null;
   /** The wells on the map (from the layout). */
   private wells: WellSpot[] = [];
   /** The well the hero is walking to, to climb in. */
@@ -2306,7 +2327,21 @@ export class IsleEngine {
       this.hooks.onRestoreLot(lot);
       return;
     }
+    // the second click of a double-click keeps the first's aim
+    const t = performance.now() / 1000;
+    if (!this.pairedClick(sx, sy, t))
+      this.groundClick = { sx, sy, x: p.x, y: p.y, t };
     this.walkTo(p.x, p.y);
+  }
+
+  /** Whether a click at (sx, sy) at `t` is the second of a pair whose first set a walk going. */
+  private pairedClick(sx: number, sy: number, t: number): boolean {
+    const g = this.groundClick;
+    return (
+      !!g &&
+      t - g.t < DOUBLE_CLICK_S &&
+      Math.hypot(sx - g.sx, sy - g.sy) < DOUBLE_CLICK_SLOP
+    );
   }
 
   /** The campfire's square, when world point `p` is on its stones or flames (a click there stokes it). */
@@ -2376,7 +2411,13 @@ export class IsleEngine {
    */
   private teleportTo(sx: number, sy: number): void {
     if (!this.grid || !this.hero.placed || this.teleport) return;
-    const p = this.toWorld(sx, sy);
+    // where the pair's first click aimed: its walk may have moved the camera since
+    const g = this.groundClick;
+    const p =
+      g && this.pairedClick(sx, sy, performance.now() / 1000)
+        ? { x: g.x, y: g.y }
+        : this.toWorld(sx, sy);
+    this.groundClick = null;
     if (this.onHero(p)) return;
     if (this.campAt(p)) return;
     if (this.hitBuilding(p, performance.now() / 1000)) return;
@@ -4243,8 +4284,10 @@ export class IsleEngine {
     }
     const hero = this.hero;
     // the keys bring the camera back to the hero (and in, if it is far out), then keep it there
+    // — mid-teleport, to where it lands, not where it is vanishing from
     if (this.kbCam && !this.drag && !this.pinch && !m) {
-      this.follow = { x: hero.x, y: hero.y - 40 };
+      const at = this.teleport?.to ?? hero;
+      this.follow = { x: at.x, y: at.y - 40 };
       const zt = 0.75;
       if (cam.z < zt) cam.z += (zt - cam.z) * (1 - Math.exp(-dt * 2.5));
       if (
@@ -4257,7 +4300,9 @@ export class IsleEngine {
       !this.drag &&
       !this.pinch &&
       !this.inertia &&
-      !m
+      !m &&
+      // a walk a click may yet turn into a teleport leaves the camera alone
+      !(this.groundClick && t - this.groundClick.t < DOUBLE_CLICK_S)
     ) {
       // the camera makes room only on an edge the hero is heading toward: one
       // near the left edge walking right comes into view by itself (and a walk
