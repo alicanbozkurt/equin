@@ -28,6 +28,7 @@ import {
   sdkLaunchOptions,
 } from "../../server/internal/launch-options";
 import { currentAgentRow, currentAgentRows } from "./agent-row-lease";
+import { recordLostTurns } from "./lost-turns";
 import { runningAgentIds } from "./agent-processes";
 import {
   followLaunch,
@@ -671,6 +672,8 @@ export const sdkRuntime: ConversationRuntime = {
     const running = await runningAgentIds();
     unresponsive.retain(running);
     const live = await inspectAgents(running);
+    // An agent gone mid-turn without exiting: its turn is recorded stopped.
+    await recordLostTurns(running);
     // The reconciler's pass is also what notices an agent killed outright (its
     // pid file left behind, no watch event).
     recountAgentProcesses();

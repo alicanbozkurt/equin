@@ -11,6 +11,7 @@
 - Cross-plugin:
   - Imported by:
     - `conversations`
+    - `conversations/runtime-sdk`
     - `database/admin`
     - `tasks/proposals`
     - `tasks/tasks-core`

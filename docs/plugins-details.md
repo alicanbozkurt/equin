@@ -25924,6 +25924,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DismissReplySchema`
           - `errorStoppedConversations`
           - `HelloReplySchema`
+          - `INTERRUPTED_ERROR`
           - `limitReached`
           - `mainThreadContextTokens`
           - `nextNudge`
@@ -27473,6 +27474,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `conversations`
+          - `conversations/runtime-sdk`
           - `database/admin`
           - `tasks/proposals`
           - `tasks/tasks-core`

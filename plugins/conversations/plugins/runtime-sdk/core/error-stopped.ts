@@ -23,6 +23,16 @@ export const USAGE_LIMIT_ERROR = "rate_limit";
  */
 export const AUTH_FAILED_ERROR = "authentication_failed";
 
+/**
+ * Not the CLI's: the agent's process ended in the middle of a turn without
+ * exiting (the computer crashed or restarted, the process was killed), so the
+ * turn never finished — its last tool call may have no result. Recorded by
+ * the runtime (`reducer.ts` at the next `started`, `lost-turns.ts` on the
+ * reconciler's pass), so every such conversation is listed with the API-error
+ * stops and resumed by the same Resume / Resume all.
+ */
+export const INTERRUPTED_ERROR = "interrupted";
+
 /** A failure the CLI names no kind for, in words. */
 export const API_ERROR = "API error";
 
@@ -40,7 +50,8 @@ export function stopErrorLabel(error: string | null | undefined): string {
  * The conversations whose agent's turn a failed model request stopped — a
  * usage limit, a server error, a lost connection: the CLI's own notice of it
  * (its synthetic assistant line with an `error`), once its retries gave up —
- * and has not run a turn since: active conversations (starting, working,
+ * or whose agent's process died mid-turn ({@link INTERRUPTED_ERROR}), and
+ * has not run a turn since (a process restart alone runs none): active conversations (starting, working,
  * waiting) whose `conversations_ext_sdk_agent` row holds a `stoppedAt`.
  * Latest stop first. `stopError` is the CLI's kind of failure; `account` is
  * the one the agent ran on (null for an agent started before agents named
@@ -86,6 +97,8 @@ const RESUME_TURN_TEXT = "Continue from where you left off.";
  * again (or asks whether to wait for the reset).
  */
 export function resumeTurnText(stopError: string | null): string {
+  if (stopError === INTERRUPTED_ERROR)
+    return `Your previous turn was cut off: the agent's process ended in the middle of it (the computer crashed or restarted), so the last tool call may not have run or finished — check its effects before relying on it. ${RESUME_TURN_TEXT}`;
   if (stopError === USAGE_LIMIT_ERROR)
     return `Quota is back — the usage limit that stopped you no longer applies. ${RESUME_TURN_TEXT}`;
   return RESUME_TURN_TEXT;
@@ -99,7 +112,7 @@ export const ResumeStoppedResultSchema = z.discriminatedUnion("kind", [
 export type ResumeStoppedResult = z.infer<typeof ResumeStoppedResultSchema>;
 
 /**
- * Resume conversations an API error stopped: send each the resume turn. An
+ * Resume conversations an API error or a lost process stopped: send each the resume turn. An
  * agent a usage limit stopped restarts first on the account a launch picks
  * now (the sdk runtime's send), so the turn runs where there is room. One
  * result per id.

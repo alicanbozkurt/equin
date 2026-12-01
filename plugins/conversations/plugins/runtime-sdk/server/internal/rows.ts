@@ -3,8 +3,10 @@ import {
   eq,
   exists,
   getTableColumns,
+  gt,
   inArray,
   isNotNull,
+  isNull,
   ne,
   sql,
 } from "drizzle-orm";
@@ -63,6 +65,39 @@ export async function sdkConversationIdsOf(
       and(
         eq(_conversations.runtime, "sdk"),
         inArray(_conversations.id, [...ids]),
+      ),
+    );
+  return rows.map((r) => r.id);
+}
+
+/**
+ * This DB's own live sdk conversations (created after `forkedAt`, when the DB
+ * is a fork — a fork's copies of main's rows are main's to judge) whose
+ * projection says a turn is running and that hold no stop yet: the candidates
+ * for a turn lost with its process (`machine/internal/lost-turns.ts`). Which
+ * of them has no process is the runtime's question (the pid file).
+ */
+export async function workingUnstoppedSdkConversationIds(
+  forkedAt: Date | null,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: _conversations.id })
+    .from(_conversations)
+    .innerJoin(
+      sdkAgents.table,
+      eq(sdkAgents.table.conversationId, _conversations.id),
+    )
+    .leftJoin(
+      sdkAgentStops.table,
+      eq(sdkAgentStops.table.conversationId, _conversations.id),
+    )
+    .where(
+      and(
+        eq(_conversations.runtime, "sdk"),
+        inArray(_conversations.status, [...LIVE_STATUSES]),
+        ...(forkedAt ? [gt(_conversations.createdAt, forkedAt)] : []),
+        eq(sdkAgents.table.working, true),
+        isNull(sdkAgentStops.table.stoppedAt),
       ),
     );
   return rows.map((r) => r.id);

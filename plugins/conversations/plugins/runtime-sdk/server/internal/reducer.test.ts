@@ -99,10 +99,55 @@ describe("reduceEvents", () => {
     expect(past.state.stoppedAt).toBeNull();
     expect(past.state.stopError).toBeNull();
 
+    // A restart runs no turn: the stop stays until one does.
     const restarted = reduceEvents(hit.state, [started(6)]);
-    expect(restarted.state.stoppedAt).toBeNull();
+    expect(restarted.state.stoppedAt).toEqual(new Date(end.t));
+    expect(restarted.state.stopError).toBe("rate_limit");
     // An agent started before `started` named its account.
     expect(restarted.state.account).toBeNull();
+  });
+
+  test("a process that died mid-turn is an interrupted stop at the next start", () => {
+    const head = [started(1), turnStarted(2, "go", "p-a"), init(3, "sid-1")];
+    const mid = reduceEvents(EMPTY_PROJECTION, [...head, assistant(4, "a-1")]);
+    expect(mid.state.working).toBe(true);
+    // No `exited`, no `result`: the next line is a new process.
+    const restart = started(5, 43);
+    const after = reduceEvents(mid.state, [restart]);
+    expect(after.state.working).toBe(false);
+    expect(after.state.stoppedAt).toEqual(new Date(restart.t));
+    expect(after.state.stopError).toBe("interrupted");
+    // Resuming it runs a turn: no longer stopped.
+    const resumed = reduceEvents(after.state, [
+      turnStarted(6, "continue", "p-b"),
+    ]);
+    expect(resumed.state.stoppedAt).toBeNull();
+    expect(resumed.state.stopError).toBeNull();
+  });
+
+  test("a process that died at rest, or exited, is no stop", () => {
+    const head = [started(1), turnStarted(2, "go", "p-a"), init(3, "sid-1")];
+    const done = reduceEvents(EMPTY_PROJECTION, [...head, result(4)]);
+    expect(reduceEvents(done.state, [started(5)]).state.stoppedAt).toBeNull();
+    const exited: AgentEvent = {
+      seq: 4,
+      t: at(),
+      kind: "agent",
+      payload: { event: "exited", reason: "shutdown" },
+    };
+    const gone = reduceEvents(EMPTY_PROJECTION, [...head, exited]);
+    expect(reduceEvents(gone.state, [started(5)]).state.stoppedAt).toBeNull();
+  });
+
+  test("a stop already recorded for a lost process keeps its time and kind", () => {
+    const head = [started(1), turnStarted(2, "go", "p-a")];
+    const mid = reduceEvents(EMPTY_PROJECTION, head);
+    const lostAt = new Date(5);
+    const after = reduceEvents(
+      { ...mid.state, stoppedAt: lostAt, stopError: "interrupted" },
+      [started(3)],
+    );
+    expect(after.state.stoppedAt).toEqual(lostAt);
   });
 
   test("an API error the CLI goes on from is no stop", () => {

@@ -8,11 +8,12 @@ import {
   clockStamp,
   type ClockStamp,
 } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
-import type {
-  AgentEvent,
-  AgentLifecycle,
-  DisplayNameUnset,
-  OpenRequest,
+import {
+  INTERRUPTED_ERROR,
+  type AgentEvent,
+  type AgentLifecycle,
+  type DisplayNameUnset,
+  type OpenRequest,
 } from "../../core";
 
 // Event lines → the conversation's projection, plus the side effects the
@@ -78,7 +79,8 @@ export interface AgentProjection {
   /**
    * When a failed model request last stopped the agent's turn — the turn
    * ended (`result`) on an API error (a usage limit, a server error, a lost
-   * connection) — until a turn runs past it or a new process starts.
+   * connection) — or the agent's process died mid-turn (`interrupted`) —
+   * until a turn runs past it.
    */
   stoppedAt: Date | null;
   /** The CLI's kind of that failure (`rate_limit`, `server_error`, …). */
@@ -283,6 +285,18 @@ export function reduceEvents(
             // launch's own prompt is not typed yet (its launch waits for
             // this line before recording it).
             effects.push({ kind: "turns-dropped", at });
+            // The previous process was mid-turn and never wrote `exited` (a
+            // crash, a reboot, a kill): its turn never finished. That is a
+            // stop — listed and resumed like an API error's — unless one is
+            // already recorded (the reconciler's pass may have seen the
+            // process gone first, `lost-turns.ts`). A plain restart keeps
+            // any stop: it runs no turn, only `turn_started` clears one
+            // (2026-12-01: after a crash, opening a conversation resumed its
+            // session at rest and nothing said its turn was cut off).
+            if (s.working && s.stoppedAt === null) {
+              s.stoppedAt = at;
+              s.stopError = INTERRUPTED_ERROR;
+            }
             s.agentPid = p.pid;
             // Its CLI has not answered its initialize yet.
             s.cliReady = false;
@@ -296,8 +310,6 @@ export function reduceEvents(
             s.account = p.account ?? null;
             s.turnIds = p.turnIds === true;
             s.turnError = null;
-            s.stoppedAt = null;
-            s.stopError = null;
             effects.push({
               kind: "launch-phase",
               phase: "agent-started",

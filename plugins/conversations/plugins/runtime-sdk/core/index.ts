@@ -71,6 +71,7 @@ export type { PartialFrame, PartialMessage } from "./partial";
 export {
   API_ERROR,
   errorStoppedConversations,
+  INTERRUPTED_ERROR,
   resumeTurnText,
   ResumeStoppedResultSchema,
   resumeStoppedConversations,

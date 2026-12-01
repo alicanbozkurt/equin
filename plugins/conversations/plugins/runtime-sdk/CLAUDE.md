@@ -134,6 +134,16 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   the same notice for a request it gets past (`Your computer went to sleep
   mid-response`, stop reason `tool_use` — it then runs the tools or asks
   again), so recording it at the notice listed a working agent as stopped.
+- **A turn lost with its process is a stop too** (`interrupted`,
+  `core/error-stopped.ts`): the agent died mid-turn without writing `exited`
+  (a crash, a reboot, a kill). Recorded by whichever sees it first — the
+  reconciler's pass (`machine/internal/lost-turns.ts`, from `list()`: a row
+  `working`, no stop, no pid file, after catching its file up) or the reducer
+  at the next `started` over a `working` projection. So after a crash every
+  cut-off conversation is in the Claude Code row's stopped list with Resume
+  all, and its resume turn says the last tool call may not have finished. A
+  stop lasts until a turn runs (`turn_started`); a process restart alone (a
+  resume on open, an account move) keeps it.
 - **The consumer signals the status reconciler only when the runtime's answer
   moves** (`machine/internal/runtime-info.ts`): `infoOf` is the one derivation
   of what `inspect` reports from a projection, and a batch signals only when
@@ -657,6 +667,7 @@ Gotchas the spike hit:
     - `DismissReplySchema`
     - `errorStoppedConversations`
     - `HelloReplySchema`
+    - `INTERRUPTED_ERROR`
     - `limitReached`
     - `mainThreadContextTokens`
     - `nextNudge`
