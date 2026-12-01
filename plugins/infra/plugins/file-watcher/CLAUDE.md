@@ -112,7 +112,13 @@ batches its native watch delivers (`shared/delivery-lag.ts`; before any
 debounce, at most one in flight and one per 5 s per instance) as the changed
 path's **ctime → the batch's arrival**. ctime, not mtime: a moved-in or
 `touch -t`'d file keeps an old mtime. A path changed again since it was heard
-is skipped (never 0); one rewritten before it is heard under-reads.
+is skipped (never 0); one rewritten before it is heard under-reads. A symlink
+entry is read as the later of its own ctime and its target's: kqueue opens an
+entry through the link, so a target's write fires it, and the link's ctime
+alone read `/var` (made at the OS install) as 239 days of "delivery"
+(report-1795610730-j1bceo). The ctime is floored to whole ms, the arrival's
+resolution (`Date.now()`): compared raw, a same-millisecond delivery read as
+changed after it arrived and was skipped.
 Only what the native watch reported is timed. An event the engine makes up — a
 follow's re-read `update` after each (re)open, a kqueue children watch's
 listing diffed on its move to FSEvents, a new folder's walk on inotify — goes

@@ -128,9 +128,15 @@ export function createDeliveryLagProbe(
   async function measure(path: string, arrivedAt: number): Promise<void> {
     const ctimeMs = await host.ctimeOf(path);
     if (ctimeMs === null) return;
-    if (ctimeMs > arrivedAt || host.wokeBetween(ctimeMs, arrivedAt)) return;
+    // One resolution on both sides: ctime carries the kernel's sub-ms part,
+    // `arrivedAt` is `Date.now()`, whole ms. Compared raw, a write heard
+    // within the same millisecond (kqueue's usual) read as changed after its
+    // arrival and was skipped — 196 of 200 such writes — so only the slow
+    // deliveries were ever sampled. Floored, the lag under-reads by < 1 ms.
+    const writtenAt = Math.floor(ctimeMs);
+    if (writtenAt > arrivedAt || host.wokeBetween(writtenAt, arrivedAt)) return;
     onSample(
-      splitDeliveryLag(path, ctimeMs, arrivedAt, {
+      splitDeliveryLag(path, writtenAt, arrivedAt, {
         startedAt: host.startedAt,
         armedAt,
       }),

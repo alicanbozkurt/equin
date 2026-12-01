@@ -27,6 +27,7 @@ import {
   kqueueChildrenReserved,
 } from "./kqueue-children";
 import type { FileChangeEvent } from "./registry";
+import type { DeliveryLagSample } from "./delivery-lag";
 
 let dir: string | null = null;
 let staging: string | null = null;
@@ -435,6 +436,40 @@ describe("createFileWatcher: depth children", () => {
       }
     }
   });
+
+  test.skipIf(process.platform !== "darwin")(
+    "a write to a symlink entry's target is timed from the write, not from the link's making",
+    async () => {
+      // kqueue opens the entry through the link, so the target's write fires
+      // it; the link's own ctime (`/var`'s: the OS install) read as 239 days of
+      // delivery, its judged part growing 5 s per sample (report-1795610730-j1bceo).
+      dir = realpathSync(mkdtempSync(join(tmpdir(), "fw-children-link-")));
+      const watched = join(dir, "watched");
+      mkdirSync(watched);
+      const target = join(dir, "target.log");
+      writeFileSync(target, "");
+      const link = join(watched, "link.log");
+      symlinkSync(target, link);
+      await Bun.sleep(1_500); // the link is older than the watch
+      const samples: DeliveryLagSample[] = [];
+      watcher = await createFileWatcher({
+        dirs: [watched],
+        depth: "children",
+        debounceMs: 0,
+        onDeliveryLag: (s) => void samples.push(s),
+        onChange: () => {},
+      });
+      const writtenFrom = Date.now();
+      appendFileSync(target, "x\n");
+      await until(() => samples.length > 0);
+      expect(samples).toHaveLength(1);
+      expect(samples[0]!.path).toBe(link);
+      // The link's ctime would be ~1.5 s before arming: split as before-arm.
+      expect(samples[0]!.beforeArm).toBeUndefined();
+      expect(samples[0]!.writtenAt).toBeGreaterThanOrEqual(writtenFrom - 50);
+      expect(samples[0]!.lagMs).toBeLessThan(1_000);
+    },
+  );
 
   test("hears every write while other directory watches open and close", async () => {
     // Bun's directory watches shared one FSEvents stream, restarted from

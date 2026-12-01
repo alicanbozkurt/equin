@@ -60,7 +60,7 @@ describe("createDeliveryLagProbe", () => {
   test("a write older than the watch's arming is split, not timed as delivery", async () => {
     const file = join(dir, "a.jsonl");
     await writeFile(file, "x\n");
-    const ctime = (await lstat(file)).ctimeMs;
+    const ctime = Math.floor((await lstat(file)).ctimeMs);
     const samples: DeliveryLagSample[] = [];
     // The process started 1 s after the write, the watch armed 10 s after it,
     // and the write arrived 2 s after arming.
@@ -80,6 +80,23 @@ describe("createDeliveryLagProbe", () => {
         beforeArm: { beforeStartMs: 1000, armMs: 9000 },
       },
     ]);
+  });
+
+  test("a write heard within its own millisecond is sampled, as 0 ms", async () => {
+    // ctime has a sub-ms part, Date.now() none: compared raw, kqueue's usual
+    // same-millisecond delivery read as changed after it arrived and was
+    // skipped, so only slow deliveries were sampled.
+    const file = join(dir, "a.jsonl");
+    await writeFile(file, "x\n");
+    const ctime = (await lstat(file)).ctimeMs;
+    const samples: DeliveryLagSample[] = [];
+    const probe = createDeliveryLagProbe(host, ARMED_LONG_AGO, (s) =>
+      samples.push(s),
+    );
+    probe([{ type: "update", path: file }], Math.floor(ctime));
+    await settle();
+    expect(samples).toHaveLength(1);
+    expect(samples[0]!.lagMs).toBe(0);
   });
 
   test("one sample per interval, and none for a delete-only batch", async () => {
