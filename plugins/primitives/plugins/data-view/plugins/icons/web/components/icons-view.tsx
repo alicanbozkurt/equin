@@ -1,4 +1,5 @@
 import {
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -311,9 +312,15 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
   // rules) BEFORE the early empty-state return.
   const itemActions = props.itemActions as
     ItemActionsDescriptor<unknown> | undefined;
+  // A tile draws its lead and its name, and only those can be edited from it.
+  const editFields = useMemo(
+    () => [...placement.slots.lead, ...placement.slots.title],
+    [placement],
+  );
   const { cluster } = useItemActionZones(itemActions, {
     hasPersistentSlot: true,
     hasPrimarySlot: false,
+    editFields,
   });
 
   const totalCount = sections.reduce((sum, s) => sum + s.count.n, 0);

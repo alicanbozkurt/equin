@@ -1,5 +1,9 @@
 import {
+  createContext,
+  Fragment,
+  useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -26,6 +30,7 @@ import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/eleme
 import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
+import { createPortal } from "react-dom";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
@@ -381,20 +386,92 @@ function useFoldsToFit(
   return enabled && folded;
 }
 
+/** What a {@link RowActionsMenu} inside a folded `⋯` reads: the line under
+ *  the buttons it is drawn into, and how to close the `⋯`. `null` outside a
+ *  fold — the menu then draws nothing. */
+interface FoldedMenu {
+  slot: HTMLElement | null;
+  close: () => void;
+  /** Bumped on every open, so the entries start fresh each time (the
+   *  popover keeps its content mounted while closed). */
+  generation: number;
+}
+const FoldedMenuContext = createContext<FoldedMenu | null>(null);
+
+/**
+ * Entries only a folded `⋯` carries, listed on a line under its buttons —
+ * text rows (`Edit Title`), not icons. Put it among the cluster's children,
+ * anywhere: inside a fold it is drawn under the buttons (a portal into the
+ * fold's menu line, so React events still bubble through the cluster) and
+ * handed `close` (an entry that finishes its job closes the `⋯`). Its
+ * entries remount on every open, so one left half-done starts over.
+ * In a cluster that does not fold (`alwaysVisible`, `onTouch="show"`) it
+ * draws a `⋯` of its own opening just its entries — never unreachable.
+ *
+ * For what the row offers elsewhere by a gesture touch lacks — a field's
+ * hover pencil — so a host passes it only where that gesture is gone
+ * (`useIsTouch()`); a narrow desktop row folding to fit never shows it.
+ */
+export function RowActionsMenu({
+  children,
+}: {
+  children: (close: () => void) => ReactNode;
+}): ReactNode {
+  const fold = useContext(FoldedMenuContext);
+  if (fold === null) {
+    return (
+      <FoldedActions>
+        <RowActionsMenu>{children}</RowActionsMenu>
+      </FoldedActions>
+    );
+  }
+  if (fold.slot === null) return null;
+  return <MenuLine fold={{ ...fold, slot: fold.slot }}>{children}</MenuLine>;
+}
+
+/** The entries, portalled into the fold's menu line (always a portal: the
+ *  caller mounts this only once the line exists). */
+function MenuLine({
+  fold,
+  children,
+}: {
+  fold: FoldedMenu & { slot: HTMLElement };
+  children: (close: () => void) => ReactNode;
+}): ReactNode {
+  return createPortal(
+    <Fragment key={fold.generation}>{children(fold.close)}</Fragment>,
+    fold.slot,
+  );
+}
+
 /**
  * A folded cluster: one trigger in the cluster's place, opening the same
  * buttons in a popover — ONE instance of each, moved, never drawn twice. The
  * popover's content is a portal, but React events still bubble to the row
  * through it, so it stops a press exactly as the cluster does. An open
  * popover holds the cluster revealed (`PopupOpenScope`), and so does any
- * popup an action opens from inside it.
+ * popup an action opens from inside it. A {@link RowActionsMenu} among the
+ * children lists its entries on a line under the buttons.
  */
 function FoldedActions({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [generation, setGeneration] = useState(0);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const menu = useMemo(
+    (): FoldedMenu => ({ slot, close: () => setOpen(false), generation }),
+    [slot, generation],
+  );
+  const onOpenChange = (next: boolean) => {
+    if (next) setGeneration((g) => g + 1);
+    setOpen(next);
+  };
   // A cluster's contributions may all render nothing for this row; a touch
   // `⋯` (always drawn, its buttons unseen until it opens) then says so
   // instead of opening an empty chip.
   return (
     <InlinePopover
+      open={open}
+      onOpenChange={onOpenChange}
       trigger={
         <Button variant="ghost" aspect="icon" aria-label="Actions">
           <Icon icon={foldedIcon} />
@@ -407,25 +484,36 @@ function FoldedActions({ children }: { children: ReactNode }) {
       padding="2xs"
     >
       <Stack
-        direction="row"
         gap="none"
-        align="center"
+        align="stretch"
         className={CLUSTER_TONE}
         data-folded-actions=""
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
+        // Typing in an entry (a field's editor) must not reach the row
+        // either: React bubbles through the portal, and a card or tile opens
+        // on Enter / Space and roves on the arrows. Escape still travels, so
+        // the popover's dismissal sees it.
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") e.stopPropagation();
+        }}
       >
-        <ControlSizeProvider size="xs">{children}</ControlSizeProvider>
-        <Text
-          variant="caption"
-          tone="muted"
-          className={cn(
-            insetClass({ x: "xs" }),
-            "[[data-folded-actions]:has(button,a[href],input)_&]:hidden",
-          )}
-        >
-          No actions
-        </Text>
+        <Stack direction="row" gap="none" align="center">
+          <FoldedMenuContext.Provider value={menu}>
+            <ControlSizeProvider size="xs">{children}</ControlSizeProvider>
+          </FoldedMenuContext.Provider>
+          <Text
+            variant="caption"
+            tone="muted"
+            className={cn(
+              insetClass({ x: "xs" }),
+              "[[data-folded-actions]:has(button,a[href],input)_&]:hidden",
+            )}
+          >
+            No actions
+          </Text>
+        </Stack>
+        <div ref={setSlot} data-row-actions-menu="" className="empty:hidden" />
       </Stack>
     </InlinePopover>
   );

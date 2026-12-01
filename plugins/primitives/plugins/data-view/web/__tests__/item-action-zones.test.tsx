@@ -80,7 +80,7 @@ function mount(
 ) {
   const { Actions, plugin } = setup(contributions);
   function View(): ReactNode {
-    const zones = useItemActionZones(Actions, opts);
+    const zones = useItemActionZones(Actions, { ...opts, editFields: [] });
     return (
       <>
         <Arms name="cluster" arms={zones.cluster} row={row} />

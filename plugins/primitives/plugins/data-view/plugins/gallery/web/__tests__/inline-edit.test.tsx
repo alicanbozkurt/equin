@@ -1,5 +1,12 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { cleanup, render, fireEvent } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  fireEvent,
+  screen,
+} from "@testing-library/react";
+import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { useState, type ReactNode } from "react";
 import {
   PluginProvider,
@@ -156,5 +163,60 @@ describe("data-view gallery inline cell editing", () => {
     expect(getByText("memo")).toBeTruthy();
     expect(getByText("beta")).toBeTruthy();
     expect(container.textContent).not.toContain("Empty");
+  });
+});
+
+describe("data-view gallery — on touch, a card's fields edit from its ⋯", () => {
+  afterEach(() => setTouchMode("auto"));
+
+  it("draws no pencil; the ⋯ lists Edit <field> and opens its editor", () => {
+    act(() => setTouchMode("on"));
+    const onEdit = vi.fn();
+    render(
+      <PluginProvider plugins={[plugin]}>
+        <GalleryView
+          {...(renderProps([
+            {
+              id: "name",
+              label: "Name",
+              type: "text",
+              value: (r) => r.name,
+              onEdit,
+            },
+            {
+              id: "tag",
+              label: "Tag",
+              type: "text",
+              value: () => "fixed",
+            },
+          ]) as DataViewRenderProps<unknown>)}
+        />
+      </PluginProvider>,
+    );
+    // No pencil beside the value at rest: the card has no item actions, yet
+    // its ⋯ exists for the editable field.
+    expect(screen.queryByRole("button", { name: "Edit Name" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    // Only the editable field is offered.
+    expect(screen.queryByRole("button", { name: "Edit Tag" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Name" }));
+    const input = screen.getByLabelText("cell-editor");
+    fireEvent.change(input, { target: { value: "beta" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onEdit).toHaveBeenCalledWith({ id: "1", name: "alpha" }, "beta");
+  });
+
+  it("draws no ⋯ for a card with nothing to edit and no actions", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <PluginProvider plugins={[plugin]}>
+        <GalleryView
+          {...(renderProps([
+            { id: "name", label: "Name", type: "text", value: (r) => r.name },
+          ]) as DataViewRenderProps<unknown>)}
+        />
+      </PluginProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
   });
 });

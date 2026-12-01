@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { useState, type ReactNode } from "react";
 import {
   act,
   cleanup,
@@ -7,7 +8,11 @@ import {
   screen,
 } from "@testing-library/react";
 import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
-import { RowActions, rowActionsAnchor } from "../internal/row-actions";
+import {
+  RowActions,
+  RowActionsMenu,
+  rowActionsAnchor,
+} from "../internal/row-actions";
 
 afterEach(cleanup);
 
@@ -354,5 +359,110 @@ describe("RowActions — on touch, a hover cluster is one visible ⋯", () => {
     );
     expect(screen.getByTestId("act")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
+  });
+});
+
+describe("RowActionsMenu — entries only a fold carries", () => {
+  afterEach(() => setTouchMode("auto"));
+
+  const menu = (
+    <RowActionsMenu>
+      {(close) => (
+        <button data-testid="entry" onClick={close}>
+          Edit Title
+        </button>
+      )}
+    </RowActionsMenu>
+  );
+
+  it("is listed under the buttons once the touch ⋯ opens, and closes it", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions>
+          {menu}
+          {action}
+        </RowActions>
+      </div>,
+    );
+    expect(screen.queryByTestId("entry")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    const entry = screen.getByTestId("entry");
+    // Its own line after the buttons, whatever its place among the children.
+    const line = entry.closest("[data-row-actions-menu]");
+    expect(line).not.toBeNull();
+    expect(
+      screen.getByTestId("act").compareDocumentPosition(line!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const more = screen.getByRole("button", { name: "Actions" });
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(entry);
+    // Closed (its content stays latched, hidden — the popover's rule).
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("draws nothing in an unfolded cluster", () => {
+    render(
+      <div className={rowActionsAnchor}>
+        <span>plain</span>
+        <RowActions>
+          {menu}
+          {action}
+        </RowActions>
+      </div>,
+    );
+    expect(screen.getByTestId("act")).toBeTruthy();
+    expect(screen.queryByTestId("entry")).toBeNull();
+  });
+
+  it("draws a ⋯ of its own in a cluster that does not fold", () => {
+    act(() => setTouchMode("on"));
+    render(
+      <div className={rowActionsAnchor}>
+        <button>label</button>
+        <RowActions pin={null} alwaysVisible>
+          {action}
+          {menu}
+        </RowActions>
+      </div>,
+    );
+    expect(screen.getByTestId("act")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getByTestId("entry")).toBeTruthy();
+  });
+
+  it("keeps typing in an entry from reaching the row, and starts over on reopen", () => {
+    act(() => setTouchMode("on"));
+    let rowKeys = 0;
+    function Draft(): ReactNode {
+      const [typed, setTyped] = useState(false);
+      return typed ? (
+        <span data-testid="half-done" />
+      ) : (
+        <input aria-label="draft" onChange={() => setTyped(true)} />
+      );
+    }
+    render(
+      <div className={rowActionsAnchor} onKeyDown={() => rowKeys++}>
+        <button>label</button>
+        <RowActions>
+          {action}
+          <RowActionsMenu>{() => <Draft />}</RowActionsMenu>
+        </RowActions>
+      </div>,
+    );
+    const more = screen.getByRole("button", { name: "Actions" });
+    fireEvent.click(more);
+    const input = screen.getByLabelText("draft");
+    fireEvent.keyDown(input, { key: " " });
+    expect(rowKeys).toBe(0);
+    fireEvent.change(input, { target: { value: "x" } });
+    expect(screen.getByTestId("half-done")).toBeTruthy();
+    fireEvent.click(more);
+    fireEvent.click(more);
+    expect(screen.queryByTestId("half-done")).toBeNull();
+    expect(screen.getByLabelText("draft")).toBeTruthy();
   });
 });

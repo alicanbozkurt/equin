@@ -18,6 +18,7 @@ import {
 import {
   DataViewGroupHeader,
   DROP_TARGET_RING,
+  drawnFields,
   DROP_TARGET_WASH,
   DropBackground,
   EditableTreeLabel,
@@ -455,13 +456,6 @@ export function NestedTableView(
   // An outline is a tree's look: like a tree row, it reserves no permanent
   // region for actions (a sidebar's labels keep the width), so the persistent
   // zone demotes to the hover cluster there.
-  const {
-    cluster: { atRest: persistent, revealed },
-  } = useItemActionZones(itemActions, {
-    hasPersistentSlot: options.presentation !== "outline",
-    hasPrimarySlot: false,
-  });
-
   // Columns are the view's placement. The lead renders in the tree head's
   // icon slot; the title is the label column; trail and edge are the columns.
   const placement = usePlacement(
@@ -471,6 +465,14 @@ export function NestedTableView(
     NESTED_SLOTS,
   );
   const { slots } = placement;
+  const editFields = useMemo(() => drawnFields(placement), [placement]);
+  const {
+    cluster: { atRest: persistent, revealed },
+  } = useItemActionZones(itemActions, {
+    hasPersistentSlot: options.presentation !== "outline",
+    hasPrimarySlot: false,
+    editFields,
+  });
   const leadingField = slots.lead[0];
   const primaryField = slots.title[0];
   const columnFields = useMemo(

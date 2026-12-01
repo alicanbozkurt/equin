@@ -149,10 +149,9 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
   );
   // `cover: true` — a leading thumbnail column, when the surface is covered
   // (the cover field it is drawn from is then no column of its own).
+  const drawnAll = useMemo(() => drawnFields(placement), [placement]);
   const covers =
-    options.cover === true
-      ? resolveCover(drawnFields(placement), props.cover)
-      : null;
+    options.cover === true ? resolveCover(drawnAll, props.cover) : null;
   const thumb = covers?.hasCovers ? covers : null;
   // A table row HAS a permanent per-row region — the reserved trailing track —
   // so persistent-zone actions stay painted at rest there, ahead of the
@@ -166,6 +165,7 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
   } = useItemActionZones(itemActions, {
     hasPersistentSlot: true,
     hasPrimarySlot: thumb !== null,
+    editFields: drawnAll,
   });
   const sections = useDataViewSections(
     props.rows,

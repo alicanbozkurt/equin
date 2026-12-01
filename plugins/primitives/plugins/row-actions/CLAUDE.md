@@ -53,6 +53,18 @@ untouched. Every placement keeps working: a card's hover arm becomes a `⋯`
 float chip beside its at-rest arm. A cluster that is ONE main verb (a card's primary
 Play) passes `onTouch="show"`: on touch its buttons are drawn at rest instead.
 
+### `RowActionsMenu`: entries only the fold carries
+
+A `<RowActionsMenu>{(close) => …}</RowActionsMenu>` among the cluster's
+children is drawn **only inside a fold**, on a line of its own under the
+buttons (a portal into the fold's menu line, so React events still bubble
+through the cluster), and handed `close` to shut the `⋯` once an entry has
+done its job; unfolded it draws nothing. It holds text entries for what the
+row offers by a gesture touch lacks — DataView's "Edit <field>" for the
+pencil that hovers beside each value — so a host passes it only on touch
+(`useIsTouch()`): a narrow desktop row that folds to fit must not grow a
+menu the hover cluster never had.
+
 ## This plugin owns no button — put plain `IconButton`s in the cluster
 
 The cluster applies `ControlSizeProvider size="xs"` and a muted resting tone
@@ -213,6 +225,7 @@ each, moved, never drawn twice — and unfolds once the row has room again.
   - Exports (values):
     - `RowActions`
     - `rowActionsAnchor`
+    - `RowActionsMenu`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --muted-foreground`

@@ -1755,6 +1755,15 @@ focusable. `EditableCell` owns this for every view; the pencil is always mounted
 (no reflow). Exception: the **nested table's primary label** keeps select-then-edit
 (`EditableTreeLabel`).
 
+**On touch there is no pencil** (nothing hovers, so one would sit at rest on
+every value). The row's `⋯` lists **"Edit <field>"** for each field the view
+draws that is editable on that row (`FieldEditEntries`, in row-actions'
+`RowActionsMenu`); a tap puts that field's own editor in the sheet, a commit
+writes back and closes it. Wired once in `useItemActionZones` — its required
+`editFields` (the fields the view draws) — so every view gets it, and a row
+with no item actions still gets its `⋯` when it has an editable field.
+Desktop is unchanged.
+
 ### Where a row goes, declared by its owner (`CollectionRowActivation`)
 
 `DataViewSlots.CollectionRowActivation({ id, owner, useActivation })` declares once
@@ -1929,10 +1938,12 @@ Desktop is unchanged.
   left out with its separator — so a column most rows leave empty costs
   nothing. No column header (the toolbar's Sort sorts), no column widths.
   The meta line is **read-only**: a pencil per value made every phone row
-  busy; the record's own pane edits its fields, and the title keeps its
-  select-then-edit (`table/web/internal/title-cell.tsx`, `PhoneTitleCell`).
+  busy; its fields edit from the row's `⋯` ("Edit <field>", see "The click
+  belongs to the row"), and the title keeps its select-then-edit too
+  (`table/web/internal/title-cell.tsx`, `PhoneTitleCell`).
 - **Tree indent**: 12px a level (`--tree-indent`, set on the nested table).
-- **Row actions**: the ⋯ at rest (row-actions' touch fold).
+- **Row actions**: the ⋯ at rest (row-actions' touch fold), which also lists
+  "Edit <field>" for the row's editable fields (on touch at any width).
 - **Selection**: long-press, see [Checkbox multi-select](#checkbox-multi-select-selection).
 - **Group headers**: at least the 44px hit size on touch (`SectionHeaderRow`
   `metrics="group-header"`).
@@ -2097,8 +2108,9 @@ many.
 
 Each action is an `ItemActionCell`.
 
-Views call `useItemActionZones(itemActions, { hasPersistentSlot, hasPrimarySlot })`
-(both **required** — a new view must answer) →
+Views call `useItemActionZones(itemActions, { hasPersistentSlot, hasPrimarySlot, editFields })`
+(all **required** — a new view must answer; `editFields` is the fields it
+draws, offered as touch "Edit <field>" entries in the revealed arm) →
 `{ cluster: { atRest, revealed }, primary: { atRest, revealed } | null }`.
 
 - No persistent slot ⇒ everything in `cluster.revealed` (demoted, **never
@@ -2699,7 +2711,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 155 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 158 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×24
     - `primitives/css/ui-kit` ×17
     - `primitives/data-view/view-core` ×11
@@ -2708,25 +2720,26 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/control-panel` ×4
     - `primitives/css/sticky/stack` ×4
     - `primitives/rank-reorder` ×4
+    - `primitives/css/spacing` ×3
     - `primitives/css/text` ×3
     - `primitives/css/toggle-chip` ×3
     - `primitives/kept-state` ×3
     - `primitives/pane` ×3
+    - `primitives/row-actions` ×3
     - `config_v2` ×2
     - `primitives/collapsible` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/overlay` ×2
     - `primitives/css/row` ×2
-    - `primitives/css/spacing` ×2
     - `primitives/css/status-dot` ×2
     - `primitives/css/sticky` ×2
     - `primitives/cursor-pagination` ×2
     - `primitives/dom/auto-scroll` ×2
     - `primitives/dom/element-size` ×2
+    - `primitives/dom/input-mode` ×2
     - `primitives/hover-reveal` ×2
     - `primitives/latest-ref` ×2
     - `primitives/loading` ×2
-    - `primitives/row-actions` ×2
     - `primitives/search` ×2
     - `primitives/shortcuts` ×2
     - `primitives/sortable-list` ×2
@@ -2748,7 +2761,6 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/surface.Surface`
     - `primitives/css/yield.yieldClass`
     - `primitives/dom/in-view.createInViewWatcher`
-    - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/icon-button.IconButton`

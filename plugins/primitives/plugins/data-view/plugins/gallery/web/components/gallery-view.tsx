@@ -1,5 +1,5 @@
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
-import { type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   Button,
   cn,
@@ -142,13 +142,6 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   // Documented cast boundary: itemActions arrives type-erased.
   const itemActions = props.itemActions as
     ItemActionsDescriptor<unknown> | undefined;
-  // The card has both slots: an at-rest chip on the cover (the resting
-  // actions) and the cover's primary button. Resolved unconditionally (hooks
-  // rules) BEFORE the early empty-state return.
-  const zones = useItemActionZones(itemActions, {
-    hasPersistentSlot: true,
-    hasPrimarySlot: true,
-  });
   // Where every field goes (the surface's recipe and pins, the user's
   // Properties); sort / filter / search above keep using the full fields.
   const placement = usePlacement(
@@ -157,6 +150,15 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     props.placement,
     GALLERY_SLOTS,
   );
+  const drawn = useMemo(() => drawnFields(placement), [placement]);
+  // The card has both slots: an at-rest chip on the cover (the resting
+  // actions) and the cover's primary button. Resolved unconditionally (hooks
+  // rules) BEFORE the early empty-state return.
+  const zones = useItemActionZones(itemActions, {
+    hasPersistentSlot: true,
+    hasPrimarySlot: true,
+    editFields: drawn,
+  });
 
   // Documented cast boundary: creators arrives type-erased via render props.
   const creators = props.creators as CreateOption[] | undefined;
@@ -190,7 +192,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
 
   // Hiding the cover field hides the covers; hiding a text field drops its
   // line.
-  const covers = resolveCover(drawnFields(placement), props.cover);
+  const covers = resolveCover(drawn, props.cover);
   const cardFields: CardFields<unknown> = cardFieldsOf(placement);
   const visualLead =
     cardFields.lead !== undefined &&

@@ -503,6 +503,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     () => resolveListLeading(placement, cover, rowChrome),
     [placement, cover, rowChrome],
   );
+  const drawn = useMemo(() => drawnFields(placement), [placement]);
   // A list row has no permanent trailing region (a reserved one would take width
   // from the title in the app's narrowest surfaces), so EVERY cluster action —
   // persistent zone included — renders in the one hover cluster. The primary
@@ -514,6 +515,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   } = useItemActionZones(itemActions, {
     hasPersistentSlot: false,
     hasPrimarySlot: layout.thumbnail !== null,
+    editFields: drawn,
   });
   // Row detail (`options.detail`): which rows are open is the view's expand
   // map — the one home for per-row disclosure state.

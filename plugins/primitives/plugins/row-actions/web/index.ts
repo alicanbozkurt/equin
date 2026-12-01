@@ -2,6 +2,7 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 
 export {
   RowActions,
+  RowActionsMenu,
   rowActionsAnchor,
   type RowActionsProps,
 } from "./internal/row-actions";

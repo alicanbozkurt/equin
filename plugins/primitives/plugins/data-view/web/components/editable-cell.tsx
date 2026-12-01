@@ -16,6 +16,7 @@ import {
 import type { FieldDef, FieldValue } from "../index";
 import type { useResolveCellEditor } from "../index";
 import { symbol } from "@plugins/ui/plugins/icons/core";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 
 const editIcon = symbol("edit");
 
@@ -72,6 +73,11 @@ export function isFieldValueEmpty<TRow>(
  * with pointer-events, so the hidden pencil is never an invisible click-target
  * sitting over the row.
  *
+ * On touch nothing hovers, so a pencil would sit at rest beside every value
+ * of every row and card. There is none: the row's `⋯` lists "Edit <field>"
+ * for each editable field it draws (`useItemActionZones`' `editFields`,
+ * `FieldEditEntries`), the one touch path into the same editors.
+ *
  * `display` picks the box: `"block"` is the row/table cell (a block-level flex
  * line, the value yielding so the pencil stays visible when the value is
  * longer than its track); `"inline"` flows inside a text run.
@@ -84,6 +90,7 @@ function ReadAffordance(props: {
   onEdit: (e: MouseEvent) => void;
 }): ReactNode {
   const inline = props.display === "inline";
+  const touch = useIsTouch();
   const value = (
     <Text
       as={inline ? "span" : "div"}
@@ -100,7 +107,7 @@ function ReadAffordance(props: {
       )}
     </Text>
   );
-  const pencil = (
+  const pencil = touch ? null : (
     // `xs` is the row-affordance density (the same one `RowActions` applies):
     // this is chrome sitting inside a line of data, not a control of its own.
     <ControlSizeProvider size="xs">

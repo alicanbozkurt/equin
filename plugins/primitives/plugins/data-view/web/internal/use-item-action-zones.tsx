@@ -1,11 +1,19 @@
 import { useMemo, type ReactNode } from "react";
+import { RowActionsMenu } from "@plugins/primitives/plugins/row-actions/web";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import type {
+  FieldDef,
   ItemActionEntry,
   ItemActionsDescriptor,
   ItemActionTarget,
   ItemActionZone,
 } from "../../core";
 import { itemActionCanRest } from "./item-action-rest";
+import {
+  FieldEditEntries,
+  hasFieldEditor,
+} from "../components/field-edit-entries";
+import { useResolveCellEditor } from "../cell-editor-slot";
 
 /** Renders one arm's actions for one row (`null` arm = nothing can land there). */
 export type ItemActionRender<TRow> = (p: ItemActionTarget<TRow>) => ReactNode;
@@ -39,7 +47,7 @@ const CLUSTER_ZONES_WITH_PRIMARY: readonly ItemActionZone[] = [
 ];
 const PRIMARY_ZONES: readonly ItemActionZone[] = ["primary"];
 
-const NO_ARMS = { atRest: null, revealed: null } as const;
+const NO_FIELDS: readonly FieldDef<unknown>[] = [];
 
 /**
  * The ONE mapping from an action's declared {@link ItemActionZone} onto a view.
@@ -55,8 +63,13 @@ const NO_ARMS = { atRest: null, revealed: null } as const;
  *   (`itemActionRests`): `atRest` draws those resting for THIS row, `revealed`
  *   the rest. Each arm is `null` when no contribution could ever land in it.
  * - More than one `"primary"` contribution throws: a row has one main verb.
+ * - **`editFields`** — the fields the view draws. On touch, where no pencil
+ *   hovers beside a value (`EditableCell`), the revealed arm also lists an
+ *   "Edit <field>" entry per editable one in the row's folded `⋯`
+ *   (`FieldEditEntries` in a `RowActionsMenu`), so the arm exists for an
+ *   editable row even with no actions. Without touch it is not read.
  *
- * Both flags are **required**: a new view type has to answer them.
+ * All three are **required**: a new view type has to answer them.
  *
  * A hook (it reads the live contribution set): call it ONCE per view render —
  * before any early return — and apply the returned render functions per row.
@@ -64,9 +77,28 @@ const NO_ARMS = { atRest: null, revealed: null } as const;
  */
 export function useItemActionZones<TRow>(
   itemActions: ItemActionsDescriptor<TRow> | undefined,
-  opts: { hasPersistentSlot: boolean; hasPrimarySlot: boolean },
+  opts: {
+    hasPersistentSlot: boolean;
+    hasPrimarySlot: boolean;
+    editFields: readonly FieldDef<unknown>[];
+  },
 ): ItemActionZones<TRow> {
   const { hasPersistentSlot, hasPrimarySlot } = opts;
+  const touch = useIsTouch();
+  const resolveEditor = useResolveCellEditor();
+  const allEditFields = opts.editFields;
+  // Off touch the constant, so the arms below never re-mint for it. On touch
+  // a field is offered only when an entry could open for it (it writes back,
+  // its values are known, its type has an editor), so a view no row can edit
+  // grows no `⋯` that opens onto nothing.
+  const editFields = useMemo(
+    () =>
+      touch
+        ? allEditFields.filter((f) => hasFieldEditor(f, resolveEditor))
+        : NO_FIELDS,
+    [touch, allEditFields, resolveEditor],
+  );
+  const hasEdits = editFields.length > 0;
   const useEntries = itemActions?.useEntries ?? useNoEntries;
   const entries = useEntries();
 
@@ -95,15 +127,39 @@ export function useItemActionZones<TRow>(
     primary !== undefined && itemActionCanRest(primary, true, false);
 
   return useMemo((): ItemActionZones<TRow> => {
-    if (!itemActions) return { cluster: NO_ARMS, primary: null };
+    // The touch-only "Edit <field>" entries, drawn after the row's own
+    // revealed actions — inside the `⋯` they fold into.
+    const withEdits = (
+      actions: ItemActionRender<TRow> | null,
+    ): ItemActionRender<TRow> | null => {
+      if (!hasEdits) return actions;
+      return (p) => (
+        <>
+          {actions?.(p)}
+          <RowActionsMenu>
+            {(close) => (
+              <FieldEditEntries row={p.row} fields={editFields} close={close} />
+            )}
+          </RowActionsMenu>
+        </>
+      );
+    };
+    if (!itemActions) {
+      return {
+        cluster: { atRest: null, revealed: withEdits(null) },
+        primary: null,
+      };
+    }
     const Row = itemActions.Row;
     const zones = demote ? CLUSTER_ZONES_WITH_PRIMARY : CLUSTER_ZONES;
     const cluster: ItemActionArms<TRow> = !hasPersistentSlot
       ? {
           atRest: null,
-          revealed: clusterAny
-            ? (p) => <Row {...p} placement="cluster" zones={zones} />
-            : null,
+          revealed: withEdits(
+            clusterAny
+              ? (p) => <Row {...p} placement="cluster" zones={zones} />
+              : null,
+          ),
         }
       : {
           atRest: clusterCanRest
@@ -117,17 +173,19 @@ export function useItemActionZones<TRow>(
                 />
               )
             : null,
-          revealed: clusterCanReveal
-            ? (p) => (
-                <Row
-                  {...p}
-                  placement="cluster"
-                  zones={zones}
-                  rest={false}
-                  demotePrimary={demote}
-                />
-              )
-            : null,
+          revealed: withEdits(
+            clusterCanReveal
+              ? (p) => (
+                  <Row
+                    {...p}
+                    placement="cluster"
+                    zones={zones}
+                    rest={false}
+                    demotePrimary={demote}
+                  />
+                )
+              : null,
+          ),
         };
     return {
       cluster,
@@ -158,5 +216,7 @@ export function useItemActionZones<TRow>(
     clusterCanReveal,
     hasPrimary,
     primaryCanRest,
+    hasEdits,
+    editFields,
   ]);
 }
