@@ -163,6 +163,24 @@ test("`since` bounds the walk to recent commits", async () => {
   });
 });
 
+// A `main` advance reads only what it added: the commits a walk of the covered
+// tip already offered are excluded, the window bound still applies.
+test("`coveredTip` reads only the commits `main` gained since it", async () => {
+  await withRepo(async (repo) => {
+    await commit(repo, "covered", { conv: "conv-1", push: "push-a" });
+    const covered = (await git(repo, "rev-parse", "HEAD")).trim();
+    await commit(repo, "added-1", { conv: "conv-1", push: "push-b" });
+    await commit(repo, "untrailered");
+    await commit(repo, "added-2", { conv: "conv-2", push: "push-c" });
+
+    const added = await readMainCommits(repo, null, "refs/heads/main", covered);
+    const atCovered = await readMainCommits(repo, null, covered, covered);
+
+    expect(added.map((c) => c.subject)).toEqual(["added-2", "added-1"]);
+    expect(atCovered).toEqual([]);
+  });
+});
+
 test("a repo with no trailer-bearing commits reads as empty, not as a failure", async () => {
   await withRepo(async (repo) => {
     expect(await readMainCommits(repo, null, "refs/heads/main")).toEqual([]);

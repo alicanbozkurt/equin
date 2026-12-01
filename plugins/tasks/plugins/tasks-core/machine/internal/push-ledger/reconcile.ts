@@ -76,6 +76,60 @@ export async function reconcilePushLedger(tip: string): Promise<ReconcileRun> {
   return planAndInsert(commits);
 }
 
+/** What a previous run of this process covered: the tip it walked to and
+ * the commits it left deferred. */
+export interface CoveredRun {
+  readonly tip: string;
+  readonly deferred: readonly TrailerCommit[];
+}
+
+/**
+ * Re-derive the ledger at a NEW tip, from what a run at `covered.tip` left:
+ * the commits `main` gained since (`tip ^covered.tip`), plus that run's
+ * deferred commits re-offered — inside the same walk window a full walk of
+ * `tip` would read.
+ *
+ * Why it writes what `reconcilePushLedger(tip)` would: a full walk reads the
+ * window's commits reachable from `tip`. Those not reachable from
+ * `covered.tip` are exactly the new ones read here. Those reachable from it
+ * were offered by the covered run (or by the runs it itself extended, back to
+ * this process's full walk): each is a row, was deferred (re-offered here —
+ * the deferred set carries forward run to run), or fell out of the window
+ * (which a full walk drops too: the deferred are filtered by the same
+ * `since`). A row leaves `have` only by its attempt's delete cascade —
+ * `reofferDeferred` states that argument. Exact only when `covered.tip` is
+ * an ancestor of `tip` (a deferred commit of a rewound range is no longer on
+ * `main`) — the caller confirms it, and walks the window otherwise.
+ *
+ * Cost: a `main` advance used to re-walk the whole window — 2,342 commits on
+ * Dec 1, 0.65 s of `git log` quiet, 0.5–2 s under load, plus three reads over
+ * every sha — on the read path of every reader racing the advance
+ * (report-1796066104-czqzoe: attempt-work deliveries 1.0–3.5 s after each
+ * main advance). This reads the few commits a push adds: ~25 ms.
+ */
+export async function reconcileFromCovered(
+  tip: string,
+  covered: CoveredRun,
+): Promise<ReconcileRun> {
+  const mainRepoRoot = await ensureMainWorktreeRoot();
+  const newest = await newestPushCommittedAt();
+  const since = ledgerWalkStart(newest, new Date());
+  const added = await readMainCommits(mainRepoRoot, since, tip, covered.tip);
+  const addedShas = new Set(added.map((c) => c.sha));
+  const stillInWindow = covered.deferred.filter(
+    (c) =>
+      !addedShas.has(c.sha) &&
+      (since === null || c.committedAt.getTime() >= since.getTime()),
+  );
+  // `planLedger` takes the walk's order, newest first; the deferred come back
+  // from it oldest first, so order the union as a walk would hand it.
+  return planAndInsert(
+    [...added, ...stillInWindow].sort(
+      (a, b) => b.committedAt.getTime() - a.committedAt.getTime(),
+    ),
+  );
+}
+
 /**
  * Re-offer the commits a walk of the SAME tip left deferred, after this
  * database's attribution set moved (a conversation inserted or moved) — no git.

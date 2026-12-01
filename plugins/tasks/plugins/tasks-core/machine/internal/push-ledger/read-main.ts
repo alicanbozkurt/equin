@@ -16,7 +16,10 @@ import {
  * ref name).
  *
  * `since` bounds the walk; `null` walks the whole history, which is only the
- * right answer for an empty ledger. Throws on any git failure — a failed read
+ * right answer for an empty ledger. `coveredTip`, when given, excludes every
+ * commit reachable from it (`tip ^coveredTip`): the commits a previous walk
+ * of that tip already offered, so a `main` advance reads only what it added.
+ * Throws on any git failure — a failed read
  * must never resolve to "no commits landed", which is the exact absorbable
  * emptiness this design exists to remove.
  */
@@ -24,6 +27,7 @@ export async function readMainCommits(
   mainRepoRoot: string,
   since: Date | null,
   tip: string,
+  coveredTip?: string,
 ): Promise<TrailerCommit[]> {
   const raw = await runGit(
     [
@@ -32,6 +36,7 @@ export async function readMainCommits(
       ...(since ? [`--since=${since.toISOString()}`] : []),
       `--format=${TRAILER_LOG_FORMAT}`,
       tip,
+      ...(coveredTip ? [`^${coveredTip}`] : []),
     ],
     mainRepoRoot,
   );

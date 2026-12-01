@@ -14,17 +14,22 @@
  * as unfinished and, through `task_blocking_v`, kept dependent tasks from
  * launching.
  */
-import { runGit } from "@plugins/primitives/plugins/commit-list/server";
+import {
+  containsCommit,
+  runGit,
+} from "@plugins/primitives/plugins/commit-list/server";
 import { ensureMainWorktreeRoot } from "@plugins/infra/plugins/worktree/server";
 import { lastKnownMainSha } from "@plugins/infra/plugins/git/plugins/git-watcher/server";
 import { withHeavyReadSlot } from "@plugins/infra/plugins/host/plugins/host-read-pool/server";
 import { createSignedMemo } from "@plugins/infra/plugins/git/plugins/git-read-cache/server";
 import { attributionGeneration } from "../../../server/internal/push-ledger/attribution";
-import type { TrailerCommit } from "../../../core";
 import {
+  reconcileFromCovered,
   reconcilePushLedger,
   reofferDeferred,
+  type CoveredRun,
   type ReconcileResult,
+  type ReconcileRun,
 } from "./reconcile";
 
 // The ledger is one global projection of one ref, so the memo has one key. (The
@@ -74,20 +79,47 @@ function ledgerSignature(tip: string): string {
 
 /**
  * The last re-derivation: the tip it covered and the commits it left deferred.
- * The two inputs move at very different costs, so a miss pays for the one
- * that moved: a new tip walks `main` (git, a month of history), a new
- * attribution generation over the SAME tip only re-offers these commits (three
- * indexed reads, no git — `reofferDeferred` says why that is exact). A
- * conversation is inserted at every agent launch (13–16/h on main, Nov 30),
+ * A miss pays for the input that moved, never for a month of history it
+ * already covered: a new tip reads only the commits `main` gained since
+ * (`tip ^last.tip`, plus these deferred re-offered —
+ * `reconcileFromCovered` says why that is exact), a new attribution
+ * generation over the SAME tip only re-offers these commits (three indexed
+ * reads, no git — `reofferDeferred`). Only this process's first run (boot, or
+ * after a failed run) walks the whole window, under a heavy-read slot.
+ *
+ * The tip half: every `main` advance used to re-walk the window (2,342
+ * commits, 0.5–2 s under load on Dec 1), on the path of every reader racing
+ * the advance — attempt-work's loader pulls the ledger first, so each push
+ * held its deliveries 1.0–3.5 s (report-1796066104-czqzoe). The generation
+ * half: a conversation is inserted at every agent launch (13–16/h on main, Nov 30),
  * against a few `main` advances an hour, and the advances are re-derived by the
  * ref reaction off the read path — so before this split nearly every miss a
  * reader paid was a full walk for an attribution change
  * (report-1796054426-8x6g2u: attempt-work opens waiting 0.8–1.0 s on it).
  *
  * Written only by the memo's compute, which runs one at a time for the one
- * key; a throw leaves it as the last successful run left it.
+ * key (overlapping computes are only possible across signatures — see the
+ * compute); a throw leaves it null, so the next miss walks the whole window.
  */
-let lastRun: { tip: string; deferred: readonly TrailerCommit[] } | null = null;
+let lastRun: CoveredRun | null = null;
+
+function fullWalk(tip: string): Promise<ReconcileRun> {
+  return withHeavyReadSlot(() => reconcilePushLedger(tip));
+}
+
+// The incremental read is exact only over history `last.tip` is part of. `main`
+// only fast-forwards, so this is a ~10 ms confirmation; were it ever rewound,
+// the last run's deferred commits could name commits no longer on `main`, so
+// the walk starts over instead.
+async function advanceFrom(
+  tip: string,
+  last: CoveredRun,
+): Promise<ReconcileRun> {
+  const root = await ensureMainWorktreeRoot();
+  return (await containsCommit(tip, last.tip, root)) === true
+    ? reconcileFromCovered(tip, last)
+    : fullWalk(tip);
+}
 
 // A signature hit short-circuits before any heavy slot is acquired, concurrent
 // callers collapse onto one execution, and — the part that matters here — the
@@ -105,10 +137,24 @@ const ledgerMemo = createSignedMemo<ReconcileResult, string>({
   signature: async (_key, tip) => ledgerSignature(tip),
   compute: async (_key, tip) => {
     const last = lastRun;
-    const run =
-      last?.tip === tip
-        ? await reofferDeferred(last.deferred)
-        : await withHeavyReadSlot(() => reconcilePushLedger(tip));
+    let run: ReconcileRun;
+    try {
+      run =
+        last === null
+          ? await fullWalk(tip)
+          : last.tip === tip
+            ? await reofferDeferred(last.deferred)
+            : await advanceFrom(tip, last);
+    } catch (err) {
+      // A partial run only ADDED valid rows, so `last` would still be a true
+      // claim — but the throw may be about `last` itself (its tip no longer
+      // readable), so the next miss assumes nothing and walks the window.
+      lastRun = null;
+      throw err;
+    }
+    // Overlapping computes (a new tip or generation mid-run) each write a
+    // pair they proved; whichever lands last is still a valid starting
+    // point — a later `tip ^olderTip` reads a superset.
     lastRun = { tip, deferred: run.deferred };
     return run.result;
   },
