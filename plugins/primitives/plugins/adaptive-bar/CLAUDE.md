@@ -33,6 +33,10 @@ the widgets via [`action-presentation`](../action-presentation/CLAUDE.md)'s
 - **`spill`** — `overflow-visible` instead of clipping, for a row holding
   something that paints outside the strip (a `CollapsibleWrap` title). The fit is
   unaffected.
+- The default clip keeps the occupants' 44px touch hit areas: on touch the root
+  carries ui-kit's `clip-room-for-hit-areas` (padding by `--hit-reach`, taken
+  back as a negative margin), so the clip edge sits where the areas end and the
+  budget is unchanged. Don't give the bar root a padding or margin class.
 - **`<AdaptiveBar.Collapsed label overflow>`** — every occupant relocates
   unconditionally (for a slot whose layout says "behind a `⋯`").
   - Exception: when only ONE occupant renders, it stays inline at full form,

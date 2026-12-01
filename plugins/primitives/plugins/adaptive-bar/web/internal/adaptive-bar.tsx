@@ -259,8 +259,17 @@ export type AdaptiveBarProps = AdaptiveBarBaseProps &
  * budget so that it is not the one child paying for all the others.
  */
 const BAR_ROOT = "min-w-0 flex-1 whitespace-nowrap";
-/** `panel`/`clip`: what does not fit leaves the row, and the row never spills. */
-const BAR_CLIP = "overflow-hidden";
+/**
+ * `panel`/`clip`: what does not fit leaves the row, and the row never spills.
+ *
+ * The clip is a mechanism (what lets the bar measure and relocate), so on touch
+ * it keeps room for its controls' 44px hit areas instead of cutting them to the
+ * row's box: `clip-room-for-hit-areas` pads the root by the areas' reach and
+ * takes it back as a negative margin. The layout box and the content box stay
+ * what they were, so the fit's budget is unchanged (`insetPx` subtracts the
+ * padding the margin added to the root's width).
+ */
+const BAR_CLIP = "overflow-hidden clip-room-for-hit-areas";
 /** `scroll`: nothing leaves the row; the row itself scrolls. */
 const BAR_SCROLL = "overflow-x-auto";
 /** `spill`: an occupant legitimately paints outside the row (see the prop). */

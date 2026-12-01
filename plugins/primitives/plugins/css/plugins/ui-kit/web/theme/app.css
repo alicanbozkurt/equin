@@ -1287,7 +1287,41 @@
     /* A finger's target: Apple's 44pt, Material's 48dp less its spacing. */
     --hit-min: 2.75rem;
   }
+  :root, [data-theme-scope] {
+    /* How far a `control-*` touch area reaches past its own box at most: half
+     * of what `--hit-min` adds to the shortest control rung (a theme's own,
+     * hence re-read in every scope). A `hit-area` target, drawn smaller than
+     * any control, reaches further. */
+    --hit-reach: max(0px, calc((var(--hit-min) - var(--control-height-xs)) / 2));
+  }
 }
+/* A box that clips (`overflow: hidden`) and holds controls: on touch it keeps
+ * room for their hit areas inside its clip. It pads itself by `--hit-reach` on
+ * every side and takes the same length back as a negative margin, so its
+ * layout box, its content box and everything laid out against them are
+ * unchanged — only the clip edge moves out to where the areas end. The room it
+ * gains over its neighbours passes taps through (`pointer-events: none`, its
+ * children back to `auto`), so its padding never takes a neighbour's tap.
+ * For a clip that is a mechanism (an adaptive bar measuring and relocating its
+ * occupants) rather than a look; a box that may simply stop clipping should.
+ * Nothing changes for a mouse. Sets padding and margin on its own: don't give
+ * the same element a padding or margin utility. Two costs, both of the box
+ * growing past its slot: a host that scrolls (`overflow: auto`) with this box
+ * at its edge and less than `--hit-reach` of padding gains that much scroll;
+ * and the children's `pointer-events: auto` overrides a `none` inherited from
+ * an ancestor — make an inert container `inert`, never `pointer-events: none`. */
+@utility clip-room-for-hit-areas {
+  @variant touch {
+    padding: var(--hit-reach);
+    margin: calc(-1 * var(--hit-reach));
+    --part-out-fill: 0px;
+    --part-out-edge: 0px;
+    pointer-events: none;
+    & > * {
+      pointer-events: auto;
+    }
+  }
+} /* twmerge: standalone -- Touch-only padding and margin that cancel out; never combined with a p/m utility on the same element. */
 
 /* A text field's text is at least 16px on touch: iOS Safari zooms the whole page
  * into a focused field whose text is smaller, and never zooms back. Every role
