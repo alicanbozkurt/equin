@@ -15,8 +15,9 @@ at the options picked on it: `block: #63a5f8`, `swap: #fb923c`,
   verbatim). The picture has its own timeline p. A chapter stands at one place
   on it and holds there while its card is read, or spans a stretch of it: then
   its card is sticky and stays while the scroll plays the stretch (Customize: a
-  feature removed, then the database swapped; Standalone apps: four builds lit
-  one after the other, each for the same stretch). A held step's height is in
+  feature removed, then the database swapped; Standalone apps: three builds lit
+  one after the other, each for the same stretch). The fourth build, the
+  personal system, lights as Personal OS's card comes in. A held step's height is in
   proportion to its stretch's length (`--span`), so every stretch plays at one
   pace.
 - The scroll never runs on a still picture behind a still card: a held card
@@ -30,9 +31,14 @@ at the options picked on it: `block: #63a5f8`, `swap: #fb923c`,
   (`e2e/hover-yields-to-scroll.ts`). Labels never run off the stage, and app
   names never overlap (placed by importance, flipped to their other side, else
   hidden). While a build is shown only the apps it ships keep their names, in
-  the build's orange; a lighter build names itself ("Agent manager (light
-  version)"). The first build lights while Standalone's card comes in, so it
-  is whole as the card sticks.
+  the build's orange; a lighter build names its apps ("Agent manager (light
+  version)"). The personal system's apps keep plain names and the system is
+  named once, by its own orange legend ("Your own system"). The first build
+  lights while Standalone's card comes in, so it is whole as the card sticks.
+  Once the builds show, the shared ground no longer answers the pointer (only
+  an app does).
+- A brick turns ghost (edges only) through a fine dither, never in one frame
+  (`renderer.ts`, the face shader).
 - Where every brick is, is a pure function of p. Only the light plays on its
   own: bricks breathing, a band climbing the towers, the pointer's highlight
   (one plugin up close, a sub-system around the first app, a whole app once the

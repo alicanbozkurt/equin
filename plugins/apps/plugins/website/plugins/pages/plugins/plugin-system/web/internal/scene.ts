@@ -106,24 +106,36 @@ const FAR_UNIT = 1.6;
 /** Foundation layers 0…4, tower, tower accent, swapped-in. */
 const SHADE = [0.62, 0.7, 0.78, 0.86, 0.95, 1.08, 1.18, 1.3] as const;
 const shadeOf = (c: number) => SHADE[c] ?? 1;
-/** Where Customize lets its card go (its span's end): the picture moves on from there at once. */
-function spanEnd(key: string): number {
+function chapterP(key: string): number | readonly [number, number] {
   const P = CHAPTERS.find((c) => c.key === key)?.p;
-  if (P === undefined || !isSpan(P))
+  if (P === undefined) throw new Error(`[plugin-system] no chapter ${key}`);
+  return P;
+}
+function spanOf(key: string): readonly [number, number] {
+  const P = chapterP(key);
+  if (!isSpan(P))
     throw new Error(
       `[plugin-system] chapter ${key} does not span the timeline`,
     );
-  return P[1];
+  return P;
 }
-const CUSTOMIZE_END = spanEnd("customize");
+function pointOf(key: string): number {
+  const P = chapterP(key);
+  if (isSpan(P))
+    throw new Error(`[plugin-system] chapter ${key} spans the timeline`);
+  return P;
+}
+/** Where Customize lets its card go (its span's end): the picture moves on from there at once. */
+const CUSTOMIZE_END = spanOf("customize")[1];
+/** How long one build takes to light, from its nearest brick to its farthest. */
+const BUILD_LIGHT = 0.5;
 /**
- * When the first standalone build starts to light, and how far apart the builds light. The first one lights
- * while Standalone's card comes in, so it is whole as the card sticks (the scroll there runs at about the
- * held card's pace); the others light while the card is held, the last one whole as it lets go. Every build
- * gets the same stretch.
+ * When the first standalone build starts to light: while Standalone's card comes in, so it is whole as the
+ * card sticks. The last build (the personal system) is whole as Personal OS's card arrives; the ones between
+ * light while Standalone's card is held, one equal stretch each.
  */
-const BUILD_AT = 6.5;
-const BUILD_STEP = 0.65;
+const BUILD_AT = spanOf("standalone")[0] - BUILD_LIGHT;
+const BUILD_END = pointOf("personal-os") - BUILD_LIGHT;
 
 export function mountScene(opts: SceneOptions): Scene {
   const { stage, palette } = opts;
@@ -134,6 +146,8 @@ export function mountScene(opts: SceneOptions): Scene {
   const [blockR, blockG, blockB] = palette.block;
   const [swapR, swapG, swapB] = palette.swap;
   const [pickR, pickG, pickB] = palette.pick;
+  const LAST = builds.length - 1;
+  const BUILD_STEP = (BUILD_END - BUILD_AT) / LAST;
 
   const canvas = document.createElement("canvas");
   const labelHost = document.createElement("div");
@@ -154,6 +168,8 @@ export function mountScene(opts: SceneOptions): Scene {
   let swapOut = 0;
   let swapGone = 0;
   let swapIn = 0;
+  /** How far the city has stepped back for the builds. */
+  let m = 0;
   /** How far each build's light has spread, 0…1. */
   const BW = builds.map(() => 0);
   /** How far each build's light has faded, 0…1: every brick at once, so the fade shows from its first step. */
@@ -172,20 +188,43 @@ export function mountScene(opts: SceneOptions): Scene {
       }
     return [lo, hi + 0.68] as const;
   });
+  /** The build lighting a brick most, as of the last litOf. */
+  let litK = -1;
   const litOf = (n: number) => {
     let v = 0;
+    litK = -1;
     for (let k = 0; k < builds.length; k++) {
       const B = builds[k]!;
       const w = BW[k]!;
-      if (w > 0 && B.sel[n])
-        v = Math.max(
-          v,
+      if (w > 0 && B.sel[n]) {
+        const l =
           smooth((lerp(SPREAD[k]![0], SPREAD[k]![1], w) - B.delay[n]!) / 0.68) *
-            (1 - BO[k]!),
-        );
+          (1 - BO[k]!);
+        if (l > v) {
+          v = l;
+          litK = k;
+        }
+      }
     }
     return v;
   };
+  // the personal system is named once, on the left-most piece of its shared ground (text running out into the
+  // open, away from the app names): its apps keep their plain names
+  let mine: Block | null = null;
+  {
+    const S = builds[LAST]!.sel;
+    let best = -1e9;
+    for (const b of blocks) {
+      if (!S[b.i] || b.group >= 0) continue;
+      const bx = b.x + b.w / 2;
+      const by = b.y + b.d / 2;
+      const score = by - bx + 0.2 * (bx + by) + b.z;
+      if (score > best) {
+        best = score;
+        mine = b;
+      }
+    }
+  }
 
   // ---------- camera ----------
   let W = 1;
@@ -347,6 +386,18 @@ export function mountScene(opts: SceneOptions): Scene {
       picked: true,
     },
   ];
+  if (mine) {
+    const b = mine;
+    PINS.push({
+      a: BUILD_AT + LAST * BUILD_STEP,
+      b: Infinity,
+      at: [b.x + b.w / 2, b.y + b.d / 2, b.z + b.h],
+      t: "Your own system",
+      dir: -1,
+      picked: true,
+      alpha: () => (m > 0 ? litOf(b.i) * m : 0),
+    });
+  }
   // chapter 2: the sub-systems around the first app, named
   for (const id of [1, 2, 3, 5, 6]) {
     const S = systems[id]!;
@@ -545,12 +596,13 @@ export function mountScene(opts: SceneOptions): Scene {
         hovTest = (o) => o.group < 0 && o.sys === S.id;
         hovName = S.name;
         hovGloss = S.sub;
-      } else {
+      } else if (p < BUILD_AT) {
         key = "f";
         hovTest = (o) => o.group < 0;
         hovName = "The shared foundation";
         hovGloss = "used by every app";
       }
+      // once the builds show, the ground is what they pick from: only an app answers the pointer
     }
     if (key !== hovKey) {
       // moving from one thing to the next: no blink through dark
@@ -591,15 +643,13 @@ export function mountScene(opts: SceneOptions): Scene {
     swapIn = smooth((p - 4.12) / 0.3);
     // the builds: each lights up outwards from its towers and fades as soon as it is whole, while the next one
     // lights; the last one is whole as the card lets go. The rest steps back from the edge of the city inwards
-    const m = smooth((p - 6.1) / 0.75);
+    m = smooth((p - 6.1) / 0.75);
     const D0 = builds[0]!.delay;
     for (let k = 0; k < builds.length; k++) {
-      BW[k] = clamp01((p - BUILD_AT - k * BUILD_STEP) / 0.5);
+      BW[k] = clamp01((p - BUILD_AT - k * BUILD_STEP) / BUILD_LIGHT);
       // the fade starts while the last bricks still ease in, and runs at full rate from its first step
       BO[k] =
-        k === builds.length - 1
-          ? 0
-          : clamp01((p - BUILD_AT - 0.42 - k * BUILD_STEP) / 0.35);
+        k === LAST ? 0 : clamp01((p - BUILD_AT - 0.42 - k * BUILD_STEP) / 0.35);
     }
     const studA = clamp01((U - 7) / 4) * (1 - smooth((p - 2.4) / 0.45));
     const heroStud = 1 - smooth((p - 1.25) / 0.35);
@@ -865,15 +915,6 @@ export function mountScene(opts: SceneOptions): Scene {
     } else place(hoverLabel, 0, 0, 0);
     // app names, once the city stands
     const shown = smooth((p - 5.85) / 0.15);
-    // the lighter build of an app is named so while it is the one lit
-    let lite = false;
-    for (let k = 0; k < builds.length; k++)
-      if (builds[k]!.lite) {
-        const share = (j: number) => BW[j]! * (1 - BO[j]!);
-        lite =
-          share(k) > 0 &&
-          builds.every((_, j) => j === k || share(j) < share(k));
-      }
     // each name's wish (where, how visible, which side), then laid out without overlaps
     const wants: {
       n: (typeof names)[number];
@@ -886,15 +927,19 @@ export function mountScene(opts: SceneOptions): Scene {
       const { t, l, full } = n;
       let a = shown;
       const lit = m > 0 ? litOf(world.firstOf[t.id]!) : 0;
+      const by = litK;
       // while a build is shown, only the apps it ships keep their names: the others are noise
       if (m > 0) a *= lerp(1, lit, m);
-      // a lit app's name takes the build's colour with its tower
-      const tint = Math.round(lit * m * 20) / 20;
+      // a standalone app's name takes the build's colour with its tower; the personal system's apps keep plain
+      // names (the system is named once, by its own legend)
+      const tint = by === LAST ? 0 : Math.round(lit * m * 20) / 20;
       if (tint !== l.tint) {
         l.tint = tint;
         l.el.style.setProperty("--lit", String(tint));
       }
-      const text = lite && lit > 0 ? `${full} (light version)` : full;
+      // the lighter build of an app is named so, on the apps it lights
+      const text =
+        by >= 0 && builds[by]!.lite ? `${full} (light version)` : full;
       if (l.name.textContent !== text) {
         l.name.textContent = text;
         l.w = 0;

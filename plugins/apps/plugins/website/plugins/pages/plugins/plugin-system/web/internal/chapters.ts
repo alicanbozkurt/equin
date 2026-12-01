@@ -73,14 +73,14 @@ export const CHAPTERS: readonly Chapter[] = [
     name: "Standalone apps",
     title: "Each app can be shipped as standalone.",
     body: "A release is a selection of plugins. Select what one app needs and it ships on its own. Select fewer for a lighter variant.",
-    p: [7, 8.95],
+    p: [7, 8.3],
   },
   {
     key: "personal-os",
     name: "Your own system",
     title: "A personal operating system.",
     body: "equin itself is one more composition: the plugins of every app you want, assembled into one coherent surface. Add or remove any of them, and the system is yours alone.",
-    p: 10,
+    p: 8.95,
   },
 ];
 

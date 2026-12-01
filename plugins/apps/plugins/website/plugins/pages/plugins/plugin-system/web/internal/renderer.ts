@@ -8,7 +8,7 @@ import { CX, CY, RIM } from "./world";
  * The WebGL side of the picture: glass bricks. A face is a dark tint of its
  * brick's colour and lets what is behind it show through; the light is in the
  * edges, which add up where they cross. A brick that is landing, or is left
- * out of a build, is a ghost: edges only (alpha under 0.5).
+ * out of a build, is a ghost: edges only (alpha under 0.3; dithered up to 0.7).
  *
  * One instanced shader draws every box-ish thing: per instance a min corner, a
  * size, a colour (rgb + strength) and a turn around a vertical axis. Two
@@ -71,8 +71,13 @@ const VS = `
 const FACE_FS = `
   uniform float uOpacity;
   varying vec4 vCol; varying vec3 vN;
+  // a 4x4 ordered dither, 0…15/16
+  float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
+  float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
   void main() {
-    if (vCol.a < 0.5) discard;              // a ghost (landing, or left out of a build) is edges only
+    // a ghost (landing, or left out of a build) is edges only. A brick turns ghost through a fine dither
+    // between alphas 0.3 and 0.7, so its face and the edges it hides fade instead of switching in one frame
+    if (vCol.a < 0.3 + 0.4 * (bayer4(gl_FragCoord.xy) + 0.03125)) discard;
     float shade = vN.y > 0.5 ? 1.0 : mix(0.42, 0.62, abs(vN.x));
     gl_FragColor = vec4(vCol.rgb * shade * 0.2, uOpacity);
   }`;
