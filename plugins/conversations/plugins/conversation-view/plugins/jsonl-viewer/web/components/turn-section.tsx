@@ -119,11 +119,15 @@ export function TurnSection({
         <SectionStartProvider value={start}>
           <Sticky
             ref={ref}
-            // Only a PINNED prompt is a weak anchor (it does not move when content
-            // lands above it, so it names the section's start, not the row being
-            // read). Expanded, it is an ordinary row in the flow — the one being
-            // read — and the anchor that keeps it still as older pages land below it.
-            data-pinned-header={expanded ? undefined : ""}
+            // Only a prompt actually STUCK over its turn — its start scrolled
+            // past — is a weak anchor (it does not move when content lands
+            // above it, so it names the section's start, not the row being
+            // read). At its own place in the flow (a jump's end) or expanded,
+            // it is an ordinary row — the one being read — and the anchor that
+            // keeps it still as older pages of its turn land below it. Weak
+            // there, the rows under it were kept instead and the landing page
+            // pushed the prompt back out of view: the jump took several clicks.
+            data-pinned-header={expanded || !scrolledPast ? undefined : ""}
             active={!expanded}
             edge="top"
             layer="nav"
