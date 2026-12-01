@@ -343,9 +343,13 @@ test("the hint's counts: every message seen with an unsubscribe, how many read",
       id: `t-news-${i}` as ThreadId,
       messages: [{ ...m0, id: `m-${i}` as typeof m0.id, unread: i !== 0 }],
     }));
-    await unsubscribeDeriver.summarized!("acc", summaries);
+    await unsubscribeDeriver.summarized!("acc", summaries, {
+      arrived: new Set(),
+    });
     // Seen again, the same messages count once.
-    await unsubscribeDeriver.summarized!("acc", summaries);
+    await unsubscribeDeriver.summarized!("acc", summaries, {
+      arrived: new Set(),
+    });
     const offer = await offerFor(s.f, "t-news");
     expect(offer).toMatchObject({ seen: 10, opened: 1 });
   }));

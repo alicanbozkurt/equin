@@ -5,9 +5,9 @@ Going out, Reading, Purchases, Money, Account & security, Social, Updates —
 or a Gmail label acting as one) or as needing you. Design:
 [`research/2026-12-01-apps-mail-v2-sorting-bundles.md`](../../../../../../research/2026-12-01-apps-mail-v2-sorting-bundles.md).
 Built so far: design tasks 1 (the sort store and stage 1), 3 (stage 2:
-the full read, the Haiku call, the facts, the health row) and 8's data
-(`mail.upcoming`). The hold, the
-Inbox fold and the cards are later tasks.
+the full read, the Haiku call, the facts, the health row), 4 (the 45 s
+hold) and 8's data (`mail.upcoming`). The Inbox fold and the cards are
+later tasks.
 
 **Behind a switch**: Settings → Config → `mail-sorting` › enabled (off).
 While off nothing is sorted and the thread fields are null and not offered
@@ -15,12 +15,12 @@ by the list, so Mail is unchanged.
 
 ## The sort (`core/internal/sort.ts`, tables in `server/internal/tables.ts`)
 
-- **`mail_message_sorts`** (account, message): `state` (`sorting` |
+- **`mail_message_sorts`** (account, message): `state` (`held` | `sorting` |
   `sorted` | `failed`), `bundle` (a candidate while sorting), `needs` (null
   while sorting), `by` (`rule` | `memo` | `model`), `rule` (`user` or a
   built-in rule id), `sender_key`, `sorted_at`; stage 2's `queued_at`,
   `attempts`, `error`, `model`, `kind`, `fact` (`MailFact`), `links`,
-  `needs_until`. The hold's `held_until` comes with task 4.
+  `needs_until`; the hold's `held_until` (set once: it also marks new mail).
 - **User data**, unlike the Mail cache: kept in backups and forks, keyed by
   the provider's account id with no foreign key (the cache's account row is
   dropped and re-made).
@@ -148,6 +148,36 @@ or after Today, in the browser's day) decides what shows. Re-read on every
 `onMailThreadsChanged` (a sort's answer notifies its threads; a triage op, a
 sync step) — no clock on the server. Drawn by `mail/upcoming`.
 
+## The hold: new mail is sorted before it shows (`server/internal/hold.ts`, design §2)
+
+- **What is new**: a message the cache's change sync saw for the first
+  time (`summarized`'s `arrived`: no stored summary of its thread held it,
+  so it was never a row) dated less than an hour ago (`heldOnArrival`).
+  Mail first seen through a fill, a re-list (a catch-up one included) or an
+  open is never held.
+- **Held**: stage 1 decides most new mail on the spot (never visible as
+  held). What it leaves undecided is written `held`, `held_until` = learned
+  + `MAIL_HOLD_MS` (45 s), queued at once, in one transaction with its
+  deadline run. `threadDerived` leaves held messages out: a thread whose
+  messages are ALL held is `held` (the cache's `MailDerivedRow.held`: no row
+  of any window); a held reply in a thread already shown keeps its row as
+  its earlier messages make it (no "sorting…" flicker).
+- **Sorted in the sync tier**: `notifySortsQueued("new")` (heard by the
+  desktop half) kicks `mail-sorting.model-new` — new mail's own lane (rows
+  still `held`; the drain `mail-sorting.model` takes `sorting` rows), no
+  settle window, serial, its bodies read by `mailCache.threadContent(id,
+  { priority: "background" })` so it never waits behind old mail's
+  speculative reads or batches. A held message's answer sorts it like any
+  other.
+- **The deadline** is a durable delayed job, `mail-sorting.hold-expired`
+  (server, `runAt` = `held_until`, so a restart keeps it): every message
+  still `held` past its deadline turns `sorting` and its thread is
+  notified — it appears with "sorting…" and joins the drain (kicked), so a
+  backlog of expired holds never queues ahead of mail still held. A held
+  message that fails is `failed`, shown at once (re-queued to the drain).
+- **Claude down**: held mail waits out its 45 s, then shows sorting; the
+  health row counts held messages as waiting.
+
 ## Built-in rules (`plugins/rules`)
 
 `MAIL_BUILT_IN_RULES` (core), contributed as `MailSorting.Rule`s: senders
@@ -199,6 +229,8 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `database/sql-column.parsedJson`
     - `database/sql-column.parsedText`
     - `database/sql-projection.nullable`
+    - `infra/jobs.defineJob`
+    - `infra/jobs.EnqueueTx`
     - `network/live.serveCollection`
   - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
   - Exports (values):
@@ -206,6 +238,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `_mailSenderMemo`
     - `_mailSenderRules`
     - `MailSorting`
+  - Register: `defineJob('mail-sorting.hold-expired')`
   - Resources:
     - `mail-sorting.status` (push, notified)
     - `mail.upcoming` (keyed)
@@ -214,7 +247,9 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
   - Uses:
     - `conversations/runtime-sdk.heldAtClaudeLimit`
     - `network/live.serveValue`
-  - Register: `defineJob('mail-sorting.model')`
+  - Register:
+    - `defineJob('mail-sorting.model')`
+    - `defineJob('mail-sorting.model-new')`
 - Core:
   - Uses:
     - `apps/mail/provider.roleMailboxId`
@@ -255,6 +290,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
   - Exports (values):
     - `factNeedsUntil`
     - `factWhen`
+    - `heldOnArrival`
     - `instantOfWhen`
     - `isSortable`
     - `isUpcomingFact`
@@ -266,7 +302,9 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MAIL_BUNDLES`
     - `MAIL_FACT_KINDS`
     - `MAIL_FACT_LINKS_MAX`
+    - `MAIL_HOLD_MS`
     - `MAIL_LINK_ACTIONS`
+    - `MAIL_NEW_WITHIN_MS`
     - `MAIL_SORT_BY`
     - `MAIL_SORT_STATES`
     - `mailBundlesConfig`

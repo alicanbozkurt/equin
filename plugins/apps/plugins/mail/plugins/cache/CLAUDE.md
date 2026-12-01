@@ -278,9 +278,10 @@ message processed once by an AI model").
   kept locally is never re-listed, and what the derivers read (Mail
   sorting's stage 1 needs each message's sender and list headers) may then
   settle what the full read was for.
-- **`mailCache.threadContent(id)`**: a thread's current content for work
-  done after its enrichment (Mail sorting's model job) — the stored body,
-  else fetched at speculative priority; never an open.
+- **`mailCache.threadContent(id, { priority? })`**: a thread's current
+  content for work done after its enrichment (Mail sorting's model job) —
+  the stored body, else fetched at speculative priority (`background` for
+  new mail held while it is sorted); never an open.
 - **Cost** (real account, 2026-11-30, a cold page then its enrichment): the
   Inbox's first 25 rows 1,100 units, none with a paperclip, so 0 for
   enrichment; "With attachments" 1,087 units, then 120 units per row read in
@@ -347,11 +348,14 @@ message processed once by an AI model").
 
 - **The seam**: `MailRowDerivers.Deriver(defineMailRowDeriver({ id, label,
   summarized?, rows }))` (`server/internal/derivers.ts`, `deps.derivers`).
-  `summarized(account, summaries)` hears every summary `upsertSummaries`
-  writes, awaited in that step (Mail sorting's stage 1); `rows(account,
-  summaries)` answers each thread's `MailDerivedRow`; `reads` declares the
-  tables `rows` reads (in `mailCacheReads`, notified). Two derivers answering
-  one column of a thread throws. Registered: `mail/sorting`, `mail/pins`.
+  `summarized(account, summaries, { arrived })` hears every summary
+  `upsertSummaries` writes, awaited in that step (Mail sorting's stage 1);
+  `arrived` is the message ids the change sync sees for the first time (no
+  stored summary of the thread held them; empty for any other read).
+  `rows(account, summaries)` answers each thread's `MailDerivedRow`;
+  `reads` declares the tables `rows` reads (in `mailCacheReads`, notified).
+  Two derivers answering one column of a thread throws. Registered:
+  `mail/sorting`, `mail/pins`.
 - **The columns** (`core`, `MAIL_DERIVED_COLUMNS`): `bundle`, `needsYou`,
   `sortState`, `kind`, `when` (`mail/sorting`), `pinned` (`mail/pins`) — per
   THREAD, null when no deriver answers;
@@ -367,6 +371,10 @@ message processed once by an AI model").
   ≥ 100), derived, kept when they pass the residual (`matchesFilter`),
   until `limit` pass or the covered range ends; `missing` counts passing
   members, so a fill pages the provider part until enough pass.
+- **Held threads** (`MailDerivedRow.held`): a thread a deriver holds back
+  (Mail sorting's new mail while it is sorted, at most ~45 s) is no row of
+  any window — `pick` skips it and reads on down the covered range so the
+  page stays full. A read by id still answers it.
 - **A deriver's own change** (a setting it reads): `mailCache.derivedChanged(ids?)`
   re-reads the open windows.
 - **Enricher columns**: an enricher's `row(data | null)` lays its columns

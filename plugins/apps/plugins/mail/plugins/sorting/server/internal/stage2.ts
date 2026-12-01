@@ -59,7 +59,7 @@ export async function queueForModel(
   summary: ThreadSummary,
 ): Promise<number> {
   if (!sortingEnabled()) return 0;
-  await sortNew(accountId, [summary]);
+  await sortNew(accountId, [summary], { arrived: new Set() });
   const ids = summary.messages.filter(isSortable).map((m) => m.id as string);
   if (ids.length === 0) return 0;
   const queued = await db
@@ -75,6 +75,29 @@ export async function queueForModel(
     )
     .returning({ messageId: _mailMessageSorts.messageId });
   return queued.length;
+}
+
+/**
+ * The model's two lanes, disjoint by state: `new` — mail still `held`
+ * (design §2), sorted in the sync tier by `mail-sorting.model-new`, never
+ * behind old mail; `old` — every queued `sorting` message (a hold that ran
+ * out, a failure re-queued, old mail), drained in settled batches by
+ * `mail-sorting.model`. A message whose hold runs out mid-call may be taken
+ * by the drain too: the first answer written sorts it, the second matches
+ * no unsorted row.
+ */
+export type ModelLane = "new" | "old";
+
+/** States the model may still answer for: `held` (new mail inside its hold), `sorting`. */
+const UNSORTED_STATES = ["held", "sorting"] as const;
+
+/** The rows a lane takes: queued, not sorted yet, its kind of mail. */
+function laneWhere(lane: ModelLane) {
+  const s = _mailMessageSorts;
+  return and(
+    eq(s.state, lane === "new" ? "held" : "sorting"),
+    isNotNull(s.queuedAt),
+  );
 }
 
 /** A message waiting for the model. */
@@ -95,15 +118,14 @@ export type QueuedSort = {
  * `mail_accounts` row). Another account's queued messages wait for it: Mail
  * reads only the account it serves, and its threads would read as gone.
  */
-export async function nextBatch(): Promise<QueuedSort[]> {
+export async function nextBatch(lane: ModelLane): Promise<QueuedSort[]> {
   const s = _mailMessageSorts;
   const [head] = await db
     .select({ accountId: s.accountId })
     .from(s)
     .where(
       and(
-        eq(s.state, "sorting"),
-        isNotNull(s.queuedAt),
+        laneWhere(lane),
         inArray(
           s.accountId,
           db.select({ id: _mailAccounts.id }).from(_mailAccounts),
@@ -116,13 +138,7 @@ export async function nextBatch(): Promise<QueuedSort[]> {
   const rows = await db
     .select()
     .from(s)
-    .where(
-      and(
-        eq(s.accountId, head.accountId),
-        eq(s.state, "sorting"),
-        isNotNull(s.queuedAt),
-      ),
-    )
+    .where(and(eq(s.accountId, head.accountId), laneWhere(lane)))
     .orderBy(asc(s.queuedAt), asc(s.messageId))
     .limit(MODEL_BATCH_MAX);
   return rows.map((r) => ({
@@ -248,7 +264,7 @@ export async function writeOutcomes(
       const where = and(
         eq(_mailMessageSorts.accountId, s.accountId),
         eq(_mailMessageSorts.messageId, s.messageId),
-        eq(_mailMessageSorts.state, "sorting"),
+        inArray(_mailMessageSorts.state, [...UNSORTED_STATES]),
       );
       if (!outcome.ok) {
         const attempts = s.attempts + 1;
@@ -347,7 +363,7 @@ export async function recordBatchFailure(
         and(
           eq(_mailMessageSorts.accountId, s.accountId),
           eq(_mailMessageSorts.messageId, s.messageId),
-          eq(_mailMessageSorts.state, "sorting"),
+          inArray(_mailMessageSorts.state, [...UNSORTED_STATES]),
         ),
       );
     if (fail) failed.push(s.threadId);
@@ -389,17 +405,12 @@ export async function requeueFailed(): Promise<string[]> {
   return [...new Set(rows.map((r) => r.threadId))];
 }
 
-/** Whether any message waits for the model. */
-export async function anyQueued(): Promise<boolean> {
+/** Whether any message waits for the model in `lane`. */
+export async function anyQueued(lane: ModelLane): Promise<boolean> {
   const [r] = await db
     .select({ one: sql`1` })
     .from(_mailMessageSorts)
-    .where(
-      and(
-        eq(_mailMessageSorts.state, "sorting"),
-        isNotNull(_mailMessageSorts.queuedAt),
-      ),
-    )
+    .where(laneWhere(lane))
     .limit(1);
   return r !== undefined;
 }
@@ -415,7 +426,7 @@ export async function sortingCounts(): Promise<
       oldest: sql`min(${s.queuedAt})`.mapWith(nullable(s.queuedAt)),
     })
     .from(s)
-    .where(and(eq(s.state, "sorting"), isNotNull(s.queuedAt)));
+    .where(and(inArray(s.state, [...UNSORTED_STATES]), isNotNull(s.queuedAt)));
   const [f] = await db
     .select({ failed: sql`count(*)::int`.mapWith(Number) })
     .from(s)
@@ -423,7 +434,9 @@ export async function sortingCounts(): Promise<
   const [e] = await db
     .select({ error: s.error })
     .from(s)
-    .where(and(isNotNull(s.error), inArray(s.state, ["sorting", "failed"])))
+    .where(
+      and(isNotNull(s.error), inArray(s.state, ["held", "sorting", "failed"])),
+    )
     .orderBy(sql`${s.queuedAt} desc nulls last`)
     .limit(1);
   const [t] = await db

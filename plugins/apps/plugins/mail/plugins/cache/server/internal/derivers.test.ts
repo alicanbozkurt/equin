@@ -147,16 +147,18 @@ function mailbox() {
   }));
 }
 
-function harness() {
+function harness(held: ReadonlySet<string> = new Set()) {
   const f = createFakeMailProvider({ threads: mailbox() });
   const heard: ThreadSummary[] = [];
+  const learned: string[] = [];
   // The test deriver: a thread whose message carries a List-Id is in "code".
   const deriver = defineMailRowDeriver({
     id: "test",
     reads: { tables: [], reason: "test: in memory" },
     label: "Test",
-    summarized: async (_account, summaries) => {
+    summarized: async (_account, summaries, ctx) => {
       heard.push(...summaries);
+      learned.push(...ctx.arrived);
     },
     rows: async (_account, summaries) =>
       new Map<string, Partial<MailDerivedRow>>(
@@ -168,6 +170,7 @@ function harness() {
               : { bundle: null, needsYou: true, sortState: "sorted" }),
             // t15 is pinned: a span op leaves it.
             pinned: s.id === "t15",
+            held: held.has(s.id),
           },
         ]),
       ),
@@ -193,7 +196,7 @@ function harness() {
     derivers: () => [deriver],
   });
   open.push({ settle: () => cache.settled() });
-  return { f, cache, heard };
+  return { f, cache, heard, learned };
 }
 
 const win = (where: Filter, limit: number): MailWindowQuery => ({
@@ -230,6 +233,47 @@ describe("mail cache: row derivers and the residual", () => {
     expect(h.cache.window(win(fOr(inbox, code) as Filter, 5))).rejects.toThrow(
       /mixes/,
     );
+  });
+
+  test("a thread its deriver holds is no row of any window, and the window reads on to fill its page", async () => {
+    const h = harness(new Set(["t29", "t27"]));
+    const rows = await h.cache.window(win(inbox, 5));
+    expect(rows.map((r) => r.id)).toEqual(["t28", "t26", "t25", "t24", "t23"]);
+    const coded = await h.cache.window(win(fAnd(inbox, code) as Filter, 2));
+    expect(coded.map((r) => r.id)).toEqual(["t24", "t21"]);
+    // A read by id still answers it.
+    expect((await h.cache.rows(["t29"])).map((r) => r.id)).toEqual(["t29"]);
+    // Learned by a window's fill, not by the change sync: nothing arrived.
+    expect(h.learned).toEqual([]);
+  });
+
+  test("mail the change sync sees first is arrived; a message already cached never is", async () => {
+    const h = harness();
+    await h.cache.window(win(inbox, 5));
+    await h.cache.settled();
+    h.heard.splice(0);
+    h.learned.splice(0);
+    h.f.deliver("t99", {
+      id: "m99",
+      date: "2026-01-02T08:00:00Z",
+      from: { name: null, address: "ana@x.test" },
+      subject: "new",
+      text: "hi",
+    });
+    await h.cache.sync();
+    expect(h.heard.map((s) => s.id as string)).toEqual(["t99"]);
+    expect(h.learned).toEqual(["m99"]);
+    // A reply to a cached thread: only the reply arrived.
+    h.learned.splice(0);
+    h.f.deliver("t29", {
+      id: "m29b",
+      date: "2026-01-02T09:00:00Z",
+      from: { name: null, address: "ana@x.test" },
+      subject: "re",
+      text: "hi",
+    });
+    await h.cache.sync();
+    expect(h.learned).toEqual(["m29b"]);
   });
 
   test("rows by id carry the derived columns", async () => {

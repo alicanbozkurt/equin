@@ -8223,6 +8223,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database/sql-column.parsedJson`
               - `database/sql-column.parsedText`
               - `database/sql-projection.nullable`
+              - `infra/jobs.defineJob`
+              - `infra/jobs.EnqueueTx`
               - `network/live.serveCollection`
             - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
             - Exports (values):
@@ -8230,6 +8232,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `_mailSenderMemo`
               - `_mailSenderRules`
               - `MailSorting`
+            - Register: `defineJob('mail-sorting.hold-expired')`
             - Resources:
               - `mail-sorting.status` (push, notified)
               - `mail.upcoming` (keyed)
@@ -8238,7 +8241,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `conversations/runtime-sdk.heldAtClaudeLimit`
               - `network/live.serveValue`
-            - Register: `defineJob('mail-sorting.model')`
+            - Register:
+              - `defineJob('mail-sorting.model')`
+              - `defineJob('mail-sorting.model-new')`
           - Core:
             - Uses:
               - `apps/mail/provider.roleMailboxId`
@@ -8279,6 +8284,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `factNeedsUntil`
               - `factWhen`
+              - `heldOnArrival`
               - `instantOfWhen`
               - `isSortable`
               - `isUpcomingFact`
@@ -8290,7 +8296,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MAIL_BUNDLES`
               - `MAIL_FACT_KINDS`
               - `MAIL_FACT_LINKS_MAX`
+              - `MAIL_HOLD_MS`
               - `MAIL_LINK_ACTIONS`
+              - `MAIL_NEW_WITHIN_MS`
               - `MAIL_SORT_BY`
               - `MAIL_SORT_STATES`
               - `mailBundlesConfig`

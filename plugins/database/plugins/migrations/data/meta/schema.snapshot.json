@@ -1,6 +1,6 @@
 {
-  "id": "dc7463c0-383b-4462-9a26-450659050063",
-  "prevId": "e1c3b386-5511-4f9f-858a-d970bcc84c0c",
+  "id": "af41c745-c437-491a-8758-72936660a4e1",
+  "prevId": "dc7463c0-383b-4462-9a26-450659050063",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5955,6 +5955,12 @@
         "links": {
           "name": "links",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "held_until": {
+          "name": "held_until",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

@@ -12,7 +12,9 @@ import type {
   ThreadSummary,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
+  heldOnArrival,
   isSortable,
+  MAIL_HOLD_MS,
   mailBundlesConfig,
   mailSortingConfig,
   senderKeyOf,
@@ -25,6 +27,7 @@ import {
 } from "../../core";
 import { MailSorting } from "./rules-slot";
 import { _mailMessageSorts, _mailSenderMemo, _mailSenderRules } from "./tables";
+import { notifySortsQueued, scheduleHoldDeadline } from "./hold";
 
 /** Sorting is on (Settings → Config → mail-sorting), read per use. */
 export function sortingEnabled(): boolean {
@@ -41,6 +44,7 @@ export function sortingEnabled(): boolean {
 export async function sortNew(
   accountId: string,
   summaries: readonly ThreadSummary[],
+  ctx: { arrived: ReadonlySet<string> },
 ): Promise<void> {
   if (!sortingEnabled()) return;
   const candidates = summaries.flatMap((s) =>
@@ -96,6 +100,8 @@ export async function sortNew(
   }
   const rules = MailSorting.Rule.getContributions();
   const now = new Date();
+  const heldUntil = new Date(now.getTime() + MAIL_HOLD_MS);
+  let held = false;
   // Two summaries of one batch may name the same message (a thread listed
   // twice): one sort each.
   const rows = new Map<string, typeof _mailMessageSorts.$inferInsert>();
@@ -106,11 +112,17 @@ export async function sortNew(
       memo: key === null ? null : (memos.get(key) ?? null),
       rules,
     });
+    // New mail stage 1 left undecided is held (hidden) while stage 2 sorts
+    // it in the sync tier; it is queued for the model at once (its body is
+    // read by the model lane itself, design §2).
+    const hold = heldOnArrival(sort, m, ctx.arrived.has(sort.messageId), now);
+    if (hold) held = true;
     rows.set(sort.messageId, {
       accountId,
       messageId: sort.messageId,
       threadId: thread,
-      state: sort.state,
+      state: hold ? "held" : sort.state,
+      ...(hold ? { heldUntil, queuedAt: now } : {}),
       bundle: sort.bundle,
       needs: sort.needs,
       by: sort.by,
@@ -119,10 +131,19 @@ export async function sortNew(
       sortedAt: sort.state === "sorted" ? now : null,
     });
   }
-  await db
-    .insert(_mailMessageSorts)
-    .values([...rows.values()])
-    .onConflictDoNothing();
+  // The held rows and their deadline run commit together: a hold with no
+  // deadline would hide its thread for good once Claude Code cannot sort it.
+  const anyHeld = await db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(_mailMessageSorts)
+      .values([...rows.values()])
+      .onConflictDoNothing()
+      .returning({ state: _mailMessageSorts.state });
+    const some = held && inserted.some((r) => r.state === "held");
+    if (some) await scheduleHoldDeadline(heldUntil, tx);
+    return some;
+  });
+  if (anyHeld) notifySortsQueued("new");
 }
 
 /** The account's mailboxes as the label tree needs them. */

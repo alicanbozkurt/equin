@@ -17,13 +17,22 @@ import { factWhen, type MailFact } from "./fact";
 // message, and what a thread's row shows from its messages' sorts.
 
 /**
- * `sorting`: not decided yet (stage 2 — the full read and the model — is
- * still to come; the row shows "sorting…"). `sorted`: decided. `failed`:
- * the model could not sort it (its answers unusable, or it kept failing):
- * shown as sorting, with its `error`, and tried again when Claude Code is
- * ready again. (`held` comes with the hold, design task 4.)
+ * `held`: new mail (learned by the change sync, under an hour old) stage 1
+ * could not decide, inside its hold — its thread is hidden from every
+ * window while stage 2 sorts it, so it never flashes in the Inbox and then
+ * jumps into its bundle (design §2). At `held_until` (learned + 45 s) a
+ * message still held turns `sorting`. `sorting`: not decided yet (stage 2 —
+ * the full read and the model — is still to come; the row shows
+ * "sorting…"). `sorted`: decided. `failed`: the model could not sort it (its
+ * answers unusable, or it kept failing): shown as sorting, with its
+ * `error`, and tried again when Claude Code is ready again.
  */
-export const MAIL_SORT_STATES = ["sorting", "sorted", "failed"] as const;
+export const MAIL_SORT_STATES = [
+  "held",
+  "sorting",
+  "sorted",
+  "failed",
+] as const;
 export type MailSortState = (typeof MAIL_SORT_STATES)[number];
 
 /**
@@ -64,6 +73,36 @@ export type MailSenderMemo = {
   everNeeds: boolean;
   everFact: boolean;
 };
+
+/** How long new mail is held (hidden) at most while it is sorted (design §2, the user's V7). */
+export const MAIL_HOLD_MS = 45_000;
+
+/**
+ * New mail is mail the change sync learned that arrived less than this long
+ * ago: a thread that moved for another reason (a label, a read flag) has no
+ * new message, and a sync catching up after hours away holds nothing.
+ */
+export const MAIL_NEW_WITHIN_MS = 60 * 60 * 1000;
+
+/**
+ * Whether stage 1's undecided `sort` of `m` is held: the change sync saw it
+ * for the first time (`arrived`: no summary the cache stored held it, so it
+ * was never shown) and it is dated within {@link MAIL_NEW_WITHIN_MS} of
+ * `now`. A message first seen through a fill, a re-list or an open (old
+ * mail scrolled to) is never held: it shows at once, sorted best-effort (V5).
+ */
+export function heldOnArrival(
+  sort: MailMessageSort,
+  m: MessageFacts,
+  arrived: boolean,
+  now: Date,
+): boolean {
+  return (
+    arrived &&
+    sort.state === "sorting" &&
+    now.getTime() - m.date.getTime() < MAIL_NEW_WITHIN_MS
+  );
+}
 
 /** Model sorts of a sender that must agree before its memo decides alone. */
 export const MEMO_AGREE_MIN = 2;
@@ -231,6 +270,14 @@ export function threadLabelBundle(
  *
  * A thread with no sortable message (only sent mail, drafts, spam or
  * trash) has none.
+ *
+ * **Held** messages (new mail inside its hold, design §2) are left out, as
+ * if not arrived yet: a reply held in a thread already shown keeps the row
+ * as its earlier messages make it (no "sorting…" flicker); a thread whose
+ * messages are ALL held (nothing of it was ever a row) is `held` — hidden
+ * from every window until one is sorted or its hold runs out. A thread with
+ * other messages but no unheld received one (the user wrote first, the
+ * reply is held) stays a row, reading "sorting…".
  */
 export function threadDerived(
   s: ThreadSummary,
@@ -238,16 +285,24 @@ export function threadDerived(
   labelBundleOf: (labelIds: readonly string[]) => string | null,
   now: Date,
 ): SortingDerivedRow {
-  const received = s.messages.filter(isSortable);
-  if (received.length === 0)
+  const sortable = s.messages.filter(isSortable);
+  const received = sortable.filter(
+    (m) => sorts.get(m.id as string)?.state !== "held",
+  );
+  if (received.length === 0) {
+    const allHeld =
+      sortable.length > 0 && sortable.length === s.messages.length;
     return {
       bundle: null,
       needsYou: null,
-      sortState: null,
+      // Held or shown: what it reads is the "sorting…" it turns into.
+      sortState: sortable.length === 0 ? null : "sorting",
       kind: null,
       when: null,
       fact: null,
+      held: allHeld,
     };
+  }
   const newestFirst = [...received].sort(
     (a, b) => b.date.getTime() - a.date.getTime(),
   );
@@ -268,5 +323,6 @@ export function threadDerived(
     kind: withFact?.kind ?? null,
     when: withFact === null ? null : factWhen(withFact),
     fact: withFact,
+    held: false,
   };
 }

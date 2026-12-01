@@ -36,7 +36,10 @@ export {
   type ModelWhen,
 } from "./internal/fact";
 export {
+  heldOnArrival,
   isSortable,
+  MAIL_HOLD_MS,
+  MAIL_NEW_WITHIN_MS,
   MAIL_SORT_BY,
   MAIL_SORT_STATES,
   labelIsBundled,

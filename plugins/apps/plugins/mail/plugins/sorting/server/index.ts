@@ -5,6 +5,7 @@ import { mailBundlesConfig, mailSortingConfig } from "../core";
 import { sortingDeriver } from "./internal/deriver";
 import { watchSortingSettings } from "./internal/watch";
 import { mailUpcomingServed } from "./internal/upcoming";
+import { mailSortingHoldExpiredJob } from "./internal/hold";
 
 export { MailSorting } from "./internal/rules-slot";
 export {
@@ -22,5 +23,6 @@ export default {
     MailRowDerivers.Deriver(sortingDeriver),
     ...mailUpcomingServed.declare,
   ],
+  register: [mailSortingHoldExpiredJob],
   onReady: watchSortingSettings,
 } satisfies ServerPluginDefinition;

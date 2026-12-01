@@ -9,6 +9,7 @@ import type { TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
 import type { ModelSort } from "./model-input";
+import { releaseExpiredHolds } from "./hold";
 import {
   nextBatch,
   outcomeOf,
@@ -112,7 +113,7 @@ test("the queue answers the longest waiting first, a rule's bundle as decided, o
       values ('other', 'z', 't-z', 'sorting', '2026-01-01T00:00:00Z')`);
     await queued("b", { at: 2 });
     await queued("a", { at: 1, by: "rule", bundle: "account" });
-    const batch = await nextBatch();
+    const batch = await nextBatch("old");
     expect(batch.map((b) => b.messageId)).toEqual(["a", "b"]);
     expect(batch[0]!.bundleDecided).toBe("account");
     expect(batch[1]!.bundleDecided).toBeNull();
@@ -128,7 +129,7 @@ test("an answer sorts the message; the memo agrees after two sorts of one sender
     await t.db.execute(sql`delete from mail_message_sorts`);
     await queued("c1", { sender: "list:news.example.com", at: 1 });
     await queued("c2", { sender: "list:news.example.com", at: 2 });
-    const [s1, s2] = await nextBatch();
+    const [s1, s2] = await nextBatch("old");
     const moved = await writeOutcomes(
       [
         {
@@ -184,7 +185,7 @@ test("an answer sorts the message; the memo agrees after two sorts of one sender
         ever_fact: false,
       },
     ]);
-    expect(await nextBatch()).toEqual([]);
+    expect(await nextBatch("old")).toEqual([]);
   });
 });
 
@@ -197,7 +198,7 @@ test("a disagreeing sort starts the memo over; a rule's bundle teaches only need
       bundle: "money",
       at: 4,
     });
-    const [s1, s2] = await nextBatch();
+    const [s1, s2] = await nextBatch("old");
     await writeOutcomes(
       [
         {
@@ -246,28 +247,79 @@ test("failures count per message, fail at their bound, and come back when Claude
   await inDb(async () => {
     await t.db.execute(sql`delete from mail_message_sorts`);
     await queued("e1");
-    let [s] = await nextBatch();
+    let [s] = await nextBatch("old");
     // An unusable answer: failed at the second.
     expect(await recordBatchFailure([s!], "outside schema", "output")).toEqual(
       [],
     );
-    [s] = await nextBatch();
+    [s] = await nextBatch("old");
     expect(s!.attempts).toBe(1);
     expect(await recordBatchFailure([s!], "outside schema", "output")).toEqual([
       "t-e1",
     ]);
-    expect(await nextBatch()).toEqual([]);
+    expect(await nextBatch("old")).toEqual([]);
     const counts = await sortingCounts();
     expect(counts.failed).toBe(1);
     expect(counts.lastError).toBe("outside schema");
     expect(await requeueFailed()).toEqual(["t-e1"]);
-    [s] = await nextBatch();
+    [s] = await nextBatch("old");
     expect(s!.attempts).toBe(0);
     // A failing call is given three tries.
     await recordBatchFailure([s!], "timeout", "call");
-    [s] = await nextBatch();
+    [s] = await nextBatch("old");
     await recordBatchFailure([s!], "timeout", "call");
-    [s] = await nextBatch();
+    [s] = await nextBatch("old");
     expect(await recordBatchFailure([s!], "timeout", "call")).toEqual(["t-e1"]);
+  });
+});
+
+test("held new mail is its own lane, sorted while held; a hold that runs out turns sorting", async () => {
+  await inDb(async () => {
+    await t.db.execute(sql`delete from mail_message_sorts`);
+    const learned = new Date(Date.UTC(2026, 11, 1, 1));
+    const until = new Date(learned.getTime() + 45_000);
+    for (const id of ["h1", "h2"])
+      await t.db.execute(sql`
+        insert into mail_message_sorts
+          (account_id, message_id, thread_id, state, sender_key, queued_at, held_until)
+        values ('acc', ${id}, ${`t-${id}`}, 'held', ${`from:${id}@x.com`},
+          ${learned.toISOString()}, ${until.toISOString()})`);
+    await queued("o1");
+    // Disjoint lanes: the drain never takes new mail, new mail's lane never old.
+    expect((await nextBatch("old")).map((s) => s.messageId)).toEqual(["o1"]);
+    const fresh = await nextBatch("new");
+    expect(fresh.map((s) => s.messageId)).toEqual(["h1", "h2"]);
+    // Counted as waiting by the health row.
+    expect((await sortingCounts()).waiting).toBe(3);
+    // h1 sorted inside its hold.
+    expect(
+      await writeOutcomes(
+        [
+          {
+            item: item(fresh[0]!),
+            outcome: outcomeOf(item(fresh[0]!), answer({}), "UTC"),
+          },
+        ],
+        "haiku",
+      ),
+    ).toEqual(["t-h1"]);
+    // Before the deadline nothing is released; at it, h2 shows sorting.
+    expect(await releaseExpiredHolds(new Date(until.getTime() - 1))).toEqual(
+      [],
+    );
+    expect(await releaseExpiredHolds(until)).toEqual(["t-h2"]);
+    const rows = await t.db.execute(
+      sql`select message_id, state from mail_message_sorts where message_id in ('h1', 'h2') order by message_id`,
+    );
+    expect(rows.rows).toEqual([
+      { message_id: "h1", state: "sorted" },
+      { message_id: "h2", state: "sorting" },
+    ]);
+    // A hold that ran out is the drain's now, never ahead of mail still held.
+    expect(await nextBatch("new")).toEqual([]);
+    expect((await nextBatch("old")).map((s) => s.messageId)).toEqual([
+      "o1",
+      "h2",
+    ]);
   });
 });

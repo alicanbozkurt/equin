@@ -12,6 +12,15 @@ import type { MailDerivedRow } from "../../core";
 // columns is the window's local residual (engine: `splitWhere`).
 
 /**
+ * How a summary reached the cache: `sync` — the change sync read it because
+ * it moved at the provider (the one place mail is learned as it ARRIVES);
+ * `read` — any other read (a fill or re-list placing old mail — a catch-up
+ * re-list included, so mail landing while a query is unverified is never
+ * "arrived" — a thread opened, a re-read of a stale summary).
+ */
+export type MailLearnedBy = "sync" | "read";
+
+/**
  * A row deriver.
  *
  * - `summarized(accountId, summaries)` — every summary just read from the
@@ -20,6 +29,10 @@ import type { MailDerivedRow } from "../../core";
  *   The one place new message ids appear (a fill's or a re-list's listing, a
  *   sync step's changed threads, a thread opened). Sorting's stage 1 runs
  *   here. Thrown: the step fails (a fill is refused, a sync step reported).
+ *   `arrived`: the message ids the change sync sees for the first time
+ *   (none the cache's stored summary of the thread held; empty for any other
+ *   read) — a deriver may hold that new mail back from every window while it
+ *   works on it (`MailDerivedRow.held`).
  * - `rows(accountId, summaries)` — the derived columns of these threads, by
  *   thread id. A thread it leaves out reads null in every column.
  */
@@ -37,6 +50,7 @@ export type MailRowDeriver = {
   summarized?: (
     accountId: string,
     summaries: readonly ThreadSummary[],
+    ctx: { arrived: ReadonlySet<string> },
   ) => Promise<void>;
   rows: (
     accountId: string,

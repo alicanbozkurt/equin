@@ -71,7 +71,7 @@ import {
   type MailThreadRow,
   type MailThreadsRefusal,
 } from "../../core";
-import type { MailRowDeriver } from "./derivers";
+import type { MailLearnedBy, MailRowDeriver } from "./derivers";
 import {
   _mailAccounts,
   _mailMailboxes,
@@ -403,6 +403,7 @@ const NOT_DERIVED: MailDerivedRow = {
   fact: null,
   pinned: null,
   unsubscribe: null,
+  held: false,
 };
 
 /** Every column the cache answers itself: the provider's query columns and the derived ones. */
@@ -934,8 +935,8 @@ export function createMailCache(deps: MailCacheDeps) {
   /**
    * How many rows the window still lacks above coverage's floor: 0 when
    * coverage answers it whole (`limit` rows above the floor — that pass the
-   * residual, when there is one — the range ends above it, or the list is
-   * exhausted).
+   * residual, when there is one, and no deriver holds back — the range ends
+   * above it, or the list is exhausted).
    */
   async function missing(
     qr: QueryRow,
@@ -945,7 +946,9 @@ export function createMailCache(deps: MailCacheDeps) {
     if (qr.exhausted) return 0;
     if (qr.floorAt === null) return w.limit;
     if (w.until && cutOf(w.until).at.getTime() > qr.floorAt.getTime()) return 0;
-    if (residual !== undefined) {
+    // A residual, or a deriver that may hold threads back: what counts is
+    // the rows `pick` answers, not the members.
+    if (residual !== undefined || derivers().length > 0) {
       const picked = await pick(qr.accountId, qr, w, residual);
       return Math.max(0, w.limit - picked.length);
     }
@@ -1021,6 +1024,8 @@ export function createMailCache(deps: MailCacheDeps) {
       );
       for (const member of members) {
         const d = derived.get(member.threadId) ?? NOT_DERIVED;
+        // Held back by its deriver (new mail being sorted): not a row yet.
+        if (d.held) continue;
         if (
           residual !== undefined &&
           !matchesFilter(d as never, residual as never, MAIL_DERIVED_COLUMNS)
@@ -1030,7 +1035,9 @@ export function createMailCache(deps: MailCacheDeps) {
         if (out.length === w.limit) return out;
       }
       const last = members[members.length - 1];
-      if (residual === undefined || members.length < chunk || !last) return out;
+      // A full chunk that left the window short (a residual, or a held
+      // thread skipped) reads on down the covered range.
+      if (members.length < chunk || !last) return out;
       range = {
         ...w,
         after: [last.at.toISOString(), last.threadId] as LiveCutKey,
@@ -1636,8 +1643,38 @@ export function createMailCache(deps: MailCacheDeps) {
 
   // ── summaries ───────────────────────────────────────────────────────────
 
-  async function upsertSummaries(accountId: string, found: ThreadSummary[]) {
+  async function upsertSummaries(
+    accountId: string,
+    found: ThreadSummary[],
+    learned: MailLearnedBy,
+  ) {
     if (found.length === 0) return;
+    // What the change sync sees for the first time: each message no stored
+    // summary of its thread held (a new thread's every message). A message
+    // the cache already showed is never "arrived", whatever moved it.
+    const arrived = new Set<string>();
+    if (learned === "sync") {
+      const before = await db
+        .select({
+          threadId: _mailThreads.threadId,
+          summary: _mailThreads.summary,
+        })
+        .from(_mailThreads)
+        .where(
+          and(
+            eq(_mailThreads.accountId, accountId),
+            inArray(
+              _mailThreads.threadId,
+              found.map((s) => s.id as string),
+            ),
+          ),
+        );
+      const known = new Set(
+        before.flatMap((r) => messageIdsOf(loadSummary(r.summary))),
+      );
+      for (const s of found)
+        for (const id of messageIdsOf(s)) if (!known.has(id)) arrived.add(id);
+    }
     const now = new Date();
     await db
       .insert(_mailThreads)
@@ -1666,7 +1703,8 @@ export function createMailCache(deps: MailCacheDeps) {
     // Where new message ids first appear: each deriver hears them in the
     // same step (Mail v2 sorting's stage 1), before the caller answers or
     // notifies.
-    for (const d of derivers()) await d.summarized?.(accountId, found);
+    for (const d of derivers())
+      await d.summarized?.(accountId, found, { arrived });
     summaryEvictions.trigger(accountId);
   }
 
@@ -1923,6 +1961,7 @@ export function createMailCache(deps: MailCacheDeps) {
     ids: readonly ThreadId[],
     o: MailCallOptions,
     hold: SummaryHold,
+    learned: MailLearnedBy = "read",
   ): Promise<Map<string, ThreadSummary>> {
     const out = new Map<string, ThreadSummary>();
     if (ids.length === 0) return out;
@@ -1937,7 +1976,7 @@ export function createMailCache(deps: MailCacheDeps) {
       else if (r.kind === "gone") gone.push(r.id);
       else throw r.error;
     }
-    await upsertSummaries(a.id, [...out.values()]);
+    await upsertSummaries(a.id, [...out.values()], learned);
     await deleteThreads(a.id, gone);
     return out;
   }
@@ -2370,7 +2409,9 @@ export function createMailCache(deps: MailCacheDeps) {
       else toRead = [...toRead, ...fresh];
     }
     // A thread gone at the provider is deleted here, its memberships with it.
-    const summaries = await fetchSummaries(a, toRead, bg, hold);
+    // The one place mail is learned as it ARRIVES (the change sync): a
+    // deriver may treat it as new (Mail sorting holds it while it sorts).
+    const summaries = await fetchSummaries(a, toRead, bg, hold, "sync");
     // Each query re-checked under its own lock (a fill or re-list of it may
     // be moving its floor), its row read again inside. Only a query verified
     // exactly at `from` stays verified, at `a.cursor`: one that missed an
@@ -2828,11 +2869,21 @@ export function createMailCache(deps: MailCacheDeps) {
    * messages, else fetched again at speculative priority (the byte budget
    * evicted it) — never an open, no prefetch. The account it was read on is
    * named, so the caller can tell a thread of an account Mail left.
+   * `priority: "background"` reads it in the sync tier instead (Mail
+   * sorting's held new mail, which must not wait behind old mail's
+   * speculative reads).
    */
   async function threadContent(
     id: string,
+    opts: { priority: "speculative" | "background" } = {
+      priority: "speculative",
+    },
   ): Promise<MailThreadRead & { accountId: string }> {
-    const { a, read } = await readThread(id, false, speculative);
+    const { a, read } = await readThread(
+      id,
+      false,
+      opts.priority === "background" ? bg : speculative,
+    );
     return { ...read, accountId: a.id };
   }
 

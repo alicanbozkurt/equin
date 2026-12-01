@@ -72,6 +72,15 @@ export const _mailMessageSorts = pgTable(
       "links",
       cappedList(MailFactLinkSchema, { max: MAIL_FACT_LINKS_MAX }),
     ),
+    /**
+     * New mail's hold (design §2): set when the change sync learned the
+     * message and stage 1 could not decide it — until then its thread is
+     * hidden while it is sorted, past it a message still `held` turns
+     * `sorting`. Never null again once set: it also marks the message as
+     * new mail, sorted in the sync tier (`mail-sorting.model-new`), never
+     * behind old mail.
+     */
+    heldUntil: timestamp("held_until", { withTimezone: true }),
     /** Until when it needs you (a code until it expires). */
     needsUntil: timestamp("needs_until", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })

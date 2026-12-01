@@ -183,6 +183,14 @@ export type MailDerivedRow = {
    * it). A carried field: not filterable.
    */
   unsubscribe: Readonly<Record<string, unknown>> | null;
+  /**
+   * The thread is held back from every window (never a row, never counted
+   * toward a page) until its deriver releases it: Mail sorting's new mail,
+   * hidden while it is sorted so it never flashes in the Inbox and then
+   * jumps into its bundle (design §2, at most ~45 s). Not a column: a read
+   * by id still answers it.
+   */
+  held: boolean;
 };
 
 const MAIL_THREAD_CARRIED = {

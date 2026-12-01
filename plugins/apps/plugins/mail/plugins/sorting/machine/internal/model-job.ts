@@ -28,6 +28,7 @@ import {
   outcomeOf,
   recordBatchFailure,
   writeOutcomes,
+  type ModelLane,
   type QueuedSort,
 } from "../../server/internal/stage2";
 import {
@@ -83,17 +84,46 @@ export const mailSortingModelJob = defineJob({
   serial: true,
   maxAttempts: 3,
   run: async ({ ctx }) => {
-    if (!sortingEnabled()) return;
-    let more: boolean;
-    try {
-      more = await sortOneBatch(ctx);
-    } finally {
-      // A failed call wrote its attempts and errors too.
-      notifySortingStatus();
-    }
-    if (more) await mailSortingModelJob.enqueue({});
+    if (await runLane(ctx, "old")) await mailSortingModelJob.enqueue({});
   },
 });
+
+/**
+ * New mail's lane (design §2, the hold): messages the change sync learned
+ * and held, sorted one call after another as they come — no settle window
+ * (each second here is a second the mail stays hidden), its bodies read in
+ * the sync tier, never behind old mail's speculative reads or batches. A
+ * lane of its own, disjoint from the drain's (`held_until`), so the two run
+ * side by side without taking the same messages.
+ */
+export const mailSortingModelNewJob = defineJob({
+  name: "mail-sorting.model-new",
+  description:
+    "Asks a small model to sort mail that just arrived, while it is held back from the Inbox for up to 45 seconds, so it shows up already in its bundle.",
+  // seconds: one model call bounded by MODEL_TIMEOUT_MS, and one
+  // background-priority mail read.
+  hold: "seconds",
+  input: z.object({}),
+  event: z.never(),
+  // One pending run: mail landing while a call runs is taken by the next.
+  dedup: { key: () => "new" },
+  serial: true,
+  maxAttempts: 3,
+  run: async ({ ctx }) => {
+    if (await runLane(ctx, "new")) await mailSortingModelNewJob.enqueue({});
+  },
+});
+
+/** One run of a lane; answers whether messages are still queued in it. */
+async function runLane(ctx: JobCtx, lane: ModelLane): Promise<boolean> {
+  if (!sortingEnabled()) return false;
+  try {
+    return await sortOneBatch(ctx, lane);
+  } finally {
+    // A failed call wrote its attempts and errors too.
+    notifySortingStatus();
+  }
+}
 
 /** Start (or keep) the drain: one pending run at most. */
 export async function kickModel(): Promise<void> {
@@ -101,9 +131,17 @@ export async function kickModel(): Promise<void> {
   notifySortingStatus();
 }
 
-/** At boot: a queue left by the last process is drained. */
+/** Start (or keep) new mail's lane. */
+export async function kickModelNew(): Promise<void> {
+  await mailSortingModelNewJob.enqueue({});
+  notifySortingStatus();
+}
+
+/** At boot (and when the switch turns on): what the last process left queued is sorted. */
 export async function kickIfQueued(): Promise<void> {
-  if (sortingEnabled() && (await anyQueued())) await kickModel();
+  if (!sortingEnabled()) return;
+  if (await anyQueued("new")) await kickModelNew();
+  if (await anyQueued("old")) await kickModel();
 }
 
 /**
@@ -112,7 +150,10 @@ export async function kickIfQueued(): Promise<void> {
  * body evicted, not connected) — the drain stops, spending nothing, until
  * its next kick (a thread queued, Claude Code ready, a restart).
  */
-async function contentsOf(batch: readonly QueuedSort[]): Promise<
+async function contentsOf(
+  batch: readonly QueuedSort[],
+  lane: ModelLane,
+): Promise<
   | {
       ready: {
         sort: QueuedSort;
@@ -138,7 +179,10 @@ async function contentsOf(batch: readonly QueuedSort[]): Promise<
   for (const [threadId, sorts] of byThread) {
     let read;
     try {
-      read = await mailCache.threadContent(threadId);
+      // New mail is read in the sync tier: it is hidden until sorted.
+      read = await mailCache.threadContent(threadId, {
+        priority: lane === "new" ? "background" : "speculative",
+      });
     } catch (err) {
       if (err instanceof MailThreadUnavailableError) {
         if (err.reason === "gone") {
@@ -169,19 +213,19 @@ async function contentsOf(batch: readonly QueuedSort[]): Promise<
 }
 
 /** Sorts one batch; answers whether messages are still queued. */
-async function sortOneBatch(ctx: JobCtx): Promise<boolean> {
+async function sortOneBatch(ctx: JobCtx, lane: ModelLane): Promise<boolean> {
   const readiness = await checkLaunchReadiness();
   noteClaudeReadiness(
     readiness.kind === "blocked" ? blockReason(readiness.block.kind) : null,
   );
   // Not ready: nothing spent, the drain waits for Claude Code's ready signal.
   if (readiness.kind === "blocked") return false;
-  const batch = await nextBatch();
+  const batch = await nextBatch(lane);
   if (batch.length === 0) return false;
-  const contents = await contentsOf(batch);
+  const contents = await contentsOf(batch, lane);
   if (contents === "unreadable") return false;
   const { ready, me } = contents;
-  if (ready.length === 0) return anyQueued();
+  if (ready.length === 0) return anyQueued(lane);
   const zone = userZone();
   const items = batchItems(ready, { me: me ?? "", zone });
   const model = requireModel("haiku", getModelCatalog());
@@ -216,7 +260,7 @@ async function sortOneBatch(ctx: JobCtx): Promise<boolean> {
     // around Claude Code, a third party); an unusable answer is not the
     // call's fault: the next run tries the batch again.
     if (kind === "call") throw err;
-    return anyQueued();
+    return anyQueued(lane);
   }
   const bySort = new Map(answer.sorts.map((s) => [s.ref, s]));
   const threads = await writeOutcomes(
@@ -227,5 +271,5 @@ async function sortOneBatch(ctx: JobCtx): Promise<boolean> {
     model,
   );
   mailCache.derivedChanged(threads);
-  return anyQueued();
+  return anyQueued(lane);
 }

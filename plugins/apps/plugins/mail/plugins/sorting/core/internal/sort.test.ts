@@ -10,6 +10,7 @@ import {
 import { listIdOf, matchRule, senderKeyOf, type MailSortRule } from "./rules";
 import {
   isSortable,
+  heldOnArrival,
   stage1,
   threadDerived,
   threadLabelBundle,
@@ -218,7 +219,7 @@ describe("a thread's derived columns", () => {
   });
   const at = (i: number) => new Date(Date.UTC(2026, 0, 1, i));
   const NOW = new Date(Date.UTC(2026, 0, 2));
-  const NO_FACT = { kind: null, when: null, fact: null };
+  const NO_FACT = { kind: null, when: null, fact: null, held: false };
   test("the newest sorted message's bundle and needs; sorting while the newest is not sorted", () => {
     const s = summary([
       msg({ id: "a" as never, date: at(1) }),
@@ -285,6 +286,98 @@ describe("a thread's derived columns", () => {
       ...NO_FACT,
     });
   });
+  test("a thread whose received mail is all held is hidden; a held reply keeps the row as before (no flicker)", () => {
+    const fresh = summary([msg({ id: "a" as never, date: at(1) })]);
+    expect(
+      threadDerived(
+        fresh,
+        new Map([
+          ["a", sort("a", { state: "held", bundle: null, needs: null })],
+        ]),
+        () => null,
+        NOW,
+      ),
+    ).toEqual({
+      sortState: "sorting",
+      bundle: null,
+      needsYou: null,
+      ...NO_FACT,
+      held: true,
+    });
+    const reply = summary([
+      msg({ id: "a" as never, date: at(1) }),
+      msg({ id: "b" as never, date: at(2) }),
+    ]);
+    expect(
+      threadDerived(
+        reply,
+        new Map([
+          ["a", sort("a", { needs: true, bundle: null })],
+          ["b", sort("b", { state: "held", bundle: null, needs: null })],
+        ]),
+        () => null,
+        NOW,
+      ),
+    ).toEqual({
+      sortState: "sorted",
+      bundle: null,
+      needsYou: true,
+      ...NO_FACT,
+    });
+    // A thread the user started (their sent message shown in Sent): a held
+    // reply never hides it; it reads sorting.
+    const started = summary([
+      msg({
+        id: "s" as never,
+        date: at(1),
+        mailboxes: [roleMailboxId("sent")],
+      }),
+      msg({ id: "b" as never, date: at(2) }),
+    ]);
+    expect(
+      threadDerived(
+        started,
+        new Map([
+          ["b", sort("b", { state: "held", bundle: null, needs: null })],
+        ]),
+        () => null,
+        NOW,
+      ),
+    ).toEqual({
+      sortState: "sorting",
+      bundle: null,
+      needsYou: null,
+      ...NO_FACT,
+    });
+    // Its hold ran out (or it failed): the thread shows, sorting.
+    expect(
+      threadDerived(
+        reply,
+        new Map([
+          ["a", sort("a", { needs: true, bundle: null })],
+          ["b", sort("b", { state: "sorting", bundle: null, needs: null })],
+        ]),
+        () => null,
+        NOW,
+      ).sortState,
+    ).toBe("sorting");
+  });
+  test("only new mail the change sync learned is held", () => {
+    const now = new Date(Date.UTC(2026, 0, 1, 12));
+    const undecided = stage1(msg({}), {
+      userRule: null,
+      memo: null,
+      rules: [],
+    });
+    const recent = msg({ date: new Date(now.getTime() - 5 * 60_000) });
+    const old = msg({ date: new Date(now.getTime() - 2 * 3_600_000) });
+    expect(heldOnArrival(undecided, recent, true, now)).toBe(true);
+    expect(heldOnArrival(undecided, recent, false, now)).toBe(false);
+    expect(heldOnArrival(undecided, old, true, now)).toBe(false);
+    expect(
+      heldOnArrival({ ...undecided, state: "sorted" }, recent, true, now),
+    ).toBe(false);
+  });
   test("the newest sorted message with a fact gives kind, when and fact; an expired code stops needing you", () => {
     const s = summary([
       msg({ id: "a" as never, date: at(1) }),
@@ -319,6 +412,7 @@ describe("a thread's derived columns", () => {
       kind: "booking",
       when: new Date("2026-01-10T18:00:00.000Z"),
       fact: booking,
+      held: false,
     });
     const codeSorts = new Map([
       [

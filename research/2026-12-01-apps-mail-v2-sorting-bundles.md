@@ -1,7 +1,7 @@
 # Mail v2: sorting mail into the Inbox and bundles, facts, Upcoming, unsubscribe
 
 Attempt att-1796134811-xo7vsy, under the Mail rebuild task task-1795696085-h3dxle. Tasks 1
-(att-1796136977-1447nn), 3 (att-1796138832-qopeop) and 8 (att-1796141176-mtaq7y) are built; where they depart from this text,
+(att-1796136977-1447nn), 3 (att-1796138832-qopeop), 4 (att-1796141176-zzwoho) and 8 (att-1796141176-mtaq7y) are built; where they depart from this text,
 the text below was corrected and says so ("Built:").
 
 ## Context
@@ -355,12 +355,25 @@ sort's columns come from the row deriver instead.)
   Inbox content is held.
   - Hidden means its `mail_query_members` row exists but the window SQL filters it out (one
     `NOT EXISTS` on held sorts). The Inbox's member bookkeeping is unchanged.
+  - Built (task 4): not SQL — the cache never names sorting's tables. The deriver answers a
+    thread `held` (`MailDerivedRow.held`: its received messages are all held), and the window's
+    `pick` skips it and reads on (as for a residual), `missing` counting through `pick`. "New" is
+    known from the cache: `summarized` gets `arrived`, the message ids the change sync sees for the
+    first time (no stored summary of the thread held them), so a message already shown is never
+    held. A thread is hidden only when ALL its messages are held (one the user started stays a
+    row). A held message is queued at once, its deadline run enqueued in the same transaction.
 - **Sorting a held message.**
   - It first runs stage 1, synchronously inside the sync step. Most new mail is decided here
     and is never visible as held.
   - Otherwise the sorting enricher is asked at **background (sync) priority**, never the
     speculative tier, so new mail does not wait behind old mail. This reuses v1's tier order:
     foreground, then sync, then idle.
+    - Built (task 4): not through the enricher (its queue is the rows on screen, and a held
+      thread is on none; its one run would also finish a speculative read first). New mail has
+      its own model lane, `mail-sorting.model-new` (rows still `held`; the drain takes `sorting`
+      rows, so an expired hold joins it and a backlog never queues ahead of mail still held), no
+      settle window, kicked by stage 1 itself, reading the body with
+      `mailCache.threadContent(id, { priority: "background" })`.
   - Expected time: push about 1.3 s, plus the full read (about 0.3 s), plus Haiku (about 3–8 s).
     That is well inside 45 s.
 - **The deadline.** When a message is held, one job `mail-sorting.hold-expired` is scheduled at
