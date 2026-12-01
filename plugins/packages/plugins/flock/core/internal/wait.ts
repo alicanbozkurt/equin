@@ -43,7 +43,8 @@ const FLOCK_WAIT_PATH = scriptPath(
   "plugins/packages/plugins/flock/scripts/flock-wait.ts",
 );
 
-const GRANTED = "granted\n";
+/** The child's grant: its whole FIRST line (anything else first is a `failed: …`). */
+const GRANTED_LINE = "granted";
 
 /**
  * The Bun this process runs on, to exec the child on. Linux spells an
@@ -70,9 +71,26 @@ const SELF_EXE =
 // release channel. The child holds the lock until its stdin hits EOF — which
 // happens when WE die, by any means, SIGKILL included — so a lock held through
 // a child can never outlive the process it was taken for.
+//
+// `detached: true` (a session, so a process group, of its own) because the
+// child is OURS alone: only this process ends it — its release (SIGTERM to the
+// child's pid), an abort (SIGKILL), or its own death (stdin EOF). In our group,
+// a signal aimed at US reached it too: the gateway stops a backend by
+// SIGTERMing the backend's whole group, and a hot restart's drain did so while
+// a spawn on the old backend was still waiting on an uncontended lock — the
+// child exited, and the wait failed as "exited before granting" though nothing
+// about the lock was wrong (report-1796148793-wvau3r, report-1796060488-qetk80,
+// each within 0.2 s of the new main backend's ready). Our own end is still
+// reached: when we exit, by any means, its stdin hits EOF.
+//
+// A child that cannot grant says why on stdout (`failed: …`, see the script)
+// before it exits, so the reason reaches us on the pipe already read; stderr
+// stays inherited (a second pipe would hold a read pending across every
+// release — Bun's exit-during-pull wedge, `infra/spawn`).
 function spawnWait(file: string, shared: boolean) {
   return Bun.spawn([SELF_EXE, "--smol", FLOCK_WAIT_PATH], {
     argv0: process.execPath,
+    detached: true,
     stdin: "pipe",
     stdout: "pipe",
     stderr: "inherit",
@@ -125,7 +143,18 @@ export async function waitForFlock(
   };
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
-    await awaitGranted(child.stdout, path);
+    const outcome = await awaitGranted(child.stdout);
+    if (outcome.kind === "closed") {
+      // The child closed its stdout without granting: it is exiting. Its exit
+      // status and what it said are the reason — read both before reporting.
+      await child.exited;
+      signal?.throwIfAborted(); // our own kill caused this EOF — report the abort
+      throw new FlockWaitExitedError(path, {
+        exitCode: child.exitCode,
+        signalCode: child.signalCode,
+        said: outcome.said,
+      });
+    }
   } catch (err) {
     // Reap before reporting: an unreaped child is a zombie, and a live one
     // could still be parked on the lock.
@@ -146,6 +175,41 @@ export async function waitForFlock(
     signal.throwIfAborted();
   }
   return held;
+}
+
+/**
+ * A `flock-wait` child ended without granting the lock — never a lock the
+ * caller may assume it holds. Carries how the child ended and the reason it
+ * gave (`said`, its stdout: `failed: …`, empty when it died unable to say).
+ */
+export class FlockWaitExitedError extends Error {
+  readonly path: string;
+  readonly exitCode: number | null;
+  readonly signalCode: NodeJS.Signals | number | null;
+  readonly said: string;
+  constructor(
+    path: string,
+    ended: {
+      exitCode: number | null;
+      signalCode: NodeJS.Signals | number | null;
+      said: string;
+    },
+  ) {
+    const how =
+      ended.signalCode !== null
+        ? `killed by ${String(ended.signalCode)}`
+        : `exit code ${String(ended.exitCode)}`;
+    const said = ended.said.trim();
+    super(
+      `waitForFlock(${path}): flock-wait child exited before granting the lock (${how})` +
+        (said === "" ? "" : `: ${said}`),
+    );
+    this.name = "FlockWaitExitedError";
+    this.path = path;
+    this.exitCode = ended.exitCode;
+    this.signalCode = ended.signalCode;
+    this.said = said;
+  }
 }
 
 /** The `HeldFlock` for a lock a granted `flock-wait` child holds. */
@@ -170,14 +234,14 @@ function childHold(child: WaitChild): HeldFlock {
 }
 
 /**
- * Read `stream` until the literal `"granted\n"` token appears (the child holds
- * its lock). Async — the event loop is never blocked. If the stream closes
- * without the token, the child died before acquiring → throw loudly.
+ * Read `stream` until its first line is `granted` (the child holds
+ * its lock), or until it closes without it (the child is exiting without the
+ * lock) — with what it wrote, its reason. Async — the event loop is never
+ * blocked.
  */
 async function awaitGranted(
   stream: ReadableStream<Uint8Array>,
-  path: string,
-): Promise<void> {
+): Promise<{ kind: "granted" } | { kind: "closed"; said: string }> {
   const decoder = new TextDecoder();
   let buffer = "";
   const reader = stream.getReader();
@@ -185,13 +249,10 @@ async function awaitGranted(
     for (;;) {
       const { done, value } = await reader.read();
       if (value) buffer += decoder.decode(value, { stream: true });
-      if (buffer.includes(GRANTED)) return;
-      if (done) {
-        throw new Error(
-          `waitForFlock(${path}): flock-wait child exited before granting the lock ` +
-            `(stdout closed without "granted")`,
-        );
-      }
+      const newline = buffer.indexOf("\n");
+      if (newline !== -1 && buffer.slice(0, newline) === GRANTED_LINE)
+        return { kind: "granted" };
+      if (done) return { kind: "closed", said: buffer + decoder.decode() };
     }
   } finally {
     reader.releaseLock();

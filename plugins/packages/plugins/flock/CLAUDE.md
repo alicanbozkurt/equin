@@ -31,7 +31,12 @@ worker thread of its own (`scripts/flock-block.ts`), relays `granted`, and then
 HOLDS the lock until the returned `HeldFlock` is released — or until we die, when
 its stdin hits EOF and it exits. Push-based (the kernel wakes it, including when
 a SIGKILLed holder's lock drops), cancellable (an abort kills the child and
-throws `signal.reason`), and loud (a child that exits without granting throws).
+throws `signal.reason`), and loud (a child that exits without granting throws
+`FlockWaitExitedError` with its exit code or signal and the `failed: …` reason
+it wrote on stdout). The child
+runs in its own session (`detached: true`): only its parent ends it (release,
+abort, or death → stdin EOF), never a signal to the parent's process group —
+the gateway SIGTERMs a draining backend's whole group.
 The pair moved here from `packages/host-semaphore`, which now consumes it, so
 `single-flight` could wait on a lock without a second copy. The two scripts
 import nothing cross-plugin but `repo-root`'s `scriptPath` (every path-run

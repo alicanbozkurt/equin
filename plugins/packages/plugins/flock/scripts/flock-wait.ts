@@ -32,22 +32,57 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { Worker } from "node:worker_threads";
 
-const file = process.env.FLOCK_WAIT_FILE;
-if (!file) {
-  throw new Error(
-    "flock-wait: FLOCK_WAIT_FILE must be set to one absolute lock-file path",
+// Set once `fail` starts: from then on no grant is relayed, so the parent
+// never reads "granted" from a child on its way out without the lock.
+let ending = false;
+
+/**
+ * End without the lock, telling the parent why: one `failed: <reason>` line on
+ * stdout — the pipe it reads until close — written in full before the exit.
+ * The parent's `FlockWaitExitedError` carries it. Never throws (it runs from
+ * signal and error handlers): a write that fails — the parent gone, most
+ * likely — is said on the inherited stderr, and the exit happens regardless.
+ */
+async function fail(reason: string, code = 1): Promise<never> {
+  ending = true;
+  const told = await Bun.write(Bun.stdout, `failed: ${reason}\n`).then(
+    () => null,
+    (err: unknown) => err,
   );
+  // Untold, the parent still sees the non-zero exit; the reason, and why it
+  // could not be told, go to the inherited stderr (the backend's log).
+  if (told !== null) {
+    process.stderr.write(
+      `flock-wait: failed: ${reason}\n(not reported on stdout: ${describe(told)})\n`,
+    );
+  }
+  process.exit(code);
 }
+
+function describe(err: unknown): string {
+  return err instanceof Error ? (err.stack ?? err.message) : String(err);
+}
+
+// Anything this script did not foresee still ends with a reason.
+process.on("uncaughtException", (err) => void fail(describe(err)));
+
+const file =
+  process.env.FLOCK_WAIT_FILE ||
+  (await fail("FLOCK_WAIT_FILE must be set to one absolute lock-file path"));
 
 // `exclusive` (the default) or `shared` — which flock the worker blocks on.
 const mode = process.env.FLOCK_WAIT_MODE ?? "exclusive";
 if (mode !== "exclusive" && mode !== "shared") {
-  throw new Error(
-    `flock-wait: FLOCK_WAIT_MODE must be "exclusive" or "shared", got ${JSON.stringify(mode)}`,
+  await fail(
+    `FLOCK_WAIT_MODE must be "exclusive" or "shared", got ${JSON.stringify(mode)}`,
   );
 }
 
-mkdirSync(dirname(file), { recursive: true });
+try {
+  mkdirSync(dirname(file), { recursive: true });
+} catch (err) {
+  await fail(describe(err));
+}
 
 // The worker does the blocking flock off this main thread. `unref()` so a still-
 // blocked worker never keeps our loop alive on its own — the stdin drain below is
@@ -59,7 +94,13 @@ const worker = new Worker(
 });
 worker.unref();
 
+// Whether the lock has been relayed as granted: a SIGTERM before that is not a
+// release, and must not read as a clean exit.
+let granted = false;
+
 worker.on("message", () => {
+  if (ending) return; // failing already: the exit releases the lock
+  granted = true;
   // The worker holds the lock. Relay the grant. A failed write means the parent
   // died while we waited → exit, which closes the fd and releases the slot. We
   // inspect the error rather than swallow it: a dead-peer write error (EPIPE/EBADF)
@@ -80,13 +121,17 @@ worker.on("message", () => {
   }
 });
 
-// A worker error is unexpected (e.g. dlopen/flock failure) → fail loudly.
-worker.on("error", (err) => {
-  throw err;
-});
+// A worker error is unexpected (e.g. dlopen/open/flock failure) → fail loudly.
+worker.on("error", (err) => void fail(describe(err)));
 
-// SIGTERM (parent kill) → release by exiting.
-process.on("SIGTERM", () => process.exit(0));
+// SIGTERM after the grant is the parent's release → exit 0, which closes the
+// fd. Before it, nobody we answer to asked for anything (the parent kills a
+// pending wait with SIGKILL): say so and exit 143 (128 + SIGTERM), so the
+// parent's wait fails with that reason rather than an unexplained EOF.
+process.on("SIGTERM", () => {
+  if (granted) process.exit(0);
+  void fail("SIGTERM while still waiting for the lock", 143);
+});
 
 // Hold the slot until the parent closes our stdin (EOF). The parent never writes to
 // stdin — closing it is the release signal (parent died or called stdin.end()).
@@ -94,4 +139,5 @@ process.on("SIGTERM", () => process.exit(0));
 for await (const _chunk of Bun.stdin.stream()) {
   // Parent never writes; we only wait for the stream to close.
 }
-process.exit(0);
+// A `fail` in flight exits with its own code once its reason is written.
+if (!ending) process.exit(0);
