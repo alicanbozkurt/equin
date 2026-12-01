@@ -24,8 +24,8 @@ machinery is generic: [`apps/deploy/site-feeds`](../../../../../deploy/plugins/s
     Oldest / A to Z / Shuffle, with Shuffle again) and the List / Grid switch.
     Query, sort and view are view-tier kept state; a shuffle is the visit's own.
   - List (`TipsList`): each tip whole, its date in a gutter on the title's
-    baseline. Grid (`TipsGrid`): cards (first file as the picture, else the
-    keys the text names; the whole text, never clamped), a card opening
+    baseline. Grid (`TipsGrid`): cards (first file as the picture — a video
+    plays muted in view, as in the list — else the keys the text names; the whole text, never clamped), a card opening
     `TipDialog` — ‹ › beside it (`DialogContent`'s `beside`) and ← / → step in
     the reader's order.
   - `;tip=<entry id>` (`tipsPane`) is a tip's permalink: the list scrolls to

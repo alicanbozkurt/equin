@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import type { MediaRef } from "@plugins/fields/plugins/media/core";
 import {
   parseFormattedText,
@@ -8,6 +8,7 @@ import { FormattedTextView } from "@plugins/fields/plugins/formatted-text/web";
 import { useAssetSrc } from "@plugins/infra/plugins/endpoints/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { MediaPlayer } from "@plugins/media/plugins/player/web";
 import { useReachEvent } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/web";
 import { siteFeedMediaAsset } from "@plugins/apps/plugins/deploy/plugins/site-feeds/plugins/box/web";
 import { tipsPane } from "../panes";
@@ -70,49 +71,46 @@ function TipsGridCard({ entry }: { entry: TipEntry }) {
 
 /**
  * A tip's first file as the card's picture: a screenshot cropped to the
- * card's 16:10 from its top left, a video's first frame with a play mark and
- * its length.
+ * card's 16:10 from its top left; a video playing there as the list's do —
+ * muted and looping while it is on screen (`MediaPlayer autoPlay="in-view"`).
+ * The card's link lies over it, so a press opens the tip rather than the
+ * player's controls.
  */
 function TipThumb({ entryId, media }: { entryId: string; media: MediaRef }) {
   const src = useAssetSrc(siteFeedMediaAsset(entryId, media.attachmentId));
+  const [failed, setFailed] = useState<string | null>(null);
   if (src.kind === "loading") {
     return <Loading variant="block" className="website-tips-thumb" />;
   }
-  if (src.kind !== "ready") return <div className="website-tips-thumb" />;
-  const video = media.mime.startsWith("video/");
+  if (src.kind !== "ready" || failed !== null) {
+    return (
+      <div className="website-tips-thumb website-tips-thumb-problem">
+        {src.kind === "ready" ? failed : src.message}
+      </div>
+    );
+  }
   return (
     <div className="website-tips-thumb">
-      {video ? (
-        <video
-          src={`${src.src}#t=0.1`}
-          preload="metadata"
-          muted
-          playsInline
-          aria-hidden
+      {media.mime.startsWith("video/") ? (
+        <MediaPlayer
+          kind="video"
+          src={src.src}
+          label={media.filename}
+          autoPlay="in-view"
+          silent
+          keep={null}
+          onError={(error) =>
+            setFailed(
+              `The video could not be played${error?.message ? `: ${error.message}` : "."}`,
+            )
+          }
+          className="website-tips-thumb-player"
         />
       ) : (
         <img src={src.src} alt="" loading="lazy" decoding="async" />
       )}
-      {video && (
-        <>
-          <span className="website-tips-play" aria-hidden>
-            <i />
-          </span>
-          {media.durationMs !== undefined && (
-            <span className="website-tips-duration">
-              {formatDuration(media.durationMs)}
-            </span>
-          )}
-        </>
-      )}
     </div>
   );
-}
-
-/** A video's length as a clock: "0:38". */
-function formatDuration(ms: number): string {
-  const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /** Every key cap a formatted text names, in order. */

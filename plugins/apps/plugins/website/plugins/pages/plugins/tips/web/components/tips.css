@@ -1,8 +1,6 @@
 /* The tips page's paint (prototype proto-1795638872-dneup6, pixel for pixel).
  *
- * Every colour is a theme token; the one exception is the play mark over a
- * video's frame, which is white over a picture in either mode (as a player's
- * controls are). Sizes are the page's own, in rem from the mock's px. */
+ * Every colour is a theme token. Sizes are the page's own, in rem from the mock's px. */
 
 /* ---------- the bar ---------- */
 
@@ -415,54 +413,18 @@
   object-position: top left;
 }
 
-/* A video's frame: a round frosted play mark, its length in the corner. */
-.website-tips-play {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(transparent 50%, oklch(0 0 0 / 45%));
+.website-tips-thumb-player {
+  width: 100%;
+  height: 100%;
 }
 
-.website-tips-play i {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.875rem;
-  height: 2.875rem;
-  border-radius: 50%;
-  background: oklch(1 0 0 / 14%);
-  backdrop-filter: blur(10px);
-  border: 1px solid oklch(1 0 0 / 30%);
-  transition:
-    transform 0.2s,
-    background 0.2s;
-}
-
-.website-tips-play i::before {
-  content: "";
-  margin-left: 4px;
-  border-style: solid;
-  border-width: 8px 0 8px 13px;
-  border-color: transparent transparent transparent oklch(1 0 0);
-}
-
-.website-tips-card:hover .website-tips-play i {
-  transform: scale(1.06);
-  background: oklch(1 0 0 / 22%);
-}
-
-.website-tips-duration {
-  position: absolute;
-  right: 0.75rem;
-  bottom: 0.75rem;
-  padding: 2px 0.5rem;
-  border-radius: 0.375rem;
-  font:
-    600 0.75rem/1.5 var(--font-mono);
-  color: oklch(1 0 0);
-  background: oklch(0 0 0 / 60%);
+.website-tips-thumb-problem {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--faint-foreground);
 }
 
 /* A tip without a file: the keys it names, big, in a glow of the accent. */
