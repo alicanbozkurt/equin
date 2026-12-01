@@ -69,8 +69,9 @@ export interface HoverCardContent {
   chips?: readonly HoverCardChip[];
   /** A path of steps, after the chips. */
   steps?: HoverCardSteps;
-  /** Named figures, after the steps. */
-  figures?: HoverCardFigures;
+  /** Tables of named figures, in order, after the steps — one per group of
+   *  numbers (e.g. the current reading, then the running totals). */
+  figures?: readonly HoverCardFigures[];
   /** Headed lists, in order, after the figures. */
   lists?: readonly HoverCardList[];
   /** Why it cannot be used right now. */

@@ -10,8 +10,8 @@ hangs off.
 - **The card is data, not markup.** `card` is a `HoverCardContent` —
   `title`, `code` (an id inline after it), `description`, `chips`
   (`{ label, off? }`, `off` drawn as Badge `absent`), `steps` (a path with
-  the current step lit), `figures` (named numbers, label left / value right in
-  tabular digits, a `total` row ruled off), `lists` (headed lists of short
+  the current step lit), `figures` (tables of named numbers, each under its own
+  label: label left / value right in tabular digits, a `total` row ruled off), `lists` (headed lists of short
   lines), `notice`, `meta` (mono footer parts), `hint` (what a click on the
   trigger does, last and faint). There is no `className` and no body slot: a new kind of
   part is a new field here, never markup at a call site. That is the point —

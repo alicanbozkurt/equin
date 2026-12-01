@@ -76,17 +76,19 @@ function TotalCost({ conversationId }: { conversationId: string }) {
     <StatBadge
       card={{
         title: "API cost",
-        figures: {
-          rows: [
-            { label: "Cost", value: formatUsd(costUsd, "exact") },
-            { label: "Sub-agents", value: agentCount.toLocaleString() },
-            { label: "Tokens", value: Math.round(tokens).toLocaleString() },
-            {
-              label: "Cache reads",
-              value: Math.round(cacheReadTokens).toLocaleString(),
-            },
-          ],
-        },
+        figures: [
+          {
+            rows: [
+              { label: "Cost", value: formatUsd(costUsd, "exact") },
+              { label: "Sub-agents", value: agentCount.toLocaleString() },
+              { label: "Tokens", value: Math.round(tokens).toLocaleString() },
+              {
+                label: "Cache reads",
+                value: Math.round(cacheReadTokens).toLocaleString(),
+              },
+            ],
+          },
+        ],
         hint: `The whole session so far. ${HINT}`,
       }}
     >
@@ -144,23 +146,25 @@ function CostAt({
       tone={unpriced ? "attention" : "muted"}
       card={{
         title: "API cost",
-        figures: {
-          rows: [
-            { label: "Cost", value: formatUsd(shown.costUsd, "exact") },
-            {
-              label: "By",
-              value: fmt.dateTime(new Date(shown.at), { year: "always" }),
-            },
-            ...(unpriced
-              ? [
-                  {
-                    label: "No price for",
-                    value: shown.unpricedModels.join(", "),
-                  },
-                ]
-              : []),
-          ],
-        },
+        figures: [
+          {
+            rows: [
+              { label: "Cost", value: formatUsd(shown.costUsd, "exact") },
+              {
+                label: "By",
+                value: fmt.dateTime(new Date(shown.at), { year: "always" }),
+              },
+              ...(unpriced
+                ? [
+                    {
+                      label: "No price for",
+                      value: shown.unpricedModels.join(", "),
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ],
         hint: `Up to the last row on screen. ${HINT}`,
       }}
     >

@@ -66,7 +66,9 @@ export function HoverCardBody({ card }: { card: HoverCardContent }) {
         </ControlSizeProvider>
       )}
       {steps != null && <StepsPath steps={steps} />}
-      {figures != null && <FiguresTable figures={figures} />}
+      {figures?.map((table, i) => (
+        <FiguresTable key={table.label ?? i} figures={table} />
+      ))}
       {lists?.map((list) => (
         <Stack key={list.label} gap="2xs">
           <Text variant="caption" tone="faint">

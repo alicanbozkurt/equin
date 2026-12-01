@@ -24,29 +24,41 @@ export function UsageStat() {
         <StatBadge
           card={{
             title: "Tokens",
-            description: `Latest context: ${plural(totals.latestContext, "token")} · ${plural(compactions, "compaction")}.`,
-            figures: {
-              // Every message's prompt and output, summed up to the reading
-              // position — what the conversation has processed in all.
-              label: "Whole conversation",
-              rows: [
-                { label: "Input", value: totals.input.toLocaleString() },
-                {
-                  label: "Cache read",
-                  value: totals.cacheRead.toLocaleString(),
-                },
-                {
-                  label: "Cache write",
-                  value: totals.cacheCreation.toLocaleString(),
-                },
-                { label: "Output", value: totals.output.toLocaleString() },
-                {
-                  label: "Total",
-                  value: totals.total.toLocaleString(),
-                  total: true,
-                },
-              ],
-            },
+            figures: [
+              {
+                // Where the conversation stands at the reading position.
+                label: "Now",
+                rows: [
+                  {
+                    label: "Context",
+                    value: totals.latestContext.toLocaleString(),
+                  },
+                  { label: "Compactions", value: compactions.toLocaleString() },
+                ],
+              },
+              {
+                // Every message's prompt and output, summed up to the reading
+                // position — what the conversation has processed in all.
+                label: "Whole conversation",
+                rows: [
+                  { label: "Input", value: totals.input.toLocaleString() },
+                  {
+                    label: "Cache read",
+                    value: totals.cacheRead.toLocaleString(),
+                  },
+                  {
+                    label: "Cache write",
+                    value: totals.cacheCreation.toLocaleString(),
+                  },
+                  { label: "Output", value: totals.output.toLocaleString() },
+                  {
+                    label: "Total",
+                    value: totals.total.toLocaleString(),
+                    total: true,
+                  },
+                ],
+              },
+            ],
           }}
         >
           {formatTokenCount(totals.latestContext)} ctx ·{" "}

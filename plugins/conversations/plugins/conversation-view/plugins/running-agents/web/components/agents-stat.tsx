@@ -98,14 +98,16 @@ function AgentsStatFor({ conversationId }: { conversationId: string }) {
   const card: HoverCardContent = {
     title: plural(agents, "sub-agent", "sub-agents"),
     ...(running > 0 ? { chips: [{ label: `${running} running` }] } : {}),
-    figures: {
-      label: "Output tokens",
-      rows: [
-        { label: "This transcript", value: ownOutput.toLocaleString() },
-        { label: "Sub-agents", value: agentsOutput.toLocaleString() },
-        { label: "Total", value: total.toLocaleString(), total: true },
-      ],
-    },
+    figures: [
+      {
+        label: "Output tokens",
+        rows: [
+          { label: "This transcript", value: ownOutput.toLocaleString() },
+          { label: "Sub-agents", value: agentsOutput.toLocaleString() },
+          { label: "Total", value: total.toLocaleString(), total: true },
+        ],
+      },
+    ],
     ...(toggles
       ? {
           hint: view.showAll

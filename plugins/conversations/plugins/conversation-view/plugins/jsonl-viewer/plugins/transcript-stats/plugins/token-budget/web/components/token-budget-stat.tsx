@@ -30,17 +30,19 @@ function BudgetBadge({ status }: { status: BudgetStatus }) {
 
   const card = {
     title: "Work allowance",
-    figures: {
-      label: "Tokens charged",
-      rows: [
-        { label: "This conversation", value: spent.toLocaleString() },
-        {
-          label: "Current request",
-          value: `${spentThisRequest.toLocaleString()} / ${allowance.toLocaleString()}`,
-        },
-        { label: "Requests", value: requests.toLocaleString() },
-      ],
-    },
+    figures: [
+      {
+        label: "Tokens charged",
+        rows: [
+          { label: "This conversation", value: spent.toLocaleString() },
+          {
+            label: "Current request",
+            value: `${spentThisRequest.toLocaleString()} / ${allowance.toLocaleString()}`,
+          },
+          { label: "Requests", value: requests.toLocaleString() },
+        ],
+      },
+    ],
     description:
       'The allowance re-anchors in full on each new request, so what is "left" is never a conversation total.',
   };
