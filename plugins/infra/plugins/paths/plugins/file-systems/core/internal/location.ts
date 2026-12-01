@@ -43,6 +43,12 @@ export interface AssetFile {
   /** The file's name (`invoice.pdf`) — what a reader types it by and titles it with. */
   path: string;
   /**
+   * The file's type as its owner declared it (`text/calendar`, `application/pdf`):
+   * what a reader types it by beside its name, since the name may not say (a
+   * mail part with no file name reaches the viewer as `Attachment`).
+   */
+  contentType: string;
+  /**
    * Whose bytes they are: `own` — the user's or the app's own; `untrusted` —
    * a stranger's (a mail attachment), so nothing in them runs (`contentTrust`).
    */
@@ -82,6 +88,17 @@ export const FileLocationSchema = z.discriminatedUnion("fs", [
     version: z.string().optional(),
   }),
 ]) satisfies z.ZodType<FileLocation>;
+
+/**
+ * The type a file's owner declared for it, normalised (`text/calendar`, no
+ * parameters, lower case) — an asset's `contentType`; a file system's file
+ * declares none (its name is its type), so `undefined`.
+ */
+export function declaredContentType(source: FileSource): string | undefined {
+  if (source.fs !== "asset") return undefined;
+  const type = source.contentType.split(";")[0]!.trim().toLowerCase();
+  return type === "" ? undefined : type;
+}
 
 /** The location's basename. */
 export function locationName(location: FileSource): string {

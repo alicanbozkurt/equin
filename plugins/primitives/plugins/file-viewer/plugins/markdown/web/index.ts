@@ -9,7 +9,7 @@ export default {
     FileViewer.Renderer({
       id: "markdown",
       label: "Markdown",
-      supports: ({ file }) => supportsMarkdown(file.path),
+      supports: ({ file }) => supportsMarkdown(file),
       component: MarkdownView,
     }),
   ],

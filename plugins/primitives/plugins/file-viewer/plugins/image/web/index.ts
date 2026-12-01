@@ -10,7 +10,7 @@ export default {
     FileViewer.Renderer({
       id: "image",
       label: "Image",
-      supports: ({ file }) => supportsImage(file.path),
+      supports: ({ file }) => supportsImage(file),
       component: ImageView,
     }),
   ],

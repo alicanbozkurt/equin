@@ -10,7 +10,7 @@ export default {
     FileViewer.Renderer({
       id: "html",
       label: "Page",
-      supports: ({ file }) => supportsHtml(file.path),
+      supports: ({ file }) => supportsHtml(file),
       component: HtmlView,
     }),
   ],

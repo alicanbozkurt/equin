@@ -28,7 +28,7 @@ import {
   useTransport,
   type Transport,
 } from "@plugins/primitives/plugins/networking/web";
-import { supportsImage } from "./supports";
+import { isImageName } from "./supports";
 
 /**
  * The folder a file sits in, in the same spelling as the file's path: a
@@ -179,7 +179,7 @@ export function useFolderImages(file: FileSource): {
           : null;
     if (entries === null) return null;
     return entries
-      .filter((e) => e.kind === "file" && supportsImage(e.name) !== false)
+      .filter((e) => e.kind === "file" && isImageName(e.name))
       .map((e) => e.name)
       .sort(byName);
   }, [browsable, file.fs, listedEntries, workspaceEntries]);

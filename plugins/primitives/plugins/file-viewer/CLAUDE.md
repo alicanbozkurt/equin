@@ -26,6 +26,11 @@ text (`<Markdown untrusted>`).
 - `FileViewer.Renderer` is the tiered registry: each renderer's
   `supports({ file, git? })` answers `native` / `contextual` / `fallback` /
   `last-resort` / `false`, and every offered renderer is a tab, best tier first.
+  A format renderer recognises its files with `isFileOfFormat(file, format)`
+  (core): a `FileFormat` is its extensions AND its content types, matched
+  against the name and the type the file's owner declared (an `AssetFile`'s
+  `contentType`) — so a file whose name says nothing (a mail's `text/calendar`
+  invite with no `.ics` name, a nameless PDF) still gets its preview.
   Each renderer is one sub-plugin under `plugins/` (code, markdown, html, image,
   media, pdf, diff, fallback); a domain renderer lives with its domain (Sonata's
   MIDI preview under `apps/sonata/plugins/sources/plugins/midi/plugins/file-preview`).
@@ -116,6 +121,19 @@ text (`<Markdown untrusted>`).
     - `useFileRenderers`
     - `useHasPreview`
     - `useOpenHostFile`
+- Core:
+  - Uses:
+    - `infra/paths/file-systems.declaredContentType`
+    - `infra/paths/file-systems.FileSource`
+  - Exports (types):
+    - `FileFormat`
+    - `FileGitStatus`
+    - `FileViewerGit`
+  - Exports (values):
+    - `fileExtension`
+    - `isBinaryPath`
+    - `isFileOfFormat`
+    - `locationForPath`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --foreground`
@@ -142,16 +160,8 @@ text (`<Markdown untrusted>`).
     - `primitives/file-viewer/markdown`
     - `primitives/file-viewer/media`
     - `primitives/file-viewer/pdf`
-- Core:
-  - Exports (types):
-    - `FileGitStatus`
-    - `FileViewerGit`
-  - Exports (values):
-    - `fileExtension`
-    - `isBinaryPath`
-    - `locationForPath`
 - Sub-plugins:
-  - **`calendar`** — Calendar preview for .ics files in any file system (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs)…
+  - **`calendar`** — Calendar preview for .ics files in any file system, and for a part declared text/calendar whatever its name (a mail's meeting invite, a downloaded event): each event as a card — title, when in the…
   - **`code`** — Code renderer: the file's text as a syntax-highlighted, line-numbered listing. The fallback tab for any file not known to be binary.
   - **`diff`** — Side-by-side diff of a changed file vs its checkout's base — a contextual tab, offered only when the host passes git context (checkout, path, status) with a non-clean status, wherever the file's…
   - **`fallback`** — Last-resort renderer for a file no other renderer offers to show (binary formats): a large file icon, "No preview for <kind> files", and Open with default app for a host file.

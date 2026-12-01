@@ -41,13 +41,14 @@ them, and the web hooks' dispatch.
 
 A reader takes a `FileSource` — a `FileLocation`, or an `AssetFile`: the bytes
 one GET endpoint serves (a mail attachment; any plugin's own byte source),
-named by its `path` (its file name) and its `trust`.
+named by its `path` (its file name), its `contentType` and its `trust`.
 
 ```ts
 const file: AssetFile = {
   fs: "asset",
   asset: assetPath(mailAttachment, { threadId, messageId, partId }, {}),
   path: "invoice.pdf",
+  contentType: "application/pdf", // the owner's declared type: a name may not say
   trust: "untrusted",   // a stranger's bytes: nothing in them runs
 };
 ```
@@ -60,6 +61,10 @@ const file: AssetFile = {
 - No folder, no move, no live change signal: what the endpoint serves is the
   file. What needs a file system (`useFolderListing`, `useFileMove`, a drag)
   keeps taking a `FileLocation`.
+- `declaredContentType(source)` — the asset's `contentType`, normalised
+  (no parameters, lower case); `undefined` for a file-system file, whose name
+  is its type. A reader that types files (the file viewer's renderers) asks
+  it beside the extension, so a nameless file of a known type still matches.
 - `contentTrust(source)` — `own` for every file-system file, the asset's
   declared `trust` otherwise. A reader that could run what a file holds (the
   file viewer's HTML page) runs nothing of an `untrusted` one.
@@ -269,6 +274,7 @@ file viewer all name a file system and read through here.
     - `computerVolume`
     - `contentTrust`
     - `contentTypeOf`
+    - `declaredContentType`
     - `dirPeekOf`
     - `FILE_ADD_MAX_BYTES`
     - `FILE_BYTES_MAX`

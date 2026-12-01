@@ -31,7 +31,7 @@ added to a calendar. The Code tab is the file as written.
 
 ## Plugin reference
 
-- Description: Calendar preview for .ics files in any file system (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes. Read-only: no RSVP, no calendar sync.
+- Description: Calendar preview for .ics files in any file system, and for a part declared text/calendar whatever its name (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes. Read-only: no RSVP, no calendar sync.
 - Web:
   - Contributes: `FileViewer.Renderer` "Event" → `CalendarView`
   - Uses:

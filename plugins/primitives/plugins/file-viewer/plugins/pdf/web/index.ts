@@ -1,7 +1,7 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
-import { fileExtension } from "@plugins/primitives/plugins/file-viewer/core";
 import { FileViewer } from "@plugins/primitives/plugins/file-viewer/web";
 import { PdfView } from "./components/pdf-view";
+import { supportsPdf } from "./internal/supports";
 
 export default {
   description:
@@ -10,9 +10,7 @@ export default {
     FileViewer.Renderer({
       id: "pdf",
       label: "PDF",
-      // Every file system serves a PDF's bytes (`fileUrl`).
-      supports: ({ file }) =>
-        fileExtension(file.path) === "pdf" ? "native" : false,
+      supports: ({ file }) => supportsPdf(file),
       component: PdfView,
     }),
   ],

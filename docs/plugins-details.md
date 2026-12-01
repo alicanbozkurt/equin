@@ -44334,6 +44334,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `computerVolume`
               - `contentTrust`
               - `contentTypeOf`
+              - `declaredContentType`
               - `dirPeekOf`
               - `FILE_ADD_MAX_BYTES`
               - `FILE_BYTES_MAX`
@@ -59833,6 +59834,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useFileRenderers`
           - `useHasPreview`
           - `useOpenHostFile`
+      - Core:
+        - Uses:
+          - `infra/paths/file-systems.declaredContentType`
+          - `infra/paths/file-systems.FileSource`
+        - Exports (types):
+          - `FileFormat`
+          - `FileGitStatus`
+          - `FileViewerGit`
+        - Exports (values):
+          - `fileExtension`
+          - `isBinaryPath`
+          - `isFileOfFormat`
+          - `locationForPath`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --foreground`
@@ -59859,16 +59873,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/file-viewer/markdown`
           - `primitives/file-viewer/media`
           - `primitives/file-viewer/pdf`
-      - Core:
-        - Exports (types):
-          - `FileGitStatus`
-          - `FileViewerGit`
-        - Exports (values):
-          - `fileExtension`
-          - `isBinaryPath`
-          - `locationForPath`
       - Plugins:
-        - **`calendar`** — Calendar preview for .ics files in any file system (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes. Read-only: no RSVP, no calendar sync.
+        - **`calendar`** — Calendar preview for .ics files in any file system, and for a part declared text/calendar whatever its name (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes. Read-only: no RSVP, no calendar sync.
           - Web:
             - Contributes: `FileViewer.Renderer` "Event" → `CalendarView`
             - Uses:

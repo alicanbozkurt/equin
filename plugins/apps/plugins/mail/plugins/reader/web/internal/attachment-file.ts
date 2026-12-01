@@ -34,6 +34,9 @@ export function attachmentFile(
       {},
     ),
     path: attachmentName(a),
+    // The type the route serves it as: a nameless part (an Outlook invite) is
+    // still typed, so the viewer picks its renderer by it.
+    contentType: attachmentType(a),
     trust: "untrusted",
   };
 }

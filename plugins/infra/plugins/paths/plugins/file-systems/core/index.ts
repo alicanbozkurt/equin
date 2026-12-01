@@ -1,6 +1,7 @@
 export {
   FileLocationSchema,
   contentTrust,
+  declaredContentType,
   locationKey,
   locationName,
   opensNatively,

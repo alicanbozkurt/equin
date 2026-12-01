@@ -1,7 +1,14 @@
-import { fileExtension } from "@plugins/primitives/plugins/file-viewer/core";
+import {
+  type FileFormat,
+  isFileOfFormat,
+} from "@plugins/primitives/plugins/file-viewer/core";
+import type { FileSource } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 
-const HTML_EXT = new Set(["html", "htm", "xhtml"]);
+const HTML: FileFormat = {
+  extensions: new Set(["html", "htm", "xhtml"]),
+  contentTypes: new Set(["text/html", "application/xhtml+xml"]),
+};
 
-export function supportsHtml(path: string): "native" | false {
-  return HTML_EXT.has(fileExtension(path)) ? "native" : false;
+export function supportsHtml(file: FileSource): "native" | false {
+  return isFileOfFormat(file, HTML) ? "native" : false;
 }
