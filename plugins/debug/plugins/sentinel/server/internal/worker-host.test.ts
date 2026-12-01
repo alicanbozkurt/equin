@@ -45,6 +45,7 @@ const SETTINGS: SentinelWorkerSettings = {
   cadenceMs: 600_000,
   thresholds: THRESHOLDS,
   maxEpisodeHoldMs: 600_000,
+  cpuBackstop: false,
 };
 
 // The real declaration is host-singleton; this suite runs as a worktree.
@@ -139,6 +140,7 @@ function handlersFor(r: ReturnType<typeof rig>) {
     onSample: () => {},
     onTrip: () => {},
     onClear: () => {},
+    onCpuSaturation: () => {},
     onLog: (line: string) => r.logs.push(line),
     onStatus: r.onStatus,
   };

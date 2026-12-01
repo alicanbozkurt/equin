@@ -23,3 +23,8 @@ export {
   type SentinelStatusValue,
   type SentinelVitals,
 } from "./status";
+export {
+  CPU_SATURATION_KIND,
+  CpuSaturationReportPayloadSchema,
+  type CpuSaturationReportPayload,
+} from "./cpu-saturation";

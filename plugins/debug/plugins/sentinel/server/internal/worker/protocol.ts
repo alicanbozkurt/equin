@@ -1,5 +1,6 @@
 import type { ClusterSample } from "../../../core";
 import type { DetectorThresholds, SignalReadings } from "../detector";
+import type { SaturationEvent } from "../cpu-saturation";
 
 // The frame protocol between the main-side worker host (worker-host.ts) and
 // the sentinel worker (worker/entry.ts). Discriminated on `type`; every frame
@@ -27,6 +28,12 @@ export interface WorkerInitFrame {
   cadenceMs: number;
   thresholds: DetectorThresholds;
   maxEpisodeHoldMs: number;
+  /**
+   * Run the CPU saturation backstop (cpu-saturation.ts), which demotes real
+   * processes of this machine. Main's watcher only: a test's worker never
+   * touches another process.
+   */
+  cpuBackstop: boolean;
 }
 
 export type MainToWorkerFrame =
@@ -60,5 +67,11 @@ export type WorkerToMainFrame =
       episodeSetAt?: number;
       wall?: number;
     }
+  /**
+   * The CPU saturation backstop raised, demoted more, or cleared
+   * (cpu-saturation.ts). The demotions already happened on the worker; main
+   * files the report and tells the agents.
+   */
+  | { type: "cpu-saturation"; event: SaturationEvent }
   | { type: "log"; line: string; stream?: "stdout" | "stderr" }
   | { type: "stopped" };

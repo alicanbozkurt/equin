@@ -32,6 +32,18 @@ import {
   type DetectorThresholds,
   type OnsetDetector,
 } from "../detector";
+import {
+  demoteToBackground,
+  processArgv0,
+  readProcessTable,
+  schedulingPriority,
+} from "@plugins/packages/plugins/proc-table/core";
+import type { CpuReading } from "@plugins/debug/plugins/sentinel/plugins/status-file/core";
+import {
+  createCpuSaturationTracker,
+  type CpuSaturationTracker,
+  type SaturationEvent,
+} from "../cpu-saturation";
 import { createSentinelPg, type SentinelPg } from "./pg";
 import { createSampleGatherer, type SampleGatherer } from "./sample";
 import type { MainToWorkerFrame, WorkerToMainFrame } from "./protocol";
@@ -83,6 +95,10 @@ let pg: SentinelPg | null = null;
 let gatherer: SampleGatherer | null = null;
 let interval: ReturnType<typeof setInterval> | null = null;
 let syntheticSample: ClusterSample | null = null;
+/** The CPU saturation backstop; null where the process table cannot be read. */
+let cpuTracker: CpuSaturationTracker | null = null;
+/** Its latest reading, for the vitals file. */
+let latestCpu: CpuReading | null = null;
 
 // The worker is the sole writer of the duress-episodes channel file (single
 // writer per channel file); the sentinel is main-only, so the lines land on
@@ -196,6 +212,7 @@ function vitalsRecord(
       inFlightBuilds: sample.inFlightBuilds,
       runningBackends: sample.runningBackends,
       disk: sample.disk ?? null,
+      cpu: latestCpu,
     },
   };
 }
@@ -320,6 +337,55 @@ async function applyDetector(
   }
 }
 
+/** One line naming the busiest processes of a saturation, for the log. */
+function hogsLine(
+  event: Extract<SaturationEvent, { kind: "raised" | "demoted" }>,
+): string {
+  const top = event.saturation.hogs
+    .slice(0, 5)
+    .map(
+      (h) =>
+        `${h.name}[${String(h.pid)}] ${h.cores.toFixed(2)} cores ${h.action}${h.owner.kind === "agent" ? ` (${h.owner.conversationId})` : ""}`,
+    )
+    .join("; ");
+  return `${event.reading.foregroundCores.toFixed(1)} of ${String(event.reading.cores)} cores at normal priority; ${String(event.saturation.demoted)} demoted; top: ${top}`;
+}
+
+/**
+ * The CPU saturation backstop's tick: one process-table read (syscalls on this
+ * thread, no spawn — a `ps` blocked 12–20 s on 2026-12-01 01:05, while this
+ * read takes ~3 ms), fed to the tracker, which demotes agent-owned hogs
+ * itself. Runs on every interval apart from the gather, so a gather stuck on a
+ * spawn or the database never delays it. A failing read is logged, never
+ * thrown: the latch below is still what this thread exists for.
+ */
+function cpuStep(): void {
+  if (!cpuTracker) return;
+  try {
+    const table = readProcessTable();
+    if (table.kind !== "read") return;
+    const step = cpuTracker.feed(
+      table.processes,
+      performance.now(),
+      Date.now(),
+    );
+    latestCpu = step.reading;
+    const event = step.event;
+    if (event === null) return;
+    if (event.kind === "cleared")
+      log(
+        `cpu saturation CLEARED (since ${new Date(event.since).toISOString()}, ${String(event.demoted)} demoted)`,
+      );
+    else
+      log(
+        `cpu saturation ${event.kind === "raised" ? "RAISED" : "DEMOTED MORE"}: ${hogsLine(event)}`,
+      );
+    emit({ type: "cpu-saturation", event });
+  } catch (err) {
+    log(`cpu saturation step failed: ${String(err)}`);
+  }
+}
+
 async function tick(): Promise<void> {
   const g = gatherer;
   if (!g) return;
@@ -349,6 +415,26 @@ async function handleInit(
   // (`./declare-namespace`); it names the embedded-cluster database too.
   pg = createSentinelPg(runtimeNamespace(), log);
   gatherer = createSampleGatherer(pg, log);
+  if (frame.cpuBackstop) {
+    // A backstop that cannot start is logged, never thrown: the latch below
+    // must still start.
+    try {
+      const table = readProcessTable();
+      if (table.kind === "read")
+        cpuTracker = createCpuSaturationTracker({
+          // The host's logical CPUs (os.cpus().length), without node:os.
+          cores: navigator.hardwareConcurrency,
+          ports: {
+            argv0Of: processArgv0,
+            priorityOf: schedulingPriority,
+            demote: demoteToBackground,
+          },
+        });
+      else log(`cpu saturation backstop off: ${table.reason}`);
+    } catch (err) {
+      log(`cpu saturation backstop failed to start: ${String(err)}`);
+    }
+  }
 
   // An existing latch is the previous worker's episode (a stop leaves it in
   // place). Fresh: adopt it — seed the detector tripped so it keeps refreshing
@@ -387,6 +473,7 @@ async function handleInit(
   if (stopping) return;
 
   interval = setInterval(() => {
+    cpuStep();
     void tick();
   }, cadenceMs);
   emit({ type: "ready" });

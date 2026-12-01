@@ -8,6 +8,7 @@ import type { ClusterSample } from "../../core";
 import { clusterClass } from "./cluster-class";
 import { sentinelLog } from "./log-sink";
 import { handleClearFrame, handleTripFrame } from "./onset";
+import { handleCpuSaturationFrame } from "./cpu-saturation-report";
 import type { DetectorThresholds } from "./detector";
 import { sentinelStatusDir } from "@plugins/debug/plugins/sentinel/plugins/status-file/server";
 import { reportSentinelDown } from "./sentinel-down-kind";
@@ -88,6 +89,7 @@ export async function startSentinelSampler(): Promise<void> {
       cadenceMs: cfg.cadenceMs,
       thresholds: pickThresholds(cfg),
       maxEpisodeHoldMs: cfg.maxEpisodeHoldMs,
+      cpuBackstop: true,
     },
     handlers: {
       // Re-emits run under the background lane with profiling suppressed, like
@@ -109,6 +111,11 @@ export async function startSentinelSampler(): Promise<void> {
       onClear: (frame) => {
         runInBackgroundLane(() =>
           runWithoutProfiling(() => handleClearFrame(frame)),
+        );
+      },
+      onCpuSaturation: (frame) => {
+        runInBackgroundLane(() =>
+          runWithoutProfiling(() => handleCpuSaturationFrame(frame)),
         );
       },
       onLog: (line, stream) => {

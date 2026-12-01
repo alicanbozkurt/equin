@@ -244,6 +244,51 @@ force-clears and re-evaluates from a fresh detector so a mis-calibrated
 threshold cannot latch the fleet indefinitely (the re-trip re-grants shed
 first-N — a small persistence burst, accepted).
 
+## CPU saturation backstop
+
+On 2026-12-01 54 agent-started spinners held all 18 cores at **normal
+priority** for ~17 min. Every darwinbg thread starved; one of them (a
+`taskpolicy -b`) was inside posix_spawn holding a kernel lock with no
+priority inheritance, launchd and then watchdogd blocked behind it, and the
+kernel watchdog rebooted the Mac. Nothing said so beforehand. Load ratio and
+busy-host fraction cannot tell this from harmless load (≥ 90 % busy for 6–16
+min on 11-25 and 11-28 without harm), so the backstop measures
+what starves darwinbg: CPU held by processes whose threads' base priority is
+above 4 (read per busy process from its threads: the task's own priority
+misses darwinbg inherited across a Bun spawn).
+
+- **Read** (worker, every tick, before and apart from the gather, so a stuck
+  `ps` or database never delays it): `packages/proc-table` — every process's
+  CPU time and parent by syscall, no spawn (~3 ms), then the priority of each
+  process that used ≥ 0.01 core that tick.
+- **Detect** (`server/internal/cpu-saturation.ts`, pure): normal-priority CPU
+  over a trailing 60 s window, judged once it spans 50 s; raise at ≥ 80 % of
+  the cores, clear under 60 % (`CPU_SATURATION_THRESHOLDS`, status-file core,
+  with the data behind them).
+- **Stop it**: while raised, every tick, each normal-priority process using
+  ≥ 0.1 core over the window that descends from an agent's Claude Code process
+  (the kernel names it `claude`; its `equin · conv-…` is argv[0]) is moved to darwinbg
+  (`demoteToBackground`, read back). It keeps running, below every
+  normal-priority thread. Processes no agent owns — the user's apps, backends,
+  an orphan whose parent died — are named, never touched. Nothing is killed
+  and nothing is lifted back.
+- **Say it**: the worker logs each raise / clear; `context.cpu` in the vitals
+  file carries the reading and the finding; `sentinel.status.cpu` (re-pushed
+  only when it moves) turns the Machine watcher row **critical** ("CPU
+  saturated since … · N agent processes moved to the background"), above the
+  disk and duress. Main (`cpu-saturation-report.ts`) files one
+  `cpu-saturation` report per raise (fingerprint: the owning conversations —
+  `owners`, every one, not only those among the 20 named hogs;
+  `duressExempt`) and types an event turn into each owning conversation, once
+  per saturation, naming its processes and what was done.
+- A tick gap longer than the window (a starved worker) keeps the newest tick
+  rather than emptying the window, and a clear needs a window of 50 s too.
+- Only main's watcher runs it (`cpuBackstop` on the init frame): a test's
+  worker never touches another process. macOS only (proc-table).
+- Replayed against the 12-01 numbers in `cpu-saturation.test.ts`: raised on
+  the tick its window reaches 50 s, all 54 spinners demoted at once, Chrome and
+  main's backend left; cleared once the demoted work left the window.
+
 ## Duress episodes channel (Stage 3)
 
 The worker — the latch's sole writer — appends one line per transition to the
@@ -329,12 +374,13 @@ pane's `GenericEventLane` fallback; a dedicated `Trace.Lane`
   - Contributes:
     - `trace-event-class` "cluster"
     - `trace-event-class` "fleet-flights"
+    - `report-kind` "cpu-saturation"
     - `report-kind` "duress-episode"
     - `report-kind` "sentinel-down"
     - `resource.declare` "sentinel.status"
     - `resource.declare` "sentinel.vitals"
     - `ConfigV2.Register` "sentinel"
-  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 41 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug/sentinel/status-file` ×7
     - `infra/host/duress/latch` ×7
     - `infra/spawn/daemon` ×5
@@ -343,12 +389,13 @@ pane's `GenericEventLane` fallback; a dedicated `Trace.Lane`
     - `database/embedded` ×3
     - `debug/trace/engine` ×2
     - `infra/file-watcher` ×2
+    - `reports` ×2
+    - `conversations.submitTurn`
     - `infra/endpoints.callEndpoint`
     - `infra/paths.isHostSingleton`
     - `network/live.serveValue`
     - `primitives/log-channels.defineLogSink`
     - `reports/engine.recordReport`
-    - `reports.ReportKind`
   - Exports (values): `readDuressEpisodes`
   - Register:
     - `defineFileWatcher('sentinel.status')`
@@ -359,6 +406,7 @@ pane's `GenericEventLane` fallback; a dedicated `Trace.Lane`
 - Core:
   - Uses:
     - `config_v2.defineConfig`
+    - `debug/sentinel/status-file.CpuSaturationSchema`
     - `debug/sentinel/status-file.DiskAlarmSchema`
     - `debug/sentinel/status-file.DiskReadingSchema`
     - `debug/sentinel/status-file.SentinelDownStatusSchema`
@@ -373,6 +421,7 @@ pane's `GenericEventLane` fallback; a dedicated `Trace.Lane`
   - Exports (types):
     - `ClusterSample`
     - `ClusterSection`
+    - `CpuSaturationReportPayload`
     - `DuressEpisodeEvent`
     - `DuressEpisodeReportPayload`
     - `SentinelDownPayload`
@@ -381,6 +430,8 @@ pane's `GenericEventLane` fallback; a dedicated `Trace.Lane`
   - Exports (values):
     - `ClusterSampleSchema`
     - `ClusterSectionSchema`
+    - `CPU_SATURATION_KIND`
+    - `CpuSaturationReportPayloadSchema`
     - `DURESS_EPISODES_CHANNEL`
     - `DuressEpisodeEventSchema`
     - `DuressEpisodeReportPayloadSchema`

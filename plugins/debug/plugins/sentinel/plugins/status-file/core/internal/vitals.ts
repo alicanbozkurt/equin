@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CpuReadingSchema } from "./cpu";
 import { DiskReadingSchema } from "./disk";
 
 // The machine watcher's latest reading — the host-global `vitals.json` beside
@@ -73,6 +74,12 @@ export const SentinelVitalsRecordSchema = z.object({
      * file written by a watcher that predates the reading still parses.
      */
     disk: DiskReadingSchema.nullable().default(null),
+    /**
+     * The cores (normal-priority use, CPU saturation); null where the process
+     * table cannot be read (not macOS). Defaults to null so a file written by
+     * a watcher that predates the reading still parses.
+     */
+    cpu: CpuReadingSchema.nullable().default(null),
   }),
 });
 export type SentinelVitalsRecord = z.infer<typeof SentinelVitalsRecordSchema>;

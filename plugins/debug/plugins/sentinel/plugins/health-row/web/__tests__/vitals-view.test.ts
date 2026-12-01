@@ -41,6 +41,7 @@ function vitals(
       freeMemMb: 9_626,
       inFlightBuilds: 1,
       runningBackends: 11,
+      cpu: null,
       disk: { totalBytes: 926 * GIB, freeBytes: 606 * GIB, fillBytesPerSec: 0 },
     },
     ...overrides,
@@ -125,6 +126,7 @@ describe("vitalsView", () => {
           freeMemMb: 400,
           inFlightBuilds: 6,
           runningBackends: 13,
+          cpu: null,
           disk: {
             totalBytes: 926 * GIB,
             freeBytes: 40 * GIB,
@@ -153,6 +155,7 @@ describe("vitalsView", () => {
           freeMemMb: 9_626,
           inFlightBuilds: 1,
           runningBackends: 11,
+          cpu: null,
           disk: {
             totalBytes: 926 * GIB,
             freeBytes: 30 * GIB,
@@ -176,6 +179,7 @@ describe("vitalsView", () => {
           freeMemMb: 9_626,
           inFlightBuilds: 1,
           runningBackends: 11,
+          cpu: null,
           disk: null,
         },
       }),

@@ -32,3 +32,22 @@ export {
   DiskReadingSchema,
 } from "./internal/disk";
 export type { DiskAlarm, DiskReading } from "./internal/disk";
+export {
+  CPU_HOGS_MAX,
+  CPU_OWNERS_MAX,
+  CPU_SATURATION_THRESHOLDS,
+  CpuSaturationOwnerSchema,
+  CpuActionSchema,
+  CpuHogSchema,
+  CpuOwnerSchema,
+  CpuReadingSchema,
+  CpuSaturationSchema,
+} from "./internal/cpu";
+export type {
+  CpuAction,
+  CpuHog,
+  CpuOwner,
+  CpuReading,
+  CpuSaturation,
+  CpuSaturationOwner,
+} from "./internal/cpu";

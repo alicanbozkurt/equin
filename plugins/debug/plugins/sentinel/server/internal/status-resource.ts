@@ -49,7 +49,19 @@ export async function readStatusValue(): Promise<SentinelStatusValue> {
         ? null
         : { since: latch.setAt, holding: holdingFrom(vitals) },
     disk: diskAlarmFrom(vitals),
+    cpu: cpuSaturationFrom(vitals),
   };
+}
+
+/** The CPU saturation of a reading, when it is the running watcher's. */
+export function cpuSaturationFrom(
+  vitals: SentinelVitals,
+): SentinelStatusValue["cpu"] {
+  if (vitals.kind !== "recorded" || !vitals.current) return null;
+  const saturated = vitals.vitals.context.cpu?.saturated ?? null;
+  return saturated === null
+    ? null
+    : { since: saturated.since, demoted: saturated.demoted };
 }
 
 /** The signals not calm yet in a reading, when it is the running watcher's. */
@@ -63,7 +75,11 @@ export function holdingFrom(vitals: SentinelVitals): SignalKey[] {
  * vitals write re-pushes the status only when this moves.
  */
 function vitalsFactsKey(vitals: SentinelVitals): string {
-  return JSON.stringify([diskAlarmFrom(vitals), holdingFrom(vitals).sort()]);
+  return JSON.stringify([
+    diskAlarmFrom(vitals),
+    holdingFrom(vitals).sort(),
+    cpuSaturationFrom(vitals),
+  ]);
 }
 
 /** The disk verdict of a reading, when it is the running watcher's and has one. */

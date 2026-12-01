@@ -98,7 +98,9 @@ export function clockTime(at: number, fmt: DateFormatter): string {
  *   under load with the watcher already handling it (builds held back), so it
  *   asks for a look, not an intervention. Duress held by memory alone is
  *   ambient: the dot stays green with a memory mark (`duressMarks`).
- * - while running, the disk verdict: `critical` when it is (nearly) full or
+ * - while running, CPU saturation first: `critical` — normal-priority work
+ *   holding nearly every core can panic macOS (2026-12-01);
+ * - then the disk verdict: `critical` when it is (nearly) full or
  *   will be within the hour — that needs you, and outranks duress —, else
  *   `attention` when it is low or filling fast (after duress).
  */
@@ -114,7 +116,7 @@ export function machineWatcherVerdict(
     };
   }
 
-  const { watch, duress, disk } = result.data;
+  const { watch, duress, disk, cpu } = result.data;
   switch (watch.kind) {
     case "none":
       return {
@@ -145,6 +147,14 @@ export function machineWatcherVerdict(
   }
   switch (status.state) {
     case "running": {
+      // First: normal-priority work on every core starves darwinbg threads,
+      // and on 2026-12-01 that ended in a kernel watchdog panic.
+      if (cpu !== null) {
+        return {
+          state: "critical",
+          summary: `CPU saturated since ${clockTime(cpu.since, fmt)} by normal-priority work${cpu.demoted > 0 ? ` · ${String(cpu.demoted)} agent process${cpu.demoted === 1 ? "" : "es"} moved to the background` : " · no agent's: look now"}`,
+        };
+      }
       const diskStatus = disk === null ? null : DISK_STATUS[disk];
       if (diskStatus?.state === "critical") return diskStatus;
       if (duress !== null) {

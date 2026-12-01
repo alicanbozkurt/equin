@@ -51,6 +51,20 @@ export const SentinelStatusValueSchema = z.object({
    * when the verdict changes) for the same reason the latch does.
    */
   disk: DiskAlarmSchema.nullable(),
+  /**
+   * The CPU saturation from the running watcher's latest reading — normal-
+   * priority work holding nearly every core, the state that panicked macOS on
+   * 2026-12-01; `null` while not saturated or without a current reading.
+   * Re-pushed only when it is raised, cleared or demotes more.
+   */
+  cpu: z
+    .object({
+      since: z.number(),
+      /** Agent processes moved to the background so far. */
+      demoted: z.number().int(),
+    })
+    .nullable()
+    .default(null),
 });
 export type SentinelStatusValue = z.infer<typeof SentinelStatusValueSchema>;
 

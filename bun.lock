@@ -5642,6 +5642,10 @@
       "name": "@equin/plugin-packages-proc-rusage",
       "version": "0.0.1",
     },
+    "plugins/packages/plugins/proc-table": {
+      "name": "@equin/plugin-packages-proc-table",
+      "version": "0.0.1",
+    },
     "plugins/packages/plugins/process-alive": {
       "name": "@equin/plugin-packages-process-alive",
       "version": "0.0.1",
@@ -11420,6 +11424,8 @@
     "@equin/plugin-packages-pid-file-holder": ["@equin/plugin-packages-pid-file-holder@workspace:plugins/packages/plugins/pid-file-holder"],
 
     "@equin/plugin-packages-proc-rusage": ["@equin/plugin-packages-proc-rusage@workspace:plugins/packages/plugins/proc-rusage"],
+
+    "@equin/plugin-packages-proc-table": ["@equin/plugin-packages-proc-table@workspace:plugins/packages/plugins/proc-table"],
 
     "@equin/plugin-packages-process-alive": ["@equin/plugin-packages-process-alive@workspace:plugins/packages/plugins/process-alive"],
 

@@ -19782,14 +19782,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `SYSTEM_CATEGORY_ID`
       - `withdrawConversationTurn`
   - Cross-plugin:
-    - Imported by: 93 plugins — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
+    - Imported by: 94 plugins — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
       - `conversations` ×62
       - `tasks` ×12
       - `apps` ×6
       - `infra` ×3
       - `review` ×3
       - `active-data` ×2
-      - `debug/profiling/ops`
+      - `debug` ×2
       - `hints/ask`
       - `page/annotations/agent-notes/agent-page`
       - `primitives/launch`
@@ -30697,12 +30697,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `trace-event-class` "cluster"
           - `trace-event-class` "fleet-flights"
+          - `report-kind` "cpu-saturation"
           - `report-kind` "duress-episode"
           - `report-kind` "sentinel-down"
           - `resource.declare` "sentinel.status"
           - `resource.declare` "sentinel.vitals"
           - `ConfigV2.Register` "sentinel"
-        - Uses: 39 symbols — full list in [`plugins/debug/plugins/sentinel/REFERENCE.md`](../plugins/debug/plugins/sentinel/REFERENCE.md)
+        - Uses: 41 symbols — full list in [`plugins/debug/plugins/sentinel/REFERENCE.md`](../plugins/debug/plugins/sentinel/REFERENCE.md)
           - `debug/sentinel/status-file` ×7
           - `infra/host/duress/latch` ×7
           - `infra/spawn/daemon` ×5
@@ -30711,12 +30712,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database/embedded` ×3
           - `debug/trace/engine` ×2
           - `infra/file-watcher` ×2
+          - `reports` ×2
+          - `conversations.submitTurn`
           - `infra/endpoints.callEndpoint`
           - `infra/paths.isHostSingleton`
           - `network/live.serveValue`
           - `primitives/log-channels.defineLogSink`
           - `reports/engine.recordReport`
-          - `reports.ReportKind`
         - Exports (values): `readDuressEpisodes`
         - Register:
           - `defineFileWatcher('sentinel.status')`
@@ -30727,6 +30729,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Core:
         - Uses:
           - `config_v2.defineConfig`
+          - `debug/sentinel/status-file.CpuSaturationSchema`
           - `debug/sentinel/status-file.DiskAlarmSchema`
           - `debug/sentinel/status-file.DiskReadingSchema`
           - `debug/sentinel/status-file.SentinelDownStatusSchema`
@@ -30741,6 +30744,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types):
           - `ClusterSample`
           - `ClusterSection`
+          - `CpuSaturationReportPayload`
           - `DuressEpisodeEvent`
           - `DuressEpisodeReportPayload`
           - `SentinelDownPayload`
@@ -30749,6 +30753,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `ClusterSampleSchema`
           - `ClusterSectionSchema`
+          - `CPU_SATURATION_KIND`
+          - `CpuSaturationReportPayloadSchema`
           - `DURESS_EPISODES_CHANNEL`
           - `DuressEpisodeEventSchema`
           - `DuressEpisodeReportPayloadSchema`
@@ -30902,6 +30908,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `writeSentinelVitals`
           - Core:
             - Exports (types):
+              - `CpuAction`
+              - `CpuHog`
+              - `CpuOwner`
+              - `CpuReading`
+              - `CpuSaturation`
+              - `CpuSaturationOwner`
               - `DiskAlarm`
               - `DiskReading`
               - `DuressGuard`
@@ -30913,6 +30925,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SignalVital`
             - Exports (values):
               - `bytesText`
+              - `CPU_HOGS_MAX`
+              - `CPU_OWNERS_MAX`
+              - `CPU_SATURATION_THRESHOLDS`
+              - `CpuActionSchema`
+              - `CpuHogSchema`
+              - `CpuOwnerSchema`
+              - `CpuReadingSchema`
+              - `CpuSaturationOwnerSchema`
+              - `CpuSaturationSchema`
               - `diskAlarmOf`
               - `DiskAlarmSchema`
               - `DiskReadingSchema`
@@ -35991,10 +36012,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withNotifyBatch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 136 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 137 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
           - `apps` ×17
-          - `debug` ×15
+          - `debug` ×16
           - `tasks` ×15
           - `conversations` ×14
           - `database` ×10
@@ -36326,6 +36347,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packages/host-semaphore` (1 debt)
               - `packages/owned-fd` (0 debt)
               - `packages/proc-rusage` (3 debt)
+              - `packages/proc-table` (1 debt)
               - `packages/signal-origin` (2 debt)
               - `packages/single-flight` (1 debt)
               - `packages/sleep-clock` (1 debt)
@@ -47995,13 +48017,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withDeadline`
     - **`error-subject`** — What an error is about, carried by the error: SubjectError (a shared throw site — the migration runner, the trigger installer — names the one subject it failed for), errorSubject(err) (the subjects along the cause chain plus the innermost class code, ENOENT / SQLSTATE) and crashFieldsOf(err, scope?) — the errorType / stack / scope every crash filer derives from an error, and normalizeMessage(message) — a message as an identity (ids, hashes and numbers stripped), shared by every kind and subject keyed on a failure's text, so a shared throw site's failures land on one report row per cause instead of one for all. Enforced by error-subject/crash-fields-of.
       - Cross-plugin:
-        - Imported by: 42 plugins — full list in [`plugins/packages/plugins/error-subject/REFERENCE.md`](../plugins/packages/plugins/error-subject/REFERENCE.md)
+        - Imported by: 43 plugins — full list in [`plugins/packages/plugins/error-subject/REFERENCE.md`](../plugins/packages/plugins/error-subject/REFERENCE.md)
           - `infra` ×9
           - `apps` ×7
           - `database` ×6
           - `conversations` ×5
+          - `debug` ×4
           - `reports` ×4
-          - `debug` ×3
           - `framework` ×3
           - `network` ×2
           - `companions/browser-extension/recorder`
@@ -48388,6 +48410,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/proc-rusage.ts`, `core/internal/proc-linux.ts`, `core/internal/peak-footprint.ts` (debt)
         - Exempted by: `debug/heap-snapshot` (0 debt)
+    - **`proc-table`** — Every process on the machine in one pass of syscalls, no spawn: readProcessTable() lists each process this account may read (pid, parent, uid, name, start time and CPU time in ns) through libproc on macOS; schedulingPriority(pid) the highest base priority of its threads (4 when darwinbg — the task's own priority misses darwinbg inherited across a spawn); processArgv0(pid) its argv[0]; processPath(pid) its executable's path; demoteToBackground(pid) puts another process of this account in darwinbg (setpriority PRIO_DARWIN_PROCESS) and reads the priority back. A `ps` spawn can block for many seconds on a machine whose cores are saturated; these calls do not spawn. Says so where it cannot tell (unsupported off macOS).
+      - Cross-plugin:
+        - Imported by: `debug/sentinel`
+      - Exemptions:
+        - Exempts itself from: `boundaries/no-platform-api` — `core/internal/proc-table.ts` (debt)
+      - Core:
+        - Exports (types):
+          - `Demotion`
+          - `ProcessEntry`
+          - `ProcessTable`
+        - Exports (values):
+          - `BACKGROUND_PRIORITY`
+          - `demoteToBackground`
+          - `processArgv0`
+          - `processPath`
+          - `readProcessTable`
+          - `schedulingPriority`
     - **`process-alive`** — Writer liveness by pid: isProcessAlive(pid) — kill(pid, 0), ESRCH dead, EPERM alive (another account's), anything else thrown, a non-pid refused; isProcessGroupAlive(pgid) the same for kill(-pgid, 0) — and isOrphanedTemp(name, pattern) / writerPidOf: a temp file whose name carries its writer's pid is orphaned exactly when that writer is gone, so a sweep never reaps a live writer's temp across a machine sleep the way an mtime-age grace does.
       - Cross-plugin:
         - Imported by: 33 plugins — full list in [`plugins/packages/plugins/process-alive/REFERENCE.md`](../plugins/packages/plugins/process-alive/REFERENCE.md)

@@ -25,6 +25,12 @@
     - `writeSentinelVitals`
 - Core:
   - Exports (types):
+    - `CpuAction`
+    - `CpuHog`
+    - `CpuOwner`
+    - `CpuReading`
+    - `CpuSaturation`
+    - `CpuSaturationOwner`
     - `DiskAlarm`
     - `DiskReading`
     - `DuressGuard`
@@ -36,6 +42,15 @@
     - `SignalVital`
   - Exports (values):
     - `bytesText`
+    - `CPU_HOGS_MAX`
+    - `CPU_OWNERS_MAX`
+    - `CPU_SATURATION_THRESHOLDS`
+    - `CpuActionSchema`
+    - `CpuHogSchema`
+    - `CpuOwnerSchema`
+    - `CpuReadingSchema`
+    - `CpuSaturationOwnerSchema`
+    - `CpuSaturationSchema`
     - `diskAlarmOf`
     - `DiskAlarmSchema`
     - `DiskReadingSchema`

@@ -6,6 +6,7 @@ import { clusterClass } from "./internal/cluster-class";
 import { fleetFlightsClass } from "./internal/fleet-flights";
 import { duressEpisodeKind } from "./internal/duress-episode-kind";
 import { sentinelDownKind } from "./internal/sentinel-down-kind";
+import { cpuSaturationKind } from "./internal/cpu-saturation-report";
 import {
   sentinelStatusServed,
   sentinelStatusWatcher,
@@ -26,6 +27,7 @@ export default {
     fleetFlightsClass.contribution,
     duressEpisodeKind,
     sentinelDownKind,
+    cpuSaturationKind,
     ...sentinelStatusServed.declare,
     ...sentinelVitalsServed.declare,
     ConfigV2.Register({ descriptor: sentinelConfig }),

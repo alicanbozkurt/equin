@@ -53,6 +53,9 @@ export interface WorkerFrameHandlers {
   onSample: (frame: Extract<WorkerToMainFrame, { type: "sample" }>) => void;
   onTrip: (frame: Extract<WorkerToMainFrame, { type: "trip" }>) => void;
   onClear: (frame: Extract<WorkerToMainFrame, { type: "clear" }>) => void;
+  onCpuSaturation: (
+    frame: Extract<WorkerToMainFrame, { type: "cpu-saturation" }>,
+  ) => void;
   onLog: (line: string, stream?: "stdout" | "stderr") => void;
   /** Every supervision transition, in order, starting with `starting`. */
   onStatus: (status: SentinelStatus) => Promise<void>;
@@ -103,6 +106,9 @@ function dispatch(
       break;
     case "clear":
       s.handlers.onClear(frame);
+      break;
+    case "cpu-saturation":
+      s.handlers.onCpuSaturation(frame);
       break;
     case "log":
       s.handlers.onLog(frame.line, frame.stream);

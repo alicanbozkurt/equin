@@ -43,6 +43,7 @@ const RECORD: SentinelVitalsRecord = {
     freeMemMb: 9_600,
     inFlightBuilds: 1,
     runningBackends: 7,
+    cpu: null,
     disk: { totalBytes: 1_000, freeBytes: 600, fillBytesPerSec: null },
   },
 };

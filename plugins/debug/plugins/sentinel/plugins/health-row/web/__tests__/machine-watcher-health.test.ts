@@ -25,8 +25,9 @@ function settled(
   watch: SentinelWatch,
   duress: SentinelStatusValue["duress"] = null,
   disk: SentinelStatusValue["disk"] = "ok",
+  cpu: SentinelStatusValue["cpu"] = null,
 ): ResourceResult<SentinelStatusValue> {
-  return { status: "ready", data: { watch, duress, disk }, refetch };
+  return { status: "ready", data: { watch, duress, disk, cpu }, refetch };
 }
 
 function recorded(
@@ -34,11 +35,13 @@ function recorded(
   ownerAlive = true,
   duress: SentinelStatusValue["duress"] = null,
   disk: SentinelStatusValue["disk"] = "ok",
+  cpu: SentinelStatusValue["cpu"] = null,
 ): ResourceResult<SentinelStatusValue> {
   return settled(
     { kind: "recorded", status, pid: 42, ownerAlive },
     duress,
     disk,
+    cpu,
   );
 }
 
@@ -141,6 +144,29 @@ describe("Machine watcher health row", () => {
     expect(
       machineWatcherVerdict(recorded(running, true, null, null), FMT).state,
     ).toBe("ok");
+  });
+
+  it("is critical while the CPU is saturated, over a full disk and duress", () => {
+    const running: SentinelStatus = { state: "running", since: 0 };
+    const since = Date.UTC(2026, 11, 1, 1, 3, 50);
+    const verdict = machineWatcherVerdict(
+      recorded(running, true, { since, holding: [] }, "full", {
+        since,
+        demoted: 54,
+      }),
+      FMT,
+    );
+    expect(verdict.state).toBe("critical");
+    expect(verdict.summary).toContain("CPU saturated since");
+    expect(verdict.summary).toContain(
+      "54 agent processes moved to the background",
+    );
+    expect(
+      machineWatcherVerdict(
+        recorded(running, true, null, "ok", { since, demoted: 0 }),
+        FMT,
+      ).summary,
+    ).toContain("no agent's: look now");
   });
 
   it("is critical when the disk is full or will be within the hour, over duress", () => {

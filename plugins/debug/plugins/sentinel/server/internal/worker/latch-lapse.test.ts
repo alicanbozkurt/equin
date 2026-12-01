@@ -217,6 +217,7 @@ describe("sentinel worker latch lifecycle", () => {
       cadenceMs: CADENCE_MS,
       thresholds: THRESHOLDS,
       maxEpisodeHoldMs: 600_000,
+      cpuBackstop: false,
     });
     // Pin the gatherer to a hot synthetic sample before the first tick.
     rig.post({ type: "__sample", sample: hot() });
@@ -267,6 +268,8 @@ describe("sentinel worker latch lifecycle", () => {
       runningBackends: 3,
       // The synthetic sample carries no disk reading.
       disk: null,
+      // A test's worker runs no CPU backstop.
+      cpu: null,
     });
 
     // ── Clear: calm samples for offTicks → latch unlinked.
@@ -329,6 +332,7 @@ describe("sentinel worker latch lifecycle", () => {
       cadenceMs: CADENCE_MS,
       thresholds: THRESHOLDS,
       maxEpisodeHoldMs: 600_000,
+      cpuBackstop: false,
     });
     rig.post({ type: "__sample", sample: calm() });
     await rig.waitFor((f) => f.type === "ready");
@@ -364,6 +368,7 @@ describe("sentinel worker latch lifecycle", () => {
       cadenceMs: CADENCE_MS,
       thresholds: THRESHOLDS,
       maxEpisodeHoldMs: 600_000,
+      cpuBackstop: false,
     };
 
     // A main restart mid-episode: the first worker trips, then stops.
@@ -411,6 +416,7 @@ describe("sentinel worker latch lifecycle", () => {
       cadenceMs: CADENCE_MS,
       thresholds: THRESHOLDS,
       maxEpisodeHoldMs: 600_000,
+      cpuBackstop: false,
     });
     rig.post({ type: "__sample", sample: calm() });
     await rig.waitFor((f) => f.type === "ready");
@@ -436,6 +442,7 @@ describe("sentinel worker latch lifecycle", () => {
       cadenceMs: CADENCE_MS,
       thresholds: THRESHOLDS,
       maxEpisodeHoldMs: 600_000,
+      cpuBackstop: false,
     });
     rig.post({ type: "__sample", sample: pgDown() });
     await rig.waitFor((f) => f.type === "ready");

@@ -12,6 +12,7 @@ import {
 } from "@plugins/debug/plugins/sentinel/plugins/status-file/server";
 import type { SentinelVitalsRecord } from "@plugins/debug/plugins/sentinel/plugins/status-file/core";
 import {
+  cpuSaturationFrom,
   diskAlarmFrom,
   readVitalsValue,
   resourcesForFile,
@@ -54,6 +55,7 @@ function record(
       freeMemMb: 8_000,
       inFlightBuilds: 0,
       runningBackends: 3,
+      cpu: null,
       disk,
     },
   };
@@ -98,6 +100,29 @@ describe("sentinel.vitals value", () => {
 
   test("passes none through", async () => {
     expect(await readVitalsValue(newDir(), alive)).toEqual({ kind: "none" });
+  });
+});
+
+describe("the status's CPU saturation", () => {
+  test("carried from the running watcher's reading only", () => {
+    const since = Date.now() - 30_000;
+    const rec = record(100);
+    rec.context.cpu = {
+      cores: 18,
+      foregroundCores: 17.2,
+      windowMs: 60_000,
+      saturated: { since, owners: [], hogs: [], moreHogs: 0, demoted: 54 },
+    };
+    expect(
+      cpuSaturationFrom({ kind: "recorded", vitals: rec, current: true }),
+    ).toEqual({ since, demoted: 54 });
+    expect(
+      cpuSaturationFrom({ kind: "recorded", vitals: rec, current: false }),
+    ).toBeNull();
+    rec.context.cpu = { ...rec.context.cpu, saturated: null };
+    expect(
+      cpuSaturationFrom({ kind: "recorded", vitals: rec, current: true }),
+    ).toBeNull();
   });
 });
 
