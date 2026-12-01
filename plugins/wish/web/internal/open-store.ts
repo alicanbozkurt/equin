@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { PhoneActionOpenState } from "@plugins/apps-core/plugins/phone-actions/web";
 import {
   draftInsert,
   draftSeed,
@@ -6,7 +7,12 @@ import {
 } from "@plugins/tasks/plugins/task-draft-form/web";
 
 /**
- * Module-level store owning the Improve popover's open state + pending insertion.
+ * Module-level store owning the Wish draft's open state + pending insertion —
+ * whichever surface the page draws for it: the toolbar popover (`WishButton`)
+ * on a wider window, the phone action button's Wish sheet (`WishSheet`, through
+ * `wishOpenState`) on a phone. Only one of them is drawn at a time (on a phone
+ * the global action bar draws no host), so `openWish` / `insertIntoWishDraft`
+ * open the one the user sees and never need to know which.
  *
  * Replaces the former `Improve.OpenWithText` command: cross-plugin callers invoke
  * the plain exported `insertIntoWishDraft(text)` setter, and the single always-mounted
@@ -29,7 +35,7 @@ interface WishOpenState {
   insert: TaskDraftInsert | undefined;
 }
 
-// eslint-disable-next-line scoped-store/no-module-mutable-store -- one Wish popover per page: the global action bar mounts its button once (its two hosts are mutually exclusive), and every caller targets that one draft
+// eslint-disable-next-line scoped-store/no-module-mutable-store -- one Wish draft per page: the global action bar mounts its button once (its two hosts are mutually exclusive, and neither draws on a phone, where the one phone action button draws the Wish sheet instead), and every caller targets that one draft
 let state: WishOpenState = { open: false, insert: undefined };
 const listeners = new Set<() => void>();
 
@@ -60,6 +66,18 @@ export function openWish({ seed }: { seed?: string } = {}): void {
   emit();
 }
 
+/**
+ * The draft took insertion request `id`: drop it, so no other surface (the
+ * popover after a rotation past the phone width) and no remount of the one
+ * that took it applies it again. Applying is once per page, not per
+ * component.
+ */
+export function takeWishInsert(id: number): void {
+  if (state.insert?.id !== id) return;
+  state = { open: state.open, insert: undefined };
+  emit();
+}
+
 /** Controlled `onOpenChange` handler: opening keeps the pending insert, closing clears it. */
 export function setWishOpen(open: boolean): void {
   if (open === state.open) return;
@@ -76,6 +94,17 @@ function subscribeWishOpen(listener: () => void): () => void {
     listeners.delete(listener);
   };
 }
+
+/**
+ * The store as the phone action button reads it (`PhoneActions.Action`
+ * `open`): the Wish sheet is open while the Wish draft is, so `openWish()`
+ * and `insertIntoWishDraft()` open it on a phone.
+ */
+export const wishOpenState: PhoneActionOpenState = {
+  subscribe: subscribeWishOpen,
+  isOpen: () => state.open,
+  setOpen: setWishOpen,
+};
 
 /** `useSyncExternalStore` snapshot — the current open state (stable ref between changes). */
 function getWishOpenState(): WishOpenState {

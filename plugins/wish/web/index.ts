@@ -4,6 +4,7 @@ import { PhoneActions } from "@plugins/apps-core/plugins/phone-actions/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { WishButton } from "./components/wish-button";
 import { WishSheet } from "./components/wish-sheet";
+import { wishOpenState } from "./internal/open-store";
 import { WishSlots } from "./slots";
 import { wishButtonAnchor } from "../core";
 
@@ -34,6 +35,8 @@ export default {
       label: "Wish",
       icon: symbol("flare"),
       component: WishSheet,
+      // Its open state is the Wish store's: openWish() opens it on a phone.
+      open: wishOpenState,
       // The tour's "Ask equin for anything" step points at the ⋯ on a phone.
       anchors: [wishButtonAnchor],
     }),

@@ -16105,6 +16105,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/theme-engine.ThemeEngine`
         - Exports (types):
           - `PhoneActionContribution`
+          - `PhoneActionOpenState`
           - `PhoneActionSheetProps`
           - `PhoneBadgeContribution`
           - `PhoneTab`
@@ -70400,6 +70401,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TaskDraftPopoverProps`
           - `TaskDraftRelate`
         - Exports (values):
+          - `appendSnippet`
           - `draftInsert`
           - `DraftPageProvider`
           - `draftSeed`
@@ -70410,6 +70412,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TaskDraftPopover`
           - `useActiveRelateContext`
           - `useActiveRelateTask`
+          - `useApplyInsert`
           - `useCaptureUrlDefault`
           - `useDraftPage`
       - Server:
@@ -74564,8 +74567,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Contributes:
       - `ActionBar.Item` → `WishButton`
       - `PhoneActions.Action` "Wish" → `WishSheet`
-    - Uses: 29 symbols — full list in [`plugins/wish/REFERENCE.md`](../plugins/wish/REFERENCE.md)
-      - `tasks/task-draft-form` ×8
+    - Uses: 32 symbols — full list in [`plugins/wish/REFERENCE.md`](../plugins/wish/REFERENCE.md)
+      - `tasks/task-draft-form` ×11
       - `tasks/launch-options` ×4
       - `primitives/css/ui-kit` ×3
       - `primitives/kept-state` ×3

@@ -8,6 +8,7 @@ import { phoneActionsTheme } from "./internal/theme";
 export { PhoneActions } from "./slots";
 export type {
   PhoneActionContribution,
+  PhoneActionOpenState,
   PhoneActionSheetProps,
   PhoneBadgeContribution,
 } from "./slots";

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type Ref } from "react";
 import {
   ComposerField,
   ComposerAttachButton,
@@ -58,6 +58,8 @@ export interface TaskDraftComposerProps {
    * submitting is the host's button and the chord alone.
    */
   submit?: { pending: boolean } | undefined;
+  /** Reaches the `submit` ↑ (a hint anchor on it: the tour's Send). */
+  submitRef?: Ref<HTMLButtonElement> | undefined;
   /** The head card's relate toggle, or null for none. */
   relate: {
     value: TaskChainRelateMode | undefined;
@@ -89,6 +91,7 @@ export function TaskDraftComposer({
   includeUrl,
   onToggleUrl,
   submit,
+  submitRef,
   relate,
 }: TaskDraftComposerProps) {
   // Drives the action slot (e.g. the element picker): the snippet lands at the
@@ -151,6 +154,7 @@ export function TaskDraftComposer({
           )}
           {submit && (
             <IconButton
+              ref={submitRef}
               icon={launchIcon}
               label="Launch"
               shortcut="mod+enter"

@@ -17,8 +17,8 @@
   - Contributes:
     - `ActionBar.Item` → `WishButton`
     - `PhoneActions.Action` "Wish" → `WishSheet`
-  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `tasks/task-draft-form` ×8
+  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `tasks/task-draft-form` ×11
     - `tasks/launch-options` ×4
     - `primitives/css/ui-kit` ×3
     - `primitives/kept-state` ×3

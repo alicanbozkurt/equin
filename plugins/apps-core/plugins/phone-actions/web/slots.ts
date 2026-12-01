@@ -10,6 +10,19 @@ export interface PhoneActionSheetProps {
   close: () => void;
 }
 
+/**
+ * An action's open state when it lives outside the button: the sheet is open
+ * while `isOpen()` says so, picking the bubble calls `setOpen(true)` and
+ * dismissing the sheet `setOpen(false)`. So code that opens the same thing on
+ * every surface (Wish's `openWish`, whose desktop form is the toolbar popover)
+ * opens the sheet on a phone without knowing the button exists.
+ */
+export interface PhoneActionOpenState {
+  subscribe: (listener: () => void) => () => void;
+  isOpen: () => boolean;
+  setOpen: (open: boolean) => void;
+}
+
 export interface PhoneActionContribution {
   id: string;
   /** The bubble's label, and the sheet's accessible title. */
@@ -35,6 +48,11 @@ export interface PhoneActionContribution {
    * for an element a phone never shows.
    */
   anchors?: readonly HintTarget[];
+  /**
+   * Where the sheet's open state lives, when something besides the bubble
+   * opens it. Omitted: the button keeps it (only the bubble opens the sheet).
+   */
+  open?: PhoneActionOpenState;
 }
 
 /** A mark drawn at the button's corner; see `PhoneActions.Badge`. */

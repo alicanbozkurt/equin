@@ -38,7 +38,7 @@
   {"list":"apps-core.phone-actions.action","plugin":"apps-core.app-launcher","fact":{"anchors":[{"id":"app-launcher.button","kind":"hint-anchor"}],"component":{"$code":true},"icon":{"kind":"symbol","name":"apps"},"id":"apps","label":"Apps"}},
   {"list":"apps-core.phone-actions.action","plugin":"apps.keyboard-party.shell","fact":{"app":{"basePath":"/keyboard-party","category":["Leisure","Games"],"icon":{"kind":"symbol","name":"celebration"},"iconColor":"pink","id":"keyboard-party","name":"Tap Tap Party"},"component":{"$code":true},"icon":{"kind":"symbol","name":"tune"},"id":"party-settings","label":"Party settings"}},
   {"list":"apps-core.phone-actions.action","plugin":"shell.global-action-bar","fact":{"anchors":[{"id":"shell.action-bar","kind":"hint-anchor"}],"component":{"$code":true},"icon":{"kind":"symbol","name":"widgets"},"id":"action-bar","label":"More"}},
-  {"list":"apps-core.phone-actions.action","plugin":"wish","fact":{"anchors":[{"id":"wish.button","kind":"hint-anchor"}],"component":{"$code":true},"icon":{"kind":"symbol","name":"flare"},"id":"wish","label":"Wish"}},
+  {"list":"apps-core.phone-actions.action","plugin":"wish","fact":{"anchors":[{"id":"wish.button","kind":"hint-anchor"}],"component":{"$code":true},"icon":{"kind":"symbol","name":"flare"},"id":"wish","label":"Wish","open":{"isOpen":{"$code":true},"setOpen":{"$code":true},"subscribe":{"$code":true}}}},
   {"list":"apps-core.phone-actions.badge","plugin":"shell.global-action-bar","fact":{"component":{"$code":true},"id":"health"}},
   {"list":"apps-core.rail-framing","plugin":"apps-core.app-rail-framing","fact":{"component":{"$code":true}}},
   {"list":"apps-core.surface","plugin":"apps-core.surface","fact":{"component":{"$code":true}}},

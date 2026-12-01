@@ -393,12 +393,17 @@ function ValueSyncPlugin({
 
   useEffect(() => {
     if (lastSerializedRef.current === value) return;
+    // The write commits synchronously (discrete), so the window covers only
+    // its own update: an insert made in the same commit (a host applying a
+    // pending insert as the editor mounts) is the user's change and reaches
+    // onChange.
     selfWriteRef.current = true;
-    applyMarkdownToEditor(editor, value, extensionsRef.current);
-    lastSerializedRef.current = value;
-    queueMicrotask(() => {
+    try {
+      applyMarkdownToEditor(editor, value, extensionsRef.current);
+    } finally {
       selfWriteRef.current = false;
-    });
+    }
+    lastSerializedRef.current = value;
   }, [editor, value]);
 
   useEffect(() => {

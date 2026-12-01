@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -47,6 +48,7 @@ import { useTuckOnScroll } from "../internal/use-tuck-on-scroll";
 import { usePhoneButtonOwner } from "../internal/owner";
 import { useDock, type DockPoint } from "../internal/dock";
 import { phoneActionsThemeScope } from "../internal/theme";
+import { useExternallyOpenAction } from "../internal/external-open";
 import { ViewportOverlay } from "@plugins/primitives/plugins/css/plugins/viewport-overlay/web";
 import { layerClasses } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import {
@@ -129,12 +131,28 @@ function PhoneActionHost() {
   const mode: PhoneButtonMode | undefined = entries.find(
     (e) => e.app.id === focusedAppId,
   )?.phoneButton;
-  const actions = all.filter(
-    (a) => a.app === undefined || a.app.id === focusedAppId,
+  // Memoized: the outside open states are subscribed per list (below).
+  const actions = useMemo(
+    () => all.filter((a) => a.app === undefined || a.app.id === focusedAppId),
+    [all, focusedAppId],
   );
   const vp = useViewport();
   const dock = useDock();
-  const [sheet, setSheet] = useState<Action | null>(null);
+  // The sheet the user opened from a bubble. An action whose open state lives
+  // outside the button (`open`) is open while that says so, whoever opened it
+  // — except on a `held` button, which opens nothing it was not held for (a
+  // child's key press must not reach Wish): there only a picked one shows.
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const openedOutside = useExternallyOpenAction(actions);
+  const externalId =
+    openedOutside !== null && (mode !== "held" || pickedId === openedOutside)
+      ? openedOutside
+      : null;
+  // An outside open replaces the sheet the user had picked (More, then the
+  // tour's Try it opens Wish): closing it must not bring that one back.
+  if (externalId !== null && pickedId !== null && pickedId !== externalId) {
+    setPickedId(null);
+  }
   // Where focus returns when a sheet closes: the button (the bubble that
   // opened it is hidden by then).
   const fabRef = useRef<HTMLElement>(null);
@@ -151,7 +169,13 @@ function PhoneActionHost() {
   // whose app lost focus (a back swipe) unmounts without closing, and must
   // not leave the button away for good.
   const openSheet =
-    sheet !== null && actions.some((a) => a.id === sheet.id) ? sheet : null;
+    actions.find((a) => (a.open ? a.id === externalId : a.id === pickedId)) ??
+    null;
+  const setSheetOpen = (action: Action, open: boolean) => {
+    if (open) setPickedId(action.id);
+    else if (pickedId === action.id) setPickedId(null);
+    action.open?.setOpen(open);
+  };
   const away = openSheet !== null || typing;
   if (vp === null || actions.length === 0 || mode === "hidden") return null;
   return (
@@ -163,7 +187,7 @@ function PhoneActionHost() {
         held={mode === "held"}
         actions={actions}
         away={away}
-        onPick={setSheet}
+        onPick={(action) => setSheetOpen(action, true)}
       />
       {/* The anchors sit on the button only while it is shown (away, it keeps
           its box at scale 0, which the anchor registry would count as drawn).
@@ -187,7 +211,7 @@ function PhoneActionHost() {
           title={action.label}
           open={openSheet?.id === action.id}
           onOpenChange={(open) => {
-            if (!open) setSheet(null);
+            if (!open) setSheetOpen(action, false);
           }}
           finalFocus={fabRef}
           padding="lg"
@@ -195,7 +219,7 @@ function PhoneActionHost() {
           {renderIsolated(
             PhoneActions.Action,
             action as unknown as Contribution,
-            { close: () => setSheet(null) },
+            { close: () => setSheetOpen(action, false) },
           )}
         </BottomSheet>
       ))}

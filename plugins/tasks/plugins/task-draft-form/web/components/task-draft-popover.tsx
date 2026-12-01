@@ -56,6 +56,7 @@ import { useActiveRelateContext } from "../active-relate-context";
 import { useCaptureUrlDefault } from "../use-capture-url-default";
 import { useDraftPage } from "../draft-page";
 import { appendSnippet, type TaskDraftInsert } from "../insert-request";
+import { useApplyInsert } from "../use-apply-insert";
 
 /**
  * Everything the user AUTHORS in the popover, persisted as ONE draft record so
@@ -537,21 +538,14 @@ export function TaskDraftPopover({
     [setDraft],
   );
 
-  // Apply each insertion request once. Keyed on the request id (not the text) so
-  // requesting the same snippet twice inserts twice, and so a remount — closing
-  // and reopening the popover — never re-applies one already taken. The ref
-  // outlives the popover's content because this component is always mounted.
-  const appliedInsertIdRef = useRef<number | null>(null);
-  //
-  // A seed applies only to an empty draft: it is a suggested start, never an
-  // addition to what the user already wrote.
-  useEffect(() => {
-    if (!insert || appliedInsertIdRef.current === insert.id) return;
-    appliedInsertIdRef.current = insert.id;
-    if (insert.mode === "seed" && cards.some((c) => c.text.trim() !== ""))
-      return;
-    applyInsert(insert.text);
-  }, [insert, applyInsert, cards]);
+  // Apply each insertion request once — a remount of the popover's content
+  // (closing and reopening it) never re-applies one: this component is always
+  // mounted, so the applied id outlives it.
+  useApplyInsert(
+    insert,
+    cards.every((c) => c.text.trim() === ""),
+    applyInsert,
+  );
 
   // Where focus goes when the popover closes. A dismissal (Esc, Cancel, a click
   // outside) hands it back to the trigger — the keyboard user keeps their place.

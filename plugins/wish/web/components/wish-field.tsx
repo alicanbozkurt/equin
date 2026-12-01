@@ -1,5 +1,5 @@
 import type { PluginId } from "@plugins/framework/plugins/plugin-id/core";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { z } from "zod";
 import { useFetchEndpoint } from "@plugins/infra/plugins/endpoints/web";
 import {
@@ -10,10 +10,15 @@ import {
 import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
 import {
   TaskDraftComposer,
+  appendSnippet,
   submitChain,
+  useApplyInsert,
   useCaptureUrlDefault,
   useDraftPage,
+  type TaskDraftHintAnchors,
+  type TaskDraftInsert,
 } from "@plugins/tasks/plugins/task-draft-form/web";
+import { useHintAnchor } from "@plugins/hints/web";
 import {
   TaskLaunch,
   useDraftOptionDefaults,
@@ -95,10 +100,42 @@ function firstLine(text: string): string {
  *
  * `filedFrom` is the plugin id of the surface it sits in, recorded as the
  * task's "Filed from".
+ *
+ * A host that other code opens (the phone's Wish sheet, opened by `openWish` /
+ * `insertIntoWishDraft`) hands the pending `insert` — added at the caret, a
+ * seed only into an empty field, then `onInsertTaken` — the `hintAnchors` the tour points at, and
+ * `onFiled`, told the filed task ids.
  */
-export function WishField({ filedFrom }: { filedFrom: PluginId }) {
+export function WishField({
+  filedFrom,
+  insert,
+  onInsertTaken,
+  hintAnchors,
+  onFiled,
+}: {
+  filedFrom: PluginId;
+  insert?: TaskDraftInsert | undefined;
+  /** Told the id of `insert` once the field took it: drop it at its source. */
+  onInsertTaken?: ((id: number) => void) | undefined;
+  hintAnchors?: TaskDraftHintAnchors | undefined;
+  onFiled?: ((taskIds: string[]) => void) | undefined;
+}) {
   const textBinding = useDraft(wishTextStore, "");
-  const [text, , , textKept] = textBinding;
+  const [text, setText, , textKept] = textBinding;
+  // The editor's insert-at-caret handle while it is mounted; until then an
+  // insert is appended to the text as its own paragraph. Either way it adds.
+  const insertRef = useRef<((snippet: string) => void) | null>(null);
+  const applyInsert = useCallback(
+    (snippet: string) => {
+      const atCaret = insertRef.current;
+      if (atCaret) atCaret(snippet);
+      else setText((prev) => appendSnippet(prev, snippet));
+    },
+    [setText],
+  );
+  useApplyInsert(insert, text.trim() === "", applyInsert, onInsertTaken);
+  const panelAnchorRef = useHintAnchor(hintAnchors?.panel);
+  const sendAnchorRef = useHintAnchor(hintAnchors?.send);
   const [choices, setChoices, , choicesKept] = useDraft(
     wishChoicesStore,
     freshChoices,
@@ -146,6 +183,7 @@ export function WishField({ filedFrom }: { filedFrom: PluginId }) {
       );
       if (result.ok) {
         setOutcome({ kind: "filed", summary: firstLine(trimmed) });
+        onFiled?.(result.taskIds ?? []);
       } else {
         setOutcome({
           kind: "failed",
@@ -158,13 +196,18 @@ export function WishField({ filedFrom }: { filedFrom: PluginId }) {
   };
 
   return (
-    <Stack gap="2xs" className={insetClass({ x: "xs", b: "xs" })}>
+    <Stack
+      ref={panelAnchorRef}
+      gap="2xs"
+      className={insetClass({ x: "xs", b: "xs" })}
+    >
       {/* The ring is the field's focus — the accent's ring token, as the
           companion prototypes draw it around the whole box. */}
       <div className="rounded-card focus-within:ring-2 focus-within:ring-ring">
         <TaskDraftComposer
           cardId="wish-field"
           keep={textBinding}
+          insertRef={insertRef}
           launchOptions={choices.options}
           autoFocus
           disabled={submitting}
@@ -182,6 +225,7 @@ export function WishField({ filedFrom }: { filedFrom: PluginId }) {
             setChoices((prev) => ({ ...prev, includeUrl }))
           }
           submit={{ pending: submitting }}
+          submitRef={sendAnchorRef}
           relate={null}
         />
       </div>

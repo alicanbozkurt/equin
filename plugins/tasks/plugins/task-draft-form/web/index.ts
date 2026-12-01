@@ -22,7 +22,8 @@ export type { ActiveRelateContext } from "./active-relate-context";
 export { TaskDraftFormSlots } from "./slots";
 export type { TaskDraftActionProps } from "./slots";
 
-export { draftInsert, draftSeed } from "./insert-request";
+export { appendSnippet, draftInsert, draftSeed } from "./insert-request";
+export { useApplyInsert } from "./use-apply-insert";
 
 export { TaskDraftComposer } from "./components/task-draft-composer";
 export type { TaskDraftComposerProps } from "./components/task-draft-composer";

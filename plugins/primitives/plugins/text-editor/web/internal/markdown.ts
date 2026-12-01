@@ -120,10 +120,17 @@ export function applyMarkdownToEditor(
         $getRoot().selectEnd();
       }
     },
+    // Discrete: committed before this returns, so a caller can tell its own
+    // write's update from the next one (ValueSyncPlugin's self-write window
+    // ends here, not a microtask later — an insert made right after mounting
+    // used to fall inside it and never reach onChange).
+    //
     // An unfocused editor must not pull the browser's selection out of whatever
     // the user IS focused on: the editor-state caret above still points at the
     // end (so an insert appends there), but the DOM is left alone.
-    focused ? undefined : { tag: SKIP_DOM_SELECTION_TAG },
+    focused
+      ? { discrete: true }
+      : { discrete: true, tag: SKIP_DOM_SELECTION_TAG },
   );
 }
 

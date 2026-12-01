@@ -193,6 +193,7 @@ it is handed and knows no tour.
     - `TaskDraftPopoverProps`
     - `TaskDraftRelate`
   - Exports (values):
+    - `appendSnippet`
     - `draftInsert`
     - `DraftPageProvider`
     - `draftSeed`
@@ -203,6 +204,7 @@ it is handed and knows no tour.
     - `TaskDraftPopover`
     - `useActiveRelateContext`
     - `useActiveRelateTask`
+    - `useApplyInsert`
     - `useCaptureUrlDefault`
     - `useDraftPage`
 - Server:
