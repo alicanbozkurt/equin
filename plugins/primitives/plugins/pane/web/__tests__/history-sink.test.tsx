@@ -141,6 +141,36 @@ describe("route listeners see the committed URL", () => {
   });
 });
 
+describe("a navigation to where the store already is", () => {
+  // The surface holds the previous screen while a navigation's panes render,
+  // so its controls stay clickable after the store has moved: a second click
+  // of the same "back to the index" must not stack another history entry, nor
+  // hand the surface another route to restart its render on.
+  it("adds no history entry and notifies no listener", () => {
+    const store = createPaneStore({ live: true });
+    setLiveStore(store);
+    store.setBasePath("");
+    store.restoreRoute([
+      { paneId: "hist-root", params: {} },
+      { paneId: "hist-child", params: { id: "1" } },
+    ]);
+    const before = window.history.length;
+    let notified = 0;
+    const unsub = store.subscribeRoute(() => {
+      notified++;
+    });
+
+    store.clearRoute();
+    store.clearRoute();
+    store.clearRoute();
+    unsub();
+
+    expect(window.history.length).toBe(before + 1);
+    expect(notified).toBe(1);
+    expect(store.getRoute()).toEqual([]);
+  });
+});
+
 describe("commit intents — mode + url + state per the push/replace matrix", () => {
   it("pane open emits a PUSH intent with the correct url and state.route", () => {
     const commit = vi.fn();
@@ -268,7 +298,9 @@ describe("event contract — popstate restores, programmatic navigation does not
     setLiveStore(store);
     store.setBasePath("");
 
-    store.setRoute([]); // programmatic navigation → commit → shell:navigate
+    // programmatic navigation → commit → shell:navigate (a real move: a
+    // navigation to where the store already is commits nothing)
+    store.restoreRoute([{ paneId: "hist-root", params: {} }]);
     expect(commit).toHaveBeenCalled();
     expect(restore).not.toHaveBeenCalled();
 

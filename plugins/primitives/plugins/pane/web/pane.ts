@@ -1442,6 +1442,21 @@ function createPaneStore(opts: { live: boolean } = { live: false }): PaneStore {
     // (a codec that cannot spell it) throws with the store still on the route
     // it had, instead of leaving it holding one no URL can name.
     const fullUrl = store.live ? routeUrl(route, index) : undefined;
+    // A navigation to where the store already is changes nothing: no new
+    // history entry, no new route for the surface to draw. The case is real —
+    // the surface holds the previous screen while a navigation's panes render
+    // (`SurfaceMatchProvider`'s deferred match), so that screen's controls stay
+    // clickable after the store has left it: a second "Back to Library" during
+    // the hold used to push one more entry per click (Back then had to undo
+    // each) and restart the background render each time.
+    if (
+      currentState.kind === "resolved" &&
+      routesEqual(currentState.slots, route) &&
+      sameParams(currentIndex, index) &&
+      (fullUrl === undefined || fullUrl === currentRoutePath())
+    ) {
+      return;
+    }
     currentState = { kind: "resolved", slots: route };
     currentIndex = index;
     recordHistoryWrite(replace);
