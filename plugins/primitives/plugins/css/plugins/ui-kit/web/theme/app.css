@@ -1322,6 +1322,22 @@
     }
   }
 } /* twmerge: standalone -- Touch-only padding and margin that cancel out; never combined with a p/m utility on the same element. */
+/* The same room on the block axis only, for a sideways scroller
+ * (`overflow-x: auto`): CSS turns its `overflow-y: visible` into a clip, so
+ * the controls in the row lose the top and bottom of their hit areas. Room on
+ * the inline axis would only add sideways scroll, so it takes none there; its
+ * inline padding and margin stay free for the caller. Same contract otherwise:
+ * no `py` / `my` utility on the same element, taps on its room pass through. */
+@utility clip-room-for-hit-areas-y {
+  @variant touch {
+    padding-block: var(--hit-reach);
+    margin-block: calc(-1 * var(--hit-reach));
+    pointer-events: none;
+    & > * {
+      pointer-events: auto;
+    }
+  }
+} /* twmerge: standalone -- Touch-only block padding and margin that cancel out; never combined with a py/my utility on the same element. */
 
 /* A text field's text is at least 16px on touch: iOS Safari zooms the whole page
  * into a focused field whose text is smaller, and never zooms back. Every role

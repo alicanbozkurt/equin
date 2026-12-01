@@ -54,6 +54,11 @@ export function TreeDisclosureToggle({
         // a variant that hides it at rest overrides this with its own
         // `pointer-events-none` (`cn` keeps the last).
         "pointer-events-auto",
+        // A finger's 44px target around the 20px chevron (touch only; a mouse
+        // keeps the drawn box). On every variant, since they all compose this.
+        // Accepted: the area reaches ~8px over the start of the icon / label
+        // after it, where a tap toggles instead of opening the row.
+        "hit-area",
         "hover:bg-background/60",
         // A ring for keyboard focus only: a mouse click focuses the button
         // too, and must not leave a ring behind on the row.

@@ -88,8 +88,14 @@ export function ToolbarPill(props: {
   const body = give ? (
     // Past its room the strip scrolls sideways inside the pill rather than
     // pushing the tools pill off the row. Scrollbar hidden — an overflow
-    // escape hatch, not a permanent affordance.
-    <Scroll axis="x" hideScrollbar ref={bodyRef}>
+    // escape hatch, not a permanent affordance. A sideways scroller clips its
+    // block axis too, so on touch it keeps room for its chips' 44px areas.
+    <Scroll
+      axis="x"
+      hideScrollbar
+      ref={bodyRef}
+      className="clip-room-for-hit-areas-y"
+    >
       <Line className="gap-pill">{children}</Line>
     </Scroll>
   ) : (

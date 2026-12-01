@@ -127,6 +127,7 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["control-xs", "control-sm", "control-md", "control-lg"], group: "sg-control-height", excludes: ["h"], under: [] },
   { classes: ["control-icon-xs", "control-icon-sm", "control-icon-md", "control-icon-lg"], group: "sg-control-icon", excludes: ["size", "h", "w"], under: [] },
   { classes: ["clip-room-for-hit-areas"], standalone: true, reason: "Touch-only padding and margin that cancel out; never combined with a p/m utility on the same element." },
+  { classes: ["clip-room-for-hit-areas-y"], standalone: true, reason: "Touch-only block padding and margin that cancel out; never combined with a py/my utility on the same element." },
   { classes: ["control-min-xs", "control-min-sm", "control-min-md", "control-min-lg"], group: "sg-control-min", excludes: ["min-h"], under: [] },
   { classes: ["size-control-icon-xs", "size-control-icon-sm", "size-control-icon-md", "size-control-icon-lg"], extend: "size" },
   { classes: ["px-control-xs", "px-control-sm", "px-control-md", "px-control-lg"], extend: "px" },

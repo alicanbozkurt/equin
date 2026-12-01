@@ -180,9 +180,17 @@ function TreeHead({
       // `relative`: the box the guides are placed in. `min-w-0`: the cell, a
       // truncating leaf, may shrink inside it. `overflow-hidden`: a deep row
       // whose indent outgrows the track is cut at the track's edge instead of
-      // painting over the next column.
+      // painting over the next column — the inline axis only, and as `clip`
+      // (not `hidden`, which would also clip the block axis and make the head
+      // scrollable): the chevron's touch hit area (44px around its 20px box,
+      // `hit-area`) is taller than the head, and stays whole. Where the
+      // browser has `overflow-clip-margin` (Chrome; it applies only when both
+      // axes clip), both axes clip and, on touch, the edge sits that area's
+      // reach outside the head, so the area is whole both ways; elsewhere
+      // (Safari) only the inline axis clips. No calc() is taken there: 0.75rem
+      // is (--hit-min 2.75rem - 1.25rem) / 2. A mouse keeps the exact edge.
       // eslint-disable-next-line layout/no-adhoc-layout -- the tree head is the first grid cell's box: the guides' positioning context, shrinkable so the label truncates, clipped to its track
-      className="relative min-w-0 overflow-hidden gap-tree-row"
+      className="relative min-w-0 overflow-x-clip overflow-y-visible supports-[overflow-clip-margin:0.75rem]:overflow-y-clip touch:[overflow-clip-margin:0.75rem] gap-tree-row"
       style={
         pillInRow
           ? { paddingLeft: treeRowIndentStyle(depth).paddingLeft }
