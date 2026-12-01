@@ -1,5 +1,6 @@
--- singularity:snapshot id=eb200e28-f174-408e-aa14-8b7c5c633621 parents=6f95c8e8-0e58-4452-a287-04135944befd
--- singularity:supersedes 5c2f3668
+-- singularity:snapshot id=e1c3b386-5511-4f9f-858a-d970bcc84c0c parents=6f95c8e8-0e58-4452-a287-04135944befd
+-- singularity:supersedes 25ac2f5a
+-- singularity:supersedes 25ac2f5a <- 5c2f3668
 -- singularity:phase expand
 CREATE TABLE "mail_pins" (
 	"account_id" text NOT NULL,

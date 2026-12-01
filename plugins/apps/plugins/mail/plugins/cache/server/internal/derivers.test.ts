@@ -155,7 +155,6 @@ function harness() {
     id: "test",
     reads: { tables: [], reason: "test: in memory" },
     label: "Test",
-    reads: { tables: [], reason: "a test's memory" },
     summarized: async (_account, summaries) => {
       heard.push(...summaries);
     },
