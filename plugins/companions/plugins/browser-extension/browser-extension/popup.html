@@ -19,15 +19,31 @@
         overflow: hidden;
         background: Canvas;
       }
+      body {
+        position: relative;
+      }
       iframe {
         display: block;
         width: 440px;
         height: 360px;
         border: 0;
       }
+      /* Over the frame until the panel's page has loaded (popup.ts): the
+         popup is shown before the panel's code has downloaded. */
+      #loading {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: Canvas;
+        color: GrayText;
+        font: 13px system-ui, sans-serif;
+        pointer-events: none;
+      }
     </style>
   </head>
   <body>
+    <div id="loading">Opening equin…</div>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

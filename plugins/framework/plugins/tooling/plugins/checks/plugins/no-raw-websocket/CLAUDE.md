@@ -7,6 +7,7 @@
 - Exemptions:
   - Exempted by:
     - `apps/browser/engine` (0 debt)
+    - `companions/browser-extension` (0 debt)
     - `conversations/conversation-view/code` (0 debt)
     - `conversations/conversation-view/jsonl-viewer` (0 debt)
     - `debug/profiling/tab-memory` (0 debt)

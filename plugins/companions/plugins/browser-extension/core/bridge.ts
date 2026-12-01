@@ -66,6 +66,8 @@ export const PopupTraceEventSchema = z.object({
   at: z.number().nonnegative(),
   kind: z.enum([
     "open",
+    // The frame given the panel's page (once the popup is shown).
+    "frame-src",
     "frame-load",
     "hello",
     "focus",

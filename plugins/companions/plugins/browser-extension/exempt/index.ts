@@ -40,6 +40,13 @@ export default [
       "The popup's lifecycle trace, in the localStorage of the extension's own chrome-extension:// origin — no other plugin shares it, so the shared-origin quota the rule guards is not at stake — and the shell may import only core barrels, so defineStore is out of reach. Synchronous storage is the point: each trace event, and the self-update's attempted pair, must land before Chrome closes the popup. Three keys: two capped traces and one attempted pair.",
   },
   {
+    rule: "no-raw-websocket",
+    paths: ["e2e/cold-open.ts"],
+    kind: "sanctioned",
+    reason:
+      "A measurement script run under bun, not a browser tab: it speaks the DevTools protocol to the toolbar popup's own target (Playwright surfaces no page for an extension popup), so it needs a raw socket to the browser's debugging endpoint — never to equin.",
+  },
+  {
     rule: "surface-parts:no-spacing-in-feature-css",
     paths: ["."],
     kind: "debt",

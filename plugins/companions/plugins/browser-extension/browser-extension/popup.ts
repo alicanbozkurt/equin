@@ -82,11 +82,41 @@ startPopupTrace(shellDigest);
 
 const origin = meta("equin-origin");
 
+// Chrome shows a popup only once its document has stopped loading, frames
+// included. A frame given its page while the popup still loads holds the
+// popup hidden until the panel's whole startup code has downloaded — on the
+// first open after a deploy, every module cold: 9 s of nothing under host
+// load (report-1796083685-zjz8y7), and a hidden popup's page neither paints
+// nor runs at a visible page's priority. So the frame is placed (sized) at
+// once but given its page only once the popup is shown (its document
+// visible): the popup shows at once with "Opening equin…" over the frame
+// until the panel's page has loaded, and the trace's frame-load is the
+// panel's. Not on the popup's own `load`: Chrome learns the document stopped
+// loading after that event, so a frame navigated from it still held the
+// popup hidden (measured: e2e/cold-open.ts, visible at the frame's load).
 const frame = document.createElement("iframe");
-tracePopupLifecycle(frame);
-frame.src = `${origin}/home/browser-extension?embed=1`;
 frame.title = "equin";
 document.body.append(frame);
+tracePopupLifecycle(frame);
+const framePanel = (): void => {
+  record("frame-src");
+  // From its page's load the panel paints its own boot screen.
+  frame.addEventListener(
+    "load",
+    () => document.getElementById("loading")?.remove(),
+    { once: true },
+  );
+  frame.src = `${origin}/home/browser-extension?embed=1`;
+};
+if (document.visibilityState === "visible") framePanel();
+else {
+  const onShown = (): void => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", onShown);
+    framePanel();
+  };
+  document.addEventListener("visibilitychange", onShown);
+}
 
 // The bridge first, before anything else this script does: it is how the
 // page reaches the shell at all — so nothing a newer build adds below may stand between the page and it.

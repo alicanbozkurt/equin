@@ -18403,6 +18403,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `audio-context/no-raw-audio-context` — `browser-extension/offscreen.ts` (sanctioned)
           - `media-element/no-raw-media-play` — `browser-extension/offscreen.ts` (sanctioned)
           - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts`, `browser-extension/self-update.ts` (sanctioned)
+          - `no-raw-websocket` — `e2e/cold-open.ts` (sanctioned)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Cli:
         - Exports (types): `ShellWrite`
@@ -36577,6 +36578,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Exemptions:
                 - Exempted by:
                   - `apps/browser/engine` (0 debt)
+                  - `companions/browser-extension` (0 debt)
                   - `conversations/conversation-view/code` (0 debt)
                   - `conversations/conversation-view/jsonl-viewer` (0 debt)
                   - `debug/profiling/tab-memory` (0 debt)
@@ -48871,6 +48873,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `apps/desktop/windows`
+          - `companions/browser-extension`
           - `conversations/runtime-sdk`
           - `debug/profiling/cold-start`
           - `framework/cli/run`

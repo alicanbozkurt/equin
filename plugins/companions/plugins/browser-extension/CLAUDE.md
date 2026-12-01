@@ -17,6 +17,22 @@ that frames an equin route and adds a bridge.
   `CompanionPanel` over `BrowserExtension.Section` (header, Wish, page
   actions, footer — `config/companions/browser-extension/section.jsonc`).
 
+## Opening shows the popup at once
+
+Chrome shows a popup only once its document has stopped loading, frames
+included. So the popup places its frame (sized) at once but gives it the
+panel's page only once the popup is shown (its document turns visible — not
+on its own `load`, which Chrome reads as still loading), and draws "Opening equin…"
+over it until the panel's page has loaded (then the app's boot screen
+paints). Framed while the popup still loads, the panel held the popup hidden
+until its whole startup code had downloaded: on the first open after a deploy,
+every module cold, 9 s of nothing under host load
+(report-1796083685-zjz8y7), the page neither painting nor running as a
+visible page. `e2e/cold-open.ts` opens the real toolbar popup
+(`chrome.action.openPopup()`) in a fresh profile and prints, from the popup
+trace, when it became visible, the panel's first paint, its frame load and
+its hello (`--busy N [--busy-foreground]` adds host load).
+
 ## The bridge (`core/bridge.ts`)
 
 The page says hello to its parent (posted to the extension origin only); the
@@ -339,6 +355,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `audio-context/no-raw-audio-context` — `browser-extension/offscreen.ts` (sanctioned)
     - `media-element/no-raw-media-play` — `browser-extension/offscreen.ts` (sanctioned)
     - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts`, `browser-extension/self-update.ts` (sanctioned)
+    - `no-raw-websocket` — `e2e/cold-open.ts` (sanctioned)
     - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Cli:
   - Exports (types): `ShellWrite`
