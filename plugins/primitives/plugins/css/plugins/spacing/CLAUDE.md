@@ -128,8 +128,8 @@ The rule has no allowlist. A genuinely-fixed one-off escapes per-site via
     - `Stack`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/shape --spacing`
-  - Imported by: 488 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×122
+  - Imported by: 489 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×123
     - `conversations` ×79
     - `primitives` ×58
     - `debug` ×39

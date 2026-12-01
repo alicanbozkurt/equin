@@ -60,6 +60,17 @@ interface DataViewSwitcherBaseProps<THostProps> {
    *  `actions`. It is a property of the surface, so it applies whichever source
    *  the active view-instance binds to. */
   density?: DataViewDensity;
+  /**
+   * The source a config row naming none shows (a source contribution's id):
+   * a surface that grew from one source into several keeps every view it
+   * saved before, and its locked views name no source either. Absent: a row
+   * must name its source, or it is skipped.
+   */
+  defaultSource?: string;
+  /** Which switcher form the band shows (`DataViewProps.switcherForm`). */
+  switcherForm?: "strip" | "chip" | "none";
+  /** The reading column's width (`DataViewProps.measure`), a surface property. */
+  measure?: string;
   /** The search placeholder, forwarded like `toolbar`. */
   searchPlaceholder?: string;
   /** The surface's side panel (`DataViewProps.aside`), forwarded like
@@ -129,7 +140,15 @@ function DataViewSwitcherWithLayouts<THostProps>(props: {
   sourceContribs: SourceContribs<THostProps>;
 }): ReactNode {
   const { contributions, sourceContribs } = props;
-  const { storageKey, defaultView } = props.props;
+  const { storageKey, defaultView, defaultSource } = props.props;
+  if (
+    defaultSource !== undefined &&
+    !sourceContribs.some((c) => c.id === defaultSource)
+  ) {
+    throw new Error(
+      `DataViewSwitcher(${storageKey}): defaultSource "${defaultSource}" is no contributed source`,
+    );
+  }
 
   // One `ViewSourceEntry` per contributed source, from static metadata only —
   // no `viewOptions` (code-only options can't exist before the source mounts;
@@ -144,8 +163,9 @@ function DataViewSwitcherWithLayouts<THostProps>(props: {
         contributions,
         views: c.views,
         onOrphanType,
+        ...(c.id === defaultSource ? { implicit: true as const } : {}),
       })),
-    [sourceContribs, contributions, onOrphanType],
+    [sourceContribs, contributions, onOrphanType, defaultSource],
   );
 
   const viewModel = useDataViewModel(
@@ -184,6 +204,8 @@ function DataViewSwitcherHost<THostProps>(hostProps: {
     toolbar,
     searchPlaceholder,
     aside,
+    measure,
+    switcherForm,
     sourceCounts,
   } = hostProps.props;
 
@@ -197,6 +219,8 @@ function DataViewSwitcherHost<THostProps>(hostProps: {
       toolbar={toolbar}
       searchPlaceholder={searchPlaceholder}
       aside={aside}
+      measure={measure}
+      switcherForm={switcherForm}
       {...(sourceCounts === undefined ? {} : { sourceCounts })}
       subItems={(instance) =>
         sourceContribs?.find((c) => c.id === instance.instance.source)

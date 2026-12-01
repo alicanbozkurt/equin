@@ -98,28 +98,29 @@ describe("useViewsConfig — array-order (no rank)", () => {
     expect(ids(result)).toEqual(["a", "b", "c"]);
   });
 
-  it("reorderView moves a row down by array splice", () => {
+  it("moveView moves a row down, before its new neighbour", () => {
     const { result } = renderViews([
       { id: "a", name: "A", view: { type: "table" } },
       { id: "b", name: "B", view: { type: "table" } },
       { id: "c", name: "C", view: { type: "table" } },
       { id: "d", name: "D", view: { type: "table" } },
     ]);
-    // Move A (index 0) to index 2 → lands after C.
-    act(() => result.current.reorderView("a", 2));
+    // Move A before D → lands after C.
+    act(() => result.current.moveView("a", { before: "d" }));
     expect(ids(result)).toEqual(["b", "c", "a", "d"]);
   });
 
-  it("reorderView moves a row up by array splice", () => {
+  it("moveView moves a row up; before null is the end", () => {
     const { result } = renderViews([
       { id: "a", name: "A", view: { type: "table" } },
       { id: "b", name: "B", view: { type: "table" } },
       { id: "c", name: "C", view: { type: "table" } },
       { id: "d", name: "D", view: { type: "table" } },
     ]);
-    // Move D (index 3) to index 1.
-    act(() => result.current.reorderView("d", 1));
+    act(() => result.current.moveView("d", { before: "b" }));
     expect(ids(result)).toEqual(["a", "d", "b", "c"]);
+    act(() => result.current.moveView("a", { before: null }));
+    expect(ids(result)).toEqual(["d", "b", "c", "a"]);
   });
 
   it("addView appends to the end", () => {
@@ -203,9 +204,9 @@ describe("useViewsConfig — source preservation through every mutator", () => {
     expect("source" in rows[1]!).toBe(false);
   });
 
-  it("reorderView preserves source", () => {
+  it("moveView preserves source", () => {
     const { result, unmount } = renderViews(mixedRows, multiSource);
-    act(() => result.current.reorderView("q", 1));
+    act(() => result.current.moveView("q", { before: null }));
     const rows = flushedRows(unmount);
     expect(rows.map((r) => r.id)).toEqual(["a", "q"]);
     expect(rows[1]!.source).toBe("queue");

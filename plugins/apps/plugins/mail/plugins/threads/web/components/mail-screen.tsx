@@ -2,18 +2,24 @@ import { useMemo, useRef, type ReactNode } from "react";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
 import { focusElement } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
 import {
-  DataView,
+  DataViewSwitcher,
   defineDataView,
   fieldOverrides,
   liveDataSource,
+  type DataViewSourceProps,
 } from "@plugins/primitives/plugins/data-view/web";
+import { useConfigResult } from "@plugins/config_v2/web";
+import { mailSortingConfig } from "@plugins/apps/plugins/mail/plugins/sorting/core";
 import type {
   DataViewLockedView,
   DataViewReadFailure,
   DataViewSection,
   DataViewSectionSet,
 } from "@plugins/primitives/plugins/data-view/core";
-import { ResourceError } from "@plugins/network/plugins/live/plugins/live-state/web";
+import {
+  foldResource,
+  ResourceError,
+} from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   PaneScroll,
   useOpenPane,
@@ -36,6 +42,8 @@ import {
   labelView,
   MAIL_BUILT_IN_VIEWS,
   MAIL_INBOX_VIEW,
+  MAIL_THREADS_SOURCE,
+  MAIL_UPCOMING_VIEW,
 } from "../../core";
 import {
   threadIdKind,
@@ -44,7 +52,7 @@ import {
 import { mailboxLabel, useMailboxes, userLabels } from "../internal/mailboxes";
 import { mailThreadPane } from "../panes";
 import { useSortFieldOverrides } from "../internal/sort-fields";
-import { ThreadItemActions } from "../slots";
+import { MailSources, ThreadItemActions, type MailHostProps } from "../slots";
 import { MailBulkActions } from "./thread-triage";
 import {
   SectionDoneAll,
@@ -88,21 +96,39 @@ const BUILT_IN_VIEWS: readonly DataViewLockedView[] = MAIL_BUILT_IN_VIEWS.map(
   ({ count: _count, ...view }) => view,
 );
 
+/** The same while Mail sorting is on: Upcoming joins, right after the Inbox. */
+const BUILT_IN_VIEWS_SORTING: readonly DataViewLockedView[] = [
+  BUILT_IN_VIEWS[0]!,
+  (({ count: _count, ...view }) => view)(MAIL_UPCOMING_VIEW),
+  ...BUILT_IN_VIEWS.slice(1),
+];
+
 /** The fields the list draws besides the collection's: each row's files. */
 const EXTRA_FIELDS = [MAIL_FILES_FIELD];
 
 /** Sent and Drafts are read by who they went to. */
 const RECIPIENT_VIEWS = new Set(["sent", "drafts"]);
 
+/** The Mail sorting switch as the pane reads it: on, off, or not known yet. */
+type SortingSwitch = boolean | "loading";
+
 /**
- * The Mail app's whole index pane: the threads DataView, its views listed by
- * the mail sidebar (its `aside`), its search box and controls by the mail
- * toolbar. Rows are threads, always newest first; read-only in this step.
+ * The Mail app's whole index pane: one view list over the Mail surface's
+ * sources (`MailSources` — the threads, and Upcoming while Mail sorting is
+ * on), listed by the mail sidebar (its `aside`), with its search box and
+ * controls drawn by the mail toolbar.
  */
 export function MailScreen(): ReactNode {
   const { state: mailboxes, options } = useMailboxes();
-  const { run } = useMailActions();
-  const sortFields = useSortFieldOverrides(mailboxes);
+  // Whether Mail sorting is on (Upcoming is listed): "loading" while not
+  // known; a failed read of the switch fails the pane, as `useConfig` would.
+  const sorting = foldResource(useConfigResult(mailSortingConfig), {
+    loading: (): SortingSwitch => "loading",
+    error: (err): SortingSwitch => {
+      throw err;
+    },
+    ready: (c): SortingSwitch => c.enabled,
+  });
   // The active view, as the pane URL names it (absent: the Inbox, the
   // surface's default) — the URL is derived from what is on screen.
   const viewParam = usePaneViewParam(THREADS_VIEW)?.value;
@@ -118,86 +144,25 @@ export function MailScreen(): ReactNode {
   const labelsKey =
     mailboxes.kind === "ready" ? labelViewsKey(mailboxes.mailboxes) : null;
   const lockedViews = useMemo((): readonly DataViewLockedView[] => {
-    if (labelsKey === null) return BUILT_IN_VIEWS;
+    const builtIns = sorting === true ? BUILT_IN_VIEWS_SORTING : BUILT_IN_VIEWS;
+    if (labelsKey === null) return builtIns;
     const all = JSON.parse(labelsKey) as Mailbox[];
     return [
-      ...BUILT_IN_VIEWS,
+      ...builtIns,
       ...userLabels(all).map((label) => labelView(label, all)),
     ];
-  }, [labelsKey]);
+  }, [labelsKey, sorting]);
 
-  const now = useMemo(() => new Date(), []);
-  const rowCtx = useMemo(
-    (): ThreadRowContext => ({
-      labels:
-        mailboxes.kind === "ready"
-          ? labelChips(mailboxes.mailboxes)
-          : new Map(),
-      viewLabel: labelOfView(activeViewId),
-      names: RECIPIENT_VIEWS.has(activeViewId) ? "recipients" : "senders",
-      now,
+  const hostProps = useMemo(
+    (): MailHostProps => ({
+      mailboxes,
+      labelOptions: options,
+      activeViewId,
+      openThreadId,
+      threadLink: (threadId) =>
+        openPane.to(mailThreadPane, { threadId }, { mode: "push" }),
     }),
-    [mailboxes, activeViewId, now],
-  );
-  const overrides = useMemo(
-    () =>
-      fieldOverrides(mailThreads, {
-        from: { width: "12rem" },
-        to: { visible: false },
-        date: { label: "Received", width: "6rem" },
-        mailboxes: {
-          label: "Labels",
-          optionsResult: options,
-          // The standard tags editor (the tag picker over the labels): the
-          // labels it added and removed, as one labels op. Roles are `fixed`
-          // options, which it neither offers nor removes.
-          onEditValues: (row, next) => {
-            const add = next.filter((id) => !row.mailboxes.includes(id));
-            const remove = row.mailboxes.filter((id) => !next.includes(id));
-            run([row.id], { kind: "labels", add, remove }, { toast: false });
-          },
-        },
-        unread: { visible: false },
-        // No starring in Mail (the user's call): never shown, never a rule.
-        starred: { visible: false, filterable: false, groupable: false },
-        hasAttachment: { label: "Attachment", visible: false },
-        query: { visible: false, filterable: false, groupable: false },
-        // Drawn by the row itself (a quiet pin by the time).
-        pinned: { visible: false, groupable: false },
-        ...sortFields,
-      }),
-    [options, run, sortFields],
-  );
-  const viewOptions = useMemo(
-    () => ({
-      list: {
-        renderRow: (t: MailThreadRow) => <ThreadRow thread={t} ctx={rowCtx} />,
-        // A row's file chip is a link of its own, beside the row's.
-        bodyControls: true,
-        renderLeading: (t: MailThreadRow) => (
-          <ThreadAvatar thread={t} ctx={rowCtx} />
-        ),
-        lines: 1 as const,
-        // A row restacked to three lines (the reader open) leads at its top.
-        leadAlign: "start" as const,
-        // Each day is one card, as in the prototype.
-        frame: "section" as const,
-        // j / k open the next / previous thread (marked read as it opens);
-        // the open thread's Done steps through the same stepper.
-        stepKeys: mailThreadsStepper,
-      },
-    }),
-    [rowCtx],
-  );
-
-  // Checkbox selection, its actions in a bar at the foot of the list.
-  const inTrash = activeViewId === "trash";
-  const selection = useMemo(
-    () => ({
-      bulkActions: <MailBulkActions inTrash={inTrash} />,
-      bar: "bottom" as const,
-    }),
-    [inTrash],
+    [mailboxes, options, activeViewId, openThreadId, openPane],
   );
 
   // /: the search box (e and # are the open thread's: its pane's).
@@ -231,37 +196,132 @@ export function MailScreen(): ReactNode {
   if (labelOfView(activeViewId) !== null && mailboxes.kind === "loading") {
     return <Loading variant="rows" count={8} />;
   }
+  // Upcoming named by the URL waits for the sorting switch the same way.
+  if (activeViewId === MAIL_UPCOMING_VIEW.id && sorting === "loading") {
+    return <Loading variant="rows" count={8} />;
+  }
   // The pane has no chrome (the sidebar names the view), so it opens its own
   // one scroll: the DataView never owns one, and its sidebar is sized to it.
   return (
     <PaneScroll>
       <div ref={root} className="contents">
-    <DataView<MailThreadRow>
-      source={threadsSource}
-      overrides={overrides}
-          extraFields={EXTRA_FIELDS}
-      views={["list", "table"]}
-      defaultView={MAIL_INBOX_VIEW.id}
-      viewEdits={{ mode: "draft", locked: lockedViews }}
-      switcherForm="none"
-      toolbar={mailToolbar}
-      viewOptions={viewOptions}
-      searchPlaceholder={`Search ${activeName(activeViewId, lockedViews)}`}
-      aside={<MailSidebar mailboxes={mailboxes} />}
-        measure={MAIL_MEASURE}
-      errorState={refusalState}
-        selectedRowId={openThreadId}
-        rowActivation={(t) =>
-          openPane.to(mailThreadPane, { threadId: t.id }, { mode: "push" })
-        }
-      emptyState={<EmptyMail inbox={activeViewId === MAIL_INBOX_VIEW.id} />}
-          itemActions={ThreadItemActions}
-          selection={selection}
-          headerActions={doneAllAction}
-    />
+        <DataViewSwitcher
+          storageKey={THREADS_VIEW}
+          sources={MailSources}
+          defaultSource={MAIL_THREADS_SOURCE}
+          hostProps={hostProps}
+          defaultView={MAIL_INBOX_VIEW.id}
+          viewEdits={{ mode: "draft", locked: lockedViews }}
+          switcherForm="none"
+          toolbar={mailToolbar}
+          searchPlaceholder={`Search ${activeName(activeViewId, lockedViews)}`}
+          aside={<MailSidebar mailboxes={mailboxes} />}
+          measure={MAIL_MEASURE}
+        />
       </div>
     </PaneScroll>
   );
+}
+
+/**
+ * The threads: every view naming no source — the built-ins, the labels, the
+ * user's own. Rows are threads, always newest first.
+ */
+export function ThreadsSource({
+  hostProps,
+  render,
+}: DataViewSourceProps<MailHostProps>): ReactNode {
+  const { mailboxes, labelOptions, activeViewId, openThreadId, threadLink } =
+    hostProps;
+  const { run } = useMailActions();
+  const sortFields = useSortFieldOverrides(mailboxes);
+  const now = useMemo(() => new Date(), []);
+  const rowCtx = useMemo(
+    (): ThreadRowContext => ({
+      labels:
+        mailboxes.kind === "ready"
+          ? labelChips(mailboxes.mailboxes)
+          : new Map(),
+      viewLabel: labelOfView(activeViewId),
+      names: RECIPIENT_VIEWS.has(activeViewId) ? "recipients" : "senders",
+      now,
+    }),
+    [mailboxes, activeViewId, now],
+  );
+  const overrides = useMemo(
+    () =>
+      fieldOverrides(mailThreads, {
+        from: { width: "12rem" },
+        to: { visible: false },
+        date: { label: "Received", width: "6rem" },
+        mailboxes: {
+          label: "Labels",
+          optionsResult: labelOptions,
+          // The standard tags editor (the tag picker over the labels): the
+          // labels it added and removed, as one labels op. Roles are `fixed`
+          // options, which it neither offers nor removes.
+          onEditValues: (row, next) => {
+            const add = next.filter((id) => !row.mailboxes.includes(id));
+            const remove = row.mailboxes.filter((id) => !next.includes(id));
+            run([row.id], { kind: "labels", add, remove }, { toast: false });
+          },
+        },
+        unread: { visible: false },
+        // No starring in Mail (the user's call): never shown, never a rule.
+        starred: { visible: false, filterable: false, groupable: false },
+        hasAttachment: { label: "Attachment", visible: false },
+        query: { visible: false, filterable: false, groupable: false },
+        // Drawn by the row itself (a quiet pin by the time).
+        pinned: { visible: false, groupable: false },
+        ...sortFields,
+      }),
+    [labelOptions, run, sortFields],
+  );
+  const viewOptions = useMemo(
+    () => ({
+      list: {
+        renderRow: (t: MailThreadRow) => <ThreadRow thread={t} ctx={rowCtx} />,
+        // A row's file chip is a link of its own, beside the row's.
+        bodyControls: true,
+        renderLeading: (t: MailThreadRow) => (
+          <ThreadAvatar thread={t} ctx={rowCtx} />
+        ),
+        lines: 1 as const,
+        // A row restacked to three lines (the reader open) leads at its top.
+        leadAlign: "start" as const,
+        // Each day is one card, as in the prototype.
+        frame: "section" as const,
+        // j / k open the next / previous thread (marked read as it opens);
+        // the open thread's Done steps through the same stepper.
+        stepKeys: mailThreadsStepper,
+      },
+    }),
+    [rowCtx],
+  );
+
+  // Checkbox selection, its actions in a bar at the foot of the list.
+  const inTrash = activeViewId === "trash";
+  const selection = useMemo(
+    () => ({
+      bulkActions: <MailBulkActions inTrash={inTrash} />,
+      bar: "bottom" as const,
+    }),
+    [inTrash],
+  );
+
+  return render<MailThreadRow>({
+    source: threadsSource,
+    overrides,
+    extraFields: EXTRA_FIELDS,
+    viewOptions,
+    errorState: refusalState,
+    selectedRowId: openThreadId,
+    rowActivation: (t) => threadLink(t.id),
+    emptyState: <EmptyMail inbox={activeViewId === MAIL_INBOX_VIEW.id} />,
+    itemActions: ThreadItemActions,
+    selection,
+    headerActions: doneAllAction,
+  });
 }
 
 /** Each day's Done all, in its header (the whole day; pinned threads kept). */

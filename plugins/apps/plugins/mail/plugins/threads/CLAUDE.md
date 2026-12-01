@@ -34,11 +34,22 @@ overlay start), as the prototype's `.pane` does.
   including its sub-labels (`mailboxViewIds`), coloured by its nearest
   coloured ancestor; drawn as the sidebar's tree, not in the views list.
 - **The user's own views** are config rows; "With attachments" ships premade.
+- **Sources** (`MailSources`, `web/slots.ts`): the surface is a
+  `DataViewSwitcher` — one view list over every list of the same mail. The
+  threads (`threads`, `ThreadsSource`) are its `defaultSource`: every config
+  row and locked view naming no source is theirs, so the views saved before
+  the switcher kept working. Another plugin contributes a source
+  (`mail/upcoming`: `upcoming`); its locked view is data here
+  (`MAIL_UPCOMING_VIEW`, `source: "upcoming"`), listed after the Inbox only
+  while `mail-sorting` is on (its placeholder is dropped while off).
+  `MailHostProps` hands every source the mailboxes, the active view, the
+  open thread and the link that opens one.
 - The action name "Done" is `DONE_LABEL`, spelled once.
 
 ## The surface (`web/components`)
 
-- `mail-screen.tsx` — the DataView: `fixedOrder` source (date desc only, no
+- `mail-screen.tsx` — the switcher (`MailScreen`) and the threads source
+  (`ThreadsSource`): `fixedOrder` live source (date desc only, no
   Sort), list rows by `renderRow` (`thread-row.tsx`), `errorState` renders a
   `not-connected` refusal through the provider's connect surface
   (`MailProviderUi.Connect`), the empty Inbox is "All done".
@@ -116,27 +127,32 @@ overlay start), as the prototype's `.pane` does.
 
 ## Plugin reference
 
-- Description: Mail's index pane (/mail): one DataView over the live mail.threads window — rows are threads, newest first, grouped by received day, searched by the provider's own search (the query column) — whose views are the built-ins (Inbox, Sent, Drafts, Done, Spam, Trash: locked, copy-only, code-defined, the Inbox filter in one place for the boot preload), one per user label (a parent's includes its sub-labels) and the user's own saved views. The mail sidebar is the DataView's aside: the view name, one drag-reorderable list of views (Spam and Trash folded under More), + New view, and the label tree. The toolbar is the search box with Filter and Display inside it, and the view's rules as chips while it is the user's own or edited. A refused window renders by its code: not connected draws the provider's connect surface. Triage: each row's hover actions (Label, Delete, Done — Restore in the trash, Not spam in spam, Move to Inbox elsewhere), checkbox selection with a bottom selection bar (Done, Label, Mark as read, Delete / Restore), the reader's bar (the same, plus Mark as unread), a thread marked read when opened, undo toasts, and the keys j / k (next / previous thread), e (the primary action), # (delete) and / (search) — every op drawn at once on every view through the live row overlay and written through the cache. Labels: the shared tag picker over the account's labels (useMailLabelSource — create, nest, rename, recolour in the provider's palette, delete; no manual order or icons, which the provider has not) as the row, reader and selection bar's Label popover and as the sidebar's label tree, and the mailboxes field's options a tag forest (roles fixed) so the standard tags editor edits a thread's labels.
+- Description: Mail's index pane (/mail): one DataView over the live mail.threads window — rows are threads, newest first, grouped by received day, searched by the provider's own search (the query column) — whose views (one view list over the Mail surface's sources, MailSources: the threads, the default for every view naming none, and any other list of the same mail a plugin contributes — Upcoming, shown under the Inbox while Mail sorting is on) are the built-ins (Inbox, Sent, Drafts, Done, Spam, Trash: locked, copy-only, code-defined, the Inbox filter in one place for the boot preload), one per user label (a parent's includes its sub-labels) and the user's own saved views. The mail sidebar is the DataView's aside: the view name, one drag-reorderable list of views (Spam and Trash folded under More), + New view, and the label tree. The toolbar is the search box with Filter and Display inside it, and the view's rules as chips while it is the user's own or edited. A refused window renders by its code: not connected draws the provider's connect surface. Triage: each row's hover actions (Label, Delete, Done — Restore in the trash, Not spam in spam, Move to Inbox elsewhere), checkbox selection with a bottom selection bar (Done, Label, Mark as read, Delete / Restore), the reader's bar (the same, plus Mark as unread), a thread marked read when opened, undo toasts, and the keys j / k (next / previous thread), e (the primary action), # (delete) and / (search) — every op drawn at once on every view through the live row overlay and written through the cache. Labels: the shared tag picker over the account's labels (useMailLabelSource — create, nest, rename, recolour in the provider's palette, delete; no manual order or icons, which the provider has not) as the row, reader and selection bar's Label popover and as the sidebar's label tree, and the mailboxes field's options a tag forest (roles fixed) so the standard tags editor edits a thread's labels.
 - Web:
   - Slots:
     - `mail.actions`
     - `mailThreadPane.Actions`
     - `thread-actions`
+    - `MailSources`
   - Slot contributors:
     - `mail.actions` ← `primitives.pane`
     - `mailThreadPane.Actions` ← `primitives.pane`
     - `thread-actions` ← `apps.mail.threads`
+    - `MailSources` ← `apps.mail.threads`
+    - `MailSources` ← `apps.mail.upcoming`
   - Contributes:
     - `Pane.Register` "mail-thread"
     - `Pane.Register` "mail-threads"
     - `thread-actions` "triage" → `RowTriage`
-  - Uses: 65 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×11
+    - `MailSources` "Mail" → `ThreadsSource`
+  - Uses: 68 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×13
     - `network/live/live-state` ×5
     - `primitives/css/ui-kit` ×5
     - `primitives/pane` ×4
     - `apps/mail/compose` ×3
     - `apps/mail/reader` ×2
+    - `config_v2` ×2
     - `infra/endpoints` ×2
     - `network/live` ×2
     - `primitives/css/row` ×2
@@ -145,7 +161,6 @@ overlay start), as the prototype's `.pane` does.
     - `tag-tree/picker` ×2
     - `apps/mail/cache.MailProviderChoice`
     - `apps/mail/provider.MailProviderConnect`
-    - `config_v2.useConfig`
     - `fields/date/format.useDateFormatter`
     - `network/live/optimistic-mutation.writeRows`
     - `primitives/app-shell.AppShellBrand`
@@ -166,7 +181,10 @@ overlay start), as the prototype's `.pane` does.
     - `primitives/shortcuts.useSurfaceShortcuts`
     - `shell/notifications.useToast`
     - `ui/icons.Icon`
-  - Exports (values): `mailThreadPane`
+  - Exports (types): `MailHostProps`
+  - Exports (values):
+    - `MailSources`
+    - `mailThreadPane`
 - Core:
   - Uses:
     - `apps/mail/cache.mailboxViewIds`
@@ -189,7 +207,10 @@ overlay start), as the prototype's `.pane` does.
     - `MAIL_BUILT_IN_VIEWS`
     - `MAIL_INBOX_MAILBOXES`
     - `MAIL_INBOX_VIEW`
+    - `MAIL_THREADS_SOURCE`
     - `MAIL_TUCKED_VIEWS`
+    - `MAIL_UPCOMING_SOURCE`
+    - `MAIL_UPCOMING_VIEW`
 - Cross-plugin:
   - Uses tokens: 30 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/density` ×10
@@ -198,6 +219,8 @@ overlay start), as the prototype's `.pane` does.
     - `ui/tokens/shape` ×3
     - `ui/tokens/sidebar-metrics --sidebar-row-pad-x`
     - `ui/tokens/sidebar-palette --sidebar-foreground`
-  - Imported by: `apps/mail/thread-chip`
+  - Imported by:
+    - `apps/mail/thread-chip`
+    - `apps/mail/upcoming`
 
 <!-- AUTOGENERATED:END -->

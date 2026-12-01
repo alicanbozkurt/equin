@@ -1001,8 +1001,8 @@ Pinned by `on-screen-pending.test.tsx`.
     - `unresolved`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --destructive`
-  - Imported by: 337 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×90
+  - Imported by: 338 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×91
     - `conversations` ×49
     - `debug` ×31
     - `tasks` ×30

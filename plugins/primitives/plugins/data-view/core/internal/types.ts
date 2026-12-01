@@ -3104,6 +3104,11 @@ export interface DataViewLockedView {
   icon?: IconRef;
   /** A CSS colour: a dot in the icon's place wherever views are listed. */
   color?: string;
+  /**
+   * The `DataViewSwitcher` source it shows (a source contribution's id);
+   * absent: the switcher's `defaultSource`, or a plain DataView's own rows.
+   */
+  source?: string;
   view: {
     type: string;
     filter?: FilterGroup | null;

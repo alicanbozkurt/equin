@@ -1,7 +1,7 @@
 # Mail v2: sorting mail into the Inbox and bundles, facts, Upcoming, unsubscribe
 
 Attempt att-1796134811-xo7vsy, under the Mail rebuild task task-1795696085-h3dxle. Tasks 1
-(att-1796136977-1447nn) and 3 (att-1796138832-qopeop) are built; where they depart from this text,
+(att-1796136977-1447nn), 3 (att-1796138832-qopeop) and 8 (att-1796141176-mtaq7y) are built; where they depart from this text,
 the text below was corrected and says so ("Built:").
 
 ## Context
@@ -533,6 +533,18 @@ served with `serveCollection` from SQL over `mail_message_sorts` joined with `ma
   date-led, and a Done message is still listed with its ✓.
 - It is honest about coverage: it lists what has been sorted (all new mail, plus old mail that
   was loaded), per "no backfill". A one-line foot says so while old mail is unsorted.
+- **Built (task 8), where it differs:** `mail.upcoming` is an external `all` collection
+  (`mail/sorting` server), not SQL over a join: `mail_threads` is outside the change feed and
+  its summary is jsonb, so the sorts are read with their cached threads and joined in JS
+  (`upcomingRows`), re-read on every `onMailThreadsChanged`. The DataView filters, groups and
+  sorts it in memory. Rows are kept from a day before now; the view's locked rule "Date in mail
+  on or after Today" (the browser's day, re-lowered at midnight) decides what shows, so the
+  server needs no clock of the user's day. No `agenda` grouping: the date field's `smart`
+  grouping already names the future (Today, Tomorrow, Later this week, Next week, Later this
+  month, …). Mail's index became a `DataViewSwitcher` over `MailSources` (threads, the
+  `defaultSource` every saved view naming none keeps; `upcoming` from `mail/upcoming`), and the
+  Upcoming view is a locked view of the `upcoming` source shown while `mail-sorting` is on. Not
+  built: the coverage foot and Upcoming's sidebar count.
 
 ## 5. Measuring whether the sorting is good
 
@@ -675,7 +687,7 @@ Changed:
    rules, local re-derive, Undo), and the `needsUntil` job for codes.
    - Deps: 3, 6.
 8. **Upcoming.** The `mail.upcoming` local collection, the `agenda` date grouping, the Upcoming
-   source and agenda rows in Mail's view list, and the coverage foot.
+   source and agenda rows in Mail's view list, and the coverage foot. (Built: no `agenda` grouping — `smart` serves; the coverage foot is not drawn yet.)
    - Deps: 3 (can run alongside 6 and 7).
 9. **Unsubscribe.** The hover action (one-click POST via safe-fetch, mailto through the
    provider, link fallback), deferred by the undo window, the rarely-opened hint from the memo

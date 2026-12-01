@@ -116,6 +116,12 @@ export interface ViewSourceEntry<T extends ViewTypeMeta = ViewTypeMeta> {
   /** Matched against `ViewConfigRow.source`; `undefined` = the implicit sole
    *  source. */
   id?: string;
+  /**
+   * Rows naming no `source` bind to this NAMED entry: a surface that grew from
+   * one source into several (a `DataViewSwitcher` with a `defaultSource`)
+   * keeps every saved row it wrote before. At most one entry says so.
+   */
+  implicit?: true;
   /** Add-menu group label; omitted for the implicit source (flat menu). */
   title?: string;
   icon?: IconRef;

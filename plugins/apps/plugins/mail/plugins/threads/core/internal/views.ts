@@ -159,6 +159,41 @@ export const MAIL_BUILT_IN_VIEWS: readonly MailBuiltInView[] = [
   roleView("trash", "Trash", symbol("delete"), null, { keepBin: true }),
 ];
 
+/** The Mail surface's sources: the threads (every view naming none) and Upcoming. */
+export const MAIL_THREADS_SOURCE = "threads";
+export const MAIL_UPCOMING_SOURCE = "upcoming";
+
+/**
+ * Upcoming (Mail v2 design §4): the dated things in the sorted mail, soonest
+ * first, grouped by how near they are (the date field's Smart grouping:
+ * Today, Tomorrow, Later this week, Next week, …) — a view of the
+ * `upcoming` source, listed under the Inbox while Mail sorting is on. Its
+ * rule "on or after Today" is the view's base (locked): the source holds a
+ * day of the past, the view shows today on, re-read at midnight.
+ */
+export const MAIL_UPCOMING_VIEW: MailBuiltInView = {
+  id: "upcoming",
+  name: "Upcoming",
+  icon: symbol("event"),
+  source: MAIL_UPCOMING_SOURCE,
+  view: {
+    type: "list",
+    filter: group("upcoming-root", [
+      {
+        kind: "rule",
+        id: "upcoming-from-today",
+        fieldId: "when",
+        operatorId: "is-on-or-after",
+        value: { kind: "relative", unit: "day", amount: 0 },
+        locked: true,
+      },
+    ]),
+    groupBy: { fieldId: "when", groupingId: "smart" },
+    sort: [{ fieldId: "when", direction: "asc" }],
+  },
+  count: null,
+};
+
 /**
  * The built-ins the sidebar folds under More until asked for (Gmail's "More"):
  * Spam and Trash — shown while one of them is the active view.

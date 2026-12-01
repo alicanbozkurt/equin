@@ -182,6 +182,47 @@ describe("useViewModel — locked views", () => {
     expect(rows[1]!.view).toEqual({ type: "list", lockedPlaceholder: true });
   });
 
+  it("a hidden placeholder does not shift a drag by one", () => {
+    // `gone`'s locked view is not defined: its placeholder stays in the
+    // config, unshown. A drop is a position among the SHOWN views.
+    configDoc = {
+      views: [
+        {
+          id: "inbox",
+          name: "Inbox",
+          view: { type: "list", lockedPlaceholder: true },
+        },
+        {
+          id: "gone",
+          name: "Gone",
+          view: { type: "list", lockedPlaceholder: true },
+        },
+        { id: "a", name: "A", view: { type: "list" } },
+        { id: "b", name: "B", view: { type: "list" } },
+        {
+          id: "spam",
+          name: "Spam",
+          view: { type: "list", lockedPlaceholder: true },
+        },
+      ],
+    };
+    const { result, unmount } = render();
+    expect(ids(result)).toEqual(["inbox", "a", "b", "spam"]);
+    // A below B: shown position 2.
+    act(() => result.current.actions.reorderView("a", 2));
+    expect(ids(result)).toEqual(["inbox", "b", "a", "spam"]);
+    // Spam first.
+    act(() => result.current.actions.reorderView("spam", 0));
+    expect(ids(result)).toEqual(["spam", "inbox", "b", "a"]);
+    expect(flushed(unmount).map((r) => r.id)).toEqual([
+      "spam",
+      "inbox",
+      "gone",
+      "b",
+      "a",
+    ]);
+  });
+
   it("drops a placeholder whose locked view is gone", () => {
     configDoc = {
       views: [

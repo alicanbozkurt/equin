@@ -72,7 +72,13 @@ export interface ViewsConfigHandle {
     opts?: { id?: string; at?: number },
   ) => string;
   deleteView: (id: string) => void;
-  reorderView: (id: string, toIndex: number) => void;
+  /**
+   * Move a row to just before the row `before` (null: to the end). By
+   * neighbour, never by index: rows the surface does not show (a placeholder
+   * whose locked view is off, an unknown source, an orphan type) stay in the
+   * config, so a position among the SHOWN views is no position among the rows.
+   */
+  moveView: (id: string, to: { before: string | null }) => void;
 }
 
 /** What a duplicate takes from the caller instead of its source row. */
@@ -441,20 +447,28 @@ export function useViewsConfig<T extends ViewTypeMeta>(
     [applyMutation],
   );
 
-  const reorderView = useCallback(
-    (id: string, toIndex: number) => {
+  const moveView = useCallback(
+    (id: string, to: { before: string | null }) => {
       applyMutation((rows) => {
-        const fromIndex = rows.findIndex((r) => r.id === id);
-        if (fromIndex < 0 || fromIndex === toIndex) return rows;
-        const moved = rows[fromIndex]!;
-        // Remove from its current slot, then insert at the target index —
-        // array position IS the order (no rank math).
+        const moved = rows.find((r) => r.id === id);
+        if (moved === undefined) {
+          throw new Error(`view-core(${storageKey}): no view "${id}" to move`);
+        }
         const without = rows.filter((r) => r.id !== id);
-        const clamped = Math.max(0, Math.min(toIndex, without.length));
-        return [...without.slice(0, clamped), moved, ...without.slice(clamped)];
+        const at =
+          to.before === null
+            ? without.length
+            : without.findIndex((r) => r.id === to.before);
+        if (at < 0) {
+          throw new Error(
+            `view-core(${storageKey}): no view "${to.before}" to move "${id}" before`,
+          );
+        }
+        // Array position IS the order (no rank math).
+        return [...without.slice(0, at), moved, ...without.slice(at)];
       });
     },
-    [applyMutation],
+    [applyMutation, storageKey],
   );
 
   return useMemo(
@@ -470,7 +484,7 @@ export function useViewsConfig<T extends ViewTypeMeta>(
       duplicateView,
       insertView,
       deleteView,
-      reorderView,
+      moveView,
     }),
     [
       ready,
@@ -484,7 +498,7 @@ export function useViewsConfig<T extends ViewTypeMeta>(
       duplicateView,
       insertView,
       deleteView,
-      reorderView,
+      moveView,
     ],
   );
 }

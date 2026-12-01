@@ -622,23 +622,25 @@ export function useViewModel<T extends ViewTypeMeta>(
         if (draftsOn) setDraft(id, null);
       },
       // `toIndex` is the view's final position in `instances`, whose head is
-      // the locked views without a placeholder: the config's order starts
-      // after them. A head view moved gets its placeholder at that place.
+      // the locked views without a placeholder. The move is written by its
+      // new neighbour (the view that will follow it): the config also holds
+      // rows no instance shows, so a position among the shown views is no
+      // index into the config. A head view moved, or a view dropped among the
+      // head, first gets every head view's placeholder, where it stands.
       reorderView: (id, toIndex) => {
+        const others = saved
+          .map((r) => r.instance.id)
+          .filter((other) => other !== id);
+        const before = others[toIndex] ?? null;
         const touchesHead =
           head.some((r) => r.instance.id === id) || toIndex < headCount;
-        if (!touchesHead) {
-          cfg.reorderView(id, toIndex - headCount);
-          return;
+        if (touchesHead) {
+          head.forEach((r, at) => {
+            const row = lockedById.get(r.instance.id)!;
+            cfg.insertView(placeholderOf(row), { id: row.id, at });
+          });
         }
-        // The head's order becomes the config's first: a placeholder for each
-        // head view, where it stands — then an ordinary move, on positions
-        // that are the config's own.
-        head.forEach((r, at) => {
-          const row = lockedById.get(r.instance.id)!;
-          cfg.insertView(placeholderOf(row), { id: row.id, at });
-        });
-        cfg.reorderView(id, toIndex);
+        cfg.moveView(id, { before });
       },
       updateView,
     }),
@@ -655,6 +657,7 @@ export function useViewModel<T extends ViewTypeMeta>(
       lockedById,
       head,
       headCount,
+      saved,
     ],
   );
 

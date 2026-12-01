@@ -276,6 +276,11 @@ Chrome adapts from the active instance's fields.
   inbox: one server grouping of the column its sources are scoped by). Each
   plain switcher chip draws its source's count while the view adds no filter of
   its own; `undefined` draws none. Drafted surfaces count in memory instead.
+- **`defaultSource`** — the source a row naming none binds to (and its
+  locked views, `DataViewLockedView.source` absent): a surface that grew from
+  one source into several keeps every view it saved before (Mail: `threads`,
+  beside Upcoming). The resolved instance names it (`instance.source`).
+  `switcherForm` and `measure` forward like `aside`.
 - **Unknown `source`** → row kept in config, skipped (like an orphan type).
 - **Instance ids must be unique ACROSS sources** — `normalizeRows` would suffix a
   duplicate, orphaning its `data_view_row_order` rows.
@@ -3288,9 +3293,9 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `ui/tokens/type-scale` ×6
     - `ui/tokens/shadow` ×5
     - `ui/tokens/shape` ×3
-  - Imported by: 133 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 134 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `fields` ×40
-    - `apps` ×30
+    - `apps` ×31
     - `debug` ×17
     - `primitives` ×10
     - `conversations` ×9

@@ -58,3 +58,12 @@ export {
   SORT_WAIT_ATTENTION_MS,
   type MailSortingStatus,
 } from "./internal/status";
+export {
+  isUpcomingFact,
+  mailUpcoming,
+  UPCOMING_KINDS,
+  UPCOMING_PAST_MS,
+  upcomingTitle,
+  type MailUpcomingRow,
+  type UpcomingKind,
+} from "./internal/upcoming";

@@ -99,7 +99,9 @@ group chrome), and the `views` whitelist.
   absent). Consequence: the Settings-pane FieldRenderer shows no `source`
   editor — it is stamped by `addView`, never hand-edited there.
 - **Resolution.** `buildInstanceFromRow(row, entries)` finds the entry by
-  `row.source` (both possibly `undefined`); **no entry → fail-soft `null`**
+  `row.source` (both possibly `undefined`; a source-less row also binds to a
+  named entry marked `implicit` — a switcher's `defaultSource` — and its
+  instance then names that entry); **no entry → fail-soft `null`**
   (the row stays in config, skipped — mirroring the orphan view-type hazard),
   then the usual type lookup / options merge run against that entry's own
   `contributions` / `viewOptions`.

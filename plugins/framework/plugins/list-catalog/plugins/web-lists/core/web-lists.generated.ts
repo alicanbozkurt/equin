@@ -106,6 +106,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps.mail.reader.mail-attachment.actions","plugin":"apps.mail.reader","key":"mail-attachment.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.mail.threads.mail-thread.actions","plugin":"apps.mail.threads","key":"mail-thread.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.mail.threads.mail.actions","plugin":"apps.mail.threads","key":"mail.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
+  {"id":"apps.mail.threads.sources","plugin":"apps.mail.threads","key":"sources","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.mail.threads.thread-actions","plugin":"apps.mail.threads","key":"thread-actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.pages.page-tree.block-detail.actions","plugin":"apps.pages.page-tree","key":"block-detail.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps.pages.page-tree.header-tool","plugin":"apps.pages.page-tree","key":"header-tool","meta":{"kind":"render","reorderable":true},"inMain":true},

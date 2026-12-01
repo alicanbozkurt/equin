@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-mail-upcoming",
+  "description": "Mail's Upcoming: the dated things in the sorted mail as a source of the Mail surface, one date-led row each.",
+  "private": true,
+  "version": "0.0.1"
+}

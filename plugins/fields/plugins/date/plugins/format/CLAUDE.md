@@ -53,8 +53,8 @@ browser, month first, day first).
     - `formatterFor`
     - `prefsOf`
 - Cross-plugin:
-  - Imported by: 56 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×19
+  - Imported by: 57 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×20
     - `debug` ×8
     - `conversations` ×7
     - `infra` ×6

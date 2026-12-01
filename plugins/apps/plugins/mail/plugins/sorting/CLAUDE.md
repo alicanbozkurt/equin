@@ -4,8 +4,9 @@ Mail v2 sorting: each received message is sorted ONCE into a bundle (Code,
 Going out, Reading, Purchases, Money, Account & security, Social, Updates —
 or a Gmail label acting as one) or as needing you. Design:
 [`research/2026-12-01-apps-mail-v2-sorting-bundles.md`](../../../../../../research/2026-12-01-apps-mail-v2-sorting-bundles.md).
-Built so far: design tasks 1 (the sort store and stage 1) and 3 (stage 2:
-the full read, the Haiku call, the facts, the health row). The hold, the
+Built so far: design tasks 1 (the sort store and stage 1), 3 (stage 2:
+the full read, the Haiku call, the facts, the health row) and 8's data
+(`mail.upcoming`). The hold, the
 Inbox fold and the cards are later tasks.
 
 **Behind a switch**: Settings → Config → `mail-sorting` › enabled (off).
@@ -133,6 +134,20 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
   date, an expiry, an ETA) and `fact` (carried) from the newest sorted
   message with a fact.
 
+## Upcoming's data (`mail.upcoming`, `server/internal/upcoming.ts`)
+
+Design task 8. `mailUpcoming` (core) is an external `all` collection: every
+`sorted` sort whose fact is dated and of an Upcoming kind (`UPCOMING_KINDS`:
+event, booking, deadline, bill, renewal, delivery — never an offer, a code, a
+receipt), of an account the Mail cache holds, joined in JS with its cached
+thread (`upcomingRows`, pure): its sender, whether it is out of the Inbox
+(`done`), unread; a message in Spam or Trash, or gone from its cached thread,
+is left out; an evicted thread leaves the row with no sender and `done` null.
+Kept from a day before now (`UPCOMING_PAST_MS`): the view's locked rule (on
+or after Today, in the browser's day) decides what shows. Re-read on every
+`onMailThreadsChanged` (a sort's answer notifies its threads; a triage op, a
+sync step) — no clock on the server. Drawn by `mail/upcoming`.
+
 ## Built-in rules (`plugins/rules`)
 
 `MAIL_BUILT_IN_RULES` (core), contributed as `MailSorting.Rule`s: senders
@@ -147,7 +162,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
 
 ## Plugin reference
 
-- Description: Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
+- Description: Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
 - Web:
   - Contributes:
     - `ConfigV2.WebRegister` "mail-bundles"
@@ -163,14 +178,18 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `ConfigV2.Register` "mail-bundles"
     - `ConfigV2.Register` "mail-sorting"
     - `mail.row-deriver` "Sorting"
-    - `mail.enricher` "Sorting"
     - `resource.declare` "mail-sorting.status"
+    - `resource.declare` "mail.upcoming"
+    - `resource.declare` "mail.upcoming:rows"
+    - `mail.enricher` "Sorting"
   - Uses:
     - `apps/mail/cache._mailAccounts`
     - `apps/mail/cache._mailMailboxes`
+    - `apps/mail/cache._mailThreads`
     - `apps/mail/cache.defineMailRowDeriver`
     - `apps/mail/cache.mailCache`
     - `apps/mail/cache.MailRowDerivers`
+    - `apps/mail/cache.onMailThreadsChanged`
     - `config_v2.ConfigV2`
     - `config_v2.getConfig`
     - `config_v2.watchConfig`
@@ -180,13 +199,17 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `database/sql-column.parsedJson`
     - `database/sql-column.parsedText`
     - `database/sql-projection.nullable`
+    - `network/live.serveCollection`
   - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
   - Exports (values):
     - `_mailMessageSorts`
     - `_mailSenderMemo`
     - `_mailSenderRules`
     - `MailSorting`
-  - Resources: `mail-sorting.status` (push, notified)
+  - Resources:
+    - `mail-sorting.status` (push, notified)
+    - `mail.upcoming` (keyed)
+    - `mail.upcoming:rows` (keyed, point)
 - Machine:
   - Uses:
     - `conversations/runtime-sdk.heldAtClaudeLimit`
@@ -196,8 +219,14 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
   - Uses:
     - `apps/mail/provider.roleMailboxId`
     - `config_v2.defineConfig`
+    - `fields.nullable`
     - `fields/bool/config.boolField`
+    - `fields/date/config.dateField`
     - `fields/json/config.jsonField`
+    - `fields/text/config.enumTextField`
+    - `fields/text/config.textField`
+    - `network/live.liveCollection`
+    - `network/live.LiveRowsCollection`
     - `network/live.liveValue`
     - `packages/wall-clock.wallClockToInstant`
     - `ui/icons.IconRef`
@@ -219,13 +248,16 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MailSortRule`
     - `MailSortRuleMatch`
     - `MailSortState`
+    - `MailUpcomingRow`
     - `ModelFact`
     - `ModelWhen`
+    - `UpcomingKind`
   - Exports (values):
     - `factNeedsUntil`
     - `factWhen`
     - `instantOfWhen`
     - `isSortable`
+    - `isUpcomingFact`
     - `labelBundle`
     - `labelIsBundled`
     - `labelOfBundle`
@@ -244,6 +276,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `mailSortingConfig`
     - `mailSortingStatus`
     - `MailSortingStatusSchema`
+    - `mailUpcoming`
     - `matchRule`
     - `MEMO_AGREE_MIN`
     - `ModelFactSchema`
@@ -255,10 +288,14 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `storedFactOf`
     - `threadDerived`
     - `threadLabelBundle`
+    - `UPCOMING_KINDS`
+    - `UPCOMING_PAST_MS`
+    - `upcomingTitle`
 - Cross-plugin:
   - Imported by:
     - `apps/mail/sorting/rules`
     - `apps/mail/threads`
+    - `apps/mail/upcoming`
 - Sub-plugins:
   - **`rules`** — Mail sorting's built-in sender rules, as MailSorting.Rule data: well-known senders (GitHub and npm to Code, social networks to Social, banks to Money, ticketing to Going out, Google's sign-in alerts…
 

@@ -14,6 +14,15 @@ export interface ResolvedViewInstance<T extends ViewTypeMeta = ViewTypeMeta> {
   viewType: SealContributions<T>;
 }
 
+/** The entry a row's `source` names; none named: the unnamed or `implicit` one. */
+function entryOf<T extends ViewTypeMeta>(
+  source: string | undefined,
+  entries: ViewSourceEntry<T>[],
+): ViewSourceEntry<T> | undefined {
+  if (source !== undefined) return entries.find((e) => e.id === source);
+  return entries.find((e) => e.id === undefined || e.implicit === true);
+}
+
 /**
  * Build a resolved instance from a config row. Resolves the row's `source` key
  * against the supplied entry list (both possibly `undefined` — the implicit
@@ -43,7 +52,7 @@ export function buildInstanceFromRow<T extends ViewTypeMeta>(
   row: ViewConfigRow,
   entries: ViewSourceEntry<T>[],
 ): ResolvedViewInstance<T> | null {
-  const entry = entries.find((e) => e.id === row.source);
+  const entry = entryOf(row.source, entries);
   if (!entry) return null;
   const viewType = entry.contributions.find((c) => c.type === row.view.type);
   if (!viewType) {
@@ -60,7 +69,9 @@ export function buildInstanceFromRow<T extends ViewTypeMeta>(
         : (viewType.icon as ViewTypeMeta["icon"]),
     pickedIcon: row.icon ?? null,
     type: row.view.type,
-    ...(row.source !== undefined ? { source: row.source } : {}),
+    // A row naming no source takes the `implicit` entry's id (none for the
+    // sole unnamed source): the instance names the source it renders from.
+    ...(entry.id !== undefined ? { source: entry.id } : {}),
     options: {
       ...((entry.viewOptions?.[row.view.type] as object | undefined) ?? {}),
       ...(row.view as object),

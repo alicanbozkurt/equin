@@ -45,6 +45,28 @@ describe("buildInstanceFromRow — source-entry resolution", () => {
     expect(resolved!.instance.source).toBe("queue");
   });
 
+  it("a source-less row binds to the `implicit` named entry, and names it", () => {
+    const threads: ViewSourceEntry = {
+      id: "threads",
+      title: "Threads",
+      implicit: true,
+      contributions,
+    };
+    const resolved = buildInstanceFromRow(
+      { id: "inbox", name: "Inbox", view: { type: "table" } },
+      [queueEntry, threads],
+    );
+    expect(resolved).not.toBeNull();
+    expect(resolved!.instance.source).toBe("threads");
+    // With no implicit entry, a source-less row among named sources is skipped.
+    expect(
+      buildInstanceFromRow(
+        { id: "inbox", name: "Inbox", view: { type: "table" } },
+        [queueEntry],
+      ),
+    ).toBeNull();
+  });
+
   it("fail-softs an unknown source BEFORE the type lookup", () => {
     // The type IS registered — only the source is unknown, so the null must
     // come from the entry lookup, not the type lookup.
