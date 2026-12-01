@@ -40,6 +40,10 @@ export const mailThreadsPane = Pane.define({
   route: mailThreadsRoute,
   app: mailApp,
   appIndex: true,
+  // Mail's master column: the list stays beside the thread, a file opened
+  // from a row, whatever is left after any close — declared here once, so no
+  // pane opened beside it can forget it.
+  pinned: true,
   component: MailIndexPaneView,
 });
 
@@ -56,16 +60,14 @@ function MailIndexPaneView() {
 
 /**
  * One thread, open beside the list: `/mail/thread/<id>` (the reader's
- * `ThreadReader` over `mail.thread`). A companion: at the route's head the
- * app's index pane (the list) stays to its left — the index has no URL part,
- * so it is never a column of the route itself — and closing it returns to the
- * list alone. The row opened is the list's selected row. No resolve gate:
+ * `ThreadReader` over `mail.thread`). The list (Mail's pinned index) stays to
+ * its left — the index has no URL part, so it is never a column of the route
+ * itself — and closing it returns to the list alone. The row opened is the list's selected row. No resolve gate:
  * the reader says loading, gone or not connected itself.
  */
 export const mailThreadPane = Pane.define({
   route: mailThreadRoute,
   app: mailApp,
-  companion: true,
   useResolve: false,
   // Below a 1080px row the reader lies over the list, right of the sidebar
   // (its overlay-start anchor), as the prototype's `.pane` does — the list

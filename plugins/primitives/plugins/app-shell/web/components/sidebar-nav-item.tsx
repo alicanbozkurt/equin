@@ -42,8 +42,10 @@ export function SidebarItem(item: AppShellSidebarItem) {
  * route is empty and the match is the app's index pane, so an entry opening
  * the index is current there. An index pane is the parent of every pane opened
  * from scratch below it (it owns no URL segment, so it heads their chain), so
- * its entry is current only while nothing but companions follows it — else the
+ * its entry is current only while nothing but peeks follows it — else the
  * landing entry would stay lit beside the entry of whatever was opened under it.
+ * A pinned index (its app's master column) stays current whatever follows: it
+ * is still the list being shown.
  */
 function SidebarNavOpensItem({
   target,
@@ -54,7 +56,7 @@ function SidebarNavOpensItem({
   const root = panes[0]?.pane;
   const isActive =
     root === target.pane._internal &&
-    (!root.appIndex || panes.slice(1).every((p) => p.pane.companion));
+    (!root.appIndex || root.pinned || panes.slice(1).every((p) => p.pane.peek));
   return (
     <SidebarNavRow
       {...item}

@@ -878,15 +878,27 @@ with an empty route.
   it beside another surface, define a pane of its own with a segment rendering
   the same body (`pagesTreePane`, `prototypesGalleryColumnPane`).
 
-### Companion panes (`companion`)
+### Pinned index (`pinned`) and peeks (`peek`)
 
-`companion: true` = accompanies what's on screen (an attachment preview).
+Whether the index pane stands to the left of the route's head is ONE rule,
+`indexBeside(head, index)`, read by the match (`usePaneRoute`), the store's
+close and `useClose` alike — so what is drawn and what a close keeps cannot
+disagree. The index stands beside the head when:
 
-- As the route's HEAD, the match (`usePaneRoute`) keeps the index pane to its
-  left (URL unchanged; tab keeps the index title; `useClose()` empties the
-  route).
-- Deeper in a route it's an ordinary pane.
-- A pane opened FROM the index still replaces it.
+- **the index is `pinned: true`** (index panes only — tsc, and a throw on the
+  erased path): its app's MASTER COLUMN. Mail's list stays beside the thread,
+  beside a file opened from a row, beside whatever an ⌥-close leaves. Declared
+  ONCE by the app; the panes opened beside it declare nothing, so a new detail
+  pane cannot forget the list. An unpinned index is a LANDING pane: any route
+  replaces it (a drill-down screen stack — the default).
+- **the head is a `peek: true`** pane: a GUEST beside whatever surface opened
+  it (an attachment preview, a folder named in a message), in any app's
+  surface. It also names no app (`routeHomeApp`), so the route stays in the
+  host, and the tab keeps the index's title.
+
+Either way the URL is unchanged (the index has none), `useClose()` on the head
+empties the route (back to the index alone), and deeper in a route both are
+ordinary panes.
 
 ### Navigator columns (`opensInPlace`)
 

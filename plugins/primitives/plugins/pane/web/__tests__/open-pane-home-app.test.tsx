@@ -69,11 +69,11 @@ const guestPane = Pane.define({
 
 // A guest that accompanies what is on screen: at the route's head it sits
 // beside the host's index pane, so it names no app of its own.
-const guestCompanion = Pane.define({
+const guestPeek = Pane.define({
   route: defineRoute({ id: "home-guest-companion", segment: "peek/:id" }),
   app: guestApp,
   useResolve: false,
-  companion: true,
+  peek: true,
   component: () => null,
 });
 
@@ -98,7 +98,7 @@ const plugins = [
       Pane.Register({ pane: guestParent }),
       Pane.Register({ pane: guestPane }),
       Pane.Register({ pane: hostUnderGuest }),
-      Pane.Register({ pane: guestCompanion }),
+      Pane.Register({ pane: guestPeek }),
     ],
   } as unknown as LoadedPlugin,
 ];
@@ -209,7 +209,7 @@ describe("routeHomeApp", () => {
     expect(routeHomeApp([])).toBeUndefined();
   });
 
-  it("names no app for a route headed by a companion", () => {
+  it("names no app for a route headed by a peek", () => {
     store.restoreRoute([
       { paneId: "home-guest-companion", params: { id: "a" } },
     ]);
@@ -217,11 +217,11 @@ describe("routeHomeApp", () => {
   });
 });
 
-describe("useOpenPane: a companion opened at the bare root stays here", () => {
-  it("an append from the empty route keeps the companion in this app", () => {
+describe("useOpenPane: a peek opened at the bare root stays here", () => {
+  it("an append from the empty route keeps the peek in this app", () => {
     store.clearRoute();
     const button = mount((open) =>
-      open.link(guestCompanion, { id: "a" }, { mode: "append" }),
+      open.link(guestPeek, { id: "a" }, { mode: "append" }),
     );
     fireEvent.click(button);
     expect(navigated).toEqual([]);

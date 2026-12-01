@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 
 import type { LoadedPlugin } from "@plugins/framework/plugins/web-sdk/core";
 import {
@@ -240,7 +240,7 @@ describe("an index pane is never a route slot", () => {
   });
 });
 
-describe("companion", () => {
+describe("peek", () => {
   // One fixture for the block: the registry is rebuilt from each render's
   // plugins, so the three cases share these panes.
   const index = Pane.define({
@@ -249,10 +249,10 @@ describe("companion", () => {
     appIndex: true,
     component: () => null,
   });
-  const companion = Pane.define({
+  const peek = Pane.define({
     route: defineRoute({ id: "cmp-preview", segment: "cmp-preview/:id" }),
     app: appA,
-    companion: true,
+    peek: true,
     useResolve: false,
     component: () => null,
   });
@@ -262,7 +262,7 @@ describe("companion", () => {
     useResolve: false,
     component: () => null,
   });
-  const fixture = (): AnyPane[] => [index, companion, plain];
+  const fixture = (): AnyPane[] => [index, peek, plain];
 
   function renderMatch(panes: AnyPane[], id: string) {
     return render(
@@ -276,14 +276,14 @@ describe("companion", () => {
     );
   }
 
-  it("keeps the index pane beside a companion at the route's head", () => {
+  it("keeps the index pane beside a peek at the route's head", () => {
     const panes = fixture();
     store.restoreRoute([{ paneId: "cmp-preview", params: { id: "1" } }]);
     const view = renderMatch(panes, "head");
     expect(view.getByTestId("match").textContent).toBe("cmp-index,cmp-preview");
   });
 
-  it("leaves a companion deeper in the route alone", () => {
+  it("leaves a peek deeper in the route alone", () => {
     const panes = fixture();
     store.restoreRoute([
       { paneId: "cmp-plain", params: { id: "1" } },
@@ -298,5 +298,100 @@ describe("companion", () => {
     store.restoreRoute([{ paneId: "cmp-plain", params: { id: "1" } }]);
     const view = renderMatch(panes, "plain");
     expect(view.getByTestId("match").textContent).toBe("cmp-plain");
+  });
+});
+
+describe("pinned", () => {
+  // Mail's shape: the list is the index, pinned; a thread and a file open
+  // beside it as ordinary panes, neither declaring anything about the list.
+  const appPin = defineApp({
+    id: "ai-pin",
+    name: "App index pinned",
+    basePath: "/pin",
+    icon: symbol("science"),
+  });
+  const list = Pane.define({
+    route: defineRoute({ id: "pin-list", segment: "" }),
+    app: appPin,
+    appIndex: true,
+    pinned: true,
+    component: () => null,
+  });
+  const thread = Pane.define({
+    route: defineRoute({ id: "pin-thread", segment: "thread/:id" }),
+    app: appPin,
+    useResolve: false,
+    component: () => null,
+  });
+  const file = Pane.define({
+    route: defineRoute({ id: "pin-file", segment: "file/:id" }),
+    app: appPin,
+    useResolve: false,
+    component: () => null,
+  });
+
+  function renderMatch(id: string) {
+    return render(
+      <TestSurface
+        store={store}
+        basePath="/pin"
+        plugins={[plugin(`pin-${id}`, [list, thread, file])]}
+      >
+        <MatchProbe />
+      </TestSurface>,
+    );
+  }
+
+  const slot = (paneId: string) => {
+    const s = store.getRoute().find((x) => x.paneId === paneId);
+    if (s === undefined) throw new Error(`${paneId} is not in the route`);
+    return s;
+  };
+
+  it("keeps the list beside any pane at the route's head", () => {
+    store.restoreRoute([{ paneId: "pin-file", params: { id: "f" } }]);
+    const view = renderMatch("head");
+    expect(view.getByTestId("match").textContent).toBe("pin-list,pin-file");
+  });
+
+  it("an ⌥-close of the head removes only it: the list stays", () => {
+    store.restoreRoute([
+      { paneId: "pin-thread", params: { id: "t" } },
+      { paneId: "pin-file", params: { id: "f" } },
+    ]);
+    const view = renderMatch("alt-close");
+    expect(view.getByTestId("match").textContent).toBe(
+      "pin-list,pin-thread,pin-file",
+    );
+    act(() =>
+      store.close(thread._internal, slot("pin-thread").instanceId, {
+        keepOthers: true,
+      }),
+    );
+    expect(view.getByTestId("match").textContent).toBe("pin-list,pin-file");
+  });
+
+  it("a plain close of the head returns to the list alone", () => {
+    store.restoreRoute([{ paneId: "pin-thread", params: { id: "t" } }]);
+    const view = renderMatch("close");
+    act(() =>
+      store.close(thread._internal, slot("pin-thread").instanceId, {
+        keepOthers: false,
+      }),
+    );
+    expect(store.getRoute()).toEqual([]);
+    expect(view.getByTestId("match").textContent).toBe("pin-list");
+  });
+
+  it("refuses pinned on a pane that is not its app's index", () => {
+    expect(() =>
+      Pane.define({
+        route: defineRoute({ id: "pin-bad", segment: "bad/:id" }),
+        app: appPin,
+        // @ts-expect-error pinned is an index pane's declaration
+        pinned: true,
+        component: () => null,
+      }),
+    ).toThrow(/pinned is an index pane's declaration/);
   });
 });

@@ -43,9 +43,10 @@ export const attachmentPreviewPane = Pane.define({
   title: { useText: useAttachmentTitle, component: FilePreviewTitle },
   actions: FilePreviewHeader,
   useResolve: false,
-  // Opened from a prompt at an app's bare root (the agent manager's home), it
-  // stays beside that home rather than replacing it.
-  companion: true,
+  // A guest beside whatever opened it: from a prompt at an app's bare root
+  // (the agent manager's home), it stays beside that home rather than
+  // replacing it.
+  peek: true,
   component: AttachmentPreview,
 });
 

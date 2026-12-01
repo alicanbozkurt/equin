@@ -38,8 +38,8 @@ import { attachmentFile, attachmentName } from "./internal/attachment-file";
 import { OpenMessage } from "./components/thread-reader";
 
 /**
- * One file of a message, beside the thread (or, at the route's head, beside
- * the list — a companion):
+ * One file of a message, beside the thread (or beside the list alone — the
+ * list is Mail's pinned index):
  * `/mail/attachment/<thread>/<message>/<part>`. Its whole address is its own (no
  * parent route): it reads the message (`mailMessage` — one of the thread's,
  * or one attached to another) for the file. An attached message (a forwarded
@@ -53,10 +53,6 @@ export const mailAttachmentPane = Pane.define({
     segment: "attachment/:threadId/:messageId/:partId",
   }),
   app: mailApp,
-  // At the route's head (opened from a list row's file chip, or left alone
-  // by an ⌥-close of its thread) the list stays to its left, as the thread
-  // pane's does — never the file alone, full-surface.
-  companion: true,
   useResolve: false,
   title: { useText: useAttachmentTitle, fallback: "Attachment" },
   component: MailAttachmentPaneView,

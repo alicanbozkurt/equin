@@ -397,6 +397,19 @@ export interface PaneInternal {
    */
   appIndex: boolean;
   /**
+   * An index pane that is its app's MASTER COLUMN (`pinned: true`, index panes
+   * only): while the surface is its app's, it stays the first column whatever
+   * the route holds — the list beside the thread it opened, beside a file
+   * opened from a row, beside whatever is left after any close. The route
+   * still never names it (it has no URL part); the match prepends it
+   * ({@link usePaneRoute}, {@link indexBeside}). An unpinned index is a
+   * LANDING pane: any route replaces it (a drill-down screen stack).
+   *
+   * Declared once, by the app — never by each pane opened beside it — so a
+   * new detail pane cannot forget to keep the list.
+   */
+  pinned: boolean;
+  /**
    * The app this pane BELONGS to — its home, not wherever it happens to be
    * rendered. A pane is reusable chrome: the agent manager hosts the page
    * detail beside a conversation, and Pages could host a conversation the same
@@ -446,15 +459,20 @@ export interface PaneInternal {
    */
   titleOwner: boolean;
   /**
-   * Declares this pane a COMPANION — it accompanies what is on screen rather
-   * than being a destination of its own (an attached file's preview, opened
-   * from a prompt being composed). At the HEAD of a route it keeps its surface's
-   * index pane on screen to its left, so opening one from an app's bare root
-   * (`/agents`, where the route is empty) lands beside the landing pane instead
-   * of replacing it. Read by {@link usePaneRoute}; the URL is unchanged — the
-   * index pane has none, so a reload resolves the same arrangement.
+   * Declares this pane a PEEK — a guest that looks at something beside
+   * whatever surface opened it (an attached file's preview, a folder named in
+   * a message) rather than a destination of its own. At the HEAD of a route it
+   * keeps the surface's index pane to its left, whatever app's surface it is
+   * in, so opening one from an app's bare root (`/agents`, where the route is
+   * empty) lands beside that landing pane instead of replacing it; and it
+   * names no app ({@link routeHomeApp}), so the route stays in the host. Read
+   * by {@link indexBeside}; the URL is unchanged — the index pane has none, so
+   * a reload resolves the same arrangement.
+   *
+   * An app's OWN detail panes beside its list are not peeks: the app pins its
+   * index instead ({@link PaneInternal.pinned}).
    */
-  companion: boolean;
+  peek: boolean;
   /**
    * Declares this pane a NAVIGATOR COLUMN — a list borrowed as a column (the
    * pages tree, the prototype gallery beside a conversation) whose job is to
@@ -1067,6 +1085,21 @@ function indexPaneFor(basePath: string): PaneInternal | undefined {
 }
 
 /**
+ * Whether the surface's index pane stands to the left of a route headed by
+ * `head` — the ONE rule the match ({@link usePaneRoute}), a close and
+ * `useClose` all read, so what is drawn and what a close keeps cannot
+ * disagree. True when the index is pinned (its app's master column) or the
+ * head is a peek; never for an empty route (the index alone, no head).
+ */
+export function indexBeside(
+  head: PaneInternal | undefined,
+  index: PaneInternal | undefined,
+): boolean {
+  if (head === undefined || index === undefined) return false;
+  return index.pinned || head.peek;
+}
+
+/**
  * The app a route belongs to: its ROOT pane's home (`Pane.define({ app })`).
  * `undefined` when nothing names one yet: the empty route (a bare app root), or
  * a head whose pane is not registered (a deferred plugin still loading, a stale
@@ -1085,7 +1118,7 @@ function indexPaneFor(basePath: string): PaneInternal | undefined {
  * reordered in front of its host — and the route stays (that app is returned).
  * Without `isHere` it is the head's app alone.
  *
- * A COMPANION head names no app either ({@link PaneInternal.companion}): it is
+ * A PEEK head names no app either ({@link PaneInternal.peek}): it is
  * a guest beside the surface's index pane, not a destination — an attachment
  * preview opened from the agent manager's home (`/agents/attachment/…`) stays
  * beside that home rather than being sent to Files.
@@ -1107,7 +1140,7 @@ export function routeHomeApp(
   const head = route[0];
   if (!head) return undefined;
   const pane = registry.get(head.paneId);
-  if (pane?.companion) return undefined;
+  if (pane?.peek) return undefined;
   return pane?.app;
 }
 
@@ -1754,10 +1787,14 @@ function createPaneStore(opts: { live: boolean } = { live: false }): PaneStore {
     if (typeof window === "undefined") return;
     const route = currentSlots();
     const idx = route.findIndex((s) => s.instanceId === instanceId);
-    // The route's head has nothing to close to — unless it is a companion,
-    // which sits beside the app's index pane: closing it empties the route,
-    // and the bare root shows that landing pane alone again.
-    if (idx < 0 || (idx === 0 && !internal.companion)) return;
+    // The route's head has nothing to close to — unless the index pane stands
+    // beside it (a pinned index, a peek head): closing it empties the route,
+    // and the bare root shows that index pane alone again.
+    if (
+      idx < 0 ||
+      (idx === 0 && !indexBeside(internal, indexPaneFor(currentBasePath)))
+    )
+      return;
     // ⌥-close keeps the others: only this pane goes (and whatever only it
     // addressed), the panes right of it stay.
     const newRoute = gesture.keepOthers
@@ -3170,7 +3207,7 @@ export interface BackDestination {
 /**
  * Where `internal`'s {@link PaneObject.useBack} lands, for naming it ("‹
  * Tasks"): the pane shown before this instance (a close goes up to it — the
- * index pane too, for a companion at the route's head); else, at the route's
+ * index pane too, when it stands beside the route's head); else, at the route's
  * head, its DECLARED parent opened afresh with this slot's params. `null` when
  * neither exists. Plugin-internal (not in the barrel): `PaneChrome` reads it.
  * It names a destination only — whether Back is offered at all stays
@@ -3689,8 +3726,8 @@ export interface PaneObject<
   promote(instanceId: number): void;
   /**
    * Hook: returns a bound close function for the current instance, or null if
-   * root/not in route. A companion at the route's head is not "root" while its
-   * app's index pane is shown to its left — closing it returns to that pane.
+   * root/not in route. The route's head is not "root" while its surface's
+   * index pane is shown to its left ({@link indexBeside}) — closing it returns to that pane.
    */
   useClose: Hook<() => ((gesture: Gesture) => void) | null>;
   /**
@@ -3920,10 +3957,9 @@ function makePaneObject(
       if (instanceId === undefined) return null;
       const idx = route.findIndex((s) => s.instanceId === instanceId);
       if (idx < 0) return null;
-      // A companion at the route's head is closable while the surface shows
-      // a pane to its left (its app's index pane) — that is where it goes.
+      // The route's head is closable while the surface shows a pane to its
+      // left (its app's index pane, `indexBeside`) — that is where it goes.
       if (idx === 0) {
-        if (!internal.companion) return null;
         const shownAt =
           match?.panes.findIndex((e) => e.instanceId === instanceId) ?? -1;
         if (shownAt <= 0) return null;
@@ -4252,8 +4288,14 @@ type AppIndexField<Seg extends string, Index extends boolean> = Seg extends
        * root resolves to. See {@link PaneInternal.appIndex}.
        */
       appIndex?: Index;
+      /**
+       * The index is its app's MASTER COLUMN: it stays the first column
+       * beside whatever the route holds. Index panes only. See
+       * {@link PaneInternal.pinned}.
+       */
+      pinned?: Index extends true ? boolean : never;
     }
-  : { appIndex?: never };
+  : { appIndex?: never; pinned?: never };
 
 // The arguments to `Pane.define`. Identity (`id` / `segment` / the ancestor
 // chain) is derived from the `RouteDef`, so the only authored fields are the
@@ -4320,11 +4362,12 @@ type RouteDefineArgs<
    */
   titleOwner?: boolean;
   /**
-   * Declares this pane a COMPANION: at the head of a route it keeps the
-   * surface's index pane beside it. See {@link PaneInternal.companion}.
-   * Defaults to false.
+   * Declares this pane a PEEK: a guest beside whatever surface opened it — at
+   * the head of a route it keeps that surface's index pane beside it and the
+   * route in that app. See {@link PaneInternal.peek}. Defaults to false. An
+   * app's own detail panes are not peeks: pin the index (`pinned`) instead.
    */
-  companion?: boolean;
+  peek?: boolean;
   /**
    * Declares this pane a NAVIGATOR COLUMN: what it opens takes its column (a
    * plain push from it is a `swap`). See {@link PaneInternal.opensInPlace}.
@@ -4416,6 +4459,14 @@ function define(
         `base path. Give the segment a static part ("x${segment}"), or mark it appIndex.`,
     );
   }
+  // No flaw: the type already refuses `pinned` off an index pane; this guards
+  // the erased `AnyPane` path, as the throw above does.
+  if (args.pinned === true && args.appIndex !== true) {
+    throw new Error(
+      `Pane "${id}": pinned is an index pane's declaration (its app's master column). ` +
+        `Mark the app's index pane pinned; a detail pane beside it needs nothing.`,
+    );
+  }
 
   // A real render slot: a pane's header is a visible list whose order the user
   // should own, exactly like any other. (It was a plain `defineSlot` while slot
@@ -4445,6 +4496,7 @@ function define(
     parentPaneIds: route.parentPaneIds,
     segment,
     appIndex: args.appIndex ?? false,
+    pinned: args.pinned ?? false,
     app: args.app,
     component: args.component,
     chrome: normalizeChrome(args.chrome),
@@ -4453,7 +4505,7 @@ function define(
     title: normalizeTitle(args.title),
     optionDefaults: args.options ?? {},
     titleOwner: args.titleOwner ?? false,
-    companion: args.companion ?? false,
+    peek: args.peek ?? false,
     opensInPlace: args.opensInPlace ?? false,
     ...(expand !== undefined ? { expand } : {}),
     implied,
@@ -4763,12 +4815,12 @@ export function usePaneRoute(basePath: string): PaneMatch | null {
   const route = useRoute();
   const state = useRouteState();
   const index = useIndexMatch(basePath);
-  // A companion at the route's head keeps the landing pane to its left (see
-  // `PaneInternal.companion`). Memoized so the match identity only changes
-  // when the route or the index does.
+  // The index pane stands to the left of the route's head when it is pinned
+  // or the head is a peek (`indexBeside`). Memoized so the match identity
+  // only changes when the route or the index does.
   const withIndex = useMemo(
     () =>
-      route && index && route.panes[0]?.pane.companion
+      route && index && indexBeside(route.panes[0]?.pane, index.panes[0]?.pane)
         ? { panes: [...index.panes, ...route.panes] }
         : route,
     [route, index],

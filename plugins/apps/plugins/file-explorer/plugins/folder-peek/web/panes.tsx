@@ -52,9 +52,9 @@ export const folderPeekPane = Pane.define({
   title: { useText: useFolderTitle, component: FileBrowserPath },
   actions: FileBrowserHeader,
   useResolve: false,
-  // Opened from an app's bare root (the agent manager's home), it stays
-  // beside that home rather than replacing it.
-  companion: true,
+  // A guest beside whatever opened it: from an app's bare root (the agent
+  // manager's home), it stays beside that home rather than replacing it.
+  peek: true,
   expand: { app: fileExplorerApp, useTarget: useOpenInFilesTarget },
   component: FolderPeek,
 });

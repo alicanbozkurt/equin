@@ -252,9 +252,10 @@ export const filePreviewBesidePane = Pane.define({
   },
   actions: FilePreviewHeader,
   useResolve: false,
-  // Opened from an app's bare root, it stays beside that home rather than
-  // replacing it (like the folder peek it is opened from).
-  companion: true,
+  // A guest beside whatever opened it: from an app's bare root, it stays
+  // beside that home rather than replacing it (like the folder peek it is
+  // opened from).
+  peek: true,
   expand: { app: fileExplorerApp, useTarget: usePreviewBesideExpand },
   component: FilePreviewBeside,
 });
