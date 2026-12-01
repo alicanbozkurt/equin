@@ -358,6 +358,18 @@ describe("idle", () => {
     expect(root.hasAttribute("data-idle")).toBe(true);
   });
 
+  it("an autoplaying video opens with its controls faded, until the pointer comes", () => {
+    const { root } = setup({ autoPlay: true });
+    expect(root.hasAttribute("data-idle")).toBe(true);
+    fireEvent.pointerMove(root);
+    expect(root.hasAttribute("data-idle")).toBe(false);
+  });
+
+  it("a video that waits to be played opens with its controls up", () => {
+    const { root } = setup();
+    expect(root.hasAttribute("data-idle")).toBe(false);
+  });
+
   it("audio never fades", () => {
     vi.useFakeTimers();
     setup({ kind: "audio" });

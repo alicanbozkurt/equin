@@ -58,7 +58,9 @@ muted; no speaker, volume capsule, touch mute button, or ↑ ↓ / M keys
   volume · current time · seek bar · time left (click: the total) · settings ·
   full screen. The controls fade after 2 s once the pointer rests, playing
   or paused (never while a panel is open or the seek bar is dragged; the
-  cursor hides with them). A big play button until the first play, and a **centre
+  cursor hides with them). A player that plays on its own (`autoPlay`,
+  `autoPlay="in-view"`) opens with them already faded: they first come with
+  the pointer (or a key, a tap), never on load. A big play button until the first play, and a **centre
   flash** for what a key or click just did (play, pause, skip, volume, speed,
   loop).
 - **Scrub preview** (video): hovering the seek bar shows the frame at the

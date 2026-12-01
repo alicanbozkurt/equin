@@ -23,6 +23,12 @@ export interface IdleOptions {
   enabled: boolean;
   /** The quiet spell before the fade (`IDLE_MS` by default). */
   quietMs?: number;
+  /**
+   * Start faded, and stay so until the first `wake()` (a hover, a key, a tap):
+   * a picture that plays on its own asks for no controls until someone reaches
+   * for them. Only `keepUp` shows them before that.
+   */
+  startAtRest?: boolean;
 }
 
 /**
@@ -39,8 +45,12 @@ export function useIdle({
   noTimer = false,
   enabled,
   quietMs = IDLE_MS,
+  startAtRest = false,
 }: IdleOptions): Idle {
   const [asleep, setAsleep] = useState(false);
+  // Nothing has reached for the controls yet: the first wake ends it. Kept
+  // apart from `asleep`, which a change of what holds the controls up resets.
+  const [untouched, setUntouched] = useState(startAtRest);
   // A change of what holds the controls up is itself a wake: playing again
   // after a pause shows the controls for a full spell, never already faded,
   // and pausing brings them back.
@@ -70,6 +80,7 @@ export function useIdle({
   }, [arm, untimed]);
 
   const wake = useEventCallback(() => {
+    setUntouched(false);
     setAsleep(false);
     arm();
   });
@@ -80,5 +91,5 @@ export function useIdle({
     setAsleep(true);
   });
 
-  return { idle: enabled && !keepUp && asleep, wake, rest };
+  return { idle: enabled && !keepUp && (asleep || untouched), wake, rest };
 }

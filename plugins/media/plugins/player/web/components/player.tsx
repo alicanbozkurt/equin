@@ -290,6 +290,8 @@ export function Player({
     noTimer: touch && media.paused,
     enabled: kind === "video",
     quietMs: touch ? TOUCH_HIDE_MS : undefined,
+    // Playing on its own, the picture opens bare: controls come on hover.
+    startAtRest: autoPlay || inView,
   });
 
   useEffect(() => {
