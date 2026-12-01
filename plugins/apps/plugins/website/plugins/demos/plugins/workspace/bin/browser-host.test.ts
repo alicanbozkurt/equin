@@ -484,7 +484,7 @@ describe.if(IN_CHILD)("the demo's browser host", () => {
     const source = readFileSync(join(import.meta.dir, "seed.ts"), "utf8");
     for (const derivation of [
       "reindexPage",
-      "reindexPageSearch",
+      "reindexPagesSearch",
       "recordAgentNotesAuthor",
       "applySummary",
     ])

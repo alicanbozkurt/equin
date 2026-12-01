@@ -10,7 +10,7 @@ import {
   deleteSearchDocs,
   getSourceDocMetadata,
 } from "@plugins/search/plugins/engine/server";
-import { buildPageSearchDoc } from "./reindex-page";
+import { buildPageSearchDocs } from "./reindex-page";
 import { pageSearchDocCode, SOURCE } from "./search-doc";
 
 // The catch-up pass over every page's search doc, run once per change of the
@@ -49,15 +49,21 @@ async function backfillPagesSearch(): Promise<void> {
     ]),
   );
 
-  for (const page of pages) {
-    const built = await buildPageSearchDoc(page.id);
-    if (!built) {
-      // Page block vanished between enumeration and read — wipe any stale doc.
-      await deleteSearchDocs(SOURCE, [page.id]);
-      continue;
-    }
-    if (indexed.get(page.id) === built.contentHash) continue; // unchanged — skip the write
-    await upsertSearchDocs([built.doc]);
+  // Read in runs: two queries per run of pages, not two per page (an N+1 of
+  // 528 sequential round trips on main's 264 pages, task-1795733365-mx7rt1).
+  for await (const built of buildPageSearchDocs(
+    pages.map((p) => p.id),
+    db,
+  )) {
+    // A page block that vanished between enumeration and read — wipe any stale doc.
+    const gone = [...built].filter(([, b]) => b === null).map(([id]) => id);
+    await deleteSearchDocs(SOURCE, gone);
+    // Unchanged docs are skipped — a code change that alters no doc writes nothing.
+    await upsertSearchDocs(
+      [...built].flatMap(([id, b]) =>
+        b && indexed.get(id) !== b.contentHash ? [b.doc] : [],
+      ),
+    );
   }
 }
 

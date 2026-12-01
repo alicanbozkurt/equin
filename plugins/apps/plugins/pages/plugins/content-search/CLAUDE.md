@@ -23,6 +23,7 @@
     - `page.editor.block.onRestore`
   - Uses:
     - `database.db`
+    - `database.DbExecutor`
     - `infra/events.eventField`
     - `infra/events.Trigger`
     - `infra/jobs.defineJob`

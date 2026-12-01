@@ -8334,6 +8334,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `page.editor.block.onRestore`
             - Uses:
               - `database.db`
+              - `database.DbExecutor`
               - `infra/events.eventField`
               - `infra/events.Trigger`
               - `infra/jobs.defineJob`

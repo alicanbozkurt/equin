@@ -6,7 +6,7 @@ import {
   type DeletedBlockRow,
 } from "@plugins/page/plugins/editor/server";
 import { deleteSearchDocs } from "@plugins/search/plugins/engine/server";
-import { reindexPageSearch } from "./reindex-page";
+import { reindexPagesSearch } from "./reindex-page";
 
 // Which of the handed rows are `type="page"` rows. Every hook is handed ROWS,
 // so this is answered in memory — no DB round-trip, nothing held while a page
@@ -43,6 +43,6 @@ export const trashPagesSearchHook: BlockTrashHook = {
 // Restore: re-derive each restored page's search doc from its (survived) content.
 export const restorePagesSearchHook: BlockRestoreHook = {
   onRestore: async (rows) => {
-    for (const pageId of pageIdsAmong(rows)) await reindexPageSearch(pageId);
+    await reindexPagesSearch(pageIdsAmong(rows));
   },
 };

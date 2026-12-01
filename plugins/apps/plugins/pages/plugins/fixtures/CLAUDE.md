@@ -28,7 +28,7 @@ the app's; the data is never here (a demo owns its own pages — e.g.
   history snapshots are the `blocksChanged` consumers' (`page/links`,
   `pages/content-search`, `pages/history`), run as jobs once the host's
   triggers are live — a browser host seeds after its post-ready phases. Never
-  add a `reindexPage` / `reindexPageSearch` call here: a caller that needs the
+  add a `reindexPage` / `reindexPagesSearch` call here: a caller that needs the
   derivations in place before it goes on settles the queue
   (`settleJobQueue`, `infra/jobs/in-process`), which also fast-forwards the
   history's 4 s debounce.
