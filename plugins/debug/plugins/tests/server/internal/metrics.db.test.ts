@@ -5,11 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { asc } from "drizzle-orm";
-import {
-  createTestDb,
-  type TestDb,
-} from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { runMigrations } from "@plugins/database/plugins/migrations/server/testing";
+import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type {
   TestCaseTiming,
   TestRunRecord,
@@ -30,8 +27,7 @@ let t: TestDb;
 const OWN = "main-ns";
 
 beforeAll(async () => {
-  t = await createTestDb({ prefix: "debug_tests_metrics" });
-  await runMigrations(t.db);
+  t = await createMigratedTestDb({ prefix: "debug_tests_metrics" });
 });
 
 afterAll(async () => {

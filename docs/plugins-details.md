@@ -31354,34 +31354,40 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GATE_WAITERS_MAX`
           - `SPAN_STUCK_KIND`
           - `StuckSpanPayloadSchema`
-    - **`tests`** — Debug → Tests: every test file of this checkout with its last known status — harvested from the `./equin test` runs agents already do, matched to the current code by digest — as summary cards (the status filter) over a plugin tree coloured by worst status, and a detail pane per file (last run, failing cases, why flaky, recent runs, Run now, Investigate). Debug → Tests, portable half: the harvested test verdicts (test_runs, test_file_results, test_case_failures), the checkout's test digests and their generation, the derived test_file_status (recomputeFileStatus, its only writer), the collections the page reads, the daily tests.results-cap job, the tests.digestsSettled event (a digest computation ended), the tests.runsIngested event (an ingest pass took in runs with failures), the Tests task category Investigate files under, and the switch of main's test runner (Settings → Config, off by default).
+    - **`tests`** — Debug → Tests: every test file of this checkout with its last known status — harvested from the `./equin test` runs agents already do, matched to the current code by digest — as summary cards (the status filter) over a plugin tree coloured by worst status, and a detail pane per file (last run, failing cases, why flaky, duration over time, slowest cases, recent runs, Run now, Investigate); and Debug → Test health, the `tests` metrics over time (push-gate and full-suite wall time, runs and their failure rate by who ran them, flake rate, stale share). Debug → Tests, portable half: the harvested test verdicts (test_runs, test_file_results, test_case_failures), the checkout's test digests and their generation, the derived test_file_status (recomputeFileStatus, its only writer), the collections the page reads, the daily tests.results-cap job, the test metrics (test_file_daily — each file's runs and durations per UTC day; test_case_timings — each file's slowest cases from this checkout's own latest run; test_health_samples — the status counts over time; the `tests` metric source: suite and push-gate wall time, runs, failure rate, flake rate, stale share; all kept 90 days), the tests.digestsSettled event (a digest computation ended), the tests.runsIngested event (an ingest pass took in runs with failures), the Tests task category Investigate files under, and the switch of main's test runner (Settings → Config, off by default).
       - Web:
         - Slots:
           - `tests.actions`
           - `test-file.actions`
+          - `test-health.actions`
         - Slot contributors:
           - `tests.actions` ← `primitives.pane`
           - `test-file.actions` ← `primitives.pane`
+          - `test-health.actions` ← `primitives.pane`
         - Contributes:
           - `ConfigV2.WebRegister` "test-runner"
           - `Pane.Register` "debug-test-file"
+          - `Pane.Register` "debug-test-health"
           - `Pane.Register` "debug-tests"
           - `DataViewSlots.CollectionItemAction` "tests.file-status:investigate" → `CollectionInvestigate`
           - `DataViewSlots.CollectionItemAction` "tests.file-runs:investigate" → `CollectionInvestigate`
+          - `DataViewSlots.CollectionItemAction` "tests.case-timings:investigate" → `CollectionInvestigate`
+          - `DebugApp.Sidebar` "Test health"
           - `DebugApp.Sidebar` "Tests"
-        - Uses: 42 symbols — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
+        - Uses: 46 symbols — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
           - `primitives/data-view` ×6
           - `primitives/pane` ×6
           - `primitives/css/status-dot` ×3
           - `config_v2` ×2
+          - `network/live/live-state` ×2
           - `network/live` ×2
           - `primitives/css/spacing` ×2
           - `primitives/launch/investigate` ×2
+          - `primitives/metrics/chart-kit` ×2
           - `apps/debug/shell.DebugApp`
           - `config_v2/config-link.ConfigGearButton`
           - `fields/date/format.useDateFormatter`
           - `infra/endpoints.useEndpointMutation`
-          - `network/live/live-state.ResourceErrorInline`
           - `primitives/css/badge.Badge`
           - `primitives/css/card.Card`
           - `primitives/css/clip.Clip`
@@ -31393,6 +31399,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.Button`
           - `primitives/loading.Loading`
+          - `primitives/metrics.BoardView`
           - `primitives/rank.Rank`
           - `primitives/relative-time.RelativeTime`
           - `shell/notifications.useToast`
@@ -31400,21 +31407,36 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `resource.declare` "tests.case-failures"
           - `resource.declare` "tests.case-failures:rows"
+          - `resource.declare` "tests.case-timings"
+          - `resource.declare` "tests.case-timings:groups"
+          - `resource.declare` "tests.case-timings:rows"
           - `resource.declare` "tests.digest-generation"
+          - `resource.declare` "tests.file-days"
+          - `resource.declare` "tests.file-days:groups"
+          - `resource.declare` "tests.file-days:rows"
           - `resource.declare` "tests.file-runs"
           - `resource.declare` "tests.file-runs:groups"
           - `resource.declare` "tests.file-runs:rows"
           - `resource.declare` "tests.file-status"
           - `resource.declare` "tests.file-status:rows"
+          - `metrics.source` "tests"
           - `taskCategory` "tests"
           - `ConfigV2.Register` "test-runner"
         - Uses:
           - `config_v2.ConfigV2`
           - `database.db`
+          - `database.Db`
           - `infra/entities.defineEntity`
           - `infra/events.defineTriggerEvent`
           - `infra/jobs.defineJob`
+          - `infra/retention.defineRetention`
           - `network/live.serveCollection`
+          - `primitives/metrics.MetricImpl`
+          - `primitives/metrics.MetricsServer`
+          - `primitives/metrics.serveMetric`
+          - `primitives/metrics.sqlFlow`
+          - `primitives/metrics.sqlLevel`
+          - `primitives/metrics.SqlSplit`
           - `tasks/task-category.TaskCategory`
         - DB schema:
           - `plugins/debug/plugins/tests/server/internal/tables-events.ts`
@@ -31422,26 +31444,41 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types): `DbExec`
         - Exports (values):
           - `_testCaseFailures`
+          - `_testCaseTimings`
           - `_testCheckoutDigests`
           - `_testDigestGeneration`
           - `_testDigestsSettledTriggers`
+          - `_testFileDaily`
           - `_testFileResults`
           - `_testFileStatus`
+          - `_testHealthSamples`
           - `_testRuns`
           - `_testRunsIngestedTriggers`
           - `ingestedOpIds`
           - `ingestRunRecord`
+          - `onTestMetricsChanged`
           - `recomputeFileStatus`
           - `testDigestsSettled`
+          - `testMetricsChanged`
           - `testRunsIngested`
         - Register:
           - `defineJob('tests.results-cap')`
           - `defineTriggerEvent('tests.digestsSettled')`
           - `defineTriggerEvent('tests.runsIngested')`
+          - `defineJob('retention.test_file_daily')`
+          - `defineJob('retention.test_case_timings')`
+          - `defineJob('retention.test_health_samples')`
+          - `defineJob('retention.test_runs')`
         - Resources:
           - `tests.case-failures` (keyed)
           - `tests.case-failures:rows` (keyed, point)
+          - `tests.case-timings` (keyed, window)
+          - `tests.case-timings:groups` (push)
+          - `tests.case-timings:rows` (keyed, point)
           - `tests.digest-generation` (push)
+          - `tests.file-days` (keyed, window)
+          - `tests.file-days:groups` (push)
+          - `tests.file-days:rows` (keyed, point)
           - `tests.file-runs` (keyed, window)
           - `tests.file-runs:groups` (push)
           - `tests.file-runs:rows` (keyed, point)
@@ -31478,41 +31515,63 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `network/live.LiveRowsCollection`
           - `network/live.liveValue`
           - `packages/list-bound.cappedList`
+          - `primitives/metrics.defineMetric`
+          - `primitives/metrics.defineMetricSource`
         - Exports (types):
           - `DigestGeneration`
           - `DigestGenerationState`
           - `StatusHistoryEntry`
           - `StatusInput`
           - `TestCaseFailureRow`
+          - `TestCaseOutcome`
+          - `TestCaseTimingRow`
+          - `TestFileDayRow`
           - `TestFileRunRow`
           - `TestFileStatusRow`
           - `TestOrigin`
           - `TestOutcome`
           - `TestRunner`
+          - `TestRunScope`
           - `TestStatus`
         - Exports (values):
           - `deriveStatus`
           - `DIGEST_GENERATION_STATES`
           - `DigestGenerationSchema`
+          - `flakeRateMetric`
+          - `pushGateWallMetric`
           - `RESULTS_KEPT_PER_FILE`
           - `RUN_NOW_MAX_PATHS`
+          - `runFailureRateMetric`
+          - `runsMetric`
           - `runTestsNow`
+          - `staleShareMetric`
           - `STATUS_HISTORY_MAX`
           - `StatusHistoryEntrySchema`
+          - `suiteWallMetric`
+          - `TEST_CASE_OUTCOMES`
           - `TEST_DIGEST_GENERATION_ID`
+          - `TEST_METRICS_KEPT_DAYS`
+          - `TEST_ORIGIN_LABELS`
           - `TEST_ORIGINS`
           - `TEST_OUTCOMES`
+          - `TEST_RUN_SCOPES`
           - `TEST_RUNNERS`
           - `TEST_STATUS_SEVERITY`
           - `TEST_STATUSES`
           - `testCaseFailureFields`
           - `testCaseFailures`
           - `testCaseFailuresEntityRef`
+          - `testCaseTimingFields`
+          - `testCaseTimings`
+          - `testCaseTimingsEntityRef`
           - `testCheckoutDigestFields`
           - `testCheckoutDigestsEntityRef`
           - `testDigestGeneration`
           - `testDigestGenerationEntityRef`
           - `testDigestGenerationFields`
+          - `testFileDailyEntityRef`
+          - `testFileDailyFields`
+          - `testFileDays`
           - `testFileResultFields`
           - `testFileResultsEntityRef`
           - `testFileRuns`
@@ -31520,10 +31579,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `testFileStatusEntityRef`
           - `testFileStatusFields`
           - `testFileSubject`
+          - `testHealthSampleFields`
+          - `testHealthSamplesEntityRef`
           - `testRunFields`
           - `testRunnerConfig`
           - `testRunsEntityRef`
           - `TESTS_CATEGORY_ID`
+          - `testsMetricSource`
           - `worstStatus`
       - Cross-plugin:
         - Uses tokens:
@@ -35459,7 +35521,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Uses:
               - `framework/cli/test/record.TEST_FAILURE_DETAIL_MAX`
+              - `framework/cli/test/record.TEST_SLOW_CASES_PER_FILE`
               - `framework/cli/test/record.TestCaseFailure`
+              - `framework/cli/test/record.TestCaseTiming`
               - `framework/cli/test/record.TestFileResult`
               - `infra/paths.pruneWorktreeTestArtifactsSync`
               - `infra/paths.worktreeArtifacts`
@@ -35582,23 +35646,30 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Core:
                 - Exports (types):
                   - `CheckoutDigests`
+                  - `ParsedTestRunRecord`
                   - `TestCaseFailure`
+                  - `TestCaseTiming`
                   - `TestFileOutcome`
                   - `TestFileResult`
                   - `TestRunOrigin`
                   - `TestRunRecord`
+                  - `TestRunScope`
                 - Exports (values):
                   - `CheckoutDigestsSchema`
+                  - `parseTestRunRecord`
                   - `TEST_FAILURE_DETAIL_MAX`
                   - `TEST_FILE_OUTCOMES`
                   - `TEST_RUN_ORIGINS`
                   - `TEST_RUN_RECORD_RETENTION_DAYS`
                   - `TEST_RUN_RECORD_VERSION`
+                  - `TEST_RUN_SCOPES`
+                  - `TEST_SLOW_CASES_PER_FILE`
                   - `TestFileOutcomeSchema`
                   - `TestRunOriginSchema`
                   - `testRunRecordFileName`
                   - `testRunRecordOpId`
                   - `TestRunRecordSchema`
+                  - `TestRunScopeSchema`
                   - `TESTS_FAILED_EXIT`
         - **`upstream`** — `./equin upstream status|merge` — what the repo this checkout was cloned from has that local main does not, and the one sanctioned merge that brings it into a worktree branch.
         - **`version`** — `./equin version status|cut` — which release local main is on and the newest upstream has, and cutting a release: an annotated `v<YYYY.MM.DD>` tag on a main that is published, deployed and whose build passed, pushed to the publish remote.
@@ -44138,9 +44209,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `getTableGrowthBounds`
           - `markCascadeBounded`
       - Cross-plugin:
-        - Imported by: 31 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
+        - Imported by: 32 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
           - `apps` ×10
-          - `debug` ×6
+          - `debug` ×7
           - `infra` ×4
           - `page` ×3
           - `conversations` ×2
@@ -57001,8 +57072,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 120 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×110
+        - Contributes: 121 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×111
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -57296,8 +57367,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useViewRowCounts`
           - `wearsTimeInk`
       - Server:
-        - Contributes: 112 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×110
+        - Contributes: 113 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×111
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -60507,6 +60578,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `MetricDetailsTotal`
           - `MetricImpl`
           - `SourceImpl`
+          - `SourceReads`
           - `SqlFlowSpec`
           - `SqlLevelSpec`
           - `SqlSplit`
@@ -60699,6 +60771,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --primary`
           - `ui/tokens/color-palette --success`
           - `ui/tokens/shape --spacing`
+        - Imported by: `debug/tests`
       - Exemptions:
         - Exempts itself from: `date-format/no-raw-date-format` — `core/intervals.ts` (sanctioned)
       - Plugins:
@@ -60752,6 +60825,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --line-height-caption`
             - Imported by:
               - `apps/home/usage-fields`
+              - `debug/tests`
               - `primitives/metrics`
           - Core:
             - Exports (types):
@@ -61549,7 +61623,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots: `Pane.Register`
         - Slot contributors: 107 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `Pane.Register` ×107
-        - Contributes: 137 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Contributes: 138 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `FileBrowserHeader` "title" → `PaneTitleItem`
           - `FilePreviewHeader` "title" → `PaneTitleItem`
           - `SlotRender.ListMiddleware`
@@ -61680,6 +61754,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `taskDetailPane.Actions` "title" → `PaneTitleItem`
           - `tasksRootPane.Actions` "title" → `PaneTitleItem`
           - `test-file.actions` "title" → `PaneTitleItem`
+          - `test-health.actions` "title" → `PaneTitleItem`
           - `tests.actions` "title" → `PaneTitleItem`
           - `themeCustomizerPane.Actions` "title" → `PaneTitleItem`
           - `traceDetailPane.Actions` "title" → `PaneTitleItem`
@@ -64436,8 +64511,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 320 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×320
+    - Contributes: 321 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×321
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -64461,8 +64536,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 319 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×319
+    - Contributes: 320 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×320
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
