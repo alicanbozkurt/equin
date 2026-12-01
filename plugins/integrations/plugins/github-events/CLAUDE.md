@@ -57,6 +57,13 @@ running forwarder's current secret — the one that verifies names the repo
 (and the payload must agree). Nothing is parsed before that; a bad signature is
 a 401.
 
+- **The ping is asked for, not awaited.** GitHub pings a hook once, when the
+  extension creates it — before the extension has dialled GitHub's relay, so
+  that ping can land on no listener (relay 404) and is never sent again. Once
+  the extension writes `FORWARDER_READY_LINE` (its socket is open; again after
+  each reconnect it makes itself), `pingForwarderHook` asks GitHub for another
+  (`POST repos/<r>/hooks/<id>/pings`). And any delivery the current forwarder
+  signed also marks it `connected` (owing the catch-up a ping would have).
 - `ping` (on connect): the forwarder is `connected`, and one **catch-up** runs:
   each watched workflow's 10 newest runs and, for a releases watch, the 5
   newest releases (`gh api`), through the same upserts. Never on a timer.

@@ -15,7 +15,14 @@ import {
   type GitHubEventsStatus,
 } from "../../core";
 import { FORWARDED_EVENTS } from "./events";
-import { forwardArgv, type GhTools } from "./gh";
+import { reportServerError } from "@plugins/framework/plugins/server-core/core";
+import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
+import {
+  FORWARDER_READY_LINE,
+  forwardArgv,
+  pingForwarderHook,
+  type GhTools,
+} from "./gh";
 import { signatureMatches } from "./signature";
 
 /**
@@ -104,6 +111,18 @@ export function markConnected(repo: string): void {
   setState(repo, "connected", null);
 }
 
+/**
+ * A delivery signed by `repo`'s current forwarder arrived: whatever its
+ * event, deliveries flow, so the forwarder is connected. Answers whether
+ * that is news (it was not `connected` yet) — the caller then owes the
+ * catch-up a ping would have.
+ */
+export function markDelivered(repo: string): boolean {
+  if (forwarders.get(repo)?.status.state === "connected") return false;
+  markConnected(repo);
+  return true;
+}
+
 function onTransition(repo: string, t: DaemonTransition): void {
   const f = forwarders.get(repo);
   if (f === undefined) return;
@@ -171,7 +190,17 @@ export function startForwarders(
         });
       },
       onStderrLine: (line) => {
-        if (line.trim() !== "") forwarder.lastLine = line.trim();
+        const text = line.trim();
+        if (text !== "") forwarder.lastLine = text;
+        // Its socket is open: ask for the ping the hook's creation may have
+        // sent before anyone listened (`pingForwarderHook`).
+        if (text === FORWARDER_READY_LINE)
+          void pingForwarderHook(tools.gh, repo).catch((err: unknown) =>
+            reportServerError({
+              message: `[github-events] asking GitHub to ping ${repo}'s forwarder hook failed (it stays connecting until a delivery arrives): ${err instanceof Error ? err.message : String(err)}`,
+              ...crashFieldsOf(err, `github-events:ping:${repo}`),
+            }),
+          );
       },
       onState: (t) => onTransition(repo, t),
     });

@@ -9,7 +9,7 @@ import {
   runFacts,
   type DeliveryEvent,
 } from "./events";
-import { markConnected, repoSigning } from "./forwarders";
+import { markConnected, markDelivered, repoSigning } from "./forwarders";
 import {
   addFailedJob,
   deleteRelease,
@@ -41,6 +41,10 @@ export async function handleDelivery(req: Request): Promise<Response> {
     return new Response(`event ${event ?? "(none)"} is not forwarded\n`, {
       status: 400,
     });
+  // Any delivery its current forwarder signed proves it connected — the ping
+  // that says so can be lost (`pingForwarderHook`). Owes the catch-up a ping
+  // would have started.
+  if (event !== "ping" && markDelivered(repo)) catchUps.owe(repo);
   const json: unknown = JSON.parse(new TextDecoder().decode(body));
   await ingest(repo, event, json);
   return new Response(null, { status: 204 });

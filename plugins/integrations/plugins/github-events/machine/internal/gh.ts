@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { z } from "zod";
+import { z } from "zod";
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import { spawnExpectOk } from "@plugins/infra/plugins/spawn/core";
 import { exists } from "@plugins/packages/plugins/timed-fs/core";
@@ -113,4 +113,44 @@ export function forwardArgv(opts: {
     `--url=${opts.url}`,
     `--secret=${opts.secret}`,
   ];
+}
+
+/**
+ * The line the extension writes to stderr once its WebSocket to GitHub's
+ * relay is open (`handleWebsocket` in cli/gh-webhook's forward.go) — again
+ * at each reconnect it makes on its own. From then on a delivery reaches us.
+ */
+export const FORWARDER_READY_LINE = "Forwarding Webhook events from GitHub...";
+
+const HookListSchema = z.array(
+  z.object({
+    id: z.number(),
+    config: z.object({ url: z.string().optional() }),
+  }),
+);
+
+/**
+ * Ask GitHub to ping `repo`'s forwarder hook. The ping GitHub sends when the
+ * extension creates the hook races the extension's WebSocket dial: when it
+ * lands first GitHub's relay answers 404 and the ping is lost — GitHub never
+ * sends it again, so the forwarder would stay `connecting` and owe its
+ * catch-up until the next restart (2026-12-01, equinai/equin). Asked once the
+ * extension says its socket is open, the ping has a listener.
+ */
+export async function pingForwarderHook(
+  gh: string,
+  repo: string,
+): Promise<void> {
+  const hooks = await ghApi(gh, `repos/${repo}/hooks`, HookListSchema);
+  const ids = hooks
+    .filter((h) => h.config.url === FORWARDER_HOOK_URL)
+    .map((h) => h.id);
+  if (ids.length !== 1)
+    throw new Error(
+      `[github-events] expected one forwarder hook on ${repo}, found ${ids.length}`,
+    );
+  await spawnExpectOk(
+    [gh, "api", "-X", "POST", `repos/${repo}/hooks/${ids[0]}/pings`],
+    { timeoutMs: GH_API_TIMEOUT_MS },
+  );
 }
