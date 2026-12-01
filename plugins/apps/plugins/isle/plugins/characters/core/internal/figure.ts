@@ -29,6 +29,8 @@ import type { Look } from "./looks";
  * it slid up and down the screen. Higher than this and the step reads as a hop.
  */
 const DEPTH = 0.4;
+/** How much of the knee bend the front and back views draw. */
+const KNEE_SHOWN = 0.68;
 
 export type View = "front" | "back" | "side";
 
@@ -422,9 +424,10 @@ function frontFigure(
     const kx = (i ? 1 : -1) * hipW * 0.9;
     const ky = Math.cos(l.th) * T;
     const kz = Math.sin(l.th) * T;
-    // the whole knee bend: at half of it the lifted foot hardly left the ground, and the walk
-    // up or down the screen read as a slide
-    const sa = l.th - l.kn;
+    // seen end-on, the whole knee bend lifts the foot to the other shin, which reads as a run
+    // (the side view shows the same bend as a foot trailing behind); half of it, and the foot
+    // hardly left the ground — the walk up or down the screen read as a slide
+    const sa = l.th - l.kn * KNEE_SHOWN;
     const ax = kx * 1.02;
     const ay = ky + Math.cos(sa) * S;
     const az = kz + Math.sin(sa) * S;
@@ -435,7 +438,7 @@ function frontFigure(
       ay: ay + az * DEPTH * dirSign,
       az,
       /** How far below the hip the ankle is, the reach toward the viewer aside. */
-      h: ay,
+      h: ky + Math.cos(l.th - l.kn) * S,
     };
   });
   // the body rides on the lower foot as it does in the side view (the same bob); a foot's reach
