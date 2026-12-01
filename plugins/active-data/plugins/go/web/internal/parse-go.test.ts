@@ -94,6 +94,28 @@ describe("parseGo — pick tables", () => {
     expect(body.tail).toBe("- [x] b");
   });
 
+  test("a column of bare marks folds into the next, which names the row", () => {
+    const content = [
+      "| Pick | Feature | What it does |",
+      "|---|---|---|",
+      "| [x] | Code bundle | Ships it |",
+      "| [ ] | GitHub | Files it |",
+    ].join("\n");
+    expect(parseGo(content)).toEqual({
+      lead: "",
+      items: [
+        { text: "Code bundle", checked: true, cells: ["Ships it"] },
+        { text: "GitHub", checked: false, cells: ["Files it"] },
+      ],
+      head: ["Feature", "What it does"],
+      tail: "",
+    });
+    expect(goWire(content, [true, true])).toBe(
+      "<go>\n- [x] Code bundle\n- [x] GitHub\n</go>",
+    );
+    expect(parseGo("| [x] | a |\n| [ ] | b |").head).toEqual([""]);
+  });
+
   test("a picked row is sent as a checklist line of its first cell", () => {
     expect(goWire(table, [true, false])).toBe("<go>\n- [x] **Themes**\n</go>");
   });

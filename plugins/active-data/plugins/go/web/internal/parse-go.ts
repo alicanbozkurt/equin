@@ -73,6 +73,28 @@ function pickRows(rows: string[]): GoItem[] | null {
 }
 
 /**
+ * A table whose marks sit in a column of their own (`| Pick | Feature | … |`
+ * over `| [x] | Code bundle | … |`) has no name in its first cell: the mark
+ * column folds into the next one, so the box leads the column that names the
+ * row and the name is what a picked row sends — never an empty `- [x] `.
+ */
+function foldMarkColumn(
+  head: string[],
+  items: GoItem[],
+): { head: string[]; items: GoItem[] } {
+  if (!items.every((item) => item.text === "" && item.cells.length > 0))
+    return { head, items };
+  return {
+    head: head.slice(1),
+    items: items.map(({ checked, cells: [text = "", ...cells] }) => ({
+      text,
+      checked,
+      cells,
+    })),
+  };
+}
+
+/**
  * A run of table lines as a pick table — rows whose first cell each starts
  * with a mark, under a header and its rule — or null: any other table is
  * prose. A run of marked rows alone is a pick table too, with a blank header
@@ -88,10 +110,10 @@ function parsePickTable(
     const items = pickRows(lines);
     if (!items) return null;
     const width = Math.max(...items.map((item) => item.cells.length)) + 1;
-    return { head: Array<string>(width).fill(""), items };
+    return foldMarkColumn(Array<string>(width).fill(""), items);
   }
   const items = rows.length ? pickRows(rows) : null;
-  return items ? { head: tableCells(header), items } : null;
+  return items ? foldMarkColumn(tableCells(header), items) : null;
 }
 
 export function parseGo(content: string): GoBody {
