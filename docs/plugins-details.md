@@ -35196,6 +35196,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MigrationPhase`
               - `PromptOption`
               - `RenameResult`
+              - `UnansweredPrompt`
             - Exports (values):
               - `answersSidecarName`
               - `generateMigration`

@@ -367,7 +367,8 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
       `Fix the change (or the test, if the change is intended — update what it asserts), then re-run ./${CLI_NAME} push.`,
       `Each failure above was judged against the merge base's own code (run there when no verdict was recorded):`,
       `one that fails there too is not refused. If main fixed it since, rebase onto main and push again; if you are`,
-      `still sure a failure is not this change's, STOP and report it to the user — do not work around the gate.`,
+      `still sure a failure is not this change's, the gate misjudged it: stop and file it to the Harness supervisor (add_task with the Harness role id from your Supervisor roles),`,
+      `naming the file and your conversation id — do not work around the gate.`,
     ].join("\n"),
   );
   return { ok: false };

@@ -45,4 +45,5 @@ export type {
   DrizzlePromptResult,
   MigrationAnswer,
   PromptOption,
+  UnansweredPrompt,
 } from "./migrations-interactive";

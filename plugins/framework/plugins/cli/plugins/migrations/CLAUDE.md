@@ -41,10 +41,16 @@ create-vs-rename questions no authored migration asked (a table one created
 meets a table another dropped). It answers them from the branch's own history
 (`branch-answers.ts`): the sidecars' recorded answers, renames composed through
 what the branch created or renamed, and `create` for every entity a branch
-migration CREATEs. A prompt still unanswered — authoring with no answers, or a
-regen the history does not cover — takes the one exit
+migration CREATEs. A prompt still unanswered — authoring with no answers or
+fewer than drizzle-kit asked, a rename answer whose source the prompt does not
+offer, or a regen the history does not cover — takes the one exit
 (`exitOnUnansweredPrompts`): the agent decides, and re-runs with every answer
 positionally (`--reset-migration` on a regen, so the answers are recorded).
+The prompt driver never kills drizzle-kit on a missing answer: it advances the
+open prompt with "create" and goes on, so one run lists every question still
+open. drizzle-kit asks one at a time and a rename answer can bring a question
+the previous run did not show (a renamed table's columns), so a migration with
+several renames can take a few rounds — a normal step, never one for the user.
 
 Before drizzle-kit runs, `joinSnapshotTips` (`snapshot-join.ts`, merging with
 the pure 3-way merge and `foldMergeParents` of the migrations core) joins a snapshot DAG with several published tips —
@@ -101,6 +107,7 @@ through `./equin build`.
     - `MigrationPhase`
     - `PromptOption`
     - `RenameResult`
+    - `UnansweredPrompt`
   - Exports (values):
     - `answersSidecarName`
     - `generateMigration`

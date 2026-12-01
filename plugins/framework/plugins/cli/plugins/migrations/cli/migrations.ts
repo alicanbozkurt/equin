@@ -66,6 +66,7 @@ import {
   runDrizzleKitWithPrompts,
   type DetectedPrompt,
   type MigrationAnswer,
+  type UnansweredPrompt,
 } from "./migrations-interactive";
 import {
   formatMigrationTimestamp,
@@ -306,9 +307,10 @@ export interface MigrationPhase {
  * exits downstream of its first mutation.
  *
  * When drizzle-kit shows interactive rename/create prompts:
- * - Without migrationAnswers: discovers all prompts (auto-advancing with
- *   "create"), discards generated files, prints structured JSON, exits 2.
- * - With migrationAnswers: uses the provided semantic answers and proceeds.
+ * - Without migrationAnswers, or with fewer than drizzle-kit asks: discovers
+ *   every prompt (auto-advancing the open ones with "create"), discards
+ *   generated files, prints structured JSON, exits 2.
+ * - With an answer for every prompt: applies them and proceeds.
  *
  * Returns the drizzle-kit child's peak footprint (unmeasured: `bun x`) so the build can profile this phase
  * (it runs outside every host grant — see the memory-dimension plan doc).
@@ -619,8 +621,10 @@ export async function generateMigration(opts: {
         "no migration was generated, silently. Its snapshot validator scans every\n" +
         "meta/*.json not starting with '_', including our *_answers.json sidecars.\n" +
         "The offending file is named in the output above.\n\n" +
-        "AGENT: Stop here and report this to the user. Do NOT delete the file to make\n" +
-        "the message go away — a malformed snapshot breaks the chain for everyone.",
+        "AGENT: This is a harness bug, not a decision for the user: stop and\n" +
+        "file it to the Harness supervisor (add_task with the Harness role id from your Supervisor roles).\n" +
+        "Do NOT delete the file to make the message go away — a malformed snapshot breaks\n" +
+        "the chain for everyone.",
     );
     process.exit(1);
   }
@@ -641,14 +645,10 @@ export async function generateMigration(opts: {
   }
 
   // INVARIANT: never keep a migration generated with prompts left unanswered —
-  // authoring with no answers given, or a regen whose branch history implies
-  // no answer for a prompt (`unanswered`). One exit, one instruction.
-  const unanswered = keyedAnswers
-    ? result.unanswered
-    : migrationAnswers
-      ? []
-      : result.detectedPrompts.map(promptKey);
-  if (unanswered.length > 0) {
+  // authoring with no answers or fewer than drizzle-kit asked, a rename answer
+  // whose source the prompt does not offer, or a regen whose branch history
+  // implies no answer for a prompt. One exit, one instruction.
+  if (result.unanswered.length > 0) {
     discardGenerated(
       migrationsDir,
       readdirSync(migrationsDir).filter(
@@ -657,8 +657,8 @@ export async function generateMigration(opts: {
     );
     exitOnUnansweredPrompts({
       prompts: result.detectedPrompts,
-      unanswered: new Set(unanswered),
-      known: keyedAnswers,
+      unanswered: result.unanswered,
+      known: result.answered,
       reset,
     });
   }
@@ -709,7 +709,8 @@ export async function generateMigration(opts: {
       discardGenerated(migrationsDir, added);
       console.error(
         `\nError: drizzle-kit generated ${added.join(", ")} but no snapshot beside it — nothing to record as the new tip.\n` +
-          "AGENT: Stop here and report this to the user.",
+          "AGENT: This is a harness bug, not a decision for the user: stop and\n" +
+          "file it to the Harness supervisor (add_task with the Harness role id from your Supervisor roles).",
       );
       process.exit(1);
     }
@@ -784,12 +785,10 @@ export async function generateMigration(opts: {
     );
     if (schemaRename) {
       const schemaTag = schemaRename.to.slice(0, -4);
-      // Keyed mode resolves by entity identity; authoring mode pairs prompt i
-      // with the positional answer i (detect-mode order matches answer order).
-      const resolver = keyedAnswers
-        ? (p: DetectedPrompt) => keyedAnswers.get(promptKey(p))!
-        : (p: DetectedPrompt) =>
-            migrationAnswers![result.detectedPrompts.indexOf(p)]!;
+      // Every prompt was answered (the unanswered exit is above): record the
+      // answer the run applied to each.
+      const resolver = (p: DetectedPrompt) =>
+        result.answered.get(promptKey(p))!;
       writeAnswersSidecar(metaDir, schemaTag, result.detectedPrompts, resolver);
       console.log(`  wrote answers sidecar ${answersSidecarName(schemaTag)}`);
     }
@@ -809,46 +808,56 @@ export async function generateMigration(opts: {
 
 /**
  * The one exit for create-vs-rename prompts nothing answered — the same
- * situation whether a build authored the change or a regen (push's normalize)
- * merged the branch's migrations — so the same instruction: the agent made the
- * schema change, so it decides. The re-run answers EVERY prompt positionally,
- * pre-filled with what the branch already implies (`known`); on a regen it is
- * a reset, so it regenerates the merged migration the prompts came from and
- * records all answers in its sidecar (a plain build would diff against the
- * branch's own tip, find nothing, and record nothing).
+ * situation whether a build authored the change (no answers, or fewer than
+ * drizzle-kit asked) or a regen (push's normalize) merged the branch's
+ * migrations — so the same instruction: the agent made the schema change, so
+ * it decides, and re-runs. Not a failure: drizzle-kit asks one question at a
+ * time and which come next depends on the earlier answers, so a migration
+ * with several renames can take a few rounds. The re-run answers EVERY prompt
+ * positionally, pre-filled with the answers already applied (`known`); on a
+ * regen it is a reset, so it regenerates the merged migration the prompts came
+ * from and records all answers in its sidecar (a plain build would diff
+ * against the branch's own tip, find nothing, and record nothing).
  */
 function exitOnUnansweredPrompts(opts: {
   prompts: readonly DetectedPrompt[];
-  unanswered: ReadonlySet<string>;
-  known: ReadonlyMap<string, MigrationAnswer> | undefined;
+  unanswered: readonly UnansweredPrompt[];
+  known: ReadonlyMap<string, MigrationAnswer>;
   reset: boolean;
 }): never {
   const { prompts, unanswered, known, reset } = opts;
-  const answers: MigrationAnswer[] = prompts.map((p) =>
-    unanswered.has(promptKey(p))
-      ? { action: "create" }
-      : known!.get(promptKey(p))!,
+  const open = new Map(unanswered.map((u) => [u.key, u]));
+  const answers: MigrationAnswer[] = prompts.map(
+    (p) => known.get(promptKey(p)) ?? { action: "create" },
   );
   console.log("\nMIGRATION_PROMPTS_DETECTED");
   console.log(
     JSON.stringify(
-      prompts.map((p) => ({ ...p, answered: !unanswered.has(promptKey(p)) })),
+      prompts.map((p) => ({ ...p, answered: !open.has(promptKey(p)) })),
       null,
       2,
     ),
   );
+  const line = (u: UnansweredPrompt) =>
+    u.given === null
+      ? `  ${u.key}`
+      : `  ${u.key} — your answer ${JSON.stringify(u.given)} names a rename source this question does not offer (see its options above)`;
   console.error(
     `\ndrizzle-kit asked ${prompts.length} create-vs-rename question(s); ` +
-      `${unanswered.size} ha${unanswered.size === 1 ? "s" : "ve"} no answer:\n` +
-      [...unanswered].map((k) => `  ${k}`).join("\n") +
+      `${unanswered.length} ha${unanswered.length === 1 ? "s" : "ve"} no answer:\n` +
+      unanswered.map(line).join("\n") +
       "\n\nRe-run with one answer per question, in the order listed above " +
-      "(the answered ones pre-filled):\n" +
+      "(the answered ones pre-filled, each open one shown as create):\n" +
       `  ./equin build${reset ? " --reset-migration" : ""} --migration-name <slug> --migration-answers '${JSON.stringify(answers)}'\n\n` +
-      'AGENT: Decide each unanswered one yourself from the schema change you made: "rename"\n' +
-      "(with its `from`) only when you renamed that entity and its data must carry over,\n" +
-      '"create" when it is genuinely new. Never hand-edit an answers sidecar or the\n' +
-      "generated SQL. Name your choices in your summary. If this does not work as\n" +
-      "expected, report that clearly rather than working around it.\n",
+      "AGENT: This is a normal step, not a failure: decide each open question yourself\n" +
+      'from the schema change you made — "rename" (with its `from`) only when you renamed\n' +
+      'that entity and its data must carry over, "create" when it is genuinely new — and\n' +
+      "re-run. A rename answer can make drizzle-kit ask a question it did not ask here, so\n" +
+      "a migration with several renames may take a few rounds; each run lists every\n" +
+      "question still open. Never hand-edit an answers sidecar or the generated SQL. Name\n" +
+      "your choices in your summary. If the tool itself misbehaves (a question that never\n" +
+      "settles, an option that is not there), file it to the Harness supervisor with\n" +
+      "add_task rather than working around it.\n",
   );
   process.exit(2);
 }

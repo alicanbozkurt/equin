@@ -39,14 +39,23 @@ export function promptKey(p: DetectedPrompt): string {
   return `${p.entityType}:${p.entityName}`;
 }
 
+export interface UnansweredPrompt {
+  key: string;
+  given: MigrationAnswer | null;
+}
+
 export interface DrizzlePromptResult {
   exitCode: number;
   stdoutBuf: string;
   stderrBuf: string;
   detectedPrompts: DetectedPrompt[];
-  /** Prompt keys (promptKey) drizzle showed that had no persisted answer, or
-   * whose rename source was missing. Empty unless keyedAnswers was supplied. */
-  unanswered: string[];
+  /** The answer applied to each prompt that had one, by promptKey. */
+  answered: Map<string, MigrationAnswer>;
+  /** Prompts drizzle showed with no usable answer, in order: none was given
+   * (detect mode, or more questions than positional answers), or the given one
+   * is a rename whose source the prompt does not offer (`given` holds it).
+   * Each was advanced with "create" so discovery went on to the end. */
+  unanswered: UnansweredPrompt[];
   /**
    * Peak physical footprint of the drizzle-kit child — always unmeasured: it
    * runs as `bun x`, which cannot load the report preload (`spawn`'s
@@ -157,9 +166,7 @@ export function resolveAnswer(
     throw new Error(
       `Answer specifies rename from "${from}" but prompt for ` +
         `"${prompt.entityName}" only has options: [${available}].\n` +
-        `The source may have been consumed by a prior rename answer.\n\n` +
-        `AGENT: Stop here and report this error to the user. Do not retry ` +
-        `without understanding why the expected rename source is missing.`,
+        `The source may have been consumed by a prior rename answer.`,
     );
   }
   return idx;
@@ -172,8 +179,13 @@ export function resolveAnswer(
  *
  * - answers=null (detect mode): advances each prompt with "create" (option 0)
  *   to discover all prompts. The caller must discard any generated files.
- * - answers=[...] (answer mode): uses the provided semantic answers to select
- *   the correct option for each prompt.
+ * - answers=[...] (answer mode): answer i selects the option of prompt i.
+ *
+ * In every mode a prompt with no usable answer is recorded in `unanswered` and
+ * advanced with "create", never a kill: drizzle-kit asks its questions one at a
+ * time and which come next depends on the answers before them, so a run given
+ * the answers known so far must go on to list every question still open — the
+ * caller then discards the output and asks for the full answer list.
  */
 export async function runDrizzleKitWithPrompts(opts: {
   cmd: string[];
@@ -213,7 +225,8 @@ export async function runDrizzleKitWithPrompts(opts: {
   });
 
   const detectedPrompts: DetectedPrompt[] = [];
-  const unanswered: string[] = [];
+  const answered = new Map<string, MigrationAnswer>();
+  const unanswered: UnansweredPrompt[] = [];
   let promptIndex = 0;
   let awaitingConfirmation = false;
   let currentQuestion: ParsedQuestion | null = null;
@@ -231,40 +244,18 @@ export async function runDrizzleKitWithPrompts(opts: {
     };
     detectedPrompts.push(prompt);
 
+    // Keyed (regen) mode resolves by entity identity, answer mode by position.
+    const key = promptKey(prompt);
+    const given = keyedAnswers
+      ? (keyedAnswers.get(key) ?? null)
+      : (answers?.[promptIndex] ?? null);
+    const idx = given === null ? null : tryResolveAnswer(prompt, given);
     let optIdx = 0;
-    if (keyedAnswers) {
-      // Keyed (regen) mode: resolve by entity identity, not position. Missing or
-      // unresolvable answers don't kill the process — we record them and keep
-      // discovering with option 0 so the caller can report every gap at once and
-      // discard the generated files.
-      const a = keyedAnswers.get(promptKey(prompt));
-      const idx = a === undefined ? null : tryResolveAnswer(prompt, a);
-      if (idx === null) {
-        unanswered.push(promptKey(prompt));
-        optIdx = 0;
-      } else {
-        optIdx = idx;
-      }
-    } else if (answers) {
-      if (promptIndex >= answers.length) {
-        console.error(
-          `\nError: drizzle-kit showed prompt ${promptIndex + 1} but only ` +
-            `${answers.length} answer(s) were provided.\n` +
-            `Re-run without --migration-answers to discover all prompts.\n\n` +
-            `AGENT: Stop here and report this limitation to the user. The ` +
-            `number of prompts exceeded the provided answers. Do not retry ` +
-            `without first re-running in detect mode.`,
-        );
-        proc.kill();
-        return;
-      }
-      try {
-        optIdx = resolveAnswer(prompt, answers[promptIndex]!);
-      } catch (e: unknown) {
-        console.error(`\n${e instanceof Error ? e.message : String(e)}`);
-        proc.kill();
-        return;
-      }
+    if (idx === null) {
+      unanswered.push({ key, given });
+    } else {
+      answered.set(key, given!);
+      optIdx = idx;
     }
 
     void stdin.write(keystrokesForOptionIndex(optIdx));
@@ -370,6 +361,7 @@ export async function runDrizzleKitWithPrompts(opts: {
     stdoutBuf,
     stderrBuf,
     detectedPrompts,
+    answered,
     unanswered,
     // `bun x` cannot load the preload a peak-footprint report needs, and
     // getrusage's maxRSS counts freed pages: no honest number to give.

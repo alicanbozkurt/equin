@@ -26,9 +26,9 @@ import {
 // The schema file lives outside the repo, so it imports pg-core by absolute path.
 const PG_CORE = Bun.fileURLToPath(import.meta.resolve("drizzle-orm/pg-core"));
 
-const schemaWith = (column: string) =>
+const schemaWith = (column: string, table = "t") =>
   `import { pgTable, text } from ${JSON.stringify(PG_CORE)};\n` +
-  `export const t = pgTable("t", { id: text("id").primaryKey(), ${column}: text("${column}") });\n`;
+  `export const t = pgTable("${table}", { id: text("id").primaryKey(), ${column}: text("${column}") });\n`;
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -46,8 +46,9 @@ function generate(dir: string, answers: MigrationAnswer[] | null) {
   });
 }
 
-/** A project whose snapshot holds `t.a`, and whose schema now has `t.b` instead. */
-async function columnSwapped(): Promise<string> {
+/** A project whose snapshot holds `t.a`, and whose schema now has `t.b` instead
+ * (or, given `table`, `<table>.b`: a table AND a column question). */
+async function columnSwapped(table = "t"): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "drizzle-prompt-"));
   dirs.push(dir);
   writeFileSync(
@@ -65,7 +66,7 @@ async function columnSwapped(): Promise<string> {
   const first = await generate(dir, null);
   expect(first.exitCode).toBe(0);
   expect(first.detectedPrompts).toEqual([]);
-  writeFileSync(join(dir, "schema.ts"), schemaWith("b"));
+  writeFileSync(join(dir, "schema.ts"), schemaWith("b", table));
   return dir;
 }
 
@@ -108,5 +109,41 @@ describe("runDrizzleKitWithPrompts on the installed drizzle-kit", () => {
     expect(sql).toContain('DROP COLUMN "a"');
     expect(sql).toContain('ADD COLUMN "b"');
     expect(sql).not.toContain("RENAME");
+  }, 60_000);
+
+  // drizzle-kit asks one question at a time, and the column question only
+  // exists once the table is answered as a rename. A run given fewer answers
+  // than questions goes on to the end, listing every question still open,
+  // instead of killing drizzle-kit at the first one past the answers.
+  test("fewer answers than questions lists the open ones, then all answers apply", async () => {
+    const dir = await columnSwapped("t2");
+    const partial = await generate(dir, [{ action: "rename", from: "t" }]);
+    expect(partial.exitCode).toBe(0);
+    expect(partial.detectedPrompts.map((p) => p.entityType)).toEqual([
+      "table",
+      "column",
+    ]);
+    expect([...partial.answered.keys()]).toEqual(["table:t2"]);
+    expect(partial.unanswered).toEqual([{ key: "column:t2.b", given: null }]);
+    expect(partial.detectedPrompts[1]!.options[1]!.fromName).toBe("a");
+
+    const dir2 = await columnSwapped("t2");
+    const full = await generate(dir2, [
+      { action: "rename", from: "t" },
+      { action: "rename", from: "a" },
+    ]);
+    expect(full.exitCode).toBe(0);
+    expect(full.unanswered).toEqual([]);
+    const sql = latestSql(dir2);
+    expect(sql).toContain('RENAME TO "t2"');
+    expect(sql).toContain('RENAME COLUMN "a" TO "b"');
+  }, 60_000);
+
+  test("a rename answer whose source is not offered is reported, not killed", async () => {
+    const dir = await columnSwapped();
+    const given = { action: "rename", from: "nope" } as const;
+    const r = await generate(dir, [given]);
+    expect(r.exitCode).toBe(0);
+    expect(r.unanswered).toEqual([{ key: "column:t.b", given }]);
   }, 60_000);
 });

@@ -32,10 +32,12 @@ const check: Check = {
           message:
             "Schema has ambiguous changes (rename vs create) requiring interactive resolution.",
           hint:
-            "Run `./equin build --migration-name <slug>` to see the detected prompts " +
-            "and provide explicit --migration-answers.\n\n" +
-            "AGENT: Stop here and report this to the user. Do not retry or work around this. " +
-            "If this check fails unexpectedly, report the limitation clearly.",
+            "Run `./equin build --migration-name <slug>`: it lists drizzle-kit's create-vs-rename " +
+            "questions; answer each yourself from your schema change with --migration-answers " +
+            "and re-run until none is open (a normal step, not one for the user).\n\n" +
+            "AGENT: If the build's questions never settle or the tool misbehaves, file it to the " +
+            "Harness supervisor (add_task with the Harness role id from your Supervisor roles) " +
+            "rather than working around it.",
         };
       case "diverges":
         return {
