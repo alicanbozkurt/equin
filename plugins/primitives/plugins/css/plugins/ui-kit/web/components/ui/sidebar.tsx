@@ -23,6 +23,7 @@ import {
   TooltipTrigger,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/ui/tooltip";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import { onLinkFollowed } from "@plugins/primitives/plugins/link-gesture/web";
 import {
   useSurfaceShortcuts,
   type ShortcutDescriptor,
@@ -239,7 +240,15 @@ function Sidebar({
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">
+          {/* A drawer is done once its user picks somewhere to go: a link
+              followed in it closes it — the entry already open, or one in
+              another app, too (neither changes this surface's route). */}
+          <div
+            className="flex h-full w-full flex-col"
+            ref={(el) =>
+              el ? onLinkFollowed(el, () => setOpenMobile(false)) : undefined
+            }
+          >
             <InSidebarPanelContext.Provider value>
               {children}
             </InSidebarPanelContext.Provider>

@@ -10,6 +10,8 @@ export {
   createSwipeTracker,
   SWIPE_COMMIT_FRACTION,
   SWIPE_COMMIT_VELOCITY,
+  swipeAxisOf,
+  touchActionAllows,
   type SwipeBox,
   type SwipeDirection,
   type SwipeEdge,

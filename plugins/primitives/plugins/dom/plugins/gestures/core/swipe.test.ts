@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createSwipeTracker } from "./swipe";
+import { createSwipeTracker, touchActionAllows } from "./swipe";
 
 const BOX = { left: 0, top: 0, width: 400, height: 800 };
 const at = (x: number, y: number, t: number) => ({ x, y, t });
@@ -105,5 +105,30 @@ describe("a free swipe", () => {
       kind: "commit",
       direction: "down",
     });
+  });
+});
+
+describe("touchActionAllows", () => {
+  it("auto, manipulation and an empty value allow both axes", () => {
+    for (const v of ["auto", "manipulation", ""]) {
+      expect(touchActionAllows(v, "x")).toBe(true);
+      expect(touchActionAllows(v, "y")).toBe(true);
+    }
+  });
+
+  it("none and pinch-zoom allow neither", () => {
+    for (const v of ["none", "pinch-zoom"]) {
+      expect(touchActionAllows(v, "x")).toBe(false);
+      expect(touchActionAllows(v, "y")).toBe(false);
+    }
+  });
+
+  it("a pan token allows its own axis only", () => {
+    expect(touchActionAllows("pan-y", "y")).toBe(true);
+    expect(touchActionAllows("pan-y", "x")).toBe(false);
+    expect(touchActionAllows("pan-left pinch-zoom", "x")).toBe(true);
+    expect(touchActionAllows("pan-left pinch-zoom", "y")).toBe(false);
+    expect(touchActionAllows("pan-x pan-down", "y")).toBe(true);
+    expect(touchActionAllows("pan-x pan-y", "x")).toBe(true);
   });
 });

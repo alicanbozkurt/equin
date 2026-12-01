@@ -65,6 +65,19 @@ const detailPane = Pane.define({
   component: () => <PaneChrome pane={detailPane}>detail body</PaneChrome>,
 });
 
+// A pane whose resource is gone: the resolve guard's Not Found header.
+const missingPane = Pane.define({
+  route: defineRoute({
+    id: "stack-missing",
+    segment: "gone/:id",
+    parent: listRoute,
+  }),
+  app,
+  title: "Gone",
+  useResolve: () => ({ status: "missing" as const }),
+  component: () => <PaneChrome pane={missingPane}>never</PaneChrome>,
+});
+
 const plugins = [
   {
     id: "miller-phone-stack-test",
@@ -72,6 +85,7 @@ const plugins = [
     contributions: [
       Pane.Register({ pane: listPane }),
       Pane.Register({ pane: detailPane }),
+      Pane.Register({ pane: missingPane }),
     ],
   } as unknown as LoadedPlugin,
 ];
@@ -158,5 +172,27 @@ describe("Miller columns on a phone", () => {
     expect(screen.getByText("list body")).toBeTruthy();
     expect(screen.getByText("detail body")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
+  });
+
+  it("a pane that is not found still leads with Back named after its parent", () => {
+    asPhone(true);
+    store.restoreRoute([
+      { paneId: "stack-list", params: {} },
+      { paneId: "stack-missing", params: { id: "9" } },
+    ]);
+    renderColumns();
+    expect(screen.getByText("Not Found")).toBeTruthy();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Back to Tasks" }));
+    });
+    expect(store.getRoute().map((s) => s.paneId)).toEqual(["stack-list"]);
+  });
+
+  it("a pane that is not found at the route's head leads with Back to its declared parent", () => {
+    asPhone(true);
+    store.restoreRoute([{ paneId: "stack-missing", params: { id: "9" } }]);
+    renderColumns();
+    expect(screen.getByText("Not Found")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Tasks" })).toBeTruthy();
   });
 });

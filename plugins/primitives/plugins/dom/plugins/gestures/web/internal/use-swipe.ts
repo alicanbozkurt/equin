@@ -2,6 +2,8 @@ import { useEffect, type RefObject } from "react";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import {
   createSwipeTracker,
+  swipeAxisOf,
+  touchActionAllows,
   type SwipeDirection,
   type SwipeEdge,
   type SwipePoint,
@@ -30,6 +32,37 @@ export interface UseSwipeOptions {
   onSwipe(direction: SwipeDirection): void;
   /** Released short and slow, or a second finger joined: spring back. */
   onCancel?(): void;
+}
+
+/**
+ * The `touchstart`s a swipe took. One touch is one swipe: listeners run from
+ * the touch's target outwards, so the innermost swipe that takes a touch has
+ * it, and an outer one (the stack around an embedded app's own stack) stands
+ * down — never two Backs on one finger.
+ */
+const taken = new WeakSet<Event>();
+
+/**
+ * Whether a touch on `start` may pan on `axis`: every element from it up to
+ * `within` (exclusive; the root when omitted) must allow it — the effective
+ * `touch-action` is their intersection. When not, something on the way keeps
+ * those drags for itself (a map, a canvas, a slider): the browser does not
+ * scroll for it, and a swipe over it is that element's, not the swipe's.
+ */
+export function touchMayPan(
+  start: EventTarget | null,
+  axis: "x" | "y",
+  within?: Element,
+): boolean {
+  for (
+    let node = start instanceof Element ? start : null;
+    node !== null && node !== within;
+    node = node.parentElement
+  ) {
+    if (!touchActionAllows(getComputedStyle(node).touchAction, axis))
+      return false;
+  }
+  return true;
 }
 
 function sample(t: Touch, time: number): SwipePoint {
@@ -65,6 +98,7 @@ export function useSwipe(
     const el = ref.current;
     if (!enabled || !el) return;
     const tracker = createSwipeTracker({ axis, edge, edgeWidth });
+    const swipeAxis = swipeAxisOf({ axis, edge });
     let id: number | null = null;
     let swiping = false;
 
@@ -88,7 +122,17 @@ export function useSwipe(
       const t = e.changedTouches[0];
       if (!t) return;
       const box = (latest.current.measure?.() ?? el).getBoundingClientRect();
-      id = tracker.start(sample(t, e.timeStamp), box) ? t.identifier : null;
+      id = null;
+      if (!tracker.start(sample(t, e.timeStamp), box)) return;
+      // The swiped element's own `touch-action` is not asked: a grabber that
+      // IS the swipe claims its touches for it.
+      if (taken.has(e) || !touchMayPan(e.target, swipeAxis, el)) {
+        // Not ours: forget the start, so the next move is not read against it.
+        tracker.end(null);
+        return;
+      }
+      taken.add(e);
+      id = t.identifier;
     };
 
     const own = (list: TouchList): Touch | null => {

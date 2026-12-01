@@ -267,6 +267,91 @@ function NamedBack({
 }
 
 /**
+ * A pane header's leading controls, shared by every header a pane shows —
+ * `PaneChrome`'s and the resolve guard's (Loading / Couldn't load / Not
+ * Found), so a pane that never resolves still has its way out:
+ *
+ * - `surfaceControl`: the surface's leading control (the sidebar toggle), when
+ *   this header is the surface's top-left chrome.
+ * - `back`: Back, painted alone (full-pane, a phone's stack: up to the pane it
+ *   came from) or in columns after taking its app's navigator column over. In
+ *   a stack it is named after where it goes ("‹ Tasks"), and it is published
+ *   to the layout (`publishBack`) so the stack's edge swipe runs the same one.
+ * - `lead`: the two as a bar's lead — in a stack, Back alone when there is
+ *   one (the toggle is back on the stack's root).
+ *
+ * A `card` header keeps the bare arrow (its title is what its room is for)
+ * and draws `surfaceControl` and `back` itself.
+ */
+export function usePaneLead(
+  pane: AnyPane,
+  presentation: "bar" | "card" = "bar",
+): { surfaceControl: ReactNode; back: ReactNode; lead: ReactNode } {
+  const chrome = pane._internal.chrome;
+  const layoutCtx = useContext(PaneLayoutContext);
+  const { contentOwnsTopChrome, leadingControl } =
+    useContext(SurfaceChromeContext);
+  const doBack = pane.useBack();
+  const toNavigator = pane.useReturnToNavigator();
+  // Surface-edge chrome: only when this pane header IS the surface's top chrome.
+  // The first top-row header hosts the leading control (sidebar toggle).
+  const showLeading =
+    contentOwnsTopChrome && layoutCtx?.atSurfaceStart && leadingControl != null;
+  // Painted alone (full-pane), a child pane's way out is BACK to its parent —
+  // leading, like a browser's — not a × closing a column beside it.
+  const ancestorsHidden = layoutCtx?.ancestorsHidden === true;
+  // ONE Back, for both ways a pane stands where something it came from stood:
+  // painted alone, its parent is hidden (up to it); in columns, it took its
+  // app's navigator column over in another app's surface (swap it back).
+  const backAction = ancestorsHidden
+    ? chrome.close
+      ? doBack
+      : null
+    : toNavigator;
+  // A stack (a phone) names where Back goes — "‹ Tasks" — and Back alone
+  // leads: one pane at a time, the way out of a child is up, and the sidebar
+  // toggle is back on the stack's root.
+  const stack = layoutCtx?.stack === true;
+  const destination = useBackDestination(pane._internal);
+  // The layout's own Back gesture (the stack's edge swipe) runs this Back.
+  const publishBack = layoutCtx?.publishBack;
+  useEffect(() => {
+    if (!publishBack) return;
+    publishBack(backAction);
+    return () => publishBack(null);
+  }, [publishBack, backAction]);
+  const named = stack && destination !== null && presentation !== "card";
+  const back = !backAction ? null : named && destination ? (
+    <NamedBack
+      // usePaneTitle runs the destination pane's own title hook: a new
+      // destination pane is a new component.
+      key={destination.pane.id}
+      to={destination}
+      onBack={backAction}
+    />
+  ) : (
+    <PaneIconAction
+      label="Back"
+      icon={arrowBackIcon}
+      onClick={(e) => backAction(gestureOf(e))}
+    />
+  );
+  const surfaceControl = showLeading ? leadingControl : null;
+  const leading = showLeading && !(stack && back !== null);
+  const lead =
+    leading || back !== null ? (
+      // The lead control's glyph, not its button box, stands on the pane
+      // edge: `px-chrome-pane` pulls this box left by the icon button's own
+      // inset.
+      <Line data-pane-lead="" className="gap-sm">
+        {leading && leadingControl}
+        {back}
+      </Line>
+    ) : null;
+  return { surfaceControl, back, lead };
+}
+
+/**
  * The standard pane header: ONE overflow-collapsing bar rendering the pane's
  * one header slot, then an optional expand button and a × close button. The
  * close button is shown by default for panes with a parent (opt out via
@@ -295,79 +380,19 @@ export function PaneChrome({
 }: PaneChromeProps) {
   const contentInset = inset === "content";
   const documentRegion = inset === "document" ? DOCUMENT_REGION : undefined;
-  const chrome = pane._internal.chrome;
   const entry = usePaneEntry(pane._internal);
   const layoutCtx = useContext(PaneLayoutContext);
-  const { contentOwnsTopChrome, leadingControl } =
-    useContext(SurfaceChromeContext);
   // Only the header's own double-click maximizes: not one bubbled through React
   // from a popover opened in it, nor one picking a word in its text entry.
   const onHeaderDoubleClick = (e: MouseEvent) => {
     if (isChromeGesture(e)) layoutCtx?.onDoubleClickHeader();
   };
-  const doBack = pane.useBack();
-  const toNavigator = pane.useReturnToNavigator();
   const titleValue = useMemo<PaneTitleValue>(
     () => ({ pane: pane._internal, entry }),
     [pane, entry],
   );
-  // Surface-edge chrome: only when this pane header IS the surface's top chrome.
-  // The first top-row header hosts the leading control (sidebar toggle); the
-  // last reserves the floating-action-bar safe area on its right.
-  const showLeading =
-    contentOwnsTopChrome && layoutCtx?.atSurfaceStart && leadingControl != null;
   const reserveEnd = useReservesFloatingBar();
-  // Painted alone (full-pane), a child pane's way out is BACK to its parent —
-  // leading, like a browser's — not a × closing a column beside it. And a
-  // same-app promote has nothing on screen to detach from (PromoteControl).
-  const ancestorsHidden = layoutCtx?.ancestorsHidden === true;
-  // ONE Back, for both ways a pane stands where something it came from stood:
-  // painted alone, its parent is hidden (up to it); in columns, it took its
-  // app's navigator column over in another app's surface (swap it back).
-  const backAction = ancestorsHidden
-    ? chrome.close
-      ? doBack
-      : null
-    : toNavigator;
-  // A stack (a phone) names where Back goes — "‹ Tasks" — and Back alone
-  // leads: one pane at a time, the way out of a child is up, and the sidebar
-  // toggle is back on the stack's root.
-  const stack = layoutCtx?.stack === true;
-  const destination = useBackDestination(pane._internal);
-  // The layout's own Back gesture (the stack's edge swipe) runs this Back.
-  const publishBack = layoutCtx?.publishBack;
-  useEffect(() => {
-    if (!publishBack) return;
-    publishBack(backAction);
-    return () => publishBack(null);
-  }, [publishBack, backAction]);
-  // The header's leading controls: the surface's (sidebar toggle) and Back.
-  // A card header is a compact row floating over a canvas: its title is
-  // what the room is for, so its Back stays the bare arrow.
-  const named = stack && destination !== null && presentation !== "card";
-  const back = !backAction ? null : named && destination ? (
-    <NamedBack
-      // usePaneTitle runs the destination pane's own title hook: a new
-      // destination pane is a new component.
-      key={destination.pane.id}
-      to={destination}
-      onBack={backAction}
-    />
-  ) : (
-    <PaneIconAction
-      label="Back"
-      icon={arrowBackIcon}
-      onClick={(e) => backAction(gestureOf(e))}
-    />
-  );
-  const leading = showLeading && !(stack && back !== null);
-  const lead =
-    leading || back !== null ? (
-      <>
-        {leading && leadingControl}
-        {back}
-      </>
-    ) : null;
+  const { surfaceControl, back, lead } = usePaneLead(pane, presentation);
   // `atTop` is only ever true for a floating header resting over the top of the
   // body — nothing below it to separate, so the rule goes.
   const header = (atTop: boolean) => (
@@ -386,14 +411,7 @@ export function PaneChrome({
       onDoubleClick={onHeaderDoubleClick}
       {...layoutCtx?.dragHandleProps}
     >
-      {lead === null ? null : (
-        // The lead control's glyph, not its button box, stands on the pane
-        // edge: `px-chrome-pane` pulls this box left by the icon button's own
-        // inset.
-        <Line data-pane-lead="" className="gap-sm">
-          {lead}
-        </Line>
-      )}
+      {lead}
       {/* The bar IS the row's grow cell (`min-w-0 flex-1`), which is why
               there is no `Fill` beside it: a second claimant on the same slack
               breaks the one contract the primitive has. Which is also why
@@ -476,7 +494,7 @@ export function PaneChrome({
               onDoubleClick={onHeaderDoubleClick}
             >
               <ControlSizeProvider size="sm">
-                {showLeading && leadingControl}
+                {surfaceControl}
                 {back}
                 <PaneTitleContext.Provider value={titleValue}>
                   {/* Each item is its own box (a hidden one leaves no gap). */}

@@ -42,6 +42,13 @@ is what keeps every such control agreeing on what a ⌘-click means.
   at an app path (open-app's button, whose default flips between a browser tab
   on another origin and a framed pane). Prefer `linkProps`.
 
+- `onLinkFollowed(container, cb)`: a link followed HERE (a plain or ⌥
+  click, not ⌘/middle to a new tab) dispatches a bubbling DOM event on its
+  control before the open runs, whether or not the open changes anything (the
+  entry already open, a row into another app). For a surface done once its
+  user picks somewhere to go: ui-kit's phone sidebar drawer closes on it. DOM
+  bubbling, so a menu portalled out of the container is not inside it.
+
 ## ⌥/Alt-click: keep the others — the `Gesture`
 
 `LinkTarget.open(gesture)` takes a REQUIRED `Gesture` (`{ keepOthers }`, read
@@ -152,6 +159,7 @@ resolver returning one. Fix: spread `openPane.link(…)`, or pass `openPane.to(�
     - `gestureOf`
     - `linkGestureProps`
     - `linkProps`
+    - `onLinkFollowed`
     - `openInBrowserTab`
 - Cross-plugin:
   - Imported by: 91 plugins — full list in [REFERENCE.md](./REFERENCE.md)

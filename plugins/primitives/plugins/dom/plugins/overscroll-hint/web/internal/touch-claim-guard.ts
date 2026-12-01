@@ -23,7 +23,7 @@
  * in the message), and the drag runs exactly as it would have.
  */
 import { describeElement } from "@plugins/primitives/plugins/css/plugins/viewport-overlay/web";
-import { touchMayPan } from "./touch-action";
+import { touchMayPan } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
 
 /** A touch drag captured an element that never claimed its touch. */
 export class UnclaimedTouchDragError extends Error {

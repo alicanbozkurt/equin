@@ -27,7 +27,7 @@ import {
 } from "./bounce-surface";
 import { createPullRefresh, type PullRefreshHost } from "./pull-refresh";
 import { createRubberBand, type RubberBand } from "./rubber-band";
-import { touchMayPan } from "./touch-action";
+import { touchMayPan } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
 
 /** Minimum dominant-axis delta (px) for a frame's batch to count. */
 const MIN_DELTA = 2;

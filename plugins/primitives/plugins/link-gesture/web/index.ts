@@ -7,6 +7,7 @@ export {
   gestureOf,
   linkGestureProps,
   linkProps,
+  onLinkFollowed,
   openInBrowserTab,
   type LinkGestureProps,
 } from "./internal/link-gesture";

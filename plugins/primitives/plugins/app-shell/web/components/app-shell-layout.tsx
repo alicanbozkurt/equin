@@ -186,11 +186,14 @@ function useSlotHasContributions(slot: SlotHandle | undefined): boolean {
 
 /**
  * On a phone the sidebar is a drawer over the page, and picking something in
- * it is done with it: any change of the surface's route (or its index pane's
- * params) closes it. Read off the route store, not the click, so every way a
- * row navigates — a nav entry, a tree row, a link in a custom section —
- * closes it, and a row that does not navigate (expanding a tree branch) does
- * not. Rendered inside the sidebar, where `useSidebar` has its provider.
+ * it is done with it. The drawer itself closes on any link followed in it
+ * (ui-kit's `Sidebar`, through link-gesture's `onLinkFollowed`) — the entry
+ * already open and a row into another app included, which change nothing
+ * here. This covers the rest: any change of the surface's route (or its index
+ * pane's params) made from the drawer by a plain action rather than a link (a
+ * New page button). A row that does not navigate (expanding a tree branch)
+ * closes neither. Rendered inside the sidebar, where `useSidebar` has its
+ * provider.
  */
 function CloseDrawerOnNavigate() {
   const { isMobile, openMobile, setOpenMobile } = useSidebar();

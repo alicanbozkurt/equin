@@ -1,4 +1,3 @@
-import { gestureOf } from "@plugins/primitives/plugins/link-gesture/web";
 import { Bar } from "@plugins/primitives/plugins/bar/web";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
@@ -10,11 +9,8 @@ import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { segmentRequiredParamNames } from "../../core";
 import { paneObjectFor, type PaneInternal, type ResolveHook } from "../pane";
-import { PaneIconAction } from "./pane-icon-action";
-import { PromoteControl } from "./promote-control";
-import { symbol } from "@plugins/ui/plugins/icons/core";
-
-const closeIcon = symbol("close");
+import { useReservesFloatingBar } from "../reserves-floating-bar";
+import { PaneEndControls, usePaneLead } from "./pane-chrome";
 
 interface Props {
   pane: PaneInternal;
@@ -135,11 +131,13 @@ function StickyResolveGuard({
 
 /**
  * Minimal chrome header for resolve-guard fallback states (Loading /
- * Couldn't load / Not Found). The resolved resource is absent, so the real pane component — and
- * its `Actions` contributions — never render. We still want the standard
- * navigation controls (promote and especially × close) so the pane can be
- * dismissed. Mirrors `PaneChrome`'s control logic and gating but omits the
- * actions slot, which has no resource to act on.
+ * Couldn't load / Not Found). The resolved resource is absent, so the real
+ * pane component — and its `Actions` contributions — never render. The header
+ * still carries every way out the pane's own would: its leading controls
+ * (`usePaneLead` — the sidebar toggle, Back, named in a phone's stack and run
+ * by its edge swipe too) and its end controls (`PaneEndControls` — promote, ×
+ * close in columns), and reserves the floating action bar's room. Only the
+ * actions slot is left out: it has no resource to act on.
  */
 function FallbackChrome({
   pane,
@@ -151,25 +149,19 @@ function FallbackChrome({
   children: ReactNode;
 }) {
   const paneObject = paneObjectFor(pane);
-  const chrome = pane.chrome;
-  const doClose = paneObject.useClose();
+  const { lead } = usePaneLead(paneObject);
+  const reserveEnd = useReservesFloatingBar();
   return (
     <Column
       className="h-full"
       header={
-        <Bar tier="pane">
+        <Bar tier="pane" endSafeArea={reserveEnd}>
+          {lead}
           <Text as="span" variant="label" tone="muted" className="truncate">
             {title}
           </Text>
           <Stack direction="row" align="center" gap="sm" className="ml-auto">
-            <PromoteControl pane={paneObject} ancestorsHidden={false} />
-            {chrome.close && doClose && (
-              <PaneIconAction
-                label="Close"
-                icon={closeIcon}
-                onClick={(e) => doClose(gestureOf(e))}
-              />
-            )}
+            <PaneEndControls pane={paneObject} />
           </Stack>
         </Bar>
       }

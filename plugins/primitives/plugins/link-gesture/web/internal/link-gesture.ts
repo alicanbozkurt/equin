@@ -206,10 +206,13 @@ export function linkGestureProps(
         // here, in place — never the document navigation the anchor would
         // otherwise run, which reloads the app and loses its tab state.
         e.preventDefault();
+        announceFollowed(e);
         open({ elsewhere: false, gesture: gestureOf(e) });
         return;
       }
-      open({ elsewhere: e.metaKey || e.ctrlKey, gesture: gestureOf(e) });
+      const elsewhere = e.metaKey || e.ctrlKey;
+      if (!elsewhere) announceFollowed(e);
+      open({ elsewhere, gesture: gestureOf(e) });
     },
     onAuxClick(e) {
       if (e.button !== 1) return;
@@ -226,6 +229,38 @@ export function linkGestureProps(
       if (e.button === 1 && !isRealLink(e)) e.preventDefault();
     },
   };
+}
+
+/** The DOM event a link followed here dispatches on its control. */
+const LINK_FOLLOWED = "equin:link-followed";
+
+/**
+ * Tell the page a link was followed HERE (a plain click, not ⌘/middle-click
+ * to a new tab): a bubbling DOM event on the control, dispatched before the
+ * open runs, while the control is still in the document. Whether the open
+ * changes anything does not matter — the user picked a destination, even the
+ * one already on screen, or one in another app.
+ */
+function announceFollowed(e: MouseEvent): void {
+  const el = e.currentTarget;
+  if (el instanceof EventTarget)
+    el.dispatchEvent(new Event(LINK_FOLLOWED, { bubbles: true }));
+}
+
+/**
+ * Run `listener` whenever a link inside `container` (in the DOM tree — a menu
+ * portalled out of it is not inside) is followed here, by any of this
+ * module's props (`linkProps`, `activationProps`, `linkGestureProps`, and so
+ * `openPane.link` and `appLinkProps`). For a surface that is done once its
+ * user picks somewhere to go: a phone's sidebar drawer. Returns the
+ * unsubscribe.
+ */
+export function onLinkFollowed(
+  container: EventTarget,
+  listener: () => void,
+): () => void {
+  container.addEventListener(LINK_FOLLOWED, listener);
+  return () => container.removeEventListener(LINK_FOLLOWED, listener);
 }
 
 /**

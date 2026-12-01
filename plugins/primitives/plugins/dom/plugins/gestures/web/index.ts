@@ -10,7 +10,11 @@ export {
   isHoldOwned,
   type HoldOwnerProps,
 } from "./internal/hold-owner";
-export { useSwipe, type UseSwipeOptions } from "./internal/use-swipe";
+export {
+  touchMayPan,
+  useSwipe,
+  type UseSwipeOptions,
+} from "./internal/use-swipe";
 
 export default {
   description:

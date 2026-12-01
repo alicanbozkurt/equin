@@ -66,7 +66,8 @@ const FLICK_MIN = 3 * PRESS_SLOP;
 const VELOCITY_WINDOW_MS = 100;
 const DEFAULT_EDGE_WIDTH = 24;
 
-function axisOf(options: SwipeOptions): "x" | "y" {
+/** The axis a swipe runs along: its edge's, else the one it names. */
+export function swipeAxisOf(options: SwipeOptions): "x" | "y" {
   if (options.edge === "left" || options.edge === "right") return "x";
   if (options.edge === "top" || options.edge === "bottom") return "y";
   if (options.axis === undefined)
@@ -108,7 +109,7 @@ function startsAtEdge(
  * flick faster than {@link SWIPE_COMMIT_VELOCITY} in the direction travelled.
  */
 export function createSwipeTracker(options: SwipeOptions) {
-  const axis = axisOf(options);
+  const axis = swipeAxisOf(options);
   const sign = options.edge === undefined ? null : inward(options.edge);
   const edgeWidth = options.edgeWidth ?? DEFAULT_EDGE_WIDTH;
 
@@ -204,3 +205,25 @@ export function createSwipeTracker(options: SwipeOptions) {
 }
 
 export type SwipeTracker = ReturnType<typeof createSwipeTracker>;
+
+/**
+ * Whether one computed `touch-action` value lets the browser pan on `axis` —
+ * the browser's own word for whose drags these are. An element that forbids
+ * it (a dial, a slider, a canvas, a map — `none`, or `pan-y` for a sideways
+ * drag) keeps those drags for itself: the browser never scrolls for them, and
+ * a swipe must not take them either. Empty (no value computed) is `auto`.
+ */
+export function touchActionAllows(value: string, axis: "x" | "y"): boolean {
+  const tokens = value.trim().split(/\s+/);
+  if (
+    tokens[0] === "" ||
+    tokens.includes("auto") ||
+    tokens.includes("manipulation")
+  )
+    return true;
+  const pans =
+    axis === "x"
+      ? ["pan-x", "pan-left", "pan-right"]
+      : ["pan-y", "pan-up", "pan-down"];
+  return tokens.some((t) => pans.includes(t));
+}

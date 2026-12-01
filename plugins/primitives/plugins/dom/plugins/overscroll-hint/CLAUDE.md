@@ -181,6 +181,7 @@ mount after boot resolves).
     - `primitives/css/center.Center`
     - `primitives/css/viewport-overlay.describeElement`
     - `primitives/css/viewport-overlay.ViewportOverlay`
+    - `primitives/dom/gestures.touchMayPan`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --popover`
