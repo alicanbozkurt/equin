@@ -97,6 +97,15 @@ interface Ring {
   set: (b: Block) => boolean;
 }
 
+/** A stable number in [0, 1) for a pair of ids. */
+function hash01(a: number, b: number): number {
+  let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35);
+  x ^= x >>> 15;
+  x = Math.imul(x, 0x27d4eb2d);
+  x ^= x >>> 13;
+  return (x >>> 0) / 4294967296;
+}
+
 const C30 = Math.cos(Math.PI / 6);
 const S30 = 0.5;
 /** The inset between neighbouring bricks. */
@@ -208,14 +217,66 @@ export function mountScene(opts: SceneOptions): Scene {
     }
     return v;
   };
-  // the personal system is named once, on the left-most piece of its shared ground (text running out into the
-  // open, away from the app names): its apps keep their plain names
+  /**
+   * What an app would ship with on its own: its tower and the shared bricks around it it uses — the builds'
+   * rule (every brick close by, fewer and fewer further out), drawn from a hash of (brick, app) rather than the
+   * world's random stream, so it is the same on every hover and leaves the world's draws alone.
+   */
+  const ships = new Map<
+    number,
+    { test: (b: Block) => boolean; count: number }
+  >();
+  function shipsOf(T: Tower) {
+    let got = ships.get(T.id);
+    if (!got) {
+      const sel = new Uint8Array(blocks.length);
+      let count = 0;
+      for (const b of blocks) {
+        let s = false;
+        if (b.role === "removed" || b.role === "swapOld") s = false;
+        else if (b.group >= 0) s = b.group === T.id;
+        else {
+          const d =
+            Math.max(
+              Math.abs(b.x + b.w / 2 - T.cx),
+              Math.abs(b.y + b.d / 2 - T.cy),
+            ) -
+            T.S / 2;
+          s = d < 2.5 || (d < 9 && hash01(b.i, T.id) < 0.3 * (1 - d / 9));
+        }
+        if (s) {
+          sel[b.i] = 1;
+          count++;
+        }
+      }
+      got = { test: (b) => sel[b.i] === 1, count };
+      ships.set(T.id, got);
+    }
+    return got;
+  }
+  // the personal system is named once, on the left-most piece of its main mass of shared ground (text running
+  // out into the open, away from the app names; never a stray brick off the edge): its apps keep their plain names
   let mine: Block | null = null;
   {
     const S = builds[LAST]!.sel;
+    const ground = blocks.filter((b) => S[b.i] && b.group < 0);
+    // how surrounded a brick is by the selection: a stray one has few selected neighbours
+    const around = ground.map((b) => {
+      let k = 0;
+      for (const o of ground)
+        if (
+          Math.hypot(
+            o.x + o.w / 2 - b.x - b.w / 2,
+            o.y + o.d / 2 - b.y - b.d / 2,
+          ) < 4
+        )
+          k++;
+      return k;
+    });
+    const dense = 0.6 * Math.max(0, ...around);
     let best = -1e9;
-    for (const b of blocks) {
-      if (!S[b.i] || b.group >= 0) continue;
+    for (const [j, b] of ground.entries()) {
+      if (around[j]! < dense) continue;
       const bx = b.x + b.w / 2;
       const by = b.y + b.d / 2;
       const score = by - bx + 0.2 * (bx + by) + b.z;
@@ -470,6 +531,9 @@ export function mountScene(opts: SceneOptions): Scene {
   let hovK = 0;
   let hovTest: (b: Block) => boolean = () => false;
   let hovName = "";
+  /** The app whose own build the pointer shows, and how many plugins it has. */
+  let hovApp: Tower | null = null;
+  let hovCount = 0;
   let hovGloss = "";
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -566,6 +630,7 @@ export function mountScene(opts: SceneOptions): Scene {
   }
   function hover(p: number) {
     let key = "";
+    hovApp = null;
     const n = mouse && !parked ? pickBlock(mouse[0], mouse[1]) : -1;
     if (n >= 0) {
       const b = blocks[n]!;
@@ -576,6 +641,16 @@ export function mountScene(opts: SceneOptions): Scene {
         hovTest = (o) => o.role === "removed";
         hovName = "";
         hovGloss = "";
+      } else if (T && p >= BUILD_AT) {
+        // once the builds show, an app answers with what it would ship with on its own
+        const S = shipsOf(T);
+        key = `a${T.id}`;
+        hovTest = S.test;
+        // its own name says it (an unnamed tower gets the hover label)
+        hovName = T.name ? "" : `${S.count} plugins`;
+        hovGloss = T.name ? "" : "to ship this app on its own";
+        hovApp = T;
+        hovCount = S.count;
       } else if (T && p >= 1.5) {
         const cut = p > 3.4;
         key = `t${T.id}${cut ? "x" : ""}`;
@@ -602,7 +677,7 @@ export function mountScene(opts: SceneOptions): Scene {
         hovName = "The shared foundation";
         hovGloss = "used by every app";
       }
-      // once the builds show, the ground is what they pick from: only an app answers the pointer
+      // once the builds show, the ground is what they pick from: only an app answers the pointer, with its own build
     }
     if (key !== hovKey) {
       // moving from one thing to the next: no blink through dark
@@ -744,7 +819,9 @@ export function mountScene(opts: SceneOptions): Scene {
         }
       }
       // what is under the pointer lights up, the rest steps back
-      if (hovK > 0) lit *= b.hov ? 1 + 0.9 * hovK : 1 - 0.45 * hovK;
+      // (an app's own build against the builds' orange: the rest steps further back)
+      if (hovK > 0)
+        lit *= b.hov ? 1 + 0.9 * hovK : 1 - (hovApp ? 0.65 : 0.45) * hovK;
       let cr = blockR * sh;
       let cg = blockG * sh;
       let cb = blockB * sh;
@@ -937,9 +1014,15 @@ export function mountScene(opts: SceneOptions): Scene {
         l.tint = tint;
         l.el.style.setProperty("--lit", String(tint));
       }
+      // the app under the pointer names its own build, and shows whatever the build lit
+      const mineHov = hovApp === t && hovK > 0;
+      if (mineHov) a = Math.max(a, shown * hovK);
       // the lighter build of an app is named so, on the apps it lights
-      const text =
-        by >= 0 && builds[by]!.lite ? `${full} (light version)` : full;
+      const text = mineHov
+        ? `${full} · ${hovCount} plugins on its own`
+        : by >= 0 && builds[by]!.lite
+          ? `${full} (light version)`
+          : full;
       if (l.name.textContent !== text) {
         l.name.textContent = text;
         l.w = 0;
@@ -947,7 +1030,7 @@ export function mountScene(opts: SceneOptions): Scene {
       wants.push({
         n,
         a,
-        lit,
+        lit: mineHov ? 2 : lit,
         x: PX(t.tip[0], t.tip[1]),
         y: PY(t.tip[0], t.tip[1], t.tip[2] - (t === CH ? 1 : 0) + 0.15),
       });
@@ -984,7 +1067,13 @@ export function mountScene(opts: SceneOptions): Scene {
         l.h = l.el.offsetHeight;
       }
       let side: boolean | null = null;
-      for (const s of [left, !left]) {
+      // a side that runs off the stage is tried last (the label would slide off its dot)
+      const fits = (s: boolean) => {
+        const x0 = s ? w.x - l.w + 3 : w.x - 3;
+        return x0 >= 8 && x0 + l.w <= W - 8;
+      };
+      const sides = !fits(left) && fits(!left) ? [!left, left] : [left, !left];
+      for (const s of sides) {
         const x0 = s ? w.x - l.w + 3 : w.x - 3;
         const y0 = w.y - l.h / 2;
         let clear = true;

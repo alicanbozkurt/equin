@@ -35,8 +35,10 @@ at the options picked on it: `block: #63a5f8`, `swap: #fb923c`,
   version)"). The personal system's apps keep plain names and the system is
   named once, by its own orange legend ("Your own system"). The first build
   lights while Standalone's card comes in, so it is whole as the card sticks.
-  Once the builds show, the shared ground no longer answers the pointer (only
-  an app does).
+  Once the builds show, the shared ground no longer answers the pointer: an
+  app does, with what it would ship with on its own (its tower and the shared
+  bricks it uses, by the builds' rule from a hash rather than the world's
+  random stream), its name saying how many plugins that is.
 - A brick turns ghost (edges only) through a fine dither, never in one frame
   (`renderer.ts`, the face shader).
 - Where every brick is, is a pure function of p. Only the light plays on its
