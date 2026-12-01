@@ -9,6 +9,7 @@ import {
   type PointerSensorOptions,
   type SensorDescriptor,
   type SensorOptions,
+  type SensorProps,
   type TouchSensorOptions,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
@@ -16,6 +17,7 @@ import { isChromeGesture } from "@plugins/primitives/plugins/dom/plugins/gesture
 import {
   claimPress,
   isHoldOwned,
+  pickUpByTouch,
 } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
 import { DRAG_ACTIVATION } from "@plugins/primitives/plugins/dom/plugins/gestures/core";
 import {
@@ -70,6 +72,10 @@ const KEYBOARD_OPTIONS: KeyboardSensorOptions = {
  *   for that; a touch laptop whose mouse hovers drags by mouse only.
  * - **Keyboard** — with `keyboard`, Space/Enter on the handle picks the item
  *   up and the arrows move it among sortable neighbours.
+ *
+ * A finger's hold that picks an item up says so (gestures' `pickUpByTouch`):
+ * a haptic tick where the device has one, and the item pops. A mouse's drag
+ * has neither.
  *
  * A finger's press on an item that owns its hold (gestures' `holdOwnerProps`
  * — a selectable row at rest, whose long-press selects) is not a drag: the
@@ -127,13 +133,13 @@ function chromePointerSensor(): typeof PointerSensor {
         isFingerPointer(props.event.pointerType);
       super(
         finger
-          ? {
+          ? pickingUp({
               ...props,
               options: {
                 ...props.options,
                 activationConstraint: DRAG_ACTIVATION.touch,
               },
-            }
+            })
           : props,
       );
     }
@@ -141,8 +147,27 @@ function chromePointerSensor(): typeof PointerSensor {
   return pointerClass;
 }
 
+/**
+ * A finger's sensor props that say when the hold picked the item up: gestures'
+ * `pickUpByTouch` on start (the tick, the ring of the press it claimed
+ * pulses, the item pops). Wrap the props of every sensor a finger drags with.
+ */
+function pickingUp<P extends SensorProps<unknown>>(props: P): P {
+  return {
+    ...props,
+    onStart: (coordinates) => {
+      pickUpByTouch(props.event, props.activeNode.node.current);
+      props.onStart(coordinates);
+    },
+  };
+}
+
 function chromeTouchSensor(): typeof TouchSensor {
   touchClass ??= class ChromeTouchSensor extends TouchSensor {
+    constructor(props: SensorProps<TouchSensorOptions>) {
+      super(pickingUp(props));
+    }
+
     static override activators = [
       {
         eventName: "onTouchStart" as const,

@@ -1,10 +1,17 @@
 import { isFingerPointer } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
+  DRAG_ACTIVATION,
   driftedPastSlop,
   LONG_PRESS_MS,
   nativeMenuAction,
   type PressPhase,
 } from "../../core";
+import {
+  hapticTick,
+  holdRing,
+  ringDragStart,
+  type HoldRing,
+} from "./hold-feedback";
 
 /**
  * Long-press opens the context menu — every one in the app, with nothing to
@@ -43,6 +50,12 @@ import {
  * hold themselves, and dnd-kit's pointer sensor cancels every `contextmenu`
  * while a pen press on a draggable is pending, which would read as a menu
  * opened.
+ *
+ * Every watched press is fed back (`hold-feedback`): a ring at the finger
+ * fills toward the moment the hold takes — the menu's, or the drag's when
+ * the drag sensor claimed the press — and pulses with a haptic tick when it
+ * takes (a menu opened by ours or by the browser's own `contextmenu`, here;
+ * a drag picked up, by `pickUpByTouch`).
  */
 
 /** The press being watched (one finger: a second one ends it). */
@@ -57,6 +70,10 @@ interface Press {
   timer: ReturnType<typeof setTimeout> | null;
   /** While claimed: puts the target's selection style back. */
   release: (() => void) | null;
+  /** The hold's ring at the finger. */
+  readonly ring: HoldRing;
+  /** The touch drag sensor claimed it: the hold picks an item up. */
+  drag: boolean;
 }
 
 /** The events this installer dispatched, so its own listener lets them pass. */
@@ -148,23 +165,36 @@ function fire(press: Press): void {
   // A target that left the document since the press began has no menu.
   if (!press.target.isConnected) {
     press.phase = "declined";
+    press.ring.settle("let-go");
     return;
   }
   press.target.dispatchEvent(menu);
   if (!menu.defaultPrevented) {
     press.phase = "declined";
+    press.ring.settle("let-go");
     return;
   }
   press.phase = "claimed";
+  tookHold(press);
   // The OS may already have begun selecting the word under the finger; and
   // nothing cancels the touch, so stop it beginning until the release.
   window.getSelection()?.removeAllRanges();
   press.release = holdSelection(press.target);
-  // A tick of haptics where the device has it (Android; iOS has no API).
-  // Chrome refuses — and logs an intervention — before the page's first
-  // activation, which a held finger is not yet.
-  if ("vibrate" in navigator && navigator.userActivation.hasBeenActive)
-    navigator.vibrate(10);
+}
+
+/** The hold took (a menu opened): the tick and the ring's pulse. */
+/** The press `start` began is a drag's (a drag sensor claimed it): no menu,
+ *  and its ring fills on the drag's timing until the sensor picks up. */
+function takeForDrag(press: Press, start: Event): void {
+  stop(press, "taken");
+  press.drag = true;
+  press.ring.retime(DRAG_ACTIVATION.touch.delay);
+  ringDragStart(start, press.ring);
+}
+
+function tookHold(press: Press): void {
+  hapticTick();
+  press.ring.settle("took");
 }
 
 export function installLongPressMenu(): () => void {
@@ -172,12 +202,14 @@ export function installLongPressMenu(): () => void {
   /** The release of a press whose menu opened, until its click is eaten. */
   let eatClick: { readonly pointerId: number; readonly until: number } | null =
     null;
+  /** Whether a handler took the browser's own menu, read once it went by. */
+  let nativeCheck: ReturnType<typeof setTimeout> | undefined;
 
   // A touch's claim is on its `touchstart`, a later event than the press's
   // `pointerdown`: read as it bubbles to the window. (A pointerdown's claim is
-  // read at the timer, from the press itself.)
+  // read once that event went by — see onDown — and again at the timer.)
   const onPressStart = (e: Event): void => {
-    if (claimed.has(e) && current?.phase === "holding") stop(current, "taken");
+    if (claimed.has(e) && current?.phase === "holding") takeForDrag(current, e);
   };
 
   const onDown = (e: PointerEvent): void => {
@@ -186,6 +218,7 @@ export function installLongPressMenu(): () => void {
     if (current) {
       // A second finger: a pinch or a two-finger scroll, never a long-press.
       stop(current, "taken");
+      current.ring.settle("let-go");
       if (e.pointerId !== current.pointerId) return;
     }
     current = null;
@@ -195,24 +228,40 @@ export function installLongPressMenu(): () => void {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (!e.isPrimary || !(e.target instanceof Element)) return;
     if (inTextEntry(e.target)) return;
+    const start = { x: e.clientX, y: e.clientY };
+    const ring = holdRing(start, LONG_PRESS_MS);
     const press: Press = {
       pointerId: e.pointerId,
       down: e,
-      start: { x: e.clientX, y: e.clientY },
+      start,
       target: e.target,
       phase: "holding",
       timer: null,
       release: null,
+      ring,
+      drag: false,
     };
     press.timer = setTimeout(() => fire(press), LONG_PRESS_MS);
     current = press;
+    // A mouse acting as a finger: a drag sensor claims this very pointerdown
+    // as it bubbles through React, after this capture listener. Read it once
+    // the event went by, so the drag's ring fills on the drag's timing.
+    if (e.pointerType !== "touch")
+      setTimeout(() => {
+        if (claimed.has(e) && press.phase === "holding") takeForDrag(press, e);
+      }, 0);
   };
 
   const onMove = (e: PointerEvent): void => {
-    if (current?.pointerId !== e.pointerId || current.phase !== "holding")
+    if (current?.pointerId !== e.pointerId) return;
+    // A drag's hold drifting is the sensor's scroll too (same slop).
+    const watched =
+      current.phase === "holding" ||
+      (current.phase === "taken" && current.drag);
+    if (!watched || !driftedPastSlop(current.start, e.clientX, e.clientY))
       return;
-    if (driftedPastSlop(current.start, e.clientX, e.clientY))
-      stop(current, "moved");
+    current.ring.settle("let-go");
+    if (current.phase === "holding") stop(current, "moved");
   };
 
   const onEnd = (e: PointerEvent): void => {
@@ -225,6 +274,7 @@ export function installLongPressMenu(): () => void {
     // Released: the press is over (any phase but "claimed" puts the
     // target's selection style back).
     stop(current, current.phase === "claimed" ? "declined" : "moved");
+    current.ring.settle("let-go");
     current = null;
   };
 
@@ -235,6 +285,14 @@ export function installLongPressMenu(): () => void {
     if (press.phase === "holding") {
       // The browser's own long-press menu, before ours: it is the one.
       stop(press, "native");
+      // Whether a handler took it is known once the event has gone through
+      // them all (React's root listener runs after this one, and a handler
+      // may stop it from reaching the window again).
+      nativeCheck = setTimeout(() => {
+        nativeCheck = undefined;
+        if (e.defaultPrevented) tookHold(press);
+        else press.ring.settle("let-go");
+      }, 0);
       return;
     }
     if (nativeMenuAction(press.phase) === "swallow") {
@@ -265,7 +323,11 @@ export function installLongPressMenu(): () => void {
   // Bubble, not capture: the drag sensor marks the event on its way up.
   window.addEventListener("touchstart", onPressStart, { passive: true });
   return () => {
-    if (current) stop(current, "taken");
+    clearTimeout(nativeCheck);
+    if (current) {
+      stop(current, "taken");
+      current.ring.settle("let-go");
+    }
     current = null;
     eatClick = null;
     window.removeEventListener("pointerdown", onDown, capture);

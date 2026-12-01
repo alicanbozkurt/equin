@@ -231,8 +231,8 @@ Design: [`research/2026-10-25-global-surface-motion.md`](../../../../../../resea
     - `useTransitionHold`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --primary`
-  - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives` ×10
+  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×11
     - `apps` ×6
     - `layouts` ×2
     - `map` ×2

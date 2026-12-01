@@ -27,6 +27,7 @@ hold.
 | A list a finger can reorder | nothing — every dnd-kit context mounts `sortable-list`'s `useDragSensors()` |
 | A swipe, or the edge swipe a stack goes Back with | `useSwipe(ref, { axis \| edge, onMove, onSwipe, onCancel })` |
 | Pinch-zoom and pan on a surface | `createPanZoom(handlers)` (core) |
+| A finger's hold to feel and look like it took | nothing — long-press and touch drag feed back themselves (below) |
 
 ## Long-press is a `contextmenu`
 
@@ -47,7 +48,7 @@ Exactly one `contextmenu` reaches the handlers per press:
   the click of that release (matched by pointer where the click names one;
   any new press forgets it). Until the release the pressed element neither
   selects text nor shows the OS callout (iOS would otherwise select the word
-  over the menu) — an inline style on that element, never on `<html>`. A haptic tick where the device has one.
+  over the menu) — an inline style on that element, never on `<html>`.
 - **Ours comes and nobody took it**: the browser's own long-press (text
   selection, a link preview) is left alone.
 
@@ -72,6 +73,44 @@ click.
 
 The pure decisions (the timings, the slop, which native event to swallow) are
 in `core/long-press.ts`; the installer is `web/internal/long-press-menu.ts`.
+
+## Hold feedback
+
+A held finger is told its hold took, as Android does
+(`web/internal/hold-feedback.ts`), for every long-press and every touch drag
+with nothing to wire:
+
+- **During the hold** — a ring at the finger (`--primary`), shown once the
+  press outlasts a tap (`HOLD_RING_SHOW_MS`, 150ms) and filling toward the
+  moment the hold takes: 450ms for a long-press, 250ms once the drag sensor
+  claimed the press. A drift past the slop, a second finger or a release
+  fades it.
+- **When it takes** — the ring pulses out and a haptic tick plays
+  (`navigator.vibrate(20)`): a menu opened by our `contextmenu` or by the
+  browser's own one (Android's, which can beat our timer — a handler took
+  it once the event went through every listener), or an item picked up.
+  Nobody took the long-press: the ring fades, no tick.
+- **A drag picked up** — the touch drag sensor calls
+  `pickUpByTouch(start, node)` with the press start it claimed: the tick,
+  the ring's pulse, and the item pops (scale 1 → 1.03 → 1, 220ms). A pop,
+  not a lift held for the drag: a list dragging a copy (rank-reorder's
+  `DragOverlay`) leaves its source row in place, which must not look picked
+  up, and dnd-kit measures nodes without undoing a `scale`.
+
+Reduced motion keeps the ring (opacity only) and drops the pulse and pop.
+Only a finger is fed back: the installer watches touch pointers and the drag
+sensor answers touch events, so a mouse never sees a ring nor feels a tick
+(an Android stylus sends touch events, and counts as a finger here).
+
+Where a tick cannot play:
+
+- **Before the page's first activation**, Chrome refuses `vibrate` (and logs
+  an intervention): the first hold on a fresh page has the ring only.
+- **iOS** has no `navigator.vibrate`. Its one haptic a page can cause — the
+  `<input type=checkbox switch>` toggle clicked through its label (iOS 18) —
+  requires a user activation since WebKit 288403@main (bug 285120), and a
+  held finger is none (a `touchstart` does not activate; the hold takes on a
+  timer). So iOS gets the visual cue only.
 
 ## Touch drag
 
@@ -135,10 +174,11 @@ wants it.
 
 ## Plugin reference
 
-- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimPress(start) stands it down on a press a touch drag takes). A finger is input-mode's isFingerPointer: a touch, or a mouse while Touch mode forces touch, so a laptop long-presses, holds-to-drag and swipes with its mouse. holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events (and by pointer events for a mouse acting as a finger) that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
+- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimPress(start) stands it down on a press a touch drag takes). A finger is input-mode's isFingerPointer: a touch, or a mouse while Touch mode forces touch, so a laptop long-presses, holds-to-drag and swipes with its mouse. Hold feedback: a ring at the finger fills toward the moment a hold takes and pulses with a haptic tick (navigator.vibrate; none on iOS) when a menu opens or a drag picks up; pickUpByTouch(start, node) — the drag sensor's pick-up: the tick and a brief pop of the item. holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events (and by pointer events for a mouse acting as a finger) that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
 - Web:
   - Contributes: `Core.Root` → `LongPressMenuRoot`
   - Uses:
+    - `primitives/css/motion.prefersReducedMotion`
     - `primitives/dom/input-mode.isFingerPointer`
     - `primitives/latest-ref.useLatestRef`
   - Exports (types):
@@ -148,9 +188,11 @@ wants it.
     - `claimPress`
     - `holdOwnerProps`
     - `isHoldOwned`
+    - `pickUpByTouch`
     - `touchMayPan`
     - `useSwipe`
 - Cross-plugin:
+  - Uses tokens: `ui/tokens/color-palette --primary`
   - Imported by:
     - `layouts/full-pane`
     - `primitives/css/ui-kit`

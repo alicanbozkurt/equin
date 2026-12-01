@@ -30,7 +30,8 @@ pointer the same way, with the timings from `primitives/dom/gestures`'
   A finger that moves at once is scrolling, and the list scrolls; once the
   hold activates, the sensor cancels the touch's moves so the page stays put
   under the drag, and it tells the long-press menu to stand down
-  (`claimPress`): a held drag never opens a context menu. A press on
+  (`claimPress`): a held drag never opens a context menu. The pick-up
+  ticks and pops the item (gestures' `pickUpByTouch`). A press on
   an item that owns its hold (gestures' `holdOwnerProps` — a selectable row
   at rest) is no drag: the long-press is the item's.
 - **A mouse acting as a finger** — while Touch mode forces touch in the window
@@ -102,6 +103,7 @@ items. Importing this barrel for an item would pull dnd-kit into that bundle.
     - `primitives/dom/gesture-origin.isChromeGesture`
     - `primitives/dom/gestures.claimPress`
     - `primitives/dom/gestures.isHoldOwned`
+    - `primitives/dom/gestures.pickUpByTouch`
     - `primitives/dom/input-mode.isFingerPointer`
     - `primitives/dom/input-mode.useIsTouch`
     - `primitives/sortable-list/deferred-item.ItemBindingProvider`

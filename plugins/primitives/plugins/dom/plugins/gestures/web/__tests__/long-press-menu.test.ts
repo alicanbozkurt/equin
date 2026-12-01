@@ -1,7 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { LONG_PRESS_MS } from "../../core";
 import { claimPress, installLongPressMenu } from "../internal/long-press-menu";
+import { HOLD_RING_SHOW_MS, pickUpByTouch } from "../internal/hold-feedback";
 
 let uninstall: () => void;
 let target: HTMLElement;
@@ -221,5 +230,121 @@ describe("a mouse while Touch mode forces touch", () => {
     target.dispatchEvent(pointer("pointerdown", { kind: "mouse" }));
     vi.advanceTimersByTime(LONG_PRESS_MS);
     expect(menus).toHaveLength(0);
+  });
+});
+
+describe("hold feedback", () => {
+  let vibrate: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, "vibrate", {
+      value: vibrate,
+      configurable: true,
+    });
+    Object.defineProperty(navigator, "userActivation", {
+      value: { hasBeenActive: true, isActive: false },
+      configurable: true,
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "vibrate");
+    Reflect.deleteProperty(navigator, "userActivation");
+  });
+
+  const ring = () => document.querySelector<HTMLElement>("[data-hold-ring]");
+
+  it("draws a ring at the finger once the press outlasts a tap", () => {
+    target.dispatchEvent(pointer("pointerdown", { x: 100, y: 200 }));
+    vi.advanceTimersByTime(HOLD_RING_SHOW_MS - 1);
+    expect(ring()).toBeNull();
+    vi.advanceTimersByTime(1);
+    const el = ring();
+    expect(el).not.toBeNull();
+    expect(el!.style.left).toBe("76px");
+    expect(el!.style.top).toBe("176px");
+    target.dispatchEvent(pointer("pointerup"));
+  });
+
+  it("draws nothing for a tap or a mouse", async () => {
+    target.dispatchEvent(pointer("pointerdown"));
+    vi.advanceTimersByTime(HOLD_RING_SHOW_MS - 50);
+    target.dispatchEvent(pointer("pointerup"));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    target.dispatchEvent(pointer("pointerdown", { kind: "mouse" }));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    await Promise.resolve();
+    expect(ring()).toBeNull();
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it("ticks and lets the ring go when a long-press opens a menu", async () => {
+    target.dispatchEvent(pointer("pointerdown"));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(ring()).toBeNull();
+  });
+
+  it("never ticks when nobody took the long-press", async () => {
+    take = false;
+    target.dispatchEvent(pointer("pointerdown"));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(vibrate).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(ring()).toBeNull();
+  });
+
+  it("ticks when the browser's own menu came first and a handler took it", () => {
+    target.dispatchEvent(pointer("pointerdown"));
+    vi.advanceTimersByTime(LONG_PRESS_MS - 50);
+    target.dispatchEvent(pointer("contextmenu"));
+    expect(vibrate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(0);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+
+  it("no tick before the page's first activation (Chrome refuses it)", () => {
+    Object.defineProperty(navigator, "userActivation", {
+      value: { hasBeenActive: false, isActive: false },
+      configurable: true,
+    });
+    target.dispatchEvent(pointer("pointerdown"));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(menus).toHaveLength(1);
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  function dragPress(): Event {
+    target.dispatchEvent(pointer("pointerdown"));
+    target.addEventListener("touchstart", (e) => claimPress(e), {
+      once: true,
+    });
+    const start = new Event("touchstart", { bubbles: true });
+    target.dispatchEvent(start);
+    return start;
+  }
+
+  it("a drag's pick-up ticks, lets the ring go and pops the item", async () => {
+    const animate = vi.spyOn(Element.prototype, "animate");
+    onTestFinished(() => animate.mockRestore());
+    const start = dragPress();
+    vi.advanceTimersByTime(HOLD_RING_SHOW_MS);
+    expect(ring()).not.toBeNull();
+    pickUpByTouch(start, target);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.contexts).toContain(target);
+    await Promise.resolve();
+    expect(ring()).toBeNull();
+  });
+
+  it("a drag's hold drifting lets the ring go", async () => {
+    dragPress();
+    vi.advanceTimersByTime(HOLD_RING_SHOW_MS);
+    target.dispatchEvent(pointer("pointermove", { x: 40 }));
+    await Promise.resolve();
+    expect(ring()).toBeNull();
+    expect(vibrate).not.toHaveBeenCalled();
   });
 });
