@@ -11,6 +11,7 @@
     - `apps/mail/providers/gmail`
     - `apps/mail/providers/local`
     - `apps/mail/reader`
+    - `apps/mail/unsubscribe`
 - Exemptions:
   - Exempts itself from:
     - `endpoints/no-raw-content-disposition` — `core/internal/build.ts` (sanctioned)

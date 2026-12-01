@@ -99,6 +99,7 @@ export const browserHost = {
     "apps.mail.sorting",
     "apps.mail.thread-chip",
     "apps.mail.threads",
+    "apps.mail.unsubscribe",
     "apps.mail.upcoming",
     "apps.pages",
     "apps.pages.agent-origin",

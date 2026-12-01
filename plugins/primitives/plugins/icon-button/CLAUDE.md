@@ -69,8 +69,8 @@ icon+count button it stands in for — carries a per-site
   - Exports (values): `IconButton`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/shape --spacing`
-  - Imported by: 155 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×49
+  - Imported by: 156 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×50
     - `primitives` ×26
     - `conversations` ×20
     - `tasks` ×12

@@ -295,6 +295,7 @@ The cache and e2e tests run on it, never on Gmail.
     - `apps/mail/sorting`
     - `apps/mail/thread-chip`
     - `apps/mail/threads`
+    - `apps/mail/unsubscribe`
 - Test helpers:
   - Server: `@plugins/apps/plugins/mail/plugins/provider/server/testing`
     - `createFakeMailProvider`

@@ -177,6 +177,12 @@ export type MailDerivedRow = {
    */
   fact: Readonly<Record<string, unknown>> | null;
   pinned: boolean | null;
+  /**
+   * How the thread's sender can be left (Mail's `unsubscribe`'s
+   * `MailUnsubscribeOffer`, parsed by its owner — the cache only carries
+   * it). A carried field: not filterable.
+   */
+  unsubscribe: Readonly<Record<string, unknown>> | null;
 };
 
 const MAIL_THREAD_CARRIED = {
@@ -210,6 +216,14 @@ const MAIL_THREAD_CARRIED = {
   fact: nullable(
     // One fact's fields (a dozen at most, nested money and dates): its
     // owner's schema bounds it, the cache only carries it.
+    jsonField({ schema: cappedRecord(z.unknown(), { max: 16 }) }),
+  ),
+  /**
+   * How the thread's sender can be left (Mail's `unsubscribe`: its newest
+   * received message's `List-Unsubscribe`, and whether the user already
+   * left), opaque to the cache: its owner parses it. Null: no way offered.
+   */
+  unsubscribe: nullable(
     jsonField({ schema: cappedRecord(z.unknown(), { max: 16 }) }),
   ),
   /**

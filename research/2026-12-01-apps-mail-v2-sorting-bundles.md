@@ -614,6 +614,16 @@ sender's messages the cache has seen and how many are still unread. They drive t
 - **Afterwards.** It sets `mail_sender_memo.unsubscribed_at`, and the button shows
   "Unsubscribed". Nothing is archived or marked Done.
 
+Built (task 9, `mail/unsubscribe`): not on `mail_sender_memo` — that table is
+sorting's and is written only while `mail-sorting` is on, and Unsubscribe is not
+behind it. The plugin keeps its own `mail_unsubscribes` (each request and its
+state: queued, sending, done, failed, undone) and `mail_sender_opens` (each
+received message carrying `List-Unsubscribe`, read or not: the hint's `seen` /
+`unread_seen`), and answers a carried `unsubscribe` thread column through its own
+row deriver. The button shows on Inbox rows only and never on a code or alert
+fact (the prototype's), and keyed by the sorting sender key, so a list left shows
+on all its rows. See the plugin's CLAUDE.md.
+
 ## 8. Plugin layout
 
 New plugins under `plugins/apps/plugins/mail/plugins/`:

@@ -8,7 +8,7 @@ import { MAIL_THREADS_SOURCE } from "../core";
 import { RowTriage } from "./components/thread-triage";
 
 export { mailThreadPane } from "./panes";
-export { MailSources, type MailHostProps } from "./slots";
+export { MailSources, ThreadItemActions, type MailHostProps } from "./slots";
 
 export default {
   description:

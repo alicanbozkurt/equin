@@ -295,6 +295,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
   - Imported by:
     - `apps/mail/sorting/rules`
     - `apps/mail/threads`
+    - `apps/mail/unsubscribe`
     - `apps/mail/upcoming`
 - Sub-plugins:
   - **`rules`** — Mail sorting's built-in sender rules, as MailSorting.Rule data: well-known senders (GitHub and npm to Code, social networks to Social, banks to Money, ticketing to Going out, Google's sign-in alerts…

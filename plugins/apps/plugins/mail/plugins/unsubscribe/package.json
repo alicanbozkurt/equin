@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-mail-unsubscribe",
+  "description": "Mail's Unsubscribe: a row hover action that leaves an automated sender (RFC 8058 one-click POST, an unsubscribe mail, or the sender's page), deferred by the undo window, with the rarely-opened hint.",
+  "private": true,
+  "version": "0.0.1"
+}

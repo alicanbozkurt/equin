@@ -7560,10 +7560,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/sorting`
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
+              - `apps/mail/unsubscribe`
             - Endpoint callers:
               - `gmail`
               - `pins`
               - `reader`
+              - `unsubscribe`
           - Exemptions:
             - Exempts itself from: `timer/no-unlisted-timer` — `server/internal/sync.ts` (sanctioned)
         - **`compose`** — The Mail app's compose, web half: ComposeSurface — the compose state of a Mail surface and its layer, the compose windows drawn over the surface (the prototype's, bottom right: minimise, To / Cc / Bcc / Subject, the body with the account's signature as a block under it — removable for this message, Add signature puts it back — Send, Attach, Discard; closing saves the draft, an empty one is discarded; the c key) and the outbox pill (Sending… with Undo for the undo-send delay, which reopens the draft, then Message sent; a send given up reopens it with its reason) — ComposeButton (the sidebar's Compose) and ReplyBox — each carrying a compose of its own where no ComposeSurface is above (a Mail pane opened in another app) — (the reading pane's foot: Reply / Follow up, Reply all, Forward, or Continue writing on a draft; a reply written in place, Open in a window; the r, a and f keys). Every editor saves into its server draft as it is typed (mail.draft), which the server mirrors to the provider's drafts; registers the undo-send delay for Settings → Config. The Mail app's compose, server half: mail_drafts — each draft's working copy (recipients as typed, subject, body, files, the thread it answers, In-Reply-To / References and the quote of what it answers) and the outbox — mail.draft (one draft, pushed on every save), mail.signature (the account's signature as the editor shows it, read from the provider when an editor opens), and the writes: start (blank, reply, reply all, forward — recipients, Re:/Fwd:, quote and threading derived from the message answered — or continue a draft message a thread holds, adopting a draft made elsewhere), save, send (queued for the undo-send delay, Settings → Config mail-compose, 10 s by default), undo send and discard; mail.draft-mirror (settled per draft) copies a draft to the provider's drafts and deletes it there on discard; mail.send sends a due draft through the provider, built by packages/mime, never twice (claimed before the call, its own Message-ID, a lost answer settled with findMessage), and a send given up reopens the draft with the reason and a notification. Left out of worktree forks.
@@ -7735,6 +7737,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/mail/shell`
               - `apps/mail/threads`
+              - `apps/mail/unsubscribe`
           - Exemptions:
             - Exempts itself from: `no-db-backed-notify` — `server/internal/served.ts` (sanctioned)
         - **`fixtures`** (excluded — cascade) — Mail fixtures, server half: writeMailFixture writes a MailFixture into the local mail provider through its real write paths — the account (setAccount), each label through the provider's own mailbox writes (created level by level, coloured from its palette — never through the Mail cache, which a seed leaves empty), each message through deliver, the inbound write, threaded by In-Reply-To / References in thread order, attachments' data/ files read by the caller's readData. Derives nothing else.
@@ -7901,6 +7904,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/sorting`
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
+              - `apps/mail/unsubscribe`
           - Test helpers:
             - Server: `@plugins/apps/plugins/mail/plugins/provider/server/testing`
               - `createFakeMailProvider`
@@ -8180,6 +8184,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/isle-building`
               - `apps/mail/reader`
               - `apps/mail/threads`
+              - `apps/mail/unsubscribe`
               - `apps/mail/upcoming`
         - **`sorting`** — Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
           - Web:
@@ -8314,6 +8319,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/mail/sorting/rules`
               - `apps/mail/threads`
+              - `apps/mail/unsubscribe`
               - `apps/mail/upcoming`
           - Plugins:
             - **`rules`** — Mail sorting's built-in sender rules, as MailSorting.Rule data: well-known senders (GitHub and npm to Code, social networks to Social, banks to Money, ticketing to Going out, Google's sign-in alerts to Account & security, …) sorted at stage 1 with no model call; those expecting a fact (a code, a booking, a delivery, an alert) still go through stage 2.
@@ -8349,18 +8355,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots:
               - `mail.actions`
               - `mailThreadPane.Actions`
-              - `thread-actions`
+              - `ThreadItemActions`
               - `MailSources`
             - Slot contributors:
               - `mail.actions` ← `primitives.pane`
               - `mailThreadPane.Actions` ← `primitives.pane`
-              - `thread-actions` ← `apps.mail.threads`
+              - `ThreadItemActions` ← `apps.mail.threads`
+              - `ThreadItemActions` ← `apps.mail.unsubscribe`
               - `MailSources` ← `apps.mail.threads`
               - `MailSources` ← `apps.mail.upcoming`
             - Contributes:
               - `Pane.Register` "mail-thread"
               - `Pane.Register` "mail-threads"
-              - `thread-actions` "triage" → `RowTriage`
+              - `ThreadItemActions` "triage" → `RowTriage`
               - `MailSources` "Mail" → `ThreadsSource`
             - Uses: 68 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×13
@@ -8402,6 +8409,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `MailSources`
               - `mailThreadPane`
+              - `ThreadItemActions`
           - Core:
             - Uses:
               - `apps/mail/cache.mailboxViewIds`
@@ -8438,7 +8446,75 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/sidebar-palette --sidebar-foreground`
             - Imported by:
               - `apps/mail/thread-chip`
+              - `apps/mail/unsubscribe`
               - `apps/mail/upcoming`
+        - **`unsubscribe`** — Mail's Unsubscribe, web half: the thread row's Unsubscribe hover action, before Label, Delete and Done (an Inbox thread whose newest received message offers List-Unsubscribe; never on mail carrying a code or a security alert) — one click and a toast with Undo, the request made by the server only once the undo window is over; a sender with no one-click way opens their page in a new tab; once asked a check (Undo while it waits, then Unsubscribed); the rarely-opened hint (≥ 90% unread over ≥ 10 seen: "you opened 1 of 26") in its tooltip only. Mail's Unsubscribe, server half: the mail_unsubscribes (each request: its sender, how — RFC 8058 one-click POST or an unsubscribe mail — and where it stands) and mail_sender_opens (each received message carrying List-Unsubscribe, read or not: the rarely-opened hint's counts) tables, and the Mail cache's row deriver answering every thread's carried unsubscribe column — how its newest received message's sender can be left (one-click, mailto, or only their page), the sender's seen / opened counts and its latest request's state.
+          - Web:
+            - Contributes:
+              - `IdKinds.Kind` "munsub"
+              - `ThreadItemActions` "unsubscribe" → `RowUnsubscribe`
+            - Uses:
+              - `apps/mail/threads.ThreadItemActions`
+              - `ids.IdKinds`
+              - `infra/endpoints.useFetchEndpoint`
+              - `primitives/icon-button.IconButton`
+              - `shell/notifications.useToast`
+          - Server:
+            - Contributes:
+              - `ids.kind` "munsub"
+              - `mail.row-deriver` "Unsubscribe"
+              - `fork-data-exclusion` "mail_unsubscribes"
+            - Uses:
+              - `apps/mail/cache.defineMailRowDeriver`
+              - `apps/mail/cache.MailRowDerivers`
+              - `database.db`
+              - `database/sql-column.parsedText`
+              - `ids.idColumn`
+              - `ids.IdKinds`
+              - `infra/endpoints.HttpError`
+            - DB schema: `plugins/apps/plugins/mail/plugins/unsubscribe/server/internal/tables.ts`
+            - Exports (types):
+              - `Unsubscriber`
+              - `UnsubscriberDeps`
+            - Exports (values):
+              - `_mailSenderOpens`
+              - `_mailUnsubscribes`
+              - `createUnsubscriber`
+              - `UnsubscribeRefusedError`
+          - Machine:
+            - Uses: `infra/endpoints.implementMachine`
+            - Register: `defineJob('mail.unsubscribe')`
+            - Routes:
+              - `POST /api/mail/unsubscribe`
+              - `POST /api/mail/unsubscribe/:id/undo`
+          - Core:
+            - Uses:
+              - `ids.defineIdKind`
+              - `ids.IdOf`
+              - `infra/endpoints.defineEndpoint`
+            - Exports (types):
+              - `MailUnsubscribeId`
+              - `MailUnsubscribeMethod`
+              - `MailUnsubscribeOffer`
+              - `MailUnsubscribeState`
+              - `MailUnsubscribeVia`
+            - Exports (values):
+              - `isOneClickPost`
+              - `listUnsubscribeUris`
+              - `MAIL_UNSUBSCRIBE_STATES`
+              - `MAIL_UNSUBSCRIBE_VIAS`
+              - `mailUnsubscribeIdKind`
+              - `MailUnsubscribeOfferSchema`
+              - `offerOf`
+              - `parseMailto`
+              - `RARELY_OPENED_MIN_SEEN`
+              - `RARELY_OPENED_UNREAD_SHARE`
+              - `rarelyOpened`
+              - `requestMailUnsubscribe`
+              - `undoMailUnsubscribe`
+              - `unsubscribeMethod`
+          - Cross-plugin:
+            - Uses tokens: `ui/tokens/color-palette --success`
         - **`upcoming`** — Mail's Upcoming, browser half: a source of the Mail surface (MailSources) over mail.upcoming — the dated things in the sorted mail (bookings, invitations, deadlines, bills and renewals with their date, deliveries with an ETA; never offers), filtered, grouped and sorted in memory by the date in the mail. Each row is the prototype's agenda row: a date tile (weekday, or month past two weeks, over the day; today in the accent), the title (bold while unread), under it the time, place and, for a booking, who it is with; on the right only what is to do (a balance due, a bill to pay, a deadline, a parcel's steps) and Done once its mail is out of the Inbox. A row opens its thread in the reader. Listed by Mail's Upcoming view, under the Inbox while Mail sorting is on.
           - Web:
             - Contributes: `MailSources` "Upcoming" → `UpcomingSource`
@@ -19299,8 +19375,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withOverrideLegend`
       - `withValueAtMergePath`
   - Cross-plugin:
-    - Imported by: 170 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `apps` ×47
+    - Imported by: 171 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `apps` ×48
       - `debug` ×18
       - `conversations` ×15
       - `tasks` ×13
@@ -27191,8 +27267,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 200 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×56
+    - Imported by: 201 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×57
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
@@ -27294,10 +27370,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reclaimForkTemp`
           - `recreateDatabase`
       - Cross-plugin:
-        - Imported by: 40 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+        - Imported by: 41 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
           - `debug` ×10
+          - `apps` ×7
           - `infra` ×7
-          - `apps` ×6
           - `database` ×5
           - `framework` ×4
           - `build` ×2
@@ -28188,8 +28264,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`sql-column`** — Decoded columns: `parsedText` / `parsedJson` derive a column's type from a zod schema that really decodes it — on every read and every write — so a column can no longer declare a string-literal union, or a jsonb shape, that nothing verifies. `withWire` declares a column type's JSON wire form (a codec applied in JS by whatever projects the column onto the wire), carried on the built column's type so a row schema must match it.
       - Cross-plugin:
-        - Imported by: 41 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
-          - `apps` ×13
+        - Imported by: 42 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
+          - `apps` ×14
           - `fields` ×6
           - `infra` ×6
           - `conversations` ×3
@@ -38852,8 +38928,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Slots:
       - `IdKinds.Kind`
       - `IdKinds.Presenter`
-    - Slot contributors: 54 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `IdKinds.Kind` ×42
+    - Slot contributors: 55 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `IdKinds.Kind` ×43
       - `IdKinds.Presenter` ×12
     - Exports (types):
       - `IdPresenter`
@@ -38909,8 +38985,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `storedIdSchema`
       - `UUID_BODY`
   - Cross-plugin:
-    - Imported by: 67 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `apps` ×25
+    - Imported by: 68 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `apps` ×26
       - `conversations` ×8
       - `tasks` ×8
       - `infra` ×4
@@ -40668,8 +40744,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 298 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
-          - `apps` ×93
+        - Imported by: 299 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+          - `apps` ×94
           - `conversations` ×37
           - `infra` ×24
           - `tasks` ×24
@@ -42726,8 +42802,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 104 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
-          - `apps` ×28
+        - Imported by: 105 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+          - `apps` ×29
           - `conversations` ×19
           - `infra` ×16
           - `debug` ×13
@@ -44603,6 +44679,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/events/sources/salsanueva`
           - `apps/events/sources/url-extract`
           - `apps/mail/reader`
+          - `apps/mail/unsubscribe`
           - `apps/sonata/sources/ultimate-guitar`
           - `infra/claude-cli/usage-ledger/pricing/price-table`
           - `infra/safe-fetch/browser-fetch`
@@ -48626,6 +48703,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/mail/providers/gmail`
           - `apps/mail/providers/local`
           - `apps/mail/reader`
+          - `apps/mail/unsubscribe`
       - Exemptions:
         - Exempts itself from:
           - `endpoints/no-raw-content-disposition` — `core/internal/build.ts` (sanctioned)
@@ -60068,8 +60146,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values): `IconButton`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shape --spacing`
-        - Imported by: 155 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
-          - `apps` ×49
+        - Imported by: 156 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
+          - `apps` ×50
           - `primitives` ×26
           - `conversations` ×20
           - `tasks` ×12
@@ -67245,9 +67323,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×8
           - `ui/tokens/density` ×6
           - `ui/tokens/shape` ×2
-        - Imported by: 84 plugins — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
+        - Imported by: 85 plugins — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
           - `conversations` ×19
-          - `apps` ×15
+          - `apps` ×16
           - `tasks` ×13
           - `debug` ×5
           - `config_v2` ×4
@@ -72264,8 +72342,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 633 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
-          - `apps` ×164
+        - Imported by: 634 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+          - `apps` ×165
           - `conversations` ×123
           - `primitives` ×61
           - `page` ×51
@@ -73614,8 +73692,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 576 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×129
+            - Tokens used by: 577 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×130
               - `conversations` ×92
               - `primitives` ×86
               - `debug` ×44

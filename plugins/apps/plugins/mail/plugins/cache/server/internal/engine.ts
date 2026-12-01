@@ -402,6 +402,7 @@ const NOT_DERIVED: MailDerivedRow = {
   when: null,
   fact: null,
   pinned: null,
+  unsubscribe: null,
 };
 
 /** Every column the cache answers itself: the provider's query columns and the derived ones. */
@@ -506,6 +507,7 @@ function rowOf(
     when: d.when,
     fact: d.fact,
     pinned: d.pinned,
+    unsubscribe: d.unsubscribe,
   } as MailThreadRow;
 }
 
@@ -2858,6 +2860,27 @@ export function createMailCache(deps: MailCacheDeps) {
     }
   }
 
+  /**
+   * `id`'s current summary and the account it was read on, for a write that
+   * acts on what its messages say (Mail's unsubscribe reads the newest
+   * received message's list headers): the cached summary while current,
+   * else the provider's — never its body, not an open. Null: no such thread.
+   * Throws MailThreadUnavailableError as the reader would.
+   */
+  async function threadSummary(
+    id: string,
+  ): Promise<{ accountId: string; summary: ThreadSummary } | null> {
+    try {
+      const a = await account();
+      const summary = await holding(a.id, (hold) =>
+        currentSummary(a, id, fg, hold),
+      );
+      return summary === null ? null : { accountId: a.id, summary };
+    } catch (err) {
+      throw unavailable(err);
+    }
+  }
+
   /** One attachment of a message of `id`: its description from the body, its bytes from the provider. */
   async function attachment(
     id: string,
@@ -3817,6 +3840,7 @@ export function createMailCache(deps: MailCacheDeps) {
     thread,
     threadContent,
     threadSubject,
+    threadSummary,
     attachment,
     sync,
     status,

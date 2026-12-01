@@ -334,6 +334,7 @@ footer's Add signature puts it back.
   - Imported by:
     - `apps/mail/shell`
     - `apps/mail/threads`
+    - `apps/mail/unsubscribe`
 - Exemptions:
   - Exempts itself from: `no-db-backed-notify` — `server/internal/served.ts` (sanctioned)
 

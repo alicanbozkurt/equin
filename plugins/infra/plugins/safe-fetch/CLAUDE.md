@@ -14,6 +14,7 @@
     - `apps/events/sources/salsanueva`
     - `apps/events/sources/url-extract`
     - `apps/mail/reader`
+    - `apps/mail/unsubscribe`
     - `apps/sonata/sources/ultimate-guitar`
     - `infra/claude-cli/usage-ledger/pricing/price-table`
     - `infra/safe-fetch/browser-fetch`

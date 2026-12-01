@@ -639,10 +639,12 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `apps/mail/sorting`
     - `apps/mail/thread-chip`
     - `apps/mail/threads`
+    - `apps/mail/unsubscribe`
   - Endpoint callers:
     - `gmail`
     - `pins`
     - `reader`
+    - `unsubscribe`
 - Exemptions:
   - Exempts itself from: `timer/no-unlisted-timer` — `server/internal/sync.ts` (sanctioned)
 

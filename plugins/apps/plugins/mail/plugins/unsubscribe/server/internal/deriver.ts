@@ -1,0 +1,193 @@
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { db } from "@plugins/database/server";
+import { defineMailRowDeriver } from "@plugins/apps/plugins/mail/plugins/cache/server";
+import type { MailDerivedRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
+import {
+  roleMailboxId,
+  type MessageFacts,
+  type ThreadSummary,
+} from "@plugins/apps/plugins/mail/plugins/provider/core";
+import {
+  isSortable,
+  senderKeyOf,
+} from "@plugins/apps/plugins/mail/plugins/sorting/core";
+import {
+  unsubscribeMethod,
+  type MailUnsubscribeOffer,
+  type MailUnsubscribeState,
+} from "../../core";
+import { _mailSenderOpens, _mailUnsubscribes } from "./tables";
+
+const SENT = roleMailboxId("sent");
+
+/** A message someone sent the user (not their own, not a draft). */
+function isReceived(m: MessageFacts): boolean {
+  return !m.isDraft && !m.mailboxes.includes(SENT);
+}
+
+/**
+ * The message a thread's unsubscribe acts on: its newest received message
+ * outside Spam and Trash (unsubscribing from spam confirms the address to
+ * whoever sent it). Null: none.
+ */
+export function newestReceived(s: ThreadSummary): MessageFacts | null {
+  let newest: MessageFacts | null = null;
+  for (const m of s.messages) {
+    if (!isSortable(m)) continue;
+    if (newest === null || m.date > newest.date) newest = m;
+  }
+  return newest;
+}
+
+/** What a thread offers, before the counts and the request are read. */
+type Candidate = {
+  thread: string;
+  senderKey: string;
+  senderName: string;
+  via: MailUnsubscribeOffer["via"];
+  link: string | null;
+};
+
+function candidateOf(s: ThreadSummary): Candidate | null {
+  // A thread in Spam or Trash offers nothing, whatever its other messages.
+  if (
+    s.mailboxes.includes(roleMailboxId("spam")) ||
+    s.mailboxes.includes(roleMailboxId("trash"))
+  )
+    return null;
+  const m = newestReceived(s);
+  if (m === null) return null;
+  const method = unsubscribeMethod(m.list);
+  const senderKey = senderKeyOf(m);
+  if (method === null || senderKey === null) return null;
+  return {
+    thread: s.id,
+    senderKey,
+    senderName: m.from?.name ?? m.from?.address ?? senderKey,
+    via: method.via,
+    link: method.via === "link" ? method.url : null,
+  };
+}
+
+/** Every received message carrying an unsubscribe, with whether it is unread (the hint's counts). */
+async function recordOpens(
+  accountId: string,
+  summaries: readonly ThreadSummary[],
+): Promise<void> {
+  const rows = new Map<string, typeof _mailSenderOpens.$inferInsert>();
+  for (const s of summaries)
+    for (const m of s.messages) {
+      if (!isReceived(m) || m.list.unsubscribe === null) continue;
+      const senderKey = senderKeyOf(m);
+      if (senderKey === null) continue;
+      rows.set(m.id as string, {
+        accountId,
+        messageId: m.id as string,
+        senderKey,
+        unread: m.unread,
+      });
+    }
+  if (rows.size === 0) return;
+  await db
+    .insert(_mailSenderOpens)
+    .values([...rows.values()])
+    .onConflictDoUpdate({
+      target: [_mailSenderOpens.accountId, _mailSenderOpens.messageId],
+      set: {
+        unread: sql`excluded.unread`,
+        senderKey: sql`excluded.sender_key`,
+      },
+    });
+}
+
+/** How a stored request reads on a row. */
+function stateOf(
+  r: Pick<typeof _mailUnsubscribes.$inferSelect, "state">,
+): MailUnsubscribeState {
+  switch (r.state) {
+    case "queued":
+    case "sending":
+      return "pending";
+    case "done":
+      return "unsubscribed";
+    case "failed":
+      return "failed";
+    case "undone":
+      return "offered";
+  }
+}
+
+async function rowsOf(
+  accountId: string,
+  summaries: readonly ThreadSummary[],
+): Promise<ReadonlyMap<string, Partial<MailDerivedRow>>> {
+  const out = new Map<string, Partial<MailDerivedRow>>();
+  const candidates = summaries
+    .map(candidateOf)
+    .filter((c): c is Candidate => c !== null);
+  if (candidates.length === 0) return out;
+  const keys = [...new Set(candidates.map((c) => c.senderKey))];
+  const counts = new Map<string, { seen: number; opened: number }>();
+  for (const r of await db
+    .select({
+      senderKey: _mailSenderOpens.senderKey,
+      seen: sql`count(*)`.mapWith(Number),
+      opened:
+        sql`count(*) filter (where not ${_mailSenderOpens.unread})`.mapWith(
+          Number,
+        ),
+    })
+    .from(_mailSenderOpens)
+    .where(
+      and(
+        eq(_mailSenderOpens.accountId, accountId),
+        inArray(_mailSenderOpens.senderKey, keys),
+      ),
+    )
+    .groupBy(_mailSenderOpens.senderKey))
+    counts.set(r.senderKey, { seen: r.seen, opened: r.opened });
+  // Each sender's latest request (an undone one reads as offered: whatever
+  // came before it was asked again and taken back).
+  const requests = new Map<string, typeof _mailUnsubscribes.$inferSelect>();
+  for (const r of await db
+    .selectDistinctOn([_mailUnsubscribes.senderKey])
+    .from(_mailUnsubscribes)
+    .where(
+      and(
+        eq(_mailUnsubscribes.accountId, accountId),
+        inArray(_mailUnsubscribes.senderKey, keys),
+      ),
+    )
+    .orderBy(_mailUnsubscribes.senderKey, desc(_mailUnsubscribes.createdAt)))
+    requests.set(r.senderKey, r);
+  for (const c of candidates) {
+    const n = counts.get(c.senderKey) ?? { seen: 0, opened: 0 };
+    const r = requests.get(c.senderKey);
+    const offer: MailUnsubscribeOffer = {
+      via: c.via,
+      senderKey: c.senderKey,
+      senderName: c.senderName,
+      link: c.link,
+      seen: n.seen,
+      opened: n.opened,
+      state: r === undefined ? "offered" : stateOf(r),
+      requestId: r?.state === "queued" ? r.id : null,
+      error: r?.state === "failed" ? r.error : null,
+    };
+    out.set(c.thread, { unsubscribe: offer });
+  }
+  return out;
+}
+
+/** Unsubscribe's row deriver: the hint's counts on every summary the cache writes, the `unsubscribe` column on every row. */
+export const unsubscribeDeriver = defineMailRowDeriver({
+  id: "unsubscribe",
+  label: "Unsubscribe",
+  reads: {
+    tables: [_mailUnsubscribes, _mailSenderOpens],
+    reason:
+      "the opens move only in the summary write the cache notifies; a request moves only through the unsubscribe routes and job, which notify the threads (mailCache.derivedChanged)",
+  },
+  summarized: recordOpens,
+  rows: rowsOf,
+});

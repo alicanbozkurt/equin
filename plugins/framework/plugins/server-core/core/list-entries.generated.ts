@@ -26,6 +26,7 @@ export const serverListEntries: Readonly<
     { node: "apps/plugins/mail/plugins/compose#machine", entry: {"reason":"Mail drafts and the outbox: a worktree forked from main must never send main's queued mail or rewrite main's provider drafts.","table":"mail_drafts"} },
     { node: "apps/plugins/mail/plugins/compose#machine", entry: {"reason":"the links of mail_drafts, which forks leave out","table":"mail_drafts_attachments"} },
     { node: "apps/plugins/mail/plugins/providers/plugins/gmail", entry: {"reason":"Gmail push is per backend: a worktree consumes it only once set up from it (its own subscription), never through main's.","table":"mail_gmail_push"} },
+    { node: "apps/plugins/mail/plugins/unsubscribe#machine", entry: {"reason":"Mail unsubscribes: a worktree forked from main must never make main's queued unsubscribes.","table":"mail_unsubscribes"} },
     { node: "database/plugins/table-mirror/plugins/replica", entry: {"reason":"A replica's state belongs to the copy in this database; a fork's tm_* schemas come across empty, so its replicas start over (a worktree pulls its own copy on open), and the orphan sweep drops the empty schemas.","table":"table_mirror_replicas"} },
     { node: "database/plugins/table-mirror/plugins/replica", entry: {"reason":"The key index of a custom-sink replica, left out with the replicas it indexes.","table":"table_mirror_keys"} },
     { node: "debug/plugins/boot-profile", entry: {"reason":"Host-local boot-profile permalinks; the ids are only meaningful to the database that issued them.","table":"boot_traces"} },
