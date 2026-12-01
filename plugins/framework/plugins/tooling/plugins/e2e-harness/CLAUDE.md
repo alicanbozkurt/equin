@@ -497,6 +497,32 @@ canvas pass:
 mosaics and the profile curves. ΔE ~2 is just noticeable, 5 is plainly a
 different shade, 10+ a different colour.
 
+## Host CPU load: `startCpuLoad`, and nothing else
+
+A script that measures under host load (`--busy N`) loads the cores with
+`startCpuLoad({ spinners, maxMs })` (`e2e/cpu-load.ts`). Every spinner is:
+
+- **background-demoted, always** (`backgroundArgv`, darwinbg). There is no
+  foreground option; a host running spawns undemoted (`NO_SPAWN_PRIORITY=1`)
+  refuses to start the load.
+- **tied to the script**: killed on exit, SIGINT / SIGTERM / SIGHUP and
+  `finish()`; a script killed outright (SIGKILL) leaves orphans that see their
+  parent pid change and exit within milliseconds.
+- **bounded**: at most 2 per core, and each ends itself after `maxMs`
+  (at most 20 min).
+
+Why: on 2026-12-01 `cold-open.ts --busy 54 --busy-foreground` ran 54
+normal-priority spinners on 18 cores, hung under its own load, and they
+outlived it; a `taskpolicy -b` process holding a kernel lock in the
+posix_spawn path went unscheduled for 115 s and the kernel watchdog
+restarted the Mac (task-1796088438-0l7mxy). About 90 s of foreground
+saturation is enough. The `e2e-harness/no-cpu-spinner` lint refuses a busy
+loop written as a code string anywhere else (tests excepted); a spin that is
+not a host load (one page's main thread frozen on purpose) takes a
+`sanctioned` exemption. No flaw: a spawned process can run any code string,
+so no API can make a hand-rolled spinner unwritable; the lint keeps the one
+primitive the only place one is written.
+
 ## `finish()` is the teardown chokepoint, so `await` it
 
 `report().finish()` ends in `process.exit()`, which skips `finally` — and most
@@ -590,6 +616,7 @@ own `requestfailed` listener calls it too. Diagnosis:
     - `screenshot`
 - Exemptions:
   - Exempts itself from: `agent-origin-safety/no-unmarked-app-fetch` — `e2e/app-fetch.ts`, `e2e/deploy-identity.ts` (sanctioned)
+  - Exempted by: `reports/main-thread-stall` (0 debt)
 - Sub-plugins:
   - **`page-ready`** [exempt]
 

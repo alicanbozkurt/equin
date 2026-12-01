@@ -10,9 +10,10 @@ server was stopped (idle sweep), split into where the time goes. Plan:
   [--iterations 5] [--path /agents] [--busy N] [--out "$EQUIN_SCRATCH/cold-start.json"] [--timeout 120000] [--code-cache] [--cpu-profile] [--react-profile]
 ```
 
-- `--busy N` spawns N CPU-spinning children at background priority
-  (`spawn-priority`'s `backgroundArgv`, as agent builds run) for the whole run,
-  killed on every exit path.
+- `--busy N` spawns N CPU-spinning children at background priority (as agent
+  builds run) for the whole run, through the e2e harness's `startCpuLoad`:
+  killed on every exit path, and each ends itself if the script dies or the
+  run's bound passes.
 - `--no-stop` is a **warm** run: no stop, so the server is already up. Only the
   browser rows describe this load; the server and gateway rows come from the
   running process's earlier boot and print with no timeline offset. For checking

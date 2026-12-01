@@ -37090,6 +37090,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `screenshot`
           - Exemptions:
             - Exempts itself from: `agent-origin-safety/no-unmarked-app-fetch` — `e2e/app-fetch.ts`, `e2e/deploy-identity.ts` (sanctioned)
+            - Exempted by: `reports/main-thread-stall` (0 debt)
           - Plugins:
             - **`page-ready`**
               - Core:
@@ -48873,7 +48874,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `apps/desktop/windows`
-          - `companions/browser-extension`
           - `conversations/runtime-sdk`
           - `debug/profiling/cold-start`
           - `framework/cli/run`
@@ -65294,7 +65294,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/deploy/site-reports/import`
           - `apps/deploy/site-reports/intake`
       - Exemptions:
-        - Exempts itself from: `web-locks/no-raw-navigator-locks` — `web/stall-watchdog.worker.ts` (sanctioned)
+        - Exempts itself from:
+          - `web-locks/no-raw-navigator-locks` — `web/stall-watchdog.worker.ts` (sanctioned)
+          - `e2e-harness/no-cpu-spinner` — `e2e/freeze.ts` (sanctioned)
       - Plugins:
         - **`tab-evidence`** — What a browser tab's own thread ran over a window, as evidence a report carries: the JS stacks its rolling JS Self-Profiling trace sampled (StallStacks) and its JS heap around it (StallMemory), with the markdown sections a task renders them as. Never identity. A leaf, so slow-ops (whose sink main-thread-stall feeds) can carry it on a `main-thread` slow-op report without a cycle.
           - Cross-plugin:

@@ -26,7 +26,6 @@
 //            page: read counts, not times.
 
 import { cpus, loadavg } from "node:os";
-import type { Subprocess } from "bun";
 import {
   agentFetch,
   DEFAULT_VIEWPORT,
@@ -34,14 +33,14 @@ import {
   flag,
   numArg,
   arg,
-  onBeforeFinish,
   pageUrl,
+  MAX_CPU_LOAD_MS,
   report,
+  startCpuLoad,
   targetNamespace,
   usage,
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
-import { backgroundArgv } from "@plugins/packages/plugins/spawn-priority/core";
 import {
   BOOT_PLUGIN_TIMING_PREFIX,
   BOOT_TIMING_PREFIX,
@@ -121,27 +120,15 @@ const loadStart = loadavg();
 
 // --- Busy load ------------------------------------------------------------------
 
-const spinners: Subprocess[] = [];
-function killSpinners(): void {
-  for (const s of spinners.splice(0)) s.kill("SIGKILL");
-}
-if (busy > 0) {
-  for (let i = 0; i < busy; i++) {
-    spinners.push(
-      Bun.spawn(backgroundArgv([process.execPath, "-e", "for(;;){}"]), {
-        stdio: ["ignore", "ignore", "ignore"],
-      }),
-    );
-  }
-  // Every exit path: finish() runs the before-finish hooks, a crash or a
-  // usage() exit reaches "exit", Ctrl-C reaches SIGINT.
-  onBeforeFinish(async () => killSpinners());
-  process.on("exit", killSpinners);
-  process.on("SIGINT", () => {
-    killSpinners();
-    process.exit(130);
-  });
-}
+// Background-priority spinners for the whole run, stopped on every exit path
+// and bounded by the harness (`startCpuLoad`).
+// Per iteration: the page's budget plus the stop, the browser and the reads.
+const busyMs = iterations * (timeoutMs + 90_000);
+if (busy > 0 && busyMs > MAX_CPU_LOAD_MS)
+  usage(
+    `--busy holds its load at most ${MAX_CPU_LOAD_MS / 60_000} min; --iterations ${iterations} × (--timeout ${timeoutMs} ms + 90 s) needs ${Math.ceil(busyMs / 60_000)} min — run fewer iterations or a shorter --timeout`,
+  );
+const load = busy > 0 ? startCpuLoad({ spinners: busy, maxMs: busyMs }) : null;
 
 // --- One iteration ----------------------------------------------------------------
 
@@ -967,7 +954,7 @@ const loadEnd = iterationsRun.at(-1)?.loadAvgEnd ?? loadavg();
 
 console.log("");
 console.log(
-  `=== cold-start ${url} — ${iterationsRun.length} iteration(s), busy=${busy}, ${warm ? "WARM (no stop)" : codeCache ? `cold server, ${DIAGNOSTIC} — not the headline` : "cold"} ===`,
+  `=== cold-start ${url} — ${iterationsRun.length} iteration(s), busy=${busy}${load !== null && !load.running() ? " (load ended early)" : ""}, ${warm ? "WARM (no stop)" : codeCache ? `cold server, ${DIAGNOSTIC} — not the headline` : "cold"} ===`,
 );
 console.log(
   `clock: one host wall clock — page timeOrigin, server timeOrigin and gateway stamps are epoch ms; offsets are relative to the page request (navigation start).`,
@@ -1098,7 +1085,7 @@ const total = totalOf(ROUTE_CONTENT_ROW);
 const firstDataTotal = totalOf(FIRST_DATA_ROW);
 console.log("");
 console.log(
-  `SUMMARY cold-start${warm ? " WARM" : codeCache ? ` ${DIAGNOSTIC}` : ""} ${new URL(url).pathname} n=${iterationsRun.length} busy=${busy}: ` +
+  `SUMMARY cold-start${warm ? " WARM" : codeCache ? ` ${DIAGNOSTIC}` : ""} ${new URL(url).pathname} n=${iterationsRun.length} busy=${busy}${load !== null && !load.running() ? " (load ended early)" : ""}: ` +
     `reached ${iterationsRun.filter((x) => x.failure === null).length}/${iterationsRun.length} | ` +
     `route content median ${ms(total.median)} ms (p95 ${ms(total.p95)}) | ` +
     `first data ${ms(firstDataTotal.median)} (p95 ${ms(firstDataTotal.p95)}) | ` +

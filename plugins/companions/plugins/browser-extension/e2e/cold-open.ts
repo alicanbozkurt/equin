@@ -15,28 +15,25 @@
  * hello (its code ran) — and the panel's first paint on the same clock.
  *
  * --busy N   N CPU-spinning children at background priority for the whole run
- *            (standing in for agent builds); always killed at the end. Never
- *            at normal priority: 54 un-demoted spinners saturating every core
- *            starved a darwinbg thread holding a kernel lock in posix_spawn,
- *            and the kernel watchdog reset the Mac (01:20 UTC 2026-12-01,
- *            task-1796088438-0l7mxy).
+ *            (standing in for agent builds), from the harness's `startCpuLoad`.
+ *            There is no foreground load: 54 normal-priority spinners from
+ *            this script panicked the Mac on 2026-12-01 (task-1796088989-xgkipw).
  */
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Subprocess } from "bun";
 import {
   flag,
   numArg,
-  onBeforeFinish,
+  MAX_CPU_LOAD_MS,
   report,
+  startCpuLoad,
   targetNamespace,
   usage,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { ensureDepViaCli } from "@plugins/infra/plugins/deps/deps";
 import { launchPersistentChromium } from "@plugins/infra/plugins/deps/plugins/playwright-browser/deps";
 import { chromium } from "@plugins/infra/plugins/safe-fetch/plugins/browser-fetch/deps";
-import { backgroundArgv } from "@plugins/packages/plugins/spawn-priority/core";
 import {
   EXTENSION_ID,
   PopupTraceSchema,
@@ -71,29 +68,14 @@ const shell = join(browserExtensionRoot(targetNamespace()), SHELL_FOLDER);
 console.log(`shell: ${shell}`);
 const loadStart = loadavg();
 
-/**
- * A spinner that ends itself after a bound, so a run that hangs or dies
- * without killing its children never leaves the host loaded.
- */
-const SPIN = `const end = Date.now() + ${5 * 60_000}; while (Date.now() < end) {}`;
-const spinners: Subprocess[] = [];
-function killSpinners(): void {
-  for (const s of spinners.splice(0)) s.kill("SIGKILL");
-}
-if (busy > 0) {
-  for (let i = 0; i < busy; i++)
-    spinners.push(
-      Bun.spawn(backgroundArgv([process.execPath, "-e", SPIN]), {
-        stdio: ["ignore", "ignore", "ignore"],
-      }),
-    );
-  onBeforeFinish(async () => killSpinners());
-  process.on("exit", killSpinners);
-  process.on("SIGINT", () => {
-    killSpinners();
-    process.exit(130);
-  });
-}
+// The whole run: Chromium's install, then iterations × (one open's bound +
+// Chromium's launch and teardown).
+const busyMs = 5 * 60_000 + iterations * (TIMEOUT_MS + 30_000);
+if (busy > 0 && busyMs > MAX_CPU_LOAD_MS)
+  usage(
+    `--busy holds its load at most ${MAX_CPU_LOAD_MS / 60_000} min; --iterations ${iterations} needs ${Math.ceil(busyMs / 60_000)} min — run fewer iterations`,
+  );
+const load = busy > 0 ? startCpuLoad({ spinners: busy, maxMs: busyMs }) : null;
 
 const installed = await ensureDepViaCli(chromium, {
   stdio: "inherit",
@@ -293,7 +275,7 @@ const col = (pick: (o: Open) => number | null | undefined) =>
   median(runs.map(pick).filter((x): x is number => typeof x === "number"));
 const loadEnd = loadavg();
 console.log(
-  `SUMMARY cold-open n=${runs.length} busy=${busy}: visible ${col((o) => o.at.visible)} ms | panel first paint ${col((o) => o.panelFirstPaint)} ms | frame-load ${col((o) => o.at["frame-load"])} ms | hello ${col((o) => o.at.hello)} ms | load ${loadStart[0]?.toFixed(1)}→${loadEnd[0]?.toFixed(1)}`,
+  `SUMMARY cold-open n=${runs.length} busy=${busy}${load !== null && !load.running() ? " (load ended early)" : ""}: visible ${col((o) => o.at.visible)} ms | panel first paint ${col((o) => o.panelFirstPaint)} ms | frame-load ${col((o) => o.at["frame-load"])} ms | hello ${col((o) => o.at.hello)} ms | load ${loadStart[0]?.toFixed(1)}→${loadEnd[0]?.toFixed(1)}`,
 );
 r.ok(
   "every open reached the panel's hello",

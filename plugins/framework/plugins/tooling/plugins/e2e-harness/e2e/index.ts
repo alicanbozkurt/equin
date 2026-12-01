@@ -39,6 +39,13 @@ export type {
 export { capture, requestFailure } from "./capture";
 export type { Captured } from "./capture";
 export { report, onBeforeFinish } from "./report";
+// The one way a script loads the host's CPUs: background-only, parent-tied, bounded.
+export {
+  startCpuLoad,
+  MAX_CPU_LOAD_MS,
+  MAX_SPINNERS_PER_CORE,
+} from "./cpu-load";
+export type { CpuLoad, CpuLoadOptions } from "./cpu-load";
 export type { Report } from "./report";
 export { TOAST, TOAST_STRIP, clearToasts } from "./toasts";
 export { stallRoute } from "./stall";

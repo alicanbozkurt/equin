@@ -138,7 +138,6 @@ re-exports what server consumers use (same-plugin re-export), and
 - Cross-plugin:
   - Imported by:
     - `apps/desktop/windows`
-    - `companions/browser-extension`
     - `conversations/runtime-sdk`
     - `debug/profiling/cold-start`
     - `framework/cli/run`

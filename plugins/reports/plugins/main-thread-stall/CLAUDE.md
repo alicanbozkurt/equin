@@ -524,7 +524,9 @@ renderer forever — so the script kills it with CDP `Page.crash`.
     - `apps/deploy/site-reports/import`
     - `apps/deploy/site-reports/intake`
 - Exemptions:
-  - Exempts itself from: `web-locks/no-raw-navigator-locks` — `web/stall-watchdog.worker.ts` (sanctioned)
+  - Exempts itself from:
+    - `web-locks/no-raw-navigator-locks` — `web/stall-watchdog.worker.ts` (sanctioned)
+    - `e2e-harness/no-cpu-spinner` — `e2e/freeze.ts` (sanctioned)
 - Sub-plugins:
   - **`tab-evidence`** — What a browser tab's own thread ran over a window, as evidence a report carries: the JS stacks its rolling JS Self-Profiling trace sampled (StallStacks) and its JS heap around it (StallMemory), with…
 
