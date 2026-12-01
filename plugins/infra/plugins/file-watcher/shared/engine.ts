@@ -767,42 +767,22 @@ export function parcelBatchHandler(
 // the delivery-lag probe: nothing to read the lag on. Anything else throws.
 const NOT_READABLE = new Set(["ENOENT", "ENOTDIR", "EACCES", "EPERM"]);
 
-/** A path's stats (through a symlink when `follow`), or null when it is not readable. */
-async function statOrNull(
-  path: string,
-  follow: boolean,
-): Promise<{ ctimeMs: number; isSymbolicLink(): boolean } | null> {
-  try {
-    return follow ? await stat(path) : await lstat(path);
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code !== undefined && NOT_READABLE.has(code)) return null;
-    throw err;
-  }
-}
-
-/**
- * The last change of what a native watch heard at `path`: the later of the
- * entry's own ctime and, for a symlink, its target's. A watch hears both: the
- * entry itself (created, replaced — the link's ctime) and, through it, the
- * target — kqueue opens each entry with `open(O_EVTONLY)`, which follows the
- * link, so a write to the target fires the entry's descriptor. The link's
- * ctime alone read a write to `/var` (a link made at the OS install) as 239
- * days of delivery, its post-arming part growing 5 s per sample while the
- * target was written (report-1795610730-j1bceo); the target's alone reads a
- * new link to an old file the same way. The later of the two is the change
- * that was heard or one after it: the lag under-reads, never over.
- */
-async function changedAtOf(path: string): Promise<number | null> {
-  const own = await statOrNull(path, false);
-  if (own === null) return null;
-  if (!own.isSymbolicLink()) return own.ctimeMs;
-  const target = await statOrNull(path, true); // null: a dangling link
-  return target === null ? own.ctimeMs : Math.max(own.ctimeMs, target.ctimeMs);
-}
-
 const DELIVERY_LAG_HOST: DeliveryLagHost = {
-  ctimeOf: changedAtOf,
+  // The entry's own ctime (`lstat`): a native watch hears the entry, never
+  // what a symlink entry points at — kqueue opens an entry as the link
+  // (O_SYMLINK, the `parcel-addon` patch), FSEvents and inotify name the path
+  // that changed. (Before that, kqueue opened through the link, a write under
+  // /private/var fired the Files app's `/var` entry, and its ctime — the OS
+  // install — read as 239 days of delivery: report-1795610730-j1bceo.)
+  async ctimeOf(path) {
+    try {
+      return (await lstat(path)).ctimeMs;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== undefined && NOT_READABLE.has(code)) return null;
+      throw err;
+    }
+  },
   startedAt: performance.timeOrigin,
   // Only the last wake is placed on the wall clock (`kern.waketime`); an
   // earlier sleep inside a lag of hours is not seen.

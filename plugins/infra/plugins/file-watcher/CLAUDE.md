@@ -113,9 +113,10 @@ debounce, at most one in flight and one per 5 s per instance) as the changed
 path's **ctime → the batch's arrival**. ctime, not mtime: a moved-in or
 `touch -t`'d file keeps an old mtime. A path changed again since it was heard
 is skipped (never 0); one rewritten before it is heard under-reads. A symlink
-entry is read as the later of its own ctime and its target's: kqueue opens an
-entry through the link, so a target's write fires it, and the link's ctime
-alone read `/var` (made at the OS install) as 239 days of "delivery"
+entry is read by its own ctime (`lstat`): every backend hears the link, never
+its target (kqueue opens an entry as the link — `parcel-addon`). When kqueue
+opened through the link, a write under /private/var fired `/var`, timed from
+the link's ctime (the OS install) as 239 days of "delivery"
 (report-1795610730-j1bceo). The ctime is floored to whole ms, the arrival's
 resolution (`Date.now()`): compared raw, a same-millisecond delivery read as
 changed after it arrived and was skipped.
@@ -379,9 +380,14 @@ right after `start` / `acquire` is heard, so "arm, then read" is correct.
   A change around the move may be heard twice, never lost. The dir going is its own descriptor firing,
   checked against the inode, reported once. An entry this account may not
   open (macOS privacy protection: `~/.Trash` without Full Disk Access), or
-  whose kind kqueue cannot watch (a socket, a FIFO, a device, a dangling
-  symlink), is listed with no descriptor (the patched addon, `parcel-addon`):
-  heard coming and going, not written. The dir itself must be a folder: a
+  whose kind kqueue cannot watch (a socket, a FIFO, a device), is listed
+  with no descriptor (the patched addon, `parcel-addon`): heard coming and
+  going, not written. A symlink entry is watched as the link (`O_SYMLINK`):
+  its own change is heard, a write to what it points at is not — the
+  folder's entry did not change. Opened through the link, the Files app's
+  watch of `/` heard every file made under /private/var and /private/tmp as
+  an update of `/var` / `/tmp` (442–1,804 batches a window, ≤24 usual:
+  report-1795708200-s5gx10). The dir itself must be a folder: a
   file there fails the watch (`ENOTDIR`) — host-fs only ever hands it a
   resolved folder. An entry written by a process holding it open is
   heard on every write, not only at close. A native error reaches `onLost`.

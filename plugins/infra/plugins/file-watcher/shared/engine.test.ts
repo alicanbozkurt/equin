@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
+  lutimesSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -438,36 +439,58 @@ describe("createFileWatcher: depth children", () => {
   });
 
   test.skipIf(process.platform !== "darwin")(
-    "a write to a symlink entry's target is timed from the write, not from the link's making",
+    "a symlink entry is heard as the link, never through it",
     async () => {
-      // kqueue opens the entry through the link, so the target's write fires
-      // it; the link's own ctime (`/var`'s: the OS install) read as 239 days of
-      // delivery, its judged part growing 5 s per sample (report-1795610730-j1bceo).
+      // kqueue opened each entry through its link, so every file created
+      // under a linked folder fired the link's entry: the Files app's watch of
+      // `/` heard each write under /private/var and /private/tmp as an update
+      // of /var or /tmp (442–1,804 dir-entries batches a window, ≤24 usual:
+      // report-1795708200-s5gx10), and the delivery probe timed it from the
+      // link's ctime — the OS install, 239 days (report-1795610730-j1bceo).
       dir = realpathSync(mkdtempSync(join(tmpdir(), "fw-children-link-")));
       const watched = join(dir, "watched");
       mkdirSync(watched);
-      const target = join(dir, "target.log");
-      writeFileSync(target, "");
-      const link = join(watched, "link.log");
-      symlinkSync(target, link);
-      await Bun.sleep(1_500); // the link is older than the watch
+      const targetDir = join(dir, "target-dir");
+      mkdirSync(targetDir);
+      const targetFile = join(dir, "target.log");
+      writeFileSync(targetFile, "");
+      const dirLink = join(watched, "var");
+      const fileLink = join(watched, "log");
+      symlinkSync(targetDir, dirLink);
+      symlinkSync(targetFile, fileLink);
+      const heard: FileChangeEvent[] = [];
       const samples: DeliveryLagSample[] = [];
       watcher = await createFileWatcher({
         dirs: [watched],
         depth: "children",
         debounceMs: 0,
         onDeliveryLag: (s) => void samples.push(s),
-        onChange: () => {},
+        onChange: (batch) => void heard.push(...batch),
       });
-      const writtenFrom = Date.now();
-      appendFileSync(target, "x\n");
-      await until(() => samples.length > 0);
-      expect(samples).toHaveLength(1);
-      expect(samples[0]!.path).toBe(link);
-      // The link's ctime would be ~1.5 s before arming: split as before-arm.
-      expect(samples[0]!.beforeArm).toBeUndefined();
-      expect(samples[0]!.writtenAt).toBeGreaterThanOrEqual(writtenFrom - 50);
-      expect(samples[0]!.lagMs).toBeLessThan(1_000);
+      for (let i = 0; i < 5; i++) {
+        writeFileSync(join(targetDir, `f${i}`), "x");
+        appendFileSync(targetFile, "x\n");
+      }
+      // A write of the folder's own after them: once it is heard, a target's
+      // write would have been too (one kqueue, delivered in order).
+      const marker = join(watched, "marker");
+      writeFileSync(marker, "x");
+      await until(() => heard.some((e) => e.path === marker));
+      expect(
+        heard.filter((e) => e.path === dirLink || e.path === fileLink),
+      ).toEqual([]);
+      expect(
+        samples.filter((s) => s.path === dirLink || s.path === fileLink),
+      ).toEqual([]);
+
+      // The link itself is the entry: its own change is heard (its descriptor
+      // is the link's), and timed from its own ctime.
+      const at = new Date(Date.now() - 60_000);
+      lutimesSync(dirLink, at, at);
+      await until(() => heard.some((e) => e.path === dirLink));
+      expect(heard.filter((e) => e.path === dirLink)).toEqual([
+        { type: "update", path: dirLink },
+      ]);
     },
   );
 

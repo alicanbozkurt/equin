@@ -389,7 +389,7 @@ describe.skipIf(process.platform !== "darwin")(
       expect(watchErrors).toEqual([]);
     });
 
-    test("an entry kqueue cannot watch (socket, FIFO, dangling symlink) is listed with no descriptor, at open and when created", async () => {
+    test("an entry kqueue cannot watch (socket, FIFO) is listed with no descriptor, at open and when created; a dangling symlink is held as the link", async () => {
       const dir = tempDir("kinds");
       // A socket file left by another process (bound, never unlinked), so no
       // listening descriptor of this one is counted.
@@ -410,7 +410,9 @@ describe.skipIf(process.platform !== "darwin")(
       const { sub, events } = await subscribe(dir);
       const seen = (type: string, rel: string): boolean =>
         events.some((e) => e.type === type && e.path === join(dir, rel));
-      await expectHeld(base, 2); // the dir and `f`
+      // The dir, `f` and the dangling link: an entry is opened as the link
+      // (O_SYMLINK), so a link to nothing is watched like any other.
+      await expectHeld(base, 3);
 
       // Created while watched, in one diff with a file: the file after them is
       // still created and watched (a failed entry used to end the diff).
@@ -428,7 +430,7 @@ describe.skipIf(process.platform !== "darwin")(
         5_000,
         "a write to the file heard",
       );
-      await expectHeld(base, 3);
+      await expectHeld(base, 4);
 
       for (const name of [
         "a.sock",

@@ -140,12 +140,22 @@ plugin ships the fixed build.
     Upstream failed the whole subscription, so no kqueue watch of `~` (the
     engine's `children` depth) could open;
   - only an entry kqueue's vnode filter can watch is opened, decided by its
-    kind before any `open(2)` (`watchableKind`): a regular file or a folder,
-    a symlink followed to one. A socket (its open fails EOPNOTSUPP — "error
+    kind before any `open(2)` (`watchableKind`): a regular file, a folder or
+    a symlink. A socket (its open fails EOPNOTSUPP — "error
     watching ~/.equin/sockets: Operation not supported on socket" failed the
-    whole subscription), a FIFO (its open waits for a writer), a device, and
-    a symlink resolving to nothing (dangling, looping) stay in the tree with
-    no descriptor, like an unopenable one. `watchDir` answers `Watched` /
+    whole subscription), a FIFO (its open waits for a writer) and a device
+    stay in the tree with no descriptor, like an unopenable one;
+  - **an entry is opened as itself (`O_SYMLINK`), never through a link**;
+    only the watch's own root is followed (a watch of a link watches the
+    folder it names). Upstream's `open(O_EVTONLY)` followed every link, so
+    the entry's descriptor was the target's: a children watch of `/` (the
+    Files app) heard each file created under /private/var or /private/tmp as
+    an update of `/var` / `/tmp` — 442–1,804 `dir-entries` batches a window
+    where ≤24 were usual (report-1795708200-s5gx10), each a listing and stat
+    recompute, and the delivery probe timed them from the link's ctime (the
+    OS install: report-1795610730-j1bceo). A follow (`writesWhileOpen`) of a
+    name that is a link hears the link, as its re-read already asks for it
+    (`lstat`). `watchDir` answers `Watched` /
     `Unwatched` / `Failed` instead of a bool read with `errno`, so the
     subscribe and the directory diff cannot tell them apart differently —
     and a socket created in a watched folder no longer cuts that diff short;
