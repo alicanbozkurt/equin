@@ -41662,6 +41662,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/test`
               - `framework/tooling/checks/type-check`
               - `framework/tooling/checks/type-check/backstop`
+              - `framework/tooling/e2e-harness`
               - `infra/host/host-read-pool`
               - `infra/jobs/supervised-job`
               - `infra/mcp/browser`

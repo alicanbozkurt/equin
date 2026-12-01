@@ -23,8 +23,16 @@
  *    / SIGHUP and on `finish()`, and, for a parent that dies without running
  *    any of those (SIGKILL, a crash in native code), the spinner itself
  *    watches its parent pid and exits once it is reparented;
- *  - **bounded** — at most `MAX_SPINNERS_PER_CORE` per core, and it ends itself
- *    after `maxMs` (at most `MAX_CPU_LOAD_MS`) whatever the parent does.
+ *  - **a fraction of the host, in all** — this process runs at most
+ *    `cpuLoadCap(cores)` spinners, every live load counted, and `./equin run`
+ *    admits at most `HOST_POOLS.e2e.size` (2) e2e runs at once, so the whole
+ *    host runs at most a third of its cores' worth (3 per run, 6 in all on
+ *    this 18-core Mac: half its 12 efficiency cores, where darwinbg runs).
+ *    Darwinbg spinners compete with every other darwinbg thread — the one
+ *    the 12-01 panic starved was darwinbg too — so a demoted load must
+ *    still leave that tier most of its cores;
+ *  - **bounded in time** — it ends itself after `maxMs` (at most
+ *    `MAX_CPU_LOAD_MS`) whatever the parent does.
  *
  * `e2e-harness/no-cpu-spinner` (lint) refuses a busy loop written
  * anywhere else.
@@ -32,17 +40,26 @@
 import { availableParallelism, tmpdir } from "node:os";
 import type { Subprocess } from "bun";
 import { backgroundArgv } from "@plugins/packages/plugins/spawn-priority/core";
+import { HOST_POOLS } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { onBeforeFinish } from "./report";
 
-/** Spinners per logical core, at most (background work: below foreground anyway). */
-export const MAX_SPINNERS_PER_CORE = 2;
+/**
+ * The most spinners one process may run, all its loads together: a third of
+ * the cores, split over the e2e runs the host admits at once.
+ */
+export function cpuLoadCap(cores: number): number {
+  return Math.max(1, Math.floor(cores / (3 * HOST_POOLS.e2e.size)));
+}
+
+/** Spinners of this process's loads not stopped yet. */
+let spinning = 0;
 /** The longest a load may last; every spinner ends itself after it. */
 export const MAX_CPU_LOAD_MS = 20 * 60_000;
 /** How many loop turns between two looks at the parent and the clock. */
 const CHECK_EVERY = 0x3ffff;
 
 export interface CpuLoadOptions {
-  /** How many CPU-spinning processes: a positive integer, ≤ cores × MAX_SPINNERS_PER_CORE. */
+  /** How many CPU-spinning processes: a positive integer, ≤ cpuLoadCap(cores) with every other live load. */
   spinners: number;
   /** Each spinner ends itself after this long (ms), ≤ MAX_CPU_LOAD_MS. */
   maxMs: number;
@@ -75,11 +92,16 @@ export function spinnerSource(parentPid: number, maxMs: number): string {
 export function assertCpuLoadBounds(
   { spinners, maxMs }: CpuLoadOptions,
   cores: number,
+  alreadySpinning = 0,
 ): void {
-  const cap = cores * MAX_SPINNERS_PER_CORE;
-  if (!Number.isInteger(spinners) || spinners < 1 || spinners > cap)
+  const cap = cpuLoadCap(cores);
+  if (
+    !Number.isInteger(spinners) ||
+    spinners < 1 ||
+    alreadySpinning + spinners > cap
+  )
     throw new Error(
-      `startCpuLoad: spinners must be an integer in 1..${cap} (${MAX_SPINNERS_PER_CORE} per core, ${cores} cores), got ${spinners}`,
+      `startCpuLoad: at most ${cap} spinners per run on ${cores} cores (${HOST_POOLS.e2e.size} e2e runs at once), ${alreadySpinning} already spinning; got ${spinners}`,
     );
   if (!Number.isFinite(maxMs) || maxMs <= 0 || maxMs > MAX_CPU_LOAD_MS)
     throw new Error(
@@ -99,7 +121,7 @@ const SIGNAL_EXIT: Record<"SIGINT" | "SIGTERM" | "SIGHUP", number> = {
  * `finish()`, by their own deadline, or by their parent's death.
  */
 export function startCpuLoad(opts: CpuLoadOptions): CpuLoad {
-  assertCpuLoadBounds(opts, availableParallelism());
+  assertCpuLoadBounds(opts, availableParallelism(), spinning);
   const argv = [process.execPath, "-e", spinnerSource(process.pid, opts.maxMs)];
   const demoted = backgroundArgv(argv);
   if (demoted.length === argv.length)
@@ -115,6 +137,7 @@ export function startCpuLoad(opts: CpuLoadOptions): CpuLoad {
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    spinning -= opts.spinners;
     for (const p of procs.splice(0)) p.kill("SIGKILL");
     process.off("exit", stop);
     for (const s of Object.keys(SIGNAL_EXIT)) process.off(s, onSignal);
@@ -124,6 +147,7 @@ export function startCpuLoad(opts: CpuLoadOptions): CpuLoad {
   process.on("exit", stop);
   for (const s of Object.keys(SIGNAL_EXIT)) process.on(s, onSignal);
   const unregister = onBeforeFinish(async () => stop());
+  spinning += opts.spinners;
   for (let i = 0; i < opts.spinners; i++)
     procs.push(
       Bun.spawn(demoted, {

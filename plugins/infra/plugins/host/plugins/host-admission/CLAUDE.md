@@ -613,6 +613,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `framework/cli/test`
     - `framework/tooling/checks/type-check`
     - `framework/tooling/checks/type-check/backstop`
+    - `framework/tooling/e2e-harness`
     - `infra/host/host-read-pool`
     - `infra/jobs/supervised-job`
     - `infra/mcp/browser`

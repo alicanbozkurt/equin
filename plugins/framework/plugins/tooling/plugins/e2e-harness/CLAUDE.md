@@ -508,8 +508,13 @@ A script that measures under host load (`--busy N`) loads the cores with
 - **tied to the script**: killed on exit, SIGINT / SIGTERM / SIGHUP and
   `finish()`; a script killed outright (SIGKILL) leaves orphans that see their
   parent pid change and exit within milliseconds.
-- **bounded**: at most 2 per core, and each ends itself after `maxMs`
-  (at most 20 min).
+- **a fraction of the host, in all**: at most `cpuLoadCap(cores)` per
+  process, every live load counted — a third of the cores split over the
+  `e2e` pool's two runs, so 3 per run and 6 host-wide on this 18-core Mac
+  (half its 12 efficiency cores, where darwinbg runs). Demotion alone is not
+  enough: the thread the 12-01 panic starved was darwinbg too, and a demoted
+  load competes with every other darwinbg thread.
+- **bounded in time**: each ends itself after `maxMs` (at most 20 min).
 
 Why: on 2026-12-01 `cold-open.ts --busy 54 --busy-foreground` ran 54
 normal-priority spinners on 18 cores, hung under its own load, and they

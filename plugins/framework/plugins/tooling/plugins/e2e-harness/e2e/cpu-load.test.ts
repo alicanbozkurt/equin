@@ -1,20 +1,35 @@
 import { describe, expect, test } from "bun:test";
 import {
   assertCpuLoadBounds,
+  cpuLoadCap,
   MAX_CPU_LOAD_MS,
   spinnerSource,
 } from "./cpu-load";
 
 describe("assertCpuLoadBounds", () => {
-  test("allows up to two spinners per core within the time bound", () => {
+  test("allows a third of the cores split over the e2e pool's runs", () => {
     expect(() =>
-      assertCpuLoadBounds({ spinners: 36, maxMs: 60_000 }, 18),
+      assertCpuLoadBounds({ spinners: 3, maxMs: 60_000 }, 18),
     ).not.toThrow();
+    expect(cpuLoadCap(18)).toBe(3);
+    // Never zero: a small host still gets one spinner.
+    expect(cpuLoadCap(4)).toBe(1);
   });
-  test("refuses more than two per core (the incident's 54 on 18 cores)", () => {
+  test("refuses more (the incident's 54 on 18 cores, and 4)", () => {
     expect(() =>
       assertCpuLoadBounds({ spinners: 54, maxMs: 60_000 }, 18),
-    ).toThrow(/1\.\.36/);
+    ).toThrow(/at most 3/);
+    expect(() =>
+      assertCpuLoadBounds({ spinners: 4, maxMs: 60_000 }, 18),
+    ).toThrow(/at most 3/);
+  });
+  test("counts the loads this process already runs", () => {
+    expect(() =>
+      assertCpuLoadBounds({ spinners: 1, maxMs: 60_000 }, 18, 2),
+    ).not.toThrow();
+    expect(() =>
+      assertCpuLoadBounds({ spinners: 2, maxMs: 60_000 }, 18, 2),
+    ).toThrow(/2 already spinning/);
   });
   test("refuses zero, fractional and unbounded loads", () => {
     expect(() => assertCpuLoadBounds({ spinners: 0, maxMs: 1 }, 18)).toThrow();
