@@ -898,11 +898,18 @@
  *        sticky shift is not folded into the scrollable overflow region, only the
  *        box's unshifted flow position is. The `box-shadow` below: ink overflow,
  *        exactly as the spec says — removing it left the phantom unchanged too.
- *  - A negative INLINE margin that over-bleeds past the host's own padding (which
- *    is a role here — `p-none`…`p-lg`, at three density presets) and lets the
- *    host's own `overflow-x: hidden` clip the excess at the padding box. The
- *    gradient then reaches the border for every padding role with no per-role
- *    wiring; -1.5rem clears the 1rem `p-lg` ceiling.
+ *  - A negative INLINE margin of EXACTLY the host's own inline padding — the
+ *    inline half of the rail its padding class published (`--rail-start` /
+ *    `--rail-end`, THE RAIL below), the same source the block axis reads. The
+ *    strip's border box is then the host's padding box to the pixel, so the
+ *    gradient reaches the border for every padding role and adds NO sideways
+ *    scroll range. It used to over-bleed a fixed -1.5rem and let the host's
+ *    `overflow-x: hidden` clip the excess — but clipped is not the same as no
+ *    extent: an overflow-hidden box is still a scroll container, so the excess
+ *    became a 24px `scrollLeft` range that focus or scroll-into-view could
+ *    reach, sliding the whole panel's content under its left edge (seen in the
+ *    Places search suggestions). Absent a rail, the `0px` fallbacks keep the
+ *    strip on the content box — never wider than the host.
  *  - THE HOST'S OWN BLOCK PADDING, COVERED BY A `box-shadow`, because the same
  *    over-bleed trick is illegal on this axis: `overflow-y` is `auto`, so an
  *    over-bleeding block box would ADD scrollable area rather than be clipped.
@@ -1006,7 +1013,7 @@
      * end. See the ZERO SCROLLABLE OVERFLOW note above for why the direction, not
      * merely the cancellation, is what makes short menus measure honestly. */
     margin-top: calc(-1 * var(--scroll-fade-span));
-    margin-inline: -1.5rem;
+    margin-inline: calc(-1 * var(--rail-start, 0px)) calc(-1 * var(--rail-end, 0px));
     pointer-events: none;
     opacity: 0;
     transition: opacity 120ms ease-out;

@@ -13,7 +13,7 @@
 // wherever they apply:
 //
 //  - **no scrollable extent** — the panel re-measured with `scroll-edge-fade` off must
-//    report the same `scrollHeight`. This is what "the fade never lies" reduces
+//    report the same `scrollHeight`, and its `scrollWidth` is its `clientWidth`. This is what "the fade never lies" reduces
 //    to; a strip contributing even 4px makes a menu that fits paint a fade over
 //    nothing.
 //  - **painted geometry** — how far from the padded edge the content underneath
@@ -59,6 +59,8 @@ interface Probe {
   scrollHeight: number;
   /** The same panel re-measured with the `scroll-edge-fade` class off. */
   scrollHeightBare: number;
+  clientWidth: number;
+  scrollWidth: number;
   /** True when the panel really does have content past that edge. */
   moreAbove: boolean;
   moreBelow: boolean;
@@ -70,6 +72,10 @@ interface Probe {
 }
 
 /**
+ * Every panel lookup skips `[inert]` ones: an adaptive bar keeps its hidden
+ * "More" overflow panel mounted (inert, aria-hidden), and it carries the fade
+ * class too.
+ *
  * Read the most recently opened overlay panel. `.at(-1)` rather than `[0]`: a
  * dialog or a stale closing panel elsewhere in the DOM would otherwise be the
  * one measured.
@@ -77,7 +83,9 @@ interface Probe {
 async function probe(page: Page): Promise<Probe | null> {
   return page.evaluate(() => {
     const el = [
-      ...document.querySelectorAll<HTMLElement>(".scroll-edge-fade"),
+      ...document.querySelectorAll<HTMLElement>(
+        ".scroll-edge-fade:not([inert])",
+      ),
     ].at(-1);
     if (!el) return null;
     const paintTop = getComputedStyle(el, "::before").opacity;
@@ -95,6 +103,8 @@ async function probe(page: Page): Promise<Probe | null> {
       clientHeight: Math.round(el.clientHeight),
       scrollHeight: Math.round(el.scrollHeight),
       scrollHeightBare,
+      clientWidth: Math.round(el.clientWidth),
+      scrollWidth: Math.round(el.scrollWidth),
       moreAbove: el.scrollTop > 1,
       moreBelow: el.scrollTop + el.clientHeight < el.scrollHeight - 1,
       attrTop: el.hasAttribute("data-fade-top"),
@@ -119,6 +129,11 @@ function expect(label: string, p: Probe, top: boolean, bottom: boolean): void {
     p.scrollHeight,
     p.scrollHeightBare,
   );
+  // The inline twin: the panel has NO sideways scroll range at all. Its
+  // `overflow-x: hidden` clips but still scrolls programmatically (focus,
+  // scroll-into-view), so a strip wider than the padding box slid the whole
+  // panel's content under its left edge (the Places search suggestions).
+  r.eq(`${label}: no sideways scroll range`, p.scrollWidth, p.clientWidth);
   r.eq(`${label}: content above?`, p.moreAbove, top);
   r.eq(`${label}: content below?`, p.moreBelow, bottom);
   r.eq(`${label}: data-fade-top`, p.attrTop, top);
@@ -184,7 +199,7 @@ async function panelGeometry(
   page: Page,
   bg: Rgba,
 ): Promise<{ top: EdgeGeometry; bottom: EdgeGeometry }> {
-  const panel = page.locator(".scroll-edge-fade").last();
+  const panel = page.locator(".scroll-edge-fade:not([inert])").last();
   const box = await panel.boundingBox();
   if (!box) throw new Error("panelGeometry: panel has no box");
   const css = await panel.evaluate((el) => {
@@ -328,7 +343,7 @@ async function panelGeometry(
  * every coverage number taken against it would be quietly meaningless.
  */
 async function panelBackground(page: Page): Promise<Rgba> {
-  const panel = page.locator(".scroll-edge-fade").last();
+  const panel = page.locator(".scroll-edge-fade:not([inert])").last();
   const box = await panel.boundingBox();
   if (!box) throw new Error("panelBackground: panel has no box");
   const border = await panel.evaluate(
@@ -396,7 +411,7 @@ interface FadeGate {
 
 /** Wheel over the open panel, then let the fade settle at its new offset. */
 async function wheelPanel(page: Page, dy: number): Promise<void> {
-  const panel = page.locator(".scroll-edge-fade").last();
+  const panel = page.locator(".scroll-edge-fade:not([inert])").last();
   await panel.hover({ position: { x: 40, y: 40 } });
   const movedFrom = await panel.evaluate((el) => Math.round(el.scrollTop));
   await page.mouse.wheel(0, dy);
@@ -438,7 +453,9 @@ async function settleFade(page: Page, gate: FadeGate = {}): Promise<void> {
   await page.waitForFunction(
     (g: FadeGate) => {
       const el = [
-        ...document.querySelectorAll<HTMLElement>(".scroll-edge-fade"),
+        ...document.querySelectorAll<HTMLElement>(
+          ".scroll-edge-fade:not([inert])",
+        ),
       ].at(-1);
       if (!el) return false;
       const scrollTop = Math.round(el.scrollTop);
@@ -486,7 +503,9 @@ await withBrowser(async (h) => {
   // ---- 1 / 2 / 3 — the "Turn into" menu -----------------------------------
   await doc.block.hover();
   await page.locator(HANDLE).first().click();
-  await page.waitForSelector(".scroll-edge-fade", { timeout: 10_000 });
+  await page.waitForSelector(".scroll-edge-fade:not([inert])", {
+    timeout: 10_000,
+  });
   await settleFade(page, { scrollable: true });
 
   const rest = await probe(page);
@@ -534,7 +553,9 @@ await withBrowser(async (h) => {
   // ---- 4 — the `/` menu, filtered until it fits ----------------------------
   await doc.block.click();
   await page.keyboard.type("/");
-  await page.waitForSelector(".scroll-edge-fade", { timeout: 10_000 });
+  await page.waitForSelector(".scroll-edge-fade:not([inert])", {
+    timeout: 10_000,
+  });
   await settleFade(page, { scrollable: true });
 
   const slashOpen = await probe(page);
