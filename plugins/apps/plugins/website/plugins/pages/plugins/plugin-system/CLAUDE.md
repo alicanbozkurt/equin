@@ -25,6 +25,11 @@ at the options picked on it: `block: #63a5f8`, `swap: #fb923c`,
   a label shows up during a move, never in a pause of its own. Check a timing
   change with `e2e/still-scroll.ts` (`--page` the prototype's document URL to
   check it too).
+- The scroll takes precedence over the pointer: a scroll parks it (nothing
+  lights up under a cursor left on the picture) until it really moves again
+  (`e2e/hover-yields-to-scroll.ts`). Labels never run off the stage; an app's
+  name turns the build's orange with its tower, and a lighter build names
+  itself ("Agent manager (light version)").
 - Where every brick is, is a pure function of p. Only the light plays on its
   own: bricks breathing, a band climbing the towers, the pointer's highlight
   (one plugin up close, a sub-system around the first app, a whole app once the

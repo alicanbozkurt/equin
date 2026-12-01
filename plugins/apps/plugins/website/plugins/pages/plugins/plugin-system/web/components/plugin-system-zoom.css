@@ -150,6 +150,34 @@
   left: auto;
   right: 0;
 }
+/* an app's name takes the build's colour as far as its tower is lit (--lit, 0…1) */
+.plugin-system .psys-lbl.is-app b {
+  color: color-mix(
+    in srgb,
+    var(--ps-pick) calc(var(--lit, 0) * 100%),
+    var(--ps-white)
+  );
+}
+.plugin-system .psys-lbl.is-app i {
+  background: color-mix(
+    in srgb,
+    var(--ps-pick) calc(var(--lit, 0) * 100%),
+    var(--ps-block)
+  );
+  box-shadow: 0 0 10px
+    color-mix(
+      in srgb,
+      var(--ps-pick) calc(var(--lit, 0) * 100%),
+      var(--ps-block)
+    );
+}
+.plugin-system .psys-lbl.is-app i + span::before {
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--ps-pick) calc(var(--lit, 0) * 100%), var(--ps-block)),
+    transparent 40%
+  );
+}
 /* what is under the pointer */
 .plugin-system .psys-lbl.is-hover {
   z-index: 3;

@@ -135,6 +135,8 @@ export interface Build {
   sel: Uint8Array;
   /** How late each brick lights: the further from the build's towers (and the higher up), the later. */
   delay: Float32Array;
+  /** The same app with some features left out: its label says so while it is the one lit. */
+  lite: boolean;
 }
 
 export interface Stud {
@@ -1059,7 +1061,7 @@ export function buildWorld(): World {
         d = Math.min(d, Math.hypot(bx - t.cx, by - t.cy, (b.z - t.base) * 0.7));
       delay[b.i] = 0.32 * clamp01(d / 34);
     }
-    return { sel, delay };
+    return { sel, delay, lite: B.lite === true };
   });
 
   // Studs, on the bricks that carry them. They are gone before the first app's chapter, so only the

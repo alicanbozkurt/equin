@@ -72,6 +72,8 @@ interface Label {
   last: number;
   w: number;
   h: number;
+  /** How far an app's name has taken the build's colour, as last written (--lit). */
+  tint: number;
 }
 
 interface Pin {
@@ -257,7 +259,7 @@ export function mountScene(opts: SceneOptions): Scene {
     }
     el.append(dot, span);
     labelHost.append(el);
-    return { el, name, gloss: em, last: -1, w: 0, h: 0 };
+    return { el, name, gloss: em, last: -1, w: 0, h: 0, tint: 0 };
   }
   function place(l: Label, op: number, x: number, y: number) {
     if (op < 0.01) {
@@ -274,7 +276,9 @@ export function mountScene(opts: SceneOptions): Scene {
     l.el.style.opacity = op.toFixed(3);
     l.last = op;
     const dx = l.el.classList.contains("is-left") ? -l.w + 3 : -3;
-    l.el.style.transform = `translate(${x + dx}px, ${y - l.h / 2}px)`;
+    // a label never runs off the stage: near an edge it slides in, dot and all
+    const lx = Math.max(8, Math.min(W - l.w - 8, x + dx));
+    l.el.style.transform = `translate(${lx}px, ${y - l.h / 2}px)`;
   }
   const half = (k: number) => (): Vec3 => [
     HX + 4,
@@ -381,9 +385,11 @@ export function mountScene(opts: SceneOptions): Scene {
     .filter((t) => t.name)
     .map((t) => ({
       t,
+      full: t.name,
       l: mkLabel(
         t.name,
         [
+          "is-app",
           t === AM ? "is-big" : "",
           t !== AM && t !== CH && t.cx - t.cy < CX - CY ? "is-left" : "",
         ]
@@ -397,6 +403,14 @@ export function mountScene(opts: SceneOptions): Scene {
   // first app, a whole app once the city stands.
   const hoverLabel = mkLabel("", "is-hover", true);
   let mouse: readonly [number, number] | null = null;
+  /**
+   * The scroll takes precedence over the pointer: a scroll parks it (nothing lights up under a cursor
+   * left on the picture, so the labels the scroll brings stay readable) until the pointer really moves
+   * again — the same place re-sent (a browser's synthetic move after a scroll) does not count.
+   */
+  let parked = false;
+  let lastX = NaN;
+  let lastY = NaN;
   let hovKey = "";
   let hovK = 0;
   let hovTest: (b: Block) => boolean = () => false;
@@ -405,6 +419,10 @@ export function mountScene(opts: SceneOptions): Scene {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const onMove = (e: PointerEvent) => {
+    if (e.clientX === lastX && e.clientY === lastY) return;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    parked = false;
     const r = stage.getBoundingClientRect();
     const top = Math.max(
       r.top,
@@ -490,7 +508,7 @@ export function mountScene(opts: SceneOptions): Scene {
   }
   function hover(p: number) {
     let key = "";
-    const n = mouse ? pickBlock(mouse[0], mouse[1]) : -1;
+    const n = mouse && !parked ? pickBlock(mouse[0], mouse[1]) : -1;
     if (n >= 0) {
       const b = blocks[n]!;
       const T: Tower | null = b.group >= 0 ? (towers[b.group] ?? null) : null;
@@ -831,8 +849,8 @@ export function mountScene(opts: SceneOptions): Scene {
         hoverLabel.w = hoverLabel.el.offsetWidth;
         hoverLabel.h = hoverLabel.el.offsetHeight;
       }
-      const left =
-        rx + hoverLabel.w + 10 > W - 12 && lx - hoverLabel.w - 10 > sceneLeft;
+      // off its right-most corner, unless it does not fit there and the left has more room
+      const left = rx + hoverLabel.w + 10 > W - 12 && lx - sceneLeft > W - rx;
       hoverLabel.el.classList.toggle("is-left", left);
       if (rx > -1e8)
         place(hoverLabel, hovK, left ? lx - 6 : rx + 6, left ? ly : ry);
@@ -840,9 +858,30 @@ export function mountScene(opts: SceneOptions): Scene {
     } else place(hoverLabel, 0, 0, 0);
     // app names, once the city stands
     const shown = smooth((p - 5.85) / 0.15);
-    for (const { t, l } of names) {
+    // the lighter build of an app is named so while it is the one lit
+    let lite = false;
+    for (let k = 0; k < builds.length; k++)
+      if (builds[k]!.lite) {
+        const share = (j: number) => BW[j]! * (1 - BO[j]!);
+        lite =
+          share(k) > 0 &&
+          builds.every((_, j) => j === k || share(j) < share(k));
+      }
+    for (const { t, l, full } of names) {
       let a = shown;
-      if (m > 0) a *= lerp(1, lerp(0.16, 1, litOf(world.firstOf[t.id]!)), m);
+      const lit = m > 0 ? litOf(world.firstOf[t.id]!) : 0;
+      if (m > 0) a *= lerp(1, lerp(0.16, 1, lit), m);
+      // a lit app's name takes the build's colour with its tower
+      const tint = Math.round(lit * m * 20) / 20;
+      if (tint !== l.tint) {
+        l.tint = tint;
+        l.el.style.setProperty("--lit", String(tint));
+      }
+      const text = lite && lit > 0 ? `${full} (light version)` : full;
+      if (l.name.textContent !== text) {
+        l.name.textContent = text;
+        l.w = 0;
+      }
       place(
         l,
         a,
@@ -893,6 +932,7 @@ export function mountScene(opts: SceneOptions): Scene {
 
   return {
     setTarget(p) {
+      if (p !== pt) parked = true;
       pt = p;
     },
     jump(p) {
