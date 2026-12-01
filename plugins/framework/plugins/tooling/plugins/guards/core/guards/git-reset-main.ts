@@ -34,7 +34,7 @@ export const gitResetMainGuard = defineGuard<BashInput>({
         "stages a deletion of every commit that landed in between. A previous agent ran " +
         "`git reset --soft origin/main` and the next push reverted an entire app off main.",
       hint:
-        "Main moved and you want its commits: `git stash` (if dirty) then `git rebase origin/main`. " +
+        "Main moved and you want its commits: a temporary commit (if dirty) then `git rebase origin/main` — `./equin push -m` lands the branch as one commit. " +
         "Only squashing your own commits: `git reset --soft $(git merge-base HEAD main)` then recommit. " +
         "Never reset your branch onto main itself.",
     };

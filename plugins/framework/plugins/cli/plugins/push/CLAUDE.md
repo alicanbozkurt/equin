@@ -136,6 +136,27 @@ mutex the order is load-bearing:
      in the worktree. Never fall through to the flattening rebase.
    - **otherwise** → `git rebase main --exec <stamp>`, unchanged.
 
+   Then, **with `-m`, the branch's own work lands as ONE commit**
+   (`cli/one-commit.ts`): `git reset --soft main` (the branch contains main
+   here, so its tree is kept whole) and one commit with `-m`, every landing
+   trailer, and every `Equin-Conversation` the replaced commits named (the
+   pusher's first; the ledger reads the first). The change is the branch's
+   tree and `-m` is its message; any other commit of its own is scaffolding.
+   Replayed one by one, an agent's temporary commit (made to carry uncommitted
+   work through `git rebase origin/main`, as the stub's conflict message says
+   to) reached main as its own: `8a3f738eab` "wip: mail done all + pins"
+   (task-1796142280-ja8c2o).
+   - Lands as it is: a branch with merge commits, or one holding a commit
+     reachable from a remote's main or a tag — an upstream update, which
+     `upstream merge` may fast-forward with no merge commit. Rewriting it
+     would take upstream's shas off main (arm 1's reason).
+   - Commits that add up to nothing land nothing. Authorship becomes the
+     pusher's.
+   - Without `-m`, commits land as they are (a person's own, curated by
+     hand). So **an agent's push (`EQUIN_CONVERSATION_ID` set) without `-m` is
+     refused** when the branch has linear commits of its own, before the test
+     gate.
+
    Then, **a fix claim must land on a commit** (`cli/fix-claim.ts`). Trailers
    ride only the commits a push lands, so a push naming a report that lands
    none — a clean tree already equal to main, or every commit dropped by the

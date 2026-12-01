@@ -138,7 +138,8 @@ describe("rebase-first.sh", () => {
     expect(await git("rev-parse", "HEAD")).toBe(before);
     expect(await git("diff", "--cached", "--name-only")).toBe("");
     expect(await git("diff", "--name-only")).toBe("one");
-    expect(r.stderr).toContain("Commit your uncommitted work first");
+    expect(r.stderr).toContain("set it aside in a\n     temporary commit");
+    expect(r.stderr).toContain("never reaches main");
     expect(await git("for-each-ref", "refs/equin/push-rebased")).toBe("");
   });
 

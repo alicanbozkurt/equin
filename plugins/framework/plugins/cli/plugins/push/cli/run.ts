@@ -60,6 +60,7 @@ import {
   runAllowFail,
 } from "./git";
 import { fixClaimCarrier } from "./fix-claim";
+import { landAsOneCommit, readBranchCommits } from "./one-commit";
 import { runLandPhase, takeLandPayload } from "./handoff";
 import { resolveFixedReports } from "@plugins/reports/plugins/engine/cli";
 import { landPush } from "./land";
@@ -641,6 +642,26 @@ const pushAction: CliAction<
     process.exit(1);
   }
 
+  // 1a'. An agent's push names its message. Without `-m`, a branch's commits
+  //     land as they are — the user's own, curated by hand — so a temporary
+  //     commit an agent made to carry its work through a rebase would reach
+  //     main under its own "wip" message (task-1796142280-ja8c2o). With `-m`
+  //     the branch lands as one commit (./one-commit.ts). Asked of the session,
+  //     not the branch: a person may push their own commits from any checkout.
+  if (!opts.message && !opts.fromMain && readEnv("CONVERSATION_ID")) {
+    const commits = await readBranchCommits();
+    if (commits.merges === 0 && commits.own > 0) {
+      console.error(
+        [
+          `Missing \`-m "<message>"\`: this branch has ${commits.own} commit(s) of its own, and an`,
+          `agent's push lands its branch as ONE commit under its message — a temporary`,
+          `commit never reaches main as its own. Re-run: ./equin push -m "<message>"`,
+        ].join("\n"),
+      );
+      process.exit(1);
+    }
+  }
+
   // 1b. Consume any merge marker this push did NOT produce — a manual
   //     `git rebase origin/main` whose post-rewrite hook did not run, or an
   //     earlier push that died between its rebase and its normalize. This
@@ -904,6 +925,22 @@ const pushAction: CliAction<
             profiler.write();
             process.exit(1);
           }
+        }
+
+        // 3a. With `-m`, the branch's own work lands as ONE commit under that
+        //     message (./one-commit.ts): a temporary commit made to carry work
+        //     through a rebase, or one an earlier refused push left, cannot
+        //     reach main as a commit of its own. Merge commits and upstream's
+        //     commits (an upstream update) land as they are.
+        if (opts.message && shape.merges === 0) {
+          profiler.stepStart("one-commit");
+          await landAsOneCommit({
+            message: opts.message,
+            trailers: landingTrailers,
+            conversationId: readEnv("CONVERSATION_ID"),
+            env: rebaseEnv(),
+          });
+          profiler.stepEnd("one-commit");
         }
 
         // In landing shape: the stub's mark has done its job.

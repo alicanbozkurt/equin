@@ -13,7 +13,7 @@ How the vision unfolds: [`docs/vision.md`](docs/vision.md).
 
 - **NEVER `./equin push`** unless instructed — the user reviews first. "push", "publish", "ship" all mean `./equin push`.
   - A Dependencies (or legacy Toolchain) upgrade task counts as instruction; its text says when (`plugins/infra/plugins/deps/plugins/updates`).
-- **NEVER `git commit` / `git push`** yourself.
+- **NEVER `git push`** yourself. **`git commit` only as a temporary commit** to carry uncommitted work through a rebase: `./equin push -m` lands the branch as ONE commit under its message, so no other commit reaches main (an agent's push without `-m` is refused).
 - **NEVER `--from-main`** without explicit approval in this conversation, for this push. On main with no worktree branch: stop and ask.
 - **Rebase, never merge**: `git rebase origin/main`. Never `git merge origin/main`, never `git reset` a branch onto main. (Exception: `./equin upstream merge`.)
 - **NEVER run `drizzle-kit generate` or the migration runner** — `./equin build` does it.
@@ -131,7 +131,7 @@ Take the **highest rung** that can express the constraint, even if it churns cal
 - **Scratch files** go in `$EQUIN_SCRATCH`, never a fixed `/tmp/<name>`.
 - **Scripts:** `./equin run <file>.ts`, never bare `bun <file>.ts`.
 - **Subagents:** pass `model: "opus"` for real work; `model: "sonnet"` only for lookups and mechanical refactors.
-- **On breakage**, rebase first (`git fetch origin main && git rebase origin/main`) — it may be fixed.
+- **On breakage**, rebase first (`git fetch origin main && git rebase origin/main`; uncommitted work goes in a temporary commit first, never `git stash`) — it may be fixed.
 - **Ports:** never write a port in code — `pagePort` / `servedGatewayPort` / `gatewayPort` (`infra/launcher/gateway-port`). Main is `http://equin.localhost:<port>`.
 - **Logs:** `~/.equin/worktrees/<wt>/logs/<channel>.jsonl`; emit from the browser with `clientLog` ([`debug/logs`](plugins/debug/plugins/logs/CLAUDE.md)).
 

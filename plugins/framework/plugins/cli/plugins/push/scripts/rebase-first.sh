@@ -107,7 +107,9 @@ rebase_first() {
     trap - INT TERM HUP
     restore_wip "$wip" || return 1
     [ -n "$wip" ] && commit_first="
-  0. Commit your uncommitted work first: git add -A && git commit -m '<message>'" || commit_first=""
+  0. Your work is uncommitted, and git rebases commits only: set it aside in a
+     temporary commit (git add -A && git commit -m tmp). Push lands the branch
+     as ONE commit under its -m, so the temporary one never reaches main." || commit_first=""
     cat >&2 <<EOF
 Rebase of $branch onto main failed (aborted). Nothing was pushed; your branch
 and your uncommitted work are as they were.$commit_first
@@ -119,7 +121,7 @@ To resolve:
   2. git rebase origin/main     (NEVER 'git merge' — push re-rebases and a merge commit produces churn)
   3. Resolve conflicts, then 'git add <files>' and 'git rebase --continue'
      (or 'git rebase --abort' to bail out)
-  4. Re-run ./equin push
+  4. Re-run ./equin push -m "<message>"
 EOF
     return 1
   fi
