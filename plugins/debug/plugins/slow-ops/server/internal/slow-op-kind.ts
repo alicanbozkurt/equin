@@ -8,7 +8,7 @@ import {
   slowOpWaitedOn,
   type SlowOpReportPayload,
 } from "../../core";
-import { TRANSPORT_LAYER } from "../../shared/endpoints";
+import { TRANSPORT_LAYER, UNATTRIBUTED_LAYER } from "../../shared/endpoints";
 import { describeWaits } from "./wait-layers";
 import {
   memorySection,
@@ -61,9 +61,17 @@ export const slowOpKind = ReportKind({
   },
 });
 
-/** `1502ms own of 2500ms` when time was excluded, else the one duration. */
+/**
+ * `1502ms own of 2500ms` when time was excluded, else the one duration. When
+ * the run-time cap found time the thread provably did not run, it leads:
+ * `≤1502ms own, ≥900ms unattributed wait, of 2500ms` — at a glance the op was
+ * (partly) waiting on something nobody named, not working.
+ */
 function timeLabel(d: SlowOpReportPayload): string {
   const wall = Math.round(d.durationMs);
+  const unattributed = Math.round(d.waits?.[UNATTRIBUTED_LAYER] ?? 0);
+  if (d.ownMs !== undefined && unattributed > 0)
+    return `≤${Math.round(d.ownMs)}ms own, ≥${unattributed}ms unattributed wait, of ${wall}ms`;
   if (d.ownMs === undefined || Math.round(d.ownMs) === wall) return `${wall}ms`;
   return `${Math.round(d.ownMs)}ms own of ${wall}ms`;
 }
@@ -172,6 +180,14 @@ function renderDescription(row: ReportRow, d: SlowOpReportPayload): string {
         `gate, held by a declared throttle, a frozen or hidden page, machine ` +
         `sleep, or inside another op already filed on its own) — see the ` +
         `layers below.`,
+    );
+  if ((d.waits?.[UNATTRIBUTED_LAYER] ?? 0) > 0)
+    lines.push(
+      `**At least ${Math.round(d.waits![UNATTRIBUTED_LAYER]!)}ms of it was ` +
+        `waiting, not work:** the thread could not have run this op longer ` +
+        `than its own time shown (an upper bound: the thread's CPU over the ` +
+        `span, which every op on it shares). Look for the await nobody named ` +
+        `before looking for slow code — see \`${UNATTRIBUTED_LAYER}\` below.`,
     );
   lines.push(`**Threshold:** ${d.thresholdMs}ms`);
   if (d.transportColdStart) {

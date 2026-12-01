@@ -30,7 +30,9 @@ darwin (`clock_gettime_nsec_np`) and Linux (`clock_gettime`), read through
 
 - Description: CPU time of the calling thread (CLOCK_THREAD_CPUTIME_ID), read through bun:ffi on macOS and Linux: how long THIS thread actually ran, as opposed to how long it waited to be scheduled. Says so where it cannot tell.
 - Cross-plugin:
-  - Imported by: `framework/tooling/checks`
+  - Imported by:
+    - `framework/tooling/checks`
+    - `infra/runtime-profiler`
 - Exemptions:
   - Exempts itself from: `boundaries/no-platform-api` — `core/internal/thread-cpu-clock.ts` (debt)
 - Core:

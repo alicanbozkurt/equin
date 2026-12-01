@@ -6,7 +6,7 @@ import {
   setEnv,
   unsetEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   __contribute,
@@ -27,6 +27,7 @@ import {
   installLoaderReadSetSink,
   installProfilingSuppressionRuntime,
   installSpanContextRuntime,
+  installThreadCpuClock,
   noteLoopObserved,
   noteLoopTurn,
   onSlowSpan,
@@ -219,6 +220,123 @@ describe("wait propagation", () => {
     expect(agg("loader", "a").selfTotalMs).toBe(10);
     expect(agg("loader", "b").waitTotalMs).toBe(30);
     expect(agg("loader", "b").selfTotalMs).toBe(20);
+  });
+});
+
+describe("run-time cap — own time never exceeds what the thread ran", () => {
+  // A fake thread CPU clock: advanced by the test where the thread "ran".
+  let cpu = 0;
+  beforeEach(() => {
+    cpu = 0;
+    installThreadCpuClock(() => cpu);
+  });
+  let subs: { dispose: () => void }[] = [];
+  afterEach(() => {
+    installThreadCpuClock(undefined);
+    for (const sub of subs) sub.dispose();
+    subs = [];
+  });
+
+  function captureSlow(): SlowSpan[] {
+    const seen: SlowSpan[] = [];
+    subs.push(onSlowSpan((span) => seen.push(span), { thresholdMs: 0 }));
+    return seen;
+  }
+
+  test("an op parked on an unnamed await is capped: the rest is unattributed wait", async () => {
+    // The mail-cache:prefetch shape (2026-12-01): a hand-rolled waiter list
+    // released by another op's progress, awaited with no wait named.
+    const seen = captureSlow();
+    const parked = deferred();
+    const run = recordEntrySpan("bg", "prefetch", async () => {
+      cpu += 30; // its own first slice
+      fakeNow += 30;
+      await parked.promise;
+      cpu += 20; // its own last slice
+      fakeNow += 20;
+    });
+    // While it is parked, the thread runs 100 ms of other ops' work in 1 s.
+    fakeNow += 1000;
+    cpu += 100;
+    parked.resolve();
+    await run;
+    const span = seen.find((s) => s.label === "prefetch")!;
+    expect(span.durationMs).toBe(1050);
+    // At most the thread's CPU over the span (30 + 100 + 20) can be its own.
+    expect(span.selfMs).toBe(150);
+    expect(span.durationMs - span.excludedMs).toBe(150);
+    expect(span.unattributedMs).toBe(900);
+    const a = agg("bg", "prefetch");
+    expect(a.selfTotalMs).toBe(150);
+    expect(a.unattributedTotalMs).toBe(900);
+  });
+
+  test("an op that ran its whole span is not capped", async () => {
+    const seen = captureSlow();
+    await recordEntrySpan("bg", "busy", async () => {
+      fakeNow += 400;
+      cpu += 400;
+    });
+    const span = seen.find((s) => s.label === "busy")!;
+    expect(span.selfMs).toBe(400);
+    expect(span.excludedMs).toBe(0);
+    expect(span.unattributedMs).toBeUndefined();
+    expect(agg("bg", "busy").unattributedTotalMs).toBe(0);
+  });
+
+  test("its queries, io waits and loop stalls stay its own work, though off-CPU", async () => {
+    const seen = captureSlow();
+    noteLoopTurn(100, 100); // the probe's baseline at t=0
+    await recordEntrySpan("loader", "rows", async () => {
+      // A 300 ms query (the database's time, no CPU here).
+      fakeNow += 300;
+      recordSpan("db", "select rows", 300);
+      // A 200 ms git child, unfiled: the op's own awaited work.
+      const end = beginWait("git:status", "io");
+      fakeNow += 200;
+      end();
+      // A 400 ms blocking syscall: the loop probe ticks late, a stall.
+      fakeNow += 400;
+      noteLoopTurn(100, 100);
+      cpu += 10;
+    });
+    const span = seen.find((s) => s.label === "rows")!;
+    expect(span.durationMs).toBe(900);
+    expect(span.unattributedMs).toBeUndefined();
+    expect(span.durationMs - span.excludedMs).toBe(900);
+  });
+
+  test("file calls under the floor are still its own awaited work", async () => {
+    // 10 cold reads of 30 ms each: under timed-fs's 100 ms floor, so no wait
+    // is named — but the disk worked for the op, not idle time.
+    const seen = captureSlow();
+    await recordEntrySpan("loader", "cold-reads", async () => {
+      for (let i = 0; i < 10; i++) {
+        const end = beginDeferredWait("fs-read", "io", 100);
+        fakeNow += 30;
+        end();
+      }
+      cpu += 5;
+    });
+    const span = seen.find((s) => s.label === "cold-reads")!;
+    expect(span.durationMs).toBe(300);
+    expect(span.unattributedMs).toBeUndefined();
+    expect(span.selfMs).toBe(300);
+  });
+
+  test("without a thread CPU clock nothing is capped", async () => {
+    installThreadCpuClock(undefined);
+    const seen = captureSlow();
+    const parked = deferred();
+    const run = recordEntrySpan("bg", "uncapped", async () => {
+      await parked.promise;
+    });
+    fakeNow += 1000;
+    parked.resolve();
+    await run;
+    const span = seen.find((s) => s.label === "uncapped")!;
+    expect(span.selfMs).toBe(1000);
+    expect(span.unattributedMs).toBeUndefined();
   });
 });
 

@@ -22,7 +22,8 @@ export function OpTimeSummary({ report }: { report: Report }) {
         {d.label ? `${d.kind}:${d.label}` : `rollup:${d.kind}`}
       </Badge>
       <span>
-        — {secs}s
+        — {d.unattributedMsInWindow ? "≤" : ""}
+        {secs}s
         {d.kind !== "wait"
           ? " own"
           : d.summedMsInWindow !== undefined
@@ -30,6 +31,11 @@ export function OpTimeSummary({ report }: { report: Report }) {
             : " waited"}
         /window across {d.callsInWindow} {d.kind === "wait" ? "waits" : "calls"}
       </span>
+      {d.unattributedMsInWindow ? (
+        <Badge variant="neutral">
+          ≥{(d.unattributedMsInWindow / 1000).toFixed(1)}s unattributed wait
+        </Badge>
+      ) : null}
       <span className="text-muted-foreground">(budget {budgetSecs}s)</span>
       {d.traceId && <TraceChip traceId={d.traceId} />}
     </Inline>

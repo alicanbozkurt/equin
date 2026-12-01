@@ -82,6 +82,9 @@ const aggregateSchema = z.object({
   // Work spans only; a latency leaf's own part (staleness, not work) is
   // latencyTotalMs.
   selfTotalMs: sinceAdded,
+  // What the run-time cap took off selfTotalMs: unexplained wall time the
+  // thread provably did not run (an await nobody named) — waiting, not work.
+  unattributedTotalMs: sinceAdded,
   latencyTotalMs: sinceAdded,
   // Max duration within the rolling ~5-min window (0 if idle past it), vs the
   // since-boot maxMs whose age is maxAgeMs — so a stale peak reads as stale.
@@ -111,6 +114,8 @@ const slowSpanSchema = z.object({
   waitMs: sinceAdded,
   childMs: sinceAdded,
   selfMs: sinceAdded,
+  // Taken off the span's own time by the run-time cap (absent when 0).
+  unattributedMs: z.number().optional(),
   detail: spanDetailSchema.optional(),
 });
 

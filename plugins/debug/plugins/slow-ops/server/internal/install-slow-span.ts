@@ -5,7 +5,11 @@ import {
   type SlowWait,
 } from "@plugins/infra/plugins/runtime-profiler/core";
 import { captureTrace } from "@plugins/debug/plugins/trace/plugins/engine/server";
-import { CHILD_OPS_LAYER, WAIT_KIND } from "../../shared/endpoints";
+import {
+  CHILD_OPS_LAYER,
+  UNATTRIBUTED_LAYER,
+  WAIT_KIND,
+} from "../../shared/endpoints";
 import { attendInput, recordSlowOp } from "./record-slow-op";
 import {
   perfFloorMs,
@@ -55,11 +59,15 @@ export function installSlowSpanHook(thresholds: Thresholds): void {
       const ownMs = slowSpanMs(span);
       if (ownMs < threshold) return;
       // The row's layers — the time it was judged without, never hidden: the
-      // gate waits, its child ops' executions, and each filed op this span
-      // contained, named by the op.
+      // gate waits, its child ops' executions, each filed op this span
+      // contained, named by the op, and the time its thread provably did not
+      // run (an await nobody named).
       const layers = {
         ...span.waits,
         ...(span.childMs > 0 && { [CHILD_OPS_LAYER]: span.childMs }),
+        ...(span.unattributedMs !== undefined && {
+          [UNATTRIBUTED_LAYER]: span.unattributedMs,
+        }),
         ...span.claims,
       };
       // Judged on attended time before anything is captured: a span slow only
@@ -104,6 +112,9 @@ export function installSlowSpanHook(thresholds: Thresholds): void {
           waitMs: span.waitMs,
           childMs: span.childMs,
           selfMs: span.selfMs,
+          ...(span.unattributedMs !== undefined && {
+            unattributedMs: span.unattributedMs,
+          }),
           ...(span.detail && { spanDetail: span.detail }),
         },
       });

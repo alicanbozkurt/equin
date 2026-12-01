@@ -38,8 +38,14 @@ export const opTimeKind = ReportKind({
         : d.label
           ? `${d.kind} ${d.label}`
           : `${d.kind} rollup`;
+    // Time the thread provably did not run leads the title: the op was
+    // (partly) waiting on something nobody named, and its own time is a bound.
+    const unattributed =
+      d.unattributedMsInWindow !== undefined && d.unattributedMsInWindow > 0
+        ? `≤${secs}s own, ≥${(d.unattributedMsInWindow / 1000).toFixed(1)}s unattributed wait/window`
+        : undefined;
     return {
-      title: `[op-time] ${what} — ${secs}s/window`,
+      title: `[op-time] ${what} — ${unattributed ?? `${secs}s/window`}`,
       description: renderDescription(row, d),
     };
   },
@@ -96,6 +102,22 @@ function renderDescription(row: ReportRow, d: OpTimePayload): string {
         `flag it. Investigate whether the op is being over-called, is individually ` +
         `slow, or both.`,
     );
+    if (
+      d.unattributedMsInWindow !== undefined &&
+      d.unattributedMsInWindow > 0
+    ) {
+      lines.push("");
+      lines.push(
+        `**At least ${(d.unattributedMsInWindow / 1000).toFixed(1)}s more was ` +
+          `waiting, not work:** wall time no named wait or child explains, ` +
+          `beyond everything its thread could have run — already taken off the ` +
+          `${secs}s above, which is itself an upper bound (the thread's CPU is ` +
+          `shared by every op on it). An await nobody named: find what the op ` +
+          `awaits (a hand-rolled waiter list, a Promise.all over pending work, ` +
+          `an unmetered fetch) and name it through a metered primitive before ` +
+          `looking for slow code.`,
+      );
+    }
     lines.push("");
     lines.push(`**Op:** \`${d.kind}\` \`${d.label}\``);
     lines.push(`**Time in window:** ${secs}s across ${d.callsInWindow} calls (~${avgMs}ms avg)`);

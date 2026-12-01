@@ -27,6 +27,7 @@ import {
   installAsyncContextRuntime,
   installBootHookScopeRuntime,
   installLoaderReadSetSink,
+  installThreadCpuClock,
   recordEntrySpan,
   runTracked,
   runBootHook,
@@ -49,6 +50,7 @@ import {
   type WaitDetail,
   SPAN_MEASURES,
 } from "../../core";
+import { readThreadCpu } from "@plugins/packages/plugins/thread-cpu-clock/core";
 import { installInflightJoinMeter } from "@plugins/packages/plugins/inflight/core";
 import { installKeyedMutexWaitMeter } from "@plugins/packages/plugins/keyed-mutex/core";
 import {
@@ -66,6 +68,18 @@ import {
 // object reference across the entry's async continuation, so a gate awaited deep
 // inside a loader mutates the very wait map `recordEntrySpan` later reads.
 const als = new AsyncLocalStorage<EntryContext>();
+
+// The run-time cap's clock (recorder "Run-time cap"): an entry's own time can
+// never exceed what this thread ran during it, so an await nobody named reads
+// as unattributed wait, not work. Where the platform has no per-thread clock,
+// nothing is installed and nothing is capped — never read as "did not run".
+if (readThreadCpu().supported)
+  installThreadCpuClock(() => {
+    const r = readThreadCpu();
+    if (!r.supported)
+      throw new Error("thread-cpu-clock: the clock stopped being supported");
+    return r.ms;
+  });
 
 // A file call past timed-fs's floor is the disk's time, not the caller's: it is
 // an `io` wait on its layer (`fs-read` / `fs-readdir` / `fs-stat` / `fs-glob`),

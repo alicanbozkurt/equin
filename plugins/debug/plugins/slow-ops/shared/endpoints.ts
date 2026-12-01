@@ -45,6 +45,12 @@ export const STALL_LAYER = "main-thread-stall";
 // (each judged on its own span, filed or not) are not the span's own time.
 export const CHILD_OPS_LAYER = "child ops";
 
+// The layer a server span's provably-idle time is shown under: unexplained
+// wall time (no named wait, child op or claim) beyond what its thread could
+// have run — the runtime-profiler's run-time cap (`SlowSpan.unattributedMs`).
+// An await nobody named a wait for: the span was waiting, not working.
+export const UNATTRIBUTED_LAYER = "unattributed wait";
+
 // The layer a client span's hidden time is charged to: the tab was in the
 // background (or frozen), where its timers, frames and callbacks are
 // throttled, so that part measures the browser, not the system.

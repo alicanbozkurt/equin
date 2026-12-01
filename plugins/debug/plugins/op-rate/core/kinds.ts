@@ -58,12 +58,16 @@ export type OpRatePayload = z.infer<typeof OpRatePayloadSchema>;
 //     `summedMsInWindow` carries the sum, for context); `callsInWindow` counts
 //     the waits, `holders` names who held the gate when it tripped.
 // `msInWindow` is OWN time for an op (its waits excluded — they are the
-// gate's); `wallMsInWindow` is its wall time, for context.
+// gate's); `wallMsInWindow` is its wall time, for context;
+// `unattributedMsInWindow` the time the recorder's run-time cap took off its
+// own time — its thread provably did not run it (an await nobody named), so
+// `msInWindow` is then an upper bound.
 export const OpTimePayloadSchema = z.object({
   kind: z.string(),
   label: z.string().optional(),
   msInWindow: z.number(),
   wallMsInWindow: z.number().optional(),
+  unattributedMsInWindow: z.number().optional(),
   summedMsInWindow: z.number().optional(),
   holders: z.array(z.string()).max(10).optional(),
   callsInWindow: z.number().int(),

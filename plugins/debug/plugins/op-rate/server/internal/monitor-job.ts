@@ -74,6 +74,10 @@ let lastTick: TickState | undefined;
 // it trips the op. Its wall (`lastWallMs`) rides the report as context.
 const lastSelfMs = new Map<string, number>();
 const lastWallMs = new Map<string, number>();
+// What the recorder's run-time cap took off each op's own time
+// (`unattributedTotalMs`): time its thread provably did not run — an await
+// nobody named. Rides a per-op report so it reads as waiting at a glance.
+const lastUnattributedMs = new Map<string, number>();
 
 // The waits an op is judged without are not dropped: each gate's metered
 // queue/io waits (`getRuntimeProfile().gates`, charged once per wait where it
@@ -110,6 +114,7 @@ type PerOpTrip =
       label: string;
       delta: number; // own ms in window (the rank key)
       wallDelta: number;
+      unattributedDelta: number;
       callsDelta: number;
       budgetMs: number;
     }
@@ -172,6 +177,7 @@ export const opRateMonitorJob = defineJob({
     const nextCount = new Map<string, number>();
     const nextSelfMs = new Map<string, number>();
     const nextWallMs = new Map<string, number>();
+    const nextUnattributedMs = new Map<string, number>();
     const nextGates: GateBaseline = new Map(lastGates);
     // This window's calls per op (per standard window), for the history and
     // the judgement below.
@@ -217,6 +223,8 @@ export const opRateMonitorJob = defineJob({
         nextSelfMs.set(key, agg.selfTotalMs);
         const prevWall = lastWallMs.get(key);
         nextWallMs.set(key, agg.totalMs);
+        const prevUnattributed = lastUnattributedMs.get(key);
+        nextUnattributedMs.set(key, agg.unattributedTotalMs);
         const msDelta = windowDelta(prevSelf, agg.selfTotalMs);
         if (msDelta === null) continue; // first observation seeds, fires nothing
         kindDeltas.push({ label: agg.label, deltaMs: msDelta });
@@ -228,6 +236,8 @@ export const opRateMonitorJob = defineJob({
             label: agg.label,
             delta: msDelta,
             wallDelta: windowDelta(prevWall, agg.totalMs) ?? msDelta,
+            unattributedDelta:
+              windowDelta(prevUnattributed, agg.unattributedTotalMs) ?? 0,
             callsDelta: countDelta ?? 0,
             budgetMs,
           });
@@ -375,12 +385,15 @@ export const opRateMonitorJob = defineJob({
             label: h.label,
             msInWindow: h.delta,
             wallMsInWindow: h.wallDelta,
+            ...(h.unattributedDelta > 0 && {
+              unattributedMsInWindow: h.unattributedDelta,
+            }),
             callsInWindow: h.callsDelta,
             windowMs: WINDOW_MS,
             budgetMs: h.budgetMs,
             ...(trace ? { traceId: trace.id } : {}),
           },
-          message: `${h.kind} ${h.label} — ${(h.delta / 1000).toFixed(1)}s own/window (${(h.wallDelta / 1000).toFixed(1)}s wall) across ${h.callsDelta} calls (budget ${(h.budgetMs / 1000).toFixed(1)}s)`,
+          message: `${h.kind} ${h.label} — ${h.unattributedDelta > 0 ? "≤" : ""}${(h.delta / 1000).toFixed(1)}s own/window${h.unattributedDelta > 0 ? `, ≥${(h.unattributedDelta / 1000).toFixed(1)}s unattributed wait` : ""} (${(h.wallDelta / 1000).toFixed(1)}s wall) across ${h.callsDelta} calls (budget ${(h.budgetMs / 1000).toFixed(1)}s)`,
         });
       }
     }
@@ -419,6 +432,7 @@ export const opRateMonitorJob = defineJob({
     replaceMap(lastCount, nextCount);
     replaceMap(lastSelfMs, nextSelfMs);
     replaceMap(lastWallMs, nextWallMs);
+    replaceMap(lastUnattributedMs, nextUnattributedMs);
     replaceMap(lastGates, nextGates);
   },
 });

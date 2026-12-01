@@ -87,6 +87,27 @@ import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core"
 // of it can be told from the op's own synchronous work — see the CLAUDE.md
 // § Event-loop stalls.
 //
+// ## Run-time cap: own time never exceeds what the thread ran
+//
+// What is left can still be time the op was not running at all — an await
+// nobody named (a hand-rolled waiter list: `bg mail-cache:prefetch` filed
+// 183.7 s "own" of 203.7 s parked on one, main 2026-12-01). The runtime
+// cannot say which op ran when (Bun 1.4.5: still no turn signal,
+// `eventLoopUtilization` all zeros), but it can bound it: an op cannot have
+// run longer than its thread did. So an entry reads the thread's CPU clock
+// (`installThreadCpuClock`, the server installs packages/thread-cpu-clock) as
+// it opens and closes, and its own time is capped at `ranBoundMs` — that CPU,
+// plus registered loop stalls (a blocking syscall) and the work it awaited
+// off the thread that stays its own (`offThreadMs`: every file call, under
+// timed-fs's floor too, every `io` wait, every query). What the cap takes off
+// is UNATTRIBUTED WAIT (`SlowSpan.unattributedMs`,
+// `Aggregate.unattributedTotalMs`): shown as a layer, never a cost. The CPU
+// is every op's on the thread, so the cap never hides what this THREAD ran;
+// off-thread work nothing meters (Bun's native pool — async zlib,
+// `crypto.subtle` —, an unmetered fetch) reads as unattributed wait, which is
+// what it is from this thread: name it to have it judged. No clock installed
+// (the web, a bare test): no cap.
+//
 // ## Claims: one slow op, filed once
 //
 // A span a slow-span subscriber FILES as its own slow op (`claim()`, see
@@ -329,6 +350,14 @@ export interface SlowSpan {
    */
   excludedMs: number;
   /**
+   * The part of the span's unexplained time the thread provably did not run
+   * (see "Run-time cap" in the module header): wall time no named wait, child
+   * op or claim explains, beyond what the thread's own CPU, its registered
+   * loop stalls, its `io` waits and its leaf calls could cover. Included in
+   * `excludedMs`; absent when 0 or when no thread CPU clock is installed.
+   */
+  unattributedMs?: number;
+  /**
    * Time this span spent inside enclosed ops that were filed as their own slow
    * op, by claimant (`<kind> <label>` → ms, a union per claimant). For a
    * latency leaf (`recordSpan(…, { latency: true })`), the claims its enclosing
@@ -482,6 +511,13 @@ export interface Aggregate {
    */
   selfTotalMs: number;
   /**
+   * Σ per-record time taken OFF `selfTotalMs` by the run-time cap (see "Run-time
+   * cap" in the module header): unexplained wall time the thread provably did
+   * not run — an await nobody named. Not a cost: shown beside the own time so
+   * a reader sees the op was waiting, not working.
+   */
+  unattributedTotalMs: number;
+  /**
    * Σ per-record own part of the label's latency leaves (0 for a label of
    * work spans): how much staleness it accrued, judged per call by a
    * latency bar (slow-ops), never summed as a cost.
@@ -557,6 +593,22 @@ export function installClock(fn: () => number): void {
 /** The current profiler clock reading (same domain as captureFlightWindow's atMs). */
 export function profilerNowMs(): number {
   return now();
+}
+
+// --- Injected thread CPU clock (the run-time cap) ---
+
+// The calling thread's cumulative CPU time in ms, or undefined when none is
+// installed (the web, a host without the clock, a bare test): then nothing is
+// capped. Injected like `now` so this module stays isomorphic; the server
+// installs packages/thread-cpu-clock at boot (server/internal/install.ts).
+let readThreadCpuMs: (() => number) | undefined;
+
+/**
+ * Install the thread CPU clock the run-time cap reads at every entry's open
+ * and close (see "Run-time cap" in the module header). `undefined` uninstalls.
+ */
+export function installThreadCpuClock(fn: (() => number) | undefined): void {
+  readThreadCpuMs = fn;
 }
 
 // --- Interval union ---
@@ -835,6 +887,20 @@ export interface EntryContext {
    * closes. Lazily created.
    */
   openChildren?: Set<EntryContext>;
+  /**
+   * The thread's CPU clock when the entry opened (`installThreadCpuClock`), or
+   * undefined when none is installed: the run-time cap's start.
+   */
+  cpuStartMs?: number;
+  /**
+   * The work this entry awaited OFF its thread that stays its own time, as a
+   * plain SUM (see `addOffThread`): every file call it made (under timed-fs's
+   * floor too), every `io` wait, every plain leaf span (a query — the
+   * database answering it). The run-time cap adds it. A sum over-counts
+   * overlapping calls, which only loosens an upper bound; a capped union
+   * would clip, the unsafe direction for one. Lazily created.
+   */
+  offThreadMs?: number;
   /**
    * Waits still IN PROGRESS in this entry's subtree (`beginWait`): registered
    * on the waiting entry and every open ancestor, removed when the wait ends.
@@ -1560,6 +1626,7 @@ interface AggregateInternal {
   ioTotalMs: number;
   childTotalMs: number;
   selfTotalMs: number;
+  unattributedTotalMs: number;
   latencyTotalMs: number;
   /**
    * Per-bucket max durations for the rolling recent-max window. `at` is the
@@ -2227,6 +2294,10 @@ function record(
   latency?: boolean,
   /** The union of this run's `io` waits (≤ `waitMs`) — see `Aggregate.ioTotalMs`. */
   ioMs = 0,
+  /** Taken off `excludedMs`'s own time by the run-time cap — see `SlowSpan.unattributedMs`. */
+  unattributedMs = 0,
+  /** Taken off `selfMs` by the run-time cap — see `Aggregate.unattributedTotalMs`. */
+  unattributedSelfMs = 0,
 ): boolean {
   if (profilingDisabled()) return false;
   // Drop spans produced inside a runWithoutProfiling scope before any aggregate,
@@ -2250,6 +2321,7 @@ function record(
     agg.childTotalMs += childMs;
     if (latency) agg.latencyTotalMs += selfMs;
     else agg.selfTotalMs += selfMs;
+    agg.unattributedTotalMs += unattributedSelfMs;
     if (durationMs > agg.maxMs) {
       agg.maxMs = durationMs;
       agg.maxAtMs = atMs;
@@ -2266,6 +2338,7 @@ function record(
       ioTotalMs: ioMs,
       childTotalMs: childMs,
       selfTotalMs: latency ? 0 : selfMs,
+      unattributedTotalMs: unattributedSelfMs,
       latencyTotalMs: latency ? selfMs : 0,
       recentBuckets: [],
       byParent: new Map(),
@@ -2341,6 +2414,7 @@ function record(
     childMs,
     selfMs,
     excludedMs,
+    ...(unattributedMs > 0 && { unattributedMs }),
     ...(claims && { claims }),
     detail,
   });
@@ -2392,6 +2466,7 @@ function record(
       childMs,
       selfMs,
       excludedMs,
+      ...(unattributedMs > 0 && { unattributedMs }),
       ...(claims && { claims }),
       ...(latency && { latency: true as const }),
       detail,
@@ -2588,6 +2663,10 @@ export function recordSpan(
 ): void {
   const cur = contextRuntime.current();
   const end = now();
+  // A plain leaf (a query) is the entry's own work done off this thread: the
+  // run-time cap counts it (see "Run-time cap"). A latency leaf is a window
+  // spent waiting, never work.
+  if (!opts?.latency) addOffThread(cur, durationMs);
   let waits = opts?.waits;
   let waitMs = 0;
   if (waits) for (const layer in waits) waitMs += waits[layer]!;
@@ -3014,6 +3093,9 @@ function chargeWaitIn(
   // ancestor's own (main, 2026-11-19: `sub prototypes.list` filed 3.2 s "of
   // its own" around its 3.5 s loader).
   const waiter = nearestOpen(cur);
+  // An `io` wait is work done off the thread on the waiter's behalf: the
+  // run-time cap counts it (see "Run-time cap").
+  if (kind === "io") addOffThread(cur, ms);
   for (let a: EntryContext | undefined = cur; a; a = a.parent) {
     if (a.closed) continue;
     let track = a.layerUnions.get(layer);
@@ -3174,6 +3256,10 @@ export function beginDeferredWait(
     wait.unannounce?.();
     const ms = now() - wait.startMs;
     if (ms >= wait.floorMs) chargeWaitIn(wait.cur, layer, ms, wait.kind);
+    // Under its floor it is no wait worth naming, but still work the caller
+    // awaited off the thread (the disk): the run-time cap counts it — a
+    // loader of 500 cold 30 ms reads is 15 s of its own work, not idle time.
+    else if (wait.kind === "io") addOffThread(wait.cur, ms);
   };
 }
 
@@ -3410,6 +3496,40 @@ export function currentOriginClass(): OriginClass | undefined {
 }
 
 /**
+ * The most time an entry can have RUN between `t0` and `t1` (see "Run-time
+ * cap" in the module header): the thread's CPU over its whole window (every
+ * op's turns, so an upper bound of its own), plus the work it awaited off the
+ * thread that stays its own time — the registered loop stalls (a blocking
+ * syscall is no CPU), its subtree's `io` waits (a child process, the disk) and
+ * its plain leaf calls (the database answering its queries). Summed, never
+ * unioned: overlaps only loosen the bound. Infinity without a CPU clock, so
+ * nothing is capped where the thread's run cannot be read.
+ */
+function ranBoundMs(ctx: EntryContext, t0: number, t1: number): number {
+  if (ctx.cpuStartMs === undefined || !readThreadCpuMs) return Infinity;
+  // A block that ended just before this entry closes may not have met the
+  // probe yet: register it now, or its blocking syscall reads as idle.
+  noteLoopObserved();
+  return (
+    Math.max(0, readThreadCpuMs() - ctx.cpuStartMs) +
+    loopStallOverlap(t0, t1) +
+    (ctx.offThreadMs ?? 0)
+  );
+}
+
+/**
+ * Count `ms` of work awaited off the thread (a file call, an `io` wait, a
+ * query) on the entry that awaited it — the innermost open one; its
+ * ancestors exclude that entry whole as a child op. Only the run-time cap
+ * reads it.
+ */
+function addOffThread(cur: EntryContext | undefined, ms: number): void {
+  if (!(ms > 0) || readThreadCpuMs === undefined) return;
+  const owner = nearestOpen(cur);
+  if (owner) owner.offThreadMs = (owner.offThreadMs ?? 0) + ms;
+}
+
+/**
  * Run `fn` as an entry point of the given kind/label: children executed inside
  * `fn` see this entry as their ambient parent, while the entry span itself is
  * recorded against the *outer* parent (so an entry is never its own parent).
@@ -3463,6 +3583,7 @@ export async function recordEntrySpan<T>(
     busyUnion: newTrack(t0),
     childUnion: newTrack(t0),
     excludedUnion: newTrack(t0),
+    ...(readThreadCpuMs && { cpuStartMs: readThreadCpuMs() }),
   };
   openEntries.add(ctx);
   const holder = nearestOpen(cur);
@@ -3502,7 +3623,12 @@ export async function recordEntrySpan<T>(
     const wall = t1 - t0;
     const waitMs = ctx.waitUnion.unionMs;
     const childMs = ctx.childUnion.unionMs;
-    const selfMs = Math.max(0, wall - ctx.busyUnion.unionMs);
+    const uncappedSelfMs = Math.max(0, wall - ctx.busyUnion.unionMs);
+    // The run-time cap (see "Run-time cap"): the most this entry can have run.
+    const ran = ranBoundMs(ctx, t0, t1);
+    const selfMs = Math.min(uncappedSelfMs, ran);
+    const excludedRaw = ctx.excludedUnion.unionMs;
+    const unattributedMs = Math.max(0, wall - excludedRaw - ran);
     let waits: WaitBreakdown | undefined;
     if (ctx.layerUnions.size > 0) {
       waits = {};
@@ -3544,13 +3670,15 @@ export async function recordEntrySpan<T>(
       waitBands,
       detail,
       opts?.budgetMs,
-      ctx.excludedUnion.unionMs,
+      excludedRaw + unattributedMs,
       claims,
       ctx.parent,
       undefined,
       // Clipped to the wait union: that track takes more intervals, so it can
       // freeze its floor (TRACK_SPAN_CAP) before the io track does.
       Math.min(waitMs, ctx.ioUnion ? ctx.ioUnion.unionMs : 0),
+      unattributedMs,
+      uncappedSelfMs - selfMs,
     );
     // A root entry filed as its own slow op is a claim on its lane: a later
     // run of the lane queued behind it waited on an op already filed.
@@ -3613,6 +3741,7 @@ export function getRuntimeProfile(): {
           ioTotalMs: agg.ioTotalMs,
           childTotalMs: agg.childTotalMs,
           selfTotalMs: agg.selfTotalMs,
+          unattributedTotalMs: agg.unattributedTotalMs,
           latencyTotalMs: agg.latencyTotalMs,
           recentMaxMs,
           maxAgeMs: nowMs - agg.maxAtMs,
