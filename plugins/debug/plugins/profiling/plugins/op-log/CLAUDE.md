@@ -197,6 +197,7 @@ through `foldOpLines`. The before/after ruler of
   - Exports (types):
     - `LegacyOpenWait`
     - `LineOp`
+    - `LinePosition`
     - `OpClosedBy`
     - `OpenWait`
     - `OpEvent`
@@ -221,6 +222,7 @@ through `foldOpLines`. The before/after ruler of
     - `WaitKind`
     - `WaitKindMeta`
     - `WaitResult`
+    - `YieldsTo`
   - Exports (values):
     - `advanceSleeps`
     - `applyOpEvent`
@@ -230,6 +232,7 @@ through `foldOpLines`. The before/after ruler of
     - `foldOpLines`
     - `isOpEvent`
     - `isTerminalState`
+    - `linePosition`
     - `linePositionText`
     - `liveTimes`
     - `orphanedOps`
@@ -242,6 +245,7 @@ through `foldOpLines`. The before/after ruler of
     - `WAIT_KINDS`
     - `waitersAhead`
     - `waitLineOf`
+    - `yieldsTo`
 - Cross-plugin:
   - Imported by:
     - `conversations/conversation-view/op-status`

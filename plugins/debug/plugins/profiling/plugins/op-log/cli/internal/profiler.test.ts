@@ -189,7 +189,7 @@ describe("createOpProfiler — every op kind", () => {
         sink: (r) => records.push(r),
       });
       p.markRequested();
-      p.grantHooks().onWaitStart?.();
+      p.grantHooks().onWaitStart?.({ priority: "normal" });
       p.grantHooks().onAcquired?.(0);
       p.markGranted();
       p.complete("failed");
@@ -228,7 +228,7 @@ describe("createOpProfiler — the v2 event stream", () => {
       p.waitStart("duress-valve", "loadRatio");
       p.waitEnd("fail-open");
       p.requeue();
-      p.grantHooks().onWaitStart?.();
+      p.grantHooks().onWaitStart?.({ priority: "normal" });
       p.grantHooks().onAcquired?.(5);
       p.complete("success");
       p.write();

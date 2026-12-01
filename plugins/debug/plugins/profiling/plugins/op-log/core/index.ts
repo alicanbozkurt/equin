@@ -28,11 +28,13 @@ export type {
 } from "./internal/types";
 export { BEHIND_LONE_BUILD_REASON, WAIT_KINDS } from "./internal/types";
 export {
+  linePosition,
   linePositionText,
   waitLineOf,
   waitersAhead,
+  yieldsTo,
 } from "./internal/wait-line";
-export type { LineOp } from "./internal/wait-line";
+export type { LineOp, LinePosition, YieldsTo } from "./internal/wait-line";
 export { parseOpLine, parseOpLines } from "./internal/parse";
 export type { ParsedOpLine } from "./internal/parse";
 export {

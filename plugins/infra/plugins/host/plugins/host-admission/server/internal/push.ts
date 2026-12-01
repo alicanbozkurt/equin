@@ -3,6 +3,7 @@ import { createHostSemaphore } from "@plugins/packages/plugins/host-semaphore/se
 import type { AcquireHooks } from "@plugins/packages/plugins/host-semaphore/server";
 import { defineHostPool } from "./pool";
 import { slotFor, type ForegroundSlot } from "./slot";
+import { LOW_PRIORITY_MAX_WAIT_MS } from "../../core";
 
 // The global push mutex, folded onto the host-pool primitive. `size 1` ⇒ at most
 // one push runs host-wide. Who holds it and who waits on it is read from the op
@@ -47,6 +48,7 @@ export function repoPushLock(gitCommonDir: AppPath): RepoPushLock {
   const sem = createHostSemaphore({
     slots: { kind: "repo-lock", gitCommonDir, name: "push" },
     size: pushPool.size,
+    lowPriorityMaxWaitMs: LOW_PRIORITY_MAX_WAIT_MS,
   });
   const slot = slotFor("foreground");
   const lock: RepoPushLock = {

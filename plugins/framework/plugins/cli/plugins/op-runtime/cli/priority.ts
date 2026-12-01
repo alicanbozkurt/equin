@@ -11,7 +11,10 @@
 // Decided when an op ACQUIRES, never inherited: a nested op spends its
 // parent's grant and acquires nothing, so it has no priority to decide.
 
-import type { Priority } from "@plugins/infra/plugins/host/plugins/host-admission/core";
+import {
+  LOW_PRIORITY_MAX_WAIT_MS,
+  type Priority,
+} from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { checkoutWorktreeName } from "@plugins/infra/plugins/paths/core";
 import { checkoutTrack } from "@plugins/tasks/plugins/task-track/cli";
 
@@ -43,7 +46,7 @@ export async function opPriority(
     case "track":
       if (found.track !== "sidequest") return "normal";
       log(
-        `Sidequest task — the ${kind} queues at low priority: it takes a host slot only while no main-track op is waiting for one (on a host of two CPU slots or fewer every background op queues low, so there they share one line in arrival order).`,
+        `Sidequest task — the ${kind} queues at low priority: it takes a host slot only while no main-track op is waiting for one, for up to ${Math.round(LOW_PRIORITY_MAX_WAIT_MS / 60_000)} min of waiting, then competes with them (on a host of two CPU slots or fewer every background op queues low, so there they share one line in arrival order).`,
       );
       return "low";
   }

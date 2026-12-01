@@ -8,6 +8,7 @@ export type {
   RigidShareFit,
 } from "./internal/budget";
 export {
+  LOW_PRIORITY_MAX_WAIT_MS,
   PER_UNIT_BYTES,
   hostCpuCeiling,
   hostRamCeiling,

@@ -8,7 +8,7 @@
 // `run` holds (`share.env()`) and rebuilds its own in-process semaphore over
 // exactly those, so nothing a holder spawns re-acquires host-wide.
 
-import type { Lane } from "./budget";
+import type { Lane, Priority } from "./budget";
 
 // A share reaches a subprocess child as two variables: HOST_GRANT (the unit
 // count it holds, a positive int) and LANE (the inherited lane).
@@ -118,9 +118,15 @@ export interface GrantHooks {
    * The slow path was entered (every slot in the lane's window busy), BEFORE any
    * child is spawned. Never fires on the fast path. Lets a caller *open* a
    * "waiting for a slot" span, which `onAcquired` (fired once, at acquisition)
-   * can never express.
+   * can never express. `wait.priority` is the priority the acquire waits at
+   * (`withHostGrant`'s, after `grantPriority`).
    */
-  onWaitStart?(): void;
+  onWaitStart?(wait: { priority: Priority }): void;
+  /**
+   * A `low` acquire waited its pool's bound and now competes with `normal`
+   * ones (host-semaphore's `Priority`). At most once, slow path only.
+   */
+  onPromoted?(): void;
   /**
    * The fleet memory window this acquire is admitted against, in words — fired
    * before the acquire, and again whenever the window moves while it waits

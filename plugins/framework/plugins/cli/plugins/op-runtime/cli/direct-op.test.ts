@@ -78,7 +78,7 @@ function makeHarness(
         `acquire:${o.lane}:${o.priority}:${o.max}${o.min === undefined ? "" : `:min${o.min}`}`,
       );
       events.push(`work:${o.work}`);
-      o.hooks?.onWaitStart?.();
+      o.hooks?.onWaitStart?.({ priority: o.priority ?? "normal" });
       o.hooks?.onAcquired?.(0);
       try {
         return await fn(fakeGrant(2, o.lane));

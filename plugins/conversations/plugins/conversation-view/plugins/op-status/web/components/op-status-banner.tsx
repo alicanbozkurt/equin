@@ -41,7 +41,8 @@ import { conversationPane } from "@plugins/conversations/plugins/conversation-vi
 import { opDetailPane } from "@plugins/debug/plugins/profiling/plugins/ops/web";
 import {
   WAIT_KINDS,
-  waitersAhead,
+  linePosition,
+  type LinePosition,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import type { OpRow } from "@plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/core";
 import { OP_KINDS, type OpKind } from "@plugins/infra/plugins/worktree/core";
@@ -228,8 +229,8 @@ export function OpenConversationAction({
  */
 interface BannerChrome {
   op: OpRow;
-  /** The op's place in its wait's line (`waitersAhead`). */
-  ahead: number | null;
+  /** The op's place in its wait's line (`linePosition`). */
+  position: LinePosition | null;
   clocks: Clocks;
   others: number;
   expanded: boolean;
@@ -252,7 +253,7 @@ function useBannerChrome(): BannerChrome {
  * come back as `body`, drawn only while expanded.
  */
 function OpStatusCard({ options, body }: HostedToolbarParts) {
-  const { op, ahead, clocks, others, expanded, toggle } = useBannerChrome();
+  const { op, position, clocks, others, expanded, toggle } = useBannerChrome();
   const waiting = op.openWait !== null;
   const times = timesOf(op, clocks.now, clocks.sleepNow);
   return (
@@ -278,7 +279,7 @@ function OpStatusCard({ options, body }: HostedToolbarParts) {
           >
             <StateIcon waiting={waiting} />
             <Fill as="span" className="truncate">
-              {stateLine(op, ahead, clocks.now, clocks.sleepNow)}
+              {stateLine(op, position, clocks.now, clocks.sleepNow)}
             </Fill>
             {others > 0 && (
               <span className={cn("text-muted-foreground", rigidClass())}>
@@ -456,7 +457,7 @@ export function OpStatusBanner({
       op && data
         ? {
             op,
-            ahead: waitersAhead(op, data),
+            position: linePosition(op, data),
             clocks,
             others: data.length - 1,
             expanded,
@@ -482,7 +483,7 @@ export function OpStatusBanner({
             opId: r.row.opId,
             state: stateLine(
               r.row,
-              waitersAhead(r.row, data ?? []),
+              linePosition(r.row, data ?? []),
               clocks.now,
               clocks.sleepNow,
             ),

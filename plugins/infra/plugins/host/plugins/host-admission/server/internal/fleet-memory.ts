@@ -58,7 +58,9 @@ async function readFleetReading(
 }
 
 /** What admission acts on now, from the file on disk. */
-async function readFleetAdmission(dir: AppPath): Promise<FleetAdmission> {
+export async function readFleetAdmission(
+  dir: AppPath,
+): Promise<FleetAdmission> {
   return fleetAdmission(await readFleetReading(dir), clockStampNow());
 }
 

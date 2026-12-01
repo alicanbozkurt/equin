@@ -1,4 +1,7 @@
-import type { Lane } from "@plugins/infra/plugins/host/plugins/host-admission/core";
+import type {
+  Lane,
+  Priority,
+} from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import type { OpKind } from "@plugins/infra/plugins/worktree/core";
 
 // The one durable record for every op that competes for a host resource. Before
@@ -196,6 +199,18 @@ export interface OpenWait {
   startedAt: string;
   reason: string | null;
   cycle: number;
+  /**
+   * A host-grant wait's admission priority — the class line it waits in and
+   * whether it yields to `normal` waiters. Absent on an older writer's wait
+   * and on every other wait kind.
+   */
+  priority?: Priority | undefined;
+  /**
+   * When a `low` host-grant wait was promoted: it waited its pool's bound
+   * (host-admission's `LOW_PRIORITY_MAX_WAIT_MS`) and competes with `normal`
+   * waiters from then on. Absent while it still yields.
+   */
+  promotedAt?: string | undefined;
 }
 
 /** Who wrote an op's terminal line. */
@@ -290,7 +305,16 @@ interface OpEventBase {
 export type OpEvent = OpEventBase &
   (
     | ({ e: "requested"; pid: number } & Omit<WireOpIdentity, "pid">)
-    | { e: "wait-start"; wait: WaitKind; reason: string | null; cycle: number }
+    | {
+        e: "wait-start";
+        wait: WaitKind;
+        reason: string | null;
+        cycle: number;
+        /** A host-grant wait's priority (`OpenWait.priority`). */
+        priority?: Priority;
+      }
+    /** The open `low` host-grant wait was promoted (`OpenWait.promotedAt`). */
+    | { e: "wait-promoted" }
     | {
         e: "wait-end";
         wait: WaitKind;

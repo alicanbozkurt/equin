@@ -56,8 +56,8 @@ export function withInstallWaits(
       const hooks = profiler.grantHooks();
       return {
         ...hooks,
-        onWaitStart() {
-          hooks.onWaitStart?.();
+        onWaitStart(info) {
+          hooks.onWaitStart?.(info);
           start("host-grant");
         },
         onAcquired(waitMs) {

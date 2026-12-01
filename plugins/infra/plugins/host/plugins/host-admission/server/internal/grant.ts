@@ -25,7 +25,12 @@ import { withForegroundPriority } from "@plugins/packages/plugins/spawn-priority
 import { defineHostPool, type HostPool } from "./pool";
 import type { CapacityFeed } from "@plugins/packages/plugins/host-semaphore/server";
 import { fileReportFromProcess } from "@plugins/reports/plugins/outbox/plugins/file/core";
-import { claimUnmeasuredEpisode, fleetCapacity } from "./fleet-memory";
+import {
+  claimUnmeasuredEpisode,
+  fleetCapacity,
+  readFleetAdmission,
+} from "./fleet-memory";
+import { fleetMemoryDir } from "../../data-dirs";
 import { publishCpuHolder } from "./holders";
 
 // The laned host CPU pool + the grant that subdivides it. This is where the fleet
@@ -273,6 +278,17 @@ async function reportUnmeasured(
 }
 
 const gb = (bytes: number): string => `${(bytes / 1e9).toFixed(1)} GB`;
+
+/**
+ * The `cpu` admission window as it stands NOW, in the words a waiter in
+ * `lane` is shown (`onAdmissionWindow`'s). A wait records the window it
+ * queued against; whoever reports on a wait still in progress reads this, so
+ * its line names the current window and holders rather than the ones of
+ * when it queued (task-1796149454-inf5k0: an hour of the same line).
+ */
+export async function admissionWindowNow(lane: Lane): Promise<string> {
+  return describeAdmission(await readFleetAdmission(fleetMemoryDir.path), lane);
+}
 
 // The window in words, for whoever waits on it.
 function describeAdmission(admission: FleetAdmission, lane: Lane): string {

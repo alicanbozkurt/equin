@@ -26,9 +26,9 @@ export function meterAcquire<T>(
   };
   return acquire({
     ...hooks,
-    onWaitStart: () => {
+    onWaitStart: (info) => {
       queued = wait.onQueued();
-      hooks?.onWaitStart?.();
+      hooks?.onWaitStart?.(info);
     },
     onAcquired: (waitMs) => {
       unqueue();

@@ -2,8 +2,9 @@ import {
   foldOpLines,
   parseOpLines,
   toOpRecords,
-  waitersAhead,
+  linePosition,
   type LineOp,
+  type LinePosition,
   type OpFoldState,
   type OpLine,
   type OpenWait,
@@ -82,13 +83,16 @@ export function readOpenWait(opId: string): OpenWait | null {
 }
 
 /**
- * `readOpenWait` plus the op's place in that wait's line (`waitersAhead` over
- * every in-flight op in the log; `null` when the wait is no first-come line or
- * the op's identity is not in the live log yet).
+ * `readOpenWait` plus the op's place in that wait's line (`linePosition` over
+ * every in-flight op in the log; `null` when the op's identity is not in the
+ * live log yet).
  */
-export function readOpenWaitInLine(
-  opId: string,
-): { wait: OpenWait; ahead: number | null } | null {
+export function readOpenWaitInLine(opId: string): {
+  wait: OpenWait;
+  position: LinePosition | null;
+  /** Who the op is (its kind and lane), `null` until its identity is logged. */
+  op: Pick<LineOp, "kind" | "lane"> | null;
+} | null {
   const states = readOpStates();
   const state = states.get(opId);
   if (!state || state.closedBy !== null || !state.openWait) return null;
@@ -97,7 +101,11 @@ export function readOpenWaitInLine(
       ? { kind: s.identity.kind, lane: s.identity.lane, openWait: s.openWait }
       : null;
   const self = lineOp(state);
-  if (!self) return { wait: state.openWait, ahead: null };
+  if (!self) return { wait: state.openWait, position: null, op: null };
   const inFlight = [...states.values()].flatMap((s) => lineOp(s) ?? []);
-  return { wait: state.openWait, ahead: waitersAhead(self, inFlight) };
+  return {
+    wait: state.openWait,
+    position: linePosition(self, inFlight),
+    op: { kind: self.kind, lane: self.lane },
+  };
 }

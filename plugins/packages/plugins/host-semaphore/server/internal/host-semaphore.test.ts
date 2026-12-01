@@ -5,7 +5,7 @@ import { closeSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineDataDir, type DataDir } from "@plugins/infra/plugins/paths/core";
 import {
-  createHostSemaphore,
+  createHostSemaphore as createRealHostSemaphore,
   type CapacityFeed,
   type HostShare,
 } from "./host-semaphore";
@@ -72,6 +72,7 @@ const FIRST_ACQUIRE_FIXTURE = `
       reclaim: { kind: "restart" },
     }),
     size: 4,
+    lowPriorityMaxWaitMs: 600000,
   });
   try {
     const share = await sem.acquireShare(1);
@@ -107,6 +108,15 @@ afterEach(() => {
     rmSync(dir.path, { recursive: true, force: true });
   }
 });
+
+// Every pool states its low-priority bound (`lowPriorityMaxWaitMs`, required);
+// one far beyond any test's length unless a test is about the bound.
+const createHostSemaphore = (
+  opts: Omit<
+    Parameters<typeof createRealHostSemaphore>[0],
+    "lowPriorityMaxWaitMs"
+  > & { lowPriorityMaxWaitMs?: number },
+) => createRealHostSemaphore({ lowPriorityMaxWaitMs: 10 * 60_000, ...opts });
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -1497,6 +1507,78 @@ describe("priority (AcquireHooks.priority)", () => {
     expect(lowGot).toBe(true);
     await l.release();
     await n.release();
+  });
+
+  // A `normal` waiter whose window is 0 waits at its head for ever, holding
+  // demand and never a slot: the "normal demand never lets up" of 2026-12-01
+  // (task-1796149454-inf5k0), without a stream of real waiters.
+  test("a low acquire yields only until its bound, then is promoted and takes a free slot", async () => {
+    const slots = uniqueSlots("prio-promote");
+    const sem = createHostSemaphore({
+      slots,
+      size: 1,
+      lowPriorityMaxWaitMs: 800,
+    });
+    const holder = await sem.acquireShare(1);
+    const demand = new AbortController();
+    const normal = sem.acquireShare(1, {
+      capacity: fixedCapacity(0),
+      signal: demand.signal,
+    });
+    await sleep(300); // the normal acquire now holds demand
+
+    let promoted = 0;
+    let lowGot = false;
+    const t0 = performance.now();
+    const low = sem
+      .acquireShare(1, {
+        priority: "low",
+        onPromoted: () => {
+          promoted++;
+        },
+      })
+      .then((s) => {
+        lowGot = true;
+        return s;
+      });
+    await sleep(150);
+    await holder.release();
+    // A free slot, but the low acquire still yields to the waiting normal one.
+    await sleep(300);
+    expect(lowGot).toBe(false);
+    expect(promoted).toBe(0);
+
+    const l = await low;
+    expect(performance.now() - t0).toBeGreaterThanOrEqual(800);
+    expect(promoted).toBe(1);
+
+    // Promoted, it holds demand: a fresh low acquire yields to it as to a
+    // normal waiter (it queues rather than barging in once the slot frees).
+    let freshWaited = false;
+    const fresh = sem.acquireShare(1, {
+      priority: "low",
+      onWaitStart: () => {
+        freshWaited = true;
+      },
+    });
+    await sleep(150);
+    expect(freshWaited).toBe(true);
+
+    demand.abort(new Error("done"));
+    expect(normal).rejects.toMatchObject({ message: "done" });
+    await l.release();
+    await (await fresh).release();
+  });
+
+  test("lowPriorityMaxWaitMs must be positive and finite", () => {
+    for (const bad of [0, -1, Number.POSITIVE_INFINITY, Number.NaN])
+      expect(() =>
+        createHostSemaphore({
+          slots: uniqueSlots("prio-bound"),
+          size: 1,
+          lowPriorityMaxWaitMs: bad,
+        }),
+      ).toThrow(/lowPriorityMaxWaitMs/);
   });
 
   test("a cancelled low acquire waiting on demand throws the reason", async () => {

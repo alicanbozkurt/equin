@@ -23,6 +23,21 @@ export type Lane = "interactive" | "background";
 export type Priority = "normal" | "low";
 
 /**
+ * How long a `low` acquire of any host pool yields to `normal` ones before it
+ * is promoted and competes with them (host-semaphore's `Priority`), in awake
+ * ms: 15 min. Priority orders the queue, it never starves it — before this
+ * bound a sidequest test and build queued at 17:31 UTC on 2026-12-01 were
+ * still waiting an hour later behind eleven `normal` waiters
+ * (task-1796149454-inf5k0).
+ *
+ * Measured, not picked: above the p99 of every host-grant wait in the op log
+ * (2026-11-30 → 12-01: 2164 acquired waits, p50 3.7 s, p90 3.7 min, p99
+ * 13.8 min, max 52 min), so a `low` acquire still yields through all but the
+ * longest waits a `normal` one sees.
+ */
+export const LOW_PRIORITY_MAX_WAIT_MS = 15 * 60_000;
+
+/**
  * One type-check-class worker's resident set — the RAM quantum, and since
  * 2026-09-09 the ONLY term that sizes the elastic fleet.
  *

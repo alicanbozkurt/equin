@@ -41,7 +41,7 @@ test("a slow-path acquire shows its wait on the pool's layer, then charges it, a
         onAcquired: () => seen.push("acquired"),
       },
       async (hooks: AcquireHooks) => {
-        hooks.onWaitStart?.();
+        hooks.onWaitStart?.({ priority: "normal" });
         await granted.promise;
         hooks.onAcquired?.(5);
         admitted = openSpan("meter-acquire-slow");
@@ -64,7 +64,7 @@ test("a cancelled acquire stops showing its wait", async () => {
   let after!: FlightSpan;
   await recordEntrySpan("job", "meter-acquire-cancelled", async () => {
     const run = meterAcquire("db-fork-acquire", undefined, async (hooks) => {
-      hooks.onWaitStart?.();
+      hooks.onWaitStart?.({ priority: "normal" });
       await Promise.resolve();
       throw new Error("aborted");
     });

@@ -100,6 +100,8 @@ export const OpenWaitSchema = z.object({
   startedAt: z.string(),
   reason: z.string().nullable(),
   cycle: z.number(),
+  priority: z.enum(["normal", "low"]).optional(),
+  promotedAt: z.string().optional(),
 });
 
 export const OpStepSchema = z.object({

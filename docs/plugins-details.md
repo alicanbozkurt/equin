@@ -30543,6 +30543,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `LegacyOpenWait`
               - `LineOp`
+              - `LinePosition`
               - `OpClosedBy`
               - `OpenWait`
               - `OpEvent`
@@ -30567,6 +30568,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `WaitKind`
               - `WaitKindMeta`
               - `WaitResult`
+              - `YieldsTo`
             - Exports (values):
               - `advanceSleeps`
               - `applyOpEvent`
@@ -30576,6 +30578,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `foldOpLines`
               - `isOpEvent`
               - `isTerminalState`
+              - `linePosition`
               - `linePositionText`
               - `liveTimes`
               - `orphanedOps`
@@ -30588,6 +30591,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `WAIT_KINDS`
               - `waitersAhead`
               - `waitLineOf`
+              - `yieldsTo`
           - Cross-plugin:
             - Imported by:
               - `conversations/conversation-view/op-status`
@@ -42391,6 +42395,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RepoPushLock`
               - `Slot`
             - Exports (values):
+              - `admissionWindowNow`
               - `cpuPool`
               - `defineHostPool`
               - `e2ePool`
@@ -42453,6 +42458,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hostPoolsFor`
               - `hostRamCeiling`
               - `laneCapacity`
+              - `LOW_PRIORITY_MAX_WAIT_MS`
               - `peaksByWork`
               - `PER_UNIT_BYTES`
               - `rawFleetCeiling`
@@ -42464,6 +42470,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database/admin`
               - `debug/profiling/boot-bench`
               - `debug/sentinel/machine-usage`
+              - `framework/cli/await`
               - `framework/cli/build`
               - `framework/cli/check`
               - `framework/cli/op-runtime`
@@ -48813,15 +48820,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 95 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 96 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×25
           - `apps` ×16
           - `debug` ×14
           - `framework` ×13
           - `conversations` ×6
+          - `packages` ×4
           - `database` ×3
           - `network` ×3
-          - `packages` ×3
           - `integrations` ×2
           - `tasks` ×2
           - `auth`

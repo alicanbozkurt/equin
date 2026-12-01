@@ -44,6 +44,7 @@ import {
   type OpRecord,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import { isProcessAlive } from "@plugins/packages/plugins/process-alive/core";
+import { admissionWindowNow } from "@plugins/infra/plugins/host/plugins/host-admission/server";
 
 /**
  * How far back a just-finished op still counts as the thing the caller meant.
@@ -132,19 +133,60 @@ function describe(state: OpState, slug: Namespace): string {
  * twelve times — which reads as a stuck loop, the precise impression a wait must
  * not give.
  */
-function progressReporter(): (a: AwaitedOp) => void {
+function progressReporter(): {
+  report: (a: AwaitedOp) => void;
+  settled: () => Promise<void>;
+} {
   const last = new Map<string, string>();
-  return (a) => {
+  // One report at a time, in call order: each reads the window (a file read),
+  // so two heartbeats must not print out of order. A failed report stops the
+  // reports and is thrown at `settled` — after the verdicts are printed, so a
+  // broken progress line never hides how the op ended.
+  let chain = Promise.resolve();
+  let failure: { err: unknown } | undefined;
+  const reportNow = async (a: AwaitedOp): Promise<void> => {
     const parked = readOpenWaitInLine(a.opId);
     const line = parked
-      ? `  ${a.op}: ${WAIT_KINDS[parked.wait.kind].sentence(parked.wait.reason)}` +
+      ? `  ${a.op}: ${WAIT_KINDS[parked.wait.kind].sentence(await liveReason(parked))}` +
         `${parked.wait.cycle > 0 ? ` · requeue #${parked.wait.cycle}` : ""}` +
-        `${linePositionText(parked.ahead)} since ${parked.wait.startedAt}`
+        `${linePositionText(parked.position)} since ${parked.wait.startedAt}`
       : `  ${a.op}: working`;
     if (last.get(a.opId) === line) return;
     last.set(a.opId, line);
     console.log(line);
   };
+  return {
+    report: (a) => {
+      if (failure) return;
+      chain = chain
+        .then(() => reportNow(a))
+        .catch((err: unknown) => {
+          failure ??= { err };
+        });
+    },
+    settled: async () => {
+      await chain;
+      if (failure) throw failure.err;
+    },
+  };
+}
+
+/**
+ * The reason to show for a wait still in progress. A `cpu` host-grant wait
+ * recorded the memory window it queued against; the window and its holders
+ * move while it waits, so the line reads the window as it stands now
+ * (host-admission's `admissionWindowNow`). Every other wait shows its own.
+ */
+async function liveReason(
+  parked: NonNullable<ReturnType<typeof readOpenWaitInLine>>,
+): Promise<string | null> {
+  if (
+    parked.wait.kind !== "host-grant" ||
+    parked.op === null ||
+    parked.op.kind === "e2e"
+  )
+    return parked.wait.reason;
+  return await admissionWindowNow(parked.op.lane ?? "background");
 }
 
 const run: CliAction<[string[]], { maxWait?: string; arm?: string }> = async (
@@ -285,10 +327,11 @@ const run: CliAction<[string[]], { maxWait?: string; arm?: string }> = async (
     await watchUntil([opsDir, dirname(OP_LOG_FILE)], remaining, settled, () => {
       for (const a of awaited)
         if (states.some((s) => s.kind === "running" && s.opId === a.opId))
-          progress(a);
+          progress.report(a);
     });
 
   for (const s of states) console.log(describe(s, slug));
+  await progress.settled();
 
   const code = exitCodeFor(states);
   if (code === AWAIT_EXIT.stillRunning)

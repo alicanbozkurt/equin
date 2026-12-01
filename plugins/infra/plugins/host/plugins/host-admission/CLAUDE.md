@@ -181,6 +181,17 @@ window  = clamp(heldUnits + floor((allowed − charged) / PER_UNIT_BYTES), 1, B)
   the window was wider, then grown past its quantum, can shrink the window
   onto its own slot, and an interactive op then waits for memory it really
   does not have.
+- **A `low` op waits at most `LOW_PRIORITY_MAX_WAIT_MS` (15 min) behind
+  `normal` ones** (`core/internal/budget.ts`, passed to every pool's
+  semaphore): then it is promoted and competes with them (host-semaphore's
+  *Priority*). The op log records the wait's priority and the promotion
+  (`wait-promoted`), and a waiting op's line says where it stands in its own
+  class line and how many main-track ops go first until when
+  (op-log's `linePosition`).
+- `admissionWindowNow(lane)` is the window in the same words as it stands NOW:
+  `./equin await` shows it for a wait in progress, since the recorded reason
+  is the window the wait queued against (an hour-old line of holders read as
+  a frozen queue, task-1796149454-inf5k0).
 - Its words go to `GrantHooks.onAdmissionWindow` (at the start, then on every
   move): the op log records them as the host-grant wait's reason, and a direct
   op prints them when it queues.
@@ -532,6 +543,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `RepoPushLock`
     - `Slot`
   - Exports (values):
+    - `admissionWindowNow`
     - `cpuPool`
     - `defineHostPool`
     - `e2ePool`
@@ -594,6 +606,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `hostPoolsFor`
     - `hostRamCeiling`
     - `laneCapacity`
+    - `LOW_PRIORITY_MAX_WAIT_MS`
     - `peaksByWork`
     - `PER_UNIT_BYTES`
     - `rawFleetCeiling`
@@ -605,6 +618,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `database/admin`
     - `debug/profiling/boot-bench`
     - `debug/sentinel/machine-usage`
+    - `framework/cli/await`
     - `framework/cli/build`
     - `framework/cli/check`
     - `framework/cli/op-runtime`

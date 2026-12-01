@@ -21,6 +21,7 @@ import {
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
+import { armAwakeDeadline } from "@plugins/packages/plugins/deadline/core";
 
 // Cross-process twin of `createSemaphore` (the in-process counter+queue gate in
 // `packages/semaphore`). Bounds CPU-heavy work *across* the ~16 worktree server
@@ -145,8 +146,18 @@ export type Lane = "interactive" | "background";
  * So a `low` acquire runs only when no `normal` acquire of the same pool is
  * waiting: it fills idle capacity and never takes a slot a `normal` caller is
  * queued for. It does NOT pre-empt — a `low` holder keeps its slot until it
- * releases. And it may starve while `normal` demand never lets up, which is the
- * point: the sidequest track runs after the main track.
+ * releases.
+ *
+ * **Bounded: priority orders the queue, it never starves it.** Once a `low`
+ * acquire has waited the pool's `lowPriorityMaxWaitMs` of awake time
+ * (`createHostSemaphore`, required: every pool states its bound), it is
+ * PROMOTED: it stops yielding, announces demand like a `normal` waiter (so a
+ * fresh `low` acquire yields to it in turn), and its line's head races the
+ * `normal` heads for the next freed slot. It keeps its ticket, so it stays in
+ * arrival order among `low` acquires. Before the bound, a `low` acquire could
+ * wait for ever while `normal` waiters kept arriving: on 2026-12-01 a
+ * sidequest test and build queued at 17:31 UTC were still waiting an hour
+ * later behind eleven `normal` waiters (task-1796149454-inf5k0).
  *
  * Crash-safe like every lock here: a `normal` waiter that dies drops its shared
  * lock with the process. The demand lock is per POOL (every lane), because a
@@ -166,6 +177,14 @@ function abortOf(signal: AbortSignal): Promise<never> {
       once: true,
     });
   });
+}
+
+// The reason a `low` acquire's yield is ended once it waited the pool's bound —
+// never thrown out of an acquire: the head goes round as a promoted one.
+class LowPriorityPromoted extends Error {
+  constructor() {
+    super("the low-priority acquire waited its bound: competing as normal");
+  }
 }
 
 // The reason a head's fan-out is ended when its window moves — never thrown out
@@ -327,8 +346,16 @@ export interface AcquireHooks {
    * The slow path was entered (every slot in the lane's window busy), BEFORE any child
    * is spawned. Never fires on the fast path. Lets a caller *open* a "waiting for a
    * slot" span, which `onAcquired` (fired once, at acquisition) can never express.
+   * `wait.priority` is the priority it waits at — the one this acquire was
+   * given, so a recorder never re-derives it.
    */
-  onWaitStart?(): void;
+  onWaitStart?(wait: { priority: Priority }): void;
+  /**
+   * A `low` acquire waited the pool's bound and was promoted (`Priority`): it
+   * competes with `normal` acquires from here on. Fires at most once, never
+   * for a `normal` acquire, never on the fast path.
+   */
+  onPromoted?(): void;
   /**
    * Always fires, fast path or slow, exactly once, at acquisition, before the body
    * runs. Its argument is the milliseconds spent waiting (≈0 on the fast path).
@@ -520,6 +547,12 @@ export function createHostSemaphore(opts: {
   slots: DataDir | RepoLockDir;
   size: number;
   backgroundLimit?: number;
+  /**
+   * How long a `low` acquire yields before it is promoted (`Priority`), in
+   * awake ms: a positive finite number, required — there is no spelling for
+   * "starve for ever" (host-admission's `LOW_PRIORITY_MAX_WAIT_MS`).
+   */
+  lowPriorityMaxWaitMs: number;
 }): HostSemaphore {
   const slots = slotAccess(opts.slots);
   // The pool's identity, for the error messages below. Not a separate input:
@@ -528,6 +561,12 @@ export function createHostSemaphore(opts: {
   const name = slots.spec.name;
   const declaredSize = opts.size;
   const declaredBackgroundLimit = opts.backgroundLimit ?? declaredSize;
+  const { lowPriorityMaxWaitMs } = opts;
+  if (!Number.isFinite(lowPriorityMaxWaitMs) || lowPriorityMaxWaitMs <= 0) {
+    throw new Error(
+      `createHostSemaphore: lowPriorityMaxWaitMs must be a positive finite number of ms, got ${lowPriorityMaxWaitMs}`,
+    );
+  }
   if (!Number.isInteger(declaredSize) || declaredSize < 1) {
     throw new Error(
       `createHostSemaphore: size must be a positive integer, got ${declaredSize}`,
@@ -1019,9 +1058,27 @@ export function createHostSemaphore(opts: {
     priority: Priority,
     signal: AbortSignal | undefined,
     onWaitStart: () => void,
+    onPromoted: () => void,
   ): Promise<Taken> {
     onWaitStart();
     waiting++;
+    // A `low` acquire yields until it has waited the pool's bound, then is
+    // promoted (`Priority`): aborting `promoted` ends a yield in progress, and
+    // the loop below takes it from there.
+    const promoted = new AbortController();
+    const cancelPromotion =
+      priority === "low"
+        ? armAwakeDeadline(
+            lowPriorityMaxWaitMs,
+            () => {
+              promoted.abort(new LowPriorityPromoted());
+              onPromoted();
+            },
+            { unref: true },
+          )
+        : undefined;
+    const yields = (): boolean =>
+      priority === "low" && !promoted.signal.aborted;
     let ticket: Ticket | undefined;
     let releaseDemand: (() => Promise<void>) | undefined;
     let follow: CapacityFollow | undefined;
@@ -1063,8 +1120,25 @@ export function createHostSemaphore(opts: {
       let takenWidth = 0;
       try {
         for (;;) {
-          if (priority === "low" && (await demandPresent()))
-            await awaitNoDemand(waitSignal);
+          // Promoted: announce demand like a `normal` waiter from here on, so
+          // a fresh `low` acquire yields to this one, and stop yielding.
+          if (promoted.signal.aborted && !releaseDemand) {
+            releaseDemand = await holdDemand(waitSignal);
+          }
+          if (yields() && (await demandPresent())) {
+            try {
+              await awaitNoDemand(
+                AbortSignal.any([waitSignal, promoted.signal]),
+              );
+            } catch (err) {
+              // The caller's abort (or the follow breaking) wins over a
+              // promotion that raced it: throw ITS reason.
+              if (waitSignal.aborted) throw waitSignal.reason;
+              // Promoted while yielding: go round as a promoted head.
+              if (err instanceof LowPriorityPromoted) continue;
+              throw err;
+            }
+          }
           const order = laneOrder(lane, checkCapacity(current));
           if (heldCount(taken) > 0 && order.length !== takenWidth)
             await dropTaken(taken);
@@ -1121,7 +1195,7 @@ export function createHostSemaphore(opts: {
           // A `normal` acquire started waiting meanwhile — most often while we
           // were fanned out for this very slot. Hand it straight back: the
           // `normal` waiter's fan-out takes it.
-          if (priority === "low" && (await demandPresent())) {
+          if (yields() && (await demandPresent())) {
             await dropTaken(taken);
             waitSignal.throwIfAborted();
             continue;
@@ -1148,6 +1222,7 @@ export function createHostSemaphore(opts: {
       // Decremented FIRST, synchronously: a throwing release below must never
       // leave the queue-depth gauge permanently inflated.
       waiting--;
+      cancelPromotion?.();
       try {
         // Covers a cancellation anywhere in the wait — never strand the line.
         // (A failed unlink still closes the ticket's lock: see `leave`.)
@@ -1235,7 +1310,7 @@ export function createHostSemaphore(opts: {
     const onWaitStart = (): void => {
       if (waitStarted) return;
       waitStarted = true;
-      hooks?.onWaitStart?.();
+      hooks?.onWaitStart?.({ priority });
     };
 
     // Fast path: free slots, and nobody of this class queued for them — a fresh
@@ -1281,6 +1356,7 @@ export function createHostSemaphore(opts: {
       priority,
       signal,
       onWaitStart,
+      () => hooks?.onPromoted?.(),
     );
     const held = taken;
 

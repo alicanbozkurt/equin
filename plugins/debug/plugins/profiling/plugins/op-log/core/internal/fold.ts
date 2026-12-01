@@ -304,9 +304,13 @@ function applyV2Change(
         startedAt: ev.at,
         reason: ev.reason,
         cycle: ev.cycle,
+        ...(ev.priority === undefined ? {} : { priority: ev.priority }),
       };
       return next;
     }
+    case "wait-promoted":
+      if (s.openWait) next.openWait = { ...s.openWait, promotedAt: ev.at };
+      return next;
     case "wait-end": {
       // On the wall axis: from the open wait's `startedAt` to this event. A
       // fast-path grant's lone wait-end has no open wait — it ends here and

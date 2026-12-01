@@ -2,6 +2,7 @@ import {
   WAIT_KINDS,
   linePositionText,
   liveTimes,
+  type LinePosition,
   type OpLiveTimes,
   type WaitKind,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
@@ -92,14 +93,14 @@ export function opWording(row: OpRow): { label: string; progressive: string } {
 
 /**
  * The one state line: `Build — waiting for a host CPU grant · 3rd in line ·
- * 12:03` while parked in a wait (`ahead`: the op's place in that wait's line,
- * `waitersAhead` over every in-flight op — `null` when the wait is no line or
- * the ops are not known yet; the clock is the wait's own, a nap inside it
+ * 12:03` while parked in a wait (`position`: the op's place in that wait's
+ * line, `linePosition` over every in-flight op — `null` while the ops are not
+ * known yet; the clock is the wait's own, a nap inside it
  * excluded), `Build — Building` while working.
  */
 export function stateLine(
   row: OpRow,
-  ahead: number | null,
+  position: LinePosition | null,
   now: number,
   sleepNow: SleepNow,
 ): string {
@@ -108,7 +109,7 @@ export function stateLine(
   if (!wait) return `${label} — ${progressive}`;
   const requeue = wait.cycle > 0 ? ` · requeue #${wait.cycle}` : "";
   const clock = formatElapsed(timesOf(row, now, sleepNow).openWaitMs);
-  return `${label} — ${WAIT_KINDS[wait.kind].sentence(wait.reason)}${requeue}${linePositionText(ahead)} · ${clock}`;
+  return `${label} — ${WAIT_KINDS[wait.kind].sentence(wait.reason)}${requeue}${linePositionText(position)} · ${clock}`;
 }
 
 /**

@@ -14,6 +14,7 @@ import type { DataDir } from "@plugins/infra/plugins/paths/core";
 import { poolLockDir } from "../../data-dirs";
 import { slotFor, type PoolHolder, type Slot } from "./slot";
 import { meterAcquire } from "./meter-acquire";
+import { LOW_PRIORITY_MAX_WAIT_MS } from "../../core";
 
 // The one place a host pool comes into existence. `createHostSemaphore` is
 // imported HERE ONLY — the `host-pools-declared` check makes that the structural
@@ -205,6 +206,7 @@ export function defineHostPool<H extends PoolHolder>(
   const sem = createHostSemaphore({
     slots,
     size: spec.size,
+    lowPriorityMaxWaitMs: LOW_PRIORITY_MAX_WAIT_MS,
     // Only a laned pool partitions its slots; an un-laned pool leaves
     // `backgroundLimit` at the primitive's default (`= size`, inert).
     ...(spec.laned ? { backgroundLimit: spec.backgroundLimit } : {}),

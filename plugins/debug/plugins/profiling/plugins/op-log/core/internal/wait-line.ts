@@ -1,11 +1,16 @@
 import type { Lane } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import type { OpKind } from "@plugins/infra/plugins/worktree/core";
-import type { WaitKind } from "./types";
+import type { OpenWait } from "./types";
 
 // Where an op stands in the line it waits in — "3rd in line" — derived on the
 // READ side from the in-flight ops, never written to the log. The host queues
 // serve each line first come, first served (`packages/ticket-line`), so the
 // waiters of one line that started waiting earlier are exactly the ones ahead.
+// A host pool keeps one line per CLASS — lane and priority — so a sidequest
+// (`low`) op is placed among `low` waiters only, and is told separately how
+// many `normal` waiters it yields to (`yieldsTo`): before, it read "next in
+// line" for an hour while eleven later `normal` ops went first
+// (task-1796149454-inf5k0).
 // Reading it here, rather than as a new op-log event, keeps the wire unchanged:
 // every backend on the host folds the same log, older code included.
 
@@ -13,7 +18,10 @@ import type { WaitKind } from "./types";
 export interface LineOp {
   kind: OpKind;
   lane: Lane | null;
-  openWait: { kind: WaitKind; startedAt: string } | null;
+  openWait:
+    | (Pick<OpenWait, "kind" | "startedAt"> &
+        Partial<Pick<OpenWait, "priority" | "promotedAt">>)
+    | null;
 }
 
 /**
@@ -29,7 +37,8 @@ export function waitLineOf(op: LineOp): string | null {
     case "duress-valve":
       return wait.kind;
     case "host-grant":
-      return `host-grant:${op.kind === "e2e" ? "e2e" : "cpu"}:${op.lane ?? "background"}`;
+      // An older writer's wait carries no priority: it queued `normal`.
+      return `${poolOf(op)}:${op.lane ?? "background"}:${wait.priority ?? "normal"}`;
     case "build-lock":
     case "in-flight":
       return null;
@@ -57,12 +66,78 @@ export function waitersAhead<T extends LineOp>(
   ).length;
 }
 
-/** ` · next in line` / ` · 3rd in line`, or `""` when there is no line. */
-export function linePositionText(ahead: number | null): string {
-  if (ahead === null) return "";
-  if (ahead === 0) return " · next in line";
-  return ` · ${ordinal(ahead + 1)} in line`;
+// The host pool a host-grant wait queues on — e2e runs queue on their own.
+const poolOf = (op: LineOp): string =>
+  `host-grant:${op.kind === "e2e" ? "e2e" : "cpu"}`;
+
+/**
+ * What a `low` host-grant wait yields to: the `normal` (or promoted) waiters
+ * of its pool in any lane — they take a freed slot first — until it has
+ * waited host-admission's `LOW_PRIORITY_MAX_WAIT_MS` of AWAKE time (the
+ * writer counts it, and says so with `wait-promoted`; its queue-time notice
+ * names the bound). No instant is derived here: a nap would make one wrong,
+ * and the bound is not read here either — this module runs in a browser. `promoted: true` once it
+ * competes with them. `null` for any other wait.
+ */
+export type YieldsTo =
+  | { promoted: false; normalWaiting: number }
+  | { promoted: true; since: string };
+
+export function yieldsTo<T extends LineOp>(
+  op: T,
+  inFlight: readonly T[],
+): YieldsTo | null {
+  const wait = op.openWait;
+  if (wait?.kind !== "host-grant" || wait.priority !== "low") return null;
+  if (wait.promotedAt !== undefined)
+    return { promoted: true, since: wait.promotedAt };
+  const normalWaiting = inFlight.filter(
+    (other) =>
+      other !== op &&
+      other.openWait?.kind === "host-grant" &&
+      poolOf(other) === poolOf(op) &&
+      (other.openWait.priority !== "low" ||
+        other.openWait.promotedAt !== undefined),
+  ).length;
+  return { promoted: false, normalWaiting };
 }
+
+/** Where a waiting op stands: its place in its class line, and what it yields to. */
+export interface LinePosition {
+  /** `waitersAhead`: 0 at the head, `null` when the wait is no line. */
+  ahead: number | null;
+  /** `yieldsTo`: set for a `low` host-grant wait only. */
+  yields: YieldsTo | null;
+}
+
+/** `op`'s {@link LinePosition} among `inFlight` (every in-flight op on the host). */
+export function linePosition<T extends LineOp>(
+  op: T,
+  inFlight: readonly T[],
+): LinePosition {
+  return { ahead: waitersAhead(op, inFlight), yields: yieldsTo(op, inFlight) };
+}
+
+/**
+ * ` · next in line` / ` · 3rd in line`, or `""` when there is no line (or no
+ * position known yet); for a `low` wait, what it yields to (`yieldsTo`).
+ */
+export function linePositionText(position: LinePosition | null): string {
+  if (position === null || position.ahead === null) return "";
+  const { ahead, yields } = position;
+  const place = ahead === 0 ? "next in line" : `${ordinal(ahead + 1)} in line`;
+  if (yields === null) return ` · ${place}`;
+  if (yields.promoted)
+    return ` · ${place} of the low-priority ops, competing with main-track ops since ${clockOf(yields.since)}`;
+  const first =
+    yields.normalWaiting === 0
+      ? "no main-track op waiting"
+      : `${yields.normalWaiting} main-track op${yields.normalWaiting === 1 ? "" : "s"} waiting go${yields.normalWaiting === 1 ? "es" : ""} first`;
+  return ` · ${place} of the low-priority ops; ${first} until its low-priority wait runs out, then it competes with them`;
+}
+
+// `17:46 UTC` — a wait line names times of day, never a full instant.
+const clockOf = (iso: string): string => `${iso.slice(11, 16)} UTC`;
 
 function ordinal(n: number): string {
   const tens = n % 100;

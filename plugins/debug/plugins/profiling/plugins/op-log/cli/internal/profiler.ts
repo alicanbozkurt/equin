@@ -3,6 +3,7 @@ import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core"
 import type {
   GrantHooks,
   Lane,
+  Priority,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import type { OpKind } from "@plugins/infra/plugins/worktree/core";
 import { readSleepClock } from "@plugins/packages/plugins/sleep-clock/core";
@@ -295,6 +296,7 @@ export function createOpProfiler<K extends OpKind>(
   const waitStart = (
     waitKind: WaitKind,
     reason: string | null = null,
+    priority?: Priority,
   ): void => {
     // An unclosed previous wait would otherwise be lost; close it rather than
     // silently dropping the interval.
@@ -306,7 +308,13 @@ export function createOpProfiler<K extends OpKind>(
       reason,
       cycle,
     };
-    emitAfterRequested({ e: "wait-start", wait: waitKind, reason, cycle });
+    emitAfterRequested({
+      e: "wait-start",
+      wait: waitKind,
+      reason,
+      cycle,
+      ...(priority === undefined ? {} : { priority }),
+    });
   };
 
   const waitEnd = (result: WaitResult = "acquired"): void => {
@@ -315,7 +323,8 @@ export function createOpProfiler<K extends OpKind>(
 
   return {
     markRequested,
-    waitStart,
+    waitStart: (kind: WaitKind, reason?: string | null) =>
+      waitStart(kind, reason),
     waitEnd,
 
     async wait<T>(waitKind: WaitKind, fn: () => Promise<T>): Promise<T> {
@@ -346,7 +355,12 @@ export function createOpProfiler<K extends OpKind>(
         },
       // Slow path only: every slot in the lane's window is busy. That is where a
       // real grant queue starts, so that is where the segment opens.
-        onWaitStart: () => waitStart("host-grant", window),
+        onWaitStart: ({ priority }) =>
+          waitStart("host-grant", window, priority),
+        onPromoted: () => {
+          if (openWait?.kind === "host-grant")
+            emitAfterRequested({ e: "wait-promoted" });
+        },
       onAcquired: (waitMs: number) => {
         if (openWait?.kind === "host-grant") {
           waitEnd("acquired");

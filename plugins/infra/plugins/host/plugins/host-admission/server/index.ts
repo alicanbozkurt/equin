@@ -14,6 +14,7 @@ export {
   withHostGrant,
   withE2eGrant,
   inheritedGrant,
+  admissionWindowNow,
 } from "./internal/grant";
 export { pushPool, repoPushLock } from "./internal/push";
 export { publishFleetMemory } from "./internal/fleet-memory";

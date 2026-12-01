@@ -190,9 +190,20 @@ exclusive request does not block it), so a `low` waiter never delays a `normal`
 one's announcement; the only contention is the instant a `low` acquire holds the
 lock exclusive, which the `normal` side covers with its shared wait child.
 
-What it is not: pre-emption (a `low` holder keeps its slot until it releases),
-and starvation-free (`low` waits as long as `normal` demand persists — the
-point). Crash-safe like every lock here: a dead `normal` waiter's shared lock
+**Bounded: priority orders the queue, it never starves it.** Every pool states
+`lowPriorityMaxWaitMs` (required by `createHostSemaphore`; host-admission
+passes `LOW_PRIORITY_MAX_WAIT_MS`, 15 min, above the p99 of all host-grant
+waits). A `low` acquire that has waited that long (awake time,
+`armAwakeDeadline`) is **promoted**: it takes `demand.lock` shared like a
+`normal` waiter (so a fresh `low` acquire yields to it in turn), stops yielding
+in (1) and (3), keeps its ticket (so it stays in arrival order among `low`
+acquires), and its head races the `normal` heads for the next freed slot.
+`onPromoted()` fires once. Before the bound, a `low` acquire waited as long
+as `normal` demand persisted: on 2026-12-01 a sidequest test and build waited
+over an hour behind eleven `normal` waiters (task-1796149454-inf5k0).
+
+What it is not: pre-emption (a `low` holder keeps its slot until it releases).
+Crash-safe like every lock here: a dead `normal` waiter's shared lock
 goes with its process. `onWaitStart` fires once per acquire however often a
 `low` acquire goes back to waiting, and `depth()` counts a `low` acquire parked
 on the demand gate.
@@ -298,12 +309,14 @@ landing during it stops the call before it starts sweeping for a slot.
 
 ## Hooks — observing the wait without coupling to a profiler
 
-`AcquireHooks` carries two optional callbacks, neither of which gates behavior
+`AcquireHooks` carries three optional callbacks, neither of which gates behavior
 (`lane` and `signal` on the same object DO — see above):
 
-- `onWaitStart()` — fires when the slow path is entered (every slot busy), **before**
-  any child is spawned; never on the fast path. Lets a caller *open* a "waiting for a
-  slot" span.
+- `onWaitStart({ priority })` — fires when the slow path is entered (every slot busy),
+  **before** any child is spawned; never on the fast path. Lets a caller *open* a
+  "waiting for a slot" span, recording the priority the acquire waits at.
+- `onPromoted()` — a `low` acquire waited the pool's bound and now competes with
+  `normal` ones (*Priority*). At most once.
 - `onAcquired(waitMs)` — fires once, fast path or slow, at acquisition before the body
   runs, with the milliseconds waited (≈0 on the fast path). Replaces the old positional
   `onWait` and keeps identical semantics.

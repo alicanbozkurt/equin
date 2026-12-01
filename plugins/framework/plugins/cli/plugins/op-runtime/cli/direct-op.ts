@@ -4,12 +4,13 @@ import {
   withE2eGrant,
   inheritedGrant,
 } from "@plugins/infra/plugins/host/plugins/host-admission/server";
-import type {
-  Grant,
-  GrantHooks,
-  HolderWork,
-  Lane,
-  Priority,
+import {
+  LOW_PRIORITY_MAX_WAIT_MS,
+  type Grant,
+  type GrantHooks,
+  type HolderWork,
+  type Lane,
+  type Priority,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { z } from "zod";
 import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
@@ -586,11 +587,17 @@ export async function withDirectOp<K extends OpKind>(
           recorded?.onAdmissionWindow?.(text);
           window = text;
         },
-        onWaitStart: () => {
-          recorded?.onWaitStart?.();
+        onWaitStart: (info) => {
+          recorded?.onWaitStart?.(info);
           waited = true;
           deps.log(
             `Waiting for a host ${pool} slot (every slot open to this ${kind} is taken — ${deps.describeQueue(pool, opId)}${window ? `; ${window}` : ""}). This is a queue, not a hang; the ${kind} starts as soon as a slot frees.`,
+          );
+        },
+        onPromoted: () => {
+          recorded?.onPromoted?.();
+          deps.log(
+            `This ${kind} has waited ${Math.round(LOW_PRIORITY_MAX_WAIT_MS / 60_000)} min at low priority — it now competes with main-track ops for the next host ${pool} slot.`,
           );
         },
         onAcquired: (waitMs) => {
