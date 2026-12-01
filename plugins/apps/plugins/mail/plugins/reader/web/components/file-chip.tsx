@@ -5,11 +5,7 @@ import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import {
-  paneColumn,
-  useOpenPane,
-  type PaneColumn,
-} from "@plugins/primitives/plugins/pane/web";
+import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { mailAttachment, type ReaderAttachment } from "../../core";
@@ -27,7 +23,8 @@ const attachIcon = symbol("attach-file");
  * One file of a thread as a list row names it (the prototype's `.tagc`): the
  * paperclip and the file name. It opens as the reader's chip opens the same
  * file (`useOpensInPane`): a file the viewer shows (or an attached message) in
- * the attachment pane, beside `thread` — the thread the row opens — and
+ * the attachment pane alone, beside the list — not inside its thread: the
+ * chip is a way to the file, the row itself the way to the thread — and
  * anything else downloaded. Inside a list row it must sit in a `RowIsland` of
  * a row whose body holds controls (`bodyControls`), never inside the row's own
  * link.
@@ -35,15 +32,12 @@ const attachIcon = symbol("attach-file");
 export function MailFileChip({
   threadId,
   attachment: a,
-  thread,
 }: {
   threadId: string;
   attachment: Pick<
     ReaderAttachment,
     "partId" | "filename" | "mimeType" | "size"
   > & { messageId: string };
-  /** The column the attachment pane opens beside: the row's thread. */
-  thread: PaneColumn;
 }): ReactNode {
   const params = { threadId, messageId: a.messageId, partId: a.partId };
   const inPane = useOpensInPane(attachmentFile(threadId, a.messageId, a), a);
@@ -65,17 +59,14 @@ export function MailFileChip({
   const chipClass =
     "rounded-sm hover:text-foreground hover:underline focus-ring";
   if (inPane) {
-    // The thread and the file beside it, as opening the thread and then its
-    // chip in the reader lands (⌘/middle-click: that route in a new tab).
+    // The file alone beside the list (⌘/middle-click: that route in a new
+    // tab); its pane's own address names the thread, so nothing is lost.
     return (
       <button
         type="button"
         className={chipClass}
         title={`Open ${title}`}
-        {...openPane.columnsLink(
-          [thread, paneColumn(mailAttachmentPane, params)],
-          { mode: "root" },
-        )}
+        {...openPane.link(mailAttachmentPane, params, { mode: "root" })}
       >
         {inner}
       </button>
