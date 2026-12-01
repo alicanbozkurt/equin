@@ -355,12 +355,8 @@ const FIRESIDE_NEAR = 170;
 /** How often (s) the fire re-reads the clock. */
 const FIRE_CLOCK_S = 5;
 
-/**
- * The hero's pace, px of ground / s: about twice a villager's stroll — a brisk walk. Faster than
- * that no walk keeps up (the legs would have to spin, or the feet slide), and a run is not the
- * island's mood.
- */
-const HERO_SPEED = 96;
+/** The hero's pace, px of ground / s: 2.6× a villager's stroll. */
+const HERO_SPEED = 120;
 
 /**
  * How far on screen (px) someone heading along the unit vector (ux, uy) gets in

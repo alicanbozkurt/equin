@@ -19,15 +19,15 @@ import {
   type Point,
   type Seg,
 } from "./draw-parts";
-import { gait, GROUND_DEPTH, LEG, type FigurePose, type Gait } from "./gait";
+import { gait, type FigurePose, type Gait } from "./gait";
 import { frontHead, sideHead } from "./heads";
 import type { Look } from "./looks";
 
 /**
- * How much of a leg's reach toward (or away from) the viewer is drawn, of what the ground's own
- * depth would give: all of it puts the far foot at the other knee, which reads as a limp.
+ * How far down the screen a px toward the viewer is drawn, in the front and back views. At 0.28
+ * the feet covered 2 px of screen a step while the figure moved 30: it slid up and down the screen.
  */
-const FORESHORTEN = 0.6;
+const DEPTH = 0.55;
 
 export type View = "front" | "back" | "side";
 
@@ -86,8 +86,8 @@ export function figure(g: Ctx2D, L: Look, view: View, pose: FigurePose): void {
   const d: Dims = {
     h,
     w: L.w,
-    T: LEG * h,
-    S: LEG * h,
+    T: 9.6 * h,
+    S: 9.6 * h,
     U: 7.0 * h,
     F: 6.6 * h,
     torso: 12.4 * h + G.breath * 0.25,
@@ -108,16 +108,16 @@ function sideFigure(
 ): void {
   const { h, w, T, S, U, F, torso, neck, hr, hy } = d;
   const skin = L.skin;
-  // legs, from a hip at y=0; the gait says how high the hip is over the ground
+  // legs, from a hip at y=0, then lift the whole body so the lowest foot touches the ground
   const legPts = G.legs.map((l) => {
     const k: Point = [Math.sin(l.th) * T, Math.cos(l.th) * T];
     const sa = l.th - l.kn;
     const a: Point = [k[0] + Math.sin(sa) * S, k[1] + Math.cos(sa) * S];
     return { k, a, sa, kn: l.kn };
   });
-  const ground = G.hip * T + 1.7;
+  const ground = Math.max(...legPts.map((l) => l.a[1])) + 1.7;
   const hipY = -ground;
-  const lean = L.lean + G.lean;
+  const lean = L.lean + (pose.mode === "walk" ? 0.03 : 0);
   const hip: Point = [0, hipY];
   const sh: Point = [
     hip[0] + Math.sin(lean) * torso,
@@ -142,12 +142,9 @@ function sideFigure(
     const shoe = far ? mix(L.shoe, -0.2) : L.shoe;
     // shoe: heel at the ankle, toe forward, tipping with the shin while the foot is in the air
     const lift = Math.max(0, -l.a[1] - (-ground + 1.7));
-    // the toe is up as the heel lands ahead, and points down behind once the foot has left the ground
-    const air = Math.min(1, lift / 2);
     const fa =
-      l.sa > 0
-        ? -Math.min(0.35, l.sa * 0.6) * Math.max(air, 0.5)
-        : Math.min(1.1, -l.sa * 0.8) * air;
+      Math.max(-0.55, Math.min(0.35, l.sa * 0.55)) *
+      Math.min(1, lift / 2 + 0.3);
     const toe: Point = [
       a[0] + Math.cos(fa) * 4.6,
       a[1] + 1.1 + Math.sin(fa) * 4.6,
@@ -419,31 +416,26 @@ function frontFigure(
   const dirSign = back ? -1 : 1;
   const hipW = 2.9 * w;
   const shW = 4.9 * w;
-  // the ground is seen from above: what is nearer the viewer is lower on screen, by as much as
-  // the ground itself is drawn (GROUND_DEPTH) — so a planted foot stays on its spot of ground
-  // while the figure walks up or down the screen
-  const depth = (dirSign / GROUND_DEPTH) * FORESHORTEN;
+  // swinging toward the viewer reads as a shorter leg, a lifted knee and a foot further down
   const legsFB = G.legs.map((l, i) => {
     const kx = (i ? 1 : -1) * hipW * 0.9;
-    const ky = Math.cos(l.th) * T;
+    const ky = Math.cos(l.th) * T * 0.98;
     const kz = Math.sin(l.th) * T;
+    // the whole knee bend: at half of it the lifted foot hardly left the ground, and the walk
+    // up or down the screen read as a slide
     const sa = l.th - l.kn;
     const ax = kx * 1.02;
-    const ay = ky + Math.cos(sa) * S;
+    const ay = ky + Math.cos(sa) * S * 0.98;
     const az = kz + Math.sin(sa) * S;
     return {
       kx,
-      ky: ky + kz * depth,
+      ky: ky + kz * DEPTH * dirSign,
       ax,
-      ay: ay + az * depth,
+      ay: ay + az * DEPTH * dirSign,
       az,
-      /** How far the foot is off the ground. */
-      up: G.hip * T - ay,
-      /** How far the shin points away from straight down, toward the viewer (+) or away. */
-      tip: Math.sin(sa) * dirSign,
     };
   });
-  const ground = G.hip * T + 1.5;
+  const ground = Math.max(...legsFB.map((l) => l.ay)) + 1.5;
   const hipY = -ground;
   const tilt = G.sway * 0.05;
   const hipP: Point = [0, hipY];
@@ -467,18 +459,16 @@ function frontFigure(
     const a: Point = [hp[0] + (l.ax - (i ? 1 : -1) * hipW) * 0.3, hp[1] + l.ay];
     const near = l.az * dirSign > 0;
     const col = near ? L.bottom : mix(L.bottom, -0.1);
-    // a foot kicked up toward the viewer shows its sole; one lifted away points its toe down
-    const sole = Math.min(1, Math.max(0, l.up / 3)) * Math.max(0, l.tip);
     const shoe: Seg = {
       p: back
-        ? ell(a[0], a[1] + 0.6 + sole * 0.8, 1.95, 1.55 + sole * 1.1)
+        ? ell(a[0], a[1] + 0.6, 1.95, 1.55)
         : smooth([
             [a[0] - 1.8, a[1] - 0.4],
             [a[0] + 1.8, a[1] - 0.4],
-            [a[0] + 2.05, a[1] + 1.9 + sole * 1.2],
-            [a[0] - 2.05, a[1] + 1.9 + sole * 1.2],
+            [a[0] + 2.05, a[1] + 1.9],
+            [a[0] - 2.05, a[1] + 1.9],
           ]),
-      c: sole > 0.3 ? mix(L.shoe, -0.25 * sole) : L.shoe,
+      c: L.shoe,
     };
     const legs: Seg[] = [
       { p: capsule(hp[0], hp[1], k[0], k[1], 2.75 * w, 2.05 * w), c: col },
@@ -594,6 +584,8 @@ function frontFigure(
     [s0[0] - 0.2, s0[1] + 4],
   ];
   const torsoP = smooth(bodyFB);
+  // seen from behind, the arms hang in front of the body: the back is painted over them
+  const arms = back ? [drawArmFB(0, torsoP), drawArmFB(1, torsoP)][1]! : null;
   part(g, torsoP, L.top, { off: 1.4 });
   if (!back) {
     if (L.coat) {
@@ -692,8 +684,7 @@ function frontFigure(
       L.shawl,
       { off: 1 },
     );
-  drawArmFB(0, torsoP);
-  const h1 = drawArmFB(1, torsoP);
+  const h1 = arms ?? [drawArmFB(0, torsoP), drawArmFB(1, torsoP)][1]!;
   limb(
     g,
     [

@@ -7000,7 +7000,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `perspectiveProblems` — Every receding edge a building spells by hand (none: its perspective holds).
               - `testBuildingFootprint` — Registers the footprint suite of one app's building: `testBuildingFootprint("places", lighthouse)`.
               - Types: `PaintedExtent`
-        - **`characters`** — Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle whose planted foot keeps to its ground (legs placed by the foot; a run only from 2.5× a stroll, in a fright) — characterFrame decides the pose (view, walk/idle frame, pace, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context; and the werewolf (paintWerewolf: prowling, bolting, howling).
+        - **`characters`** — Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle — characterFrame decides the pose (view, walk/idle frame, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context; and the werewolf (paintWerewolf: prowling, bolting, howling).
           - Cross-plugin:
             - Imported by: `apps/isle/renderer`
           - Core:
@@ -7025,7 +7025,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `groundDistance`
               - `IDLE_FRAMES`
               - `isLookName`
-              - `JOG_PACE`
               - `LOOK_NAMES`
               - `LOOKS`
               - `paintCharacterPose`

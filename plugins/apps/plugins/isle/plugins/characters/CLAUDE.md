@@ -18,25 +18,22 @@ Two halves, so a renderer can cache:
 `poseKey(pose)` is the stable cache key (mirroring excluded). `CHARACTER_BOX` (`{w,h,ox,oy}`, origin =
 feet) is what a pose's ink stays inside (tested). `STRIDE`, `WALK_FRAMES`, `IDLE_FRAMES` are the gait constants.
 
-**The walk never slides** (`gait.ts`). A leg is placed by its foot, and the knee follows (two-bone IK): while
-a foot is on the ground it goes back under the hip as fast as the figure covers ground (less what the foot
-rolls heel to toe, and at a brisk walk a little more: a step is no longer than the legs allow; tested). So the pose depends on the pace: `CharacterPose.pace` (× the stroll, in steps of
-0.2) is part of `poseKey`. `walkCycle(look, speed)` is the ground one cycle covers: `STRIDE` at
-`STROLL_SPEED`, longer at a faster pace. From `JOG_PACE` (2.5× a stroll) the steps are far longer than the
-legs reach, so the figure runs — it leaves the ground between steps. Only a fright is that fast (a villager
-fleeing the werewolf). The hero walks, briskly (96 px/s): the user found a running hero spoilt the island's
-calm, so its pace was lowered to what a walk can carry rather than its gait changed.
+`walkCycle(look, speed)` is the px of ground one walk cycle covers: `STRIDE` at `STROLL_SPEED`, longer at a
+faster pace (stride grows, cadence only a little) — so the hero at 120 px/s walks briskly instead of spinning
+its legs. The renderer times the hero's footstep sound to half of it.
 
-**Ground, not screen.** `phase` and `speed` are px of *ground*. The island is seen from above, so a px up or
-down the screen is `GROUND_DEPTH` px of ground: the caller moves a walker slower up and down the screen than
-across it and counts `phase` with `groundDistance(dx, dy)`. The front and back views draw a foot's reach
-toward the viewer as a shift down the screen (60% of it: all of it reads as a limp), so a planted foot
-nearly keeps its spot there too.
+**Up and down the screen.** `phase` and `speed` are px of *ground*. The island is seen from above, so a px up
+or down the screen is `GROUND_DEPTH` px of ground: the caller moves a walker a little slower up and down the
+screen than across it and counts `phase` with `groundDistance(dx, dy)`. The front and back views draw a
+leg's reach toward the viewer as a shift down the screen (`DEPTH` in `figure.ts`) with the whole knee bend,
+so the feet visibly step; seen from behind, the arms are painted under the torso. The side walk is the
+prototype's and the user likes it as it is: a foot-placed (IK) gait and a jog were tried and rejected
+(2026-12: "walking looks weird", "running makes the vibe less chill").
 
 **The werewolf** (`werewolf.ts`) is one more figure in the same ink and cel shading, painted live (no sprite
 cache: it is one creature, always moving): `paintWerewolf(g, { pace, phase, howl, t })` facing right with
 its feet at the origin, `paintWerewolfShadow`, `werewolfEye(pose)` (where its eye glows), `WEREWOLF_BOX`.
-Its paws are placed like the people's feet. When and where it shows is the renderer's (`easter-eggs.ts`).
+Its paws are placed by IK (a planted paw keeps to its ground). When and where it shows is the renderer's (`easter-eggs.ts`).
 
 The sprite cache (canvases at 3x, `drawImage` blit) is the renderer's job (phase 2) — not here.
 
@@ -44,7 +41,7 @@ The sprite cache (canvases at 3x, `drawImage` blit) is the renderer's job (phase
 
 ## Plugin reference
 
-- Description: Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle whose planted foot keeps to its ground (legs placed by the foot; a run only from 2.5× a stroll, in a fright) — characterFrame decides the pose (view, walk/idle frame, pace, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context; and the werewolf (paintWerewolf: prowling, bolting, howling).
+- Description: Isle's people: the hero and five villagers, inked and cel-shaded, with a skeletal walk cycle — characterFrame decides the pose (view, walk/idle frame, blink, turn cross-fade) from a character's state, paintCharacterPose paints one on any 2D context; and the werewolf (paintWerewolf: prowling, bolting, howling).
 - Cross-plugin:
   - Imported by: `apps/isle/renderer`
 - Core:
@@ -69,7 +66,6 @@ The sprite cache (canvases at 3x, `drawImage` blit) is the renderer's job (phase
     - `groundDistance`
     - `IDLE_FRAMES`
     - `isLookName`
-    - `JOG_PACE`
     - `LOOK_NAMES`
     - `LOOKS`
     - `paintCharacterPose`
