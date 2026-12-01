@@ -33,6 +33,7 @@ export function fakeCheckoutWatch() {
       return () => void live.delete(req.dir);
     },
     refreshIndex: async () => {},
+    readConfig: async () => "",
   });
   const watch = (dir: string): DirWatchRequest => {
     const req = live.get(dir);

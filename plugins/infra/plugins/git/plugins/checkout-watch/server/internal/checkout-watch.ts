@@ -1,4 +1,4 @@
-import { stat } from "@plugins/packages/plugins/timed-fs/core";
+import { readFile, stat } from "@plugins/packages/plugins/timed-fs/core";
 import { resolve } from "node:path";
 import { acquireDirWatch } from "@plugins/infra/plugins/file-watcher/server";
 import {
@@ -89,12 +89,23 @@ async function refreshIndex(root: string): Promise<void> {
   }
 }
 
+/** A repo's config file; none is an empty config, as git reads it. */
+async function readConfig(path: string): Promise<string> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw err;
+  }
+}
+
 const hub = createCheckoutWatchHub({
   locate,
   readBranch,
   ignored: ignoredPaths,
   acquireDirWatch,
   refreshIndex,
+  readConfig,
 });
 
 /**

@@ -100,6 +100,8 @@ export interface CheckoutWatchDeps {
    * readers make, for as long as the checkout is read.
    */
   refreshIndex: (root: string) => Promise<void>;
+  /** The text of the repo's `config` file (`<commonDir>/config`), read now. */
+  readConfig: (path: string) => Promise<string>;
 }
 
 /** `abs` relative to `dir`, or null when it is not inside it. */
@@ -125,29 +127,51 @@ function treePathOf(root: string, change: CheckoutChange): string | null {
 }
 
 /**
- * Inside a git dir, what never moves the checkout: object writes (they always
- * come with an index or ref change), reflogs, other worktrees' git dirs, and
- * the fsmonitor daemon's socket and cookie dir (`infra/git/fsmonitor`) — every
- * git read in a checkout with fsmonitor on writes and deletes a cookie there,
- * so hearing it would make each reader's read trigger its next one.
+ * What, inside a git dir, can move what the checkout's readers read (`git
+ * status --branch`, `diff`, `merge-base`, `rev-parse`, `check-ignore`) — an
+ * allowlist of git's state, by top-level entry, never a list of noise: a git
+ * dir is written by every git command any process runs (`FETCH_HEAD` on each
+ * fetch, `ORIG_HEAD` / `AUTO_MERGE` on each rebase, a `packed-refs.lock`
+ * taken and dropped on each ref deletion, the index refresh's scratch copy),
+ * and each such write heard re-ran every reader for an answer equal to the
+ * last (~3.5 no-op `git status` a minute on the main checkout, overnight).
+ *
+ * - The checkout's own git dir: `HEAD`, `index`, `config.worktree`, `info`
+ *   (a per-worktree `sparse-checkout`).
+ * - The common dir: `config` (`core.excludesFile`, `status.*`, the upstream
+ *   of the own branch), `packed-refs`, `shallow` (what `merge-base` can
+ *   reach), `refs`, `info` (`exclude`), `modules` (submodules' git dirs).
+ *
+ * A main checkout's git dir is both.
  */
-const GIT_DIR_NOISE = [
-  "objects",
-  "logs",
-  "worktrees",
-  "fsmonitor--daemon",
-  "fsmonitor--daemon.ipc",
+const OWN_GIT_DIR_STATE = ["HEAD", "index", "config.worktree", "info"];
+const COMMON_DIR_STATE = [
+  "config",
+  "packed-refs",
+  "shallow",
+  "refs",
+  "info",
+  "modules",
 ];
+const MAIN_GIT_DIR_STATE = [...OWN_GIT_DIR_STATE, ...COMMON_DIR_STATE];
 
-function isGitNoise(relInGitDir: string): boolean {
-  const top = relInGitDir.split("/", 1)[0]!;
-  return GIT_DIR_NOISE.includes(top);
+/**
+ * Whether `relInGitDir` (relative to a git dir) is state, given the entries
+ * that are. A lock file never is: it holds a write that has not landed, and
+ * git lands it by renaming it onto its file — that rename is heard as the
+ * file's own change, and a lock dropped without landing (a ref deletion
+ * finding nothing packed) changed nothing.
+ */
+function isGitState(relInGitDir: string, state: readonly string[]): boolean {
+  if (relInGitDir.endsWith(".lock")) return false;
+  return state.includes(relInGitDir.split("/", 1)[0]!);
 }
 
 /**
  * The change an event under the checkout's root is, or null when it cannot
- * move the checkout: git-dir noise, or anything in a `node_modules` (installs
- * write tens of thousands of files no checkout reader looks at).
+ * move the checkout: a git-dir write that is not state (`isGitState`), or
+ * anything in a `node_modules` (installs write tens of thousands of files no
+ * checkout reader looks at).
  */
 export function classifyRootEvent(
   root: string,
@@ -156,52 +180,98 @@ export function classifyRootEvent(
   const rel = relativeTo(root, event.path);
   if (rel === null) return null;
   if (rel === ".git" || rel.startsWith(".git/")) {
-    const inGit = rel === ".git" ? "" : rel.slice(".git/".length);
-    if (isGitNoise(inGit)) return null;
+    if (rel === ".git")
+      return { path: event.path, type: event.type, area: "git" };
+    if (!isGitState(rel.slice(".git/".length), MAIN_GIT_DIR_STATE)) return null;
     return { path: event.path, type: event.type, area: "git" };
   }
   if (rel.split("/").includes("node_modules")) return null;
   return { path: event.path, type: event.type, area: "worktree" };
 }
 
-/** The change an event under a git dir outside the root is, or null for noise. */
+/**
+ * The change an event under a linked worktree's own git dir (outside the
+ * root) is, or null when it is not state.
+ */
 export function classifyGitDirEvent(
   gitDir: string,
   event: FileChangeEvent,
 ): CheckoutChange | null {
   const rel = relativeTo(gitDir, event.path);
-  if (rel === null || isGitNoise(rel)) return null;
+  if (rel === null || (rel !== "" && !isGitState(rel, OWN_GIT_DIR_STATE))) {
+    return null;
+  }
   return { path: event.path, type: event.type, area: "git" };
 }
 
 /**
- * The entries of a common dir (outside the root) that move a linked
- * worktree's state beside its refs: `config` (`core.excludesFile`,
- * `status.showUntrackedFiles` — what `git status` lists), `packed-refs` (a
- * ref packed away) and `info` (its `exclude`, watched on its own once it
- * exists). Everything else there is the main checkout's own (its HEAD, its
- * index) or noise.
+ * The change an event under a dir that is state whole (the common `refs`,
+ * the common `info`) is, or null for a lock file.
  */
-const COMMON_DIR_STATE = ["config", "packed-refs", "info"];
+export function classifyStateDirEvent(
+  dir: string,
+  event: FileChangeEvent,
+): CheckoutChange | null {
+  const rel = relativeTo(dir, event.path);
+  if (rel === null || rel.endsWith(".lock")) return null;
+  return { path: event.path, type: event.type, area: "git" };
+}
 
-/** The change an entry of a common dir outside the root is, or null. */
+/**
+ * The change an entry of a common dir outside the root is (watched one level
+ * deep), or null. Everything else there is the main checkout's own (its HEAD,
+ * its index) or not state. `refs` is watched whole on its own; `info` too
+ * once it exists — heard here, it is the dir appearing.
+ */
 export function classifyCommonDirEvent(
   commonDir: string,
   event: FileChangeEvent,
 ): CheckoutChange | null {
   const rel = relativeTo(commonDir, event.path);
-  if (rel === null || !COMMON_DIR_STATE.includes(rel)) return null;
+  if (
+    rel === null ||
+    rel === "refs" ||
+    rel.includes("/") ||
+    !isGitState(rel, COMMON_DIR_STATE)
+  ) {
+    return null;
+  }
   return { path: event.path, type: event.type, area: "git" };
 }
 
 /**
- * The ref a path under the common dir writes (`refs/heads/x`, from the ref
- * file or its `.lock`), or undefined when it is not a loose ref.
+ * The ref a path under the common dir writes (`refs/heads/x`), or undefined
+ * when it is not a loose ref.
  */
 export function refAt(commonDir: string, path: string): string | undefined {
   const rel = relativeTo(commonDir, path);
   if (rel === null || !rel.startsWith("refs/")) return undefined;
-  return rel.endsWith(".lock") ? rel.slice(0, -".lock".length) : rel;
+  return rel;
+}
+
+/**
+ * What of a repo's `config` the checkout's readers read: all of it but the
+ * `[branch "…"]` sections of OTHER branches — one per branch of the repo
+ * (thousands, one per agent worktree), the file rewritten whole each time one
+ * is added or dropped. Only the own branch's section (its upstream) can move
+ * the checkout. A header and the keys after it share a section until the
+ * next header, as git parses it.
+ */
+export function configAsRead(text: string, ownBranch: string | null): string {
+  const own =
+    ownBranch === null ? null : ownBranch.replace(/^refs\/heads\//, "");
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of text.split("\n")) {
+    const header = /^\s*\[\s*branch\s+"((?:[^"\\]|\\.)*)"\s*\]/i.exec(line);
+    if (header !== null) {
+      skipping = header[1]!.replace(/\\(.)/g, "$1") !== own;
+    } else if (/^\s*\[/.test(line)) {
+      skipping = false;
+    }
+    if (!skipping) kept.push(line);
+  }
+  return kept.join("\n");
 }
 
 /** Whether a reader asking for `refs` hears `change`, on `branch`. */
@@ -243,18 +313,39 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
     // dir's own entries, one level deep, kept to what `git status` reads
     // there (`classifyCommonDirEvent`). What stays unheard is outside the
     // repo: the global excludes file and global config.
-    const watches: Pick<DirWatchRequest, "dir" | "scope">[] = [
-      { dir: gitDir, scope: "subtree" },
-      { dir: `${commonDir}/refs`, scope: "subtree" },
+    type Watch = Pick<DirWatchRequest, "dir" | "scope"> & {
+      classify: (dir: string, event: FileChangeEvent) => CheckoutChange | null;
+    };
+    const watches: Watch[] = [
+      { dir: gitDir, scope: "subtree", classify: classifyGitDirEvent },
+      {
+        dir: `${commonDir}/refs`,
+        scope: "subtree",
+        classify: classifyStateDirEvent,
+      },
       ...(infoDir === null
         ? []
-        : [{ dir: infoDir, scope: "subtree" } as const]),
-      { dir: commonDir, scope: "children" },
+        : [
+            {
+              dir: infoDir,
+              scope: "subtree",
+              classify: classifyStateDirEvent,
+            } satisfies Watch,
+          ]),
+      { dir: commonDir, scope: "children", classify: classifyCommonDirEvent },
     ];
     const outside = watches.filter((w) => !inside(w.dir));
     let branch = await deps.readBranch(root);
-    const headFiles = new Set([`${gitDir}/HEAD`, `${gitDir}/HEAD.lock`]);
+    const headFile = `${gitDir}/HEAD`;
     const indexFile = `${gitDir}/index`;
+    // The repo's config as this checkout's readers read it (`configAsRead`):
+    // a write that leaves it equal (another branch's section added or
+    // dropped, as every worktree's creation and reaping does) reaches nobody.
+    const configFile = `${commonDir}/config`;
+    let configSeen = configAsRead(
+      await deps.readConfig(configFile),
+      branch.own,
+    );
 
     // The index's trust, kept: checked when the watch opens and after each
     // index write heard, one check at a time (writes landing meanwhile fold
@@ -281,21 +372,23 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
           const treePath = treePathOf(root, c);
           if (treePath !== null) treePaths.add(treePath);
         }
-        const movesHead = changes.some((c) => headFiles.has(c.path));
+        const movesHead = changes.some((c) => c.path === headFile);
+        const movesConfig = changes.some((c) => c.path === configFile);
         // Synchronous when there is nothing to read: a git-dir-only batch
         // reaches the readers in the same turn, and never waits behind a
         // microtask.
-        if (treePaths.size === 0 && !movesHead) {
+        if (treePaths.size === 0 && !movesHead && !movesConfig) {
           emit({ kind: "changes", changes, branch });
           return undefined;
         }
-        return settleThenEmit(changes, [...treePaths], movesHead);
+        return settleThenEmit(changes, [...treePaths], movesHead, movesConfig);
       },
     });
     async function settleThenEmit(
       changes: CheckoutChange[],
       treePaths: string[],
       movesHead: boolean,
+      movesConfig: boolean,
     ): Promise<void> {
       // A read that fails delivers the batch as if it had not been asked —
       // unfiltered, every ref heard — so readers over-react rather than miss a
@@ -321,6 +414,29 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
         } catch (err) {
           // Unknown branch: every reader hears every ref until a later HEAD
           // change reads it again.
+          branch = ALL_REFS;
+          failures.push(err);
+        }
+      }
+      // After the branch: the own branch's section is judged against the
+      // branch the batch leaves checked out.
+      // While the branch is unknown (ALL_REFS) the own branch's section cannot
+      // be told apart: every config write is heard, and nothing is kept.
+      if (movesConfig && branch !== ALL_REFS) {
+        try {
+          const next = configAsRead(
+            await deps.readConfig(configFile),
+            branch.own,
+          );
+          if (next === configSeen) {
+            kept = kept.filter((c) => c.path !== configFile);
+          } else if (!movesHead) {
+            // The own branch's upstream lives here (`git branch -u` writes
+            // only config): re-read it, so its ref's later moves are heard.
+            branch = await deps.readBranch(root);
+          }
+          configSeen = next;
+        } catch (err) {
           branch = ALL_REFS;
           failures.push(err);
         }
@@ -361,9 +477,7 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
           onLost: lost,
         }),
       );
-      for (const { dir, scope } of outside) {
-        const classify =
-          dir === commonDir ? classifyCommonDirEvent : classifyGitDirEvent;
+      for (const { dir, scope, classify } of outside) {
         releases.push(
           await deps.acquireDirWatch({
             dir,

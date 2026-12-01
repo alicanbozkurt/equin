@@ -7,6 +7,8 @@ import {
   classifyCommonDirEvent,
   classifyGitDirEvent,
   classifyRootEvent,
+  classifyStateDirEvent,
+  configAsRead,
   createCheckoutWatchHub,
   refAt,
   type CheckoutBranch,
@@ -43,6 +45,34 @@ describe("classifyRootEvent", () => {
   test("a path outside the root is not this checkout's", () => {
     expect(classifyRootEvent("/r", ev("/rr/a"))).toBeNull();
   });
+  test("git-dir writes no reader reads are not changes: other commands' pseudo-refs, lock files, scratch copies", () => {
+    // Measured on the main checkout: each of these re-ran every reader for an
+    // answer equal to the last.
+    for (const p of [
+      "/r/.git/FETCH_HEAD",
+      "/r/.git/ORIG_HEAD",
+      "/r/.git/AUTO_MERGE.lock",
+      "/r/.git/packed-refs.lock",
+      "/r/.git/config.lock",
+      "/r/.git/index.lock",
+      "/r/.git/HEAD.lock",
+      "/r/.git/refs/heads/main.lock",
+      "/r/.git/index.refresh-123-abcd",
+      "/r/.git/COMMIT_EDITMSG",
+      "/r/.git/hooks/pre-push",
+    ]) {
+      expect(classifyRootEvent("/r", ev(p))).toBeNull();
+    }
+    for (const p of [
+      "/r/.git/config",
+      "/r/.git/packed-refs",
+      "/r/.git/shallow",
+      "/r/.git/info/exclude",
+      "/r/.git/config.worktree",
+    ]) {
+      expect(classifyRootEvent("/r", ev(p))?.area).toBe("git");
+    }
+  });
 });
 
 describe("classifyGitDirEvent", () => {
@@ -51,6 +81,9 @@ describe("classifyGitDirEvent", () => {
     expect(classifyGitDirEvent(gd, ev(`${gd}/HEAD`))?.area).toBe("git");
     expect(classifyGitDirEvent(gd, ev(`${gd}/index`))?.area).toBe("git");
     expect(classifyGitDirEvent(gd, ev(`${gd}/logs/HEAD`))).toBeNull();
+    for (const p of ["index.lock", "HEAD.lock", "ORIG_HEAD", "FETCH_HEAD"]) {
+      expect(classifyGitDirEvent(gd, ev(`${gd}/${p}`))).toBeNull();
+    }
   });
   test("the fsmonitor daemon's socket and cookies are noise (every read writes a cookie)", () => {
     const gd = "/main/.git/worktrees/wt";
@@ -96,23 +129,84 @@ function fakeDirs() {
 describe("classifyCommonDirEvent", () => {
   test("of a common dir's own entries, only what git status reads there is a change", () => {
     const cd = "/m/.git";
-    for (const p of ["config", "packed-refs", "info"]) {
+    for (const p of ["config", "packed-refs", "info", "shallow"]) {
       expect(classifyCommonDirEvent(cd, ev(`${cd}/${p}`))?.area).toBe("git");
     }
     // The main checkout's own state, and lock files, are not this checkout's.
-    for (const p of ["HEAD", "index", "FETCH_HEAD", "config.lock", "refs"]) {
+    for (const p of [
+      "HEAD",
+      "index",
+      "FETCH_HEAD",
+      "config.lock",
+      "packed-refs.lock",
+      "refs",
+    ]) {
       expect(classifyCommonDirEvent(cd, ev(`${cd}/${p}`))).toBeNull();
     }
     expect(classifyCommonDirEvent(cd, ev("/elsewhere/config"))).toBeNull();
   });
 });
 
-describe("refAt", () => {
-  test("a loose ref or its lock is the ref; anything else is none", () => {
-    expect(refAt("/m/.git", "/m/.git/refs/heads/a/b")).toBe("refs/heads/a/b");
-    expect(refAt("/m/.git", "/m/.git/refs/heads/main.lock")).toBe(
-      "refs/heads/main",
+describe("classifyStateDirEvent", () => {
+  test("anything in a dir that is state whole, but a lock", () => {
+    const refs = "/m/.git/refs";
+    expect(classifyStateDirEvent(refs, ev(`${refs}/heads/a`))?.area).toBe(
+      "git",
     );
+    expect(classifyStateDirEvent(refs, ev(`${refs}/heads/a.lock`))).toBeNull();
+  });
+});
+
+describe("configAsRead", () => {
+  const config = [
+    "[core]",
+    "\tbare = false",
+    '[branch "other"]',
+    "\tremote = origin",
+    '[branch "mine/x"]',
+    "\tmerge = refs/heads/main",
+    '[remote "origin"]',
+    "\turl = u",
+  ].join("\n");
+  test("drops other branches' sections, keeps the own branch's and the rest", () => {
+    expect(configAsRead(config, "refs/heads/mine/x")).toBe(
+      [
+        "[core]",
+        "\tbare = false",
+        '[branch "mine/x"]',
+        "\tmerge = refs/heads/main",
+        '[remote "origin"]',
+        "\turl = u",
+      ].join("\n"),
+    );
+  });
+  test("another branch's section added or dropped reads the same", () => {
+    const more = `${config}\n[branch "third"]\n\tremote = origin`;
+    expect(configAsRead(more, "refs/heads/mine/x")).toBe(
+      configAsRead(config, "refs/heads/mine/x"),
+    );
+  });
+  test("the own branch's upstream or any other setting changing reads different", () => {
+    const own = config.replace(
+      "merge = refs/heads/main",
+      "merge = refs/heads/b",
+    );
+    expect(configAsRead(own, "refs/heads/mine/x")).not.toBe(
+      configAsRead(config, "refs/heads/mine/x"),
+    );
+    const excl = `${config}\n[core]\n\texcludesFile = x`;
+    expect(configAsRead(excl, "refs/heads/mine/x")).not.toBe(
+      configAsRead(config, "refs/heads/mine/x"),
+    );
+  });
+  test("detached: every branch section is another's", () => {
+    expect(configAsRead(config, null)).not.toContain("branch");
+  });
+});
+
+describe("refAt", () => {
+  test("a loose ref is the ref; anything else is none", () => {
+    expect(refAt("/m/.git", "/m/.git/refs/heads/a/b")).toBe("refs/heads/a/b");
     expect(refAt("/m/.git", "/m/.git/HEAD")).toBeUndefined();
     expect(refAt("/m/.git", "/m/.git/packed-refs")).toBeUndefined();
   });
@@ -140,6 +234,7 @@ function linkedHub(
   let probes = 0;
   const ignoreCalls: string[][] = [];
   const refreshes: string[] = [];
+  const config = { text: "" };
   const hub = createCheckoutWatchHub({
     acquireDirWatch: dirs.acquireDirWatch,
     locate: async () => {
@@ -152,8 +247,9 @@ function linkedHub(
       return ignored(root, relPaths);
     },
     refreshIndex: async (root) => void refreshes.push(root),
+    readConfig: async () => config.text,
   });
-  return { dirs, hub, probes: () => probes, ignoreCalls, refreshes };
+  return { dirs, hub, probes: () => probes, ignoreCalls, refreshes, config };
 }
 
 const OWN: CheckoutBranch = {
@@ -423,6 +519,7 @@ describe("createCheckoutWatchHub", () => {
       readBranch: async () => OWN,
       ignored: IGNORES_NONE,
       refreshIndex: async () => {},
+      readConfig: async () => "",
     });
     const rejected = hub.acquire("/wt", {
       refs: ALSO_NONE,
@@ -481,19 +578,63 @@ describe("createCheckoutWatchHub", () => {
   });
 
   test("a linked worktree hears the shared config, packed-refs and info/exclude, not the main checkout's HEAD or index", async () => {
-    const { dirs, hub } = linkedHub();
+    const { dirs, hub, config } = linkedHub();
     const heard: (string | undefined)[][] = [];
     await hub.acquire("/wt", {
       refs: ALSO_NONE,
       onChange: (c) => void heard.push(...c.map((x) => [x.path, x.ref])),
     });
     dirs.emit("/main/.git", "/main/.git/HEAD", "/main/.git/index");
+    config.text = "[core]\n\texcludesFile = x";
     dirs.emit("/main/.git", "/main/.git/config", "/main/.git/packed-refs");
+    await tick();
     dirs.emit("/main/.git/info", "/main/.git/info/exclude");
     expect(heard).toEqual([
       ["/main/.git/config", undefined],
       ["/main/.git/packed-refs", undefined],
       ["/main/.git/info/exclude", undefined],
+    ]);
+  });
+
+  test("a config write that only adds or drops another branch's section reaches nobody; one moving the own branch's does", async () => {
+    const { dirs, hub, config } = linkedHub();
+    const heard: string[] = [];
+    await hub.acquire("/wt", {
+      refs: ALSO_NONE,
+      onChange: (c) => void heard.push(...c.map((x) => x.path)),
+    });
+    // Another worktree created, then reaped: its branch's section.
+    config.text = '[branch "other-wt"]\n\tremote = origin';
+    dirs.emit("/main/.git", "/main/.git/config");
+    await tick();
+    config.text = "";
+    dirs.emit("/main/.git", "/main/.git/config", "/main/.git/packed-refs");
+    await tick();
+    expect(heard).toEqual(["/main/.git/packed-refs"]);
+    // The own branch gains an upstream.
+    config.text = '[branch "wt-branch"]\n\tremote = origin';
+    dirs.emit("/main/.git", "/main/.git/config");
+    await tick();
+    expect(heard).toEqual(["/main/.git/packed-refs", "/main/.git/config"]);
+  });
+
+  test("a config write moving the own branch's upstream re-reads the branch: the new upstream's moves are heard", async () => {
+    let upstream = "refs/remotes/origin/wt-branch";
+    const { dirs, hub, config } = linkedHub(() => ({ ...OWN, upstream }));
+    const heard: string[] = [];
+    await hub.acquire("/wt", {
+      refs: { also: [], upstream: true },
+      onChange: (c) => void heard.push(...c.map((x) => x.path)),
+    });
+    upstream = "refs/remotes/origin/other";
+    config.text = '[branch "wt-branch"]\n\tmerge = refs/heads/other';
+    dirs.emit("/main/.git", "/main/.git/config");
+    await tick();
+    dirs.emit("/main/.git/refs", "/main/.git/refs/remotes/origin/other");
+    await tick();
+    expect(heard).toEqual([
+      "/main/.git/config",
+      "/main/.git/refs/remotes/origin/other",
     ]);
   });
 
@@ -505,6 +646,7 @@ describe("createCheckoutWatchHub", () => {
       readBranch: async () => OWN,
       ignored: IGNORES_NONE,
       refreshIndex: async () => {},
+      readConfig: async () => "",
     });
     await hub.acquire("/wt", { refs: ALSO_NONE, onChange: () => {} });
     expect(dirs.acquired).toEqual([

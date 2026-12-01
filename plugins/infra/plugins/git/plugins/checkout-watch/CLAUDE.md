@@ -69,7 +69,7 @@ creation is heard; edits inside it are not until the watch reopens).
 
 ## Plugin reference
 
-- Description: The checkout watch hub: acquireCheckoutWatch(root, { refs, onChange }) hears every change that can move a git checkout's state — its working tree and its git dir (HEAD, index, and the refs the reader names beside its own branch; a linked worktree's git dir and the common refs live outside it) — each change tagged worktree or git, refcounted per checkout over the shared directory-watch hub, each reader's reaction coalesced (one running plus one pending). watchedCheckoutRoots / onCheckoutWatchOpened say who reads a checkout now, for state whose lifetime follows its readers (the fsmonitor daemon).
+- Description: The checkout watch hub: acquireCheckoutWatch(root, { refs, onChange }) hears every change that can move a git checkout's state — its working tree and its git dir (HEAD, index, and the refs the reader names beside its own branch; a linked worktree's git dir and the common refs live outside it) — git-dir writes kept to an allowlist of the state git status reads (never a lock file, FETCH_HEAD / ORIG_HEAD, or a config write that only adds or drops another branch's section), each change tagged worktree or git, refcounted per checkout over the shared directory-watch hub, each reader's reaction coalesced (one running plus one pending). watchedCheckoutRoots / onCheckoutWatchOpened say who reads a checkout now, for state whose lifetime follows its readers (the fsmonitor daemon).
 - Server:
   - Uses:
     - `infra/file-watcher.acquireDirWatch`

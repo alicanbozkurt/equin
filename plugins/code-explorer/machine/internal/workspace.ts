@@ -110,8 +110,8 @@ export async function watchCheckout(
 export const gitDirChange = (change: CheckoutChange): boolean =>
   change.area === "git";
 
-/** The index files of a git dir: rewritten by `git status`, `git diff`, `git add`. */
-const INDEX_FILES = new Set(["index", "index.lock"]);
+/** The index file of a git dir: rewritten by `git status`, `git diff`, `git add`. */
+const INDEX_FILE = "index";
 
 /**
  * A change to the checkout's git dir that can move what a ref names: HEAD or
@@ -120,4 +120,4 @@ const INDEX_FILES = new Set(["index", "index.lock"]);
  */
 export const refChange = (change: CheckoutChange): boolean =>
   change.area === "git" &&
-  (change.ref !== undefined || !INDEX_FILES.has(basename(change.path)));
+  (change.ref !== undefined || basename(change.path) !== INDEX_FILE);
