@@ -447,6 +447,10 @@ centring/offset change must keep the popup hugging the visible panel.
   scroller, so a child would scroll away and be clipped — and it is the same
   corner `Close` the sheet ships, with the same caveat: a title long enough to
   reach the corner runs under it.
+- **`beside`** — controls standing beside the panel rather than in it (a
+  pager's previous / next outside its left and right edges): siblings of the
+  panel like the corner ✕, placed by the caller against the popup's box. Inside
+  the popup in the DOM, so pressing one is not an outside press.
 - **Padding is not a prop.** The panel always opens the region at `lg`; there is
   no `padded` escape to switch it off, the same way `ControlPanelPopover` has no
   `width` escape — an escape absent from the type cannot be reached for. A child

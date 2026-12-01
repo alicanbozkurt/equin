@@ -1,54 +1,63 @@
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
-import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { keptPart } from "@plugins/primitives/plugins/kept-state/core";
+import {
+  defineKept,
+  useKept,
+} from "@plugins/primitives/plugins/kept-state/web";
+import { symbol } from "@plugins/ui/plugins/icons/core";
+import { Icon } from "@plugins/ui/plugins/icons/web";
 import {
   WebsiteBand,
   WebsiteChrome,
   WebsiteHero,
 } from "@plugins/apps/plugins/website/plugins/shell/web";
-import {
-  track,
-  useReachEvent,
-} from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/web";
-import {
-  siteFeedMediaAsset,
-  useSiteFeed,
-  type SiteFeedEntry,
-} from "@plugins/apps/plugins/deploy/plugins/site-feeds/plugins/box/web";
-import { tipsFeed, type TipsFeed } from "../../core";
+import { useSiteFeed } from "@plugins/apps/plugins/deploy/plugins/site-feeds/plugins/box/web";
+import { tipsFeed } from "../../core";
 import { tipsPane } from "../panes";
-import { TipCard } from "./tip-card";
 import { TipsBulb } from "./tips-bulb";
+import { TipsBar } from "./tips-bar";
+import { TipsList } from "./tips-list";
+import { TipsGrid } from "./tips-grid";
+import { TipDialog } from "./tip-dialog";
+import {
+  dealShuffle,
+  tipSortSchema,
+  tipsViewSchema,
+  visibleTips,
+  type ShuffleRanks,
+  type TipEntry,
+  type TipSort,
+  type TipsView,
+} from "./tips-order";
+import "./tips.css";
 
-/** The column the tips read in: the layers' width, centred in the measure. */
-const COLUMN = "mx-auto w-full max-w-[53.75rem]";
+/** Where the reader was looking, how they sorted and how they read: kept per pane. */
+const tipsQuery = defineKept({
+  owner: "website.tips.query",
+  tier: "view",
+  schema: z.string(),
+});
+const tipsSort = defineKept({
+  owner: "website.tips.sort",
+  tier: "view",
+  schema: tipSortSchema,
+});
+const tipsView = defineKept({
+  owner: "website.tips.view",
+  tier: "view",
+  schema: tipsViewSchema,
+});
 
-type TipsFields = TipsFeed["fields"];
+const clearIcon = symbol("close");
 
 /**
- * One tip on the page, measured — its `tip` prop the entry's id: `tip_seen`
- * once per visit to the page when the card reaches the upper half of the
- * screen (read, not scrolled past), `tip_media_open` when one of its
- * screenshots is opened.
- */
-function MeasuredTipCard({ entry }: { entry: SiteFeedEntry<TipsFields> }) {
-  const seen = useReachEvent<HTMLElement>("tip_seen", { tip: entry.id });
-  return (
-    <TipCard
-      values={entry.values}
-      publishedAt={new Date(entry.publishedAt)}
-      mediaAsset={(media) => siteFeedMediaAsset(entry.id, media.attachmentId)}
-      ref={seen}
-      onMediaOpen={() => track("tip_media_open", { tip: entry.id })}
-    />
-  );
-}
-
-/**
- * The tips page's body: the heading, then the published tips, newest first
- * (the box serves them in that order), inside `WebsiteChrome`. Its content is
- * the site's own (`apps/deploy/site-feeds`): written and published from the
+ * The tips page's body: the heading, the bar (search, sort, List / Grid), then
+ * the published tips as the reader asked, inside `WebsiteChrome`. Its content
+ * is the site's own (`apps/deploy/site-feeds`): written and published from the
  * Deploy app, read live from the box. Loading, a failed read and an empty feed
  * are each said, never an empty list. Its own chunk (`websitePagePart`).
  */
@@ -63,26 +72,96 @@ export function TipsBody() {
         lede="Small things equin can do that you might not have found yet."
       />
       <WebsiteBand section="tips" rhythm="page-body">
-        <Stack gap="lg" className={COLUMN}>
-          {feed.status === "loading" ? (
-            <Loading variant="cards" count={2} />
-          ) : feed.status === "error" ? (
-            <ResourceErrorInline
-              variant="block"
-              error={feed.error}
-              refetch={feed.refetch}
-            />
-          ) : feed.data.length === 0 ? (
-            <Text as="p" variant="body" tone="muted" className="text-center">
-              No tips yet. The first one is on its way.
-            </Text>
-          ) : (
-            feed.data.map((entry) => (
-              <MeasuredTipCard key={entry.id} entry={entry} />
-            ))
-          )}
-        </Stack>
+        {feed.status === "loading" ? (
+          <Loading variant="cards" count={2} />
+        ) : feed.status === "error" ? (
+          <ResourceErrorInline
+            variant="block"
+            error={feed.error}
+            refetch={feed.refetch}
+          />
+        ) : feed.data.length === 0 ? (
+          <Text as="p" variant="body" tone="muted" className="text-center">
+            No tips yet. The first one is on its way.
+          </Text>
+        ) : (
+          <TipsReader entries={feed.data} />
+        )}
       </WebsiteBand>
     </WebsiteChrome>
+  );
+}
+
+/** The published tips, searched, sorted and laid out as the reader picked. */
+function TipsReader({ entries }: { entries: readonly TipEntry[] }) {
+  const queryKept = useKept(tipsQuery, "");
+  const [query, setQuery] = queryKept;
+  const [sort, setSort] = useKept(tipsSort, "new" as TipSort);
+  const [view, setView] = useKept(tipsView, "list" as TipsView);
+  // A shuffle is this visit's own: dealt on the first render that shows it
+  // (a kept "shuffle" coming back after a reload deals afresh).
+  const [ranks, setRanks] = useState<ShuffleRanks>(() => dealShuffle(entries));
+  const { tip } = tipsPane.useParams();
+  const setParams = tipsPane.useSetParams();
+
+  const tips = useMemo(
+    () => visibleTips(entries, query, sort, ranks),
+    [entries, query, sort, ranks],
+  );
+
+  // A permalink to a tip the search hides clears the search, so it shows.
+  const hidden =
+    tip !== undefined &&
+    entries.some((e) => e.id === tip) &&
+    !tips.some((e) => e.id === tip);
+  useEffect(() => {
+    if (hidden) setQuery("");
+  }, [hidden, setQuery]);
+
+  const open = view === "grid" ? tips.find((e) => e.id === tip) : undefined;
+
+  return (
+    <div className="website-tips">
+      <TipsBar
+        query={keptPart(queryKept)}
+        sort={sort}
+        onSort={(next) => {
+          if (next === "shuffle") setRanks(dealShuffle(entries));
+          setSort(next);
+        }}
+        onReshuffle={() => setRanks(dealShuffle(entries))}
+        view={view}
+        onView={setView}
+      />
+      {tips.length === 0 ? (
+        <div className="website-tips-empty">
+          <p>No tip matches “{query.trim()}”.</p>
+          <button
+            type="button"
+            className="website-tip-action"
+            onClick={() => setQuery("")}
+          >
+            <Icon icon={clearIcon} active />
+            <span>Clear search</span>
+          </button>
+        </div>
+      ) : (
+        // Keyed by the view, so a switch replays the list's fade-in.
+        <div key={view} className="website-tips-swap">
+          {view === "grid" ? (
+            <TipsGrid tips={tips} />
+          ) : (
+            <TipsList tips={tips} focused={tip} />
+          )}
+        </div>
+      )}
+      {open && (
+        <TipDialog
+          tips={tips}
+          entry={open}
+          onClose={() => setParams({ tip: undefined })}
+        />
+      )}
+    </div>
   );
 }

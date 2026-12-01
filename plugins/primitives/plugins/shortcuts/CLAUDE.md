@@ -123,8 +123,8 @@ has no other reactive read. Design: `research/2026-11-05-global-ambient-signals-
     - `useSurfaceShortcuts`
     - `useSurfaceSignal`
 - Cross-plugin:
-  - Imported by: 40 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×17
+  - Imported by: 41 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×18
     - `primitives` ×12
     - `tasks` ×4
     - `apps-core` ×2

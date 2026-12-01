@@ -17,17 +17,32 @@ machinery is generic: [`apps/deploy/site-feeds`](../../../../../deploy/plugins/s
 - `web` — the same declaration to the editor's slot, the `/about/tips` pane
   (built like `pages/story`: `actions: WebsiteHeader`, a `websitePagePart`
   body) and its `Website.LearnEntry` "Tips", after Story
-  (`config/apps/website/shell/learn-entry.jsonc`). The page: the
-  `WebsiteHero`, then one card per tip, newest first (`TipCard`) — its date,
-  title, text (`FormattedTextView`), then each image (`<img>`, its pixel size reserved when
-  known) and video (`MediaPlayer`, `autoPlay="in-view"` + `silent`: looping while on screen, always muted, no volume controls), loaded from the
-  box's public media route. Loading and a failed read are shown; no tip
-  published → a line saying so. **The homepage is not touched.**
+  (`config/apps/website/shell/learn-entry.jsonc`). The page
+  (prototype proto-1795638872-dneup6, `components/tips.css`):
+  - the `WebsiteHero`, then a bar sticking under the site header (`TipsBar`):
+    `SearchInput` (title + text, `/` focuses it), the sort menu (Newest /
+    Oldest / A to Z / Shuffle, with Shuffle again) and the List / Grid switch.
+    Query, sort and view are view-tier kept state; a shuffle is the visit's own.
+  - List (`TipsList`): each tip whole, its date in a gutter on the title's
+    baseline. Grid (`TipsGrid`): cards (first file as the picture, else the
+    keys the text names; the whole text, never clamped), a card opening
+    `TipDialog` — ‹ › beside it (`DialogContent`'s `beside`) and ← / → step in
+    the reader's order.
+  - `;tip=<entry id>` (`tipsPane`) is a tip's permalink: the list scrolls to
+    it and flashes its title, the grid opens it; a search hiding it is cleared.
+    Each tip's Copy link copies it (`tip_link_copy`); Discuss on Discord
+    (`tip_discuss`).
+  - A tip draws its text (`FormattedTextView`), then each image (`<img>`, its
+    pixel size reserved when known) and video (`MediaPlayer`,
+    `autoPlay="in-view"` + `silent`: looping while on screen, always muted, no
+    volume controls), loaded from the box's public media route. Loading and a
+    failed read are shown; no tip published → a line saying so. **The homepage
+    is not touched.**
 - `TipPreview` (lazy, `web/internal/tip-preview.ts`) — the same card for the
   editor's review of a proposed tip, contributed as `SiteFeeds.Feed`'s
   `preview`, its files read from the instance's attachments.
-- `TipCard({ values, publishedAt, mediaAsset, ref?, onMediaOpen? })` (exported) — one tip as the page
-  draws it, presentation only: the page wraps it with its analytics
+- `TipCard({ values, publishedAt, mediaAsset, ref?, onMediaOpen?, title?, footer? })` (exported) — one tip as the page
+  draws it (list item, dialog), presentation only: the page wraps it with its analytics
   (`tip_seen` on the card's ref, `tip_media_open` on a screenshot opened), so
   any other surface showing a tip as it will read (a proposed edit's
   before/after) draws the same card without measuring anything.
@@ -118,30 +133,35 @@ Steps:
 
 ## Plugin reference
 
-- Description: The tips page of the equin website: the tips feed declared to the editor (SiteFeeds.Feed), the /about/tips pane showing the published tips newest first — title, text, then each screenshot and video — its entry in the header's Learn menu, and the tips' mark (TipsBulb: a lit lightbulb in the site's one warm light, declared once here), which the page's heading and the Download page's Learn the tricks card wear. Declares the tips feed to the box (SiteFeeds.Feed), which validates every published tip against it and serves the newest 60 to visitors, and the tips page's sitemap entry (WebsitePages.Page).
+- Description: The tips page of the equin website: the tips feed declared to the editor (SiteFeeds.Feed), the /about/tips pane showing the published tips — searched, sorted (newest, oldest, A to Z, shuffled) and read as a list or as a grid of cards opening each tip in a dialog, one permalink per tip — its entry in the header's Learn menu, and the tips' mark (TipsBulb: a lit lightbulb in the site's one warm light, declared once here), which the page's heading and the Download page's Learn the tricks card wear. Declares the tips feed to the box (SiteFeeds.Feed), which validates every published tip against it and serves the newest 60 to visitors, and the tips page's sitemap entry (WebsitePages.Page).
 - Web:
   - Contributes:
     - `SiteFeeds.Feed` "tips"
     - `Pane.Register` "website-tips"
     - `Website.LearnEntry` "Tips" → `TipsNavItem`
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×9
     - `apps/website/shell` ×7
-    - `apps/deploy/site-feeds/box` ×4
+    - `apps/deploy/site-feeds/box` ×3
     - `primitives/pane` ×3
     - `apps/deploy/analytics/collect` ×2
+    - `primitives/dom/scroll-reveal` ×2
+    - `primitives/kept-state` ×2
     - `primitives/overlay/image-viewer` ×2
     - `fields/date/format.useDateFormatter`
     - `fields/formatted-text.FormattedTextView`
     - `infra/endpoints.useAssetSrc`
     - `media/player.MediaPlayer`
     - `network/live/live-state.ResourceErrorInline`
-    - `primitives/css/card.Card`
+    - `primitives/copy-to-clipboard.useCopyToClipboard`
     - `primitives/css/center.Center`
-    - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
-    - `primitives/css/ui-kit.cn`
+    - `primitives/css/toggle-chip.SegmentedControl`
+    - `primitives/dom/in-view.useInView`
     - `primitives/lazy-component.lazyComponent`
     - `primitives/loading.Loading`
+    - `primitives/search.SearchInput`
+    - `primitives/shortcuts.useSurfaceShortcuts`
     - `ui/icons.Icon`
   - Exports (values):
     - `TipCard`
@@ -167,9 +187,18 @@ Steps:
     - `tipsPage`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --background`
     - `ui/tokens/color-palette --border`
+    - `ui/tokens/color-palette --card`
+    - `ui/tokens/color-palette --faint-foreground`
+    - `ui/tokens/color-palette --foreground`
+    - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --primary`
+    - `ui/tokens/color-palette --primary-text`
     - `ui/tokens/color-palette --ring`
-    - `ui/tokens/shape --radius`
+    - `ui/tokens/color-palette --success`
+    - `ui/tokens/density --chrome-pane-h`
+    - `ui/tokens/font-family --font-mono`
   - Imported by: `apps/website/pages/download`
 
 <!-- AUTOGENERATED:END -->

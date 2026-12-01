@@ -15803,30 +15803,35 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                     - Exports (values): `SkillsGraph`
                   - Cross-plugin:
                     - Imported by: `apps/website/pages/story/essay`
-            - **`tips`** — The tips page of the equin website: the tips feed declared to the editor (SiteFeeds.Feed), the /about/tips pane showing the published tips newest first — title, text, then each screenshot and video — its entry in the header's Learn menu, and the tips' mark (TipsBulb: a lit lightbulb in the site's one warm light, declared once here), which the page's heading and the Download page's Learn the tricks card wear. Declares the tips feed to the box (SiteFeeds.Feed), which validates every published tip against it and serves the newest 60 to visitors, and the tips page's sitemap entry (WebsitePages.Page).
+            - **`tips`** — The tips page of the equin website: the tips feed declared to the editor (SiteFeeds.Feed), the /about/tips pane showing the published tips — searched, sorted (newest, oldest, A to Z, shuffled) and read as a list or as a grid of cards opening each tip in a dialog, one permalink per tip — its entry in the header's Learn menu, and the tips' mark (TipsBulb: a lit lightbulb in the site's one warm light, declared once here), which the page's heading and the Download page's Learn the tricks card wear. Declares the tips feed to the box (SiteFeeds.Feed), which validates every published tip against it and serves the newest 60 to visitors, and the tips page's sitemap entry (WebsitePages.Page).
               - Web:
                 - Contributes:
                   - `SiteFeeds.Feed` "tips"
                   - `Pane.Register` "website-tips"
                   - `Website.LearnEntry` "Tips" → `TipsNavItem`
-                - Uses: 31 symbols — full list in [`plugins/apps/plugins/website/plugins/pages/plugins/tips/REFERENCE.md`](../plugins/apps/plugins/website/plugins/pages/plugins/tips/REFERENCE.md)
+                - Uses: 45 symbols — full list in [`plugins/apps/plugins/website/plugins/pages/plugins/tips/REFERENCE.md`](../plugins/apps/plugins/website/plugins/pages/plugins/tips/REFERENCE.md)
+                  - `primitives/css/ui-kit` ×9
                   - `apps/website/shell` ×7
-                  - `apps/deploy/site-feeds/box` ×4
+                  - `apps/deploy/site-feeds/box` ×3
                   - `primitives/pane` ×3
                   - `apps/deploy/analytics/collect` ×2
+                  - `primitives/dom/scroll-reveal` ×2
+                  - `primitives/kept-state` ×2
                   - `primitives/overlay/image-viewer` ×2
                   - `fields/date/format.useDateFormatter`
                   - `fields/formatted-text.FormattedTextView`
                   - `infra/endpoints.useAssetSrc`
                   - `media/player.MediaPlayer`
                   - `network/live/live-state.ResourceErrorInline`
-                  - `primitives/css/card.Card`
+                  - `primitives/copy-to-clipboard.useCopyToClipboard`
                   - `primitives/css/center.Center`
-                  - `primitives/css/spacing.Stack`
                   - `primitives/css/text.Text`
-                  - `primitives/css/ui-kit.cn`
+                  - `primitives/css/toggle-chip.SegmentedControl`
+                  - `primitives/dom/in-view.useInView`
                   - `primitives/lazy-component.lazyComponent`
                   - `primitives/loading.Loading`
+                  - `primitives/search.SearchInput`
+                  - `primitives/shortcuts.useSurfaceShortcuts`
                   - `ui/icons.Icon`
                 - Exports (values):
                   - `TipCard`
@@ -15852,9 +15857,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `tipsPage`
               - Cross-plugin:
                 - Uses tokens:
+                  - `ui/tokens/color-palette --background`
                   - `ui/tokens/color-palette --border`
+                  - `ui/tokens/color-palette --card`
+                  - `ui/tokens/color-palette --faint-foreground`
+                  - `ui/tokens/color-palette --foreground`
+                  - `ui/tokens/color-palette --muted-foreground`
+                  - `ui/tokens/color-palette --primary`
+                  - `ui/tokens/color-palette --primary-text`
                   - `ui/tokens/color-palette --ring`
-                  - `ui/tokens/shape --radius`
+                  - `ui/tokens/color-palette --success`
+                  - `ui/tokens/density --chrome-pane-h`
+                  - `ui/tokens/font-family --font-mono`
                 - Imported by: `apps/website/pages/download`
             - **`vision`** — The vision page of the equin website: the /about/vision pane on the vision for applications — one Powers of Ten zoom-out on a dark starfield, six chapter cards scrolling over a pinned stage (an idea, an app that reshapes itself, apps that integrate, a personal OS, apps shared between people, every app rebuilt) with a layer strip under the header — its Vision nav link, and the WebsiteVision.Section slot for sections below it. The vision page of the equin website on the server: its sitemap entry (WebsitePages.Page).
               - Web:
@@ -55601,8 +55615,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CopyButton`
           - `useCopyToClipboard`
       - Cross-plugin:
-        - Imported by: 40 plugins — full list in [`plugins/primitives/plugins/copy-to-clipboard/REFERENCE.md`](../plugins/primitives/plugins/copy-to-clipboard/REFERENCE.md)
-          - `apps` ×10
+        - Imported by: 41 plugins — full list in [`plugins/primitives/plugins/copy-to-clipboard/REFERENCE.md`](../plugins/primitives/plugins/copy-to-clipboard/REFERENCE.md)
+          - `apps` ×11
           - `conversations` ×6
           - `primitives` ×6
           - `page` ×4
@@ -55742,8 +55756,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/density --pad-card`
-            - Imported by: 31 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
-              - `apps` ×14
+            - Imported by: 30 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
+              - `apps` ×13
               - `primitives` ×4
               - `page` ×3
               - `tasks` ×3
@@ -56795,8 +56809,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 492 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×126
+            - Imported by: 491 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×125
               - `conversations` ×79
               - `primitives` ×58
               - `debug` ×39
@@ -57289,8 +57303,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×12
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×4
-            - Imported by: 57 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
-              - `apps` ×21
+            - Imported by: 58 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+              - `apps` ×22
               - `primitives` ×8
               - `debug` ×5
               - `stats` ×5
@@ -59454,8 +59468,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useInView`
               - `useNear`
           - Cross-plugin:
-            - Imported by: 21 plugins — full list in [`plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md)
-              - `apps` ×8
+            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md)
+              - `apps` ×9
               - `primitives` ×6
               - `conversations` ×3
               - `hints`
@@ -59690,8 +59704,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `revealElement`
               - `useRevealOnActive`
           - Cross-plugin:
-            - Imported by: 62 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
-              - `apps` ×25
+            - Imported by: 63 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
+              - `apps` ×26
               - `primitives` ×17
               - `page` ×7
               - `conversations` ×4
@@ -60763,8 +60777,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `writeDraft`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --input`
-        - Imported by: 140 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
-          - `apps` ×41
+        - Imported by: 141 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
+          - `apps` ×42
           - `primitives` ×28
           - `conversations` ×13
           - `fields` ×11
@@ -61024,10 +61038,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `onLinkFollowed`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 91 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+        - Imported by: 92 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
           - `conversations` ×22
+          - `apps` ×19
           - `primitives` ×19
-          - `apps` ×18
           - `tasks` ×8
           - `page` ×4
           - `apps-core` ×3
@@ -63518,8 +63532,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
           - `ui/tokens/type-scale --line-height-label`
-        - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/search/REFERENCE.md`](../plugins/primitives/plugins/search/REFERENCE.md)
-          - `apps` ×9
+        - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/search/REFERENCE.md`](../plugins/primitives/plugins/search/REFERENCE.md)
+          - `apps` ×10
           - `primitives` ×4
           - `page` ×3
           - `ui` ×2
@@ -63657,8 +63671,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useSurfaceShortcuts`
           - `useSurfaceSignal`
       - Cross-plugin:
-        - Imported by: 40 plugins — full list in [`plugins/primitives/plugins/shortcuts/REFERENCE.md`](../plugins/primitives/plugins/shortcuts/REFERENCE.md)
-          - `apps` ×17
+        - Imported by: 41 plugins — full list in [`plugins/primitives/plugins/shortcuts/REFERENCE.md`](../plugins/primitives/plugins/shortcuts/REFERENCE.md)
+          - `apps` ×18
           - `primitives` ×12
           - `tasks` ×4
           - `apps-core` ×2
@@ -74299,8 +74313,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 375 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
-              - `apps` ×78
+            - Tokens used by: 376 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+              - `apps` ×79
               - `primitives` ×75
               - `conversations` ×50
               - `debug` ×29
@@ -74410,9 +74424,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `FontFamilyTokenValues`
             - Exports (values): `fontFamilyGroup`
           - Cross-plugin:
-            - Tokens used by: 165 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
+            - Tokens used by: 166 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
               - `conversations` ×39
-              - `apps` ×25
+              - `apps` ×26
               - `plugin-meta` ×23
               - `debug` ×20
               - `primitives` ×15
@@ -74776,9 +74790,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 437 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 436 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
-              - `apps` ×87
+              - `apps` ×86
               - `primitives` ×66
               - `page` ×36
               - `debug` ×28

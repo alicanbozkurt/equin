@@ -155,6 +155,15 @@ type DialogContentProps = Omit<DialogPrimitive.Popup.Props, "className"> & {
    * the only visible exit.
    */
   showCloseButton?: boolean;
+  /**
+   * Controls that stand BESIDE the panel rather than in it — a pager's
+   * previous / next, placed by the caller against the dialog's box (`absolute`,
+   * e.g. outside its left and right edges). Siblings of the panel like the
+   * corner ✕: the panel scrolls and clips, and a control drawn outside its box
+   * would be cut off. Inside the popup in the DOM, so pressing one never counts
+   * as the outside press that dismisses the dialog.
+   */
+  beside?: React.ReactNode;
 };
 
 function DialogContent({
@@ -162,6 +171,7 @@ function DialogContent({
   children,
   size = "md",
   showCloseButton = true,
+  beside,
   ...props
 }: DialogContentProps) {
   const forwarded = usePortalForwardedAttrs();
@@ -259,6 +269,7 @@ function DialogContent({
           >
             {children}
           </OverlayPanel>
+          {beside}
           {showCloseButton && (
             // A SIBLING of the panel, not a child: the panel is the scroller, so a
             // button inside it would scroll away with the content and be clipped

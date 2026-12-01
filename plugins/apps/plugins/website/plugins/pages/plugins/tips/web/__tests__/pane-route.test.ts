@@ -14,6 +14,12 @@ describe("tipsPane", () => {
     expect(tipsPane._internal.appIndex).toBe(false);
   });
 
+  it("carries one tip's permalink as its `;tip=` key", () => {
+    expect(tipsPane.link(websiteApp, { tip: "tip-1" })).toBe(
+      "/about/tips;tip=tip-1",
+    );
+  });
+
   it("takes its title from the page declaration", () => {
     const { result } = renderHook(() =>
       usePaneTitle(tipsPane._internal, {}, {}, {}),

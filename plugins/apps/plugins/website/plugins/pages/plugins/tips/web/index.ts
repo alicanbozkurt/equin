@@ -13,7 +13,7 @@ export { TipCard } from "./components/tip-card";
 
 export default {
   description:
-    "The tips page of the equin website: the tips feed declared to the editor (SiteFeeds.Feed), the /about/tips pane showing the published tips newest first — title, text, then each screenshot and video — its entry in the header's Learn menu, and the tips' mark (TipsBulb: a lit lightbulb in the site's one warm light, declared once here), which the page's heading and the Download page's Learn the tricks card wear.",
+    "The tips page of the equin website: the tips feed declared to the editor (SiteFeeds.Feed), the /about/tips pane showing the published tips — searched, sorted (newest, oldest, A to Z, shuffled) and read as a list or as a grid of cards opening each tip in a dialog, one permalink per tip — its entry in the header's Learn menu, and the tips' mark (TipsBulb: a lit lightbulb in the site's one warm light, declared once here), which the page's heading and the Download page's Learn the tricks card wear.",
   contributions: [
     // The preview: a tip as this page draws it, for the editor's review of
     // a proposed change.

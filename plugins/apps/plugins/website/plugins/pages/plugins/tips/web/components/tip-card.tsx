@@ -1,13 +1,12 @@
-import { useState, type Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import type { MediaRef } from "@plugins/fields/plugins/media/core";
 import { FormattedTextView } from "@plugins/fields/plugins/formatted-text/web";
 import { useAssetSrc } from "@plugins/infra/plugins/endpoints/web";
 import { MediaPlayer } from "@plugins/media/plugins/player/web";
-import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
-import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import {
   ImageGallery,
@@ -17,26 +16,37 @@ import type { AssetPath } from "@plugins/infra/plugins/endpoints/core";
 import type { SiteFeedValues } from "@plugins/apps/plugins/deploy/plugins/site-feeds/core";
 import type { SiteFeedPreviewProps } from "@plugins/apps/plugins/deploy/plugins/site-feeds/plugins/box/web";
 import { tipsFeed, type TipsFeed } from "../../core";
-
-const CARD_CLASS = "rounded-2xl shadow-none";
-
-/** A media frame: the width of the card, rounded like it. */
-const MEDIA_CLASS = "w-full rounded-xl";
+import "./tips.css";
 
 type TipsFields = TipsFeed["fields"];
 
+/** When a tip was published, as every surface of the page writes it: "Nov 23, 2026". */
+export function TipDate({ publishedAt }: { publishedAt: Date | null }) {
+  const fmt = useDateFormatter();
+  if (publishedAt === null) return <>Not published yet</>;
+  return (
+    <time dateTime={publishedAt.toISOString()}>
+      {fmt.date(publishedAt, { month: "short", year: "always" })}
+    </time>
+  );
+}
+
 /**
- * One tip as the tips page draws it: when it was published, its title, its
- * text (formatted: bold, key caps, links, line breaks — `fields/formatted-text`),
- * then its media in order. Its screenshots are one gallery: a click opens the
- * full-window viewer, ← / → step through that tip's other screenshots.
+ * One tip whole, as the tips page draws it: when it was published, its title,
+ * its text (formatted: bold, key caps, links, line breaks —
+ * `fields/formatted-text`), its media in order, then `footer` (the page's
+ * Copy link / Discuss on Discord). Its screenshots are one gallery: a click
+ * opens the full-window viewer, ← / → step through that tip's other
+ * screenshots.
  *
- * Presentation only, over plain values, so any surface showing a tip as it
- * will read (a proposed edit's before/after, `TipPreview`) draws this same
- * card: `publishedAt` null reads "Not published yet", `mediaAsset` says where
- * each file is read from (the box's public media route on the site, the
- * attachment route in the editor), `ref` lands on the card's `<article>`,
- * `onMediaOpen` runs when one of its screenshots is opened.
+ * Presentation only, over plain values, so every surface showing a tip — the
+ * list's item, the grid's dialog, the editor's review of a proposed change
+ * (`TipPreview`) — draws the same thing. `publishedAt` null reads "Not
+ * published yet", `mediaAsset` says where each file is read from (the box's
+ * public media route on the site, the attachment route in the editor), `ref`
+ * lands on the root, `onMediaOpen` runs when a screenshot is opened. The date
+ * line is `.website-tip-date`: the list hides it where its gutter shows the
+ * date instead.
  */
 export function TipCard({
   values,
@@ -44,51 +54,47 @@ export function TipCard({
   mediaAsset,
   ref,
   onMediaOpen,
+  title,
+  footer,
 }: {
   values: SiteFeedValues<TipsFields>;
   publishedAt: Date | null;
   mediaAsset: (media: MediaRef) => AssetPath;
-  ref?: Ref<HTMLElement>;
+  ref?: Ref<HTMLDivElement>;
   onMediaOpen?: () => void;
+  /** The title's element, when a surface names it otherwise (a dialog's title). */
+  title?: (text: string) => ReactNode;
+  footer?: ReactNode;
 }) {
-  const { title, body, media } = values;
-  const fmt = useDateFormatter();
+  const { body, media } = values;
   return (
-    <Card as="article" ref={ref} className={CARD_CLASS}>
-      <Stack gap="lg">
-        <Stack gap="sm">
-          <Text as="p" variant="caption" tone="muted">
-            {publishedAt === null ? (
-              "Not published yet"
-            ) : (
-              <time dateTime={publishedAt.toISOString()}>
-                {fmt.date(publishedAt, { month: "long", year: "always" })}
-              </time>
-            )}
-          </Text>
-          {title !== "" && (
-            <Text as="h2" variant="heading" className="tracking-tight">
-              {title}
-            </Text>
-          )}
-          {body !== "" && (
-            <Text as="p" variant="body">
-              <FormattedTextView source={body} />
-            </Text>
-          )}
-        </Stack>
-        <ImageGallery>
-          {media.map((ref) => (
-            <TipMedia
-              key={ref.attachmentId}
-              asset={mediaAsset(ref)}
-              media={ref}
-              onOpen={onMediaOpen}
-            />
-          ))}
-        </ImageGallery>
-      </Stack>
-    </Card>
+    <div ref={ref} className="website-tip">
+      <p className="website-tip-date">
+        <TipDate publishedAt={publishedAt} />
+      </p>
+      {values.title !== "" &&
+        (title ? (
+          title(values.title)
+        ) : (
+          <h2 className="website-tip-title">{values.title}</h2>
+        ))}
+      {body !== "" && (
+        <p className="website-tip-body">
+          <FormattedTextView source={body} />
+        </p>
+      )}
+      <ImageGallery>
+        {media.map((ref) => (
+          <TipMedia
+            key={ref.attachmentId}
+            asset={mediaAsset(ref)}
+            media={ref}
+            onOpen={onMediaOpen}
+          />
+        ))}
+      </ImageGallery>
+      {footer}
+    </div>
   );
 }
 
@@ -120,11 +126,11 @@ export function TipPreview({
 }
 
 /**
- * One screenshot or video of a tip, from where `asset` says. A
- * video plays in the themed player (byte ranges, so it seeks), looping while
- * it is on screen (`autoPlay="in-view"`) and without sound (`silent`: no
- * volume controls), like a GIF; nothing is kept across a reload, so a clip
- * always plays again when read.
+ * One screenshot or video of a tip, from where `asset` says. A video plays in
+ * the themed player (byte ranges, so it seeks), looping while it is on screen
+ * (`autoPlay="in-view"`) and without sound (`silent`: no volume controls),
+ * like a GIF; nothing is kept across a reload, so a clip always plays again
+ * when read.
  */
 function TipMedia({
   asset,
@@ -139,7 +145,7 @@ function TipMedia({
   const [failed, setFailed] = useState<string | null>(null);
   if (src.kind === "loading") {
     return (
-      <Loading variant="block" className={`${MEDIA_CLASS} aspect-video`} />
+      <Loading variant="block" className="website-tip-media aspect-video" />
     );
   }
   if (src.kind !== "ready") return <MediaProblem message={src.message} />;
@@ -158,7 +164,7 @@ function TipMedia({
             `The video could not be played${error?.message ? `: ${error.message}` : "."}`,
           )
         }
-        className={`${MEDIA_CLASS} aspect-video`}
+        className="website-tip-media aspect-video"
       />
     );
   }
@@ -166,7 +172,7 @@ function TipMedia({
 }
 
 /**
- * A screenshot at the card's width; a click (or Enter) opens it in the
+ * A screenshot at the tip's width; a click (or Enter) opens it in the
  * enclosing tip's image viewer, which grows out of this box.
  */
 function TipImage({
@@ -188,7 +194,7 @@ function TipImage({
     <button
       type="button"
       aria-label={`Open ${media.filename}`}
-      className={`${MEDIA_CLASS} focus-ring block cursor-zoom-in`}
+      className="website-tip-media focus-ring block cursor-zoom-in"
       {...trigger}
       onClick={(event) => {
         trigger.onClick(event);
@@ -202,7 +208,7 @@ function TipImage({
         height={media.height}
         loading="lazy"
         decoding="async"
-        className={`${MEDIA_CLASS} block h-auto border border-border`}
+        className="block h-auto w-full"
       />
     </button>
   );
@@ -211,7 +217,7 @@ function TipImage({
 /** What stands in a file's place when it cannot be shown, saying why. */
 function MediaProblem({ message }: { message: string }) {
   return (
-    <Center className={`${MEDIA_CLASS} aspect-video border border-border`}>
+    <Center className={cn("website-tip-media aspect-video")}>
       <Text tone="muted">{message}</Text>
     </Center>
   );

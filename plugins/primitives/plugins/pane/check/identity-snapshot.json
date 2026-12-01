@@ -884,7 +884,7 @@
     },
     {
       "paneId": "website-tips",
-      "segment": "tips",
+      "segment": "tips;tip",
       "appIndex": false,
       "parent": null
     },

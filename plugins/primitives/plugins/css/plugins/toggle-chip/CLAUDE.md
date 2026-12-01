@@ -66,8 +66,8 @@ filter rule reads as "custom").
     - `ui/tokens/color-palette` ×12
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/shape` ×4
-  - Imported by: 57 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×21
+  - Imported by: 58 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×22
     - `primitives` ×8
     - `debug` ×5
     - `stats` ×5
