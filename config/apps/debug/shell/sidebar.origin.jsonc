@@ -1,4 +1,4 @@
-// @hash c51ad0c81c26
+// @hash af8db2a6d536
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -30,6 +30,7 @@
     "debug.read-set:read-set",
     "debug.render-profiler:render-profiler",
     "debug.reports:reports",
+    "debug.tests:test-health",
     "debug.tests:tests",
     "debug.trace.pane:trace-slow-events",
     "debug.worktree-cleanup:worktree-cleanup",

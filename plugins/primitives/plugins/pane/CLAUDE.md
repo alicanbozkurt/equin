@@ -930,7 +930,7 @@ out of the way: **what it opens takes its column**.
   - Slots: `Pane.Register`
   - Slot contributors: 107 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `Pane.Register` ×107
-  - Contributes: 137 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes: 138 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `FileBrowserHeader` "title" → `PaneTitleItem`
     - `FilePreviewHeader` "title" → `PaneTitleItem`
     - `SlotRender.ListMiddleware`
@@ -1061,6 +1061,7 @@ out of the way: **what it opens takes its column**.
     - `taskDetailPane.Actions` "title" → `PaneTitleItem`
     - `tasksRootPane.Actions` "title" → `PaneTitleItem`
     - `test-file.actions` "title" → `PaneTitleItem`
+    - `test-health.actions` "title" → `PaneTitleItem`
     - `tests.actions` "title" → `PaneTitleItem`
     - `themeCustomizerPane.Actions` "title" → `PaneTitleItem`
     - `traceDetailPane.Actions` "title" → `PaneTitleItem`

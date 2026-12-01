@@ -159,6 +159,7 @@ selected tile and the table toggle are device-local, never part of the spec.
     - `MetricDetailsTotal`
     - `MetricImpl`
     - `SourceImpl`
+    - `SourceReads`
     - `SqlFlowSpec`
     - `SqlLevelSpec`
     - `SqlSplit`
@@ -351,6 +352,7 @@ selected tile and the table toggle are device-local, never part of the spec.
     - `ui/tokens/color-palette --primary`
     - `ui/tokens/color-palette --success`
     - `ui/tokens/shape --spacing`
+  - Imported by: `debug/tests`
 - Exemptions:
   - Exempts itself from: `date-format/no-raw-date-format` — `core/intervals.ts` (sanctioned)
 - Sub-plugins:

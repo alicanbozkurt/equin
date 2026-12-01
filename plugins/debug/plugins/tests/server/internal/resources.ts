@@ -1,6 +1,18 @@
 import { serveCollection } from "@plugins/network/plugins/live/server";
-import { testCaseFailures, testFileRuns, testFileStatus } from "../../core";
-import { _testCaseFailures, _testFileResults, _testFileStatus } from "./tables";
+import {
+  testCaseFailures,
+  testCaseTimings,
+  testFileDays,
+  testFileRuns,
+  testFileStatus,
+} from "../../core";
+import {
+  _testCaseFailures,
+  _testCaseTimings,
+  _testFileDaily,
+  _testFileResults,
+  _testFileStatus,
+} from "./tables";
 
 // Every checkout file's status: the page's summary and tree.
 export const testFileStatusServed = serveCollection(testFileStatus, {
@@ -15,4 +27,14 @@ export const testFileRunsServed = serveCollection(testFileRuns, {
 // One run's failing cases of one file: the detail pane's Failing cases.
 export const testCaseFailuresServed = serveCollection(testCaseFailures, {
   from: _testCaseFailures,
+});
+
+// One file's days: the detail pane's duration over time.
+export const testFileDaysServed = serveCollection(testFileDays, {
+  from: _testFileDaily,
+});
+
+// One file's slowest cases: the detail pane's Slowest cases.
+export const testCaseTimingsServed = serveCollection(testCaseTimings, {
+  from: _testCaseTimings,
 });

@@ -6,6 +6,7 @@ import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { RESULTS_KEPT_PER_FILE } from "../../core";
 import { chunked, type DbExec } from "./db-exec";
 import { recomputeFileStatus } from "./recompute";
+import { testMetricsChanged } from "./metrics-changed";
 import {
   _testCaseFailures,
   _testCheckoutDigests,
@@ -101,5 +102,6 @@ export const resultsCapJob = defineJob({
   schedule: { cron: "50 4 * * *" }, // daily at 04:50 UTC
   async run() {
     await capResults();
+    testMetricsChanged();
   },
 });

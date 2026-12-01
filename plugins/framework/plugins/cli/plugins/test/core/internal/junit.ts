@@ -23,6 +23,17 @@ export interface JunitSummary {
   byFile: Record<string, JunitFileStats>;
   /** Every failing case, with what its `<failure>` / `<error>` says. */
   failureDetails: JunitFailure[];
+  /** Every case, with its own time when the report gives one. */
+  cases: JunitCase[];
+}
+
+export interface JunitCase {
+  file: string;
+  /** `<suite> > … > <case>`, below the file. */
+  caseId: string;
+  outcome: "passed" | "failed" | "skipped";
+  /** The case's `time` (seconds → ms), or null when the report gives none. */
+  timeMs: number | null;
 }
 
 export interface JunitFileStats {
@@ -83,13 +94,16 @@ export function parseJunit(xml: string): JunitSummary {
   const fileTime = new Map<string, number>();
   const caseTime = new Map<string, number>();
   const failureDetails: JunitFailure[] = [];
+  const cases: JunitCase[] = [];
   // Each open suite: its name, and whether it is the file-level one.
   const suites: Array<{ name: string; file: string | undefined }> = [];
   let openCase: {
     file: string;
     caseId: string;
     id: string;
+    timeMs: number | null;
     failed: boolean;
+    skipped: boolean;
     message: string | null;
     detail: string[];
   } | null = null;
@@ -99,7 +113,8 @@ export function parseJunit(xml: string): JunitSummary {
   const statsOf = (file: string): JunitFileStats =>
     (byFile[file] ??= { cases: 0, failed: 0, timeMs: 0 });
 
-  const tags = /<(\/?)(testsuite|testcase|failure|error)\b([^>]*?)(\/?)>/g;
+  const tags =
+    /<(\/?)(testsuite|testcase|failure|error|skipped)\b([^>]*?)(\/?)>/g;
   for (const match of xml.matchAll(tags)) {
     const [whole, closing, kind, rest, selfClosing] = match;
     const tag = ` ${rest}`;
@@ -122,6 +137,17 @@ export function parseJunit(xml: string): JunitSummary {
     }
     if (kind === "testcase") {
       if (closing) {
+        if (openCase !== null)
+          cases.push({
+            file: openCase.file,
+            caseId: openCase.caseId,
+            outcome: openCase.failed
+              ? "failed"
+              : openCase.skipped
+                ? "skipped"
+                : "passed",
+            timeMs: openCase.timeMs,
+          });
         if (openCase?.failed) {
           failures.push(openCase.id);
           statsOf(openCase.file).failed++;
@@ -150,12 +176,28 @@ export function parseJunit(xml: string): JunitSummary {
       statsOf(file).cases++;
       const ms = secondsToMs(attr(tag, "time"));
       if (ms !== null) caseTime.set(file, (caseTime.get(file) ?? 0) + ms);
-      if (selfClosing) continue;
-      openCase = { file, caseId, id, failed: false, message: null, detail: [] };
+      if (selfClosing) {
+        cases.push({ file, caseId, outcome: "passed", timeMs: ms });
+        continue;
+      }
+      openCase = {
+        file,
+        caseId,
+        id,
+        timeMs: ms,
+        failed: false,
+        skipped: false,
+        message: null,
+        detail: [],
+      };
       continue;
     }
-    // <failure> / <error>, inside a case.
+    // <skipped> / <failure> / <error>, inside a case.
     if (openCase === null) continue;
+    if (kind === "skipped") {
+      if (!closing) openCase.skipped = true;
+      continue;
+    }
     if (closing) {
       if (openFailureAt !== null) {
         const text = decode(stripCdata(xml.slice(openFailureAt, match.index)));
@@ -170,5 +212,5 @@ export function parseJunit(xml: string): JunitSummary {
   }
   for (const [file, stats] of Object.entries(byFile))
     stats.timeMs = fileTime.get(file) ?? caseTime.get(file) ?? 0;
-  return { failures, files: [...files], byFile, failureDetails };
+  return { failures, files: [...files], byFile, failureDetails, cases };
 }

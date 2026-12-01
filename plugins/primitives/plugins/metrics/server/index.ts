@@ -18,6 +18,7 @@ export type {
   MetricDetailsTotal,
   MetricImpl,
   SourceImpl,
+  SourceReads,
 } from "./internal/contribution";
 export { sqlFlow, sqlLevel } from "./internal/sql";
 export { boardConfigRegistrations } from "./internal/board-config";

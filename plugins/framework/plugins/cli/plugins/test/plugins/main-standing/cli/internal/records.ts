@@ -1,8 +1,7 @@
 import { join } from "node:path";
 import { readdir, readFile } from "@plugins/packages/plugins/timed-fs/core";
 import {
-  TEST_RUN_RECORD_VERSION,
-  TestRunRecordSchema,
+  parseTestRunRecord,
   testRunRecordOpId,
   type TestRunRecord,
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
@@ -10,7 +9,7 @@ import { testRunRecordsDir } from "@plugins/framework/plugins/cli/plugins/test/d
 
 /**
  * Every harvested test run on this host (the `test-runs` dir, 14 days). A
- * record of another version is skipped — a newer writer's, left for a newer
+ * record of a newer version is skipped — a newer writer's, left for a newer
  * reader, exactly as the Debug → Tests ingest does. A file that is not a
  * record (truncated, malformed) is named on stderr and left out.
  */
@@ -44,18 +43,13 @@ export async function readTestRunRecords(): Promise<TestRunRecord[]> {
           unreadable.push(name);
           return null;
         }
-        if (
-          typeof json === "object" &&
-          json !== null &&
-          (json as { v?: unknown }).v !== TEST_RUN_RECORD_VERSION
-        )
-          return null;
-        const parsed = TestRunRecordSchema.safeParse(json);
-        if (!parsed.success) {
+        const parsed = parseTestRunRecord(json);
+        if (parsed.kind === "newer") return null;
+        if (parsed.kind === "malformed") {
           unreadable.push(name);
           return null;
         }
-        return parsed.data;
+        return parsed.record;
       }),
   );
   // Said, never silent — and never fatal: one truncated file in the shared

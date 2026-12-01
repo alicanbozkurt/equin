@@ -41,12 +41,18 @@ function usd(v: number): string {
   return `${sign(v)}$${body}`;
 }
 
-/** 42s, 12m, 3.5h, 1.5d. */
+/** 270ms, 2.5s, 42s, 12m, 3.5h, 1.5d. */
 function seconds(v: number): string {
   const a = Math.abs(v);
   const body =
-    a < 60
-      ? `${whole.format(a)}s`
+    a === 0
+      ? "0s"
+      : a < 1
+        ? `${whole.format(a * 1000)}ms`
+        : a < 10
+          ? `${oneDecimal.format(a)}s`
+          : a < 60
+            ? `${whole.format(a)}s`
       : a < 3600
         ? `${oneDecimal.format(a / 60)}m`
         : a < 86_400

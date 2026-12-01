@@ -95,6 +95,33 @@ describe("parseJunit", () => {
       files: [],
       byFile: {},
       failureDetails: [],
+      cases: [],
     });
+  });
+
+  test("bun: every case, with its outcome and its own time when given", () => {
+    expect(parseJunit(BUN).cases).toEqual([
+      { file: "a.test.ts", caseId: "ok", outcome: "passed", timeMs: null },
+      { file: "a.test.ts", caseId: "bad <x>", outcome: "failed", timeMs: null },
+      {
+        file: "b.test.ts",
+        caseId: "grp > inner",
+        outcome: "failed",
+        timeMs: 10,
+      },
+    ]);
+  });
+
+  test("a skipped case is skipped, a timed one keeps its time", () => {
+    const xml = `<testsuites>
+  <testsuite name="c.test.ts" file="c.test.ts" time="0.5">
+    <testcase name="slow" file="c.test.ts" time="0.126684" />
+    <testcase name="later" file="c.test.ts" time="0"><skipped /></testcase>
+  </testsuite>
+</testsuites>`;
+    expect(parseJunit(xml).cases).toEqual([
+      { file: "c.test.ts", caseId: "slow", outcome: "passed", timeMs: 127 },
+      { file: "c.test.ts", caseId: "later", outcome: "skipped", timeMs: 0 },
+    ]);
   });
 });

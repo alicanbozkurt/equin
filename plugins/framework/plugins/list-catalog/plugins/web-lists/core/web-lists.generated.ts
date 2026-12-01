@@ -316,6 +316,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"debug.reports.sources","plugin":"debug.reports","key":"sources","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"debug.slow-ops.pane.slow-op-detail.actions","plugin":"debug.slow-ops.pane","key":"slow-op-detail.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"debug.tests.test-file.actions","plugin":"debug.tests","key":"test-file.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
+  {"id":"debug.tests.test-health.actions","plugin":"debug.tests","key":"test-health.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"debug.tests.tests.actions","plugin":"debug.tests","key":"tests.actions","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"debug.trace.engine.lane","plugin":"debug.trace.engine","key":"lane","meta":{"kind":"dispatch","reorderable":false},"inMain":true},
   {"id":"debug.trace.engine.trigger-summary","plugin":"debug.trace.engine","key":"trigger-summary","meta":{"kind":"dispatch","reorderable":false},"inMain":true},

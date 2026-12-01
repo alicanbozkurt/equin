@@ -82,7 +82,12 @@ async function runTests(
   // a handed-off run would exit before it had one.
   // The gate judges each failure against main itself (and prints main's
   // report for it): the run need not print its own standing lines too.
-  const env = { ...process.env, ...envEntries({ TEST_NO_STANDING: "1" }) };
+  // Its runs are the push gate's in Debug → Tests (`origin: push`): a gate
+  // that joins an identical in-flight run keeps that run's leader's origin.
+  const env = {
+    ...process.env,
+    ...envEntries({ TEST_NO_STANDING: "1", TEST_ORIGIN: "push" }),
+  };
   unsetEnv("CALL_DEADLINE", env);
   const { exitCode } = await spawnPassthrough(
     [join(root, CLI_NAME), "test", ...files],

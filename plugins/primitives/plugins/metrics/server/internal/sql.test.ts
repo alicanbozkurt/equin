@@ -155,4 +155,30 @@ describe("sqlLevel", () => {
     const byKey = Object.fromEntries(rows.map((row) => [row.key, row.values]));
     expect(byKey).toEqual({ a: [2, 1, 1, 1, 1], b: [0, 1, 0, 0, 0] });
   });
+
+  test("a sampled value: the reading open at each interval's end, null before the first", async () => {
+    await t.db.execute(sql`
+      CREATE TABLE readings (at timestamptz NOT NULL, value int NOT NULL)`);
+    await t.db.execute(sql`
+      INSERT INTO readings (at, value) VALUES
+        ('2026-09-28T06:00:00Z', 5),
+        ('2026-09-28T18:00:00Z', 7),   -- replaces 5 before the 28th ends
+        ('2026-09-30T00:00:00Z', 9),   -- exactly at the 29th's end: 7 still reads there
+        ('2026-09-30T08:00:00Z', 2)`);
+    const evaluate = sqlLevel({
+      db: t.db,
+      from: sql`(SELECT at, lead(at) OVER (ORDER BY at) AS next_at, value FROM readings) s`,
+      start: sql`s.at`,
+      // Open until the next reading opens. At an interval end that is exactly
+      // a reading's instant, the earlier one is still open (end >= e) and the
+      // new one not yet (start < e): one reading either way.
+      end: sql`s.next_at`,
+      agg: sql`max(s.value)`,
+      empty: null,
+    });
+    const rows = await evaluate({ intervals, split: null, params });
+    expect(rows).toEqual([
+      { key: "total", label: "Total", values: [null, 7, 7, 2, 2] },
+    ]);
+  });
 });

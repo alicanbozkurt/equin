@@ -13,6 +13,7 @@ import { debugApp } from "@plugins/apps/plugins/debug/plugins/shell/core";
 import { TEST_STATUSES, testFileStatus, type TestStatus } from "../core";
 import { TestsView } from "./components/tests-view";
 import { FileDetail } from "./components/file-detail";
+import { TestHealth } from "./components/test-health";
 
 // `;status` is the summary cards' filter: in the URL, so a filtered view is
 // a link.
@@ -57,6 +58,24 @@ function TestsBody(): ReactElement {
 
 function useResolveFile({ path }: { path: string }): ResolveResult {
   return resolveRow(useLive(testFileStatus, { id: path }));
+}
+
+// Debug → Test health (/debug/test-health): the suite's metrics over time.
+export const testHealthPane = Pane.define({
+  title: "Test health",
+  route: defineRoute({ id: "debug-test-health", segment: "test-health" }),
+  app: debugApp,
+  component: TestHealthBody,
+});
+
+function TestHealthBody(): ReactElement {
+  return (
+    <PaneChrome pane={testHealthPane}>
+      <Scroll>
+        <TestHealth />
+      </Scroll>
+    </PaneChrome>
+  );
 }
 
 // Detail (/debug/tests/test-file/<path>): one test file.

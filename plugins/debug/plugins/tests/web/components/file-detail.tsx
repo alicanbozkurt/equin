@@ -38,6 +38,7 @@ import {
 } from "../../core";
 import { STATUS_META, TestStatusDot } from "./status-paint";
 import { testFileBrief } from "../internal/investigate";
+import { FileSpeed, SlowestCases } from "./file-speed";
 
 const RUNS_VIEW = defineDataView("debug.tests.file-runs");
 
@@ -54,6 +55,7 @@ const ORIGIN_LABEL = {
   agent: "agent",
   "run-now": "Run now",
   idle: "test runner",
+  push: "the push gate",
 } as const;
 
 /** One test file: its status, last run, failing cases and recent runs. */
@@ -190,6 +192,8 @@ function FileDetailBody({ file }: { file: TestFileStatusRow }): ReactElement {
         {failingRun !== undefined && (
           <FailingCases opId={failingRun.opId} path={file.path} />
         )}
+        <FileSpeed path={file.path} />
+        <SlowestCases path={file.path} />
         <Stack gap="xs">
           <Text variant="subheading">Recent runs</Text>
           <DataView<TestFileRunRow>

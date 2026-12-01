@@ -8,7 +8,10 @@ import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
 import {
   DIGEST_GENERATION_STATES,
+  TEST_METRICS_KEPT_DAYS,
   testCaseFailuresEntityRef,
+  testCaseTimingsEntityRef,
+  testFileDailyEntityRef,
   testFileResultsEntityRef,
   testFileStatusEntityRef,
 } from "./entities";
@@ -101,6 +104,40 @@ export const testCaseFailures = liveCollection("tests.case-failures", {
 });
 export type TestCaseFailureRow =
   typeof testCaseFailures extends LiveRowsCollection<infer R> ? R : never;
+
+/**
+ * One file's days (`test_file_daily`), newest first — read one file at a time
+ * (`scoped({ where: { path } })`): the detail pane's duration over time.
+ */
+export const testFileDays = liveCollection("tests.file-days", {
+  from: testFileDailyEntityRef,
+  pick: ["path", "day", "runs", "passed", "failed", "minMs", "maxMs"],
+  carry: { pick: ["id", "sumMs"] },
+  id: "id",
+  sortable: ["day"],
+  default: { orderBy: [["day", "desc"]], limit: TEST_METRICS_KEPT_DAYS },
+  // A window is paged by key range: a split page is read at 2 · limit.
+  maxLimit: TEST_METRICS_KEPT_DAYS * 2,
+});
+export type TestFileDayRow =
+  typeof testFileDays extends LiveRowsCollection<infer R> ? R : never;
+
+/**
+ * One file's slowest cases, slowest first (`test_case_timings`, this
+ * checkout's own latest run of it) — read one file at a time: the detail
+ * pane's Slowest cases.
+ */
+export const testCaseTimings = liveCollection("tests.case-timings", {
+  from: testCaseTimingsEntityRef,
+  pick: ["path", "caseId", "outcome", "durationMs", "ranAt"],
+  carry: { pick: ["id", "opId", "digest"] },
+  id: "id",
+  sortable: ["durationMs"],
+  default: { orderBy: [["durationMs", "desc"]], limit: 20 },
+  maxLimit: 40,
+});
+export type TestCaseTimingRow =
+  typeof testCaseTimings extends LiveRowsCollection<infer R> ? R : never;
 
 /**
  * Which tree the checkout digests describe, and whether they are being

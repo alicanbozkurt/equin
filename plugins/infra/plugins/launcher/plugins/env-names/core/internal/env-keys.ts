@@ -143,7 +143,7 @@ export const RUNTIME_WITHHELD_ENV = {
   TEST_NO_STANDING:
     "marks a `./equin test` run whose caller judges each failure against main itself (`1`): the run skips printing each failing file's standing on main; set by the push test gate for the runs it spawns (cli/push test-gate), read by cli/test run.ts",
   TEST_ORIGIN:
-    "who started one `./equin test` run (agent | run-now | idle), stamped into the run's harvest record; set by the backend for the run it supervises (debug/tests), read by cli/test run.ts — unset means an agent typed it",
+    "who started one `./equin test` run (agent | run-now | idle | push), stamped into the run's harvest record; set by the backend for the run it supervises (debug/tests) and by the push test gate for its runs (cli/push test-gate), read by cli/test run.ts — unset means an agent typed it",
   OP_OPPORTUNISTIC:
     "marks an op that runs only because the host is idle and yields to any other work (`1`): it acquires its grant on the background lane at low priority and is stamped opportunistic on its marker and op-log record, so the idle signal does not count it as work; set by the backend for the idle test batch it supervises (debug/tests/idle-runner), read by cli/op-runtime direct-op.ts",
   OP_HANDED_OFF:

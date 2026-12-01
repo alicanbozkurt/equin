@@ -49,11 +49,12 @@ function record(
   slug = "wt",
 ): TestRunRecord {
   return {
-    v: 1,
+    v: 2,
     opId,
     repo: "/repo",
     slug,
     origin: "agent",
+    scope: "paths",
     head: null,
     treeHash: "tree",
     startedAt: at,
@@ -75,6 +76,13 @@ function record(
       cases: 2,
       failedCases: outcome === "failed" ? 1 : 0,
       durationMs: 10,
+      slowCases: [
+        {
+          caseId: "grp > case",
+          outcome: outcome === "failed" ? "failed" : "passed",
+          durationMs: 7,
+        },
+      ],
     })),
     failures: files
       .filter(([, , o]) => o === "failed")

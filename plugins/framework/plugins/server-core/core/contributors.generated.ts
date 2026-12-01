@@ -81,6 +81,7 @@ export const serverContributors: Readonly<Record<string, readonly string[]>> = {
   "mandateDefinition": ["tasks/plugins/mandate-presets","tasks/plugins/supervisor-roles"],
   "mandateDefinitionSource": ["tasks/plugins/automations"],
   "mandateOverlay": ["tasks/plugins/task-mandate/plugins/manage-grant"],
+  "metrics.source": ["debug/plugins/tests"],
   "page.attachment-block.collector": ["page/plugins/cover"],
   "page.block-annotation": ["page/plugins/annotations/plugins/todo/plugins/task-link","page/plugins/editor","page/plugins/page-link","page/plugins/prototype"],
   "page.block-data": ["page/plugins/annotations/plugins/agent-notes","page/plugins/annotations/plugins/human-notes","page/plugins/annotations/plugins/instructions","page/plugins/annotations/plugins/private-notes","page/plugins/annotations/plugins/todo","page/plugins/audio","page/plugins/bookmark","page/plugins/bulleted-list","page/plugins/callout","page/plugins/code-block","page/plugins/divider","page/plugins/editor","page/plugins/embed","page/plugins/file","page/plugins/heading/plugins/heading-1","page/plugins/heading/plugins/heading-2","page/plugins/heading/plugins/heading-3","page/plugins/image","page/plugins/map","page/plugins/math/plugins/equation","page/plugins/numbered-list","page/plugins/page-link","page/plugins/place","page/plugins/prompt/plugins/block","page/plugins/prototype","page/plugins/quote","page/plugins/table","page/plugins/text","page/plugins/to-do","page/plugins/toggle","page/plugins/video","tasks/plugins/decisions/plugins/page-block"],

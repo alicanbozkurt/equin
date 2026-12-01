@@ -2,9 +2,11 @@ import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
 import { Investigate } from "@plugins/primitives/plugins/launch/plugins/investigate/web";
 import {
   TESTS_CATEGORY_ID,
+  testCaseTimings,
   testFileRuns,
   testFileStatus,
   testFileSubject,
+  type TestCaseTimingRow,
   type TestFileRunRow,
   type TestFileStatusRow,
 } from "../../core";
@@ -57,6 +59,24 @@ export const investigateFailedRuns = Investigate.Register<TestFileRunRow>({
     [
       `The test file ${r.path} ${r.outcome === "not-loaded" ? "did not load" : `failed ${r.failedCases} of ${r.cases} cases`} in run ${r.opId} (by ${r.origin} in ${r.slug}; Debug → Tests).`,
       `Run it with \`./equin test ${r.path}\`, find the cause and fix it.`,
+      ...(userText.trim() ? [`Additional context: ${userText.trim()}`] : []),
+    ].join("\n\n"),
+});
+
+// A case that failed in this checkout's latest run of its file: the
+// investigation is the file's (one task per file).
+export const investigateFailedCases = Investigate.Register<TestCaseTimingRow>({
+  owner: testCaseTimings,
+  failed: (c) => c.outcome === "failed",
+  noun: "test",
+  categoryId: TESTS_CATEGORY_ID,
+  filedFrom: asPluginId("debug.tests"),
+  subject: (c) => testFileSubject(c.path),
+  description: () => DESCRIPTION,
+  brief: (c, userText) =>
+    [
+      `The case "${c.caseId}" of ${c.path} failed in this checkout's latest run of the file (run ${c.opId}; Debug → Tests).`,
+      `Run it with \`./equin test ${c.path}\`, find the cause and fix it.`,
       ...(userText.trim() ? [`Additional context: ${userText.trim()}`] : []),
     ].join("\n\n"),
 });

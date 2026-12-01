@@ -1,10 +1,16 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { sha256Hex } from "@plugins/packages/plugins/string-hash/core";
 import type { TestRunRecord } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
 import type { Db } from "@plugins/database/server";
-import { chunked } from "./db-exec";
+import { chunked, type DbExec } from "./db-exec";
 import { recomputeFileStatus } from "./recompute";
-import { _testCaseFailures, _testFileResults, _testRuns } from "./tables";
+import {
+  _testCaseFailures,
+  _testCaseTimings,
+  _testFileDaily,
+  _testFileResults,
+  _testRuns,
+} from "./tables";
 
 const CHUNK = 500;
 
@@ -28,7 +34,10 @@ export async function ingestedOpIds(
  * Ingest one harvest record in one transaction: the run, its per-file
  * results, its failing cases (each `ON CONFLICT DO NOTHING`: a record ingested
  * twice — two passes racing, a fork that already holds main's — changes
- * nothing), then the status of the files it ran. Answers whether it was new.
+ * nothing), its files' day rows, an own run's case timings, then the status
+ * of the files it ran. The day rows and case timings are written only once the
+ * run row was new, so a second ingest never counts a run twice. Answers
+ * whether it was new.
  */
 export async function ingestRunRecord(
   db: Db,
@@ -44,6 +53,7 @@ export async function ingestRunRecord(
         opId: record.opId,
         slug: record.slug,
         origin: record.origin,
+        scope: record.scope,
         repo: record.repo,
         headSha: record.head,
         treeHash: record.treeHash,
@@ -92,6 +102,9 @@ export async function ingestRunRecord(
           })),
         )
         .onConflictDoNothing();
+    await upsertFileDays(tx, record, finishedAt);
+    if (record.slug === ownSlug)
+      await replaceCaseTimings(tx, record, finishedAt);
     await recomputeFileStatus(
       tx,
       record.files.map((f) => f.path),
@@ -99,4 +112,90 @@ export async function ingestRunRecord(
     );
     return true;
   });
+}
+
+/** The UTC day `at` falls in, as its start and its `YYYY-MM-DD`. */
+function utcDay(at: Date): { start: Date; key: string } {
+  const key = at.toISOString().slice(0, 10);
+  return { start: new Date(`${key}T00:00:00.000Z`), key };
+}
+
+/** Each file's run added to its `test_file_daily` row for the run's UTC day. */
+async function upsertFileDays(
+  tx: DbExec,
+  record: TestRunRecord,
+  finishedAt: Date,
+): Promise<void> {
+  const day = utcDay(finishedAt);
+  const t = _testFileDaily;
+  for (const c of chunked(record.files, CHUNK))
+    await tx
+      .insert(t)
+      .values(
+        c.map((f) => {
+          const passed = f.outcome === "passed";
+          return {
+            id: `${day.key}:${f.path}`,
+            path: f.path,
+            day: day.start,
+            runs: 1,
+            passed: passed ? 1 : 0,
+            failed: passed ? 0 : 1,
+            minMs: passed ? f.durationMs : null,
+            maxMs: passed ? f.durationMs : null,
+            sumMs: passed ? f.durationMs : null,
+          };
+        }),
+      )
+      .onConflictDoUpdate({
+        target: t.id,
+        // LEAST / GREATEST skip a null; a sum starts from the first pass.
+        set: {
+          runs: sql`${t.runs} + excluded.runs`,
+          passed: sql`${t.passed} + excluded.passed`,
+          failed: sql`${t.failed} + excluded.failed`,
+          minMs: sql`LEAST(${t.minMs}, excluded.min_ms)`,
+          maxMs: sql`GREATEST(${t.maxMs}, excluded.max_ms)`,
+          sumMs: sql`CASE WHEN excluded.sum_ms IS NULL THEN ${t.sumMs} ELSE COALESCE(${t.sumMs}, 0) + excluded.sum_ms END`,
+        },
+      });
+}
+
+/**
+ * An own run's case timings: each file that ran (passed or failed) has its
+ * rows replaced by the slowest cases this run kept. A file that did not load
+ * ran no case, and a v1 record kept none — their rows stay.
+ */
+async function replaceCaseTimings(
+  tx: DbExec,
+  record: TestRunRecord,
+  ranAt: Date,
+): Promise<void> {
+  const ran = record.files.filter(
+    (f) => f.outcome !== "not-loaded" && f.slowCases !== null,
+  );
+  for (const c of chunked(ran, CHUNK)) {
+    await tx.delete(_testCaseTimings).where(
+      inArray(
+        _testCaseTimings.path,
+        c.map((f) => f.path),
+      ),
+    );
+    const rows = c.flatMap((f) =>
+      (f.slowCases ?? []).map((k) => ({
+        id: sha256Hex(`${f.path}\0${k.caseId}`),
+        path: f.path,
+        caseId: k.caseId,
+        outcome: k.outcome,
+        durationMs: k.durationMs,
+        opId: record.opId,
+        digest: f.digest,
+        ranAt,
+      })),
+    );
+    for (const r of chunked(rows, CHUNK))
+      // Two cases of one file can share an id only if they share a name; the
+      // first (the slower) is kept.
+      await tx.insert(_testCaseTimings).values(r).onConflictDoNothing();
+  }
 }

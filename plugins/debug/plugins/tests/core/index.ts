@@ -10,9 +10,19 @@ export {
   STATUS_HISTORY_MAX,
   StatusHistoryEntrySchema,
   TEST_DIGEST_GENERATION_ID,
+  TEST_CASE_OUTCOMES,
+  TEST_METRICS_KEPT_DAYS,
+  TEST_ORIGIN_LABELS,
   TEST_ORIGINS,
   TEST_OUTCOMES,
+  TEST_RUN_SCOPES,
   TEST_RUNNERS,
+  testCaseTimingFields,
+  testCaseTimingsEntityRef,
+  testFileDailyEntityRef,
+  testFileDailyFields,
+  testHealthSampleFields,
+  testHealthSamplesEntityRef,
   testCaseFailureFields,
   testCaseFailuresEntityRef,
   testCheckoutDigestFields,
@@ -29,7 +39,9 @@ export {
 export type {
   DigestGenerationState,
   StatusHistoryEntry,
+  TestCaseOutcome,
   TestOrigin,
+  TestRunScope,
   TestOutcome,
   TestRunner,
 } from "./internal/entities";
@@ -39,15 +51,28 @@ export {
   RUN_NOW_MAX_PATHS,
   runTestsNow,
   testCaseFailures,
+  testCaseTimings,
   testDigestGeneration,
+  testFileDays,
   testFileRuns,
   testFileStatus,
 } from "./internal/resources";
 export type {
   DigestGeneration,
   TestCaseFailureRow,
+  TestCaseTimingRow,
+  TestFileDayRow,
   TestFileRunRow,
   TestFileStatusRow,
 } from "./internal/resources";
 export { TESTS_CATEGORY_ID, testFileSubject } from "./internal/category";
 export { testRunnerConfig } from "./internal/runner-config";
+export {
+  flakeRateMetric,
+  pushGateWallMetric,
+  runFailureRateMetric,
+  runsMetric,
+  staleShareMetric,
+  suiteWallMetric,
+  testsMetricSource,
+} from "./internal/metrics";

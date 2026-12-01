@@ -119,6 +119,7 @@ theme CSS, so they render on a bare page as well as in the app.
     - `ui/tokens/type-scale --line-height-caption`
   - Imported by:
     - `apps/home/usage-fields`
+    - `debug/tests`
     - `primitives/metrics`
 - Core:
   - Exports (types):

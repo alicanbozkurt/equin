@@ -9,6 +9,7 @@ import {
   type BreakdownImpl,
   type MetricImpl,
   type SourceImpl,
+  type SourceReads,
 } from "./contribution";
 
 export type RegistryEntry =
@@ -27,6 +28,8 @@ export interface MetricRegistry {
   lookup(id: string): RegistryEntry;
   /** Throws on an unknown id: a source is only ever watched for a metric that names it. */
   source(id: string): SourceImpl;
+  /** Every relation any source reads, with each source's reason; null when none reads one. */
+  readonly reads: SourceReads | null;
 }
 
 /**
@@ -49,6 +52,18 @@ export function buildMetricRegistry(
       throw new Error(`metrics: source "${s.source.id}" is contributed twice`);
     }
     bySource.set(s.source.id, s);
+    // No flaw here: network/live's paged values (the details value) take
+    // only a static `reads` list, and a source is a runtime contribution — so
+    // the details value cannot declare a source's relations, and a drill-down
+    // reading them would drift unseen. Refused until it can.
+    if (
+      s.reads.relations.length > 0 &&
+      s.metrics.some((m) => m.details !== undefined)
+    ) {
+      throw new Error(
+        `metrics: source "${s.source.id}" reads Postgres relations and serves a drill-down — the details value (a paged value) cannot declare a contributed source's reads yet, so its reads would go unchecked`,
+      );
+    }
     for (const impl of s.metrics) {
       const decl = impl.metric;
       assertOwned(s.source, decl.id, decl.source);
@@ -114,8 +129,20 @@ export function buildMetricRegistry(
     ),
   };
 
+  const reading = sources.filter((s) => s.reads.relations.length > 0);
+  const reads: SourceReads | null =
+    reading.length === 0
+      ? null
+      : {
+          relations: [...new Set(reading.flatMap((s) => s.reads.relations))],
+          reason: reading
+            .map((s) => `${s.source.id}: ${s.reads.reason}`)
+            .join(" · "),
+        };
+
   return {
     catalog,
+    reads,
     lookup: (id) => entries.get(id) ?? { kind: "unknown" },
     source: (id) => {
       const s = bySource.get(id);

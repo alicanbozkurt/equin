@@ -7,6 +7,7 @@ import type {
   MetricQuery,
   MetricResult,
 } from "../../core";
+import type { ValueReads } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import type { MetricRegistry } from "./registry";
 import { runDetails, runDetailsTotal, runQuery } from "./run";
 import type { SourceWatch } from "./source-watch";
@@ -25,6 +26,26 @@ import type { SourceWatch } from "./source-watch";
 
 /** A burst of source changes is one refetch per tuple. */
 const THROTTLE_MS = 1000;
+
+/**
+ * What the query and details values read: nothing whole, and every relation
+ * a source declares, notified through that source's `changes` (the source
+ * watch). A thunk over the registry, so the values bind once the sources are
+ * contributed.
+ */
+function sourceReads(registry: () => MetricRegistry): () => ValueReads {
+  return () => {
+    const reads = registry().reads;
+    return {
+      tables: [],
+      reason:
+        "nothing read whole: each source's relations reach a query through its own change signal",
+      ...(reads !== null && {
+        notified: { relations: reads.relations, reason: reads.reason },
+      }),
+    };
+  };
+}
 
 /** The catalog: fixed for the life of the process, so it is never notified. */
 export function catalogOptions(registry: () => MetricRegistry) {
@@ -65,6 +86,7 @@ export function queryOptions(
     changes: "notified" as const,
     loader: (query: MetricQuery): Promise<MetricResult> =>
       runQuery(registry(), query, new Date()),
+    reads: sourceReads(registry),
     throttleMs: THROTTLE_MS,
     whileSubscribed: watchMetric(registry, watch),
   };

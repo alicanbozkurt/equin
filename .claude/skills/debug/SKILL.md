@@ -131,6 +131,13 @@ the debris disproves it, the fix is `defineSupervisedJob`, a detached child a
 restart does not kill (how backups, builds, releases and DB forks run), not a
 smarter retry. → [`plugins/infra/plugins/jobs/plugins/supervised-job/CLAUDE.md`](../../../plugins/infra/plugins/jobs/plugins/supervised-job/CLAUDE.md)
 
+### Tests — slow, flaky, failing, or the suite / push gate got slower
+**Debug → Tests** (a file's status, duration per day, slowest cases, recent
+runs) and **Debug → Test health** (suite and push-gate wall time, run failure
+rate by who ran it, flake rate, stale share over time). Agents: `query_db` on
+`test_runs`, `test_file_daily`, `test_case_timings`, `test_health_samples` —
+ready queries in its Metrics section. → [`plugins/debug/plugins/tests/CLAUDE.md`](../../../plugins/debug/plugins/tests/CLAUDE.md)
+
 ## Cross-cutting tools (reach for these inside any branch)
 - **Logs** — per-worktree `~/.equin/worktrees/<wt>/logs/<channel>.jsonl`
   (survives restarts). `clientLog(channel, line)` to emit; `tail`/`cat` to read.

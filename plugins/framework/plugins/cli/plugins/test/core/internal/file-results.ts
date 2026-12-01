@@ -1,7 +1,9 @@
-import type { JunitSummary } from "./junit";
+import type { JunitCase, JunitSummary } from "./junit";
 import {
   TEST_FAILURE_DETAIL_MAX,
+  TEST_SLOW_CASES_PER_FILE,
   type TestCaseFailure,
+  type TestCaseTiming,
   type TestFileResult,
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
 import type { TestRunnerName } from "./test-status";
@@ -66,6 +68,7 @@ export function fileResults(input: RunnerHarvestInput): RunnerHarvest {
       throw new Error(`[test harvest] no digest for ${path}`);
     return d;
   };
+  const slowCasesOf = slowestCasesByFile(report.cases);
   const files: TestFileResult[] = [];
   for (const path of [...input.files].sort()) {
     const stats = report.byFile[path];
@@ -79,6 +82,7 @@ export function fileResults(input: RunnerHarvestInput): RunnerHarvest {
         cases: 0,
         failedCases: 0,
         durationMs: 0,
+        slowCases: [],
       });
       continue;
     }
@@ -90,6 +94,7 @@ export function fileResults(input: RunnerHarvestInput): RunnerHarvest {
       cases: stats.cases,
       failedCases: stats.failed,
       durationMs: stats.timeMs,
+      slowCases: slowCasesOf.get(path) ?? [],
     });
   }
   const failures: TestCaseFailure[] = report.failureDetails.map((f) => ({
@@ -99,4 +104,34 @@ export function fileResults(input: RunnerHarvestInput): RunnerHarvest {
     detail: f.detail.slice(0, TEST_FAILURE_DETAIL_MAX),
   }));
   return { files, failures, unattributed: false };
+}
+
+/**
+ * Each file's slowest timed cases, slowest first, at most
+ * {@link TEST_SLOW_CASES_PER_FILE}: which case of a slow file is slow. A case
+ * the report gave no time is left out — it cannot be ranked.
+ */
+function slowestCasesByFile(
+  cases: readonly JunitCase[],
+): Map<string, TestCaseTiming[]> {
+  const byFile = new Map<string, TestCaseTiming[]>();
+  for (const c of cases) {
+    if (c.timeMs === null) continue;
+    const timing: TestCaseTiming = {
+      caseId: c.caseId,
+      outcome: c.outcome,
+      durationMs: c.timeMs,
+    };
+    const list = byFile.get(c.file);
+    if (list === undefined) byFile.set(c.file, [timing]);
+    else list.push(timing);
+  }
+  for (const [file, list] of byFile)
+    byFile.set(
+      file,
+      list
+        .sort((a, b) => b.durationMs - a.durationMs)
+        .slice(0, TEST_SLOW_CASES_PER_FILE),
+    );
+  return byFile;
 }

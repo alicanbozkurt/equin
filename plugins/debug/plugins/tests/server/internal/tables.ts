@@ -2,6 +2,9 @@ import { index } from "drizzle-orm/pg-core";
 import { defineEntity } from "@plugins/infra/plugins/entities/server";
 import {
   testCaseFailuresEntityRef,
+  testCaseTimingsEntityRef,
+  testFileDailyEntityRef,
+  testHealthSamplesEntityRef,
   testCheckoutDigestsEntityRef,
   testDigestGenerationEntityRef,
   testFileResultsEntityRef,
@@ -55,3 +58,29 @@ const testFileStatus = defineEntity(testFileStatusEntityRef, {
   columns: { ownPassed: { default: 0 }, ownFailed: { default: 0 } },
 });
 export const _testFileStatus = testFileStatus.table;
+
+// The metrics' tables (Debug → Tests' Health section and a file's speed over
+// time). Written by the ingest (`test_file_daily`, `test_case_timings`) and
+// the status recompute (`test_health_samples`).
+
+const testFileDaily = defineEntity(testFileDailyEntityRef, {
+  primaryKey: "id",
+  indexes: (t) => [
+    // A file's days, newest first (its duration chart).
+    index("test_file_daily_path_day_idx").on(t.path, t.day.desc()),
+    index("test_file_daily_day_idx").on(t.day),
+  ],
+});
+export const _testFileDaily = testFileDaily.table;
+
+const testCaseTimings = defineEntity(testCaseTimingsEntityRef, {
+  primaryKey: "id",
+  indexes: (t) => [index("test_case_timings_path_idx").on(t.path)],
+});
+export const _testCaseTimings = testCaseTimings.table;
+
+const testHealthSamples = defineEntity(testHealthSamplesEntityRef, {
+  primaryKey: "id",
+  indexes: (t) => [index("test_health_samples_at_idx").on(t.at.desc())],
+});
+export const _testHealthSamples = testHealthSamples.table;

@@ -18,11 +18,12 @@ function record(opts: {
   }>;
 }): TestRunRecord {
   return {
-    v: 1,
+    v: 2,
     opId: opts.opId,
     repo: "/r",
     slug: opts.slug ?? "att-x",
     origin: "agent",
+    scope: "paths",
     head: null,
     treeHash: "t",
     startedAt: opts.startedAt,
@@ -37,6 +38,7 @@ function record(opts: {
       cases: f.cases ?? 3,
       failedCases: f.failed?.length ?? 0,
       durationMs: 100,
+      slowCases: null,
     })),
     failures: opts.files.flatMap((f) =>
       (f.failed ?? []).map((caseId) => ({

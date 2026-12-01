@@ -17,6 +17,10 @@ describe("formatValue", () => {
 
   it("seconds: the largest whole unit", () => {
     expect(formatValue("seconds", 42)).toBe("42s");
+    expect(formatValue("seconds", 0)).toBe("0s");
+    expect(formatValue("seconds", 0.2694)).toBe("269ms");
+    expect(formatValue("seconds", 2.5)).toBe("2.5s");
+    expect(formatValue("seconds", 2)).toBe("2s");
     expect(formatValue("seconds", 750)).toBe("12.5m");
     expect(formatValue("seconds", 12_600)).toBe("3.5h");
     expect(formatValue("seconds", 129_600)).toBe("1.5d");

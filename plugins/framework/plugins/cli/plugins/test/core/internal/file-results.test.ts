@@ -19,9 +19,71 @@ const report: JunitSummary = {
   failureDetails: [
     { file: "b.test.ts", caseId: "grp > x", message: "boom", detail: "stack" },
   ],
+  cases: [
+    { file: "a.test.ts", caseId: "fast", outcome: "passed", timeMs: 1 },
+    { file: "a.test.ts", caseId: "untimed", outcome: "passed", timeMs: null },
+    { file: "a.test.ts", caseId: "slow", outcome: "passed", timeMs: 9 },
+    { file: "b.test.ts", caseId: "grp > x", outcome: "failed", timeMs: 30 },
+    { file: "b.test.ts", caseId: "grp > y", outcome: "skipped", timeMs: 0 },
+  ],
 };
 
 describe("fileResults", () => {
+  test("each file keeps its timed cases, slowest first; an untimed one is left out", () => {
+    const r = fileResults({
+      runner: "bun:test",
+      files,
+      exitCode: 1,
+      wedged: false,
+      report,
+      digests,
+    });
+    expect(r.files.map((f) => [f.path, f.slowCases])).toEqual([
+      [
+        "a.test.ts",
+        [
+          { caseId: "slow", outcome: "passed", durationMs: 9 },
+          { caseId: "fast", outcome: "passed", durationMs: 1 },
+        ],
+      ],
+      [
+        "b.test.ts",
+        [
+          { caseId: "grp > x", outcome: "failed", durationMs: 30 },
+          { caseId: "grp > y", outcome: "skipped", durationMs: 0 },
+        ],
+      ],
+      ["c.test.ts", []],
+    ]);
+  });
+
+  test("a file keeps at most its 20 slowest cases", () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({
+      file: "a.test.ts",
+      caseId: `c${i}`,
+      outcome: "passed" as const,
+      timeMs: i,
+    }));
+    const r = fileResults({
+      runner: "bun:test",
+      files: ["a.test.ts"],
+      exitCode: 0,
+      wedged: false,
+      report: {
+        ...report,
+        failures: [],
+        files: ["a.test.ts"],
+        failureDetails: [],
+        cases: many,
+      },
+      digests,
+    });
+    const kept = r.files[0]!.slowCases!;
+    expect(kept).toHaveLength(20);
+    expect(kept[0]!.caseId).toBe("c24");
+    expect(kept.at(-1)!.caseId).toBe("c5");
+  });
+
   test("reported files are passed / failed; a missing one under a red runner is not-loaded", () => {
     const r = fileResults({
       runner: "bun:test",

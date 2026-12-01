@@ -11,12 +11,16 @@ import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
 import { createCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { defineWarmup } from "@plugins/infra/plugins/warmup/server";
 import {
-  TEST_RUN_RECORD_VERSION,
-  TestRunRecordSchema,
+  parseTestRunRecord,
   testRunRecordOpId,
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
 import { testRunRecordsDir } from "@plugins/framework/plugins/cli/plugins/test/data-dirs";
-import { ingestedOpIds, ingestRunRecord, testRunsIngested } from "../../server";
+import {
+  ingestedOpIds,
+  ingestRunRecord,
+  testMetricsChanged,
+  testRunsIngested,
+} from "../../server";
 
 // The harvest's ingest on THIS backend: every `./equin test` run on the host
 // leaves a record in the host-global records dir; each serving backend reads
@@ -92,23 +96,19 @@ export async function ingestPass(dir: string): Promise<IngestPassResult> {
       result.malformed++;
       continue;
     }
-    if (
-      typeof json === "object" &&
-      json !== null &&
-      (json as { v?: unknown }).v !== TEST_RUN_RECORD_VERSION
-    ) {
+    const parsed = parseTestRunRecord(json);
+    if (parsed.kind === "newer") {
       result.skipped++;
       continue;
     }
-    const parsed = TestRunRecordSchema.safeParse(json);
-    if (!parsed.success) {
-      malformed(path, parsed.error.message);
+    if (parsed.kind === "malformed") {
+      malformed(path, parsed.error);
       result.malformed++;
       continue;
     }
-    if (await ingestRunRecord(db, parsed.data, runtimeNamespace())) {
+    if (await ingestRunRecord(db, parsed.record, runtimeNamespace())) {
       result.ingested++;
-      if (parsed.data.files.some((f) => f.outcome !== "passed"))
+      if (parsed.record.files.some((f) => f.outcome !== "passed"))
         result.withFailures++;
     }
   }
@@ -129,7 +129,10 @@ const passes = createCoalescer({
   name: "tests.ingest-passes",
   run: () =>
     runTracked("tests:ingest-pass", async () => {
-      const { withFailures } = await ingestPass(testRunRecordsDir.path);
+      const { ingested, withFailures } = await ingestPass(
+        testRunRecordsDir.path,
+      );
+      if (ingested > 0) testMetricsChanged();
       if (withFailures > 0) await testRunsIngested.emit({ withFailures });
     }),
 });

@@ -343,6 +343,12 @@
       "parent": "debug-tests"
     },
     {
+      "paneId": "debug-test-health",
+      "segment": "test-health",
+      "appIndex": false,
+      "parent": null
+    },
+    {
       "paneId": "debug-tests",
       "segment": "tests;status",
       "appIndex": false,

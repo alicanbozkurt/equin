@@ -22,8 +22,13 @@ export const TEST_RUNNERS = ["bun:test", "vitest"] as const;
 export type TestRunner = (typeof TEST_RUNNERS)[number];
 export const TEST_OUTCOMES = ["passed", "failed", "not-loaded"] as const;
 export type TestOutcome = (typeof TEST_OUTCOMES)[number];
-export const TEST_ORIGINS = ["agent", "run-now", "idle"] as const;
+export const TEST_ORIGINS = ["agent", "run-now", "idle", "push"] as const;
 export type TestOrigin = (typeof TEST_ORIGINS)[number];
+/** What a run was asked to test: every test file, or the paths it was given. */
+export const TEST_RUN_SCOPES = ["all", "paths"] as const;
+export type TestRunScope = (typeof TEST_RUN_SCOPES)[number];
+export const TEST_CASE_OUTCOMES = ["passed", "failed", "skipped"] as const;
+export type TestCaseOutcome = (typeof TEST_CASE_OUTCOMES)[number];
 
 const runnerField = () =>
   enumTextField(TEST_RUNNERS, {
@@ -44,13 +49,24 @@ const originOptions = {
   agent: { label: "Agent run" },
   "run-now": { label: "Run now" },
   idle: { label: "Test runner" },
+  push: { label: "Push gate" },
 } as const;
+
+/** Labels of the run origins, for any surface that names one. */
+export const TEST_ORIGIN_LABELS: Record<TestOrigin, string> = {
+  agent: originOptions.agent.label,
+  "run-now": originOptions["run-now"].label,
+  idle: originOptions.idle.label,
+  push: originOptions.push.label,
+};
 
 /** One harvested `./equin test` run (its record, minus the per-file rows). */
 export const testRunFields = {
   opId: textField(),
   slug: textField(),
   origin: enumTextField(TEST_ORIGINS),
+  /** Null for a run recorded before runs said (a v1 record). */
+  scope: nullable(enumTextField(TEST_RUN_SCOPES)),
   repo: textField(),
   headSha: nullable(textField()),
   treeHash: textField(),
@@ -122,6 +138,94 @@ export const testCaseFailuresEntityRef = entityRef(
   "test_case_failures",
   testCaseFailureFields,
 );
+
+/**
+ * One file's runs on one UTC day, every origin: how many, how many passed, and
+ * the durations of the ones that passed (a failing run can stop early, a
+ * not-loaded one ran nothing — neither says how long the file takes). `min`
+ * is the speed least moved by a loaded host. `id` is `<day>:<path>`. Kept
+ * {@link TEST_METRICS_KEPT_DAYS} days.
+ */
+export const testFileDailyFields = {
+  id: externalIdField({
+    reason:
+      "derived, not minted: `<YYYY-MM-DD>:<path>`, the row's natural key (one file, one UTC day)",
+  }),
+  path: textField({ label: "File" }),
+  /** The UTC day's start. */
+  day: dateField({ label: "Day" }),
+  runs: intField({ label: "Runs" }),
+  passed: intField({ label: "Passed" }),
+  /** Failed or did not load. */
+  failed: intField({ label: "Failed" }),
+  /** Over the passed runs; null when none passed. */
+  minMs: nullable(durationField({ label: "Fastest" })),
+  maxMs: nullable(durationField({ label: "Slowest" })),
+  sumMs: nullable(intField()),
+} satisfies FieldsRecord;
+export const testFileDailyEntityRef = entityRef(
+  "test_file_daily",
+  testFileDailyFields,
+);
+
+/**
+ * The latest timing of each case of a file, from THIS checkout's own runs
+ * only (on main: main's code — never an agent's run of its edits), and only
+ * the file's slowest cases a run kept (`TEST_SLOW_CASES_PER_FILE`). A file's
+ * rows are replaced whenever an own run of it passes or fails. `id` is the
+ * sha-256 of (path, caseId).
+ */
+export const testCaseTimingFields = {
+  id: externalIdField({
+    reason:
+      "derived, not minted: the sha-256 of (path, caseId), the case's natural key",
+  }),
+  path: textField({ label: "File" }),
+  caseId: textField({ label: "Case" }),
+  outcome: enumTextField(TEST_CASE_OUTCOMES, {
+    label: "Outcome",
+    options: {
+      passed: { label: "Passed", variant: "success" },
+      failed: { label: "Failed", variant: "failed" },
+      skipped: { label: "Skipped", variant: "muted" },
+    },
+  }),
+  durationMs: durationField({ label: "Duration" }),
+  opId: textField(),
+  digest: textField(),
+  ranAt: dateField({ label: "Ran" }),
+} satisfies FieldsRecord;
+export const testCaseTimingsEntityRef = entityRef(
+  "test_case_timings",
+  testCaseTimingFields,
+);
+
+/**
+ * How many checkout test files had each status, from `at` until the next
+ * sample: written by `recomputeFileStatus` only when the counts changed, so
+ * the flake rate and stale share can be read at any past instant. Kept
+ * {@link TEST_METRICS_KEPT_DAYS} days.
+ */
+export const testHealthSampleFields = {
+  id: externalIdField({
+    reason:
+      "derived, not minted: `<at ISO>:<counts>`, unique per sample (two samples of the same counts at the same instant are one)",
+  }),
+  at: dateField(),
+  files: intField(),
+  passing: intField(),
+  failing: intField(),
+  flaky: intField(),
+  stale: intField(),
+  never: intField(),
+} satisfies FieldsRecord;
+export const testHealthSamplesEntityRef = entityRef(
+  "test_health_samples",
+  testHealthSampleFields,
+);
+
+/** How long the metric tables (runs, file days, health samples) are kept. */
+export const TEST_METRICS_KEPT_DAYS = 90;
 
 /** Each test file of this checkout, with its digest NOW (`./equin test-digest`). */
 export const testCheckoutDigestFields = {

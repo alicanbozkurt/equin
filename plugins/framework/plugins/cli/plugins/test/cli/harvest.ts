@@ -22,6 +22,7 @@ import {
   testRunRecordFileName,
   type TestRunOrigin,
   type TestRunRecord,
+  type TestRunScope,
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
 import { testRunRecordsDir } from "../data-dirs";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
@@ -38,6 +39,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export interface HarvestStart {
   origin: TestRunOrigin;
+  scope: TestRunScope;
   digests: Map<string, string>;
   startedAt: string;
 }
@@ -66,6 +68,7 @@ function harvestFailed(what: string, err: unknown): void {
 export async function startHarvest(
   root: AppPath,
   files: readonly string[],
+  scope: TestRunScope,
 ): Promise<{ ok: true; start: HarvestStart } | { ok: false }> {
   try {
     const startedAt = new Date().toISOString();
@@ -82,6 +85,7 @@ export async function startHarvest(
       ok: true,
       start: {
         origin,
+        scope,
         startedAt,
         digests: new Map([...digests].map(([f, d]) => [f, d.digest])),
       },
@@ -155,6 +159,7 @@ export async function finishHarvest(opts: {
       repo: opts.root,
       slug: opts.slug,
       origin: start.origin,
+      scope: start.scope,
       head: rev.exitCode === 0 ? rev.stdout.trim() : null,
       treeHash: opts.treeHashBefore,
       startedAt: start.startedAt,

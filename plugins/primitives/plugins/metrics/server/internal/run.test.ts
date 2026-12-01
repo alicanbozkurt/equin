@@ -43,6 +43,7 @@ const top = defineBreakdown(src, {
 const seenParams: unknown[] = [];
 const source: SourceImpl = {
   source: src,
+  reads: { relations: [], reason: "in memory: reads no relation" },
   metrics: [
     serveMetric(done, {
       evaluate: async ({ intervals, split, params }) => {
@@ -125,6 +126,7 @@ describe("registry build", () => {
       buildMetricRegistry([
         {
           source: src,
+          reads: { relations: [], reason: "in memory: reads no relation" },
           metrics: [serveMetric(done, { evaluate: async () => [] })],
         },
       ]),

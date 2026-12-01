@@ -48,6 +48,7 @@ function fakeSource() {
   };
   const source: SourceImpl = {
     source: src,
+    reads: { relations: [], reason: "in memory: reads no relation" },
     metrics: [
       serveMetric(done, {
         evaluate: async ({ intervals, split }) =>
@@ -252,7 +253,11 @@ describe("a refused question", () => {
 
 describe("source watch", () => {
   test("a source with no `changes` watches nothing", () => {
-    const watch = createSourceWatch(() => ({ source: src, metrics: [] }));
+    const watch = createSourceWatch(() => ({
+      source: src,
+      metrics: [],
+      reads: { relations: [], reason: "in memory: reads no relation" },
+    }));
     const release = watch.acquire("fake", () => {
       throw new Error("never notified");
     });

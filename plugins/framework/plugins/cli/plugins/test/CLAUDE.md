@@ -203,7 +203,9 @@ queueing for a grant, writes its own record (the leader's runners,
 - Core:
   - Uses:
     - `framework/cli/test/record.TEST_FAILURE_DETAIL_MAX`
+    - `framework/cli/test/record.TEST_SLOW_CASES_PER_FILE`
     - `framework/cli/test/record.TestCaseFailure`
+    - `framework/cli/test/record.TestCaseTiming`
     - `framework/cli/test/record.TestFileResult`
     - `infra/paths.pruneWorktreeTestArtifactsSync`
     - `infra/paths.worktreeArtifacts`

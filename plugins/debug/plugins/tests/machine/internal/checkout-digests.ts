@@ -20,6 +20,7 @@ import {
   _testDigestGeneration,
   recomputeFileStatus,
   testDigestsSettled,
+  testMetricsChanged,
 } from "../../server";
 import { testDigestsDir } from "../../data-dirs";
 
@@ -133,6 +134,7 @@ export const checkoutDigestsJob = defineSupervisedJob({
       });
       await recomputeFileStatus(tx, moved, runtimeNamespace());
     });
+    testMetricsChanged();
     await testDigestsSettled.emit({ outcome: "computed" });
   },
 });

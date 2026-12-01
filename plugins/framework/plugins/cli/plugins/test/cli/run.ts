@@ -651,7 +651,12 @@ const run: CliAction<[string[]], object> = async (paths) => {
   const treeHash = await computeTreeHash(root);
   // The harvest's digests (Debug → Tests), before the op and before either
   // runner starts, so no file changes mid-graph. Never fails the run.
-  const harvest = await startHarvest(root, [...found]);
+  // `all`: no paths given — the whole suite.
+  const harvest = await startHarvest(
+    root,
+    [...found],
+    paths.length > 0 ? "paths" : "all",
+  );
 
   const outcome = await withDirectOp(
     "test",

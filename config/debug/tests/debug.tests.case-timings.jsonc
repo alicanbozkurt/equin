@@ -1,0 +1,9 @@
+// @hash 6ec84829688d
+{
+  "views": [
+    { "id": "slowest", "name": "Slowest", "view": { "type": "table", "sort": [{ "fieldId": "durationMs", "direction": "desc" }] } }
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

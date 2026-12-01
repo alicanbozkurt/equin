@@ -49,6 +49,18 @@ export interface SqlLevelSpec<P> extends SqlCommon<P> {
   start: SQL;
   /** When it closes; NULL = still open. */
   end: SQL;
+  /**
+   * The aggregate over the rows open at an interval's end; defaults to
+   * sql`count(*)` (how many are open). A sampled value — rows that each hold
+   * a reading from `start` until the next one — reads the one open row, e.g.
+   * sql`max(s.flaky)`.
+   */
+  agg?: SQL;
+  /**
+   * The value of an interval with no open row: 0 for a count (the default);
+   * null for a sampled value, which is not known before its first sample.
+   */
+  empty?: 0 | null;
 }
 
 /** Aggregate rows by the interval their `time` falls in. */
@@ -62,13 +74,17 @@ export function sqlFlow<P>(spec: SqlFlowSpec<P>): MetricEvaluate<P> {
     });
 }
 
-/** Count the rows open at each interval's end: opened before it, not closed before it. */
+/**
+ * Aggregate the rows open at each interval's end — opened before it, not
+ * closed before it: by default, how many there are.
+ */
 export function sqlLevel<P>(spec: SqlLevelSpec<P>): MetricEvaluate<P> {
   return (ctx) =>
     run(spec, ctx, {
       on: sql`${spec.start} < iv.e AND (${spec.end} IS NULL OR ${spec.end} >= iv.e)`,
-      agg: sql`count(*)`,
-      empty: 0,
+      agg: spec.agg ?? sql`count(*)`,
+      // Not `??`: an explicit null is the answer, not a missing one.
+      empty: spec.empty === undefined ? 0 : spec.empty,
     });
 }
 

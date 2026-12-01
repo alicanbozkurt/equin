@@ -16,10 +16,13 @@ import { z } from "zod";
  * runner that exited non-zero is `not-loaded`; a runner that wedged or wrote
  * no report contributes NO file rows (its failure stays on the run).
  */
-export const TEST_RUN_RECORD_VERSION = 1;
+export const TEST_RUN_RECORD_VERSION = 2;
 
-/** Who started the run (`EQUIN_TEST_ORIGIN`; unset = an agent typed it). */
-export const TEST_RUN_ORIGINS = ["agent", "run-now", "idle"] as const;
+/**
+ * Who started the run (`EQUIN_TEST_ORIGIN`; unset = an agent typed it).
+ * `push` = the push test gate (`push/plugins/test-gate`).
+ */
+export const TEST_RUN_ORIGINS = ["agent", "run-now", "idle", "push"] as const;
 export const TestRunOriginSchema = z.enum(TEST_RUN_ORIGINS);
 export type TestRunOrigin = z.infer<typeof TestRunOriginSchema>;
 
@@ -28,6 +31,26 @@ export const TestFileOutcomeSchema = z.enum(TEST_FILE_OUTCOMES);
 export type TestFileOutcome = z.infer<typeof TestFileOutcomeSchema>;
 
 const RunnerSchema = z.enum(["bun:test", "vitest"]);
+
+/**
+ * What the run was asked to test: `all` = every test file (the command got no
+ * paths — a full suite), `paths` = the paths it was given. Null on a v1
+ * record, which did not say.
+ */
+export const TEST_RUN_SCOPES = ["all", "paths"] as const;
+export const TestRunScopeSchema = z.enum(TEST_RUN_SCOPES);
+export type TestRunScope = z.infer<typeof TestRunScopeSchema>;
+
+/** A file's slowest cases a record keeps (of those its report timed). */
+export const TEST_SLOW_CASES_PER_FILE = 20;
+
+export const TestCaseTimingSchema = z.object({
+  /** `<suite> > … > <case>`, below the file. */
+  caseId: z.string(),
+  outcome: z.enum(["passed", "failed", "skipped"]),
+  durationMs: z.number().int().nonnegative(),
+});
+export type TestCaseTiming = z.infer<typeof TestCaseTimingSchema>;
 
 /** A failing case's detail is cut to this many characters. */
 export const TEST_FAILURE_DETAIL_MAX = 4096;
@@ -40,6 +63,14 @@ export const TestFileResultSchema = z.object({
   cases: z.number().int().nonnegative(),
   failedCases: z.number().int().nonnegative(),
   durationMs: z.number().int().nonnegative(),
+  /**
+   * The file's slowest timed cases, slowest first (at most
+   * {@link TEST_SLOW_CASES_PER_FILE}). Null on a v1 record, which kept none.
+   */
+  slowCases: z
+    .array(TestCaseTimingSchema)
+    .max(TEST_SLOW_CASES_PER_FILE)
+    .nullable(),
 });
 export type TestFileResult = z.infer<typeof TestFileResultSchema>;
 
@@ -60,6 +91,7 @@ export const TestRunRecordSchema = z.object({
   /** The namespace (worktree slug) the run ran in. */
   slug: z.string(),
   origin: TestRunOriginSchema,
+  scope: TestRunScopeSchema.nullable(),
   head: z.string().nullable(),
   treeHash: z.string(),
   startedAt: z.string(),
@@ -80,6 +112,56 @@ export const TestRunRecordSchema = z.object({
   failures: z.array(TestCaseFailureSchema),
 });
 export type TestRunRecord = z.infer<typeof TestRunRecordSchema>;
+
+/**
+ * A v1 record (before the run's scope, the `push` origin and case timings):
+ * read as a v2 one that says nothing about them (`scope` and `slowCases`
+ * null — not known, never guessed).
+ */
+const TestRunRecordV1Schema = TestRunRecordSchema.omit({ scope: true }).extend({
+  v: z.literal(1),
+  origin: z.enum(["agent", "run-now", "idle"]),
+  files: z.array(TestFileResultSchema.omit({ slowCases: true })),
+});
+
+export type ParsedTestRunRecord =
+  | { kind: "record"; record: TestRunRecord }
+  /** A newer writer's record: left for a newer reader, never an error. */
+  | { kind: "newer" }
+  | { kind: "malformed"; error: string };
+
+/**
+ * The ONE reader of a record's JSON (Debug → Tests' ingest, main-standing):
+ * this version, or v1 upgraded; a newer version is `newer`; anything else is
+ * `malformed`.
+ */
+export function parseTestRunRecord(json: unknown): ParsedTestRunRecord {
+  const v =
+    typeof json === "object" && json !== null
+      ? (json as { v?: unknown }).v
+      : undefined;
+  if (typeof v === "number" && v > TEST_RUN_RECORD_VERSION)
+    return { kind: "newer" };
+  if (v === 1) {
+    const parsed = TestRunRecordV1Schema.safeParse(json);
+    if (!parsed.success)
+      return { kind: "malformed", error: parsed.error.message };
+    const r = parsed.data;
+    return {
+      kind: "record",
+      record: {
+        ...r,
+        v: TEST_RUN_RECORD_VERSION,
+        scope: null,
+        files: r.files.map((f) => ({ ...f, slowCases: null })),
+      },
+    };
+  }
+  const parsed = TestRunRecordSchema.safeParse(json);
+  return parsed.success
+    ? { kind: "record", record: parsed.data }
+    : { kind: "malformed", error: parsed.error.message };
+}
 
 /**
  * The file a test record is stored at, inside the records dir: `<opId>.json`.

@@ -1,5 +1,7 @@
 import { defineServerContribution } from "@plugins/framework/plugins/server-core/core";
+import type { PgView } from "drizzle-orm/pg-core";
 import type { LiveKeyRange } from "@plugins/network/plugins/live/core";
+import type { RoutedSource } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import type {
   BreakdownDecl,
   BreakdownEvaluate,
@@ -97,10 +99,23 @@ export function serveBreakdown<B extends BreakdownDecl>(
   };
 }
 
+/**
+ * The Postgres relations a source's evaluators read. Their changes reach the
+ * metrics values through the source's own `changes`, never the change feed:
+ * declared so the live runtime's undeclared-read guard holds every read to
+ * what the source claims. `relations: []` for a source that reads none.
+ */
+export interface SourceReads {
+  relations: readonly (RoutedSource | PgView)[];
+  /** What changes them, and how that reaches `changes`. */
+  reason: string;
+}
+
 export interface SourceImpl {
   source: MetricSourceDecl;
   metrics: readonly MetricImpl[];
   breakdowns?: readonly BreakdownImpl[];
+  reads: SourceReads;
   /**
    * What makes this source's numbers stale: subscribe `bump` to it and return
    * the unsubscribe. Runs only while a tab holds a query or drill-down of the

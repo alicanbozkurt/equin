@@ -2,13 +2,16 @@ import { asc, desc, getTableColumns, inArray, sql } from "drizzle-orm";
 import {
   deriveStatus,
   STATUS_HISTORY_MAX,
+  TEST_STATUSES,
   type StatusHistoryEntry,
+  type TestStatus,
 } from "../../core";
 import { chunked, type DbExec } from "./db-exec";
 import {
   _testCheckoutDigests,
   _testFileResults,
   _testFileStatus,
+  _testHealthSamples,
 } from "./tables";
 
 // Rows per INSERT / IN list: well under Postgres' 65,535 bind parameters.
@@ -31,7 +34,8 @@ const UPSERT_SET = Object.fromEntries(
  * row whose file is no longer in the checkout is deleted. The ONLY writer of
  * the table, so it can never disagree with the results it is derived from
  * — called after every ingested record (its files) and every new set of
- * checkout digests (all).
+ * checkout digests (all). Then samples the status counts
+ * (`test_health_samples`) when they changed.
  */
 export async function recomputeFileStatus(
   exec: DbExec,
@@ -179,5 +183,49 @@ export async function recomputeFileStatus(
       deleted += gone.length;
     }
   }
+  await sampleHealth(exec);
   return { upserted: rows.length, deleted };
+}
+
+type StatusCounts = Record<TestStatus, number>;
+
+/**
+ * Record how many checkout files have each status, when that differs from the
+ * latest sample: the status over time, which `test_file_status` (now only)
+ * does not keep — what the flake rate and stale share read at a past instant.
+ * Driven by the recompute, so a sample exists exactly when the counts moved.
+ */
+async function sampleHealth(exec: DbExec): Promise<void> {
+  const counted = await exec
+    .select({
+      status: _testFileStatus.status,
+      n: sql`count(*)::int`.mapWith(Number),
+    })
+    .from(_testFileStatus)
+    .groupBy(_testFileStatus.status);
+  const counts = Object.fromEntries(
+    TEST_STATUSES.map((s) => [s, 0]),
+  ) as StatusCounts;
+  for (const r of counted) counts[r.status] = r.n;
+  const [latest] = await exec
+    .select()
+    .from(_testHealthSamples)
+    .orderBy(desc(_testHealthSamples.at))
+    .limit(1);
+  if (
+    latest !== undefined &&
+    TEST_STATUSES.every((s) => latest[s] === counts[s])
+  )
+    return;
+  const at = new Date();
+  const files = TEST_STATUSES.reduce((sum, s) => sum + counts[s], 0);
+  await exec
+    .insert(_testHealthSamples)
+    .values({
+      id: `${at.toISOString()}:${TEST_STATUSES.map((s) => counts[s]).join(",")}`,
+      at,
+      files,
+      ...counts,
+    })
+    .onConflictDoNothing();
 }
