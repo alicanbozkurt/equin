@@ -64094,6 +64094,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reports/popover-anchor-lost`
           - `reports/render-loop`
           - `tasks/task-source-url`
+          - `tasks/task-title`
           - `wish/element-picker`
       - Core:
         - Exports (types):
@@ -71238,6 +71239,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/text/config.textField`
           - `infra/entity-extensions.defineExtensionShape`
           - `network/live.exposedColumns`
+          - `primitives/ui-context.splitUiContext`
+          - `primitives/ui-context.uiContextLabel`
           - `tasks/tasks-core.tasksEntityRef`
         - Exports (types): `TaskShortTitle`
         - Exports (values):

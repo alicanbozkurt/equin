@@ -37,7 +37,6 @@ import {
   record,
   recordedCursor,
   recordedKeyCaps,
-  recordedSfx,
   runFilm,
   sequence,
   shape,
@@ -357,7 +356,7 @@ function buildFilm(slug: string, dir: string): Composition {
       ]),
       black(fade(duration - LOOP_FADE, LOOP_FADE)),
     ],
-    audio: { sfx: recordedSfx(m, slug) },
+    // No sound: a tip plays silent on its page, so the kit mixes none.
   };
 }
 

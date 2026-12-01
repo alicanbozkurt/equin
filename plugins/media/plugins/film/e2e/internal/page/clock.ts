@@ -17,6 +17,11 @@
 // worker port with no reply yet, images not decoded, fonts
 // loading, the DOM still changing — the recorder waits on it, clock frozen,
 // before it captures a frame.
+//
+// Live pace (`pace(speed)`): while on, a socket's messages (a WebSocket's,
+// or a SharedWorker port's — where an app shares one socket across tabs) are
+// held at arrival and delivered on the virtual clock as far apart as they came in
+// real time (÷ speed), so a slow peer (an agent) is not compressed to a blink.
 
 export interface ClockBusy {
   /**
@@ -46,6 +51,14 @@ export interface FilmClockApi {
   /** Scrub every animation to the current virtual time (new ones are born now). Then wait two real frames. */
   flush(): Promise<void>;
   busy(): ClockBusy;
+  /**
+   * Live pace (see `Recorder.livePace`): from now, every message a page
+   * WebSocket or SharedWorker port receives is held, then delivered on the virtual clock at the
+   * pace it arrived in real time, divided by `speed` — a reply that came 9 s
+   * after this call reaches the app 9 / `speed` s of virtual time after it.
+   * `null` delivers whatever is still held, at once, and ends the pacing.
+   */
+  pace(speed: number | null): void;
   /** Virtual ms since `start()`. */
   elapsed(): number;
   virtual(): boolean;
@@ -529,6 +542,58 @@ export function installClock(): void {
     lastSend = N.perfNow();
     lastSent = `${channel}: ${describeMessage(data)}`;
   };
+  // ------------------------------------------------------- live pace ----
+  // A peer outside the page (an agent working on the server) runs in real
+  // time, which the recorder compresses ~10× (a frame costs far more than
+  // 1/fps to capture): its updates would land in a blink. While pacing, a
+  // socket's messages are held at arrival and handed to the app on the
+  // virtual clock, as far apart as they really came (÷ speed).
+  interface Held {
+    /** The WebSocket or SharedWorker port it came on. */
+    channel: EventTarget;
+    event: MessageEvent;
+    /** Real ms after pacing started that it arrived. */
+    at: number;
+  }
+  let pacing: { speed: number; realStart: number; vtStart: number } | null =
+    null;
+  const held: Held[] = [];
+  /** The re-dispatched copies: let through to the app. */
+  const released = new WeakSet<Event>();
+  const release = (h: Held): void => {
+    const e = new MessageEvent("message", {
+      data: h.event.data,
+      origin: h.event.origin,
+      lastEventId: h.event.lastEventId,
+      ports: [...h.event.ports],
+    });
+    released.add(e);
+    h.channel.dispatchEvent(e);
+  };
+  const releaseDue = (): void => {
+    if (pacing === null) return;
+    const virtualMs = vt - pacing.vtStart;
+    for (;;) {
+      const next = held[0];
+      if (next === undefined || next.at / pacing.speed > virtualMs) return;
+      held.shift();
+      release(next);
+    }
+  };
+  /**
+   * The first listener on every socket and SharedWorker port (added at
+   * construction, before the app can add one — an `onmessage` set later
+   * comes after it): a message held while pacing goes no further now; a
+   * released copy, or any message while not pacing, is received.
+   */
+  const onSocketMessage = (channel: EventTarget, e: MessageEvent): void => {
+    if (pacing !== null && !released.has(e)) {
+      held.push({ channel, event: e, at: N.perfNow() - pacing.realStart });
+      e.stopImmediatePropagation();
+      return;
+    }
+    onRecv();
+  };
   const NativeWS = window.WebSocket;
   const wsSend = NativeWS.prototype.send;
   NativeWS.prototype.send = function (
@@ -541,13 +606,22 @@ export function installClock(): void {
   w.WebSocket = new Proxy(NativeWS, {
     construct(target, args: unknown[], nt) {
       const s = Reflect.construct(target, args, nt) as WebSocket;
-      s.addEventListener("message", onRecv);
+      s.addEventListener("message", (e) => onSocketMessage(s, e));
       return s;
     },
   });
   /** A worker's port: what the page sends it and what comes back are channel traffic. */
-  const watchPort = (port: MessagePort | Worker, channel: string): void => {
-    port.addEventListener("message", onRecv);
+  const watchPort = (
+    port: MessagePort | Worker,
+    channel: string,
+    /** A socket relay (a SharedWorker's port): paced like a socket. A dedicated worker is the page's own work. */
+    socketRelay: boolean,
+  ): void => {
+    if (socketRelay)
+      port.addEventListener("message", (e) =>
+        onSocketMessage(port, e as MessageEvent),
+      );
+    else port.addEventListener("message", onRecv);
     const post = port.postMessage.bind(port) as (...a: unknown[]) => void;
     (
       port as unknown as { postMessage: (...a: unknown[]) => void }
@@ -560,7 +634,7 @@ export function installClock(): void {
     w.SharedWorker = new Proxy(window.SharedWorker, {
       construct(target, args: unknown[], nt) {
         const sw = Reflect.construct(target, args, nt) as SharedWorker;
-        watchPort(sw.port, `SharedWorker ${String(args[0])}`);
+        watchPort(sw.port, `SharedWorker ${String(args[0])}`, true);
         return sw;
       },
     });
@@ -568,7 +642,7 @@ export function installClock(): void {
   w.Worker = new Proxy(window.Worker, {
     construct(target, args: unknown[], nt) {
       const wk = Reflect.construct(target, args, nt) as Worker;
-      watchPort(wk, `Worker ${String(args[0])}`);
+      watchPort(wk, `Worker ${String(args[0])}`, false);
       return wk;
     },
   });
@@ -627,6 +701,9 @@ export function installClock(): void {
     step(ms) {
       if (!isVirtual) throw new Error("film clock: step() before start()");
       runDue(vt + ms);
+      // Held socket messages now due reach the app before the frame's rAF
+      // turn, so it draws them in this frame.
+      releaseDue();
       const due = [...rafs.values()];
       rafs.clear();
       for (const cb of due) {
@@ -673,7 +750,10 @@ export function installClock(): void {
         }
       }
       return {
-        awaitingReplyMs: lastSend > lastRecv ? now - lastSend : null,
+        // While pacing, a reply is meant to come later, on the virtual
+        // clock: a frame does not wait for it.
+        awaitingReplyMs:
+          pacing === null && lastSend > lastRecv ? now - lastSend : null,
         sinceSendMs: now - lastSend,
         lastSent,
         sinceReceiveMs: now - lastRecv,
@@ -681,6 +761,17 @@ export function installClock(): void {
         fontsLoading: document.fonts.status === "loading",
         sinceMutationMs: now - lastMutation,
       };
+    },
+    pace(speed) {
+      if (!isVirtual) throw new Error("film clock: pace() before start()");
+      if (speed === null) {
+        pacing = null;
+        for (const h of held.splice(0)) release(h);
+        return;
+      }
+      if (!(speed > 0))
+        throw new Error(`film clock: pace(${speed}): a speed above 0`);
+      pacing = { speed, realStart: N.perfNow(), vtStart: vt };
     },
     elapsed: () => vt - startVt,
     virtual: () => isVirtual,

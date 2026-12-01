@@ -46,10 +46,10 @@ the real app, recorded frame-exact by media/film's recorder (virtual clock,
 eased hand, 60 fps, 1280×720 CSS px at 3× so a 2× push-in stays sharp),
 rendered at 1920×1080 60 fps with the pointer drawn, a key cap beside it while
 a click holds a modifier, the camera's push-ins, and a fade from and to black
-(the page loops the video). Every render is a new version in
+(the page loops the video) — and no sound: a tip plays silent, so the kit
+mixes none. Every render is a new version in
 `~/Downloads/tips/`: `<slug>-v<N>.mp4` and `<slug>-v<N>-web.mp4` — **the
-`-web.mp4` is the file a tip carries** (H.264, ≤2.5 Mbit/s, faststart; muted
-on the page anyway).
+`-web.mp4` is the file a tip carries** (H.264, ≤2.5 Mbit/s, faststart).
 
 **Never the user's records.** A tip is recorded on this checkout's
 `promo-film` composition: the whole app on its own database, holding the

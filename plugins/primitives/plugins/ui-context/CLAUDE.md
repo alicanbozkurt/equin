@@ -319,6 +319,7 @@ marker is *additive* alongside it; nothing here reads or writes it.
     - `reports/popover-anchor-lost`
     - `reports/render-loop`
     - `tasks/task-source-url`
+    - `tasks/task-title`
     - `wish/element-picker`
 - Core:
   - Exports (types):

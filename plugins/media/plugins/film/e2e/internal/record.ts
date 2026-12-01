@@ -87,6 +87,18 @@ export interface Recorder {
    */
   clockRate(rate: number, opts?: { over?: number }): void;
   /**
+   * Live pace: from now, what the page's WebSockets (and SharedWorker ports, a shared socket's relay) receive reaches the app
+   * at the pace it really arrived (÷ `speed`), on film time — not in the very
+   * next frame. The recorder spends far longer than 1/fps on a frame, so a
+   * peer working in real time (an agent answering on the server) otherwise
+   * lands at once: 10 s of real work in under a second of film. Each message
+   * is held when it arrives and handed to the app once the film has run its
+   * real delay ÷ `speed` since this call; frames meanwhile do not wait for
+   * socket replies. `null` hands over whatever is still held and ends it
+   * (so does the end of the script). Logged as `input.pace` (`[t, speed]`).
+   */
+  livePace(speed: number | null): Promise<void>;
+  /**
    * Glide the pointer to a target (hover states follow it): ONE eased
    * gesture. `via` are points the path passes through on the way (a hand
    * curving around something it must not hover) — still one movement, one
@@ -666,6 +678,12 @@ export async function record(
       } else rateRamp = { from: rate, to, frames, done: 0 };
       (log.rate ??= []).push([tNow(), to]);
     },
+    async livePace(speed) {
+      if (speed !== null && !(speed > 0))
+        throw new Error(`record: livePace(${speed}): a speed above 0, or null`);
+      await page.evaluate((s) => window.__filmClock?.pace(s), speed);
+      (log.pace ??= []).push([tNow(), speed]);
+    },
     async move(target, o = {}) {
       await glide(target, o);
     },
@@ -944,6 +962,8 @@ export async function record(
     await settle();
     await page.evaluate(() => window.__filmClock?.start());
     await script(rec);
+    // A pacing left on would hold the page's messages past the take.
+    await page.evaluate(() => window.__filmClock?.pace(null));
   } finally {
     writeFileSync(
       join(opts.dir, `${opts.name}.timing.json`),

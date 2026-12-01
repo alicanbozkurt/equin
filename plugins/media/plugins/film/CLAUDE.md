@@ -123,6 +123,16 @@ whichever page renders it. So any split gives the same pictures.
   duration the script gives (holds, moves, scrolls, a click's dwell) is page
   time, so the page, the camera and the hand slow together, still one fresh
   frame per 1/fps — never a repeated frame. Logged as `input.rate`.
+- **Live pace**: `Recorder.livePace(speed)` — a peer outside the page that
+  works in real time (an agent answering on the server) would otherwise land
+  at once, since a frame costs far more than 1/fps to capture (10 s of real
+  work in under a second of film). From the call on, every message a page
+  WebSocket or SharedWorker port (a shared socket's relay) receives is held
+  by the clock (`page/clock.ts`, the first listener on each) and handed to the app on virtual time, as far
+  apart as it really came ÷ `speed`; frames meanwhile do not wait for socket
+  replies. `livePace(null)` hands over whatever is still held (so does the
+  end of the script). Logged as `input.pace`. The tips' `ask-equin` take
+  paces the help agent at 3×.
 - **A click is one gesture.** `click` presses as the hand arrives (a
   two-frame `dwell` by default): move, stop, then click reads as hesitation.
   Click a target directly — no `move` + `hold` before it; pause after a

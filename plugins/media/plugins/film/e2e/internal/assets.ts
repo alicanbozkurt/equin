@@ -63,6 +63,8 @@ export interface InputLog {
   scroll?: Array<[number, number]>;
   /** Each page-clock rate change (`Recorder.clockRate`): [t, the rate it goes to]. Absent: real speed throughout. */
   rate?: Array<[number, number]>;
+  /** Each live-pace change (`Recorder.livePace`): [t, the speed, or null when it ends]. Absent: never paced. */
+  pace?: Array<[number, number | null]>;
 }
 
 /** A page taller than the viewport, captured as viewport tiles stacked top to bottom. */
