@@ -227,7 +227,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
   - Contributes:
     - `IdKinds.Kind` "dec"
     - `IdKinds.Kind` "dex"
-  - Uses: 53 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/live-state` ×4
     - `primitives/data-view` ×4
     - `network/live` ×3
@@ -251,7 +251,6 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/row.Row`
-    - `primitives/css/scroll.Scroll`
     - `primitives/css/status-dot.StatusDot`
     - `primitives/css/sticky.Sticky`
     - `primitives/icon-button.IconButton`

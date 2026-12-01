@@ -24,7 +24,6 @@ import {
   fillClasses,
 } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import {
   Text,
@@ -55,7 +54,7 @@ const CLOSED_VIEW = defineDataView("tasks.decisions.panel-closed");
 
 const UNSCOPED = {
   reason:
-    "one task's decisions (at most DECISIONS_PER_TASK_MAX), read in a panel above a composer or on a page: a custom column would sort and filter nothing here",
+    "one task's decisions (at most DECISIONS_PER_TASK_MAX), read in a panel in a transcript or on a page: a custom column would sort and filter nothing here",
 } as const;
 
 const openSource = liveDataSource(decisionsList, {
@@ -87,8 +86,8 @@ export interface DecisionsBeside {
 }
 
 /**
- * A task's decisions, as one panel — what the conversation tray (above the
- * composer) and the page block draw: a "N decisions need you" header that
+ * A task's decisions, as one panel — what the conversation tray (at the end
+ * of the transcript) and the page block draw: a "N decisions need you" header that
  * folds the panel on click, with "Open in Decisions"; one row per open
  * decision (state dot, label, question, the drafted answer, the new mark),
  * each expanding inline into its {@link DecisionCard}, answered in place with
@@ -97,12 +96,11 @@ export interface DecisionsBeside {
  * to the task.
  *
  * `whenSettled`: `"hide"` draws nothing while no decision waits on the user
- * — none in Needs you or FYI (the tray: nothing to answer, nothing over the
- * composer; a Sent one waits on the agent); `"show"` draws
- * the panel whatever it holds (the page block).
+ * — none in Needs you or FYI (the tray: nothing to answer; a Sent one waits
+ * on the agent); `"show"` draws the panel whatever it holds (the page block).
  *
  * `beside`: the header's side-pane toggle (the tray's — the decisions shown
- * in a pane beside instead of over the composer). While that pane is open
+ * in a pane beside instead of in the transcript). While that pane is open
  * the panel is its header alone: the decisions are drawn once, beside.
  */
 export function TaskDecisionsPanel({
@@ -179,16 +177,12 @@ export function TaskDecisionsPanel({
         </Line>
         {shownBeside ? null : (
           <FoldMotion {...contentProps}>
-            {/* Capped and scrolled on its own: an open decision is long, and an
-                unbounded panel would push the composer under it off-screen.
-                Kept across a reload under the pane's keep scope, per task (a
-                page may hold several tasks' panels). */}
-            <Scroll
-              keep={`decisions.panel:${taskId}`}
-              className="max-h-[60vh] border-t border-border/60 bg-background/40"
-            >
+            {/* Never a scroller of its own: both hosts (the transcript, a
+                page) scroll, and a capped box inside them trapped the wheel
+                and hid the end of a long decision under the composer. */}
+            <div className="border-t border-border/60 bg-background/40">
               <TaskDecisionsBody taskId={taskId} closed={counts.data.closed} />
-            </Scroll>
+            </div>
           </FoldMotion>
         )}
       </Clip>

@@ -55927,7 +55927,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useScrollsSideways`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --space-sm`
-            - Imported by: 108 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+            - Imported by: 107 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
               - `conversations` ×30
               - `apps` ×24
               - `primitives` ×19
@@ -55940,10 +55940,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `plugin-meta` ×2
               - `review` ×2
               - `stats` ×2
-              - `tasks` ×2
               - `code-explorer/file-resolve`
               - `fields/json/config`
               - `shell/notifications`
+              - `tasks/decisions/page-block`
               - `ui/theme-engine/theme-gallery`
           - Core:
             - Exports (types): `ScrollSite`
@@ -68384,7 +68384,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `IdKinds.Kind` "dec"
           - `IdKinds.Kind` "dex"
-        - Uses: 53 symbols — full list in [`plugins/tasks/plugins/decisions/REFERENCE.md`](../plugins/tasks/plugins/decisions/REFERENCE.md)
+        - Uses: 52 symbols — full list in [`plugins/tasks/plugins/decisions/REFERENCE.md`](../plugins/tasks/plugins/decisions/REFERENCE.md)
           - `network/live/live-state` ×4
           - `primitives/data-view` ×4
           - `network/live` ×3
@@ -68408,7 +68408,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/line.Line`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/row.Row`
-          - `primitives/css/scroll.Scroll`
           - `primitives/css/status-dot.StatusDot`
           - `primitives/css/sticky.Sticky`
           - `primitives/icon-button.IconButton`
