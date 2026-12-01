@@ -14,7 +14,7 @@
     - `ConfigV2.WebRegister` "config"
     - `Core.Root` → `BackgroundMusicRoot`
     - `ActionBar.Item` → `MusicButton`
-  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `config_v2` ×4
     - `apps-core/tabs` ×2
     - `primitives/css/control-panel` ×2
@@ -25,7 +25,6 @@
     - `primitives/css/slider.Slider`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
-    - `primitives/css/ui-kit.Button`
     - `primitives/dom/reload-readiness.useReloadHold`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/error-boundary.PluginErrorBoundary`

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { ControlPanelPopover } from "@plugins/primitives/plugins/css/plugins/control-panel/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -42,22 +41,13 @@ export function MusicButton() {
       side="bottom"
       label="Background music"
       trigger={
-        playing ? (
-          <Button
-            variant={open ? "secondary" : "ghost"}
-            aspect="icon"
-            aria-label={label}
-            tooltip={label}
-          >
-            <Equalizer on />
-          </Button>
-        ) : (
-          <IconButton
-            icon={musicIcon}
-            label={label}
-            variant={open ? "secondary" : "ghost"}
-          />
-        )
+        // One IconButton in both states (the bars are a live glyph), so the
+        // button keeps its row form wherever its host lists actions as rows.
+        <IconButton
+          icon={playing ? <Equalizer on /> : musicIcon}
+          label={label}
+          variant={open ? "secondary" : "ghost"}
+        />
       }
     >
       <MusicPanel onLeave={() => setOpen(false)} />

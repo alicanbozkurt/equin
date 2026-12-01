@@ -10,7 +10,33 @@ import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
 import { formatShortcutLabel } from "@plugins/primitives/plugins/shortcuts/web";
-import type { MouseEventHandler } from "react";
+import {
+  isValidElement,
+  type MouseEventHandler,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import { useActionRowMark } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
+
+/**
+ * What an action shows as its glyph: an icon as data, or a LIVE glyph the
+ * action draws itself (moving equalizer bars, a spinner, a status dot) — the
+ * same element in its button and its row, so a glyph that is drawn rather
+ * than named does not cost the action its row form.
+ */
+export type ActionGlyph = IconRef | ReactElement;
+
+/** The glyph drawn: an `IconRef` through `Icon`, a live glyph as itself. */
+export function renderActionGlyph(
+  glyph: ActionGlyph,
+  { active, className }: { active?: boolean; className?: string } = {},
+): ReactNode {
+  return isValidElement(glyph) ? (
+    glyph
+  ) : (
+    <Icon icon={glyph} active={active} className={className} />
+  );
+}
 
 /**
  * The passthrough lands on the row (`Row`'s own rule: its box, the control
@@ -22,8 +48,8 @@ export interface PanelActionRowProps
   extends
     Passthrough,
     Omit<RowControlProps, "onClick" | "onAuxClick" | "onMouseDown"> {
-  icon: IconRef;
-  /** Draw the icon in its active form (the theme's active fill). */
+  icon: ActionGlyph;
+  /** Draw the icon in its active form (the theme's active fill). An `IconRef` only. */
   active?: boolean;
   /** The action's name — the visible row text here, the aria-label inline. */
   label: string;
@@ -49,6 +75,11 @@ export interface PanelActionRowProps
    */
   onAuxClick?: MouseEventHandler<HTMLElement>;
   onMouseDown?: MouseEventHandler<HTMLElement>;
+  /**
+   * Quiet, presentational text after the label: what the action's button
+   * shows beside its glyph (a build's elapsed time, an unread badge).
+   */
+  detail?: ReactNode;
 }
 
 /**
@@ -88,8 +119,12 @@ export function PanelActionRow({
   onClick,
   onAuxClick,
   onMouseDown,
+  detail,
   ...rest
 }: PanelActionRowProps) {
+  // The host's word on every row it lists (a developer-only action's mark):
+  // drawn after the label, ON the row, by the one renderer of the rung.
+  const mark = useActionRowMark();
   const destructive = variant === "destructive";
   // The row rung IS the panel form, so this row says it is on a menu surface
   // itself (panel-row corners, menu headings). The panel cannot say it: a
@@ -97,32 +132,31 @@ export function PanelActionRow({
   // panel's DOM, so it reads the bar's context, never the panel's.
   return (
     <MenuSurfaceProvider value={true}>
-    <Row
+      <Row
         {...rest}
-        icon={
-          <Icon
-            icon={icon}
-            active={active}
-            className={destructive ? "text-destructive" : undefined}
-          />
-        }
-      onClick={onClick}
-      onAuxClick={onAuxClick}
-      onMouseDown={onMouseDown}
-      // `disabled` drives `Row`'s element inference as much as `onClick` does:
-      // with BOTH undefined `Row` infers a non-interactive `<div>`, and both
-      // are optional here. `?? false` pins the inference, so this is always a
-      // real, keyboard-activatable `<button>` — there is nothing above it in
-      // the panel to supply activation.
-      disabled={disabled ?? false}
-    >
-      {/* The one flexible cell: the label absorbs the slack and ellipsizes, so a
+        icon={renderActionGlyph(icon, {
+          active,
+          className: destructive ? "text-destructive" : undefined,
+        })}
+        onClick={onClick}
+        onAuxClick={onAuxClick}
+        onMouseDown={onMouseDown}
+        // `disabled` drives `Row`'s element inference as much as `onClick` does:
+        // with BOTH undefined `Row` infers a non-interactive `<div>`, and both
+        // are optional here. `?? false` pins the inference, so this is always a
+        // real, keyboard-activatable `<button>` — there is nothing above it in
+        // the panel to supply activation.
+        disabled={disabled ?? false}
+      >
+        {/* The one flexible cell: the label absorbs the slack and ellipsizes, so a
           long action name cannot push the shortcut out of the panel. */}
-      <Fill>
+        <Fill>
           <Text tone={destructive ? "destructive" : "default"}>{label}</Text>
-      </Fill>
-      {shortcut ? <Kbd>{formatShortcutLabel(shortcut)}</Kbd> : null}
-    </Row>
+        </Fill>
+        {detail}
+        {mark}
+        {shortcut ? <Kbd>{formatShortcutLabel(shortcut)}</Kbd> : null}
+      </Row>
     </MenuSurfaceProvider>
   );
 }

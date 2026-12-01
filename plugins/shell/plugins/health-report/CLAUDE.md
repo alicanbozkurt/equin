@@ -226,7 +226,7 @@ probes, is mounted per page.
     - `HealthReport.Row` ← `tasks.worktree-identity`
     - `HealthReport.Row` ← `upstream`
   - Contributes: `ActionBar.Lead` → `HealthReportButton`
-  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/slot-render` ×6
     - `primitives/collapsible` ×4
     - `primitives/css/activity-ring` ×3
@@ -234,6 +234,7 @@ probes, is mounted per page.
     - `primitives/css/status-dot` ×2
     - `primitives/error-boundary` ×2
     - `network/live/live-state.ResourceErrorInline`
+    - `primitives/action-presentation.PanelActionRow`
     - `primitives/css/center.Center`
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
@@ -265,7 +266,6 @@ probes, is mounted per page.
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`

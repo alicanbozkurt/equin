@@ -673,7 +673,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `ui/tokens/chart` ×5
     - `ui/tokens/font-family` ×4
     - `ui/tokens/scrollbar --scrollbar-color`
-  - Imported by: 499 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 498 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×121
     - `primitives` ×115
     - `conversations` ×54
@@ -698,7 +698,6 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `hints` ×3
     - `backup` ×2
     - `layouts` ×2
-    - `music` ×2
     - `screenshot` ×2
     - `search` ×2
     - `stats` ×2
@@ -708,6 +707,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `history/dialog`
     - `map`
     - `media/player`
+    - `music/chord-box`
     - `network/live/live-state`
     - `reports/popover-anchor-lost`
     - `tag-tree/picker`

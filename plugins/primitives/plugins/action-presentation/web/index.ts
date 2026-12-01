@@ -3,6 +3,8 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 export { ActionMenu, type ActionMenuProps } from "./components/action-menu";
 export {
   PanelActionRow,
+  renderActionGlyph,
+  type ActionGlyph,
   type PanelActionRowProps,
 } from "./components/panel-action-row";
 

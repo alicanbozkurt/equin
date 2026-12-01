@@ -9,6 +9,7 @@ import {
   type ActivityState,
 } from "@plugins/primitives/plugins/css/plugins/activity-ring/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import { PanelActionRow } from "@plugins/primitives/plugins/action-presentation/web";
 import {
   mergeDot,
   verdictOf,
@@ -130,36 +131,69 @@ function HealthReportTrigger({
       // A row writes its verdict out: no tooltip repeating it.
       tooltip={row ? undefined : label}
       trigger={
-        <Button
-          variant="ghost"
-          shape="pill"
-          aspect={row || needsLook || marked ? "text" : "icon"}
-          aria-label={label}
-          data-health={view.state}
-          className={tint}
-        >
-          <ControlSizeProvider size="md">
-            <ActivityRing state={ringOf(activities)}>
-              <HealthDot
-                halo
-                level={view.state}
-                pulsing={view.pending || view.transitioning}
+        row ? (
+          // A labelled row like every other action listed as one: the dot as
+          // its glyph, the verdict as its label, the marks after it.
+          <PanelActionRow
+            data-health={view.state}
+            icon={
+              <ControlSizeProvider size="md">
+                <ActivityRing state={ringOf(activities)}>
+                  <HealthDot
+                    halo
+                    level={view.state}
+                    pulsing={view.pending || view.transitioning}
+                  />
+                </ActivityRing>
+              </ControlSizeProvider>
+            }
+            label={view.verdict}
+            detail={
+              view.marks.length > 0 ? (
+                <>
+                  {view.marks.map((mark) => (
+                    <Icon
+                      key={mark.id}
+                      icon={mark.icon}
+                      title={mark.label}
+                      className="size-4 text-muted-foreground"
+                    />
+                  ))}
+                </>
+              ) : undefined
+            }
+          />
+        ) : (
+          <Button
+            variant="ghost"
+            shape="pill"
+            aspect={needsLook || marked ? "text" : "icon"}
+            aria-label={label}
+            data-health={view.state}
+            className={tint}
+          >
+            <ControlSizeProvider size="md">
+              <ActivityRing state={ringOf(activities)}>
+                <HealthDot
+                  halo
+                  level={view.state}
+                  pulsing={view.pending || view.transitioning}
+                />
+              </ActivityRing>
+            </ControlSizeProvider>
+            {needsLook ? (
+              <span className="font-semibold tabular-nums">{view.count}</span>
+            ) : null}
+            {view.marks.map((mark) => (
+              <Icon
+                key={mark.id}
+                icon={mark.icon}
+                title={mark.label}
+                className="size-4 text-muted-foreground"
               />
-            </ActivityRing>
-          </ControlSizeProvider>
-          {needsLook && !row ? (
-            <span className="font-semibold tabular-nums">{view.count}</span>
-          ) : null}
-          {row ? <span className="text-foreground">{view.verdict}</span> : null}
-          {view.marks.map((mark) => (
-            <Icon
-              key={mark.id}
-              icon={mark.icon}
-              title={mark.label}
-              className="size-4 text-muted-foreground"
-            />
-          ))}
-        </Button>
+            ))}
+          </Button>
+        )
       }
     >
       <HealthReportPanel />

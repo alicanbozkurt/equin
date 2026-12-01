@@ -2,10 +2,13 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
+  useState,
   type ReactElement,
   type ReactNode,
 } from "react";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import { ActionRowMark } from "./row-mark";
 
 /**
  * A rung on the ladder — a form a widget renders ITSELF as. `"row"` is a
@@ -101,9 +104,10 @@ export function ActionFormShield({
 }: {
   children: ReactNode;
 }): ReactElement {
+  // The host's row mark is about the item, not what is inside it: cleared too.
   return (
     <ItemFormChannelContext.Provider value={null}>
-      {children}
+      <ActionRowMark mark={null}>{children}</ActionRowMark>
     </ItemFormChannelContext.Provider>
   );
 }
@@ -159,6 +163,70 @@ export function PanelRowsForm({
     <ItemFormChannelContext.Provider value={PANEL_ROW_CHANNEL}>
       {children}
     </ItemFormChannelContext.Provider>
+  );
+}
+
+/**
+ * One contributed action in a list that is ONLY rows (a phone's More sheet):
+ * like {@link PanelRowsForm}, it hands the action the `"row"` form — and it
+ * holds the action to it. An action that renders something without having
+ * offered `"row"` (a raw `Button`, a hand-rolled tray) throws, naming
+ * `name`, to the item's error boundary: drawn as itself it would be a lone
+ * 44px square among full-width rows.
+ *
+ * No flaw: an item is opaque code — only the widget knows how to draw itself
+ * as a row (its label, its glyph, what its popover anchors to), so the list
+ * cannot derive one; what it can do is refuse the widget that did not offer
+ * one. Checked once the item's effects have run (its declarations are
+ * effects, and run before this wrapper's), and again whenever a declaration
+ * is released and none replaces it (the widget switched to a form without a
+ * row). An item that draws nothing at mount and a non-row widget only later
+ * (its own read settling) is judged when the list next mounts it — a sheet's
+ * list mounts on every open. Mount one per action: the check is per item.
+ */
+export function RowsOnlyItem({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}): ReactElement {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [fault, setFault] = useState<string | null>(null);
+  const [channel] = useState(() => {
+    const live = new Set<Required<ShrinkLadder>>();
+    const check = () => {
+      const box = boxRef.current;
+      if (box === null || box.childElementCount === 0) return;
+      for (const ladder of live) if (ladder.shrinksTo.includes("row")) return;
+      setFault(
+        `"${name}" is listed where every action is a row, and renders without offering the "row" form: draw it with IconButton or PanelActionRow (useActionForm({ shrinksTo: ["row"] }) for a widget of its own).`,
+      );
+    };
+    const rows: ItemFormChannel & { check: () => void } = {
+      form: "row",
+      declare: (ladder) => {
+        live.add(ladder);
+        return () => {
+          live.delete(ladder);
+          // A re-declaration (or a replacing widget) lands in the same flush
+          // of effects; judge what is left once it has.
+          queueMicrotask(check);
+        };
+      },
+      hold: () => () => {},
+      check,
+    };
+    return rows;
+  });
+  useEffect(() => channel.check(), [channel]);
+  if (fault !== null) throw new Error(fault);
+  return (
+    <div ref={boxRef}>
+      <ItemFormChannelContext.Provider value={channel}>
+        {children}
+      </ItemFormChannelContext.Provider>
+    </div>
   );
 }
 

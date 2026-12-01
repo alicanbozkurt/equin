@@ -407,10 +407,11 @@ the common case.
     - `Pane.Register` "build-detail"
     - `DebugApp.Sidebar` "Builds"
     - `ConfigV2.WebRegister` "config"
-  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/live-state` ×4
     - `primitives/css/ui-kit` ×4
     - `infra/endpoints` ×3
+    - `primitives/action-presentation/action-form` ×2
     - `primitives/dom/reload-readiness` ×2
     - `primitives/log-channels` ×2
     - `primitives/pane` ×2
@@ -423,6 +424,8 @@ the common case.
     - `fields/date/format.useDateFormatter`
     - `ids.IdKinds`
     - `network/live.useLive`
+    - `primitives/action-presentation.PanelActionRow`
+    - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Stack`

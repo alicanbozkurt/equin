@@ -56,15 +56,18 @@ icon+count button it stands in for — carries a per-site
 - Description: Ghost icon button with tooltip. Composes Button + Tooltip into a single component.
 - Web:
   - Uses:
+    - `primitives/action-presentation.ActionGlyph`
     - `primitives/action-presentation.PanelActionRow`
+    - `primitives/action-presentation.renderActionGlyph`
     - `primitives/action-presentation/action-form.useActionForm`
+    - `primitives/css/coords.pct`
+    - `primitives/css/coords.Placed`
     - `primitives/css/ui-kit.Button`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.DensityControlled`
     - `primitives/css/ui-kit.DropdownMenuItem`
     - `primitives/overlay/tooltip.Kbd`
     - `primitives/shortcuts.formatShortcutLabel`
-    - `ui/icons.Icon`
   - Exports (types): `IconButtonProps`
   - Exports (values): `IconButton`
 - Cross-plugin:

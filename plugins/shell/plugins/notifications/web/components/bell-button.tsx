@@ -7,10 +7,6 @@ import { useLive } from "@plugins/network/plugins/live/web";
 import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
-import {
-  Placed,
-  pct,
-} from "@plugins/primitives/plugins/css/plugins/coords/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { useAudience } from "@plugins/audience/web";
 import { useNotificationArrivals } from "../internal/use-notification-arrivals";
@@ -71,26 +67,22 @@ export function BellButton() {
   });
   if (both.status === "loading") {
     return (
-      <span className="relative inline-block">
-        <IconButton
-          icon={notificationsIcon}
-          label="Notifications"
-          className="text-muted-foreground"
-        />
-      </span>
+      <IconButton
+        icon={notificationsIcon}
+        label="Notifications"
+        className="text-muted-foreground"
+      />
     );
   }
   if (both.status === "error") {
     return (
-      <span className="relative inline-block">
-        <ResourceErrorInline
-          variant="icon"
-          icon={notificationsIcon}
-          subject="notifications"
-          error={both.error}
-          refetch={both.refetch}
-        />
-      </span>
+      <ResourceErrorInline
+        variant="icon"
+        icon={notificationsIcon}
+        subject="notifications"
+        error={both.error}
+        refetch={both.refetch}
+      />
     );
   }
 
@@ -127,41 +119,31 @@ export function BellButton() {
       open={open}
       onOpenChange={onOpenChange}
       trigger={
-        <span className="relative inline-block">
-          <IconButton
-            // Always the outline bell: the badge says there is something
-            // unread, so the glyph does not fill as well.
-            icon={notificationsIcon}
-            // The exact count: the visible badge caps at "9+".
-            label={
-              unreadCount > 0
-                ? `Notifications, ${unreadCount} unread`
-                : "Notifications"
-            }
-          />
-          {unreadCount > 0 && (
-            // Hangs off the glyph's top-right corner rather than covering it:
-            // its top-left sits 2/32 down and 17/32 across the button, as a
-            // fraction so it lands the same at every control height (the
-            // docked sm strip and the floating md capsule). The 2px ring in
-            // the surface's own ground cuts it out of the bell.
-            <Placed
-              x={{ start: pct(17 / 32) }}
-              y={{ start: pct(2 / 32) }}
-              layer="raised"
-              decorative
-            >
+        <IconButton
+          // Always the outline bell: the badge says there is something
+          // unread, so the glyph does not fill as well.
+          icon={notificationsIcon}
+          // The exact count: the visible badge caps at "9+".
+          label={
+            unreadCount > 0
+              ? `Notifications, ${unreadCount} unread`
+              : "Notifications"
+          }
+          badge={
+            unreadCount > 0 ? (
               <Center
                 // A 16px pill: as wide as tall for one figure, growing with
                 // 4px either side for "9+" rather than squeezing it. Its
                 // figures are the count-chip role (`tag-compact`, strong).
+                // The 2px ring in the surface's own ground cuts it out of the
+                // bell.
                 className={`h-4 min-w-4 rounded-full px-xs ring-2 ring-chrome-mask ${badgeColor} text-tag-compact font-tag-strong tabular-nums`}
               >
                 {unreadCount > 9 ? "9+" : unreadCount}
               </Center>
-            </Placed>
-          )}
-        </span>
+            ) : undefined
+          }
+        />
       }
       align="end"
       width="xl"

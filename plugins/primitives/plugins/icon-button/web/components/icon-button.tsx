@@ -1,5 +1,7 @@
-import { Icon } from "@plugins/ui/plugins/icons/web";
-import type { IconRef } from "@plugins/ui/plugins/icons/core";
+import {
+  Placed,
+  pct,
+} from "@plugins/primitives/plugins/css/plugins/coords/web";
 import {
   Button,
   cn,
@@ -10,15 +12,31 @@ import type { ComponentProps, ReactNode } from "react";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
 import { formatShortcutLabel } from "@plugins/primitives/plugins/shortcuts/web";
 import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
-import { PanelActionRow } from "@plugins/primitives/plugins/action-presentation/web";
+import {
+  PanelActionRow,
+  renderActionGlyph,
+  type ActionGlyph,
+} from "@plugins/primitives/plugins/action-presentation/web";
 
 export interface IconButtonProps
   extends
     Omit<ComponentProps<typeof Button>, "children" | "size">,
     DensityControlled {
-  icon: IconRef;
-  /** Draw the icon in its active form (the theme's active fill): an on toggle, a pinned row. */
+  /**
+   * The glyph: an icon as data, or a live glyph the action draws itself
+   * (moving equalizer bars) — drawn as given in both forms, so an action whose
+   * glyph is not a named icon keeps its row form.
+   */
+  icon: ActionGlyph;
+  /** Draw the icon in its active form (the theme's active fill): an on toggle, a pinned row. An `IconRef` only. */
   active?: boolean;
+  /**
+   * A count or status pill that belongs to the action (an unread badge): it
+   * hangs off the glyph's top-right corner in full form and follows the label
+   * in row form — the button draws it, so it moves with the action instead of
+   * floating where a caller's wrapper put it.
+   */
+  badge?: ReactNode;
   /**
    * Animate the glyph: `spin` while the action runs (a refresh), `pulse` while a
    * mode is live (listening). Full-form only — INERT in row form.
@@ -70,6 +88,7 @@ export function IconButton({
   label,
   tooltip,
   shortcut,
+  badge,
   variant = "ghost",
   ...props
 }: IconButtonProps) {
@@ -97,8 +116,9 @@ export function IconButton({
           shortcut === undefined ? undefined : formatShortcutLabel(shortcut)
         }
       >
-        <Icon icon={icon} active={active} />
+        {renderActionGlyph(icon, { active })}
         {label}
+        {badge}
       </DropdownMenuItem>
     );
   }
@@ -126,6 +146,7 @@ export function IconButton({
         active={active}
         label={label}
         shortcut={shortcut}
+        detail={badge}
         variant={variant === "destructive" ? "destructive" : "default"}
       />
     );
@@ -144,8 +165,7 @@ export function IconButton({
     (tooltip ?? label)
   );
 
-  return (
-    // eslint-disable-next-line icon-button/prefer-icon-button -- this IS IconButton: the one place a Button wraps a lone <Icon>
+  const button = (
     <Button
       variant={variant}
       aspect="icon"
@@ -153,15 +173,31 @@ export function IconButton({
       tooltip={content}
       {...props}
     >
-        <Icon
-          icon={icon}
-          active={active}
-          className={cn(
-            motion === "spin" && "animate-spin",
-            motion === "pulse" && "animate-pulse",
-            glyph === "small" && "size-3.5",
-          )}
-        />
+      {renderActionGlyph(icon, {
+        active,
+        className: cn(
+          motion === "spin" && "animate-spin",
+          motion === "pulse" && "animate-pulse",
+          glyph === "small" && "size-3.5",
+        ),
+      })}
     </Button>
+  );
+  if (badge === undefined || badge === null || badge === false) return button;
+  return (
+    <span className="relative inline-block">
+      {button}
+      {/* Hangs off the glyph's top-right corner rather than covering it: its
+          top-left sits 2/32 down and 17/32 across the button, as a fraction so
+          it lands the same at every control height. */}
+      <Placed
+        x={{ start: pct(17 / 32) }}
+        y={{ start: pct(2 / 32) }}
+        layer="raised"
+        decorative
+      >
+        {badge}
+      </Placed>
+    </span>
   );
 }

@@ -4,7 +4,12 @@ import {
   ControlSizeProvider,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, type ReactElement, type ReactNode } from "react";
+import {
+  ActionFormShield,
+  useActionForm,
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
+import { PanelActionRow } from "@plugins/primitives/plugins/action-presentation/web";
 import {
   ResourceErrorInline,
   useNotificationsChannelStatuses,
@@ -36,6 +41,8 @@ import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { navIcons, symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
+import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 
 const buildIcon = symbol("build");
 
@@ -131,16 +138,24 @@ function BuildButtonInner({
     latestRun?.finishedAt,
   ]);
 
-  // The look IS the state. At rest, with nothing to say, the control is one
-  // quiet icon like the bar's other utilities. Anything to report — a build
-  // running, a failed build, an update the user can act on — turns it into
-  // the tray: the status in words as a ghost button, and the Update pill
-  // nested at its end.
   const quiet = status === "idle" && affordance.kind === "none";
   const reloadDue = affordance.kind !== "none";
-  const trigger = quiet ? (
-    <IconButton icon={buildIcon} label="Builds" />
-  ) : (
+  const statusFailed = status === "failed" || status === "behind";
+  // The status's leading mark: a ring while building, a red dot when the last
+  // build failed or the server is behind, else the wrench.
+  const mark = spinning ? (
+    <Spinner shape="ring" className="size-3.5" />
+  ) : statusFailed ? (
+    <StatusDot tone="failed" />
+  ) : null;
+  const elapsed =
+    status === "building" && latestRun ? (
+      <ElapsedTime
+        since={latestRun.startedAt}
+        className="text-muted-foreground tabular-nums"
+      />
+    ) : undefined;
+  const tray = (
     <Button
       variant="ghost"
       aspect={status === "idle" ? "icon" : "text"}
@@ -154,21 +169,13 @@ function BuildButtonInner({
       // ends are plain.
       className={cn("rounded-full", !reloadDue && "pill-end")}
     >
-      {spinning && <Spinner shape="ring" className="size-3.5" />}
-      {(status === "failed" || status === "behind") && (
-        <StatusDot tone="failed" />
-      )}
+      {mark}
       {status === "idle" ? <Icon icon={buildIcon} className="size-4" /> : label}
-      {status === "building" && latestRun && (
-        <ElapsedTime
-          since={latestRun.startedAt}
-          className="text-muted-foreground tabular-nums"
-        />
-      )}
+      {elapsed}
     </Button>
   );
 
-  const popover = (
+  const popover = (trigger: ReactElement) => (
     <InlinePopover
       resetOnClose
       open={open}
@@ -214,11 +221,70 @@ function BuildButtonInner({
     </InlinePopover>
   );
 
-  if (quiet) return popover;
+  // The look IS the state. At rest, with nothing to say, the control is one
+  // quiet icon like the bar's other utilities. Anything to report — a build
+  // running, a failed build, an update the user can act on — turns it into
+  // the tray: the status in words as a ghost button, and the Update pill
+  // nested at its end (or, as a row, the status row with the pill at its end).
+  if (quiet) return popover(<IconButton icon={buildIcon} label="Builds" />);
   return (
-    <BuildTray failed={status === "failed" || status === "behind"}>
-      {popover}
-      <UpdateButton update={update} affordance={affordance} />
+    <BuildStatusControl
+      failed={statusFailed}
+      full={popover(tray)}
+      row={popover(
+        <PanelActionRow
+          icon={mark ?? buildIcon}
+          label={label}
+          detail={elapsed}
+        />,
+      )}
+      update={
+        reloadDue ? (
+          <UpdateButton update={update} affordance={affordance} />
+        ) : undefined
+      }
+    />
+  );
+}
+
+const ROW_LADDER = { shrinksTo: ["row"] } as const;
+
+/**
+ * The Build control while it has something to say, in the form its host asks
+ * for: the tray (the status, then the Update pill nested at its end) or — in a
+ * list of rows (a phone's More sheet) — the status as a labelled row filling
+ * the line, the Update pill at its end. The status is the row's own control
+ * (a popover's trigger), so the pill sits BESIDE it, never inside it. The one
+ * declarer of the item's ladder; the Update pill is shielded, so it is drawn
+ * as itself in both forms.
+ */
+function BuildStatusControl({
+  failed,
+  full,
+  row,
+  update,
+}: {
+  failed: boolean;
+  full: ReactNode;
+  row: ReactNode;
+  update: ReactNode | undefined;
+}) {
+  const form = useActionForm(ROW_LADDER);
+  const pill =
+    update === undefined ? undefined : (
+      <ActionFormShield>{update}</ActionFormShield>
+    );
+  if (form === "row")
+    return (
+      <Line>
+        <Fill>{row}</Fill>
+        {pill}
+      </Line>
+    );
+  return (
+    <BuildTray failed={failed}>
+      {full}
+      {pill}
     </BuildTray>
   );
 }
@@ -278,9 +344,17 @@ export function BuildButton() {
   }
   if (affordance.kind === "none") return wrench;
   return (
-    <BuildTray>
-      {wrench}
-      <UpdateButton update={update} affordance={affordance} />
-    </BuildTray>
+    <BuildStatusControl
+      failed={false}
+      full={wrench}
+      row={
+        historyResult.status === "loading" ? (
+          <PanelActionRow icon={buildIcon} label="Builds" disabled />
+        ) : (
+          wrench
+        )
+      }
+      update={<UpdateButton update={update} affordance={affordance} />}
+    />
   );
 }

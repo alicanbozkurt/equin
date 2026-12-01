@@ -105,12 +105,33 @@ It composes `Row`, which is right here precisely because `Row` stamps **no
 `disabled={disabled ?? false}`: both `onClick` and `disabled` are optional, and
 `Row` infers a non-interactive `<div>` when both are absent.
 
+Its glyph is an `ActionGlyph`: an `IconRef`, or a LIVE glyph element the
+action draws itself (moving equalizer bars, a spinner, the health dot) — so a
+glyph that is drawn rather than named never costs an action its row. `detail`
+is quiet text after the label (a build's elapsed time, an unread badge), and
+an `ActionRowMark` above draws its mark after the label (a host's developer
+mark, `ForAudience` mark `row`).
+
 Takes the **raw** shortcut string and formats it through the same
 `formatShortcutLabel` as the full form, so the two cannot drift. `IconButton` is
 the one widget that declares `"row"` — it *is* the generic
 `{ icon, label, onClick }` shape — so everything built on it inherits the rung,
 and `className` / `tooltip` / `side` are INERT in that form — `variant` carries
 over only as `"destructive"` (the row's `variant`), a tone every form shares.
+
+## `RowsOnlyItem` — a list where every action is a row
+
+`PanelRowsForm` hands a subtree the `"row"` form; an action that never
+offered it renders as itself. Where that is wrong — a list that is only rows,
+a phone's More sheet — wrap each contributed action in
+`<RowsOnlyItem name>`: it records the action's declarations and, once its
+effects have run (and again when a declaration is released and none
+replaces it), throws naming the item when the item rendered something
+without offering `"row"`. So a future action drawn as a raw `Button` fails
+loudly in its error boundary instead of sitting in the list as a lone square.
+Every popup's content sits under an `ActionFormShield` (ui-kit's `OverlayPanel`), which also clears the row mark: what an item's popover holds is drawn as itself, unmarked. A rich widget offers the rung itself (`useActionForm({ shrinksTo: ["row"] })`)
+and renders `PanelActionRow` — the Build tray does, its Reload pill beside
+the row (never inside it: the row is the popover's trigger, one element).
 
 ## `MenuItemForm` — the same action, as a menu item
 
@@ -158,6 +179,7 @@ second mount. `ActionPresenceScope` / `useReportActionPresence` went with it.
     - `primitives/action-presentation/action-form.MenuItemForm`
     - `primitives/action-presentation/action-form.PanelRowsForm`
     - `primitives/action-presentation/action-form.useActionForm`
+    - `primitives/action-presentation/action-form.useActionRowMark`
     - `primitives/css/fill.Fill`
     - `primitives/css/row.Row`
     - `primitives/css/row.RowControlProps`
@@ -173,16 +195,20 @@ second mount. `ActionPresenceScope` / `useReportActionPresence` went with it.
     - `primitives/shortcuts.formatShortcutLabel`
     - `ui/icons.Icon`
   - Exports (types):
+    - `ActionGlyph`
     - `ActionMenuProps`
     - `PanelActionRowProps`
   - Exports (values):
     - `ActionMenu`
     - `PanelActionRow`
+    - `renderActionGlyph`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --destructive`
   - Imported by:
     - `apps/pages/page-tree`
+    - `build`
     - `primitives/icon-button`
+    - `shell/health-report`
 - Sub-plugins:
   - **`action-form`** — The form channel between a widget and the region that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room) and reads back the form the…
 

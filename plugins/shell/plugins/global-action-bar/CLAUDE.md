@@ -116,8 +116,12 @@ The two hosts are mutually exclusive (the surface mode), which is what keeps exa
 
 **On a phone** (`useIsPhone`) neither host draws: the bar's items are the
 phone action button's More sheet (`components/phone-bar.tsx`, a
-`PhoneActions.Action` with `actionBarAnchor`) and its health dot that
-button's badge (`PhoneActions.Badge`, the `ActionBar.Lead` in its `badge`
+`PhoneActions.Action` with `actionBarAnchor`) — every item there a full-width
+labelled row: each sits in action-presentation's `RowsOnlyItem`, which hands
+it the `row` form and throws (to the item's error boundary, naming it) when it
+renders without offering one, and a developer-only item wears the developer
+mark after its label (`ForAudience` mark `row`), not on a corner — and its
+health dot is that button's badge (`PhoneActions.Badge`, the `ActionBar.Lead` in its `badge`
 form, the bar's activities folded onto it). The badge is mounted with the
 button, so its probes run all the time; the sheet heads its list with the
 `button` form, so while the sheet is open a second set of health probes runs
@@ -131,7 +135,7 @@ tab bar, which an embed does not paint.
 
 ## Plugin reference
 
-- Description: Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. On a phone neither is drawn: the items are the phone action button's More sheet (plain icon actions as labelled rows), the health dot (with the bar's background work) its badge. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
+- Description: Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. On a phone neither is drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
 - Web:
   - Contributes:
     - `Core.Root` → `FloatingActionBarHost`
@@ -140,7 +144,7 @@ tab bar, which an embed does not paint.
     - `ConfigV2.WebRegister` "config"
     - `PhoneActions.Action` "More" → `PhoneBarSheet`
     - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tabs` ×3
     - `audience/developer-mark` ×2
     - `config_v2` ×2
@@ -150,9 +154,8 @@ tab bar, which an embed does not paint.
     - `apps-core/phone-actions.PhoneActions`
     - `apps-core.Apps`
     - `hints.useHintAnchor`
-    - `primitives/action-presentation/action-form.PanelRowsForm`
+    - `primitives/action-presentation/action-form.RowsOnlyItem`
     - `primitives/css/control-panel.ControlPanelPopover`
-    - `primitives/css/line.Line`
     - `primitives/css/spacing.Stack`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/dom/element-size.useResizeObserver`

@@ -16717,6 +16717,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Uses:
           - `audience.useAudience`
+          - `primitives/action-presentation/action-form.ActionRowMark`
           - `primitives/css/control-panel.ControlPanel`
           - `primitives/css/inline.Inline`
           - `primitives/css/pin.Pin`
@@ -17602,10 +17603,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Pane.Register` "build-detail"
       - `DebugApp.Sidebar` "Builds"
       - `ConfigV2.WebRegister` "config"
-    - Uses: 45 symbols — full list in [`plugins/build/REFERENCE.md`](../plugins/build/REFERENCE.md)
+    - Uses: 49 symbols — full list in [`plugins/build/REFERENCE.md`](../plugins/build/REFERENCE.md)
       - `network/live/live-state` ×4
       - `primitives/css/ui-kit` ×4
       - `infra/endpoints` ×3
+      - `primitives/action-presentation/action-form` ×2
       - `primitives/dom/reload-readiness` ×2
       - `primitives/log-channels` ×2
       - `primitives/pane` ×2
@@ -17618,6 +17620,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `fields/date/format.useDateFormatter`
       - `ids.IdKinds`
       - `network/live.useLive`
+      - `primitives/action-presentation.PanelActionRow`
+      - `primitives/css/fill.Fill`
       - `primitives/css/line.Line`
       - `primitives/css/scroll.Scroll`
       - `primitives/css/spacing.Stack`
@@ -46905,7 +46909,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ConfigV2.WebRegister` "config"
           - `Core.Root` → `BackgroundMusicRoot`
           - `ActionBar.Item` → `MusicButton`
-        - Uses: 25 symbols — full list in [`plugins/music/plugins/background/REFERENCE.md`](../plugins/music/plugins/background/REFERENCE.md)
+        - Uses: 24 symbols — full list in [`plugins/music/plugins/background/REFERENCE.md`](../plugins/music/plugins/background/REFERENCE.md)
           - `config_v2` ×4
           - `apps-core/tabs` ×2
           - `primitives/css/control-panel` ×2
@@ -46916,7 +46920,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/slider.Slider`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
-          - `primitives/css/ui-kit.Button`
           - `primitives/dom/reload-readiness.useReloadHold`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/error-boundary.PluginErrorBoundary`
@@ -54586,6 +54589,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/action-presentation/action-form.MenuItemForm`
           - `primitives/action-presentation/action-form.PanelRowsForm`
           - `primitives/action-presentation/action-form.useActionForm`
+          - `primitives/action-presentation/action-form.useActionRowMark`
           - `primitives/css/fill.Fill`
           - `primitives/css/row.Row`
           - `primitives/css/row.RowControlProps`
@@ -54601,18 +54605,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/shortcuts.formatShortcutLabel`
           - `ui/icons.Icon`
         - Exports (types):
+          - `ActionGlyph`
           - `ActionMenuProps`
           - `PanelActionRowProps`
         - Exports (values):
           - `ActionMenu`
           - `PanelActionRow`
+          - `renderActionGlyph`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --destructive`
         - Imported by:
           - `apps/pages/page-tree`
+          - `build`
           - `primitives/icon-button`
+          - `shell/health-report`
       - Plugins:
-        - **`action-form`** — The form channel between a widget and the region that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room) and reads back the form the region assigned; ActionFormProvider is a region's per-item channel; MenuItemForm / PanelRowsForm are the static regions that draw actions as menu items or as labelled rows. A leaf (React only), so a primitive below action-presentation's row renderer — row-actions' touch fold — can ask its actions for their labelled form.
+        - **`action-form`** — The form channel between a widget and the region that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room) and reads back the form the region assigned; ActionFormProvider is a region's per-item channel; MenuItemForm / PanelRowsForm are the static regions that draw actions as menu items or as labelled rows; RowsOnlyItem holds one action of a rows-only list (a phone's More sheet) to its row form, throwing when it renders without offering it; ActionRowMark is a host's mark every action row below draws after its label. A leaf (React only), so a primitive below action-presentation's row renderer — row-actions' touch fold — can ask its actions for their labelled form.
           - Web:
             - Uses: `primitives/latest-ref.useLatestRef`
             - Exports (types):
@@ -54623,9 +54631,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `ActionFormProvider`
               - `ActionFormShield`
+              - `ActionRowMark`
               - `MenuItemForm`
               - `PanelRowsForm`
+              - `RowsOnlyItem`
               - `useActionForm`
+              - `useActionRowMark`
               - `useHoldShrink`
           - Cross-plugin:
             - Imported by:
@@ -54634,6 +54645,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/prototypes/canvas`
               - `apps/website/improve`
               - `apps/website/shell`
+              - `audience/developer-mark`
+              - `build`
               - `primitives/action-presentation`
               - `primitives/adaptive-bar`
               - `primitives/css/ui-kit`
@@ -55646,7 +55659,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by: 50 plugins — full list in [`plugins/primitives/plugins/css/plugins/coords/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/coords/REFERENCE.md)
               - `apps` ×21
-              - `primitives` ×12
+              - `primitives` ×13
               - `debug` ×3
               - `page` ×3
               - `hints` ×2
@@ -55656,7 +55669,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/before-after`
               - `map`
               - `search/find-in-surface`
-              - `shell/notifications`
               - `tasks/supervisor-roles/spend`
         - **`fill`** — Flexible-cell layout primitive: <Fill axis> is the single grow+shrink cell of a Line/Row (min-w-0 flex-1). The one home for the slack-absorbing, truncation-enabling cell, so a stray flex-1 never strands the grow slot.
           - Web:
@@ -55671,7 +55683,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 202 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+            - Imported by: 203 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
               - `apps` ×58
               - `primitives` ×34
               - `conversations` ×28
@@ -55681,11 +55693,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui` ×9
               - `infra` ×4
               - `shell` ×4
+              - `build` ×3
               - `config_v2` ×3
               - `plugin-meta` ×3
               - `review` ×3
               - `apps-core` ×2
-              - `build` ×2
               - `hints` ×2
               - `search` ×2
               - `active-data/go`
@@ -55863,7 +55875,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 152 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+            - Imported by: 151 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
               - `apps` ×49
               - `primitives` ×22
               - `conversations` ×20
@@ -55873,8 +55885,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui` ×6
               - `plugin-meta` ×4
               - `review` ×4
-              - `shell` ×4
               - `build` ×3
+              - `shell` ×3
               - `apps-core` ×2
               - `companions` ×2
               - `fields` ×2
@@ -57087,7 +57099,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 499 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×121
               - `primitives` ×115
               - `conversations` ×54
@@ -57112,7 +57124,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hints` ×3
               - `backup` ×2
               - `layouts` ×2
-              - `music` ×2
               - `screenshot` ×2
               - `search` ×2
               - `stats` ×2
@@ -57122,6 +57133,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `history/dialog`
               - `map`
               - `media/player`
+              - `music/chord-box`
               - `network/live/live-state`
               - `reports/popover-anchor-lost`
               - `tag-tree/picker`
@@ -58884,6 +58896,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/phone-audit`
               - `phone-window`
               - `primitives/dom/viewport-insets`
+              - `shell/global-action-bar`
           - Core:
             - Exports (types):
               - `DeviceSize`
@@ -60190,15 +60203,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`icon-button`** — Ghost icon button with tooltip. Composes Button + Tooltip into a single component.
       - Web:
         - Uses:
+          - `primitives/action-presentation.ActionGlyph`
           - `primitives/action-presentation.PanelActionRow`
+          - `primitives/action-presentation.renderActionGlyph`
           - `primitives/action-presentation/action-form.useActionForm`
+          - `primitives/css/coords.pct`
+          - `primitives/css/coords.Placed`
           - `primitives/css/ui-kit.Button`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.DensityControlled`
           - `primitives/css/ui-kit.DropdownMenuItem`
           - `primitives/overlay/tooltip.Kbd`
           - `primitives/shortcuts.formatShortcutLabel`
-          - `ui/icons.Icon`
         - Exports (types): `IconButtonProps`
         - Exports (values): `IconButton`
       - Cross-plugin:
@@ -67039,7 +67055,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `frameAncestorsByPath`
           - `matchHeadFragment`
           - `mergeHeadFragments`
-    - **`global-action-bar`** — Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. On a phone neither is drawn: the items are the phone action button's More sheet (plain icon actions as labelled rows), the health dot (with the bar's background work) its badge. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
+    - **`global-action-bar`** — Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. On a phone neither is drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
       - Web:
         - Contributes:
           - `Core.Root` → `FloatingActionBarHost`
@@ -67048,7 +67064,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ConfigV2.WebRegister` "config"
           - `PhoneActions.Action` "More" → `PhoneBarSheet`
           - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
-        - Uses: 31 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
+        - Uses: 30 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
           - `apps-core/tabs` ×3
           - `audience/developer-mark` ×2
           - `config_v2` ×2
@@ -67058,9 +67074,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps-core/phone-actions.PhoneActions`
           - `apps-core.Apps`
           - `hints.useHintAnchor`
-          - `primitives/action-presentation/action-form.PanelRowsForm`
+          - `primitives/action-presentation/action-form.RowsOnlyItem`
           - `primitives/css/control-panel.ControlPanelPopover`
-          - `primitives/css/line.Line`
           - `primitives/css/spacing.Stack`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/dom/element-size.useResizeObserver`
@@ -67124,7 +67139,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `HealthReport.Row` ← `tasks.worktree-identity`
           - `HealthReport.Row` ← `upstream`
         - Contributes: `ActionBar.Lead` → `HealthReportButton`
-        - Uses: 34 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+        - Uses: 35 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `primitives/slot-render` ×6
           - `primitives/collapsible` ×4
           - `primitives/css/activity-ring` ×3
@@ -67132,6 +67147,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/status-dot` ×2
           - `primitives/error-boundary` ×2
           - `network/live/live-state.ResourceErrorInline`
+          - `primitives/action-presentation.PanelActionRow`
           - `primitives/css/center.Center`
           - `primitives/css/fill.Fill`
           - `primitives/css/line.Line`
@@ -67163,7 +67179,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --destructive`
-          - `ui/tokens/color-palette --foreground`
           - `ui/tokens/color-palette --info`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
@@ -67243,13 +67258,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Item` → `BellButton`
           - `Notifications.Action` "open"
           - `Notifications.Action` "reload"
-        - Uses: 50 symbols — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
+        - Uses: 48 symbols — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
           - `apps-core/tab-origin` ×4
           - `infra/endpoints` ×3
           - `primitives/css/ui-kit` ×3
           - `ids` ×2
           - `network/live/live-state` ×2
-          - `primitives/css/coords` ×2
           - `primitives/css/fill` ×2
           - `primitives/css/status-dot` ×2
           - `primitives/cursor-pagination` ×2
@@ -72404,10 +72418,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 634 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 633 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×165
           - `conversations` ×123
-          - `primitives` ×61
+          - `primitives` ×60
           - `page` ×51
           - `fields` ×45
           - `debug` ×30

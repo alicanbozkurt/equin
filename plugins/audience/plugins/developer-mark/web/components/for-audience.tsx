@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { reachesAudience, type Audience } from "@plugins/audience/core";
 import { useAudience } from "@plugins/audience/web";
 import { ControlPanel } from "@plugins/primitives/plugins/css/plugins/control-panel/web";
+import { ActionRowMark } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   DeveloperBadge,
   DeveloperCorner,
@@ -13,10 +14,12 @@ import {
  *
  * - `badge` — a small control (an icon button): the bare symbol on its corner.
  * - `label` — control-panel rows: the pill after each row label inside.
+ * - `row` — an action drawn as a labelled row (`PanelActionRow`, a phone's
+ *   More sheet): the pill after the row's label, on the row.
  * - `corner` — a tile filling its box: the pill overhanging its corner.
  * - `inline` — a run of text or chips: the pill after it.
  */
-export type AudienceMark = "badge" | "label" | "corner" | "inline";
+export type AudienceMark = "badge" | "label" | "row" | "corner" | "inline";
 
 function marked(mark: AudienceMark, children: ReactNode): ReactNode {
   switch (mark) {
@@ -28,6 +31,8 @@ function marked(mark: AudienceMark, children: ReactNode): ReactNode {
           {children}
         </ControlPanel.LabelMark>
       );
+    case "row":
+      return <ActionRowMark mark={<DeveloperMark />}>{children}</ActionRowMark>;
     case "corner":
       return <DeveloperCorner developer>{children}</DeveloperCorner>;
     case "inline":

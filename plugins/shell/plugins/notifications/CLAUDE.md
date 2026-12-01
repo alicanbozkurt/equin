@@ -281,13 +281,12 @@ notification, unbounded, as a DataView (`web/components/notifications-view.tsx`)
     - `ActionBar.Item` → `BellButton`
     - `Notifications.Action` "open"
     - `Notifications.Action` "reload"
-  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 48 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tab-origin` ×4
     - `infra/endpoints` ×3
     - `primitives/css/ui-kit` ×3
     - `ids` ×2
     - `network/live/live-state` ×2
-    - `primitives/css/coords` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/status-dot` ×2
     - `primitives/cursor-pagination` ×2

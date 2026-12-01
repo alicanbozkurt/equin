@@ -8,7 +8,7 @@ into a leaf so primitives below `css/row` — `row-actions` — can use it.
 
 ## Plugin reference
 
-- Description: The form channel between a widget and the region that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room) and reads back the form the region assigned; ActionFormProvider is a region's per-item channel; MenuItemForm / PanelRowsForm are the static regions that draw actions as menu items or as labelled rows. A leaf (React only), so a primitive below action-presentation's row renderer — row-actions' touch fold — can ask its actions for their labelled form.
+- Description: The form channel between a widget and the region that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room) and reads back the form the region assigned; ActionFormProvider is a region's per-item channel; MenuItemForm / PanelRowsForm are the static regions that draw actions as menu items or as labelled rows; RowsOnlyItem holds one action of a rows-only list (a phone's More sheet) to its row form, throwing when it renders without offering it; ActionRowMark is a host's mark every action row below draws after its label. A leaf (React only), so a primitive below action-presentation's row renderer — row-actions' touch fold — can ask its actions for their labelled form.
 - Web:
   - Uses: `primitives/latest-ref.useLatestRef`
   - Exports (types):
@@ -19,9 +19,12 @@ into a leaf so primitives below `css/row` — `row-actions` — can use it.
   - Exports (values):
     - `ActionFormProvider`
     - `ActionFormShield`
+    - `ActionRowMark`
     - `MenuItemForm`
     - `PanelRowsForm`
+    - `RowsOnlyItem`
     - `useActionForm`
+    - `useActionRowMark`
     - `useHoldShrink`
 - Cross-plugin:
   - Imported by:
@@ -30,6 +33,8 @@ into a leaf so primitives below `css/row` — `row-actions` — can use it.
     - `apps/prototypes/canvas`
     - `apps/website/improve`
     - `apps/website/shell`
+    - `audience/developer-mark`
+    - `build`
     - `primitives/action-presentation`
     - `primitives/adaptive-bar`
     - `primitives/css/ui-kit`

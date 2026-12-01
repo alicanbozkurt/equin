@@ -47,8 +47,9 @@ nothing sits in the top-right corner over an app's header.
 
 - **The action bar is its More sheet.** `shell/global-action-bar` draws
   neither host on a phone; it contributes a `PhoneActions.Action` ("More")
-  whose sheet lists the `ActionBar.Item`s (plain icon actions as labelled
-  rows, `PanelRowsForm`), headed by the health report's button, and a
+  whose sheet lists the `ActionBar.Item`s, each a full-width labelled row
+  (`RowsOnlyItem`: an item rendering without offering the `row` form throws),
+  headed by the health report's button, and a
   `PhoneActions.Badge` — the health dot (with the bar's background work as
   its ring) at the ⋯'s corner, drawn only while it has something to say.
   An item that is already a phone action of its own says so
