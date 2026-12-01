@@ -1,4 +1,5 @@
 import { MailProviders } from "@plugins/apps/plugins/mail/plugins/provider/server";
+import { MailRowDerivers } from "./derivers";
 import {
   _mailAccounts,
   _mailMailboxes,
@@ -15,7 +16,9 @@ import {
  * images): the cache's own tables, and the tables each REGISTERED provider
  * declares its own I/O reads (`ServerMailProvider.reads`). The loaders call
  * the provider (the connection check, a fill, a thread's content), so its
- * tables are in their read sets; the cache never names a provider, so they
+ * tables are in their read sets; likewise each registered row deriver's
+ * (`MailRowDeriver.reads`: the derived columns are read in the window's
+ * loader); the cache never names a provider, so they
  * come from the registry — a thunk, read once contributions are collected
  * (network/live binds it at `bindDeferredResources`).
  *
@@ -27,7 +30,12 @@ import {
  */
 export const mailCacheReads = () => {
   const providers = MailProviders.Provider.getContributions();
-  const own = providers.filter((p) => p.reads.tables.length > 0);
+  const own = [
+    ...providers.filter((p) => p.reads.tables.length > 0),
+    ...MailRowDerivers.Deriver.getContributions().filter(
+      (d) => d.reads.tables.length > 0,
+    ),
+  ];
   return {
     tables: [],
     reason: "the Mail cache's own tables, which only the cache writes",

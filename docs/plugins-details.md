@@ -7489,11 +7489,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PATCH /api/mail/labels/:id`
               - `DELETE /api/mail/labels/:id`
           - Core:
-            - Uses: 25 symbols — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
+            - Uses: 27 symbols — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
               - `apps/mail/provider` ×6
-              - `network/live/filter` ×4
+              - `network/live/filter` ×5
               - `network/live` ×3
               - `fields/text/config` ×2
+              - `packages/list-bound` ×2
               - `config_v2.defineConfig`
               - `fields/bool/config.boolField`
               - `fields/date/config.dateField`
@@ -7503,7 +7504,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `fields/string-list/config.stringListField`
               - `fields.nullable`
               - `infra/endpoints.defineEndpoint`
-              - `packages/list-bound.cappedList`
             - Exports (types):
               - `MailAccountStatus`
               - `MailDerivedRow`
@@ -8158,18 +8158,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/isle-building`
               - `apps/mail/reader`
               - `apps/mail/threads`
-        - **`sorting`** — Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config. Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
+        - **`sorting`** — Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
           - Web:
             - Contributes:
               - `ConfigV2.WebRegister` "mail-bundles"
               - `ConfigV2.WebRegister` "mail-sorting"
-            - Uses: `config_v2.ConfigV2`
+              - `HealthReport.Row` "Mail sorting"
+            - Uses:
+              - `config_v2.ConfigV2`
+              - `network/live.useLive`
+              - `primitives/relative-time.useNow`
+              - `shell/health-report.HealthReport`
           - Server:
             - Contributes:
               - `ConfigV2.Register` "mail-bundles"
               - `ConfigV2.Register` "mail-sorting"
               - `mail.row-deriver` "Sorting"
+              - `mail.enricher` "Sorting"
+              - `resource.declare` "mail-sorting.status"
             - Uses:
+              - `apps/mail/cache._mailAccounts`
               - `apps/mail/cache._mailMailboxes`
               - `apps/mail/cache.defineMailRowDeriver`
               - `apps/mail/cache.mailCache`
@@ -8180,48 +8188,82 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database.db`
               - `database/derived-updated-at.derivedUpdatedAt`
               - `database/derived-updated-at.deriveUpdatedAt`
+              - `database/sql-column.parsedJson`
               - `database/sql-column.parsedText`
+              - `database/sql-projection.nullable`
             - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
             - Exports (values):
               - `_mailMessageSorts`
               - `_mailSenderMemo`
               - `_mailSenderRules`
               - `MailSorting`
+            - Resources: `mail-sorting.status` (push, notified)
+          - Machine:
+            - Uses:
+              - `conversations/runtime-sdk.heldAtClaudeLimit`
+              - `network/live.serveValue`
+            - Register: `defineJob('mail-sorting.model')`
           - Core:
             - Uses:
               - `apps/mail/provider.roleMailboxId`
               - `config_v2.defineConfig`
               - `fields/bool/config.boolField`
               - `fields/json/config.jsonField`
+              - `network/live.liveValue`
+              - `packages/wall-clock.wallClockToInstant`
               - `ui/icons.IconRef`
               - `ui/icons.symbol`
             - Exports (types):
               - `MailBundle`
               - `MailBundleId`
               - `MailBundleSettings`
+              - `MailFact`
               - `MailFactKind`
+              - `MailFactLink`
+              - `MailLinkAction`
               - `MailMessageSort`
+              - `MailMoney`
               - `MailSenderMemo`
               - `MailSenderRule`
               - `MailSortBy`
+              - `MailSortingStatus`
               - `MailSortRule`
               - `MailSortRuleMatch`
               - `MailSortState`
+              - `ModelFact`
+              - `ModelWhen`
             - Exports (values):
+              - `factNeedsUntil`
+              - `factWhen`
+              - `instantOfWhen`
               - `isSortable`
               - `labelBundle`
               - `labelIsBundled`
               - `labelOfBundle`
               - `listIdOf`
+              - `MAIL_BUNDLE_IDS`
               - `MAIL_BUNDLES`
               - `MAIL_FACT_KINDS`
+              - `MAIL_FACT_LINKS_MAX`
+              - `MAIL_LINK_ACTIONS`
+              - `MAIL_SORT_BY`
+              - `MAIL_SORT_STATES`
               - `mailBundlesConfig`
+              - `MailFactLinkSchema`
+              - `MailFactSchema`
+              - `MailFactTimeError`
               - `mailSortingConfig`
+              - `mailSortingStatus`
+              - `MailSortingStatusSchema`
               - `matchRule`
               - `MEMO_AGREE_MIN`
+              - `ModelFactSchema`
+              - `ModelWhenSchema`
               - `ruleMatches`
               - `senderKeyOf`
+              - `SORT_WAIT_ATTENTION_MS`
               - `stage1`
+              - `storedFactOf`
               - `threadDerived`
               - `threadLabelBundle`
           - Cross-plugin:
@@ -8231,8 +8273,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Plugins:
             - **`rules`** — Mail sorting's built-in sender rules, as MailSorting.Rule data: well-known senders (GitHub and npm to Code, social networks to Social, banks to Money, ticketing to Going out, Google's sign-in alerts to Account & security, …) sorted at stage 1 with no model call; those expecting a fact (a code, a booking, a delivery, an alert) still go through stage 2.
               - Server:
-                - Contributes: 23 contributions — full list in [`plugins/apps/plugins/mail/plugins/sorting/plugins/rules/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/plugins/rules/REFERENCE.md)
-                  - `mail.sorting-rule` ×23
+                - Contributes: 24 contributions — full list in [`plugins/apps/plugins/mail/plugins/sorting/plugins/rules/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/plugins/rules/REFERENCE.md)
+                  - `mail.sorting-rule` ×24
                 - Uses: `apps/mail/sorting.MailSorting`
               - Core:
                 - Exports (values): `MAIL_BUILT_IN_RULES`
@@ -25528,10 +25570,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/categorical --categorical-5`
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/shape --spacing`
-        - Imported by: 36 plugins — full list in [`plugins/conversations/plugins/model-provider/REFERENCE.md`](../plugins/conversations/plugins/model-provider/REFERENCE.md)
+        - Imported by: 37 plugins — full list in [`plugins/conversations/plugins/model-provider/REFERENCE.md`](../plugins/conversations/plugins/model-provider/REFERENCE.md)
           - `conversations` ×16
           - `tasks` ×11
-          - `apps` ×3
+          - `apps` ×4
           - `debug` ×2
           - `hints/ask`
           - `infra/claude-cli`
@@ -25554,6 +25596,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Resources: `model-provider.catalog` (push, notified, whole: every Claude model version this machine has seen — a few dozen, one per release)
           - Cross-plugin:
             - Imported by:
+              - `apps/mail/sorting`
               - `apps/sonata/transcription`
               - `conversations`
               - `conversations/agents`
@@ -26071,6 +26114,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --spacing`
         - Imported by:
           - `apps/events/sources/url-extract`
+          - `apps/mail/sorting`
           - `apps/pages/auto-icon`
           - `apps/places/places-core`
           - `conversations/conversation-view/jsonl-viewer/api-error`
@@ -28091,26 +28135,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SqlColumnError` — A column value that disagrees with the schema the column decodes through.
     - **`sql-projection`** — Mapped raw-SQL projections: `parsed` / `nullable` turn a schema or a column into the decoder drizzle's `.mapWith()` derives a projection's type from, so a `sql` expression selected as a value can no longer declare a type nothing produces.
       - Cross-plugin:
-        - Imported by:
+        - Imported by: 21 plugins — full list in [`plugins/database/plugins/sql-projection/REFERENCE.md`](../plugins/database/plugins/sql-projection/REFERENCE.md)
+          - `apps` ×5
+          - `conversations` ×3
+          - `infra` ×3
+          - `tasks` ×2
           - `apps-core/app-usage`
-          - `apps/chord/video-availability`
-          - `apps/deploy/deployments/runs-arm`
-          - `apps/deploy/site-messages/inbox`
-          - `apps/deploy/site-subscribers/list`
           - `backup/runs-arm`
           - `build/runs-arm`
-          - `conversations/agents`
-          - `conversations/conversation-preprompt`
-          - `conversations/session-chain`
-          - `infra/claude-cli`
-          - `infra/events`
-          - `infra/jobs`
           - `integrations/github-events/runs-arm`
           - `network/live/query-resource`
           - `page/links`
           - `release/runs-arm`
-          - `tasks/decisions`
-          - `tasks/tasks-core`
           - `upstream`
       - Exemptions:
         - Exempts itself from: `sql-projection/no-asserted-sql-type` — `.` (sanctioned)
@@ -39257,6 +39293,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `_claudeCliCalls`
           - `ClaudeCliError`
+          - `ClaudeOutputError`
           - `ClaudeUsageLimitError`
           - `READ_ONLY_TOOLS`
           - `recordClaudeCliCall`
@@ -39355,6 +39392,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/events/sources/source-detail/runs/model-call`
           - `apps/events/sources/url-extract`
+          - `apps/mail/sorting`
           - `apps/pages/auto-icon`
           - `apps/places/places-core`
           - `config_v2/auto-merge`
@@ -39498,6 +39536,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/agent-manager/welcome`
               - `apps/home/new-app`
+              - `apps/mail/sorting`
               - `apps/sonata/transcription`
               - `config_v2/auto-merge`
               - `conversations`
@@ -42381,6 +42420,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/mail/compose`
           - `apps/mail/providers/gmail`
           - `apps/mail/reader`
+          - `apps/mail/sorting`
           - `apps/prototypes/files`
           - `page/bookmark`
       - Core:
@@ -42595,8 +42635,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 103 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
-          - `apps` ×27
+        - Imported by: 104 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+          - `apps` ×28
           - `conversations` ×19
           - `infra` ×16
           - `debug` ×13
@@ -47162,8 +47202,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 380 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×99
+        - Imported by: 381 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×100
           - `conversations` ×75
           - `debug` ×36
           - `tasks` ×36
@@ -48194,9 +48234,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 90 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 91 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×25
-          - `apps` ×14
+          - `apps` ×15
           - `debug` ×14
           - `framework` ×13
           - `conversations` ×5
@@ -48445,8 +48485,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wholeRecord`
           - `wholeTuple`
       - Cross-plugin:
-        - Imported by: 149 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
-          - `apps` ×37
+        - Imported by: 150 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
+          - `apps` ×38
           - `debug` ×21
           - `conversations` ×17
           - `infra` ×17
@@ -49348,6 +49388,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/chord/progress`
           - `apps/events/sources/coworkmeet`
           - `apps/events/sources/dmda`
+          - `apps/mail/sorting`
           - `apps/website/promo-film/seed`
           - `integrations/google-maps/usage`
           - `network/live`
@@ -62518,8 +62559,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
     - **`relative-time`** — Formats a Date as a human-readable relative string (just now, Nm ago, Nh ago, Nd ago — or the short now / Nm / Nh / Nd), and a running duration as a clock (m:ss). Exposes formatRelativeTime(), <RelativeTime date={…} />, formatElapsed(), useNow() and <ElapsedTime since={…} />.
       - Cross-plugin:
-        - Imported by: 79 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
-          - `apps` ×27
+        - Imported by: 80 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
+          - `apps` ×28
           - `debug` ×15
           - `conversations` ×11
           - `tasks` ×6
@@ -66843,6 +66884,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors:
           - `HealthReport.Row` ← `apps.deploy.box-link.site-row`
           - `HealthReport.Row` ← `apps.mail.cache`
+          - `HealthReport.Row` ← `apps.mail.sorting`
           - `HealthReport.Row` ← `backup`
           - `HealthReport.Row` ← `build`
           - `HealthReport.Row` ← `conversations.runtime-sdk`
@@ -66915,6 +66957,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/deploy/box-link/site-row`
           - `apps/mail/cache`
+          - `apps/mail/sorting`
           - `backup`
           - `build`
           - `conversations/runtime-sdk`

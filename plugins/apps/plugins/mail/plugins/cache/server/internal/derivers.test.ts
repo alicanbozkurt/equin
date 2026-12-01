@@ -153,6 +153,7 @@ function harness() {
   // The test deriver: a thread whose message carries a List-Id is in "code".
   const deriver = defineMailRowDeriver({
     id: "test",
+    reads: { tables: [], reason: "test: in memory" },
     label: "Test",
     summarized: async (_account, summaries) => {
       heard.push(...summaries);

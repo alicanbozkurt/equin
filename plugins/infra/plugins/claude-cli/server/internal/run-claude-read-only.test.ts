@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import {
-  parseStructuredOutput,
-  READ_ONLY_TOOLS,
-  readOnlyOptions,
-} from "./run-claude-read-only";
+import { READ_ONLY_TOOLS, readOnlyOptions } from "./run-claude-read-only";
+import { ClaudeOutputError, parseStructuredOutput } from "./run-claude-print";
 
 describe("readOnlyOptions", () => {
   const options = readOnlyOptions("/repo", z.object({ a: z.string() }), "sys");
@@ -50,6 +47,9 @@ describe("parseStructuredOutput", () => {
   test("throws on an answer outside the schema", () => {
     expect(() => parseStructuredOutput({ n: "x" }, schema)).toThrow(
       /outside its schema/,
+    );
+    expect(() => parseStructuredOutput({ n: "x" }, schema)).toThrow(
+      ClaudeOutputError,
     );
   });
 

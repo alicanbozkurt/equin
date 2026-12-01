@@ -31,6 +31,7 @@ The host-global model catalog — which model versions this machine knows, which
   - Resources: `model-provider.catalog` (push, notified, whole: every Claude model version this machine has seen — a few dozen, one per release)
 - Cross-plugin:
   - Imported by:
+    - `apps/mail/sorting`
     - `apps/sonata/transcription`
     - `conversations`
     - `conversations/agents`

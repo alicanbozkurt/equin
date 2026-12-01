@@ -1,0 +1,231 @@
+import { z } from "zod";
+import { defineJob, type JobCtx } from "@plugins/infra/plugins/jobs/server";
+import { heldAtClaudeLimit } from "@plugins/conversations/plugins/runtime-sdk/machine";
+import {
+  ClaudeCliError,
+  ClaudeOutputError,
+  runClaudePrint,
+} from "@plugins/infra/plugins/claude-cli/server";
+import { checkLaunchReadiness } from "@plugins/infra/plugins/claude-cli/plugins/availability/server";
+import { requireModel } from "@plugins/conversations/plugins/model-provider/core";
+import { getModelCatalog } from "@plugins/conversations/plugins/model-provider/plugins/catalog/server";
+import {
+  mailCache,
+  MailThreadUnavailableError,
+} from "@plugins/apps/plugins/mail/plugins/cache/server";
+import type {
+  MessageContent,
+  ThreadSummary,
+} from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { sortingEnabled } from "../../server/internal/deriver";
+import {
+  accountAddress,
+  anyQueued,
+  batchItems,
+  dropMessages,
+  dropThread,
+  nextBatch,
+  outcomeOf,
+  recordBatchFailure,
+  writeOutcomes,
+  type QueuedSort,
+} from "../../server/internal/stage2";
+import {
+  ModelAnswerSchema,
+  systemPrompt,
+  userPrompt,
+} from "../../server/internal/model-input";
+import {
+  blockReason,
+  noteClaudeReadiness,
+  notifySortingStatus,
+} from "./status";
+
+// Stage 2's model call (Mail v2 design §1, "The model call"): one batch of
+// up to 8 queued messages per run — Haiku, no tools, the answer a zod schema
+// (`runClaudePrint({ output })`). A run that left messages queued enqueues
+// the next, so the queue drains one call at a time with no loop holding a
+// slot. A usage limit is waited out by `heldAtClaudeLimit` (no attempt
+// spent); Claude Code not ready stops the drain (its ready signal restarts
+// it, `onClaudeCodeReady` in the barrel).
+
+/** How long the queue may sit still before a batch goes, and at most since its first message. */
+const SETTLE_QUIET_MS = 3_000;
+const SETTLE_MAX_WAIT_MS = 15_000;
+
+/** One call's ceiling: up to 8 messages of ~2.5k tokens in, a JSON answer out. */
+const MODEL_TIMEOUT_MS = 120_000;
+
+/** The user's own zone: the backend runs on their computer. A mail naming no zone means theirs. */
+function userZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+export const mailSortingModelJob = defineJob({
+  name: "mail-sorting.model",
+  description:
+    "Asks a small model to sort received mail the built-in rules could not: its bundle, whether it needs you, and the one fact it carries (a code, a bill, a booking).",
+  // seconds: one model call bounded by MODEL_TIMEOUT_MS, and stored or
+  // speculative-priority mail reads.
+  hold: "seconds",
+  input: z.object({}),
+  event: z.never(),
+  // One drain, settled: the enrichment run queues a thread every read or so,
+  // and an enqueue per thread made one call per message — or, with runs in
+  // parallel, the same messages in several calls (seen on the real account:
+  // one message sent 6 times). A short quiet window lets the queue fill a
+  // batch; `serial` keeps one call at a time (each run takes the longest
+  // queued, so two at once would take the same ones).
+  dedup: {
+    key: () => "drain",
+    settle: { quietMs: SETTLE_QUIET_MS, maxWaitMs: SETTLE_MAX_WAIT_MS },
+  },
+  serial: true,
+  maxAttempts: 3,
+  run: async ({ ctx }) => {
+    if (!sortingEnabled()) return;
+    let more: boolean;
+    try {
+      more = await sortOneBatch(ctx);
+    } finally {
+      // A failed call wrote its attempts and errors too.
+      notifySortingStatus();
+    }
+    if (more) await mailSortingModelJob.enqueue({});
+  },
+});
+
+/** Start (or keep) the drain: one pending run at most. */
+export async function kickModel(): Promise<void> {
+  await mailSortingModelJob.enqueue({});
+  notifySortingStatus();
+}
+
+/** At boot: a queue left by the last process is drained. */
+export async function kickIfQueued(): Promise<void> {
+  if (sortingEnabled() && (await anyQueued())) await kickModel();
+}
+
+/**
+ * Each queued message's content and facts, by thread (one stored-body read
+ * per thread). `unreadable`: Mail cannot read mail now (offline with the
+ * body evicted, not connected) — the drain stops, spending nothing, until
+ * its next kick (a thread queued, Claude Code ready, a restart).
+ */
+async function contentsOf(batch: readonly QueuedSort[]): Promise<
+  | {
+      ready: {
+        sort: QueuedSort;
+        content: MessageContent;
+        summary: ThreadSummary;
+      }[];
+      me: string | null;
+    }
+  | "unreadable"
+> {
+  const byThread = new Map<string, QueuedSort[]>();
+  for (const s of batch) {
+    const list = byThread.get(s.threadId) ?? [];
+    list.push(s);
+    byThread.set(s.threadId, list);
+  }
+  const ready: {
+    sort: QueuedSort;
+    content: MessageContent;
+    summary: ThreadSummary;
+  }[] = [];
+  const accountId = batch[0]!.accountId;
+  for (const [threadId, sorts] of byThread) {
+    let read;
+    try {
+      read = await mailCache.threadContent(threadId);
+    } catch (err) {
+      if (err instanceof MailThreadUnavailableError) {
+        if (err.reason === "gone") {
+          await dropThread(accountId, threadId);
+          continue;
+        }
+        return "unreadable";
+      }
+      throw err;
+    }
+    // `nextBatch` takes only the account Mail serves; one switched since
+    // the batch was read is a fault, not something to sort on another's mail.
+    if (read.accountId !== accountId)
+      throw new Error(
+        `mail sorting: thread ${threadId} was queued for account ${accountId}, read on ${read.accountId}`,
+      );
+    const missing: QueuedSort[] = [];
+    for (const sort of sorts) {
+      const content = read.content.messages.find(
+        (m) => m.id === sort.messageId,
+      );
+      if (content === undefined) missing.push(sort);
+      else ready.push({ sort, content, summary: read.summary });
+    }
+    await dropMessages(missing);
+  }
+  return { ready, me: await accountAddress(accountId) };
+}
+
+/** Sorts one batch; answers whether messages are still queued. */
+async function sortOneBatch(ctx: JobCtx): Promise<boolean> {
+  const readiness = await checkLaunchReadiness();
+  noteClaudeReadiness(
+    readiness.kind === "blocked" ? blockReason(readiness.block.kind) : null,
+  );
+  // Not ready: nothing spent, the drain waits for Claude Code's ready signal.
+  if (readiness.kind === "blocked") return false;
+  const batch = await nextBatch();
+  if (batch.length === 0) return false;
+  const contents = await contentsOf(batch);
+  if (contents === "unreadable") return false;
+  const { ready, me } = contents;
+  if (ready.length === 0) return anyQueued();
+  const zone = userZone();
+  const items = batchItems(ready, { me: me ?? "", zone });
+  const model = requireModel("haiku", getModelCatalog());
+  let answer;
+  try {
+    answer = await heldAtClaudeLimit(ctx, () =>
+      runClaudePrint({
+        tier: "haiku",
+        system: systemPrompt(),
+        prompt: userPrompt(items.map((i) => i.message)),
+        output: ModelAnswerSchema,
+        timeoutMs: MODEL_TIMEOUT_MS,
+        source: {
+          name: "mail-sorting",
+          context: {
+            messages: items.length,
+            threads: [...new Set(items.map((i) => i.sort.threadId))],
+          },
+        },
+      }),
+    );
+  } catch (err) {
+    if (!(err instanceof ClaudeCliError)) throw err;
+    const kind = err instanceof ClaudeOutputError ? "output" : "call";
+    const failed = await recordBatchFailure(
+      items.map((i) => i.sort),
+      err.message,
+      kind,
+    );
+    if (failed.length > 0) mailCache.derivedChanged(failed);
+    // A call that failed is retried by the job's own attempts (a bound
+    // around Claude Code, a third party); an unusable answer is not the
+    // call's fault: the next run tries the batch again.
+    if (kind === "call") throw err;
+    return anyQueued();
+  }
+  const bySort = new Map(answer.sorts.map((s) => [s.ref, s]));
+  const threads = await writeOutcomes(
+    items.map((item) => ({
+      item,
+      outcome: outcomeOf(item, bySort.get(item.message.ref), zone),
+    })),
+    model,
+  );
+  mailCache.derivedChanged(threads);
+  return anyQueued();
+}

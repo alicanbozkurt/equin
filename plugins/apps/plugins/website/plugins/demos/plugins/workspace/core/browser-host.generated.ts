@@ -1153,6 +1153,7 @@ export const hostReads: readonly {
   { key: "jsonl-viewer.outline.turns", needsMachine: false },
   { key: "jsonl-viewer.task-tools.aggregate", needsMachine: false },
   { key: "machine.sleep", needsMachine: true },
+  { key: "mail-sorting.status", needsMachine: true },
   { key: "mail.account-status", needsMachine: false },
   { key: "mail.draft", needsMachine: false },
   { key: "mail.inline-images", needsMachine: false },

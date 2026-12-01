@@ -1,0 +1,62 @@
+import type {
+  ResourceResult,
+  ResourceUnavailable,
+} from "@plugins/network/plugins/live/plugins/live-state/web";
+import type { HealthStatus } from "@plugins/shell/plugins/health-report/web";
+import { SORT_WAIT_ATTENTION_MS, type MailSortingStatus } from "../../core";
+
+const plural = (n: number, one: string, many = `${one}s`) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The "Mail sorting" row (design §2): absent while sorting is off;
+ * attention while Claude Code cannot run and mail waits for it, while a
+ * message has waited more than 5 minutes, or while some could not be sorted;
+ * info (blue, in progress) while mail is being sorted; ok otherwise.
+ */
+export function sortingHealth(
+  read: ResourceResult<MailSortingStatus> | ResourceUnavailable,
+  now: number,
+): HealthStatus {
+  if (read.status === "unavailable") return { state: "absent" };
+  if (read.status === "loading") return { state: "unknown" };
+  if (read.status === "error")
+    return { state: "unknown", summary: "Couldn't read mail sorting" };
+  const s = read.data;
+  if (s.kind === "off") return { state: "absent" };
+  const stuck = s.waiting + s.failed;
+  if (s.claudeBlocked !== null && stuck > 0)
+    return {
+      state: "attention",
+      title: "Mail sorting waiting",
+      summary: `${plural(stuck, "message")} wait to be sorted: ${s.claudeBlocked}. They stay in the Inbox meanwhile.`,
+    };
+  if (
+    s.oldestQueuedAt !== null &&
+    now - Date.parse(s.oldestQueuedAt) > SORT_WAIT_ATTENTION_MS
+  )
+    return {
+      state: "attention",
+      title: "Mail sorting slow",
+      summary: `${plural(s.waiting, "message")} waiting, the oldest for ${Math.round((now - Date.parse(s.oldestQueuedAt)) / 60_000)} min${s.lastError === null ? "" : ` (last error: ${s.lastError})`}`,
+    };
+  if (s.failed > 0)
+    return {
+      state: "attention",
+      title: "Mail sorting failed",
+      summary: `${plural(s.failed, "message")} could not be sorted${s.lastError === null ? "" : `: ${s.lastError}`}. They stay in the Inbox; tried again when Claude Code is back from a sign-out.`,
+    };
+  if (s.waiting > 0)
+    return {
+      state: "info",
+      transitioning: true,
+      summary: `Sorting ${plural(s.waiting, "message")}…`,
+    };
+  return {
+    state: "ok",
+    summary:
+      s.sortedToday === 0
+        ? "Up to date"
+        : `Up to date — ${plural(s.sortedToday, "message")} sorted by the model today`,
+  };
+}

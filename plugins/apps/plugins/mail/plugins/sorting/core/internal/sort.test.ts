@@ -104,6 +104,28 @@ describe("stage 1", () => {
     const gh = stage1(msg(), none);
     expect(gh).toMatchObject({ state: "sorting", bundle: "code", needs: null });
   });
+  test("a rule relaying people's messages decides the bundle, never needs", () => {
+    const relay: MailSortRule = {
+      id: "linkedin-messages",
+      match: { fromAddress: ["hit-reply@linkedin.com"] },
+      bundle: "social",
+      relaysPeople: true,
+    };
+    expect(
+      stage1(
+        msg({ from: { name: "Camille", address: "hit-reply@linkedin.com" } }),
+        {
+          ...none,
+          rules: [...rules, relay],
+        },
+      ),
+    ).toMatchObject({
+      state: "sorting",
+      bundle: "social",
+      needs: null,
+      rule: "linkedin-messages",
+    });
+  });
   test("a settled memo of a plain sender sorts; of a sender that once needed you, it only proposes", () => {
     const stranger = msg({ from: { name: null, address: "a@shop.test" } });
     const memo = {
@@ -195,6 +217,8 @@ describe("a thread's derived columns", () => {
     ...over,
   });
   const at = (i: number) => new Date(Date.UTC(2026, 0, 1, i));
+  const NOW = new Date(Date.UTC(2026, 0, 2));
+  const NO_FACT = { kind: null, when: null, fact: null };
   test("the newest sorted message's bundle and needs; sorting while the newest is not sorted", () => {
     const s = summary([
       msg({ id: "a" as never, date: at(1) }),
@@ -204,27 +228,32 @@ describe("a thread's derived columns", () => {
       ["a", sort("a", {})],
       ["b", sort("b", { state: "sorting", bundle: null, needs: null })],
     ]);
-    expect(threadDerived(s, sorts, () => null)).toEqual({
+    expect(threadDerived(s, sorts, () => null, NOW)).toEqual({
       sortState: "sorting",
       bundle: "code",
       needsYou: false,
+      ...NO_FACT,
     });
   });
   test("a bundled label wins over the sort's bundle, never over needs", () => {
     const s = summary([msg({ id: "a" as never })]);
     const sorts = new Map([["a", sort("a", { needs: true, bundle: null })]]);
-    expect(threadDerived(s, sorts, () => "l:work")).toEqual({
+    expect(threadDerived(s, sorts, () => "l:work", NOW)).toEqual({
       sortState: "sorted",
       bundle: "l:work",
       needsYou: true,
+      ...NO_FACT,
     });
   });
   test("a message with no sort yet reads as sorting; a thread of sent mail only has none", () => {
-    expect(threadDerived(summary([msg()]), new Map(), () => null)).toEqual({
-      sortState: "sorting",
-      bundle: null,
-      needsYou: null,
-    });
+    expect(threadDerived(summary([msg()]), new Map(), () => null, NOW)).toEqual(
+      {
+        sortState: "sorting",
+        bundle: null,
+        needsYou: null,
+        ...NO_FACT,
+      },
+    );
     // A trashed reply is not the thread's newest for sorting: never sorted, it
     // would read "sorting" for good.
     const trashedReply = summary([
@@ -236,13 +265,76 @@ describe("a thread's derived columns", () => {
       }),
     ]);
     expect(
-      threadDerived(trashedReply, new Map([["a", sort("a", {})]]), () => null),
-    ).toEqual({ sortState: "sorted", bundle: "code", needsYou: false });
+      threadDerived(
+        trashedReply,
+        new Map([["a", sort("a", {})]]),
+        () => null,
+        NOW,
+      ),
+    ).toEqual({
+      sortState: "sorted",
+      bundle: "code",
+      needsYou: false,
+      ...NO_FACT,
+    });
     const sent = summary([msg({ mailboxes: [roleMailboxId("sent")] })]);
-    expect(threadDerived(sent, new Map(), () => null)).toEqual({
+    expect(threadDerived(sent, new Map(), () => null, NOW)).toEqual({
       sortState: null,
       bundle: null,
       needsYou: null,
+      ...NO_FACT,
     });
+  });
+  test("the newest sorted message with a fact gives kind, when and fact; an expired code stops needing you", () => {
+    const s = summary([
+      msg({ id: "a" as never, date: at(1) }),
+      msg({ id: "b" as never, date: at(2) }),
+    ]);
+    const booking = {
+      kind: "booking" as const,
+      title: "Salsa class",
+      startsAt: "2026-01-10T18:00:00.000Z",
+      allDay: false,
+    };
+    const code = {
+      kind: "code" as const,
+      code: "123456",
+      expiresAt: "2026-01-01T02:10:00.000Z",
+    };
+    // The newest has no fact: the older one's fact is the thread's.
+    expect(
+      threadDerived(
+        s,
+        new Map([
+          ["a", sort("a", { fact: booking, needs: true })],
+          ["b", sort("b", { needs: false })],
+        ]),
+        () => null,
+        NOW,
+      ),
+    ).toEqual({
+      sortState: "sorted",
+      bundle: "code",
+      needsYou: false,
+      kind: "booking",
+      when: new Date("2026-01-10T18:00:00.000Z"),
+      fact: booking,
+    });
+    const codeSorts = new Map([
+      [
+        "b",
+        sort("b", {
+          fact: code,
+          needs: true,
+          needsUntil: new Date(code.expiresAt),
+        }),
+      ],
+    ]);
+    // In use at 02:05, expired at NOW: re-filed into its bundle, not Done.
+    expect(
+      threadDerived(s, codeSorts, () => null, new Date("2026-01-01T02:05:00Z"))
+        .needsYou,
+    ).toBe(true);
+    expect(threadDerived(s, codeSorts, () => null, NOW).needsYou).toBe(false);
   });
 });

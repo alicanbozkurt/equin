@@ -117,6 +117,7 @@ attribute values and text, as the `HTMLRewriter` callers always did.
     - `apps/mail/compose`
     - `apps/mail/providers/gmail`
     - `apps/mail/reader`
+    - `apps/mail/sorting`
     - `apps/prototypes/files`
     - `page/bookmark`
 - Core:

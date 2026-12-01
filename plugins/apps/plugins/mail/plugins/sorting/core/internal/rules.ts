@@ -44,13 +44,22 @@ export type MailSortRuleMatch = {
  * that kind is expected (a code, a booking, a security alert), so the
  * message still goes through stage 2 (the full read and the model), which
  * decides whether it needs you; without, it is sorted at stage 1, needing
- * nothing.
+ * nothing — unless `relaysPeople`.
  */
 export type MailSortRule = {
   id: string;
   match: MailSortRuleMatch;
   bundle: MailBundleId;
   extract?: MailFactKind;
+  /**
+   * The sender relays messages people wrote (LinkedIn's InMail and message
+   * replies, a marketplace's buyer messages): the bundle is decided, but
+   * whether it needs you is the model's (stage 2) — a person is never
+   * hidden by a rule. Seen on the real account (2026-12-01): two intro
+   * emails relayed through hit-reply@linkedin.com were sorted Social,
+   * needing nothing, by the linkedin.com rule.
+   */
+  relaysPeople?: true;
 };
 
 /** The domain of an address, lower-cased (null: none). */

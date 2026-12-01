@@ -31,7 +31,12 @@ import {
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { gmailThreadOf, threadOfGmail } from "./thread-id";
 import { withCut } from "./compile-query";
-import { contentOfThread, inlinePartBytes, inlinePartOf } from "./content";
+import {
+  contentOfMessage,
+  contentOfThread,
+  inlinePartBytes,
+  inlinePartOf,
+} from "./content";
 import {
   FLAG_LABELS,
   GMAIL_ROLE_LABELS,
@@ -453,6 +458,37 @@ export function createGmailMailProvider(
         } catch (err) {
           // A message deleted while its large body was fetched: the thread
           // as read is gone; the caller re-reads it.
+          if (isNotFound(err)) return { kind: "gone" as const };
+          throw err;
+        }
+      }),
+
+    getMessageContent: (thread, message, o) =>
+      neutral(`messages.get ${message}`, async () => {
+        let m;
+        try {
+          m = await client.getMessage(
+            message,
+            { format: "full" },
+            gmailOpts(o),
+          );
+        } catch (err) {
+          if (isNotFound(err)) return { kind: "gone" as const };
+          throw err;
+        }
+        // Moved to another thread (Gmail re-threads on a subject change):
+        // gone from this one, as the caller asked it.
+        if (threadOfGmail(m.threadId) !== thread)
+          return { kind: "gone" as const };
+        try {
+          return {
+            kind: "found" as const,
+            content: await contentOfMessage(m, (id, a) =>
+              client.getAttachment(id, a, gmailOpts(o)),
+            ),
+          };
+        } catch (err) {
+          // Deleted while its large body was fetched.
           if (isNotFound(err)) return { kind: "gone" as const };
           throw err;
         }

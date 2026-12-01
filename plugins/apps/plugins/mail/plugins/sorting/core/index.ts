@@ -1,6 +1,7 @@
 export {
   labelBundle,
   labelOfBundle,
+  MAIL_BUNDLE_IDS,
   MAIL_BUNDLES,
   type MailBundle,
   type MailBundleId,
@@ -16,7 +17,28 @@ export {
   type MailSortRuleMatch,
 } from "./internal/rules";
 export {
+  factNeedsUntil,
+  factWhen,
+  instantOfWhen,
+  MAIL_FACT_LINKS_MAX,
+  MAIL_LINK_ACTIONS,
+  MailFactLinkSchema,
+  MailFactSchema,
+  MailFactTimeError,
+  ModelFactSchema,
+  ModelWhenSchema,
+  storedFactOf,
+  type MailFact,
+  type MailFactLink,
+  type MailLinkAction,
+  type MailMoney,
+  type ModelFact,
+  type ModelWhen,
+} from "./internal/fact";
+export {
   isSortable,
+  MAIL_SORT_BY,
+  MAIL_SORT_STATES,
   labelIsBundled,
   MEMO_AGREE_MIN,
   stage1,
@@ -30,3 +52,9 @@ export {
   type MailSortState,
 } from "./internal/sort";
 export { mailBundlesConfig, mailSortingConfig } from "./internal/config";
+export {
+  mailSortingStatus,
+  MailSortingStatusSchema,
+  SORT_WAIT_ATTENTION_MS,
+  type MailSortingStatus,
+} from "./internal/status";

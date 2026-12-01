@@ -27,7 +27,7 @@ import { MailSorting } from "./rules-slot";
 import { _mailMessageSorts, _mailSenderMemo, _mailSenderRules } from "./tables";
 
 /** Sorting is on (Settings → Config → mail-sorting), read per use. */
-function enabled(): boolean {
+export function sortingEnabled(): boolean {
   return getConfig(mailSortingConfig).enabled;
 }
 
@@ -38,11 +38,11 @@ function enabled(): boolean {
  * with no I/O beyond three batched reads and one insert. A message already
  * sorted keeps its sort (a sort is made once).
  */
-async function sortNew(
+export async function sortNew(
   accountId: string,
   summaries: readonly ThreadSummary[],
 ): Promise<void> {
-  if (!enabled()) return;
+  if (!sortingEnabled()) return;
   const candidates = summaries.flatMap((s) =>
     s.messages.filter(isSortable).map((m) => ({ thread: s.id as string, m })),
   );
@@ -158,7 +158,7 @@ async function rowsOf(
   summaries: readonly ThreadSummary[],
 ): Promise<ReadonlyMap<string, Partial<MailDerivedRow>>> {
   const out = new Map<string, Partial<MailDerivedRow>>();
-  if (!enabled() || summaries.length === 0) return out;
+  if (!sortingEnabled() || summaries.length === 0) return out;
   const ids = summaries.flatMap((s) => s.messages.map((m) => m.id as string));
   const sorts = new Map<string, MailMessageSort>();
   for (const r of await db
@@ -173,11 +173,15 @@ async function rowsOf(
     sorts.set(r.messageId, r);
   const settings = getConfig(mailBundlesConfig);
   const tree = await labelTree(accountId);
+  const now = new Date();
   for (const s of summaries) {
     out.set(
       s.id,
-      threadDerived(s, sorts, (labels) =>
-        threadLabelBundle(labels, tree, settings),
+      threadDerived(
+        s,
+        sorts,
+        (labels) => threadLabelBundle(labels, tree, settings),
+        now,
       ),
     );
   }
@@ -188,6 +192,11 @@ async function rowsOf(
 export const sortingDeriver = defineMailRowDeriver({
   id: "sorting",
   label: "Sorting",
+  reads: {
+    tables: [_mailMessageSorts, _mailSenderMemo, _mailSenderRules],
+    reason:
+      "a sort, memo or rule moves only through stage 1 (inside the summary write the cache notifies), stage 2's answers and corrections, which notify the threads they moved (mailCache.derivedChanged)",
+  },
   summarized: sortNew,
   rows: rowsOf,
 });

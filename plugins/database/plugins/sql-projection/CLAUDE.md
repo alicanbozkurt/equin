@@ -217,26 +217,18 @@ Design: `research/2026-08-25-database-mapped-sql-projections.md`.
 
 - Description: Mapped raw-SQL projections: `parsed` / `nullable` turn a schema or a column into the decoder drizzle's `.mapWith()` derives a projection's type from, so a `sql` expression selected as a value can no longer declare a type nothing produces.
 - Cross-plugin:
-  - Imported by:
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×5
+    - `conversations` ×3
+    - `infra` ×3
+    - `tasks` ×2
     - `apps-core/app-usage`
-    - `apps/chord/video-availability`
-    - `apps/deploy/deployments/runs-arm`
-    - `apps/deploy/site-messages/inbox`
-    - `apps/deploy/site-subscribers/list`
     - `backup/runs-arm`
     - `build/runs-arm`
-    - `conversations/agents`
-    - `conversations/conversation-preprompt`
-    - `conversations/session-chain`
-    - `infra/claude-cli`
-    - `infra/events`
-    - `infra/jobs`
     - `integrations/github-events/runs-arm`
     - `network/live/query-resource`
     - `page/links`
     - `release/runs-arm`
-    - `tasks/decisions`
-    - `tasks/tasks-core`
     - `upstream`
 - Exemptions:
   - Exempts itself from: `sql-projection/no-asserted-sql-type` — `.` (sanctioned)

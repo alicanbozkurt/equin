@@ -710,6 +710,16 @@ export function createLocalMail({ db }: { db: Db }) {
       };
     },
 
+    async getMessageContent(thread, message) {
+      // Local reads cost nothing per call: the thread's content, that one
+      // message kept.
+      const r = await provider.getThreadContent(thread);
+      if (r.kind === "gone") return r;
+      const messages = r.content.messages.filter((x) => x.id === message);
+      if (messages.length === 0) return { kind: "gone" };
+      return { kind: "found", content: { ...r.content, messages } };
+    },
+
     async getAttachment(ref) {
       const [row] = await db
         .select({ bytes: att.bytes })

@@ -31,6 +31,17 @@ const title = await runClaudePrint({
 Throws `ClaudeCliError` on an error result (in Claude Code's own words), a CLI
 that died, or a timeout — each filed as a crash report.
 
+### Structured answers: `output`
+
+`runClaudePrint({ …, output: zodSchema })` answers a value of the schema
+instead of text: the schema is the session's `outputFormat` (draft-07 JSON
+schema — Claude Code makes the model answer through it and checks it), and the
+result's `structured_output` is parsed with the same schema. An answer it
+still rejects, or none, throws `ClaudeOutputError` (a `ClaudeCliError`), so a
+caller can count unusable answers apart from a CLI that failed. Hand-parsing
+the text reply (`JSON.parse` of a prompt-promised shape) is what this
+replaces. Used by Mail sorting's stage 2.
+
 ### A usage limit is a state, not a fault: `ClaudeUsageLimitError`
 
 When the account is at a plan usage limit, Claude Code names the turn's failure
@@ -168,6 +179,7 @@ block keep taking a plain `ClaudeCliCall`.
   - Exports (values):
     - `_claudeCliCalls`
     - `ClaudeCliError`
+    - `ClaudeOutputError`
     - `ClaudeUsageLimitError`
     - `READ_ONLY_TOOLS`
     - `recordClaudeCliCall`
@@ -266,6 +278,7 @@ block keep taking a plain `ClaudeCliCall`.
   - Imported by:
     - `apps/events/sources/source-detail/runs/model-call`
     - `apps/events/sources/url-extract`
+    - `apps/mail/sorting`
     - `apps/pages/auto-icon`
     - `apps/places/places-core`
     - `config_v2/auto-merge`

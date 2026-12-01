@@ -515,6 +515,47 @@ describe("Gmail provider: reads", () => {
     ]);
   });
 
+  test("getMessageContent: one message read with messages.get, versioned by its historyId; gone when missing or moved", async () => {
+    const enc = (t: string) => encodeBase64Url(new TextEncoder().encode(t));
+    const one = {
+      ...msg({
+        id: "d1",
+        thread: "00000000000000d1",
+        labels: ["INBOX", "UNREAD"],
+        at: "1767312000000",
+        from: "Ana <ana@x.test>",
+        subject: "Hi",
+        mime: "text/plain",
+        extra: { body: { size: 2, data: enc("hi") } },
+      }),
+      historyId: "321",
+    };
+    const g = gmail((r) => {
+      if (r.path === `${ME}/messages/d1`) return json(200, one);
+      if (r.path === `${ME}/messages/d2`)
+        return json(200, { ...one, id: "d2", threadId: "00000000000000d9" });
+      if (r.path === `${ME}/messages/d3`) return err(404, "notFound");
+    });
+    const thread = threadOfGmail("00000000000000d1");
+    const r = await g.provider.getMessageContent(thread, messageId("d1"));
+    if (r.kind !== "found") throw new Error("gone");
+    expect(r.content.id).toBe(thread);
+    expect(String(r.content.version)).toBe("321");
+    expect(
+      r.content.messages.map((m) => [String(m.id), m.text?.content]),
+    ).toEqual([["d1", "hi"]]);
+    expect(r.content.messages[0]!.unread).toBe(true);
+    expect(g.sent.map((q) => [q.path, q.query.get("format")])).toEqual([
+      [`${ME}/messages/d1`, "full"],
+    ]);
+    expect(
+      (await g.provider.getMessageContent(thread, messageId("d2"))).kind,
+    ).toBe("gone");
+    expect(
+      (await g.provider.getMessageContent(thread, messageId("d3"))).kind,
+    ).toBe("gone");
+  });
+
   test("listMailboxes: counts in one batch, flags left out, nested labels parented", async () => {
     const labels = [
       { id: "INBOX", name: "INBOX", type: "system" },

@@ -7,6 +7,7 @@ import type {
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
   MAIL_ROW_ATTACHMENTS_MAX,
+  type MailDerivedRow,
   type MailRowAttachment,
   type MailThreadRow,
 } from "../../core";
@@ -39,19 +40,22 @@ export type MailEnricherResult<T> = {
  * thread version (its message ids — a flag or label change keeps the result,
  * a reply re-derives it).
  *
- * - `wants(summary)` — whether this thread needs it at all, from its summary
- *   alone (the attachments enricher: only threads the summary marks as
- *   having attachments) — or, through `settlesColumns`, because the view
- *   it is shown in requires a column it settles. A thread no enricher wants
- *   is never read in full for enrichment.
- * - `derive(content)` — the result; may be async (a model call). Thrown: the
- *   thread stays pending, and the failure is reported.
+ * - `wants(summary, derived)` — whether this thread needs it at all, from its
+ *   summary and its derived columns alone (the attachments enricher: only
+ *   threads the summary marks as having attachments; Mail sorting's stage 2:
+ *   only threads whose `sortState` is still `sorting`) — or, through
+ *   `settlesColumns`, because the view it is shown in requires a column it
+ *   settles. A thread no enricher wants is never read in full for enrichment.
+ * - `derive(content, { accountId, summary })` — the result; may be async.
+ *   Thrown: the thread stays pending, and the failure is reported. Slow work
+ *   (a model call) is better queued from here than awaited: the run reads one
+ *   thread at a time, so a wait here holds every other enricher's rows.
  * - `schema` — the result's data, parsed on every read of the stored row.
  */
 export type MailEnricher<T = unknown> = {
   id: string;
   label: string;
-  wants: (summary: ThreadSummary) => boolean;
+  wants: (summary: ThreadSummary, derived: MailDerivedRow) => boolean;
   /**
    * The query columns its results settle. A thread shown in a view whose
    * filter REQUIRES one of them true is wanted whatever `wants` says: the
@@ -64,6 +68,7 @@ export type MailEnricher<T = unknown> = {
   settlesColumns?: readonly (keyof MailSettles)[];
   derive: (
     content: ThreadContent,
+    ctx: { accountId: string; summary: ThreadSummary },
   ) => MailEnricherResult<T> | Promise<MailEnricherResult<T>>;
   schema: z.ZodType<T>;
   /**
@@ -150,16 +155,17 @@ export const attachmentsEnricher = defineMailEnricher<MailAttachmentsData>({
 });
 
 /**
- * Whether `e` is wanted for a thread with `summary`, shown in a view whose
+ * Whether `e` is wanted for a thread with `summary` and `derived` columns, shown in a view whose
  * filter requires `required` (`requiredSettles`; `{}` outside a view).
  */
 export function enricherWants(
   e: MailEnricher,
   summary: ThreadSummary,
+  derived: MailDerivedRow,
   required: MailSettles,
 ): boolean {
   return (
-    e.wants(summary) ||
+    e.wants(summary, derived) ||
     (e.settlesColumns ?? []).some((c) => required[c] === true)
   );
 }

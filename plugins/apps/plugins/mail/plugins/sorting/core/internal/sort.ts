@@ -7,6 +7,7 @@ import { roleMailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core"
 import type { MailDerivedRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import { labelBundle } from "./bundles";
 import { matchRule, type MailSortRule } from "./rules";
+import { factWhen, type MailFact } from "./fact";
 
 // A message's SORT (Mail v2 design §1): its bundle and whether it needs you,
 // decided once. This file is the pure half: what stage 1 decides for one
@@ -14,16 +15,20 @@ import { matchRule, type MailSortRule } from "./rules";
 
 /**
  * `sorting`: not decided yet (stage 2 — the full read and the model — is
- * still to come; the row shows "sorting…"). `sorted`: decided.
- * (`held` and `failed` come with the hold and stage 2.)
+ * still to come; the row shows "sorting…"). `sorted`: decided. `failed`:
+ * the model could not sort it (its answers unusable, or it kept failing):
+ * shown as sorting, with its `error`, and tried again when Claude Code is
+ * ready again. (`held` comes with the hold, design task 4.)
  */
-export type MailSortState = "sorting" | "sorted";
+export const MAIL_SORT_STATES = ["sorting", "sorted", "failed"] as const;
+export type MailSortState = (typeof MAIL_SORT_STATES)[number];
 
 /**
- * What decided: a user rule ("Always for this sender"), a built-in rule, or
- * the sender memo. (`model` and `user` come with stage 2 and corrections.)
+ * What decided: a user rule ("Always for this sender"), a built-in rule,
+ * the sender memo, or the model (stage 2). (`user` comes with corrections.)
  */
-export type MailSortBy = "rule" | "memo";
+export const MAIL_SORT_BY = ["rule", "memo", "model"] as const;
+export type MailSortBy = (typeof MAIL_SORT_BY)[number];
 
 /** One message's sort, as stored. */
 export type MailMessageSort = {
@@ -36,6 +41,10 @@ export type MailMessageSort = {
   by: MailSortBy | null;
   /** The rule that decided (`user`, or a built-in rule's id). */
   rule: string | null;
+  /** The fact stage 2 found (null: none, or not read yet). */
+  fact?: MailFact | null;
+  /** Until when it needs you (a code until it expires); null: no end. */
+  needsUntil?: Date | null;
 };
 
 /** The user's rule for a sender ("Always for this sender"). */
@@ -74,7 +83,7 @@ export function isSortable(m: MessageFacts): boolean {
  * Stage 1 for one message (no I/O): the user's rule for its sender, else
  * the most specific built-in rule, else a settled sender memo. Done here
  * when nothing more can be expected of it — a user rule; a built-in rule
- * with no fact to extract; a memo of a "plain" sender (no mail of it ever
+ * with no fact to extract and relaying no person's message; a memo of a "plain" sender (no mail of it ever
  * needed you or carried a fact). Otherwise `sorting`, keeping the candidate
  * bundle for stage 2. A likely person (no list headers, a sender the memo
  * has not seen) is never decided here.
@@ -104,7 +113,7 @@ export function stage1(
   }
   const rule = matchRule(ctx.rules, m);
   if (rule) {
-    const done = rule.extract === undefined;
+    const done = rule.extract === undefined && rule.relaysPeople !== true;
     return {
       messageId: id,
       state: done ? "sorted" : "sorting",
@@ -211,7 +220,11 @@ export function threadLabelBundle(
  * - `sortState`: `sorting` while the newest received message is not sorted
  *   (no sort yet counts as not sorted), else `sorted`;
  * - `bundle`: a bundled label first, else the newest sorted message's;
- * - `needsYou`: the newest sorted message's.
+ * - `needsYou`: the newest sorted message's, while its `needsUntil` (a
+ *   code's expiry) is ahead of `now` — an expired code drops into its
+ *   bundle (a re-filing, not Done);
+ * - `kind`, `when`, `fact`: the newest sorted message's that has a fact
+ *   (the latest delivery step, the latest PR state).
  *
  * A thread with no sortable message (only sent mail, drafts, spam or
  * trash) has none.
@@ -220,20 +233,37 @@ export function threadDerived(
   s: ThreadSummary,
   sorts: ReadonlyMap<string, MailMessageSort>,
   labelBundleOf: (labelIds: readonly string[]) => string | null,
+  now: Date,
 ): MailDerivedRow {
   const received = s.messages.filter(isSortable);
   if (received.length === 0)
-    return { bundle: null, needsYou: null, sortState: null };
+    return {
+      bundle: null,
+      needsYou: null,
+      sortState: null,
+      kind: null,
+      when: null,
+      fact: null,
+    };
   const newestFirst = [...received].sort(
     (a, b) => b.date.getTime() - a.date.getTime(),
   );
   const newest = sorts.get(newestFirst[0]!.id as string);
-  const sorted = newestFirst
+  const sortedFirst = newestFirst
     .map((m) => sorts.get(m.id as string))
-    .find((x) => x?.state === "sorted");
+    .filter((x) => x?.state === "sorted");
+  const sorted = sortedFirst[0];
+  const withFact = sortedFirst.find((x) => x?.fact != null)?.fact ?? null;
+  const until = sorted?.needsUntil ?? null;
   return {
     sortState: newest?.state === "sorted" ? "sorted" : "sorting",
     bundle: labelBundleOf(s.mailboxes) ?? sorted?.bundle ?? null,
-    needsYou: sorted?.needs ?? null,
+    needsYou:
+      sorted?.needs == null
+        ? null
+        : sorted.needs && (until === null || until > now),
+    kind: withFact?.kind ?? null,
+    when: withFact === null ? null : factWhen(withFact),
+    fact: withFact,
   };
 }

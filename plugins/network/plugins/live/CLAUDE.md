@@ -2070,8 +2070,8 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `sliceRange`
     - `windowAppPreload`
 - Cross-plugin:
-  - Imported by: 380 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×99
+  - Imported by: 381 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×100
     - `conversations` ×75
     - `debug` ×36
     - `tasks` ×36

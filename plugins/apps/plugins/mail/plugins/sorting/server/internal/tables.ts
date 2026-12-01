@@ -8,7 +8,18 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
-import { parsedText } from "@plugins/database/plugins/sql-column/server";
+import {
+  parsedJson,
+  parsedText,
+} from "@plugins/database/plugins/sql-column/server";
+import { cappedList } from "@plugins/packages/plugins/list-bound/core";
+import {
+  MAIL_FACT_LINKS_MAX,
+  MAIL_SORT_BY,
+  MAIL_SORT_STATES,
+  MailFactLinkSchema,
+  MailFactSchema,
+} from "../../core";
 import {
   derivedUpdatedAt,
   deriveUpdatedAt,
@@ -29,17 +40,40 @@ export const _mailMessageSorts = pgTable(
     accountId: text("account_id").notNull(),
     messageId: text("message_id").notNull(),
     threadId: text("thread_id").notNull(),
-    state: parsedText("state", z.enum(["sorting", "sorted"])).notNull(),
+    state: parsedText("state", z.enum(MAIL_SORT_STATES)).notNull(),
     /** The built-in bundle (a candidate while `sorting`); null: none yet. */
     bundle: text("bundle"),
     /** Needs you; null while `sorting`. */
     needs: boolean("needs"),
-    by: parsedText("by", z.enum(["rule", "memo"])),
+    by: parsedText("by", z.enum(MAIL_SORT_BY)),
     /** The rule that decided: `user`, or a built-in rule's id. */
     rule: text("rule"),
     /** The sender key the sort was made under (`list:<id>` / `from:<address>`). */
     senderKey: text("sender_key"),
     sortedAt: timestamp("sorted_at", { withTimezone: true }),
+    // ── stage 2 (the full read and the model, design §1) ──
+    /**
+     * When stage 2 had the message's body and handed it to the model (the
+     * drain job picks queued `sorting` rows, oldest first). Null: not read
+     * in full yet.
+     */
+    queuedAt: timestamp("queued_at", { withTimezone: true }),
+    /** Model calls that failed for this message since it was queued. */
+    attempts: integer("attempts").notNull().default(0),
+    /** Why the last call failed (shown on a `failed` sort, and by the health row). */
+    error: text("error"),
+    /** The model id that sorted it (`by: model`). */
+    model: text("model"),
+    /** The fact's kind (`fact.kind`, kept as a column for Upcoming's SQL). */
+    kind: text("kind"),
+    fact: parsedJson("fact", MailFactSchema.nullable()),
+    /** The card's links, picked from the message's own (never typed by the model). */
+    links: parsedJson(
+      "links",
+      cappedList(MailFactLinkSchema, { max: MAIL_FACT_LINKS_MAX }),
+    ),
+    /** Until when it needs you (a code until it expires). */
+    needsUntil: timestamp("needs_until", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -47,6 +81,7 @@ export const _mailMessageSorts = pgTable(
   (t) => [
     primaryKey({ columns: [t.accountId, t.messageId] }),
     index("mail_message_sorts_thread_idx").on(t.accountId, t.threadId),
+    index("mail_message_sorts_queue_idx").on(t.state, t.queuedAt),
   ],
 );
 

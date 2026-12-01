@@ -1,0 +1,273 @@
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { sql } from "drizzle-orm";
+import {
+  DatabaseDriver,
+  type DatabaseDriverImpl,
+  type Db,
+} from "@plugins/database/server";
+import type { TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
+import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
+import type { ModelSort } from "./model-input";
+import {
+  nextBatch,
+  outcomeOf,
+  recordBatchFailure,
+  requeueFailed,
+  sortingCounts,
+  writeOutcomes,
+  type BatchItem,
+  type QueuedSort,
+} from "./stage2";
+
+// Stage 2's store on a real database: the queue's order, what an answer
+// writes (the sort, the sender memo learning), failures and the re-queue.
+
+setDefaultTimeout(120_000);
+let t: TestDb;
+
+function throwawayDriver(database: Db): DatabaseDriverImpl {
+  const unused = (what: string) => () => {
+    throw new Error(`[mail-sorting stage2 test] ${what} is not used here`);
+  };
+  return {
+    db: () => database,
+    ready: async () => {},
+    warmPool: async () => {},
+    bootDdl: unused("bootDdl"),
+    listen: unused("listen"),
+    holdSchemaGeneration: unused("holdSchemaGeneration"),
+    awaitGenerationsGone: unused("awaitGenerationsGone"),
+    awaitOlderProcessesGone: unused("awaitOlderProcessesGone"),
+    awaitDeploysSettled: unused("awaitDeploysSettled"),
+    settleOwnerBoot: unused("settleOwnerBoot"),
+    lastOwnerBoot: unused("lastOwnerBoot"),
+  };
+}
+const inDb = <T>(fn: () => Promise<T>) =>
+  withHostServices(
+    [DatabaseDriver.provide(throwawayDriver(t.db as unknown as Db))],
+    fn,
+  );
+
+beforeAll(async () => {
+  t = await createMigratedTestDb({ prefix: "mail_sorting_stage2_test" });
+  // The account Mail serves: only its queued messages are taken.
+  await t.db.execute(
+    sql`insert into mail_accounts (id, provider_id, address) values ('acc', 'fake', 'me@x.com')`,
+  );
+});
+afterAll(async () => {
+  await t.drop();
+});
+
+async function queued(
+  id: string,
+  over: { sender?: string; by?: string; bundle?: string; at?: number } = {},
+) {
+  await t.db.execute(sql`
+    insert into mail_message_sorts
+      (account_id, message_id, thread_id, state, bundle, by, sender_key, queued_at)
+    values ('acc', ${id}, ${`t-${id}`}, 'sorting', ${over.bundle ?? null},
+      ${over.by ?? null}, ${over.sender ?? `from:${id}@x.com`},
+      ${new Date(Date.UTC(2026, 11, 1, 0, 0, over.at ?? 0)).toISOString()})`);
+}
+
+function item(sort: QueuedSort, links: string[] = []): BatchItem {
+  return {
+    sort,
+    message: {
+      ref: "m1",
+      from: "x",
+      addressed: "to",
+      to: [],
+      subject: "s",
+      date: "d",
+      listId: null,
+      listUnsubscribe: false,
+      autoSubmitted: null,
+      precedence: null,
+      gmailCategory: null,
+      bundleDecided: sort.bundleDecided,
+      text: "",
+      links: [],
+    },
+    links: links.map((url) => ({ url, text: "" })),
+  };
+}
+
+const answer = (over: Partial<ModelSort>): ModelSort => ({
+  ref: "m1",
+  bundle: "reading",
+  needs: false,
+  fact: null,
+  links: [],
+  ...over,
+});
+
+test("the queue answers the longest waiting first, a rule's bundle as decided, only for the account Mail serves", async () => {
+  await inDb(async () => {
+    await t.db.execute(sql`
+      insert into mail_message_sorts (account_id, message_id, thread_id, state, queued_at)
+      values ('other', 'z', 't-z', 'sorting', '2026-01-01T00:00:00Z')`);
+    await queued("b", { at: 2 });
+    await queued("a", { at: 1, by: "rule", bundle: "account" });
+    const batch = await nextBatch();
+    expect(batch.map((b) => b.messageId)).toEqual(["a", "b"]);
+    expect(batch[0]!.bundleDecided).toBe("account");
+    expect(batch[1]!.bundleDecided).toBeNull();
+    expect((await sortingCounts()).waiting).toBe(3);
+    await t.db.execute(
+      sql`delete from mail_message_sorts where account_id = 'other'`,
+    );
+  });
+});
+
+test("an answer sorts the message; the memo agrees after two sorts of one sender", async () => {
+  await inDb(async () => {
+    await t.db.execute(sql`delete from mail_message_sorts`);
+    await queued("c1", { sender: "list:news.example.com", at: 1 });
+    await queued("c2", { sender: "list:news.example.com", at: 2 });
+    const [s1, s2] = await nextBatch();
+    const moved = await writeOutcomes(
+      [
+        {
+          item: item(s1!, ["https://example.com/track"]),
+          outcome: outcomeOf(
+            item(s1!, ["https://example.com/track"]),
+            answer({
+              links: [
+                { action: "track", n: 1 },
+                { action: "open", n: 9 },
+              ],
+            }),
+            "Europe/Paris",
+          ),
+        },
+        { item: item(s2!), outcome: outcomeOf(item(s2!), answer({}), "UTC") },
+      ],
+      "claude-haiku-test",
+    );
+    expect(moved.sort()).toEqual(["t-c1", "t-c2"]);
+    const rows = await t.db.execute(
+      sql`select message_id, state, bundle, needs, by, model, links from mail_message_sorts order by message_id`,
+    );
+    expect(rows.rows).toEqual([
+      {
+        message_id: "c1",
+        state: "sorted",
+        bundle: "reading",
+        needs: false,
+        by: "model",
+        model: "claude-haiku-test",
+        // A link number past the message's own list is dropped.
+        links: [{ action: "track", url: "https://example.com/track" }],
+      },
+      {
+        message_id: "c2",
+        state: "sorted",
+        bundle: "reading",
+        needs: false,
+        by: "model",
+        model: "claude-haiku-test",
+        links: [],
+      },
+    ]);
+    const memo = await t.db.execute(
+      sql`select bundle, agree_count, ever_needs, ever_fact from mail_sender_memo where sender_key = 'list:news.example.com'`,
+    );
+    expect(memo.rows).toEqual([
+      {
+        bundle: "reading",
+        agree_count: 2,
+        ever_needs: false,
+        ever_fact: false,
+      },
+    ]);
+    expect(await nextBatch()).toEqual([]);
+  });
+});
+
+test("a disagreeing sort starts the memo over; a rule's bundle teaches only needs and facts", async () => {
+  await inDb(async () => {
+    await queued("d1", { sender: "list:news.example.com", at: 3 });
+    await queued("d2", {
+      sender: "from:alerts@bank.example",
+      by: "rule",
+      bundle: "money",
+      at: 4,
+    });
+    const [s1, s2] = await nextBatch();
+    await writeOutcomes(
+      [
+        {
+          item: item(s1!),
+          outcome: outcomeOf(item(s1!), answer({ bundle: "updates" }), "UTC"),
+        },
+        {
+          item: item(s2!),
+          outcome: outcomeOf(
+            item(s2!),
+            answer({ bundle: "reading", needs: true }),
+            "UTC",
+          ),
+        },
+      ],
+      "m",
+    );
+    const memos = await t.db.execute(
+      sql`select sender_key, bundle, agree_count, ever_needs from mail_sender_memo order by sender_key`,
+    );
+    expect(memos.rows).toEqual([
+      {
+        sender_key: "from:alerts@bank.example",
+        bundle: null,
+        agree_count: 0,
+        ever_needs: true,
+      },
+      {
+        sender_key: "list:news.example.com",
+        bundle: "updates",
+        agree_count: 1,
+        ever_needs: false,
+      },
+    ]);
+    const [rule] = (
+      await t.db.execute(
+        sql`select bundle, by from mail_message_sorts where message_id = 'd2'`,
+      )
+    ).rows;
+    // The rule's bundle is kept over the model's.
+    expect(rule).toEqual({ bundle: "money", by: "rule" });
+  });
+});
+
+test("failures count per message, fail at their bound, and come back when Claude Code is ready", async () => {
+  await inDb(async () => {
+    await t.db.execute(sql`delete from mail_message_sorts`);
+    await queued("e1");
+    let [s] = await nextBatch();
+    // An unusable answer: failed at the second.
+    expect(await recordBatchFailure([s!], "outside schema", "output")).toEqual(
+      [],
+    );
+    [s] = await nextBatch();
+    expect(s!.attempts).toBe(1);
+    expect(await recordBatchFailure([s!], "outside schema", "output")).toEqual([
+      "t-e1",
+    ]);
+    expect(await nextBatch()).toEqual([]);
+    const counts = await sortingCounts();
+    expect(counts.failed).toBe(1);
+    expect(counts.lastError).toBe("outside schema");
+    expect(await requeueFailed()).toEqual(["t-e1"]);
+    [s] = await nextBatch();
+    expect(s!.attempts).toBe(0);
+    // A failing call is given three tries.
+    await recordBatchFailure([s!], "timeout", "call");
+    [s] = await nextBatch();
+    await recordBatchFailure([s!], "timeout", "call");
+    [s] = await nextBatch();
+    expect(await recordBatchFailure([s!], "timeout", "call")).toEqual(["t-e1"]);
+  });
+});

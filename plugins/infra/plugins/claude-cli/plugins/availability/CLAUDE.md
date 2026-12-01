@@ -191,6 +191,7 @@ computer's login — that is what they are about.
   - Imported by:
     - `apps/agent-manager/welcome`
     - `apps/home/new-app`
+    - `apps/mail/sorting`
     - `apps/sonata/transcription`
     - `config_v2/auto-merge`
     - `conversations`

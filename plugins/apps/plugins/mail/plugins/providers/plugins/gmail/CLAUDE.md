@@ -49,6 +49,11 @@ Registered as `MailProviders.Provider` (id `gmail`). Only this plugin imports
     Gmail's attachment id, or `inline-part:<id>` for a small part Gmail sent
     inline, which `getAttachment` re-reads from the message;
   - a message deleted while its body was fetched (a 404) is `gone`.
+  - `getMessageContent(thread, message)` reads one message the same way
+    with `messages.get` full (60 units, half of `threads.get` full's 120),
+    versioned by the message's `historyId` (its absence is a shape error);
+    the cache uses it for a one-message thread. A 404, or the message now in
+    another thread, is `gone`.
 
 ## `compileQuery` (`compile-query.ts`)
 

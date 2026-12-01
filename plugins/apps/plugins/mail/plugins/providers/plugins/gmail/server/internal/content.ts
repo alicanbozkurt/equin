@@ -1,5 +1,6 @@
 import {
   decodeBase64Url,
+  GmailResponseShapeError,
   type GmailMessage,
   type GmailMessagePart,
   type GmailThread,
@@ -120,8 +121,8 @@ function isAttachment(part: GmailMessagePart): boolean {
 async function messageContent(
   m: GmailMessage,
   fetchPart: FetchPart,
+  what: string,
 ): Promise<MessageContent> {
-  const what = `threads.get ${m.threadId}`;
   const headers = m.payload?.headers;
   const texts: MessageBody[] = [];
   const htmls: MessageBody[] = [];
@@ -206,7 +207,29 @@ export async function contentOfThread(
     id: threadOfGmail(t.id),
     version: threadVersion(t.historyId),
     messages: await Promise.all(
-      t.messages.map((m) => messageContent(m, fetchPart)),
+      t.messages.map((m) =>
+        messageContent(m, fetchPart, `threads.get ${m.threadId}`),
+      ),
     ),
+  };
+}
+
+/**
+ * Gmail's message (messages.get format=full) as its one-message thread's
+ * content. Its version is the message's historyId: for a thread of that one
+ * message, the thread's own.
+ */
+export async function contentOfMessage(
+  m: GmailMessage,
+  fetchPart: FetchPart,
+): Promise<ThreadContent> {
+  const what = `messages.get ${m.id}`;
+  if (m.historyId === undefined) {
+    throw new GmailResponseShapeError(what, `message ${m.id} has no historyId`);
+  }
+  return {
+    id: threadOfGmail(m.threadId),
+    version: threadVersion(m.historyId),
+    messages: [await messageContent(m, fetchPart, what)],
   };
 }

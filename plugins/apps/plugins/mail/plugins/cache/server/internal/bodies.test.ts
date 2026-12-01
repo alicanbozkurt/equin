@@ -108,6 +108,12 @@ function harness(
     background,
     count: (method: string) =>
       f.calls.filter((c) => c.method === method).length,
+    /** Body reads of any kind: a whole thread or one message. */
+    bodyReads: () =>
+      f.calls.filter(
+        (c) =>
+          c.method === "getThreadContent" || c.method === "getMessageContent",
+      ).length,
     resetCalls: () => f.calls.splice(0),
   };
 }
@@ -141,7 +147,7 @@ describe("mail cache: thread content", () => {
       "<p>body 3</p>",
     ]);
     expect(first.content.messages[0]!.unread).toBe(true);
-    expect(h.count("getThreadContent")).toBe(1);
+    expect(h.count("getMessageContent")).toBe(1);
     await h.cache.settled();
 
     await h.f.provider.setFlags(h.f.targets([threadIdKind.key("t3")]), {
@@ -150,7 +156,7 @@ describe("mail cache: thread content", () => {
     await h.cache.catchUp();
     h.resetCalls();
     const again = await h.cache.thread("t3");
-    expect(h.count("getThreadContent")).toBe(0);
+    expect(h.bodyReads()).toBe(0);
     // The summary's facts over the stored content.
     expect(again.content.messages[0]!.unread).toBe(false);
   });
@@ -174,6 +180,29 @@ describe("mail cache: thread content", () => {
       "m2b",
     ]);
     expect(h.count("getThreadContent")).toBe(1);
+  });
+
+  test("a one-message thread is read as its message; a longer one as the thread", async () => {
+    const h = harness(2);
+    h.f.deliver("t2", {
+      id: "m2b",
+      date: "2026-01-02T09:00:00Z",
+      from: ana,
+      subject: "re",
+      text: "reply",
+    });
+    const one = await h.cache.thread("t1");
+    expect(one.content.messages.map((m) => String(m.id))).toEqual(["m1"]);
+    expect(h.count("getMessageContent")).toBe(1);
+    expect(h.count("getThreadContent")).toBe(0);
+    h.resetCalls();
+    const two = await h.cache.thread("t2");
+    expect(two.content.messages.map((m) => String(m.id))).toEqual([
+      "m2",
+      "m2b",
+    ]);
+    expect(h.count("getThreadContent")).toBe(1);
+    expect(h.count("getMessageContent")).toBe(0);
   });
 
   test("a thread never listed is read by id; an unknown one is gone", async () => {
@@ -222,7 +251,7 @@ describe("mail cache: thread content", () => {
     // Evicted: fetched again on its next open.
     h.resetCalls();
     await h.cache.thread("t1");
-    expect(h.count("getThreadContent")).toBe(1);
+    expect(h.count("getMessageContent")).toBe(1);
   });
 });
 
@@ -236,13 +265,13 @@ describe("mail cache: prefetch", () => {
     expect(await storedBodies()).toEqual(["t1", "t3", "t5"]);
     expect(
       h.f.calls
-        .filter((c) => c.method === "getThreadContent")
+        .filter((c) => c.method === "getMessageContent")
         .every((c) => c.priority === "speculative"),
     ).toBe(true);
     // Opening a prefetched thread asks the provider for nothing.
     h.resetCalls();
     await h.cache.thread("t3");
-    expect(h.count("getThreadContent")).toBe(0);
+    expect(h.bodyReads()).toBe(0);
     expect(h.background).toEqual([]);
   });
 

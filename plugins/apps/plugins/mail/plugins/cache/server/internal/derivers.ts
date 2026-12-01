@@ -1,3 +1,4 @@
+import type { PgTable } from "drizzle-orm/pg-core";
 import { defineServerContribution } from "@plugins/framework/plugins/server-core/core";
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import type { MailDerivedRow } from "../../core";
@@ -25,6 +26,14 @@ import type { MailDerivedRow } from "../../core";
 export type MailRowDeriver = {
   id: string;
   label: string;
+  /**
+   * The Postgres tables `rows` (and `summarized`) read, and why its own
+   * notify covers them: they run inside `mail.threads`' loader, so the
+   * cache declares them as its reads (`mailCacheReads`), never naming a
+   * deriver. Required: undeclared, every window read was a route-drift crash
+   * (Mail sorting's tables, 2026-12-01).
+   */
+  reads: { tables: readonly PgTable[]; reason: string };
   summarized?: (
     accountId: string,
     summaries: readonly ThreadSummary[],

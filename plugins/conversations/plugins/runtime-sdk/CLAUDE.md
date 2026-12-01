@@ -707,6 +707,7 @@ Gotchas the spike hit:
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `apps/events/sources/url-extract`
+    - `apps/mail/sorting`
     - `apps/pages/auto-icon`
     - `apps/places/places-core`
     - `conversations/conversation-view/jsonl-viewer/api-error`

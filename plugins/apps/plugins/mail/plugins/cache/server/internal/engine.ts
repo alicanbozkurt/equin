@@ -377,6 +377,9 @@ const NOT_DERIVED: MailDerivedRow = {
   bundle: null,
   needsYou: null,
   sortState: null,
+  kind: null,
+  when: null,
+  fact: null,
 };
 
 /** Every column the cache answers itself: the provider's query columns and the derived ones. */
@@ -477,6 +480,9 @@ function rowOf(
     bundle: d.bundle,
     needsYou: d.needsYou,
     sortState: d.sortState,
+    kind: d.kind,
+    when: d.when,
+    fact: d.fact,
   } as MailThreadRow;
 }
 
@@ -1035,7 +1041,12 @@ export function createMailCache(deps: MailCacheDeps) {
     }
     const summaries = picked.map((p) => p.member.summary);
     const required = requiredOf(qr);
-    const enr = await enrichmentsOf(a.id, summaries, required);
+    const enr = await enrichmentsOf(
+      a.id,
+      summaries,
+      required,
+      new Map(picked.map((p) => [p.member.threadId, p.derived])),
+    );
     if (touch) wantEnriched(a.id, summaries, enr, required);
     return picked.map((p) =>
       rowOf(
@@ -1095,16 +1106,19 @@ export function createMailCache(deps: MailCacheDeps) {
   /**
    * Each summary's enrichments as its row shows them: only results derived
    * from its current messages, `enriched` once every enricher that wants it
-   * (shown in a view requiring `required`) has one.
+   * (shown in a view requiring `required`, with its `derived` columns — read
+   * here when the caller has none) has one.
    */
   async function enrichmentsOf(
     accountId: string,
     summaries: readonly ThreadSummary[],
     required: MailSettles = {},
+    derivedIn?: ReadonlyMap<string, MailDerivedRow>,
   ): Promise<Map<string, RowEnrichment>> {
     const out = new Map<string, RowEnrichment>();
     const all = enrichers();
     if (all.length === 0 || summaries.length === 0) return out;
+    const derived = derivedIn ?? (await derivedOf(accountId, summaries));
     const stored = await db
       .select({
         threadId: _mailThreadEnrichments.threadId,
@@ -1153,7 +1167,9 @@ export function createMailCache(deps: MailCacheDeps) {
       }
       out.set(s.id, {
         enriched: all.every(
-          (e) => !enricherWants(e, s, required) || has.has(e.id),
+          (e) =>
+            !enricherWants(e, s, derived.get(s.id) ?? NOT_DERIVED, required) ||
+            has.has(e.id),
         ),
         settles,
         columns,
@@ -1332,7 +1348,13 @@ export function createMailCache(deps: MailCacheDeps) {
     content: ThreadContent,
     required: MailSettles = {},
   ): Promise<void> {
-    const all = enrichers().filter((e) => enricherWants(e, summary, required));
+    const candidates = enrichers();
+    if (candidates.length === 0) return;
+    const derived =
+      (await derivedOf(accountId, [summary])).get(summary.id) ?? NOT_DERIVED;
+    const all = candidates.filter((e) =>
+      enricherWants(e, summary, derived, required),
+    );
     if (all.length === 0) return;
     const ids = messageIdsOf(summary);
     if (
@@ -1362,7 +1384,7 @@ export function createMailCache(deps: MailCacheDeps) {
     const now = new Date();
     const values = [];
     for (const e of todo) {
-      const r = await e.derive(content);
+      const r = await e.derive(content, { accountId, summary });
       values.push({
         accountId,
         threadId: summary.id as string,
@@ -1479,7 +1501,25 @@ export function createMailCache(deps: MailCacheDeps) {
         );
       // Gone, or not known current: re-read when it is next listed.
       if (!r || r.stale) return;
-      const summary = loadSummary(r.summary);
+      let summary = loadSummary(r.summary);
+      // Stored by an older schema: it lacks what the derivers read (Mail
+      // sorting's stage 1 needs each message's sender and list headers, and
+      // a summary first read before them has no sort at all). An Inbox kept
+      // locally is never re-listed, so it is re-read here, at the run's own
+      // priority — one metadata read, after which the deriver may already
+      // have settled what this run was about to read in full for.
+      if (!storedSchemaCurrent(r.summary)) {
+        const fresh = await fetchSummaries(
+          a,
+          [threadIdKind.key(next)],
+          speculative,
+          hold,
+        );
+        const s = fresh.get(next);
+        if (s === undefined) return;
+        summary = s;
+        deps.notifyThreads([next]);
+      }
       const e = (await enrichmentsOf(a.id, [summary], required)).get(
         summary.id,
       );
@@ -2540,7 +2580,20 @@ export function createMailCache(deps: MailCacheDeps) {
     {
       let summary = await currentSummary(a, id, o, hold);
       if (summary === null) return null;
-      const r = await a.provider.getThreadContent(threadIdKind.key(id), o);
+      // A one-message thread is read as that message: half the cost on
+      // Gmail (messages.get, 60 units, against threads.get, 120). A reply
+      // landed since the summary is not in it; the summary's next change
+      // makes the stored body stale (bodyAnswers), as for a reply landed
+      // just after a whole-thread read.
+      const only = summary.messages.length === 1 ? summary.messages[0]! : null;
+      const r =
+        only === null
+          ? await a.provider.getThreadContent(threadIdKind.key(id), o)
+          : await a.provider.getMessageContent(
+              threadIdKind.key(id),
+              only.id,
+              o,
+            );
       if (r.kind === "gone") {
         await deleteThreads(a.id, [id]);
         return null;
@@ -2647,12 +2700,13 @@ export function createMailCache(deps: MailCacheDeps) {
   async function readThread(
     id: string,
     open: boolean,
+    o: MailCallOptions = fg,
   ): Promise<{ a: Account; read: MailThreadRead }> {
     try {
       const a = await account();
       return await holding(a.id, async (hold) => ({
         a,
-        read: await readHeld(a, id, open, hold),
+        read: await readHeld(a, id, open, hold, o),
       }));
     } catch (err) {
       throw unavailable(err);
@@ -2664,9 +2718,10 @@ export function createMailCache(deps: MailCacheDeps) {
     id: string,
     open: boolean,
     hold: SummaryHold,
+    o: MailCallOptions,
   ): Promise<MailThreadRead> {
     {
-      const summary = await currentSummary(a, id, fg, hold);
+      const summary = await currentSummary(a, id, o, hold);
       if (summary === null) {
         throw new MailThreadUnavailableError(
           "gone",
@@ -2692,7 +2747,7 @@ export function createMailCache(deps: MailCacheDeps) {
       // A body stored before its thread was enriched (or by an enricher
       // registered since): derived now, no provider call.
       if (read !== null) await enrich(a.id, summary, read.content);
-      read ??= await fetchBody(a, id, fg);
+      read ??= await fetchBody(a, id, o);
       if (read === null) {
         throw new MailThreadUnavailableError(
           "gone",
@@ -2740,6 +2795,20 @@ export function createMailCache(deps: MailCacheDeps) {
     lastOpened.set(a.id, id);
     prefetches.trigger(a.id);
     return read;
+  }
+
+  /**
+   * `id`'s current content for work done on it after its enrichment (Mail
+   * sorting's model call): the stored body while it holds the thread's
+   * messages, else fetched again at speculative priority (the byte budget
+   * evicted it) — never an open, no prefetch. The account it was read on is
+   * named, so the caller can tell a thread of an account Mail left.
+   */
+  async function threadContent(
+    id: string,
+  ): Promise<MailThreadRead & { accountId: string }> {
+    const { a, read } = await readThread(id, false, speculative);
+    return { ...read, accountId: a.id };
   }
 
   /**
@@ -3091,8 +3160,8 @@ export function createMailCache(deps: MailCacheDeps) {
         ),
       );
     const summaries = found.map((r) => loadSummary(r.summary));
-    const enr = await enrichmentsOf(a.id, summaries);
     const derived = await derivedOf(a.id, summaries);
+    const enr = await enrichmentsOf(a.id, summaries, {}, derived);
     return summaries.map((s) =>
       rowOf(s, s.lastMessageAt, enr.get(s.id), derived.get(s.id)),
     );
@@ -3658,6 +3727,7 @@ export function createMailCache(deps: MailCacheDeps) {
     rows,
     mailboxes,
     thread,
+    threadContent,
     threadSubject,
     attachment,
     sync,

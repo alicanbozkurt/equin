@@ -40,6 +40,16 @@ export const MAIL_BUILT_IN_RULES: readonly MailSortRule[] = [
     bundle: "social",
   },
   { id: "linkedin", match: { fromDomain: ["linkedin.com"] }, bundle: "social" },
+  // A person's message relayed by LinkedIn (InMail, a reply to one): an
+  // address beats the domain rule above.
+  {
+    id: "linkedin-messages",
+    match: {
+      fromAddress: ["hit-reply@linkedin.com", "inmail-hit-reply@linkedin.com"],
+    },
+    bundle: "social",
+    relaysPeople: true,
+  },
   { id: "strava", match: { fromDomain: ["strava.com"] }, bundle: "social" },
   { id: "chess", match: { fromDomain: ["chess.com"] }, bundle: "social" },
   { id: "meetup", match: { fromDomain: ["meetup.com"] }, bundle: "social" },

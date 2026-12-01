@@ -179,6 +179,19 @@ export interface MailProvider {
     id: ThreadId,
     o?: MailCallOptions,
   ): Promise<ThreadContentResult>;
+  /**
+   * The content of `thread` holding only `message` — for a thread the caller
+   * knows has exactly that one message. Half the cost of `getThreadContent`
+   * on Gmail (`messages.get`, 60 units, against `threads.get`, 120). `gone`
+   * when the message is gone (or no longer in that thread). Its `version` is
+   * the message's own; a reply that landed meanwhile is not in the answer —
+   * the summary's next change makes the caller's copy stale.
+   */
+  getMessageContent(
+    thread: ThreadId,
+    message: MessageId,
+    o?: MailCallOptions,
+  ): Promise<ThreadContentResult>;
   getAttachment(ref: AttachmentRef, o?: MailCallOptions): Promise<Uint8Array>;
   /** Every mailbox, with counts when the provider has them. */
   listMailboxes(o?: MailCallOptions): Promise<Mailbox[]>;

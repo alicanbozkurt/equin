@@ -149,8 +149,12 @@ function harness(
       await cache.prefetchSettled();
     },
   });
+  // A body read: the whole thread, or (one message) that message.
   const contentCalls = () =>
-    f.calls.filter((c) => c.method === "getThreadContent");
+    f.calls.filter(
+      (c) =>
+        c.method === "getThreadContent" || c.method === "getMessageContent",
+    );
   return { f, cache, notified, enrichmentMoved, background, contentCalls };
 }
 
@@ -378,7 +382,7 @@ describe("mail cache: thread enrichment", () => {
       const h = harness({ threads: eight() }, r.list);
       // The run's first read (the list's head) waits on the provider, as a
       // speculative read waits on Gmail's idle quota.
-      const held = h.f.holdNext("getThreadContent", "speculative");
+      const held = h.f.holdNext("getMessageContent", "speculative");
       await h.cache.window(win(inbox));
       await held.reached;
       expect(h.cache.enrichmentState("t8")).toBe("reading");
@@ -422,7 +426,7 @@ describe("mail cache: thread enrichment", () => {
     test("a thread that left the screen is no longer first", async () => {
       const r = recording();
       const h = harness({ threads: eight() }, r.list);
-      const held = h.f.holdNext("getThreadContent", "speculative");
+      const held = h.f.holdNext("getMessageContent", "speculative");
       await h.cache.window(win(inbox));
       await held.reached;
       const stop = h.cache.shown("t1");
@@ -456,7 +460,7 @@ describe("mail cache: thread enrichment", () => {
       }));
       const h = harness({ threads: unread }, { list: [only] }, 25);
       const stop = h.cache.shown("t1");
-      const held = h.f.holdNext("getThreadContent", "speculative");
+      const held = h.f.holdNext("getMessageContent", "speculative");
       await h.cache.window(win(inbox));
       await held.reached;
       // Give a prefetch run every chance to queue its own read.

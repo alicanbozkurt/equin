@@ -83,6 +83,8 @@ A `Filter` tree (`network/live/plugins/filter`) over `MAIL_QUERY_COLUMNS`:
     (the caller drops them by key). No version per hit: the cache decides
     when a summary is current.
   - `getThreads(ids)` answers one `found` / `gone` / `failed` per id.
+  - `getMessageContent(thread, message)`: a one-message thread's content
+    read as that message (Gmail: half the cost of `getThreadContent`).
   - Also: `getThreadContent`, `getAttachment`, `listMailboxes` (with counts
     when known) and `findMessage(Message-ID)`.
 - **Changes:**

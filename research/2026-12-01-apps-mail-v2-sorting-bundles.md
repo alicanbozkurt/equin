@@ -1,8 +1,8 @@
 # Mail v2: sorting mail into the Inbox and bundles, facts, Upcoming, unsubscribe
 
-Attempt att-1796134811-xo7vsy, under the Mail rebuild task task-1795696085-h3dxle. Task 1 is built
-(att-1796136977-1447nn); where it departs from this text, the text below was corrected and says so
-("Built:").
+Attempt att-1796134811-xo7vsy, under the Mail rebuild task task-1795696085-h3dxle. Tasks 1
+(att-1796136977-1447nn) and 3 (att-1796138832-qopeop) are built; where they depart from this text,
+the text below was corrected and says so ("Built:").
 
 ## Context
 
@@ -147,6 +147,10 @@ decides the bundle wins.
    - `github.com` and `npmjs.com` go to Code.
    - `accounts.google.com` "Security alert" goes to Account & security with kind `alert`.
    - A short list per bundle seeded from the audit's top senders.
+   - Built (task 3): a domain rule must not hide a person whose message a platform relays.
+     On the real account the `linkedin.com` rule sorted two intro emails sent through
+     `hit-reply@linkedin.com` as Social, needing nothing. A rule can now say `relaysPeople`
+     (bundle decided, needs left to the model); LinkedIn's relay addresses have one.
 4. **Sender memo** (`mail_sender_memo`, keyed by `List-Id` else the sender address). After two
    model sorts of a sender agree on the bundle, and no user move disagreed, its bundle is
    reused without a model call.
@@ -186,6 +190,18 @@ goes to stage 2 because the model decides needs and extracts deadlines.
     re-listed) or seen while sorting was off has **no sort row**, and its thread reads
     `sorting`. So `wants` must also be true for a sortable message with no sort row, and stage 2
     runs stage 1 first on it (the full read has every header).
+- **Built (task 3): the enricher only reads and queues; the call is a job.** The enricher
+  contract gained `wants(summary, derived)` (the thread's derived columns: stage 2 wants a
+  thread whose `sortState` is `sorting`) and `derive(content, { accountId, summary })`. Its
+  `derive` runs stage 1 on messages with no sort, sets `queued_at` on the ones still sorting and
+  enqueues `mail-sorting.model` (serial, its enqueues settled 3 s so a batch fills); the call does not run inside `derive`, because
+  `heldAtClaudeLimit` needs a job's `ctx.sleep` and a 5–30 s call would hold the one enrichment
+  run every other enricher's rows wait on. The job (`seconds`) sorts one batch per
+  run and enqueues the next while some are queued; it reads each body back through
+  `mailCache.threadContent` (stored, else re-read at speculative priority). A summary of an
+  older schema is re-read (40 units) before the enrichment run reads its thread in full, since
+  a locally maintained Inbox is never re-listed. The **priority input** is not added yet: every
+  stage-2 message today is old mail (the hold, task 4, brings sync-learned mail and needs it).
 - **The model call.** It uses `runClaudePrint({ tier: "haiku" })` with no tools (as
   `conversation-category`'s classify job does), wrapped in `heldAtClaudeLimit`.
   - The input is:
@@ -199,6 +215,16 @@ goes to stage 2 because the model decides needs and extracts deadlines.
   - A generic piece is added here: `runClaudePrint` gains an `output: ZodType` option. It
     parses the reply, retries the parse once, and throws a typed `ClaudeOutputError`. The
     classify job and others hand-parse today.
+    - Built: the schema is the session's `outputFormat` (as `runClaudeReadOnly` already did),
+      so Claude Code itself makes the model answer through it; the result is parsed with the
+      same schema and `ClaudeOutputError` thrown if it still does not fit. No retry of our own:
+      the job counts an unusable answer per message, `failed` at the second.
+  - Built: the model never writes an instant. It answers each time as a clock face
+    (`{ date, time?, zone? }`) and `storedFactOf` turns it into one; the model's fact schema and
+    the stored one are made by one factory over the time field's type. The user's zone is the
+    backend's (it runs on their computer). The date it reads is the message's, as a clock face
+    in that zone with its weekday. User corrections are not in the prompt yet (none exist before
+    task 7).
 - **Batching.**
   - New mail is sent **one message per call**, for latency.
   - Old mail is sent in batches of up to 8 messages per call: the prompt is a JSON array and
@@ -214,6 +240,13 @@ goes to stage 2 because the model decides needs and extracts deadlines.
   1. Write the sort (`by: "model"`).
   2. Update the sender memo (counts, plain or not).
   3. Notify the thread.
+  - Built: one transaction for 1 and 2. A message whose bundle a built-in rule chose (a rule
+    expecting a fact) is given to the model as decided and keeps `by: "rule"`; it teaches the
+    memo only `ever_needs` / `ever_fact`, never a bundle.
+  - Built: failures. Claude Code not ready stops the drain with no attempt spent. A failed
+    call counts an attempt on each message of the batch and throws (the job retries, 3
+    attempts); `failed` at the third. An unusable answer (outside the schema, none for a
+    message, a time that is no instant) is `failed` at the second.
 
 ### Cost per message (Gmail units, Claude calls)
 
@@ -285,7 +318,8 @@ Done or a label view too; a received message with no sort yet reads as sorting):
     "Expired yesterday", under Account & security).
   - This is a re-filing, not Done. A scheduled job at `needsUntil` notifies the thread; there
     is no polling.
-- **`kind`** and **`fact`**: the newest message's fact that has a kind. For example, the
+- **`kind`** and **`fact`**: the newest message's fact that has a kind (Built: the newest
+  SORTED message with a fact; `fact` is carried opaque by the cache, parsed by `mail/sorting`). For example, the
   latest delivery step or the latest PR state.
 - **`when`**: `fact.startsAt ?? fact.dueAt ?? fact.expiresAt`, used by Upcoming and the "Date in
   mail" filter.
@@ -349,6 +383,10 @@ sort's columns come from the row deriver instead.)
   - The health report gains a **Mail sorting** row. It shows attention while any message has
     waited more than 5 min, or while Claude Code is not ready and messages wait. It names the
     count and the reason.
+    - Built: also attention while any message is `failed`; in progress (blue) while messages
+      wait; ok with the day's model sorts. Its value (`mail-sorting.status`) is served by the
+      desktop half (`needsMachine`: it asks whether Claude Code can run), so a browser host
+      draws no row.
   - Nothing is ever dropped into a bundle unseen. A message whose needs is unknown stays in the
     Inbox (`keep` includes `sorting`), so a person is never hidden by an outage.
 

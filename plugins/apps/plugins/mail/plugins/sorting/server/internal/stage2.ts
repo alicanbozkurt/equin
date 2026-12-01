@@ -1,0 +1,460 @@
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
+import { db } from "@plugins/database/server";
+import { nullable } from "@plugins/database/plugins/sql-projection/server";
+import { wallNow } from "@plugins/packages/plugins/deadline/core";
+import { _mailAccounts } from "@plugins/apps/plugins/mail/plugins/cache/server";
+import type {
+  MessageContent,
+  ThreadSummary,
+} from "@plugins/apps/plugins/mail/plugins/provider/core";
+import {
+  factNeedsUntil,
+  isSortable,
+  MailFactTimeError,
+  storedFactOf,
+  type MailBundleId,
+  type MailFact,
+  type MailFactLink,
+  type MailSortingStatus,
+} from "../../core";
+import { sortNew, sortingEnabled } from "./deriver";
+import {
+  modelMessage,
+  MODEL_BATCH_MAX,
+  type MessageLink,
+  type ModelMessage,
+  type ModelSort,
+} from "./model-input";
+import { _mailMessageSorts, _mailSenderMemo } from "./tables";
+
+// Stage 2's store half (Mail v2 design §1, "Stage 2"): which messages wait
+// for the model, what its answer writes (the sort, the sender memo), and how
+// a failure is kept. The model call itself runs in the machine half's job
+// (`mail-sorting.model`), the only place `heldAtClaudeLimit` can wait out a
+// usage limit.
+
+/** Unusable answers (outside the schema, or none for a message) before a message is `failed`. */
+export const OUTPUT_FAILURES_MAX = 2;
+/** Failed calls (Claude Code erring, timing out) before a message is `failed`. */
+export const CALL_FAILURES_MAX = 3;
+
+/**
+ * Stage 2 got `summary`'s thread in full (its body is in the cache's store):
+ * every sortable message still `sorting` is queued for the model. A message
+ * with no sort row yet (read before sorting was on, or before its summary
+ * carried headers) gets its stage 1 first, from `summary` — it may settle it.
+ * Answers how many were queued.
+ */
+export async function queueForModel(
+  accountId: string,
+  summary: ThreadSummary,
+): Promise<number> {
+  if (!sortingEnabled()) return 0;
+  await sortNew(accountId, [summary]);
+  const ids = summary.messages.filter(isSortable).map((m) => m.id as string);
+  if (ids.length === 0) return 0;
+  const queued = await db
+    .update(_mailMessageSorts)
+    .set({ queuedAt: new Date() })
+    .where(
+      and(
+        eq(_mailMessageSorts.accountId, accountId),
+        inArray(_mailMessageSorts.messageId, ids),
+        eq(_mailMessageSorts.state, "sorting"),
+        isNull(_mailMessageSorts.queuedAt),
+      ),
+    )
+    .returning({ messageId: _mailMessageSorts.messageId });
+  return queued.length;
+}
+
+/** A message waiting for the model. */
+export type QueuedSort = {
+  accountId: string;
+  messageId: string;
+  threadId: string;
+  /** A rule already decided its bundle (a built-in rule expecting a fact): only needs and the fact are asked. */
+  bundleDecided: MailBundleId | null;
+  senderKey: string | null;
+  by: "rule" | "memo" | "model" | null;
+  attempts: number;
+};
+
+/**
+ * The next messages for one call: the longest waiting first, at most
+ * {@link MODEL_BATCH_MAX}, of the account Mail serves (its one
+ * `mail_accounts` row). Another account's queued messages wait for it: Mail
+ * reads only the account it serves, and its threads would read as gone.
+ */
+export async function nextBatch(): Promise<QueuedSort[]> {
+  const s = _mailMessageSorts;
+  const [head] = await db
+    .select({ accountId: s.accountId })
+    .from(s)
+    .where(
+      and(
+        eq(s.state, "sorting"),
+        isNotNull(s.queuedAt),
+        inArray(
+          s.accountId,
+          db.select({ id: _mailAccounts.id }).from(_mailAccounts),
+        ),
+      ),
+    )
+    .orderBy(asc(s.queuedAt), asc(s.messageId))
+    .limit(1);
+  if (!head) return [];
+  const rows = await db
+    .select()
+    .from(s)
+    .where(
+      and(
+        eq(s.accountId, head.accountId),
+        eq(s.state, "sorting"),
+        isNotNull(s.queuedAt),
+      ),
+    )
+    .orderBy(asc(s.queuedAt), asc(s.messageId))
+    .limit(MODEL_BATCH_MAX);
+  return rows.map((r) => ({
+    accountId: r.accountId,
+    messageId: r.messageId,
+    threadId: r.threadId,
+    bundleDecided:
+      r.by === "rule" && r.bundle !== null ? (r.bundle as MailBundleId) : null,
+    senderKey: r.senderKey,
+    by: r.by,
+    attempts: r.attempts,
+  }));
+}
+
+/** The account's own address (whether a message was sent to the user or cc'd). */
+export async function accountAddress(
+  accountId: string,
+): Promise<string | null> {
+  const [r] = await db
+    .select({ address: _mailAccounts.address })
+    .from(_mailAccounts)
+    .where(eq(_mailAccounts.id, accountId));
+  return r?.address ?? null;
+}
+
+/** One queued message ready for the call: what the model reads, and its links by number. */
+export type BatchItem = {
+  sort: QueuedSort;
+  message: ModelMessage;
+  links: MessageLink[];
+};
+
+/** The batch as the model reads it (`m1`…), from each message's content and summary facts. */
+export function batchItems(
+  batch: readonly {
+    sort: QueuedSort;
+    content: MessageContent;
+    summary: ThreadSummary;
+  }[],
+  ctx: { me: string; zone: string },
+): BatchItem[] {
+  return batch.map((b, i) => {
+    const facts = b.summary.messages.find((m) => m.id === b.content.id);
+    if (facts === undefined)
+      throw new Error(
+        `mail sorting: message ${b.content.id} is not in its thread's summary`,
+      );
+    const { message, links } = modelMessage(`m${i + 1}`, b.content, facts, {
+      ...ctx,
+      bundleDecided: b.sort.bundleDecided,
+    });
+    return { sort: b.sort, message, links };
+  });
+}
+
+/** What one answer writes for its message, or why it is unusable. */
+export type SortOutcome =
+  | {
+      ok: true;
+      bundle: MailBundleId;
+      needs: boolean;
+      fact: MailFact | null;
+      links: MailFactLink[];
+      needsUntil: Date | null;
+    }
+  | { ok: false; error: string };
+
+/**
+ * One model answer as the sort it writes: a rule's bundle kept over the
+ * model's, the fact's clock faces turned into instants (in `zone` when the
+ * mail named none), each link taken from the message's own list by its
+ * number. A fact whose time is no real instant is unusable (the message is
+ * tried again, then `failed`), never stored half-right.
+ */
+export function outcomeOf(
+  item: BatchItem,
+  answer: ModelSort | undefined,
+  zone: string,
+): SortOutcome {
+  if (answer === undefined)
+    return { ok: false, error: "the model gave no answer for this message" };
+  let fact: MailFact | null = null;
+  if (answer.fact !== null) {
+    try {
+      fact = storedFactOf(answer.fact, zone);
+    } catch (err) {
+      if (err instanceof MailFactTimeError)
+        return { ok: false, error: `unusable time: ${err.message}` };
+      throw err;
+    }
+  }
+  const links: MailFactLink[] = [];
+  for (const l of answer.links) {
+    const link = item.links[l.n - 1];
+    if (link !== undefined && !links.some((x) => x.url === link.url))
+      links.push({ action: l.action, url: link.url });
+  }
+  return {
+    ok: true,
+    bundle: item.sort.bundleDecided ?? answer.bundle,
+    needs: answer.needs,
+    fact,
+    links,
+    needsUntil: answer.needs && fact !== null ? factNeedsUntil(fact) : null,
+  };
+}
+
+/**
+ * Writes each message's outcome: a usable one sorts it (`by: model`, or
+ * `rule` when a rule chose its bundle) and teaches its sender's memo; an
+ * unusable one counts an attempt, `failed` past {@link OUTPUT_FAILURES_MAX}.
+ * Answers the threads whose rows moved.
+ */
+export async function writeOutcomes(
+  items: readonly { item: BatchItem; outcome: SortOutcome }[],
+  model: string,
+): Promise<string[]> {
+  const now = new Date();
+  const threads = new Set<string>();
+  await db.transaction(async (tx) => {
+    for (const { item, outcome } of items) {
+      const s = item.sort;
+      const where = and(
+        eq(_mailMessageSorts.accountId, s.accountId),
+        eq(_mailMessageSorts.messageId, s.messageId),
+        eq(_mailMessageSorts.state, "sorting"),
+      );
+      if (!outcome.ok) {
+        const attempts = s.attempts + 1;
+        await tx
+          .update(_mailMessageSorts)
+          .set({
+            attempts,
+            error: outcome.error,
+            ...(attempts >= OUTPUT_FAILURES_MAX
+              ? { state: "failed" as const }
+              : {}),
+          })
+          .where(where);
+        threads.add(s.threadId);
+        continue;
+      }
+      const byRule = s.bundleDecided !== null;
+      const written = await tx
+        .update(_mailMessageSorts)
+        .set({
+          state: "sorted",
+          bundle: outcome.bundle,
+          needs: outcome.needs,
+          by: byRule ? "rule" : "model",
+          model,
+          kind: outcome.fact?.kind ?? null,
+          fact: outcome.fact,
+          links: outcome.links,
+          needsUntil: outcome.needsUntil,
+          sortedAt: now,
+          error: null,
+        })
+        .where(where)
+        .returning({ messageId: _mailMessageSorts.messageId });
+      threads.add(s.threadId);
+      // The memo learns from the model's own choices only (a rule's bundle
+      // teaches nothing new), once per message.
+      if (written.length === 0 || s.senderKey === null) continue;
+      const needs = outcome.needs;
+      const hasFact = outcome.fact !== null;
+      const m = _mailSenderMemo;
+      await tx
+        .insert(m)
+        .values({
+          accountId: s.accountId,
+          senderKey: s.senderKey,
+          bundle: byRule ? null : outcome.bundle,
+          agreeCount: byRule ? 0 : 1,
+          everNeeds: needs,
+          everFact: hasFact,
+        })
+        .onConflictDoUpdate({
+          target: [m.accountId, m.senderKey],
+          set: byRule
+            ? {
+                everNeeds: sql`${m.everNeeds} or ${needs}`,
+                everFact: sql`${m.everFact} or ${hasFact}`,
+              }
+            : {
+                // Agreeing with the memo's bundle adds one; disagreeing
+                // starts over from this sort.
+                agreeCount: sql`case when ${m.bundle} = ${outcome.bundle} then ${m.agreeCount} + 1 else 1 end`,
+                bundle: outcome.bundle,
+                everNeeds: sql`${m.everNeeds} or ${needs}`,
+                everFact: sql`${m.everFact} or ${hasFact}`,
+              },
+        });
+    }
+  });
+  return [...threads];
+}
+
+/**
+ * A call failed for the whole batch (Claude Code erred or timed out, or
+ * answered outside the schema): each message counts an attempt, `failed`
+ * once it reached its bound. Answers the threads of messages now failed.
+ */
+export async function recordBatchFailure(
+  batch: readonly QueuedSort[],
+  error: string,
+  kind: "output" | "call",
+): Promise<string[]> {
+  const max = kind === "output" ? OUTPUT_FAILURES_MAX : CALL_FAILURES_MAX;
+  const failed: string[] = [];
+  for (const s of batch) {
+    const attempts = s.attempts + 1;
+    const fail = attempts >= max;
+    await db
+      .update(_mailMessageSorts)
+      .set({
+        attempts,
+        error,
+        ...(fail ? { state: "failed" as const } : {}),
+      })
+      .where(
+        and(
+          eq(_mailMessageSorts.accountId, s.accountId),
+          eq(_mailMessageSorts.messageId, s.messageId),
+          eq(_mailMessageSorts.state, "sorting"),
+        ),
+      );
+    if (fail) failed.push(s.threadId);
+  }
+  return failed;
+}
+
+/** The thread is gone from the mailbox: its sorts go too (nothing will show them). */
+export async function dropThread(
+  accountId: string,
+  threadId: string,
+): Promise<void> {
+  await db
+    .delete(_mailMessageSorts)
+    .where(
+      and(
+        eq(_mailMessageSorts.accountId, accountId),
+        eq(_mailMessageSorts.threadId, threadId),
+      ),
+    );
+}
+
+/**
+ * Claude Code can run again: every `failed` message goes back to the queue
+ * once, its attempts reset. Answers its threads (their rows read "sorting…"
+ * still; the error tooltip goes).
+ */
+export async function requeueFailed(): Promise<string[]> {
+  const rows = await db
+    .update(_mailMessageSorts)
+    .set({
+      state: "sorting",
+      attempts: 0,
+      error: null,
+      queuedAt: new Date(),
+    })
+    .where(eq(_mailMessageSorts.state, "failed"))
+    .returning({ threadId: _mailMessageSorts.threadId });
+  return [...new Set(rows.map((r) => r.threadId))];
+}
+
+/** Whether any message waits for the model. */
+export async function anyQueued(): Promise<boolean> {
+  const [r] = await db
+    .select({ one: sql`1` })
+    .from(_mailMessageSorts)
+    .where(
+      and(
+        eq(_mailMessageSorts.state, "sorting"),
+        isNotNull(_mailMessageSorts.queuedAt),
+      ),
+    )
+    .limit(1);
+  return r !== undefined;
+}
+
+/** The health row's numbers (the caller adds whether Claude Code can run). */
+export async function sortingCounts(): Promise<
+  Omit<Extract<MailSortingStatus, { kind: "on" }>, "kind" | "claudeBlocked">
+> {
+  const s = _mailMessageSorts;
+  const [w] = await db
+    .select({
+      waiting: sql`count(*)::int`.mapWith(Number),
+      oldest: sql`min(${s.queuedAt})`.mapWith(nullable(s.queuedAt)),
+    })
+    .from(s)
+    .where(and(eq(s.state, "sorting"), isNotNull(s.queuedAt)));
+  const [f] = await db
+    .select({ failed: sql`count(*)::int`.mapWith(Number) })
+    .from(s)
+    .where(eq(s.state, "failed"));
+  const [e] = await db
+    .select({ error: s.error })
+    .from(s)
+    .where(and(isNotNull(s.error), inArray(s.state, ["sorting", "failed"])))
+    .orderBy(sql`${s.queuedAt} desc nulls last`)
+    .limit(1);
+  const [t] = await db
+    .select({ n: sql`count(*)::int`.mapWith(Number) })
+    .from(s)
+    .where(
+      and(
+        isNotNull(s.model),
+        gte(s.sortedAt, new Date(wallNow("human-time") - 24 * 3_600_000)),
+      ),
+    );
+  return {
+    waiting: w?.waiting ?? 0,
+    oldestQueuedAt: w?.oldest ? w.oldest.toISOString() : null,
+    failed: f?.failed ?? 0,
+    lastError: e?.error ?? null,
+    sortedToday: t?.n ?? 0,
+  };
+}
+
+/** These messages are no longer in their thread (deleted since they were queued): their sorts go. */
+export async function dropMessages(
+  batch: readonly QueuedSort[],
+): Promise<void> {
+  for (const s of batch)
+    await db
+      .delete(_mailMessageSorts)
+      .where(
+        and(
+          eq(_mailMessageSorts.accountId, s.accountId),
+          eq(_mailMessageSorts.messageId, s.messageId),
+        ),
+      );
+}

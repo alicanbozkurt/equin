@@ -1860,6 +1860,7 @@
   {"list":"shell.action-bar.view-option","plugin":"primitives.dom.viewport-insets.view-option","fact":{"audience":"developer","component":{"$code":true},"id":"keyboard-simulation"}},
   {"list":"shell.health-report.row","plugin":"apps.deploy.box-link.site-row","fact":{"actions":{"$code":true},"component":{"$code":true},"id":"sites","kind":"set","title":"Deployed sites","useRows":{"$code":true}}},
   {"list":"shell.health-report.row","plugin":"apps.mail.cache","fact":{"id":"mail","kind":"status","title":"Mail","useStatus":{"$code":true}}},
+  {"list":"shell.health-report.row","plugin":"apps.mail.sorting","fact":{"id":"mail-sorting","kind":"status","title":"Mail sorting","useStatus":{"$code":true}}},
   {"list":"shell.health-report.row","plugin":"backup","fact":{"actions":{"$code":true},"id":"backup","kind":"status","title":"Backup","useStatus":{"$code":true}}},
   {"list":"shell.health-report.row","plugin":"build","fact":{"id":"build-out-of-memory","kind":"status","title":"Update not deployed","useStatus":{"$code":true}}},
   {"list":"shell.health-report.row","plugin":"conversations.runtime-sdk","fact":{"actions":{"$code":true},"component":{"$code":true},"glance":{"$code":true},"id":"claude-code","kind":"status","remedy":{"$code":true},"title":"Claude Code","useStatus":{"$code":true}}},

@@ -483,6 +483,19 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
           },
         };
       }),
+    getMessageContent: (thread, message, o) =>
+      call("getMessageContent", 1, o, () => {
+        const m = threads.get(thread)?.messages.find((x) => x.id === message);
+        if (!m) return { kind: "gone" as const };
+        return {
+          kind: "found" as const,
+          content: {
+            id: thread,
+            version: threadVersion(String(threads.get(thread)!.version)),
+            messages: [content(m)],
+          },
+        };
+      }),
     getAttachment: (ref, o) =>
       call("getAttachment", 1, o, () => {
         for (const t of threads.values())

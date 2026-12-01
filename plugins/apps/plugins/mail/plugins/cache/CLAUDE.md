@@ -229,8 +229,11 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
   summary's per-message facts are laid over the stored content
   (`readerContent`). A reply, a deleted message or a saved draft (a new
   message id) makes it stale: fetched again (`getThreadContent`,
-  foreground). One flight per thread (`createInflight`): an open joins the
-  prefetch of the same thread.
+  foreground; a thread whose summary holds one message with
+  `getMessageContent` — Gmail's `messages.get`, 60 units against 120 —
+  and a reply landed meanwhile is caught by the summary's next change).
+  One flight per thread (`createInflight`): an open joins the prefetch of
+  the same thread.
 - Unavailable is typed (`MailThreadUnavailableError`): `gone`,
   `not-connected`, `offline-not-cached` (offline with no current stored body;
   a stored one still answers offline).
@@ -262,15 +265,27 @@ its summary — the step a later AI stage plugs into (Parking: "Mail: every
 message processed once by an AI model").
 
 - **The seam**: `MailEnrichers.Enricher(defineMailEnricher({ id, label,
-  wants(summary), derive(content) → { data, settles? }, schema }))` in a
-  server plugin's `contributions` (the cache reads the registry per use,
-  `deps.enrichers`). `wants` decides from the summary alone whether the
-  thread is read in full for it; `derive` may be async; `schema` parses the
-  stored `data` on every read.
+  wants(summary, derived), derive(content, { accountId, summary }) → { data,
+  settles? }, schema }))` in a plugin's `contributions` (the cache reads the
+  registry per use, `deps.enrichers`). `wants` decides from the summary and
+  the thread's derived columns alone whether the thread is read in full for
+  it (Mail sorting's stage 2: `sortState` still `sorting`); `derive` may be
+  async — slow work (a model call) is queued from it, not awaited, since the
+  run reads one thread at a time; `schema` parses the stored `data` on every
+  read.
+- **A summary stored by an older schema** is re-read (one metadata read, at
+  speculative priority) before the run reads its thread in full: an Inbox
+  kept locally is never re-listed, and what the derivers read (Mail
+  sorting's stage 1 needs each message's sender and list headers) may then
+  settle what the full read was for.
+- **`mailCache.threadContent(id)`**: a thread's current content for work
+  done after its enrichment (Mail sorting's model job) — the stored body,
+  else fetched at speculative priority; never an open.
 - **Cost** (real account, 2026-11-30, a cold page then its enrichment): the
   Inbox's first 25 rows 1,100 units, none with a paperclip, so 0 for
   enrichment; "With attachments" 1,087 units, then 120 units per row read in
-  full (`threads.get` full), paced at speculative priority (≤ 6 a minute
+  full (`threads.get` full; 60 since for a one-message thread, read with
+  `messages.get`), paced at speculative priority (≤ 6 a minute
   while the minute is otherwise idle): 18 rows took ~3 minutes.
 - **Stored** in `mail_thread_enrichments` (account, thread, enricher): the
   result, the query columns it `settles`, and the message ids it was derived
@@ -337,7 +352,8 @@ message processed once by an AI model").
   summaries)` answers each thread's `MailDerivedRow`. Two derivers answering
   one column of a thread throws. Registered: `mail/sorting`.
 - **The columns** (`core`, `MAIL_DERIVED_COLUMNS`): `bundle`, `needsYou`,
-  `sortState` — per THREAD, null when no deriver answers. Ops:
+  `sortState`, `kind`, `when` — per THREAD, null when no deriver answers;
+  `fact` is carried (the cache does not know its kinds: its owner parses it). Ops:
   `MAIL_DERIVED_OPS`, part of `mail.threads`' `filterOps`.
 - **The split** (`splitWhere`): a window's canonical filter's root
   conjuncts go to the provider part (query columns only) or the residual
@@ -539,11 +555,12 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `PATCH /api/mail/labels/:id`
     - `DELETE /api/mail/labels/:id`
 - Core:
-  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/mail/provider` ×6
-    - `network/live/filter` ×4
+    - `network/live/filter` ×5
     - `network/live` ×3
     - `fields/text/config` ×2
+    - `packages/list-bound` ×2
     - `config_v2.defineConfig`
     - `fields/bool/config.boolField`
     - `fields/date/config.dateField`
@@ -553,7 +570,6 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `fields/string-list/config.stringListField`
     - `fields.nullable`
     - `infra/endpoints.defineEndpoint`
-    - `packages/list-bound.cappedList`
   - Exports (types):
     - `MailAccountStatus`
     - `MailDerivedRow`

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { reportServerError } from "@plugins/framework/plugins/server-core/core";
 import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
 import { activeClaudeAccountId } from "@plugins/infra/plugins/claude-cli/plugins/accounts/server";
@@ -74,9 +75,36 @@ export class ClaudeUsageLimitError extends ClaudeCliError {
   }
 }
 
-export async function runClaudePrint(
-  input: RunClaudePrintInput,
-): Promise<string> {
+/**
+ * The model answered something its `output` schema rejects (or no structured
+ * answer at all). A {@link ClaudeCliError}: a caller that treats every model
+ * failure alike still catches it; one that counts unusable answers (a sort
+ * marked failed after two) tells it apart.
+ */
+export class ClaudeOutputError extends ClaudeCliError {
+  constructor(message: string) {
+    super(message);
+    this.name = "ClaudeOutputError";
+  }
+}
+
+/**
+ * A generation with no tools. With `output` (a zod schema) it answers a
+ * value of that schema: the session is handed the schema as its output
+ * format (Claude Code makes the model answer through it and validates it),
+ * and the answer is parsed with the same schema — one declaration, so the two
+ * cannot disagree. An answer the schema still rejects throws
+ * {@link ClaudeOutputError}. Without `output`, the result's text.
+ */
+export function runClaudePrint<T>(
+  input: RunClaudePrintInput & { output: z.ZodType<T, unknown> },
+): Promise<T>;
+export function runClaudePrint(
+  input: RunClaudePrintInput & { output?: undefined },
+): Promise<string>;
+export async function runClaudePrint<T>(
+  input: RunClaudePrintInput & { output?: z.ZodType<T, unknown> },
+): Promise<T | string> {
   const timeoutMs = input.timeoutMs ?? 15_000;
   // A family always resolves (to its current version in the live catalog).
   const resolvedModel = requireModel(input.tier, getModelCatalog());
@@ -87,18 +115,58 @@ export async function runClaudePrint(
   // resume list with throwaway one-shot calls. `cwd: "/tmp"` so claude doesn't
   // auto-discover project CLAUDE.md files (defensive — the system prompt
   // replacement should already cover this).
-  const result = await invokeClaude({
-    options: {
-      cwd: "/tmp",
-      tools: [],
-      ...(input.system ? { systemPrompt: input.system } : {}),
-    },
+  const options: ClaudeQueryInput["options"] = {
+    cwd: "/tmp",
+    tools: [],
+    ...(input.system ? { systemPrompt: input.system } : {}),
+  };
+  const output = input.output;
+  if (output === undefined)
+    return invokeClaude({
+      options,
+      input,
+      timeoutMs,
+      resolvedModel,
+      answerOf: (r) => r.result,
+    });
+  return invokeClaude({
+    options: { ...options, outputFormat: outputFormatOf(output) },
     input,
     timeoutMs,
     resolvedModel,
-    answerOf: (r) => r.result,
+    answerOf: (r) => parseStructuredOutput(r.structured_output, output),
   });
-  return result;
+}
+
+/** A zod schema as the session's output format. */
+export function outputFormatOf(
+  output: z.ZodType<unknown, unknown>,
+): NonNullable<ClaudeQueryInput["options"]>["outputFormat"] {
+  return {
+    type: "json_schema",
+    // Draft-07, not zod's default 2020-12: the CLI validates the schema with
+    // a validator that only knows draft-07, and refuses any other `$schema`
+    // ("no schema with key or ref …/draft/2020-12/schema").
+    schema: z.toJSONSchema(output, { target: "draft-7" }),
+  };
+}
+
+/** The structured answer of a successful result, checked against `output`. */
+export function parseStructuredOutput<T>(
+  structured: unknown,
+  output: z.ZodType<T, unknown>,
+): T {
+  if (structured === undefined)
+    throw new ClaudeOutputError(
+      "Claude Code ended its turn without a structured answer",
+    );
+  const answer = output.safeParse(structured);
+  if (!answer.success) {
+    throw new ClaudeOutputError(
+      `Claude Code answered outside its schema: ${answer.error.message}`,
+    );
+  }
+  return answer.data;
 }
 
 /**

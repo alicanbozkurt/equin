@@ -1,6 +1,6 @@
 {
-  "id": "ebb280f6-8cb7-457e-b455-856c964d8b1c",
-  "prevId": "95abf019-e139-4160-affe-87ab96fb4e51",
+  "id": "6f95c8e8-0e58-4452-a287-04135944befd",
+  "prevId": "ebb280f6-8cb7-457e-b455-856c964d8b1c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5875,6 +5875,55 @@
           "primaryKey": false,
           "notNull": false
         },
+        "queued_at": {
+          "name": "queued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fact": {
+          "name": "fact",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "links": {
+          "name": "links",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "needs_until": {
+          "name": "needs_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5895,6 +5944,27 @@
             },
             {
               "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mail_message_sorts_queue_idx": {
+          "name": "mail_message_sorts_queue_idx",
+          "columns": [
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "queued_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

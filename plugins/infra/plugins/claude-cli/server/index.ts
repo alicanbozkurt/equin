@@ -13,6 +13,7 @@ import { db } from "@plugins/database/server";
 export {
   runClaudePrint,
   ClaudeCliError,
+  ClaudeOutputError,
   ClaudeUsageLimitError,
 } from "./internal/run-claude-print";
 export type { RunClaudePrintInput } from "./internal/run-claude-print";

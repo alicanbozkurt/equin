@@ -9,13 +9,17 @@ import {
   enumTextField,
   textField,
 } from "@plugins/fields/plugins/text/plugins/config/core";
-import { cappedList } from "@plugins/packages/plugins/list-bound/core";
+import {
+  cappedList,
+  cappedRecord,
+} from "@plugins/packages/plugins/list-bound/core";
 import {
   liveCollection,
   type LiveRowsCollection,
 } from "@plugins/network/plugins/live/core";
 import {
   liveBoolean,
+  liveInstant,
   liveText,
   type Filterable,
   type FilterOpId,
@@ -109,6 +113,18 @@ const MAIL_THREAD_FIELDS = {
       },
     }),
   ),
+  /**
+   * The kind of fact the thread's newest message with one carries (`code`,
+   * `bill`, `booking`, …: Mail sorting's `MAIL_FACT_KINDS`, an open set the
+   * cache only carries). Null: none.
+   */
+  kind: nullable(textField({ label: "Kind" })),
+  /**
+   * When that fact happens (an event's or booking's start, a bill's or
+   * deadline's due date, a code's expiry, a delivery's ETA). Null: an
+   * undated fact, or none.
+   */
+  when: nullable(dateField({ label: "Date in mail" })),
 };
 
 /**
@@ -122,6 +138,8 @@ export const MAIL_DERIVED_COLUMNS = {
   bundle: liveText(),
   needsYou: liveBoolean(),
   sortState: liveText(),
+  kind: liveText(),
+  when: liveInstant(),
 } as const satisfies Filterable;
 
 /** The ops each derived column offers (beside `MAIL_QUERY_OPS`). */
@@ -130,6 +148,8 @@ export const MAIL_DERIVED_OPS = {
   bundle: ["eq", "ne", "in", "notIn", "eqCi", "neCi", "isEmpty", "isNotEmpty"],
   needsYou: ["eq", "ne"],
   sortState: ["eq", "ne", "in", "notIn", "isEmpty", "isNotEmpty"],
+  kind: ["eq", "ne", "in", "notIn", "isEmpty", "isNotEmpty"],
+  when: ["lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
 } as const satisfies Record<
   keyof typeof MAIL_DERIVED_COLUMNS,
   readonly FilterOpId[]
@@ -140,6 +160,14 @@ export type MailDerivedRow = {
   bundle: string | null;
   needsYou: boolean | null;
   sortState: "sorting" | "sorted" | null;
+  kind: string | null;
+  when: Date | null;
+  /**
+   * The fact itself (Mail sorting's `MailFact`, parsed by its owner — the
+   * cache only carries it, it does not know the kinds). A carried field: not
+   * filterable.
+   */
+  fact: Readonly<Record<string, unknown>> | null;
 };
 
 const MAIL_THREAD_CARRIED = {
@@ -165,6 +193,16 @@ const MAIL_THREAD_CARRIED = {
   }),
   /** How many files the thread has in all (0 until enriched). */
   attachmentCount: intField(),
+  /**
+   * The fact of the thread's newest message with one (Mail sorting's
+   * `MailFact`: a code, a bill, a booking, …), opaque to the cache: its owner
+   * parses it. Null: none, or sorting is off.
+   */
+  fact: nullable(
+    // One fact's fields (a dozen at most, nested money and dates): its
+    // owner's schema bounds it, the cache only carries it.
+    jsonField({ schema: cappedRecord(z.unknown(), { max: 16 }) }),
+  ),
   /**
    * Every enricher that wants this thread has a result for its current
    * messages (the cache's thread enrichment). False: a full read of it is

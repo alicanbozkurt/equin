@@ -6,8 +6,9 @@ import {
 } from "@plugins/conversations/plugins/model-provider/core";
 import { getModelCatalog } from "@plugins/conversations/plugins/model-provider/plugins/catalog/server";
 import {
-  ClaudeCliError,
   invokeClaude,
+  outputFormatOf,
+  parseStructuredOutput,
   type RunClaudePrintInput,
 } from "./run-claude-print";
 
@@ -54,13 +55,7 @@ export function readOnlyOptions(
     settingSources: [],
     strictMcpConfig: true,
     permissionMode: "dontAsk",
-    outputFormat: {
-      type: "json_schema",
-      // Draft-07, not zod's default 2020-12: the CLI validates the schema with
-      // a validator that only knows draft-07, and refuses any other `$schema`
-      // ("no schema with key or ref …/draft/2020-12/schema").
-      schema: z.toJSONSchema(output, { target: "draft-7" }),
-    },
+    outputFormat: outputFormatOf(output),
     ...(system ? { systemPrompt: system } : {}),
   };
 }
@@ -89,22 +84,4 @@ export async function runClaudeReadOnly<T>(
     answerOf: (result) =>
       parseStructuredOutput(result.structured_output, input.output),
   });
-}
-
-/** The structured answer of a successful result, checked against `output`. */
-export function parseStructuredOutput<T>(
-  structured: unknown,
-  output: z.ZodType<T, unknown>,
-): T {
-  if (structured === undefined)
-    throw new ClaudeCliError(
-      "Claude Code ended its turn without a structured answer",
-    );
-  const answer = output.safeParse(structured);
-  if (!answer.success) {
-    throw new ClaudeCliError(
-      `Claude Code answered outside its schema: ${answer.error.message}`,
-    );
-  }
-  return answer.data;
 }
