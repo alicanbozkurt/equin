@@ -171,7 +171,10 @@ export async function acquireCheckoutLock(
       // every main deploy filed `watch-delivery:fs-events` on the plugins-dir
       // watcher (`.build.lock` sits in `plugins/framework/plugins/web-core/`)
       // with the build's whole duration as its "lag". The lock's own fd, never
-      // written, closes unheard.
+      // written, closes unheard. (The probe no longer times any event FSEvents
+      // raised at a close — the addon marks them `atClose`,
+      // report-1795720890-syuoyi — but a write through the held fd would still
+      // hand every watch of the plugins dir a change at build exit.)
       writeFileSync(lockPath, `${process.pid}\n`);
       return makeRelease(lock);
     }

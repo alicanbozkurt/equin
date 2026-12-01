@@ -99,6 +99,39 @@ describe("createDeliveryLagProbe", () => {
     expect(samples[0]!.lagMs).toBe(0);
   });
 
+  test("an event reported at its writer's close is never timed", async () => {
+    // FSEvents raises a content write at the close, the ctime still at the
+    // write: timed, the hold read as delivery (266 s,
+    // report-1795720890-syuoyi). The addon marks it; a close may come as a
+    // create (a creation seconds old ORed in).
+    const held = join(dir, "held.lock");
+    const created = join(dir, "new.json");
+    await writeFile(held, "x\n");
+    const samples: DeliveryLagSample[] = [];
+    const probe = createDeliveryLagProbe(
+      host,
+      ARMED_LONG_AGO,
+      (s) => samples.push(s),
+      0,
+    );
+    const closedAt = Date.now() + 266_000; // the writer closed it 266 s later
+    probe([{ type: "update", path: held, atClose: true }], closedAt);
+    probe([{ type: "create", path: held, atClose: true }], closedAt);
+    await settle();
+    expect(samples).toEqual([]);
+    await writeFile(created, "{}");
+    probe(
+      [
+        { type: "create", path: created },
+        { type: "update", path: held, atClose: true },
+      ],
+      Date.now() + 40,
+    );
+    await settle();
+    expect(samples.map((s) => s.path)).toEqual([created]);
+    expect(samples[0]!.lagMs).toBeLessThan(1000);
+  });
+
   test("one sample per interval, and none for a delete-only batch", async () => {
     const file = join(dir, "a.jsonl");
     await writeFile(file, "x\n");

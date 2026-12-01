@@ -146,20 +146,36 @@ arming (`createFileWatcher` entered), into three parts that sum to it
 A write made during the subscribe counts as delivery in full (when the native
 stream really started inside it is unknown): over, never under.
 
-**A file written through a descriptor held open is reported again at its
-close** (FSEvents; ctime stays at the write). A watch that heard the write
-drops it (parcel skips a known mtime), but one armed between the write and the
-close takes it for a fresh change of a pre-arm write: its `lagMs` is the
-writer's hold time. `.build.lock` (under `plugins/`) did that on every main
-deploy — the backend restarts mid-build, the lock fd closes at build exit — and
-filed `watch-delivery:fs-events` + `wait watch-arm`. Write a held file (a lock
-naming its holder) through its own short-lived open, never the held fd
-(`cli/bootstrap`'s `checkout-lock.ts`).
+**An event FSEvents raised at a writer's close is never timed.** FSEvents
+reports a write to a file's content only when its writer CLOSES the file (the
+kernel raises content-modified in `vn_close`, never at `write(2)`), while the
+ctime stays at the last write — so ctime → arrival is the writer's hold time
+plus the queue, not the delivery. Measured on macOS: a file appended to and
+held open 15 s is reported once, at the close, and read as 15,057 ms of
+"lag"; a file written 8 s before arming and closed 6 s after it read as
+`armMs` 8,003 + `lagMs` 6,060. On main that was report-1795720890-syuoyi: one
+`file-watcher.dirs` sample of 266 s (64 s `watch-arm` + 202 s judged) in a
+minute when the process's 85 other samples read ≤ 0.11 s, fseventsd healthy;
+before it, `.build.lock` held through each main build. The patched addon
+(`parcel-addon`) marks such an event `atClose: true` from its `ItemModified`
+flag — a `create` too: fseventsd ORs in a creation seconds old (measured: up
+to ~5 s), so a close can come as one — and the probe skips it. fseventsd also ORs `ItemModified` into the
+path's next events for a few seconds (a rename onto a file appended to 1.5 s
+before comes marked; 11 s after, not), and a create written in the same
+breath (`writeFile`) is coalesced with its close: both are skipped. What
+FSEvents is still timed on: directory events, creates of empty files, and
+renames and links onto a path not written in the last seconds (a chmod is
+not reported at all — parcel dedupes an unchanged mtime). A watcher whose
+files are only appended or rewritten (transcripts, logs) gets no FSEvents
+samples: fewer samples, never wrong ones. kqueue, inotify and
+`fs.watch` report each write and never set the mark.
 
 - `recordSpan("bg", "watch-delivery:<backend>", arrivedAt − writtenAt, { variant: watcher }, { latency: true, waits?, queue? })`:
-  slow-ops holds its own part (`lagMs`) to the live-update bar — one row and
+  slow-ops holds its judged part (`lagMs`) to the live-update bar — one row and
   one report per backend (`watch-delivery:fs-events`), every watcher it
-  delayed a variant.
+  delayed a variant. A latency leaf: its report reads "Nms of latency", never
+  "of its own" (the OS waited, this thread ran nothing — so the run-time cap,
+  which bounds entry spans, does not apply).
 - `onWatchDelivery(listener)`: the latency ledger's `watch-delivery` metric
   (`lagMs`, the delivery after arming).
 - The catalog's `Heard after` fact (`FileWatcherSnapshot.lastDelivery`).

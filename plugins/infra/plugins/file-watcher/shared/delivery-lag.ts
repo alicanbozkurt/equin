@@ -12,6 +12,20 @@ import type * as parcel from "@parcel/watcher";
  * the write that was heard and its arrival reads as LESS lag than it had:
  * the measure under-reports, never over.
  *
+ * Only an event the OS raised AT the change its ctime records can be timed
+ * this way. FSEvents raises a content write at the writer's CLOSE, the ctime
+ * still at the write: timed, a file written once and closed minutes later
+ * read as minutes of delivery (266 s on `file-watcher.dirs`,
+ * report-1795720890-syuoyi, while every other sample of the process that
+ * minute read ≤ 0.11 s; a lock fd held through a build, before). The addon
+ * marks such an event (`atClose`, from its `ItemModified` flag — also when
+ * fseventsd ORed in a creation seconds old, so a close can come as a
+ * `create`; and it ORs the modification into the path's next events for a few
+ * seconds) and the probe never samples it. What FSEvents is still timed on:
+ * directory events, creates of empty files, and renames and links onto a path
+ * not written in the last seconds — far fewer samples than the other
+ * backends', never an over-read.
+ *
  * A write made before the watch was armed is not the watch's lag: nothing
  * was listening yet. A fresh native watch hears such a write only when the
  * OS still held it queued at arming (a backlogged fseventsd hands its queue to
@@ -111,7 +125,8 @@ export interface DeliveryLagHost {
 
 /**
  * The probe a watcher hands its engine's `onArrival`: samples the newest
- * created or updated path of a batch, at most one at a time and one per
+ * created or updated path of a batch that was not reported at its writer's
+ * close (`atClose`, see the module doc), at most one at a time and one per
  * `intervalMs`, and hands each measured lag to `onSample`, split at the
  * process's start and `armedAt` — when this watch instance began arming
  * (epoch ms, see {@link splitDeliveryLag}).
@@ -148,7 +163,7 @@ export function createDeliveryLagProbe(
     let path: string | undefined;
     for (let i = events.length - 1; i >= 0; i--) {
       const e = events[i]!;
-      if (e.type !== "delete") {
+      if (e.type !== "delete" && e.atClose !== true) {
         path = e.path;
         break;
       }

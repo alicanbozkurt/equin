@@ -73,6 +73,8 @@ function timeLabel(d: SlowOpReportPayload): string {
   if (d.ownMs !== undefined && unattributed > 0)
     return `≤${Math.round(d.ownMs)}ms own, ≥${unattributed}ms unattributed wait, of ${wall}ms`;
   if (d.ownMs === undefined || Math.round(d.ownMs) === wall) return `${wall}ms`;
+  if (d.latency === true)
+    return `${Math.round(d.ownMs)}ms latency of ${wall}ms`;
   return `${Math.round(d.ownMs)}ms own of ${wall}ms`;
 }
 
@@ -174,7 +176,20 @@ function renderDescription(row: ReportRow, d: SlowOpReportPayload): string {
             `reads went.`,
     );
   }
-  if (d.ownMs !== undefined && Math.round(d.ownMs) !== Math.round(d.durationMs))
+  if (
+    d.latency === true &&
+    d.ownMs !== undefined &&
+    Math.round(d.ownMs) !== Math.round(d.durationMs)
+  )
+    lines.push(
+      `A latency, not work: the judged part is time this op waited on ` +
+        `something else (the OS, a lane) — the rest of its window is in the ` +
+        `layers below, each owned elsewhere.`,
+    );
+  else if (
+    d.ownMs !== undefined &&
+    Math.round(d.ownMs) !== Math.round(d.durationMs)
+  )
     lines.push(
       `Judged on its own time: the rest was spent not working (queued on a ` +
         `gate, held by a declared throttle, a frozen or hidden page, machine ` +

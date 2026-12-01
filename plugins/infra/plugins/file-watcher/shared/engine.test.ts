@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
+  closeSync,
+  openSync,
+  writeSync,
   lutimesSync,
   mkdirSync,
   mkdtempSync,
@@ -941,5 +944,52 @@ describe.skipIf(process.platform !== "darwin")(
         await Bun.sleep(20);
       if (lost === 0) expect(missing()).toEqual([]);
     }, 60_000);
+  },
+);
+
+describe.skipIf(process.platform !== "darwin")(
+  "createFileWatcher: FSEvents delivery lag",
+  () => {
+    test("a write held open until after arming is not timed: FSEvents reports it at the close", async () => {
+      // FSEvents raises a content write at the writer's close, the ctime
+      // still at the write: timed, the hold read as delivery — 64 s before
+      // arming + 202 s after, report-1795720890-syuoyi. The addon marks it
+      // `atClose`; a create, raised at its syscall, is still timed.
+      dir = realpathSync(mkdtempSync(join(tmpdir(), "fw-held-")));
+      const held = join(dir, "held.log");
+      writeFileSync(held, "");
+      await Bun.sleep(1_100); // its creation is not what the stream hears
+      const fd = openSync(held, "a");
+      writeSync(fd, "written before arming");
+      const heard: FileChangeEvent[] = [];
+      const samples: DeliveryLagSample[] = [];
+      watcher = await createFileWatcher({
+        dirs: [dir],
+        debounceMs: 0,
+        onDeliveryLag: (s) => void samples.push(s),
+        onChange: (batch) => void heard.push(...batch),
+      });
+      await Bun.sleep(1_500);
+      closeSync(fd);
+      await until(() => heard.some((e) => e.path === held));
+      await Bun.sleep(200); // the probe stats asynchronously
+      // Timed, it would read ~1.5 s after arming.
+      // fseventsd may OR in the creation 2.6 s before: a create or an update,
+      // marked either way.
+      expect(
+        heard.filter((e) => e.path === held).map((e) => e.atClose),
+      ).toEqual([true]);
+      expect(samples).toEqual([]);
+
+      await Bun.sleep(5_100); // past the probe's interval
+      // An atomic write (a sibling written, renamed over the name): the
+      // rename is raised at its syscall, which sets the ctime — timed.
+      const created = join(dir, "created.json");
+      writeFileSync(`${created}.tmp`, "{}");
+      renameSync(`${created}.tmp`, created);
+      await until(() => samples.length > 0);
+      expect(samples.map((s) => s.path)).toEqual([created]);
+      expect(samples[0]!.lagMs).toBeLessThan(1_000);
+    }, 20_000);
   },
 );

@@ -47,6 +47,12 @@ export interface RecordSlowOpInput {
   // against `thresholdMs` (the funnel drops an item under it); the excluded
   // time stays visible per layer in `waits`. See "Own time" in CLAUDE.md.
   ownMs: number;
+  // Set when the op is a latency leaf (runtime-profiler
+  // `recordSpan(…, { latency: true })`: a delivery, a watch hearing a write):
+  // its judged part is time something waited — the OS, a lane — never work
+  // this process's thread ran. Not capped by the run-time cap (it was never
+  // run time) and not worded "own": the report says "of latency".
+  latency?: true;
   thresholdMs: number;
   // The report source attributed to the rollup report (server-slow-op vs
   // client-slow-op). The funnel doesn't infer it — the caller knows its origin.

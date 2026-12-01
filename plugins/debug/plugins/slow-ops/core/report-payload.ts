@@ -43,6 +43,9 @@ export const SlowOpReportPayloadSchema = z.object({
   // "Own time" in CLAUDE.md). Absent on reports filed before it existed, which
   // judged the wall `durationMs`.
   ownMs: z.number().optional(),
+  // A latency leaf's report (a delivery, a watch hearing a write): `ownMs` is
+  // time waited, not work, and is worded so (`RecordSlowOpInput.latency`).
+  latency: z.literal(true).optional(),
   thresholdMs: z.number(),
   // Optional, backward-compatible cold-start attribution (element signal only).
   // Stored in the report's jsonb `data`, so no migration. When present and true,

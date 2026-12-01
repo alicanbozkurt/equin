@@ -81,6 +81,22 @@ describe("incidentsFor", () => {
     );
   });
 
+  test("a latency leaf's judged part is worded as latency, never as its own work", () => {
+    // `bg watch-delivery:fs-events` is the OS's lag, not this thread's run
+    // time (report-1795720890-syuoyi read "202598ms of its own").
+    const [incident] = incidentsFor([
+      item("watch-delivery:fs-events", 1500, {
+        operationKind: "bg",
+        latency: true,
+        durationMs: 2500,
+      }),
+    ]);
+    expect(incident![0]!.data.latency).toBe(true);
+    expect(incident![0]!.message).toBe(
+      "bg watch-delivery:fs-events took 1500ms of latency (2500ms wall) (threshold 1000ms)",
+    );
+  });
+
   test("a person's browser carries no mark", () => {
     const [incident] = incidentsFor([item("tasks", 1500)]);
     expect(incident![0]!.data.automated).toBeUndefined();

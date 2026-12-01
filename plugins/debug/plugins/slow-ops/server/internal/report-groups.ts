@@ -88,6 +88,7 @@ function payloadOf(input: RecordSlowOpInput): SlowOpReportPayload {
     durationMs,
     ownMs,
     thresholdMs,
+    ...(input.latency === true && { latency: true as const }),
     // Optional cold-start attribution — surfaced in the report title/desc.
     ...(input.transportColdStart !== undefined && {
       transportColdStart: input.transportColdStart,
@@ -111,9 +112,16 @@ function payloadOf(input: RecordSlowOpInput): SlowOpReportPayload {
   };
 }
 
-/** `1502ms of its own (2500ms wall)`, or the one duration when nothing was excluded. */
+/**
+ * `1502ms of its own (2500ms wall)`, or the one duration when nothing was
+ * excluded. A latency leaf's judged part is a wait, not this process's work:
+ * `202598ms of latency (266756ms wall)`.
+ */
 function took(input: RecordSlowOpInput): string {
   const wall = Math.round(input.durationMs);
   const own = Math.round(input.ownMs);
-  return own === wall ? `${wall}ms` : `${own}ms of its own (${wall}ms wall)`;
+  if (own === wall) return `${wall}ms`;
+  return input.latency === true
+    ? `${own}ms of latency (${wall}ms wall)`
+    : `${own}ms of its own (${wall}ms wall)`;
 }

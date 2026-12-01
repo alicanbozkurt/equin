@@ -80,6 +80,7 @@ export function installSlowSpanHook(thresholds: Thresholds): void {
         operation: span.label,
         durationMs: span.durationMs,
         ownMs,
+        ...(span.latency === true && { latency: true as const }),
         thresholdMs: threshold,
         source: "server-slow-op",
         caller: span.parent,

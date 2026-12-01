@@ -277,6 +277,18 @@ plugin ships the fixed build.
   index's checkpoint, the corpus index's boot catch-up) kept their old
   content (2026-11-14). Tested by `shared/journal.test.ts` in file-watcher
   (2,000 files, half rewritten by a checkout: upstream leaves 247 unnamed).
+- **`src/Event.hh` + `src/macos/FSEventsBackend.cc`: `atClose`.** An FSEvents
+  event whose flags carry `ItemModified` — a content write, which the kernel
+  raises when the writer CLOSES the file, its ctime still at the write — is
+  handed to JS as `{ path, type, atClose: true }` (whatever `type` parcel
+  derived: fseventsd ORs in a creation seconds old, so a close can come as a
+  `create`; it also ORs the modification into the path's next events for a
+  few seconds, so a rename onto a just-appended file comes marked too — the
+  name says why the flag exists, the doc what it carries: `ItemModified`). The file-watcher's delivery-lag probe never times it: timed, a
+  file written once and closed 202 s after the watch armed read as 202 s of
+  delivery (report-1795720890-syuoyi). No other backend sets it (each reports
+  a write at the write). Tested by file-watcher's `engine.test.ts` (FSEvents
+  delivery lag) and `delivery-lag.test.ts`.
 - **On darwin `index.js` loads `build/Release/watcher.node` and nothing
   else** (same patch). A missing file throws, naming the fix: it used to fall
   back to the prebuilt `@parcel/watcher-darwin-<arch>` package — upstream's

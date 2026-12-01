@@ -222,7 +222,7 @@ function findingOf(input: RecordSlowOpInput, occurredAt: Date): Finding {
       `${input.operationKind} ${input.operation} ` +
       `${Math.round(input.ownMs)}ms` +
       (Math.round(input.ownMs) !== Math.round(input.durationMs)
-        ? ` own of ${Math.round(input.durationMs)}ms`
+        ? ` ${input.latency === true ? "latency" : "own"} of ${Math.round(input.durationMs)}ms`
         : "") +
       ` (threshold ${input.thresholdMs}ms)`,
     ms: input.ownMs,

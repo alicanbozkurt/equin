@@ -114,7 +114,7 @@ index 328f469965d3bc248c99e8a50752c549c631e20a..d3d0eb17c52c07e8db400657153e49f9
    std::string path;
    uint64_t mtime;
 diff --git a/src/Event.hh b/src/Event.hh
-index 8d09712e5032cee44450f6ed2de10f6df1b113d6..b52fa555f40757483c7ae5e1394fd47cf4b90c17 100644
+index 8d09712e5032cee44450f6ed2de10f6df1b113d6..455bbe0fa5f00be0a03eab7ddb46464ba11ba070 100644
 --- a/src/Event.hh
 +++ b/src/Event.hh
 @@ -8,6 +8,7 @@
@@ -125,7 +125,53 @@ index 8d09712e5032cee44450f6ed2de10f6df1b113d6..b52fa555f40757483c7ae5e1394fd47c
  
  using namespace Napi;
  
-@@ -61,7 +62,20 @@ public:
+@@ -15,7 +16,16 @@ struct Event {
+   std::string path;
+   bool isCreated;
+   bool isDeleted;
+-  Event(std::string path) : path(path), isCreated(false), isDeleted(false) {}
++  // equin: the backend reported a write to this path's content only when its
++  // writer CLOSED the file (FSEvents: the kernel raises content-modified in
++  // vn_close, never at write(2)), so no inode time dates the event: the ctime
++  // is the last write, which may be minutes before the close. Handed to JS
++  // as `atClose: true`; the file-watcher's delivery-lag probe never times
++  // such an event (timed, a write held open read as minutes of delivery:
++  // report-1795720890-syuoyi). Every other backend reports a write at the
++  // write and never sets it.
++  bool atClose;
++  Event(std::string path) : path(path), isCreated(false), isDeleted(false), atClose(false) {}
+ 
+   Value toJS(const Env& env) {
+     EscapableHandleScope scope(env);
+@@ -23,6 +33,9 @@ struct Event {
+     std::string type = isCreated ? "create" : isDeleted ? "delete" : "update";
+     res.Set(String::New(env, "path"), String::New(env, path.c_str()));
+     res.Set(String::New(env, "type"), String::New(env, type.c_str()));
++    if (atClose) {
++      res.Set(String::New(env, "atClose"), Napi::Boolean::New(env, true));
++    }
+     return scope.Escape(res);
+   }
+ };
+@@ -52,6 +65,17 @@ public:
+     event->isDeleted = true;
+   }
+ 
++  // equin: the path's event in this batch includes a content write reported
++  // at its writer's close (see Event::atClose). A path not in the batch
++  // (its event skipped) is left alone.
++  void markAtClose(std::string path) {
++    std::lock_guard<std::mutex> l(mMutex);
++    auto found = mEvents.find(path);
++    if (found != mEvents.end()) {
++      found->second.atClose = true;
++    }
++  }
++
+   size_t size() {
+     std::lock_guard<std::mutex> l(mMutex);
+     return mEvents.size();
+@@ -61,7 +85,20 @@ public:
      std::lock_guard<std::mutex> l(mMutex);
      std::vector<Event> eventsCloneVector;
      for(auto it = mEvents.begin(); it != mEvents.end(); ++it) {
@@ -1964,10 +2010,43 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..ba5a4bca50aa69b08a5ad45ff43a1c5e
  
  #endif
 diff --git a/src/macos/FSEventsBackend.cc b/src/macos/FSEventsBackend.cc
-index cfda9625fc7d9beb00a0014d87333bf97c130c84..f8bf09e4403c8f82050b6fe874f3eee2664e287e 100644
+index cfda9625fc7d9beb00a0014d87333bf97c130c84..d4850f698e36a6ee62e21e811ea0f5500f1c7c85 100644
 --- a/src/macos/FSEventsBackend.cc
 +++ b/src/macos/FSEventsBackend.cc
-@@ -246,6 +246,14 @@ void FSEventsBackend::startStream(WatcherRef watcher, FSEventStreamEventId id) {
+@@ -75,6 +75,12 @@ void FSEventsCallback(
+                       (eventFlags[i] & kFSEventStreamEventFlagItemChangeOwner) == kFSEventStreamEventFlagItemChangeOwner ||
+                       (eventFlags[i] & kFSEventStreamEventFlagItemXattrMod) == kFSEventStreamEventFlagItemXattrMod;
+     bool isRenamed = (eventFlags[i] & kFSEventStreamEventFlagItemRenamed) == kFSEventStreamEventFlagItemRenamed;
++    // equin: the content was written, which FSEvents reports at the writer's
++    // close, its ctime still at the last write (see Event::atClose). The flag
++    // may be ORed with an ItemCreated the path had seconds before (measured:
++    // a file created then held open, closed up to ~5 s later, came as a
++    // create), so it marks whichever event the branches below report.
++    bool isContentWritten = (eventFlags[i] & kFSEventStreamEventFlagItemModified) == kFSEventStreamEventFlagItemModified;
+     bool isDone = (eventFlags[i] & kFSEventStreamEventFlagHistoryDone) == kFSEventStreamEventFlagHistoryDone;
+     bool isDir = (eventFlags[i] & kFSEventStreamEventFlagItemIsDir) == kFSEventStreamEventFlagItemIsDir;
+ 
+@@ -144,6 +150,9 @@ void FSEventsCallback(
+       }
+ 
+       list.update(paths[i]);
++      if (isContentWritten) {
++        list.markAtClose(paths[i]);
++      }
+     } else {
+       // If multiple flags were set, then we need to call `stat` to determine if the file really exists.
+       // This helps disambiguate creates, updates, and deletes.
+@@ -178,6 +187,9 @@ void FSEventsCallback(
+         state->tree->add(paths[i], mtime, S_ISDIR(file.st_mode));
+         list.create(paths[i]);
+       }
++      if (isContentWritten) {
++        list.markAtClose(paths[i]);
++      }
+     }
+   }
+ 
+@@ -246,6 +258,14 @@ void FSEventsBackend::startStream(WatcherRef watcher, FSEventStreamEventId id) {
  
    FSEventStreamSetExclusionPaths(stream, exclusions);
  
@@ -1982,7 +2061,7 @@ index cfda9625fc7d9beb00a0014d87333bf97c130c84..f8bf09e4403c8f82050b6fe874f3eee2
    FSEventStreamScheduleWithRunLoop(stream, mRunLoop, kCFRunLoopDefaultMode);
    bool started = FSEventStreamStart(stream);
  
-@@ -253,19 +261,30 @@ void FSEventsBackend::startStream(WatcherRef watcher, FSEventStreamEventId id) {
+@@ -253,19 +273,30 @@ void FSEventsBackend::startStream(WatcherRef watcher, FSEventStreamEventId id) {
    CFRelease(fileWatchPath);
  
    if (!started) {
@@ -2018,7 +2097,7 @@ index cfda9625fc7d9beb00a0014d87333bf97c130c84..f8bf09e4403c8f82050b6fe874f3eee2
  
    // Unlock once run loop has started.
    CFRunLoopPerformBlock(mRunLoop, kCFRunLoopDefaultMode, ^ {
-@@ -274,6 +293,9 @@ void FSEventsBackend::start() {
+@@ -274,6 +305,9 @@ void FSEventsBackend::start() {
  
    CFRunLoopWakeUp(mRunLoop);
    CFRunLoopRun();
@@ -2028,7 +2107,7 @@ index cfda9625fc7d9beb00a0014d87333bf97c130c84..f8bf09e4403c8f82050b6fe874f3eee2
  }
  
  FSEventsBackend::~FSEventsBackend() {
-@@ -328,11 +350,34 @@ void FSEventsBackend::subscribe(WatcherRef watcher) {
+@@ -328,11 +362,34 @@ void FSEventsBackend::subscribe(WatcherRef watcher) {
  }
  
  // This function is called by Backend::unwatch which takes a lock on mMutex
