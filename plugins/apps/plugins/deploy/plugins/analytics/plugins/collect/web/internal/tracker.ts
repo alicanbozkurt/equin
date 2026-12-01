@@ -5,7 +5,8 @@ import {
   appendGap,
   navClickProps,
   firstByteOf,
-  loadMs,
+  loadWaitMs,
+  MAX_SHOWN_AT_MS,
   pagePathOf,
   type CollectBody,
   type CollectResponse,
@@ -16,7 +17,12 @@ import {
   type NavClickCause,
   type Viewport,
 } from "../../core";
-import type { FirstByteSplit } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/core";
+import {
+  prerenderShownAtMs,
+  waitedForMs,
+  type FirstByteSplit,
+  type PageShown,
+} from "@plugins/primitives/plugins/perfs/plugins/boot-trace/core";
 import type { LandingSource } from "./landing";
 
 /** What became of one send: answered, or lost between the page and the site. */
@@ -100,7 +106,10 @@ export interface TrackerDeps {
   takeNavClick: () => NavClickCause | null;
 }
 
-/** When the page load reached each phase of {@link LoadTiming}, on the `now()` clock. */
+/**
+ * When the page load reached each phase of {@link LoadTiming}, on the page's
+ * own clock (`performance.now()`, navigation start = 0).
+ */
 export interface LoadMilestones {
   firstByteAt: number | null;
   /** Where the first byte went (boot-trace's split), null when not measured. */
@@ -108,11 +117,11 @@ export interface LoadMilestones {
   firstContentfulPaintAt: number | null;
   readyAt: number | null;
   /**
-   * From when the page was no longer seen, by records that start with the
-   * page (boot-trace's `readPageShown`: a hide before the tracker watched,
-   * prerendering = 0); null while it was visible throughout.
+   * Whether, and from when, the visitor could see the page — by records that
+   * start with the page (boot-trace's `readPageShown`: a hide before the
+   * tracker watched, a prerendered page's activation).
    */
-  notShownFrom: number | null;
+  shown: PageShown;
 }
 
 /** One pageview whose visible time is being counted. */
@@ -195,11 +204,6 @@ export interface Tracker {
 export function createTracker(deps: TrackerDeps): Tracker {
   let current: CurrentPage | null = null;
   let landingSent = false;
-  /**
-   * When the page was first hidden (0 if it was hidden before the tracker
-   * watched): a paint after it is the tab being shown, not the load finishing.
-   */
-  let firstHiddenAt = deps.isVisible() ? Infinity : 0;
   /** The last input (or show, or path change): when an idle stretch would start. */
   let lastActivity = deps.wallNow();
   let cancelDeadline: (() => void) | null = null;
@@ -275,17 +279,33 @@ export function createTracker(deps: TrackerDeps): Tracker {
       ),
     );
 
-  /** The load as sent: paint milestones reached only after a hide do not count. */
+  /**
+   * The load as sent: the visitor's wait, from when the page was shown (its
+   * navigation's start, or a prerender's activation); paint milestones
+   * reached only after a hide do not count (the tab being shown again). The
+   * first byte is the server's whatever the tab did.
+   */
   const loadTiming = (): LoadTiming => {
-    const m = deps.loadMilestones();
-    const hiddenFrom = Math.min(firstHiddenAt, m.notShownFrom ?? Infinity);
-    const beforeHide = (at: number | null) =>
-      at !== null && at < hiddenFrom ? at : null;
+    const { shown, ...m } = deps.loadMilestones();
+    // Kept whatever its size (up to a day): a 0 phase is valid only beside it.
+    const prerenderedAt = prerenderShownAtMs(shown);
+    const shownAtMs =
+      prerenderedAt === null
+        ? null
+        : Math.min(MAX_SHOWN_AT_MS, Math.ceil(prerenderedAt));
+    // A raw instant ≤ 0 (or not finite) is one the browser did not measure.
+    const measured = (at: number | null) =>
+      at !== null && Number.isFinite(at) && at > 0 ? at : null;
+    const firstByteAt = measured(m.firstByteAt);
     return {
-      ttfbMs: loadMs(m.firstByteAt),
+      ttfbMs:
+        shown.kind === "not-shown-yet" || firstByteAt === null
+          ? null
+          : loadWaitMs(Math.max(0, firstByteAt - shown.fromMs)),
       firstByte: firstByteOf(m.firstByte),
-      fcpMs: loadMs(beforeHide(m.firstContentfulPaintAt)),
-      readyMs: loadMs(beforeHide(m.readyAt)),
+      fcpMs: loadWaitMs(waitedForMs(shown, measured(m.firstContentfulPaintAt))),
+      readyMs: loadWaitMs(waitedForMs(shown, measured(m.readyAt))),
+      ...(shownAtMs === null ? {} : { shownAtMs }),
     };
   };
 
@@ -383,8 +403,6 @@ export function createTracker(deps: TrackerDeps): Tracker {
         sendEngagement(current);
       }
       const visible = deps.isVisible();
-      // Hidden with no hide seen: it was hidden before anything watched.
-      if (!visible && firstHiddenAt === Infinity) firstHiddenAt = 0;
       const page: CurrentPage = {
         path,
         pageviewId: deps.mintId(),
@@ -430,7 +448,6 @@ export function createTracker(deps: TrackerDeps): Tracker {
         });
     },
     hidden() {
-      firstHiddenAt = Math.min(firstHiddenAt, deps.now());
       if (!current) return;
       stopDeadline();
       // Repeated (visibilitychange, then pagehide): the hidden stretch runs on.

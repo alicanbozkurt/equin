@@ -94,4 +94,15 @@ describe("words", () => {
     );
     expect(seconds(910, 1)).toBe("0.9 s");
   });
+
+  it("says a prerendered load was timed from when it was shown", () => {
+    expect(
+      loadSummary({ ttfbMs: 0, fcpMs: 0, readyMs: 0, shownAtMs: 2_000 }),
+    ).toBe("Prerendered: ready when shown, 2.0 s into its load");
+    expect(
+      loadSummary({ ttfbMs: 0, fcpMs: 0, readyMs: 9_000, shownAtMs: 2_000 }),
+    ).toBe(
+      "Server 0 ms · first paint 0.00 s · ready 9.00 s · prerendered, timed from when shown (2.0 s into its load)",
+    );
+  });
 });

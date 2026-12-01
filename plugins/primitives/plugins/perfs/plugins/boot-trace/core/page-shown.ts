@@ -1,8 +1,9 @@
 /**
- * Whether the visitor could see this page load, from its navigation's start
- * until now — the question every load timing must ask before it means
- * anything: a browser does not paint a tab no one is looking at, so a paint
- * that waited for the tab to be shown measures the visitor, not the load.
+ * Whether the visitor could see this page load, and from when — the question
+ * every load timing must ask before it means anything: a browser does not
+ * paint a tab no one is looking at, so a paint that waited for the tab to be
+ * shown measures the visitor, not the load; and a page loaded before anyone
+ * asked for it (prerendered) is waited for only from the instant it is shown.
  *
  * A reader that mounts with the app (seconds into a slow load) cannot answer
  * it from what it sees then: the page may have been hidden and shown again
@@ -10,31 +11,43 @@
  * answer is read from records that start with the page:
  *
  * - the page shell's inline record (`framework/web-core`'s `index.html`): the
- *   first instant the document was not visible, kept on
- *   {@link FIRST_HIDDEN_GLOBAL} by a listener installed while the head parses
- *   — every browser;
+ *   first instant the document was not visible once it was shown (never
+ *   while prerendering), kept on {@link FIRST_HIDDEN_GLOBAL} by a listener
+ *   installed while the head parses — every browser;
  * - Chromium's `visibility-state` performance entries, which start at the
  *   navigation itself (so a hide before the shell's script ran is known too);
- * - prerendering: a page loaded before anyone asked for it (Chrome's omnibox
- *   or speculation rules) is shown only at its activation — every milestone
- *   before that is no one's wait.
+ * - prerendering (Chrome's omnibox or speculation rules): the navigation's
+ *   `activationStart` is when the visitor asked for the page. The wait starts
+ *   there: what the page did before is no one's wait, what it still had to do
+ *   after is the visitor's. While it is still prerendering, nothing was
+ *   waited for yet.
  */
 
 /**
  * The global the page shell's inline script records the first hide on
- * (`performance.now()` ms, set once), read by {@link pageShown}'s web reader.
- * Absent while the page has been visible since the head parsed.
+ * (`performance.now()` ms, set once, never while prerendering), read by
+ * {@link pageShown}'s web reader. Absent while the page has been visible
+ * since it was shown.
  */
 export const FIRST_HIDDEN_GLOBAL = "__equinFirstHiddenAt";
 
-/** Whether the visitor could see the page load since its navigation started. */
+/**
+ * Whether the visitor could see the page load. Every instant is on the page's
+ * own clock (`performance.now()`, navigation start = 0).
+ */
 export type PageShown =
-  /** Visible from the navigation's start until now. */
-  | { kind: "shown" }
-  /** First not visible `atMs` after the navigation's start (0 = opened in the background). */
-  | { kind: "hidden"; atMs: number }
-  /** Loaded before it was shown (prerendered): no milestone of it was waited for. */
-  | { kind: "prerendered" };
+  /** Still prerendering: no one has asked for the page yet, nothing was waited for. */
+  | { kind: "not-shown-yet" }
+  /**
+   * Shown at `fromMs` — 0, or the activation of a prerendered page — and
+   * visible from then until now.
+   */
+  | { kind: "shown"; fromMs: number }
+  /**
+   * Shown at `fromMs`, then first not visible at `atMs` (≥ `fromMs`;
+   * `atMs === fromMs`: opened in the background).
+   */
+  | { kind: "hidden"; fromMs: number; atMs: number };
 
 /** What the browser keeps about the page's visibility (the web reader fills it). */
 export interface PageShownRecords {
@@ -52,35 +65,61 @@ export interface PageShownRecords {
   nowMs: number;
 }
 
-/** The earliest instant any record says the page was not visible. PURE. */
+/**
+ * When the page was shown, and the earliest instant after it any record says
+ * the page was not visible. A prerendering page is hidden until its
+ * activation, so a hide before `activationStart` is the prerender, not the
+ * visitor. PURE.
+ */
 export function pageShown(r: PageShownRecords): PageShown {
-  if (r.prerendering || r.activationStartMs > 0) return { kind: "prerendered" };
+  if (r.prerendering) return { kind: "not-shown-yet" };
+  const fromMs = Math.max(0, r.activationStartMs);
   let at = Infinity;
+  const consider = (ms: number) => {
+    if (ms >= fromMs) at = Math.min(at, ms);
+  };
   for (const e of r.visibilityEntries) {
-    if (e.name === "hidden") at = Math.min(at, e.startTime);
+    if (e.name === "hidden") consider(e.startTime);
   }
-  if (r.recordedFirstHiddenMs !== null) {
-    at = Math.min(at, r.recordedFirstHiddenMs);
-  }
-  if (r.hiddenNow) at = Math.min(at, r.nowMs);
+  if (r.recordedFirstHiddenMs !== null) consider(r.recordedFirstHiddenMs);
+  if (r.hiddenNow) consider(r.nowMs);
   return at === Infinity
-    ? { kind: "shown" }
-    : { kind: "hidden", atMs: Math.max(0, at) };
+    ? { kind: "shown", fromMs }
+    : { kind: "hidden", fromMs, atMs: at };
 }
 
 /**
- * The instant from which the page's milestones are no longer the load's:
- * the first hide, 0 for a prerendered page, null while it has been shown
- * throughout. A milestone at or after it was reached only because the
- * visitor came back. PURE.
+ * How long the visitor waited for a milestone the page reached at `atMs`:
+ * ms from when the page was shown (0 when it was already reached then — a
+ * prerender that finished it). Null when it is not reached, the page is not
+ * shown yet, or it was reached only at or after the first hide (the tab being
+ * shown again, not the load finishing). PURE.
  */
-export function notShownFromMs(shown: PageShown): number | null {
-  switch (shown.kind) {
-    case "shown":
-      return null;
-    case "hidden":
-      return shown.atMs;
-    case "prerendered":
-      return 0;
-  }
+export function waitedForMs(
+  shown: PageShown,
+  atMs: number | null,
+): number | null {
+  if (atMs === null || shown.kind === "not-shown-yet") return null;
+  if (shown.kind === "hidden" && atMs >= shown.atMs) return null;
+  return Math.max(0, atMs - shown.fromMs);
+}
+
+/**
+ * How long the visitor saw the page before it was first hidden (ms from when
+ * it was shown; 0 = opened in the background), null while it is visible
+ * throughout or not shown yet. PURE.
+ */
+export function shownForMs(shown: PageShown): number | null {
+  return shown.kind === "hidden" ? shown.atMs - shown.fromMs : null;
+}
+
+/**
+ * When a prerendered page was shown (its `activationStart`, ms after the
+ * navigation started), null for a page shown from its navigation's start or
+ * not shown yet. PURE.
+ */
+export function prerenderShownAtMs(shown: PageShown): number | null {
+  return shown.kind !== "not-shown-yet" && shown.fromMs > 0
+    ? shown.fromMs
+    : null;
 }

@@ -10,7 +10,7 @@ export type {
   FirstByteSplit,
   PageShown,
 } from "../core";
-export { readPageShown } from "./internal/page-shown";
+export { readPageShown, subscribePageShown } from "./internal/page-shown";
 export {
   startBootSpan,
   markBootInstant,

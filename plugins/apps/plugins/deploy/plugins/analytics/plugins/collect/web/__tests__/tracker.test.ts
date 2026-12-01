@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   IDLE_AFTER_MS,
   MAX_COLLECT_BODY_BYTES,
+  LoadTimingSchema,
   type CollectBody,
   type CollectResponse,
   type NavClickCause,
@@ -59,7 +60,7 @@ function harness(
     firstByte: null,
     firstContentfulPaintAt: null,
     readyAt: null,
-    notShownFrom: null,
+    shown: { kind: "shown", fromMs: 0 },
   };
   const tracker = createTracker({
     host: "equin.dev",
@@ -656,7 +657,7 @@ describe("load timing", () => {
     firstByte: null,
     firstContentfulPaintAt: 1640.2,
     readyAt: 1700,
-    notShownFrom: null,
+    shown: { kind: "shown", fromMs: 0 },
   };
   const engagements = (sent: CollectBody[]) =>
     sent.filter((b) => b.kind === "engagement");
@@ -714,7 +715,12 @@ describe("load timing", () => {
     h.tracker.pathChanged("/about");
     h.tracker.hidden();
     // Paint is first known while the pageview's response is in flight.
-    h.setMilestones({ ...MILESTONES, firstContentfulPaintAt: null });
+    h.setMilestones({
+      ...MILESTONES,
+      firstContentfulPaintAt: null,
+      // The page's records: hidden before it was ready.
+      shown: { kind: "hidden", fromMs: 0, atMs: 1_000 },
+    });
     await h.respond(0, { outcome: "pageview", pageviewId: PV_A });
     expect(engagements(h.sent)[1]).toMatchObject({
       load: { ttfbMs: 108, fcpMs: null, readyMs: null },
@@ -733,7 +739,8 @@ describe("load timing", () => {
       firstByte: null,
       firstContentfulPaintAt: 60_050,
       readyAt: 60_100,
-      notShownFrom: null,
+      // The page's records: hidden from the navigation's start.
+      shown: { kind: "hidden", fromMs: 0, atMs: 0 },
     });
     h.setVisible(true);
     h.tracker.visible();
@@ -744,7 +751,7 @@ describe("load timing", () => {
     });
   });
 
-  it("a hide before the tracker watched (or prerendering) still voids the paint", async () => {
+  it("a hide before the tracker watched still voids the paint", async () => {
     const h = harness();
     // Visible when the tracker started, but the page record says it was
     // hidden 1.2 s into the load, before the app booted.
@@ -755,7 +762,7 @@ describe("load timing", () => {
       firstByte: null,
       firstContentfulPaintAt: 65_000,
       readyAt: 65_100,
-      notShownFrom: 1_200,
+      shown: { kind: "hidden", fromMs: 0, atMs: 1_200 },
     });
     h.advance(1000);
     h.tracker.hidden();
@@ -778,7 +785,8 @@ describe("load timing", () => {
       firstByte: null,
       firstContentfulPaintAt: 300,
       readyAt: 10_600,
-      notShownFrom: null,
+      // The page's records: first hidden 500 ms in.
+      shown: { kind: "hidden", fromMs: 0, atMs: 500 },
     });
     h.tracker.pathChanged("/about");
     await h.respond(0, { outcome: "pageview", pageviewId: PV_A });
@@ -786,6 +794,56 @@ describe("load timing", () => {
     expect(engagements(h.sent)[0]).toMatchObject({
       load: { ttfbMs: 90, fcpMs: 300, readyMs: null },
     });
+  });
+
+  it("a prerendered page counts from its activation, and says so", async () => {
+    const h = harness();
+    // Prerendered: first byte and paint before the visitor asked for it at
+    // 2 s; the app's content landed 9 s after that.
+    h.setMilestones({
+      firstByteAt: 90,
+      firstByte: null,
+      firstContentfulPaintAt: 1_500,
+      readyAt: 11_000,
+      shown: { kind: "shown", fromMs: 2_000 },
+    });
+    h.tracker.pathChanged("/about");
+    await h.respond(0, { outcome: "pageview", pageviewId: PV_A });
+    h.tracker.hidden();
+    expect(engagements(h.sent)[0]).toMatchObject({
+      load: { ttfbMs: 0, fcpMs: 0, readyMs: 9_000, shownAtMs: 2_000 },
+    });
+  });
+
+  it("a prerender shown long after it loaded keeps its activation, so its 0s stay valid", async () => {
+    const h = harness();
+    h.setMilestones({
+      firstByteAt: 90,
+      firstByte: null,
+      firstContentfulPaintAt: 1_500,
+      readyAt: 1_800,
+      shown: { kind: "shown", fromMs: 20 * 60 * 1000 + 0.4 },
+    });
+    h.tracker.pathChanged("/about");
+    await h.respond(0, { outcome: "pageview", pageviewId: PV_A });
+    h.tracker.hidden();
+    const load = engagements(h.sent)[0]!.load;
+    expect(load).toMatchObject({
+      ttfbMs: 0,
+      fcpMs: 0,
+      readyMs: 0,
+      shownAtMs: 20 * 60 * 1000 + 1,
+    });
+    expect(LoadTimingSchema.safeParse(load).success).toBe(true);
+  });
+
+  it("a page still prerendering has no wait yet", async () => {
+    const h = harness();
+    h.setMilestones({ ...MILESTONES, shown: { kind: "not-shown-yet" } });
+    h.tracker.pathChanged("/about");
+    await h.respond(0, { outcome: "pageview", pageviewId: PV_A });
+    h.tracker.hidden();
+    expect(engagements(h.sent)[0]).toMatchObject({ load: NO_LOAD });
   });
 
   it("carries where the first byte went", async () => {
@@ -817,7 +875,7 @@ describe("load timing", () => {
       firstByte: null,
       firstContentfulPaintAt: 11 * 60 * 1000,
       readyAt: null,
-      notShownFrom: null,
+      shown: { kind: "shown", fromMs: 0 },
     });
     h.tracker.pathChanged("/about");
     await h.respond(0, { outcome: "pageview", pageviewId: PV_A });

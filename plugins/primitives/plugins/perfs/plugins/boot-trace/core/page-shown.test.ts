@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { notShownFromMs, pageShown, type PageShownRecords } from "./page-shown";
+import {
+  pageShown,
+  prerenderShownAtMs,
+  shownForMs,
+  waitedForMs,
+  type PageShownRecords,
+} from "./page-shown";
 
 const base: PageShownRecords = {
   prerendering: false,
@@ -12,13 +18,13 @@ const base: PageShownRecords = {
 
 describe("pageShown", () => {
   test("no record of a hide: shown throughout", () => {
-    expect(pageShown(base)).toEqual({ kind: "shown" });
+    expect(pageShown(base)).toEqual({ kind: "shown", fromMs: 0 });
     expect(
       pageShown({
         ...base,
         visibilityEntries: [{ name: "visible", startTime: 0 }],
       }),
-    ).toEqual({ kind: "shown" });
+    ).toEqual({ kind: "shown", fromMs: 0 });
   });
 
   test("a later hidden entry counts, not only the first one", () => {
@@ -31,7 +37,7 @@ describe("pageShown", () => {
           { name: "visible", startTime: 240_000 },
         ],
       }),
-    ).toEqual({ kind: "hidden", atMs: 1_200 });
+    ).toEqual({ kind: "hidden", fromMs: 0, atMs: 1_200 });
   });
 
   test("the earliest of every record wins", () => {
@@ -42,25 +48,62 @@ describe("pageShown", () => {
         recordedFirstHiddenMs: 700,
         hiddenNow: true,
       }),
-    ).toEqual({ kind: "hidden", atMs: 700 });
+    ).toEqual({ kind: "hidden", fromMs: 0, atMs: 700 });
     expect(pageShown({ ...base, hiddenNow: true })).toEqual({
       kind: "hidden",
+      fromMs: 0,
       atMs: 10_000,
     });
   });
 
-  test("prerendering, now or before activation, is its own answer", () => {
-    expect(pageShown({ ...base, prerendering: true })).toEqual({
-      kind: "prerendered",
-    });
-    expect(pageShown({ ...base, activationStartMs: 183_000 })).toEqual({
-      kind: "prerendered",
-    });
+  test("still prerendering: not shown yet, nothing waited for", () => {
+    const shown = pageShown({ ...base, prerendering: true, hiddenNow: true });
+    expect(shown).toEqual({ kind: "not-shown-yet" });
+    expect(waitedForMs(shown, 400)).toBeNull();
+    expect(shownForMs(shown)).toBeNull();
+    expect(prerenderShownAtMs(shown)).toBeNull();
   });
 
-  test("notShownFromMs", () => {
-    expect(notShownFromMs({ kind: "shown" })).toBeNull();
-    expect(notShownFromMs({ kind: "hidden", atMs: 5 })).toBe(5);
-    expect(notShownFromMs({ kind: "prerendered" })).toBe(0);
+  test("an activated prerender is shown from its activation; earlier hides are the prerender's", () => {
+    const shown = pageShown({
+      ...base,
+      activationStartMs: 2_000,
+      visibilityEntries: [
+        { name: "hidden", startTime: 0 },
+        { name: "visible", startTime: 2_000 },
+      ],
+      recordedFirstHiddenMs: 3,
+    });
+    expect(shown).toEqual({ kind: "shown", fromMs: 2_000 });
+    expect(prerenderShownAtMs(shown)).toBe(2_000);
+    // Reached while prerendering: no wait. Reached after: from the activation.
+    expect(waitedForMs(shown, 1_500)).toBe(0);
+    expect(waitedForMs(shown, 9_000)).toBe(7_000);
+  });
+
+  test("an activated prerender hidden later", () => {
+    const shown = pageShown({
+      ...base,
+      activationStartMs: 2_000,
+      visibilityEntries: [
+        { name: "hidden", startTime: 0 },
+        { name: "visible", startTime: 2_000 },
+        { name: "hidden", startTime: 6_000 },
+      ],
+    });
+    expect(shown).toEqual({ kind: "hidden", fromMs: 2_000, atMs: 6_000 });
+    expect(shownForMs(shown)).toBe(4_000);
+    expect(waitedForMs(shown, 5_000)).toBe(3_000);
+    expect(waitedForMs(shown, 6_000)).toBeNull();
+  });
+
+  test("waitedForMs on a page shown from its start", () => {
+    expect(waitedForMs({ kind: "shown", fromMs: 0 }, null)).toBeNull();
+    expect(waitedForMs({ kind: "shown", fromMs: 0 }, 900)).toBe(900);
+    const hidden = { kind: "hidden", fromMs: 0, atMs: 500 } as const;
+    expect(waitedForMs(hidden, 400)).toBe(400);
+    expect(waitedForMs(hidden, 900)).toBeNull();
+    expect(shownForMs(hidden)).toBe(500);
+    expect(prerenderShownAtMs(hidden)).toBeNull();
   });
 });

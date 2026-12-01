@@ -72,6 +72,8 @@ export {
   LoadTimingSchema,
   MAX_LOAD_MS,
   loadMs,
+  loadWaitMs,
+  MAX_SHOWN_AT_MS,
 } from "./internal/load-timing";
 export type { LoadTiming, StoredFirstByteSplit } from "./internal/load-timing";
 export {

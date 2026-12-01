@@ -7,6 +7,7 @@ import {
   readFirstByteSplit,
   readPageShown,
   subscribeBootTrace,
+  subscribePageShown,
 } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/web";
 import { countPageDrop } from "@plugins/apps/plugins/deploy/plugins/site-reports/plugins/channel/web";
 import { coarseClient } from "@plugins/reports/plugins/main-thread-stall/core";
@@ -86,10 +87,11 @@ function context() {
  * Headless (`Core.Root`, page): judges this page load once (`judgeLoad`) —
  * on what the visitor could see, read from records that start with the page
  * (boot-trace's `readPageShown`: the shell's first-hide record, Chromium's
- * visibility entries, prerendering), never from the moment it mounted: a
- * page hidden before the app booted, or loaded before it was shown, is not
- * a wait. Re-judged as the boot trace lands milestones and on every
- * visibility change, until a verdict: a slow load is filed through
+ * visibility entries, a prerender's activation), never from the moment it
+ * mounted: a page hidden before the app booted is not a wait, and a
+ * prerendered page is waited for only from when it was shown. Re-judged as
+ * the boot trace lands milestones and on every visibility change or
+ * activation, until a verdict: a slow load is filed through
  * `report()` (the site's channel), a load no one waited for is counted as
  * the intake's drop under its reason.
  */
@@ -98,9 +100,10 @@ export function SlowLoadReporter(): null {
     if (judged) return;
     const awaitPaint = paintTimed();
     let unsubscribe: () => void = () => undefined;
+    let unsubscribeShown: () => void = () => undefined;
     const stop = () => {
       unsubscribe();
-      document.removeEventListener("visibilitychange", judgeNow);
+      unsubscribeShown();
     };
     const settle = (verdict: LoadVerdict) => {
       if (verdict.kind === "pending") return;
@@ -116,7 +119,7 @@ export function SlowLoadReporter(): null {
       );
     }
     unsubscribe = subscribeBootTrace(judgeNow);
-    document.addEventListener("visibilitychange", judgeNow);
+    unsubscribeShown = subscribePageShown(judgeNow);
     judgeNow();
     return stop;
   }, []);

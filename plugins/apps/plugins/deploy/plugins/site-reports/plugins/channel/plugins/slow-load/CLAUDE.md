@@ -12,7 +12,8 @@ the website names it. Main's own loads are slow-ops' `page-load`.
 **One verdict per page load** (`web/components/slow-load-reporter.tsx`,
 module-level state, so a remount never files twice), from the same milestones
 analytics records — first byte, first contentful paint, ready (the later of
-FCP and the route's content commit), ms from the navigation start:
+FCP and the route's content commit), ms from when the visitor could first see
+the page (the navigation start, or a prerendered page's activation):
 
 - ready at or past `SLOW_PAGE_LOAD_BAR_MS` (3 s, about equin.ai's 85th
   percentile) → reported, its `phase` the largest stretch (`server`,
@@ -20,15 +21,23 @@ FCP and the route's content commit), ms from the navigation start:
 - hidden before ready after waiting the bar → `not-ready` (the visitor left or
   looked away; past 10 min it is clamped, not dropped);
 - not visible at some instant before ready, and hidden before the bar → not
-  waited (`background-load`); a prerendered page → not waited
-  (`prerendered-load`). Counted as the intake's drops under that reason
+  waited (`background-load`). Counted as the intake's drop under that reason
   (channel's `countPageDrop`), never filed: its paint waited for the visitor.
+- a page still prerendering → not judged yet (pending); once activated it is
+  judged like any load, from its activation, and its payload's `shownAtMs`
+  says when that was. A prerender ready when shown is fast; one still loading
+  is the visitor's wait. Until 2026-12-01 every prerendered load was dropped
+  (`prerendered-load`, still accepted by the intake from older tabs), so a
+  prerender still loading at activation — Chrome prerendering equin.ai from
+  the omnibox — was never reported.
 
 **What the visitor could see is read from records that start with the page**
 (boot-trace's `readPageShown`), never from the moment the reporter mounted:
 the shell's inline first-hide record (`web-core`'s `index.html`, every
 browser), Chromium's `visibility-state` entries (every one, not just the
-first), and prerendering (`document.prerendering` / `activationStart`). The
+first), and prerendering (`document.prerendering` / `activationStart`: the
+shell's record and the visibility entries ignore the prerender's own hidden
+state before activation). The
 first version checked only the first visibility entry at mount and subscribed
 to `visibilitychange` then — so a tab switched away during the seconds before
 the app booted was judged on a first paint that came minutes later, when the
@@ -50,7 +59,10 @@ read once, when the load is filed), up to ready or the hide. Read it in this
 order. Which stretch: `codeRanMs` (the app's code had arrived), then
 `contentMs` (the content committed; null with `waitingOn` = the boot step still
 open), then the first paint — a paint long after `contentMs` with an idle main
-thread is the browser drawing no frame. Then why:
+thread is the browser drawing no frame. The split is on the page's own clock
+(navigation start); on a prerendered load (`shownAtMs` set) the milestones
+count from the activation, so compare `contentMs − shownAtMs` with them, and
+what ended before `shownAtMs` was the prerender's, not the visitor's. Then why:
 
 - `documentEndMs` late → the HTML's own download;
 - `lastFileEndMs` late → the files: `bytes` over that time bounds the
@@ -82,7 +94,7 @@ automated one is counted as a drop), against a local website build or
 
 ## Plugin reference
 
-- Description: A site page's slow load as a report: judged once per page load from the boot trace (first byte, first paint, the route's content commit) — judged only on what the visitor could see (boot-trace's readPageShown: a hide recorded from the navigation's start, prerendering): ready at or past 3 s, or hidden before ready after 3 s — and filed through report() as slow-page-load with the coarse browser (family, OS) and network class only; a load hidden before the bar or prerendered is no one's wait, counted as the intake's background-load / prerendered-load drop (countPageDrop). Excluded from every composition (base-exclusions) under its parent channel; the website names it — elsewhere the app's own slow-ops page-load signal covers loads. The slow-page-load report kind on the site's server: the schema and fingerprint (one row per slowest stretch × phone or not) the site's intake identifies a visitor's slow load by.
+- Description: A site page's slow load as a report: judged once per page load from the boot trace (first byte, first paint, the route's content commit) — judged only on what the visitor could see (boot-trace's readPageShown: a hide recorded from the navigation's start; a prerendered page judged from its activation, its times counted from then): ready at or past 3 s, or hidden before ready after 3 s — and filed through report() as slow-page-load with the coarse browser (family, OS) and network class only; a load hidden before the bar is no one's wait, counted as the intake's background-load drop (countPageDrop). Excluded from every composition (base-exclusions) under its parent channel; the website names it — elsewhere the app's own slow-ops page-load signal covers loads. The slow-page-load report kind on the site's server: the schema and fingerprint (one row per slowest stretch × phone or not) the site's intake identifies a visitor's slow load by.
 - Excluded: yes
 - Web:
   - Contributes: `Core.Root` → `SlowLoadReporter`
@@ -93,6 +105,7 @@ automated one is counted as a drop), against a local website build or
     - `primitives/perfs/boot-trace.readOpenBootSpans`
     - `primitives/perfs/boot-trace.readPageShown`
     - `primitives/perfs/boot-trace.subscribeBootTrace`
+    - `primitives/perfs/boot-trace.subscribePageShown`
     - `reports.report`
 - Server:
   - Contributes: `report-kind` "slow-page-load"
@@ -107,10 +120,12 @@ automated one is counted as a drop), against a local website build or
     - `primitives/perfs/boot-trace.LongTask`
     - `primitives/perfs/boot-trace.MAX_PROTOCOL_LENGTH`
     - `primitives/perfs/boot-trace.MODULE_EVAL_ID`
-    - `primitives/perfs/boot-trace.notShownFromMs`
     - `primitives/perfs/boot-trace.PageShown`
+    - `primitives/perfs/boot-trace.prerenderShownAtMs`
     - `primitives/perfs/boot-trace.RESOURCE_TIMING_BUFFER_SIZE`
     - `primitives/perfs/boot-trace.ROUTE_CONTENT_COMMIT_ID`
+    - `primitives/perfs/boot-trace.shownForMs`
+    - `primitives/perfs/boot-trace.waitedForMs`
     - `reports/main-thread-stall.StallClient`
     - `reports/main-thread-stall.StallClientSchema`
   - Exports (types):

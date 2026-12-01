@@ -178,9 +178,16 @@ describe("engagement load", () => {
     expect(ok({ ttfbMs: null, fcpMs: null, readyMs: null })).toBe(true);
     expect(ok({ ttfbMs: 100, fcpMs: null })).toBe(false);
   });
-  test("strict, whole positive ms, bounded: never 0", () => {
+  test("strict, whole ms, bounded: 0 only on a prerendered load", () => {
     expect(ok({ ttfbMs: 1, fcpMs: 1, readyMs: 1, lcpMs: 1 })).toBe(false);
     expect(ok({ ttfbMs: 0, fcpMs: null, readyMs: null })).toBe(false);
+    // A prerendered load: already reached when shown.
+    expect(ok({ ttfbMs: 0, fcpMs: 0, readyMs: 900, shownAtMs: 2_000 })).toBe(
+      true,
+    );
+    expect(ok({ ttfbMs: 0, fcpMs: null, readyMs: null, shownAtMs: 0 })).toBe(
+      false,
+    );
     expect(ok({ ttfbMs: 1.5, fcpMs: null, readyMs: null })).toBe(false);
     expect(ok({ ttfbMs: MAX_LOAD_MS + 1, fcpMs: null, readyMs: null })).toBe(
       false,

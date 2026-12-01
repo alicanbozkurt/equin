@@ -43,6 +43,9 @@ export const SITE_REPORT_LIMITS = {
  *   restored session, a tab switch right after the click): its paint waited
  *   for the visitor to come back (`site-reports/channel/slow-load`);
  * - `prerendered-load` — a page loaded before it was shown (prerendering).
+ *   No longer sent: a prerender is now judged from its activation
+ *   (boot-trace's `PageShown`). Kept so a tab still running an older build
+ *   is counted, not refused.
  */
 export const PAGE_DROP_REASONS = [
   "background-load",

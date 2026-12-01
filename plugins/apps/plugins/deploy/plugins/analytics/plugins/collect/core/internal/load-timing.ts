@@ -6,8 +6,9 @@ import {
 } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/core";
 
 /**
- * How long a hard page load took, from the navigation's start (ms, the page's
- * own `performance` clock):
+ * How long a hard page load took — how long the visitor waited, from when the
+ * page was shown (ms): the navigation's start, or for a prerendered page
+ * (Chrome's omnibox, speculation rules) its activation, `shownAtMs`:
  *
  * - `ttfbMs` — the document's first byte arrived (server response time).
  * - `fcpMs` — the first contentful paint.
@@ -18,9 +19,13 @@ import {
  *   byte says whether the visitor waited on the server or on their network.
  *   Null when not measured; absent on loads recorded before it existed.
  *
+ * - `shownAtMs` — present on a prerendered page only: how long after the
+ *   navigation started the visitor asked for it. Absent: shown from the
+ *   navigation's start (and every load recorded before it existed).
+ *
  * Each is null when the browser did not measure it, or measured something that
  * is not load time (a page loaded in a background tab paints when it is first
- * shown). Never 0: a missing value is null.
+ * shown). 0 only on a prerendered load: already reached when it was shown.
  *
  * The tracker sends it once per page load, on the first engagement beacon of
  * the page load's first pageview — the hard load; later pageviews are in-app
@@ -30,7 +35,14 @@ import {
 /** A load phase past this is a stuck or suspended page, not a load: dropped (null). */
 export const MAX_LOAD_MS = 10 * 60 * 1000;
 
-const LoadMsSchema = z.number().int().positive().max(MAX_LOAD_MS).nullable();
+/**
+ * A prerender's activation may come long after its navigation (a page
+ * prerendered and kept): bounded, but never by {@link MAX_LOAD_MS} — the wait
+ * counts from it, so it must be kept whenever a phase is (a 0 phase needs it).
+ */
+export const MAX_SHOWN_AT_MS = 24 * 60 * 60 * 1000;
+
+const LoadMsSchema = z.number().int().nonnegative().max(MAX_LOAD_MS).nullable();
 
 const PartMsSchema = z.number().int().nonnegative().max(MAX_LOAD_MS);
 
@@ -68,8 +80,16 @@ export const LoadTimingSchema = z
     fcpMs: LoadMsSchema,
     readyMs: LoadMsSchema,
     firstByte: FirstByteSplitSchema.nullable().optional(),
+    shownAtMs: z.number().int().positive().max(MAX_SHOWN_AT_MS).optional(),
   })
-  .strict();
+  .strict()
+  // 0 is "already reached when shown": only a prerendered load has it.
+  .refine(
+    (t) =>
+      t.shownAtMs !== undefined ||
+      (t.ttfbMs !== 0 && t.fcpMs !== 0 && t.readyMs !== 0),
+    { message: "a 0 ms phase only on a prerendered load (shownAtMs)" },
+  );
 export type LoadTiming = z.infer<typeof LoadTimingSchema>;
 
 /**
@@ -81,6 +101,15 @@ export function loadMs(ms: number | null): number | null {
   if (ms === null || !Number.isFinite(ms) || ms <= 0) return null;
   const whole = Math.ceil(ms);
   return whole > MAX_LOAD_MS ? null : whole;
+}
+
+/**
+ * A wait from when the page was shown (boot-trace's `waitedForMs`) as a
+ * stored phase: 0 stays 0 (a prerender already had it when shown), anything
+ * else as {@link loadMs}.
+ */
+export function loadWaitMs(ms: number | null): number | null {
+  return ms === 0 ? 0 : loadMs(ms);
 }
 
 /**

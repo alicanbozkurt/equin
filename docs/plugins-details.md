@@ -2245,6 +2245,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `linkPlacement`
                   - `loadMs`
                   - `LoadTimingSchema`
+                  - `loadWaitMs`
                   - `MAX_COLLECT_BODY_BYTES`
                   - `MAX_ENGAGED_MS`
                   - `MAX_EVENT_PROP_VALUE_LENGTH`
@@ -2258,6 +2259,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `MAX_SECTION_NAME_LENGTH`
                   - `MAX_SESSION_HITS`
                   - `MAX_SESSIONS_LIMIT`
+                  - `MAX_SHOWN_AT_MS`
                   - `MAX_TOTALS_FILTERS`
                   - `MAX_UTM_LENGTH`
                   - `MAX_VIEWPORT_PX`
@@ -4687,7 +4689,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `networking/no-page-transport` — `web/internal/channel.ts` (sanctioned)
                   - `report-sink/collect-through-companion` — `web/index.ts` (sanctioned)
               - Plugins:
-                - **`slow-load`** (excluded) — A site page's slow load as a report: judged once per page load from the boot trace (first byte, first paint, the route's content commit) — judged only on what the visitor could see (boot-trace's readPageShown: a hide recorded from the navigation's start, prerendering): ready at or past 3 s, or hidden before ready after 3 s — and filed through report() as slow-page-load with the coarse browser (family, OS) and network class only; a load hidden before the bar or prerendered is no one's wait, counted as the intake's background-load / prerendered-load drop (countPageDrop). Excluded from every composition (base-exclusions) under its parent channel; the website names it — elsewhere the app's own slow-ops page-load signal covers loads. The slow-page-load report kind on the site's server: the schema and fingerprint (one row per slowest stretch × phone or not) the site's intake identifies a visitor's slow load by.
+                - **`slow-load`** (excluded) — A site page's slow load as a report: judged once per page load from the boot trace (first byte, first paint, the route's content commit) — judged only on what the visitor could see (boot-trace's readPageShown: a hide recorded from the navigation's start; a prerendered page judged from its activation, its times counted from then): ready at or past 3 s, or hidden before ready after 3 s — and filed through report() as slow-page-load with the coarse browser (family, OS) and network class only; a load hidden before the bar is no one's wait, counted as the intake's background-load drop (countPageDrop). Excluded from every composition (base-exclusions) under its parent channel; the website names it — elsewhere the app's own slow-ops page-load signal covers loads. The slow-page-load report kind on the site's server: the schema and fingerprint (one row per slowest stretch × phone or not) the site's intake identifies a visitor's slow load by.
                   - Web:
                     - Contributes: `Core.Root` → `SlowLoadReporter`
                     - Uses:
@@ -4697,6 +4699,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/perfs/boot-trace.readOpenBootSpans`
                       - `primitives/perfs/boot-trace.readPageShown`
                       - `primitives/perfs/boot-trace.subscribeBootTrace`
+                      - `primitives/perfs/boot-trace.subscribePageShown`
                       - `reports.report`
                   - Server:
                     - Contributes: `report-kind` "slow-page-load"
@@ -4711,10 +4714,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/perfs/boot-trace.LongTask`
                       - `primitives/perfs/boot-trace.MAX_PROTOCOL_LENGTH`
                       - `primitives/perfs/boot-trace.MODULE_EVAL_ID`
-                      - `primitives/perfs/boot-trace.notShownFromMs`
                       - `primitives/perfs/boot-trace.PageShown`
+                      - `primitives/perfs/boot-trace.prerenderShownAtMs`
                       - `primitives/perfs/boot-trace.RESOURCE_TIMING_BUFFER_SIZE`
                       - `primitives/perfs/boot-trace.ROUTE_CONTENT_COMMIT_ID`
+                      - `primitives/perfs/boot-trace.shownForMs`
+                      - `primitives/perfs/boot-trace.waitedForMs`
                       - `reports/main-thread-stall.StallClient`
                       - `reports/main-thread-stall.StallClientSchema`
                     - Exports (types):
@@ -29426,6 +29431,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/pane.currentRoutePath`
           - `primitives/pane.peekRoutePattern`
           - `primitives/perfs/boot-trace.getBootTrace`
+          - `primitives/perfs/boot-trace.PageShown`
+          - `primitives/perfs/boot-trace.readPageShown`
+          - `primitives/perfs/boot-trace.subscribePageShown`
           - `primitives/perfs/page-pauses.pausesDuring`
           - `primitives/scope/automation.AUTOMATED_BROWSER`
           - `primitives/scope/tab-id.getTabId`
@@ -62497,6 +62505,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `refreshBootTrace`
               - `startBootSpan`
               - `subscribeBootTrace`
+              - `subscribePageShown`
               - `traceBootPluginLoad`
               - `useBootTrace`
           - Core:
@@ -62524,10 +62533,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `firstByteSplit`
               - `MAX_PROTOCOL_LENGTH`
               - `MODULE_EVAL_ID`
-              - `notShownFromMs`
               - `pageShown`
+              - `prerenderShownAtMs`
               - `RESOURCE_TIMING_BUFFER_SIZE`
               - `ROUTE_CONTENT_COMMIT_ID`
+              - `shownForMs`
+              - `waitedForMs`
         - **`latency-signal`** — The closed vocabulary of client latency signals (update: a pushed change applied; confirm: an optimistic write confirmed), each a fixed tuple of named phases, as plain data; ClientLatencySample (a union on signal, so a missing or misspelled phase is a tsc error), the clientLatencySink observation sink producers emit into and consumers subscribe to, and splitPhases.
           - Core:
             - Uses: `primitives/report-sink.defineObservationSink`

@@ -36,3 +36,18 @@ export function readPageShown(): PageShown {
     nowMs: performance.now(),
   });
 }
+
+/**
+ * Calls `onChange` whenever {@link readPageShown}'s answer may have changed:
+ * every visibility change, and a prerendered page's activation
+ * (`prerenderingchange` — the visitor asked for it: its wait starts). Returns
+ * the unsubscribe.
+ */
+export function subscribePageShown(onChange: () => void): () => void {
+  document.addEventListener("visibilitychange", onChange);
+  document.addEventListener("prerenderingchange", onChange);
+  return () => {
+    document.removeEventListener("visibilitychange", onChange);
+    document.removeEventListener("prerenderingchange", onChange);
+  };
+}

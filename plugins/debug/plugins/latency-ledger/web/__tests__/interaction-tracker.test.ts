@@ -10,6 +10,7 @@ import {
 } from "../internal/interaction-tracker";
 import { userWaitDuring } from "@plugins/debug/plugins/slow-ops/plugins/sink/core";
 import { __resetUserWaits } from "@plugins/debug/plugins/slow-ops/plugins/sink/core/testing";
+import type { PageShown } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/web";
 
 let pending = 1;
 vi.mock(
@@ -38,11 +39,32 @@ vi.mock(
   }),
 );
 
+// What boot-trace's page records say: shown from the navigation's start
+// unless a test prerenders it.
+let shown: PageShown = { kind: "shown", fromMs: 0 };
+const shownListeners = new Set<() => void>();
+vi.mock(
+  "@plugins/primitives/plugins/perfs/plugins/boot-trace/web",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    readPageShown: () => shown,
+    subscribePageShown: (fn: () => void) => {
+      shownListeners.add(fn);
+      return () => shownListeners.delete(fn);
+    },
+  }),
+);
+function setShown(next: PageShown): void {
+  shown = next;
+  for (const fn of [...shownListeners]) fn();
+}
+
 let stop: (() => void) | null = null;
 afterEach(() => {
   stop?.();
   stop = null;
   pending = 1;
+  shown = { kind: "shown", fromMs: 0 };
   __resetUserWaits();
 });
 
@@ -160,5 +182,52 @@ describe("ready budget", () => {
     expect(
       userWaitDuring(Date.now() + 1_000, Date.now() + 2_000),
     ).toBeUndefined();
+  });
+
+  it("a prerendered page's load starts when it is shown, and is told from then", () => {
+    // Prerendered: the visitor asks for the page 30 s after it started
+    // loading, and it is still waiting for its reads.
+    fakeClock();
+    const late: NotReady[] = [];
+    const seen: Interaction[] = [];
+    shown = { kind: "not-shown-yet" };
+    stop = startInteractionTracking((i) => seen.push(i), budget(5000, late));
+    vi.advanceTimersByTime(30_000);
+    expect(late).toEqual([]);
+    expect(seen).toEqual([]);
+    setShown({ kind: "shown", fromMs: performance.now() });
+    vi.advanceTimersByTime(4999);
+    expect(late).toEqual([]);
+    vi.advanceTimersByTime(2);
+    expect(late).toHaveLength(1);
+    expect(late[0]).toMatchObject({ done: false, waitingFor: ["tasks"] });
+    expect(late[0]!.elapsedMs).toBeLessThan(5100);
+    cutActiveInteraction();
+    expect(seen[0]).toMatchObject({ kind: "page-load", hidden: false });
+    expect(seen[0]!.durationMs).toBeLessThan(5100);
+  });
+
+  it("a prerendered page ready when shown is a fast load", () => {
+    fakeClock();
+    pending = 0;
+    const late: NotReady[] = [];
+    const seen: Interaction[] = [];
+    shown = { kind: "not-shown-yet" };
+    stop = startInteractionTracking((i) => seen.push(i), budget(5000, late));
+    vi.advanceTimersByTime(30_000);
+    setShown({ kind: "shown", fromMs: performance.now() });
+    vi.advanceTimersByTime(10_000);
+    expect(late).toEqual([]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.durationMs).toBeLessThan(10);
+  });
+
+  it("a page the records say was hidden before the tracker ran is never told", () => {
+    fakeClock();
+    const late: NotReady[] = [];
+    shown = { kind: "hidden", fromMs: 0, atMs: 0 };
+    stop = startInteractionTracking(() => {}, budget(5000, late));
+    vi.advanceTimersByTime(10_000);
+    expect(late).toEqual([]);
   });
 });

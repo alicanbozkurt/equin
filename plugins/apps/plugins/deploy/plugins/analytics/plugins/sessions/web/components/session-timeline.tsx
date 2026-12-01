@@ -34,6 +34,7 @@ import {
 import { useLaneWindow } from "../internal/lane-context";
 import {
   loadPhases,
+  loadSummary,
   seconds,
   visitLoad,
   type LoadPhase,
@@ -184,6 +185,13 @@ const PHASE_FILL: Record<LoadPhase["key"], string> = {
 function LoadLine({ load }: { load: LoadTiming }): ReactNode {
   const phases = loadPhases(load);
   const totalMs = phases.at(-1)!.endMs;
+  // A prerender ready when shown: no wait, so no bar to split.
+  if (totalMs <= 0)
+    return (
+      <Text variant="caption" tone="muted">
+        {loadSummary(load)}
+      </Text>
+    );
   return (
     <Cluster gap="smd">
       <Text variant="caption" tone="muted">

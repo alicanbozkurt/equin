@@ -47,6 +47,23 @@ describe("the shell's page-shown record", () => {
     expect(recorded()).toBe(first);
   });
 
+  it("records nothing while prerendering, then the first hide once shown", () => {
+    Object.defineProperty(document, "prerendering", {
+      configurable: true,
+      get: () => prerendering,
+    });
+    let prerendering = true;
+    state = "hidden";
+    new Function(source!)();
+    expect(recorded()).toBeUndefined();
+    prerendering = false;
+    setState("visible");
+    expect(recorded()).toBeUndefined();
+    setState("hidden");
+    expect(typeof recorded()).toBe("number");
+    Reflect.deleteProperty(document, "prerendering");
+  });
+
   it("records a page already hidden when the head parses", () => {
     state = "hidden";
     new Function(source!)();

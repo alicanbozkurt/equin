@@ -13,7 +13,7 @@ ledger keeps **all** of them, as per-minute histograms.
 
 | metric | starts | ends | measured in |
 |---|---|---|---|
-| `page-load` | browser navigation start | every list mounted during the load has its data, plus one painted frame | browser |
+| `page-load` | browser navigation start — a prerendered page's activation (boot-trace's `readPageShown`): a page still prerendering starts its load when shown | every list mounted during the load has its data, plus one painted frame | browser |
 | `navigate` | an in-app navigation (`shell:navigate`, `popstate`) | same | browser |
 | `update-e2e` | the change, on the **database's** clock (an external value: its notify's `changedAt` — a file's write — else the notify) | the value is applied in the tab | browser |
 | `deliver-server` | the server notices the change | it sends the frame | server |
@@ -237,6 +237,9 @@ state rather than the previous window's numbers.
     - `primitives/pane.currentRoutePath`
     - `primitives/pane.peekRoutePattern`
     - `primitives/perfs/boot-trace.getBootTrace`
+    - `primitives/perfs/boot-trace.PageShown`
+    - `primitives/perfs/boot-trace.readPageShown`
+    - `primitives/perfs/boot-trace.subscribePageShown`
     - `primitives/perfs/page-pauses.pausesDuring`
     - `primitives/scope/automation.AUTOMATED_BROWSER`
     - `primitives/scope/tab-id.getTabId`

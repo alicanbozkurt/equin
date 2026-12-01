@@ -63,8 +63,18 @@ export function loadPhases(load: LoadTiming): LoadPhase[] {
   return out;
 }
 
-/** "Server 140 ms · first paint 0.62 s · ready 0.91 s" — the measured phases in words. */
+/**
+ * "Server 140 ms · first paint 0.62 s · ready 0.91 s" — the measured phases in
+ * words; a prerendered load says when it was shown (its phases count from
+ * then), and one ready by then says so.
+ */
 export function loadSummary(load: LoadTiming): string {
+  if (load.shownAtMs !== undefined && load.readyMs === 0)
+    return `Prerendered: ready when shown, ${seconds(load.shownAtMs, 1)} into its load`;
+  const prerendered =
+    load.shownAtMs === undefined
+      ? ""
+      : ` · prerendered, timed from when shown (${seconds(load.shownAtMs, 1)} into its load)`;
   return loadPhases(load)
     .map((p) =>
       p.key === "server"
@@ -72,5 +82,6 @@ export function loadSummary(load: LoadTiming): string {
         : `${p.key === "paint" ? "first paint" : "ready"} ${seconds(p.endMs, 2)}`,
     )
     .join(" · ")
+    .concat(prerendered)
     .replace(/^./, (c) => c.toUpperCase());
 }

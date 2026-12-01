@@ -22,5 +22,11 @@ export {
 } from "./first-byte";
 export type { FirstByteSplit, NavigationTimingFields } from "./first-byte";
 export { RESOURCE_TIMING_BUFFER_SIZE } from "./resource-timing";
-export { FIRST_HIDDEN_GLOBAL, pageShown, notShownFromMs } from "./page-shown";
+export {
+  FIRST_HIDDEN_GLOBAL,
+  pageShown,
+  waitedForMs,
+  shownForMs,
+  prerenderShownAtMs,
+} from "./page-shown";
 export type { PageShown, PageShownRecords } from "./page-shown";

@@ -6,6 +6,7 @@ import {
   SlowPageLoadPayloadSchema,
   slowPageLoadFingerprint,
   slowPageLoadSummary,
+  withLoadSplit,
 } from "./slow-load";
 
 const phone = {
@@ -154,8 +155,9 @@ describe("the first byte's split", () => {
 });
 
 describe("judgeLoad — only what the visitor could see is judged", () => {
-  const shown = { kind: "shown" } as const;
-  const hiddenAt = (atMs: number) => ({ kind: "hidden", atMs }) as const;
+  const shown = { kind: "shown", fromMs: 0 } as const;
+  const hiddenAt = (atMs: number) =>
+    ({ kind: "hidden", fromMs: 0, atMs }) as const;
   const ctx = { ...laptop, awaitPaint: true };
 
   test("visible throughout: judged on ready, slow at the bar", () => {
@@ -219,14 +221,76 @@ describe("judgeLoad — only what the visitor could see is judged", () => {
     });
   });
 
-  test("a prerendered load is never judged", () => {
+  test("a page still prerendering is not judged yet", () => {
     expect(
       judgeLoad(
-        { ttfbMs: 200, fcpMs: 183_400, readyMs: 183_400 },
-        { kind: "prerendered" },
+        { ttfbMs: 200, fcpMs: 900, readyMs: 1_500 },
+        { kind: "not-shown-yet" },
         ctx,
       ),
-    ).toEqual({ kind: "not-waited", reason: "prerendered-load" });
+    ).toEqual({ kind: "pending" });
+  });
+
+  test("a prerender ready when shown waited for nothing", () => {
+    expect(
+      judgeLoad(
+        { ttfbMs: 200, fcpMs: 900, readyMs: 1_500 },
+        { kind: "shown", fromMs: 183_000 },
+        ctx,
+      ),
+    ).toEqual({ kind: "fast" });
+  });
+
+  test("a prerender still loading when shown is judged from its activation", () => {
+    // Shown 2 s into its load, ready 13 s in: the visitor waited 11 s.
+    const v = judgeLoad(
+      { ttfbMs: 900, fcpMs: 12_000, readyMs: 13_000 },
+      { kind: "shown", fromMs: 2_000 },
+      ctx,
+    );
+    expect(v.kind).toBe("slow");
+    if (v.kind !== "slow") return;
+    expect(v.payload).toMatchObject({
+      ttfbMs: null,
+      fcpMs: 10_000,
+      readyMs: 11_000,
+      shownAtMs: 2_000,
+    });
+    expect(slowPageLoadSummary(v.payload)).toContain(
+      "[prerendered: shown 2.0 s into its load; times from then, the split's from the navigation]",
+    );
+    // Its split covers the page's own clock up to ready.
+    let until = -1;
+    withLoadSplit(v.payload, (ms) => {
+      until = ms;
+      return null as never;
+    });
+    expect(until).toBe(13_000);
+  });
+
+  test("a prerender still loading when shown, not yet ready: pending", () => {
+    expect(
+      judgeLoad(
+        { ttfbMs: 900, fcpMs: null, readyMs: null },
+        { kind: "shown", fromMs: 2_000 },
+        ctx,
+      ),
+    ).toEqual({ kind: "pending" });
+  });
+
+  test("a prerender hidden past the bar after it was shown: not-ready, from its activation", () => {
+    const v = judgeLoad(
+      { ttfbMs: 900, fcpMs: null, readyMs: null },
+      { kind: "hidden", fromMs: 2_000, atMs: 7_500 },
+      ctx,
+    );
+    expect(v.kind).toBe("slow");
+    if (v.kind !== "slow") return;
+    expect(v.payload).toMatchObject({
+      phase: "not-ready",
+      hiddenAtMs: 5_500,
+      shownAtMs: 2_000,
+    });
   });
 
   // The slow-page-load occurrences equin.ai recorded (main's reports, latest
@@ -261,11 +325,7 @@ describe("judgeLoad — only what the visitor could see is judged", () => {
       // Visible at the navigation, hidden before the app mounted (what the old
       // reporter missed: it looked only at the first visibility entry and
       // subscribed at mount), or opened in the background.
-      for (const shownAs of [
-        hiddenAt(0),
-        hiddenAt(1_200),
-        { kind: "prerendered" } as const,
-      ]) {
+      for (const shownAs of [hiddenAt(0), hiddenAt(1_200)]) {
         expect(judgeLoad(m, shownAs, ctx).kind).toBe("not-waited");
       }
     }

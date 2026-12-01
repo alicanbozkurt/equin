@@ -11,6 +11,11 @@ import {
   peekRoutePattern,
 } from "@plugins/primitives/plugins/pane/web";
 import { hashHex } from "@plugins/packages/plugins/string-hash/core";
+import {
+  readPageShown,
+  subscribePageShown,
+  type PageShown,
+} from "@plugins/primitives/plugins/perfs/plugins/boot-trace/web";
 import { clientLog } from "@plugins/primitives/plugins/log-channels/web";
 import type { Interaction } from "../../core";
 import {
@@ -57,7 +62,11 @@ const CAP_MS = 60_000;
 
 interface Active {
   kind: Interaction["kind"];
-  /** `performance.now()` at the start (0 for the page load: navigation start). */
+  /**
+   * `performance.now()` at the start. For the page load: when the visitor
+   * asked for the page — navigation start (0), or a prerendered page's
+   * activation.
+   */
   startMs: number;
   startedTotalAtStart: number;
   hidden: boolean;
@@ -69,7 +78,7 @@ interface Active {
   readyTimer: ReturnType<typeof setTimeout> | null;
   /** `onNotReady` was told about this load (at most once). */
   told: boolean;
-  /** The ready budget this page load is judged against (`null`: none). */
+  /** The ready budget this page load is judged against, from `startMs` (`null`: none). */
   budgetMs: number | null;
   /**
    * `performance.now()` when tracking began. For a page load that is when the
@@ -93,9 +102,9 @@ export interface ReadyBudget {
   /** The budget, ms from navigation start — read as each page load begins. */
   budgetMs: () => number;
   /**
-   * What the page waited for at `atMs` when its budget ran out before its own
-   * code ran — the boot steps, never the reads it asks for afterwards (they
-   * cannot have held it).
+   * What the page waited for at `atMs` (the page's own clock, navigation
+   * start = 0) when its budget ran out before its own code ran — the boot
+   * steps, never the reads it asks for afterwards (they cannot have held it).
    */
   bootWaits: (atMs: number) => string[];
   onNotReady: (info: NotReady) => void;
@@ -133,7 +142,7 @@ function finish(a: Active, endMs: number, censored: boolean): void {
       budgetMs: a.budgetMs,
       waitingFor: bootOverran(a)
         ? [
-            ...ready.bootWaits(a.budgetMs),
+            ...ready.bootWaits(a.startMs + a.budgetMs),
             ...(snap.lastReleasedKey === null
               ? []
               : [`after boot: ${snap.lastReleasedKey}`]),
@@ -149,7 +158,7 @@ function finish(a: Active, endMs: number, censored: boolean): void {
   // finished, the line names the lists it was still waiting for.
   clientLog(
     "latency-ledger",
-    `${a.kind} ${Math.round(Math.max(0, endMs - a.startMs))}ms route=${currentRoutePath()} lists=${snap.startedTotal - a.startedTotalAtStart}` +
+    `${a.kind}${a.kind === "page-load" && a.startMs > 0 ? ` prerendered(shown at ${Math.round(a.startMs)}ms)` : ""} ${Math.round(Math.max(0, endMs - a.startMs))}ms route=${currentRoutePath()} lists=${snap.startedTotal - a.startedTotalAtStart}` +
       (censored
         ? ` CENSORED waiting-for=[${snap.pendingKeys.join(", ")}]`
         : "") +
@@ -183,7 +192,7 @@ function bootOverran(a: Active): boolean {
   return (
     a.kind === "page-load" &&
     a.budgetMs !== null &&
-    a.trackedFromMs >= a.budgetMs
+    a.trackedFromMs - a.startMs >= a.budgetMs
   );
 }
 
@@ -218,7 +227,7 @@ function armReady(a: Active): void {
         elapsedMs: performance.now() - a.startMs,
         budgetMs: budget,
         waitingFor: bootOverran(a)
-          ? ready.bootWaits(budget)
+          ? ready.bootWaits(a.startMs + budget)
           : pendingMountSnapshot().pendingKeys,
         done: false,
         ...waitOf(a),
@@ -264,7 +273,11 @@ function onCount(pending: number): void {
   armQuiet(a);
 }
 
-function begin(kind: Interaction["kind"], startMs: number): void {
+function begin(
+  kind: Interaction["kind"],
+  startMs: number,
+  hiddenSinceStart = false,
+): void {
   // A new interaction cuts the previous one short. It is recorded, as "at least
   // this long": a user who leaves a slow screen because it is slow must not make
   // that screen's sample disappear.
@@ -274,7 +287,7 @@ function begin(kind: Interaction["kind"], startMs: number): void {
     kind,
     startMs,
     startedTotalAtStart: kind === "page-load" ? 0 : snap.startedTotal,
-    hidden: document.visibilityState === "hidden",
+    hidden: hiddenSinceStart || document.visibilityState === "hidden",
     settledAtMs: null,
     quietTimer: null,
     capTimer: setTimeout(() => finish(a, performance.now(), true), CAP_MS),
@@ -325,9 +338,28 @@ export function startInteractionTracking(
   // browser's back and forward buttons.
   window.addEventListener("shell:navigate", onNavigate);
   window.addEventListener("popstate", onNavigate);
-  // The page load itself: `performance.now()` counts from navigation start.
-  begin("page-load", 0);
+  // The page load itself, from when the visitor asked for it (boot-trace's
+  // `readPageShown`): navigation start, or a prerendered page's activation —
+  // a page still prerendering starts its load when it is shown, so what it
+  // did before is no one's wait and what it still has to do is. A page the
+  // records say was hidden since (before this code ran) is never told.
+  const beginPageLoad = (shown: PageShown): void => {
+    if (shown.kind === "not-shown-yet") return;
+    begin("page-load", shown.fromMs, shown.kind === "hidden");
+  };
+  let stopShown = (): void => undefined;
+  const shown = readPageShown();
+  if (shown.kind === "not-shown-yet") {
+    stopShown = subscribePageShown(() => {
+      const now = readPageShown();
+      if (now.kind === "not-shown-yet") return;
+      stopShown();
+      stopShown = () => undefined;
+      beginPageLoad(now);
+    });
+  } else beginPageLoad(shown);
   return () => {
+    stopShown();
     unsubscribe();
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("shell:navigate", onNavigate);

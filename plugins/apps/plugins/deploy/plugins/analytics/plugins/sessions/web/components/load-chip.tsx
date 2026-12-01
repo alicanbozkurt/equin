@@ -24,8 +24,8 @@ const TONE: Record<LoadTone, StatusTone> = {
 /**
  * How long the visit's page load took, on its row: the ready time in its
  * tone, every measured phase on hover. A load that never got ready on screen
- * (a background tab) shows its server time alone, untoned; no load recorded
- * draws nothing — never "0 s".
+ * (a background tab) shows its server time alone, untoned; a prerender ready
+ * when shown says so; no load recorded draws nothing — never "0 s".
  */
 export function LoadChip({ load }: { load: LoadTiming | null }): ReactNode {
   if (load === null) return null;
@@ -48,7 +48,7 @@ export function LoadChip({ load }: { load: LoadTiming | null }): ReactNode {
         </ControlSizeProvider>
       }
     >
-      {seconds(load.readyMs, 1)}
+      {load.readyMs === 0 ? "prerendered" : seconds(load.readyMs, 1)}
     </Badge>
   );
 }

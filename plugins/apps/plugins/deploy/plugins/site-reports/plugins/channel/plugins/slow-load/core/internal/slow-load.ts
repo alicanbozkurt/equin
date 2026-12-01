@@ -6,7 +6,9 @@ import {
 } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/core";
 import {
   connectionTimed,
-  notShownFromMs,
+  prerenderShownAtMs,
+  shownForMs,
+  waitedForMs,
   type FirstByteSplit,
   type PageShown,
 } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/core";
@@ -35,7 +37,21 @@ export const SLOW_PAGE_LOAD_BAR_MS = 3_000;
 /** A phase past this is a suspended page, not a load (analytics' `MAX_LOAD_MS`). */
 const MAX_LOAD_MS = 10 * 60 * 1000;
 
-/** The load's milestones, ms from the navigation's start; null = not reached. */
+/** A prerender may be shown long after it loaded (analytics' `MAX_SHOWN_AT_MS`). */
+const MAX_SHOWN_AT_MS = 24 * 60 * 60 * 1000;
+
+/** A prerender's activation as stored: whole ms, kept whatever its size. */
+function shownAt(ms: number | null | undefined): number | null {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms <= 0)
+    return null;
+  return Math.min(MAX_SHOWN_AT_MS, Math.ceil(ms));
+}
+
+/**
+ * The load's milestones, ms from when the visitor began waiting (the
+ * navigation's start, or a prerendered page's activation); null = not
+ * reached.
+ */
 export interface LoadMilestones {
   /** The document's first byte. */
   ttfbMs: number | null;
@@ -77,8 +93,23 @@ export const SlowPageLoadPayloadSchema = z
     ttfbMs: LoadMsSchema,
     fcpMs: LoadMsSchema,
     readyMs: LoadMsSchema,
-    /** For `not-ready`: how long after the navigation the page was hidden. */
+    /** For `not-ready`: how long after it was shown the page was hidden. */
     hiddenAtMs: LoadMsSchema,
+    /**
+     * A prerendered page: how long after the navigation started it was shown
+     * (its activation) — every milestone above counts from then, the wait the
+     * visitor had; the `split` stays on the page's own clock (navigation
+     * start), so its instants minus this are the visitor's. Null for a page
+     * shown from its navigation's start, and on reports filed before it was
+     * recorded.
+     */
+    shownAtMs: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_SHOWN_AT_MS)
+      .nullable()
+      .default(null),
     barMs: z.number().int().positive(),
     /**
      * Where the first byte went (analytics' split: redirect/setup, DNS, TCP,
@@ -103,7 +134,10 @@ export function withLoadSplit(
   read: (untilMs: number) => LoadSplit,
 ): SlowPageLoadPayload {
   const untilMs = payload.readyMs ?? payload.hiddenAtMs;
-  return untilMs === null ? payload : { ...payload, split: read(untilMs) };
+  // The split reads the page's own clock (navigation start = 0).
+  return untilMs === null
+    ? payload
+    : { ...payload, split: read((payload.shownAtMs ?? 0) + untilMs) };
 }
 
 /** A measured instant as whole positive ms, or null (analytics' `loadMs`). */
@@ -130,6 +164,8 @@ interface Context {
   client: StallClient;
   connection: SlowPageLoadPayload["connection"];
   barMs?: number;
+  /** A prerendered page's activation (the payload's `shownAtMs`). */
+  shownAtMs?: number | null;
 }
 
 /**
@@ -150,6 +186,7 @@ export function judgeReadyLoad(
     readyMs,
     hiddenAtMs: null,
     barMs,
+    shownAtMs: shownAt(ctx.shownAtMs),
     firstByte: ctx.firstByte,
     split: null,
     client: ctx.client,
@@ -179,6 +216,7 @@ export function judgeHiddenLoad(
     readyMs: null,
     hiddenAtMs: hidden,
     barMs,
+    shownAtMs: shownAt(ctx.shownAtMs),
     firstByte: ctx.firstByte,
     split: null,
     client: ctx.client,
@@ -188,7 +226,7 @@ export function judgeHiddenLoad(
 
 /** The verdict on one page load so far. */
 export type LoadVerdict =
-  /** Not ready yet and visible throughout: wait for more. */
+  /** Not ready yet and visible throughout (or not shown yet): wait for more. */
   | { kind: "pending" }
   /** Ready under the bar, or hidden before the bar with no wait to report. */
   | { kind: "fast" }
@@ -201,40 +239,49 @@ export type LoadVerdict =
 
 /**
  * The one verdict on a page load: a load is judged only on what the visitor
- * could see. Visible from the navigation's start until ready → judged ready
- * (slow at or past the bar); not visible at some instant before ready → the
- * visitor waited until then: `not-ready` when that was the bar or more, else
- * not waited at all (a background load). A prerendered load is never judged.
+ * could see, from when they could see it. A page still prerendering is not
+ * judged yet; once shown (from its navigation's start, or a prerender's
+ * activation) its milestones count from then — a prerender that was ready
+ * when shown waited for nothing, one still loading is the visitor's wait like
+ * any other. Visible from then until ready → judged ready (slow at or past the
+ * bar); not visible at some instant before ready → the visitor waited until
+ * then: `not-ready` when that was the bar or more, else not waited at all (a
+ * background load).
  *
- * `awaitPaint`: the browser times paint, so ready also needs the first
- * contentful paint. PURE.
+ * `m`: on the page's own clock (navigation start = 0). `awaitPaint`: the
+ * browser times paint, so ready also needs the first contentful paint. PURE.
  */
 export function judgeLoad(
   m: LoadMilestones,
   shown: PageShown,
   ctx: Context & { awaitPaint: boolean },
 ): LoadVerdict {
-  if (shown.kind === "prerendered") {
-    return { kind: "not-waited", reason: "prerendered-load" };
-  }
-  const hiddenAt = notShownFromMs(shown);
-  const complete = m.readyMs !== null && (!ctx.awaitPaint || m.fcpMs !== null);
-  if (complete && (hiddenAt === null || m.readyMs! <= hiddenAt)) {
-    const payload = judgeReadyLoad(m, ctx);
+  if (shown.kind === "not-shown-yet") return { kind: "pending" };
+  const withShown = { ...ctx, shownAtMs: prerenderShownAtMs(shown) };
+  // The visitor's wait for each milestone: none reached only after a hide
+  // (the tab being shown again). The first byte is the server's whatever the
+  // tab did, so it is kept from when the page was shown.
+  const waited: LoadMilestones = {
+    ttfbMs: m.ttfbMs === null ? null : Math.max(0, m.ttfbMs - shown.fromMs),
+    fcpMs: waitedForMs(shown, m.fcpMs),
+    readyMs: waitedForMs(shown, m.readyMs),
+  };
+  const complete =
+    waited.readyMs !== null && (!ctx.awaitPaint || waited.fcpMs !== null);
+  if (complete) {
+    const payload = judgeReadyLoad(waited, withShown);
     return payload ? { kind: "slow", payload } : { kind: "fast" };
   }
-  if (hiddenAt === null) return { kind: "pending" };
+  const shownFor = shownForMs(shown);
+  if (shownFor === null) return { kind: "pending" };
   const barMs = ctx.barMs ?? SLOW_PAGE_LOAD_BAR_MS;
-  if (hiddenAt < barMs) {
+  if (shownFor < barMs) {
     return { kind: "not-waited", reason: "background-load" };
   }
-  // What was reached only after the hide is the tab being shown again.
-  const before = (ms: number | null) =>
-    ms !== null && ms < hiddenAt ? ms : null;
   const payload = judgeHiddenLoad(
-    { ttfbMs: before(m.ttfbMs), fcpMs: before(m.fcpMs), readyMs: null },
-    hiddenAt,
-    ctx,
+    { ...waited, readyMs: null },
+    shownFor,
+    withShown,
   );
   return payload ? { kind: "slow", payload } : { kind: "fast" };
 }
@@ -299,6 +346,11 @@ export function slowPageLoadSummary(p: SlowPageLoadPayload): string {
       ? `Slow page load: not ready after ${seconds(p.hiddenAtMs)}`
       : `Slow page load: ready after ${seconds(p.readyMs)}`;
   const net = p.connection ? `, ${p.connection}` : "";
+  // Its times count from when the visitor asked for it, not from the load.
+  const prerendered =
+    p.shownAtMs === null
+      ? ""
+      : ` [prerendered: shown ${seconds(p.shownAtMs)} into its load; times from then, the split's from the navigation]`;
   // A connection the browser did not time (reused, or Safari's untimed setup)
   // hides any setup in the later parts, so a long request→response is not the
   // server's alone. Said FIRST: the import keeps a message's start (300 chars).
@@ -313,5 +365,5 @@ export function slowPageLoadSummary(p: SlowPageLoadPayload): string {
   const rest = words ? ` [${words}]` : "";
   // The import keeps 300 characters: what explains this phase goes first.
   const why = p.phase === "server" ? firstByte + rest : rest + firstByte;
-  return `${head} (first byte ${seconds(p.ttfbMs)}, first paint ${seconds(p.fcpMs)}) — ${PHASE_WORDS[p.phase]}; ${p.client.os}/${p.client.family}${net}${why}`;
+  return `${head} (first byte ${seconds(p.ttfbMs)}, first paint ${seconds(p.fcpMs)}) — ${PHASE_WORDS[p.phase]}${prerendered}; ${p.client.os}/${p.client.family}${net}${why}`;
 }

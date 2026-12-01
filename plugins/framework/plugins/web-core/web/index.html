@@ -11,16 +11,20 @@
          visualViewport and shrinks #root by it. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <!-- Page-shown record. The first instant this document was not visible
-         (performance.now() ms), kept on window.__equinFirstHiddenAt
-         (boot-trace's FIRST_HIDDEN_GLOBAL) by a listener installed while the
-         head parses — before any module runs. A load timing read once the app
-         has booted (the site's slow-load report, analytics' load) cannot see a
-         hide that happened before it subscribed; this record can, in every
-         browser. Read by boot-trace's readPageShown. -->
+         once it was shown (performance.now() ms), kept on
+         window.__equinFirstHiddenAt (boot-trace's FIRST_HIDDEN_GLOBAL) by a
+         listener installed while the head parses — before any module runs. A
+         load timing read once the app has booted (the site's slow-load
+         report, analytics' load) cannot see a hide that happened before it
+         subscribed; this record can, in every browser. A prerendering page is
+         hidden until it is shown (activated): that is not a hide, so nothing
+         is recorded while document.prerendering. Read by boot-trace's
+         readPageShown. -->
     <script id="page-shown">
       (function () {
         function seen() {
           if (document.visibilityState === "visible") return;
+          if (document.prerendering === true) return;
           window.__equinFirstHiddenAt = performance.now();
           document.removeEventListener("visibilitychange", seen);
         }

@@ -305,11 +305,18 @@ through `web-core`):
   `bootWindowEnd`: its first commit is the loading screen, so it repeats FCP.
 - A paint after the tab was first hidden is the tab being shown: `fcpMs` /
   `readyMs` null. Read at beacon time (first hide / leave), so no subscription.
-  The first hide is the earlier of the tracker's own and boot-trace's
-  `readPageShown` (records that start with the page: a hide before the
-  tracker watched; prerendering counts as hidden from 0).
-- Whole positive ms or null, never 0. The server keeps the first load per hit;
-  `NULL` = not recorded.
+  Whether, and from when, the visitor saw the page is boot-trace's
+  `readPageShown` alone (records that start with the page: the shell's
+  first-hide record, Chromium's visibility entries, a prerender's
+  activation).
+- A prerendered page (Chrome's omnibox, speculation rules) is timed from its
+  activation, the instant the visitor asked for it: `shownAtMs` says when
+  that was (ms after the navigation started), and every phase counts from
+  then — a phase the prerender already had when shown is 0. Before
+  2026-12-01 such a load stored no paint at all, so a prerender still
+  loading when shown left no trace.
+- Whole ms or null; 0 only on a prerendered load (schema-checked). The server
+  keeps the first load per hit; `NULL` = not recorded.
 
 ## Page sections
 
@@ -647,6 +654,7 @@ dropped and re-copied.
     - `linkPlacement`
     - `loadMs`
     - `LoadTimingSchema`
+    - `loadWaitMs`
     - `MAX_COLLECT_BODY_BYTES`
     - `MAX_ENGAGED_MS`
     - `MAX_EVENT_PROP_VALUE_LENGTH`
@@ -660,6 +668,7 @@ dropped and re-copied.
     - `MAX_SECTION_NAME_LENGTH`
     - `MAX_SESSION_HITS`
     - `MAX_SESSIONS_LIMIT`
+    - `MAX_SHOWN_AT_MS`
     - `MAX_TOTALS_FILTERS`
     - `MAX_UTM_LENGTH`
     - `MAX_VIEWPORT_PX`
