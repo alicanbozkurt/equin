@@ -30,6 +30,7 @@ import {
 } from "@plugins/debug/plugins/slow-ops/core";
 import { clientSlowOpSink } from "@plugins/debug/plugins/slow-ops/plugins/sink/core";
 import { getBootTrace } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/web";
+import { bootWaitsAt } from "../internal/boot-waits";
 import { toClientBootSection } from "@plugins/debug/plugins/trace/plugins/client-boot/core";
 
 // The ledger metric each client latency signal's total is kept as; a signal
@@ -50,6 +51,15 @@ export function LatencyCollector() {
     () =>
       startInteractionTracking(recordInteraction, {
         budgetMs: () => cfgRef.current.pageLoadMs,
+        bootWaits: (atMs) =>
+          bootWaitsAt(
+            getBootTrace().spans,
+            performance.getEntriesByType(
+              "resource",
+            ) as PerformanceResourceTiming[],
+            atMs,
+            performance.now(),
+          ),
         onNotReady: fileNotReady,
       }),
     [cfgRef],
@@ -105,7 +115,8 @@ export function LatencyCollector() {
 
 /**
  * A page load still not ready at its budget, filed as the `page-load` slow-op
- * — one per route pattern, naming the reads it waits for. Its duration is a
+ * — one per route pattern, naming the reads it waits for (or, when its
+ * budget ran out before its code ran, the boot steps that held it). Its duration is a
  * lower bound (`censored`): the ledger's own row keeps how long it really
  * took. The browser's boot decomposition rides along, the trace's client-boot
  * lane.

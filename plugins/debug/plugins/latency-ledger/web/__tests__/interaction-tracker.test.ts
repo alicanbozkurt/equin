@@ -77,6 +77,7 @@ describe("ready budget", () => {
   });
   const budget = (ms: number, late: NotReady[]) => ({
     budgetMs: () => ms,
+    bootWaits: (atMs: number) => [`boot at ${atMs}`],
     onNotReady: (info: NotReady) => late.push(info),
   });
 
@@ -120,8 +121,29 @@ describe("ready budget", () => {
     expect(late).toEqual([]);
     vi.advanceTimersByTime(500);
     expect(late).toHaveLength(1);
-    expect(late[0]).toMatchObject({ done: true, budgetMs: 5000 });
+    expect(late[0]).toMatchObject({
+      done: true,
+      budgetMs: 5000,
+      waitingFor: ["boot at 5000"],
+    });
     expect(late[0]!.elapsedMs).toBeGreaterThanOrEqual(6000);
+  });
+
+  it("names the boot, never the reads just asked, when the code ran past the budget", () => {
+    // report-1796083685-zjz8y7: the page's code ran 9.1 s in, its reads were
+    // asked at once and the budget check named them — though they answered
+    // 37 ms later. At the budget the page was still booting.
+    fakeClock();
+    vi.advanceTimersByTime(9100);
+    const late: NotReady[] = [];
+    stop = startInteractionTracking(() => {}, budget(5000, late));
+    vi.advanceTimersByTime(2);
+    expect(late).toHaveLength(1);
+    expect(late[0]).toMatchObject({
+      done: false,
+      budgetMs: 5000,
+      waitingFor: ["boot at 5000"],
+    });
   });
 
   it("a page load is a user wait: its report names it; a navigation opens none", () => {

@@ -72,6 +72,12 @@ interface Active {
   /** The ready budget this page load is judged against (`null`: none). */
   budgetMs: number | null;
   /**
+   * `performance.now()` when tracking began. For a page load that is when the
+   * page's own code ran: a budget already spent by then was spent on the boot
+   * (code download, boot snapshot), before any read could be asked.
+   */
+  trackedFromMs: number;
+  /**
    * A page load's user wait (sink's `beginUserWait`): per-op findings while it
    * is pending are held as its evidence. Ended with the load, cancelled when
    * the tab was hidden in it (no person waited; it never alerts). Null for an
@@ -86,6 +92,12 @@ let report: ((interaction: Interaction) => void) | null = null;
 export interface ReadyBudget {
   /** The budget, ms from navigation start — read as each page load begins. */
   budgetMs: () => number;
+  /**
+   * What the page waited for at `atMs` when its budget ran out before its own
+   * code ran — the boot steps, never the reads it asks for afterwards (they
+   * cannot have held it).
+   */
+  bootWaits: (atMs: number) => string[];
   onNotReady: (info: NotReady) => void;
 }
 
@@ -111,14 +123,24 @@ function finish(a: Active, endMs: number, censored: boolean): void {
     !censored &&
     !a.hidden &&
     a.budgetMs !== null &&
+    ready !== null &&
     durationMs >= a.budgetMs
   ) {
     a.told = true;
-    ready?.onNotReady({
+    ready.onNotReady({
       route: peekRoutePattern(),
       elapsedMs: durationMs,
       budgetMs: a.budgetMs,
-      waitingFor: snap.lastReleasedKey === null ? [] : [snap.lastReleasedKey],
+      waitingFor: bootOverran(a)
+        ? [
+            ...ready.bootWaits(a.budgetMs),
+            ...(snap.lastReleasedKey === null
+              ? []
+              : [`after boot: ${snap.lastReleasedKey}`]),
+          ]
+        : snap.lastReleasedKey === null
+          ? []
+          : [snap.lastReleasedKey],
       done: true,
       ...waitOf(a),
     });
@@ -156,6 +178,15 @@ function waitOf(a: Active): { wait: NotReady["wait"] } {
   return { wait: { waitId: a.wait.id, startedAt: a.wait.startedAt } };
 }
 
+// The page's code ran only after its budget was spent: the boot held it.
+function bootOverran(a: Active): boolean {
+  return (
+    a.kind === "page-load" &&
+    a.budgetMs !== null &&
+    a.trackedFromMs >= a.budgetMs
+  );
+}
+
 function clearTimers(a: Active): void {
   if (a.quietTimer !== null) clearTimeout(a.quietTimer);
   if (a.readyTimer !== null) clearTimeout(a.readyTimer);
@@ -168,7 +199,10 @@ function clearTimers(a: Active): void {
 // for. At the budget, not at the end: a page that never finishes, or a tab
 // closed while it waits, is told all the same, and what it waited for is
 // named while it still waits. A tab hidden at any point measures the browser
-// (its timers throttled), so it is never told.
+// (its timers throttled), so it is never told. A load whose code ran only
+// after the budget (this tracker starts with the page's code) is told at once,
+// naming its boot (`bootWaits`): the reads it has just asked for were not
+// asked at the budget, so they cannot be what it waited for.
 function armReady(a: Active): void {
   if (a.budgetMs === null) return;
   const budget = a.budgetMs;
@@ -178,11 +212,14 @@ function armReady(a: Active): void {
       if (active !== a || a.settledAtMs !== null) return;
       if (a.hidden || document.visibilityState === "hidden") return;
       a.told = true;
-      ready?.onNotReady({
+      if (ready === null) return;
+      ready.onNotReady({
         route: peekRoutePattern(),
         elapsedMs: performance.now() - a.startMs,
         budgetMs: budget,
-        waitingFor: pendingMountSnapshot().pendingKeys,
+        waitingFor: bootOverran(a)
+          ? ready.bootWaits(budget)
+          : pendingMountSnapshot().pendingKeys,
         done: false,
         ...waitOf(a),
       });
@@ -244,6 +281,7 @@ function begin(kind: Interaction["kind"], startMs: number): void {
     readyTimer: null,
     told: false,
     budgetMs: kind === "page-load" && ready !== null ? ready.budgetMs() : null,
+    trackedFromMs: performance.now(),
     wait:
       kind === "page-load"
         ? beginUserWait("page-load", perfToEpoch(asPerfMs(startMs)))

@@ -59,6 +59,16 @@ bundle, lazy app code) that then ends past it is filed when it ends, naming
 the read that answered last. Never for a tab hidden at any point, a load cut
 short, or an in-app navigation.
 
+A load whose own code ran only after its budget was spent (the tracker starts
+with the page's code) names its **boot**, never its reads: the page code (files
+started before the entry module ran, their bytes, when the last ended, when
+the code ran) and every boot step open at the budget (`web/internal/boot-waits.ts`;
+a done load adds `after boot: <read that answered last>`). The reads it asks
+for once its code runs were not asked at the budget, so they cannot be what it
+waited for: report-1796083685-zjz8y7 blamed `claude-code-status` and
+`claude-sign-in.flow`, asked 24 ms before the report and answered 37 ms later,
+for a 9.4 s load that was downloading its code.
+
 **A tab still not live again at its budget is reported** the same way:
 slow-ops' `liveAgainMs` (10 s) from the drop, a recovery still pending in a
 visible tab files one `live-again` slow-op — its route pattern, the replayed
