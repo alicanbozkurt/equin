@@ -33,11 +33,13 @@ import {
 import { useAnnounceRefused } from "./undo-refused";
 import "./auto-merge-review.css";
 
+// Two columns are your file (before and after the merge), two are the
+// shipped defaults (before and after the update): say which in each name.
 const COLUMN_LABELS = {
   y: "Yours, as last reviewed",
-  r: "After the merge",
-  t: "The update's new default",
-  b: "Old default",
+  r: "Yours, after the merge",
+  b: "Default, before the update",
+  t: "Default, after the update",
 } as const;
 
 type BothAttention = Extract<ReviewAttention, { kind: "both" }>;
@@ -344,7 +346,7 @@ function DiffRow({
     return (
       <div className="amr-subhead" style={depth}>
         <div />
-        <div>Old default</div>
+        <div>Default, before the update</div>
         <div>
           The update changed it too
           {choice(row.attn, "amr-act")}
@@ -416,7 +418,14 @@ function Cell({
     <div className={cn("amr-c", cell.tint && `is-${cell.tint}`)} style={style}>
       {action}
       {cell.moved && (
-        <span className="amr-moved" title="Moved">
+        <span
+          className="amr-moved"
+          title={
+            cell.moved.after === null
+              ? "Moved: here it comes first"
+              : `Moved: here it comes after ${cell.moved.after}`
+          }
+        >
           ⇅
         </span>
       )}

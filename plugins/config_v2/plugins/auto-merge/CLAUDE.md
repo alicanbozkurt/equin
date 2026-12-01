@@ -56,10 +56,14 @@ developer review; the placement job).
     against the file after the merge (right). The model is pure, in core
     (`review-diff.ts`: `prepareReviewDiff` → node tree, `reviewDiffRows` →
     rows): rows align by JSON node — object keys, list rows by the merge's
-    own key (`placementRowKey`), a moved row once with ⇅, a renamed field one
-    row whose key changes; seeded row ids are dropped and an absent key reads
-    as the field's default (labels, defaults and nesting from the
-    descriptor's fields). Every object, list and multi-line string folds:
+    own key (`placementRowKey`), drawn in one shared order (the result's) so
+    they line up — a moved row is tinted as a change and marked ⇅, its
+    tooltip saying where it really sits in that column — and a renamed field
+    one row whose key changes; seeded row ids are dropped. An absent key
+    reads as the field's default on the update's side only (the new default,
+    the result): on the old default and yours, written against the old code,
+    it is a field the update added and reads as added (labels, defaults and
+    nesting from the descriptor's fields). Every object, list and multi-line string folds:
     unchanged ones start folded with a preview, changed ones open, and the
     column header's Expand all / Collapse all overrides both (no "N
     unchanged" placeholders: every node stays a row). Short strings get a

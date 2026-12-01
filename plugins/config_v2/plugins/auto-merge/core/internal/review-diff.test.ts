@@ -131,15 +131,26 @@ describe("the review diff", () => {
     expect(rows[0]).toMatchObject({ label: "Model" });
   });
 
-  test("a value equal to the field's default is no change", () => {
+  test("a value equal to the field's default is no change; a field the update added reads as added", () => {
     const rows = reviewDiffRows(
       prepareReviewDiff(autopilot, autopilotFields),
       PAIR_COLUMNS,
       auto,
     );
-    // `total` is absent from yours: it reads as its default 20.
-    const total = lines(rows).find((l) => l.startsWith("total"));
-    expect(total).toBe("total: 20 | total: 30");
+    // `total` is in neither the old default nor yours: the update added it.
+    // It must not read as its new default 20 on your side (that hid every
+    // field an update added — the Supervisors merge's two new prompts).
+    const total = rows.find(
+      (r) => r.kind === "line" && text(r.cells[1]!).startsWith("total"),
+    );
+    expect(total?.kind === "line" && total.cells).toEqual([
+      { kind: "absent" },
+      {
+        kind: "value",
+        segs: [{ t: "total", key: true }, { t: ": " }, { t: "30", hl: "add" }],
+        tint: "add",
+      },
+    ]);
     // `atOnce` equals its default on both sides: unchanged, not tinted.
     const atOnce = rows.find(
       (r) => r.kind === "line" && text(r.cells[0]!).startsWith("atOnce"),
@@ -236,13 +247,17 @@ describe("the review diff", () => {
       all,
     );
     const c = three[1];
-    expect(c?.kind === "line" && c.cells[2]).toMatchObject({ moved: true });
+    // Tinted like any change, and saying where it sits in the update: last.
+    expect(c?.kind === "line" && c.cells[2]).toMatchObject({
+      moved: { after: '"b"' },
+      tint: "info",
+    });
     const moved = rows
       .slice(1, 4)
       .map(
         (r) =>
           r.kind === "line" &&
-          r.cells.map((c) => c.kind === "value" && c.moved === true),
+          r.cells.map((c) => c.kind === "value" && c.moved !== undefined),
       );
     // Against the result, yours is in the same order: nothing moved.
     expect(moved).toEqual([

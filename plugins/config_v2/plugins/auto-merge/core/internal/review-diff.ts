@@ -244,10 +244,15 @@ function build(
         cv[s] = isObj(v) ? v[k] : undefined;
       }
       // A value equal to the field's default is no change: an absent key
-      // reads as the default wherever another side holds the field.
+      // reads as the default wherever another side holds the field — on the
+      // update's side only (the new default and the result), whose code
+      // declares it. The old default and yours were written against the old
+      // code: a key absent there (yours is completed from the old default)
+      // is a field the update added, and must read as added, not as already
+      // holding the new default.
       const fallback = defaultOf(fd);
       if (fallback !== null && SIDES.some((s) => cv[s] !== undefined))
-        for (const s of SIDES)
+        for (const s of ["t", "r"] as const)
           if (isObj(vals[s]) && cv[s] === undefined) cv[s] = fallback.value;
       return build(cv, childFields(fd), fd, [...path, k], ctx);
     });
@@ -436,7 +441,17 @@ export type ReviewCell =
   | { kind: "absent" }
   | { kind: "gap" }
   | { kind: "note"; text: string }
-  | { kind: "value"; segs: ReviewSeg[]; tint?: ReviewRole; moved?: boolean };
+  | {
+      kind: "value";
+      segs: ReviewSeg[];
+      tint?: ReviewRole;
+      /**
+       * A list row whose place differs from the compared column's. Rows are
+       * drawn in one shared order so they line up, so this is where the row
+       * really sits on this side: after the row `after` (its text), or first.
+       */
+      moved?: { after: string | null };
+    };
 
 export type ReviewRow =
   | {
@@ -519,6 +534,11 @@ function preview(v: unknown): string {
   return parts.length
     ? `{ ${parts.join(", ")}${n > parts.length ? ", …" : ""} }`
     : `{ ${n} keys }`;
+}
+
+/** A list row as one short line of text: a string as itself, else its preview. */
+function rowText(v: unknown): string {
+  return isObj(v) || Array.isArray(v) ? preview(v) : fmt(v);
 }
 
 /** Rows whose relative order differs between two sides (not on their LCS). */
@@ -669,8 +689,16 @@ function emit(
         const first = out[at];
         if (node.kind === "list" && first?.kind === "line")
           first.cells.forEach((cell, i) => {
-            if (cell.kind === "value" && mv[cols[i]!.side]?.has(k.rowKey!))
-              cell.moved = true;
+            const col = cols[i]!;
+            if (cell.kind !== "value" || !mv[col.side]?.has(k.rowKey!)) return;
+            // A move is a change: tinted like one, not only marked.
+            const order = node.orders[col.side]!;
+            const at = order.indexOf(k.rowKey!);
+            const prev = node.children.find((c) => c.rowKey === order[at - 1]);
+            cell.moved = {
+              after: prev === undefined ? null : rowText(prev.vals[col.side]),
+            };
+            cell.tint = col.role;
           });
       }
       out.push({
