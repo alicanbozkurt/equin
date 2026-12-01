@@ -20,6 +20,15 @@ const TOKYO = "Asia/Tokyo";
 // west of Greenwich switch on the second Sunday of March and the first of
 // November; Santiago and Havana do it at midnight, which is what makes a wrong
 // answer land on the previous day.
+//
+// These expectations are read from the HOST's time-zone data (JavaScriptCore
+// asks the OS), and governments change their rules: a tzdata update rewrites
+// the clock changes it had predicted. So a hard-coded clock change, and the
+// sweep below, name only changes that had long happened by the time they were
+// written — settled history no tzdata update rewrites. Havana's are in 2025:
+// its 2026 rules (back 01:00 → 00:00 on 2026-11-01) were a prediction until
+// Cuba kept summer time, and the macOS tzdata that said so broke this file on
+// every checkout (task-1796124815-r9h3s7).
 
 describe("wallClockToInstant", () => {
   it("reads a summer Paris clock as UTC+2", () => {
@@ -86,13 +95,13 @@ describe("wallClockToInstant", () => {
       expect(instant.toISOString()).toBe("2026-09-06T04:00:00.000Z");
       expect(clockIn(instant, SANTIAGO)).toBe("2026-09-06 01:00");
 
-      // Havana skips its midnight on 2026-03-08 the same way.
+      // Havana skipped its midnight on 2025-03-09 the same way.
       const havana = wallClockToInstant(
-        { year: 2026, month: 3, day: 8 },
+        { year: 2025, month: 3, day: 9 },
         HAVANA,
       );
-      expect(havana.toISOString()).toBe("2026-03-08T05:00:00.000Z");
-      expect(clockIn(havana, HAVANA)).toBe("2026-03-08 01:00");
+      expect(havana.toISOString()).toBe("2025-03-09T05:00:00.000Z");
+      expect(clockIn(havana, HAVANA)).toBe("2025-03-09 01:00");
     });
   });
 
@@ -125,15 +134,15 @@ describe("wallClockToInstant", () => {
     });
 
     it("is the first of the two when midnight itself repeats", () => {
-      // Havana goes back 01:00 → 00:00 on 2026-11-01, so that day has two
+      // Havana went back 01:00 → 00:00 on 2025-11-02, so that day had two
       // midnights: 04:00Z and 05:00Z. The day began at the first.
       const instant = wallClockToInstant(
-        { year: 2026, month: 11, day: 1 },
+        { year: 2025, month: 11, day: 2 },
         HAVANA,
       );
-      expect(instant.toISOString()).toBe("2026-11-01T04:00:00.000Z");
-      expect(clockIn(new Date("2026-11-01T05:00:00Z"), HAVANA)).toBe(
-        "2026-11-01 00:00",
+      expect(instant.toISOString()).toBe("2025-11-02T04:00:00.000Z");
+      expect(clockIn(new Date("2025-11-02T05:00:00Z"), HAVANA)).toBe(
+        "2025-11-02 00:00",
       );
     });
 
@@ -228,11 +237,14 @@ describe("the instant a clock in the zone reads", () => {
     TOKYO, // no DST at all
     "UTC",
   ];
-  const ORDINARY_DAY = { year: 2026, month: 6, day: 15 };
+  // A settled year (see the note at the top), so the count of changes below
+  // is history, not a prediction.
+  const YEAR = 2025;
+  const ORDINARY_DAY = { year: YEAR, month: 6, day: 15 };
 
   for (const zone of ZONES) {
-    test(`holds across every 2026 clock change in ${zone}`, () => {
-      const changes = transitions(zone, 2026);
+    test(`holds across every ${YEAR} clock change in ${zone}`, () => {
+      const changes = transitions(zone, YEAR);
       expect(changes.length).toBe(zone === TOKYO || zone === "UTC" ? 0 : 2);
 
       const walk = [
@@ -329,11 +341,11 @@ describe("startOfLocalDay", () => {
   });
 
   test("a zone whose clocks fall back onto midnight: the day begins at the first of the two", () => {
-    // Havana goes back 01:00 → 00:00 on 2026-11-01, so midnight happens twice.
+    // Havana went back 01:00 → 00:00 on 2025-11-02, so midnight happened twice.
     // The day began at the first; the second is an hour into it.
     expect(
-      startOfLocalDay(at("2026-11-01T18:00:00Z"), HAVANA).toISOString(),
-    ).toBe("2026-11-01T04:00:00.000Z");
+      startOfLocalDay(at("2025-11-02T18:00:00Z"), HAVANA).toISOString(),
+    ).toBe("2025-11-02T04:00:00.000Z");
   });
 
   test("whatever the zone, the start is the first instant of the local day", () => {
@@ -343,7 +355,11 @@ describe("startOfLocalDay", () => {
     };
     const failures: string[] = [];
     for (const zone of [SANTIAGO, HAVANA, NEW_YORK, TOKYO, LORD_HOWE]) {
-      for (const now of ["2026-09-06T12:00:00Z", "2026-11-01T12:00:00Z"]) {
+      for (const now of [
+        "2025-03-09T12:00:00Z",
+        "2025-09-07T12:00:00Z",
+        "2025-11-02T12:00:00Z",
+      ]) {
         const start = startOfLocalDay(at(now), zone);
         const earlier = new Date(start.getTime() - 1000);
         if (dateIn(start, zone) === dateIn(earlier, zone)) {
