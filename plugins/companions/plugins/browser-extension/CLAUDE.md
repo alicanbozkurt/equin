@@ -31,7 +31,7 @@ every module cold, 9 s of nothing under host load
 visible page. `e2e/cold-open.ts` opens the real toolbar popup
 (`chrome.action.openPopup()`) in a fresh profile and prints, from the popup
 trace, when it became visible, the panel's first paint, its frame load and
-its hello (`--busy N [--busy-foreground]` adds host load).
+its hello (`--busy N` adds darwinbg host load).
 
 ## The bridge (`core/bridge.ts`)
 

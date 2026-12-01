@@ -15,9 +15,11 @@
  * hello (its code ran) — and the panel's first paint on the same clock.
  *
  * --busy N   N CPU-spinning children at background priority for the whole run
- *            (standing in for agent builds); always killed at the end.
- * --busy-foreground  the spinners run at normal priority instead, competing
- *            with Chrome itself (a host loaded by work not darwinbg'd).
+ *            (standing in for agent builds); always killed at the end. Never
+ *            at normal priority: 54 un-demoted spinners saturating every core
+ *            starved a darwinbg thread holding a kernel lock in posix_spawn,
+ *            and the kernel watchdog reset the Mac (01:20 UTC 2026-12-01,
+ *            task-1796088438-0l7mxy).
  */
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { loadavg, tmpdir } from "node:os";
@@ -82,9 +84,7 @@ if (busy > 0) {
   for (let i = 0; i < busy; i++)
     spinners.push(
       Bun.spawn(
-        flag("busy-foreground")
-          ? [process.execPath, "-e", SPIN]
-          : backgroundArgv([process.execPath, "-e", SPIN]),
+        backgroundArgv([process.execPath, "-e", SPIN]),
         {
           stdio: ["ignore", "ignore", "ignore"],
         },
@@ -296,7 +296,7 @@ const col = (pick: (o: Open) => number | null | undefined) =>
   median(runs.map(pick).filter((x): x is number => typeof x === "number"));
 const loadEnd = loadavg();
 console.log(
-  `SUMMARY cold-open n=${runs.length} busy=${busy}${flag("busy-foreground") ? " (foreground)" : ""}: visible ${col((o) => o.at.visible)} ms | panel first paint ${col((o) => o.panelFirstPaint)} ms | frame-load ${col((o) => o.at["frame-load"])} ms | hello ${col((o) => o.at.hello)} ms | load ${loadStart[0]?.toFixed(1)}→${loadEnd[0]?.toFixed(1)}`,
+  `SUMMARY cold-open n=${runs.length} busy=${busy}: visible ${col((o) => o.at.visible)} ms | panel first paint ${col((o) => o.panelFirstPaint)} ms | frame-load ${col((o) => o.at["frame-load"])} ms | hello ${col((o) => o.at.hello)} ms | load ${loadStart[0]?.toFixed(1)}→${loadEnd[0]?.toFixed(1)}`,
 );
 r.ok(
   "every open reached the panel's hello",
