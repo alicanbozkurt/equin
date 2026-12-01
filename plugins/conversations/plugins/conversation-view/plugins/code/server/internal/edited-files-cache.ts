@@ -62,6 +62,13 @@ const MAIN_REF = "refs/heads/main";
 // 2026-11-30 the person opened 34 conversations in a day while 16 agents
 // worked, so 8 covers the recent ones without watching every working
 // checkout.
+//
+// The leases outlive the process: the machine half keeps them in a file as
+// they change (machine/internal/edited-files-leases.ts) — main's backend
+// restarts every 5–15 min on a busy day — and the next backend takes them
+// back once its restart replay has settled (the `edited-files.restore-leases`
+// warm-up), so a checkout viewed or turn-ended just before a restart still
+// opens on a held list.
 const LINGER = { ms: 10 * 60_000, max: 8 };
 
 export const editedFilesMemo = createWatchedMemo<

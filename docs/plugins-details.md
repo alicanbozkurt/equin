@@ -21726,7 +21726,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useEditedFiles`
           - Machine:
             - Uses: `network/live.serveValue`
-            - Register: `defineJob('edited-files.warm')`
+            - Register:
+              - `defineJob('edited-files.warm')`
+              - `defineWarmup('edited-files.restore-leases')`
           - Core:
             - Uses:
               - `network/live.liveValue`
@@ -44112,13 +44114,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 157 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+        - Imported by: 158 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
           - `infra` ×39
           - `framework` ×28
           - `apps` ×23
           - `debug` ×15
           - `build` ×8
-          - `conversations` ×7
+          - `conversations` ×8
           - `backup` ×4
           - `packages` ×3
           - `plugin-meta` ×3
@@ -44735,12 +44737,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `runtimeNamespace`
           - `servingSocketPath`
       - Cross-plugin:
-        - Imported by: 87 plugins — full list in [`plugins/infra/plugins/runtime-identity/REFERENCE.md`](../plugins/infra/plugins/runtime-identity/REFERENCE.md)
+        - Imported by: 88 plugins — full list in [`plugins/infra/plugins/runtime-identity/REFERENCE.md`](../plugins/infra/plugins/runtime-identity/REFERENCE.md)
           - `infra` ×18
           - `debug` ×16
+          - `conversations` ×10
           - `apps` ×9
           - `build` ×9
-          - `conversations` ×9
           - `tasks` ×5
           - `database` ×4
           - `framework` ×3
@@ -45359,11 +45361,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WarmupHost`
           - `warmupRunOf`
       - Cross-plugin:
-        - Imported by: 39 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
+        - Imported by: 40 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
           - `apps` ×9
           - `tasks` ×7
           - `infra` ×6
-          - `conversations` ×4
+          - `conversations` ×5
           - `debug` ×4
           - `apps-core/app-category`
           - `config_v2/auto-merge`
@@ -48571,10 +48573,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `createCoalescer`
           - `createKeyedCoalescer`
       - Cross-plugin:
-        - Imported by: 29 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
+        - Imported by: 30 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
           - `infra` ×11
           - `apps` ×5
-          - `conversations` ×3
+          - `conversations` ×4
           - `debug` ×3
           - `database/migrations/schema-question`
           - `framework/tooling/web-artifacts`
@@ -48585,16 +48587,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 92 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 94 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×25
           - `apps` ×15
           - `debug` ×14
           - `framework` ×13
-          - `conversations` ×5
+          - `conversations` ×6
           - `database` ×3
           - `network` ×3
+          - `packages` ×3
           - `integrations` ×2
-          - `packages` ×2
           - `tasks` ×2
           - `auth`
           - `backup/targets/google-drive`
@@ -49765,9 +49767,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/runtime-profiler.markWait`
           - `infra/runtime-profiler.runTracked`
           - `packages/coalesce.createKeyedCoalescer`
+          - `packages/deadline.wallNow`
           - `packages/inflight.createInflight`
           - `packages/refcount-hub.createRefcountHub`
         - Exports (types):
+          - `LeaseRecord`
           - `WatchedMemo`
           - `WatchedMemoOptions`
         - Exports (values): `createWatchedMemo`

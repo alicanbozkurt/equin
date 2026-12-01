@@ -5,6 +5,7 @@ import {
   installLeaseContextRuntime,
   type LeaseScope,
 } from "@plugins/packages/plugins/semaphore/core";
+import type { LeaseRecord } from "./watched-memo";
 import { createWatchedMemo } from "./watched-memo";
 
 beforeAll(() => {
@@ -657,5 +658,171 @@ describe("createWatchedMemo — linger", () => {
   test("warm without linger throws", async () => {
     const { memo } = world();
     expect(memo.warm("k")).rejects.toThrow("needs `linger`");
+  });
+});
+
+describe("createWatchedMemo — leases across a restart", () => {
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+  /** Every notice `onLeasesChange` gave, the last one first to read. */
+  function heard(memo: {
+    onLeasesChange: (l: (r: readonly LeaseRecord[]) => void) => () => void;
+  }) {
+    const h = { notices: 0, last: [] as readonly LeaseRecord[] };
+    memo.onLeasesChange((records) => {
+      h.notices += 1;
+      h.last = records;
+    });
+    return h;
+  }
+
+  test("every lease change is heard with the leases held and their ends", async () => {
+    const { memo } = world({ ms: 60_000, max: 4 });
+    const h = heard(memo);
+    const t0 = Date.now();
+    const stop = await memo.watch("left", () => {});
+    stop();
+    await memo.warm("warm");
+    await settle();
+    expect(h.last.map((r) => [r.key, r.kind])).toEqual([
+      ["left", "left"],
+      ["warm", "warm"],
+    ]);
+    for (const r of h.last) expect(r.until).toBeGreaterThanOrEqual(t0 + 60_000);
+    // A reader joining ends that lease: the listener hears it gone.
+    const back = await memo.watch("warm", () => {});
+    await settle();
+    expect(h.last.map((r) => r.key)).toEqual(["left"]);
+    back();
+  });
+
+  test("one lease operation is one notice, even when it ends, evicts and begins leases", async () => {
+    const { memo } = world({ ms: 60_000, max: 1 });
+    const h = heard(memo);
+    await memo.warm("a");
+    await settle();
+    const before = h.notices;
+    await memo.warm("b"); // evicts a, leases b
+    await settle();
+    expect(h.notices - before).toBe(1);
+    expect(h.last.map((r) => r.key)).toEqual(["b"]);
+  });
+
+  test("restore leases each unexpired record again: its pass 1 runs, a reader reads the held value", async () => {
+    const now = Date.now();
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    expect(
+      await memo.restoreLeases([
+        { key: "a", kind: "left", until: now + 60_000 },
+        { key: "gone", kind: "warm", until: now - 1 },
+      ]),
+    ).toEqual({ restored: 1, failed: [] });
+    await settle();
+    expect(w.opens).toBe(1);
+    expect(w.facts).toBe(1);
+    const stop = await memo.watch("a", () => {});
+    expect(await memo.get("a")).toEqual({ content: "c0", dirty: "d0" });
+    expect(w.facts).toBe(1);
+    stop();
+  });
+
+  test("a restored lease ends at its saved end, not a full linger later", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    await memo.restoreLeases([
+      { key: "a", kind: "warm", until: Date.now() + 20 },
+    ]);
+    expect(w.stops).toBe(0);
+    await sleep(40);
+    expect(w.stops).toBe(1);
+  });
+
+  test("a restored lease never lasts past a full linger", async () => {
+    const { w, memo } = world({ ms: 20, max: 4 });
+    await memo.restoreLeases([
+      { key: "a", kind: "warm", until: Date.now() + 10 * 60_000 },
+    ]);
+    await sleep(40);
+    expect(w.stops).toBe(1);
+  });
+
+  test("restore takes only the room left, keys a reader left first", async () => {
+    const now = Date.now();
+    const { w, memo } = world({ ms: 60_000, max: 3 });
+    await memo.warm("held-now"); // takes one of the 3
+    const before = w.opens;
+    const out = await memo.restoreLeases([
+      { key: "w-late", kind: "warm", until: now + 50_000 },
+      { key: "l-early", kind: "left", until: now + 10_000 },
+      { key: "l-late", kind: "left", until: now + 40_000 },
+      { key: "w-early", kind: "warm", until: now + 5_000 },
+    ]);
+    expect(out.restored).toBe(2);
+    expect(w.opens - before).toBe(2);
+    expect(w.stops).toBe(0); // nothing evicted to make room
+    const opens = w.opens;
+    const held = [];
+    for (const key of ["l-late", "l-early", "held-now"]) {
+      held.push(await memo.watch(key, () => {}));
+    }
+    expect(w.opens).toBe(opens);
+    const late = await memo.watch("w-late", () => {});
+    expect(w.opens).toBe(opens + 1);
+    for (const stop of [...held, late]) stop();
+  });
+
+  test("past the left records, the latest-ending warm one is restored first", async () => {
+    const now = Date.now();
+    const { w, memo } = world({ ms: 60_000, max: 2 });
+    const out = await memo.restoreLeases([
+      { key: "w-early", kind: "warm", until: now + 5_000 },
+      { key: "w-late", kind: "warm", until: now + 50_000 },
+      { key: "l", kind: "left", until: now + 1_000 },
+    ]);
+    expect(out.restored).toBe(2);
+    const opens = w.opens;
+    const late = await memo.watch("w-late", () => {});
+    const left = await memo.watch("l", () => {});
+    expect(w.opens).toBe(opens);
+    const early = await memo.watch("w-early", () => {});
+    expect(w.opens).toBe(opens + 1);
+    late();
+    left();
+    early();
+  });
+
+  test("restore skips a key a reader watches now, and one a lease already holds", async () => {
+    const now = Date.now();
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    const reader = await memo.watch("read", () => {});
+    await memo.warm("leased");
+    const out = await memo.restoreLeases([
+      { key: "read", kind: "left", until: now + 60_000 },
+      { key: "leased", kind: "left", until: now + 60_000 },
+    ]);
+    expect(out.restored).toBe(0);
+    expect(w.opens).toBe(2);
+    reader();
+  });
+
+  test("a record whose watch cannot open is reported failed, never thrown, and leaves no lease", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 1 });
+    const h = heard(memo);
+    w.openError = new Error("no checkout");
+    const out = await memo.restoreLeases([
+      { key: "k", kind: "left", until: Date.now() + 60_000 },
+    ]);
+    expect(out.restored).toBe(0);
+    expect(out.failed.map((f) => f.key)).toEqual(["k"]);
+    await settle();
+    expect(h.last).toEqual([]);
+    w.openError = null;
+    await memo.warm("j"); // the room is free: j is the one lease
+    await settle();
+    expect(h.last.map((r) => r.key)).toEqual(["j"]);
+  });
+
+  test("restore without linger throws", async () => {
+    const { memo } = world();
+    expect(memo.restoreLeases([])).rejects.toThrow("needs `linger`");
   });
 });

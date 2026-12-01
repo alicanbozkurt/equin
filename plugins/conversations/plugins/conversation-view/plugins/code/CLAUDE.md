@@ -81,6 +81,18 @@ its checkout leased while it works — the 8 bound is what limits that.
 Warming every working checkout instead, with no bound, would cost a pass per
 edit burst for 16+ lists nobody opens.
 
+**The leases survive a restart.** They lived in the backend's memory, and
+main's backend restarts every 5–15 min on a busy day (~90 boots on
+2026-12-01), so most were gone before the person came back: 11 of the 15
+person-waited loads that day (04:00–20:45 UTC) came 5–463 s after a boot.
+The machine half (`machine/internal/edited-files-leases.ts`) keeps
+them in `edited-files-leases.json` in the namespace's data dir — each save
+MERGED with what is on disk (one record per key, the latest end winning,
+expired dropped), since the old and the new backend overlap at a switch —
+and the `edited-files.restore-leases` warm-up (`machine/`) leases the
+unexpired ones again once the restart replay has settled. Only the fact that
+a checkout is worth watching crosses the restart, never its list.
+
 ## The worktree: a followed row, and a watch that follows it
 
 The pages, the meta and the one-file value each `follows` tasks-core's
@@ -156,7 +168,9 @@ cannot be a `recomputeOn` upstream (a keyed window cascades nothing, D32).
     - `useEditedFiles`
 - Machine:
   - Uses: `network/live.serveValue`
-  - Register: `defineJob('edited-files.warm')`
+  - Register:
+    - `defineJob('edited-files.warm')`
+    - `defineWarmup('edited-files.restore-leases')`
 - Core:
   - Uses:
     - `network/live.liveValue`

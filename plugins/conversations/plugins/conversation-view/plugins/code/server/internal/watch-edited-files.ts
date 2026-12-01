@@ -1,4 +1,5 @@
 import { WorktreeGoneError } from "@plugins/primitives/plugins/commit-list/server";
+import type { LeaseRecord } from "@plugins/packages/plugins/watched-memo/core";
 import { editedFilesMemo } from "./edited-files-cache";
 
 /**
@@ -34,4 +35,36 @@ export async function warmEditedFiles(worktreePath: string): Promise<void> {
   } catch (err) {
     if (!(err instanceof WorktreeGoneError)) throw err;
   }
+}
+
+/**
+ * Hear the edited-files leases held after each change to them, to keep them
+ * across a restart (the machine half's leases file). Returns the unsubscribe.
+ */
+export function onEditedFilesLeasesChange(
+  listener: (records: readonly LeaseRecord[]) => void,
+): () => void {
+  return editedFilesMemo.onLeasesChange(listener);
+}
+
+/**
+ * Take back the leases the previous backend of this namespace held: each
+ * checkout still within its 10 min is watched again, its first pass run now.
+ * A checkout gone since has nothing to watch; any other failure to open a
+ * watch is thrown, after the others were restored.
+ */
+export async function restoreEditedFilesLeases(
+  records: readonly LeaseRecord[],
+): Promise<number> {
+  const { restored, failed } = await editedFilesMemo.restoreLeases(records);
+  const unexpected = failed.filter(
+    (f) => !(f.error instanceof WorktreeGoneError),
+  );
+  if (unexpected.length > 0) {
+    throw new AggregateError(
+      unexpected.map((f) => f.error),
+      `[edited-files] could not watch ${unexpected.map((f) => f.key).join(", ")} again`,
+    );
+  }
+  return restored;
 }

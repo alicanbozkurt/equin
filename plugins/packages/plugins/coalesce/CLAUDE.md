@@ -48,10 +48,10 @@ is bounded by construction.
     - `createCoalescer`
     - `createKeyedCoalescer`
 - Cross-plugin:
-  - Imported by: 29 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 30 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×11
     - `apps` ×5
-    - `conversations` ×3
+    - `conversations` ×4
     - `debug` ×3
     - `database/migrations/schema-question`
     - `framework/tooling/web-artifacts`

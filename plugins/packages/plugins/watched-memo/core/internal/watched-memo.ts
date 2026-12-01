@@ -1,6 +1,7 @@
 import { createKeyedCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { createInflight } from "@plugins/packages/plugins/inflight/core";
 import { createRefcountHub } from "@plugins/packages/plugins/refcount-hub/core";
+import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import {
   beginWait,
   markWait,
@@ -73,6 +74,17 @@ export interface WatchedMemoOptions<T, F, N = never> {
   linger?: { ms: number; max: number };
 }
 
+/**
+ * One lease as it can outlive the process: the key, why it is held (`left`: a
+ * reader left it; `warm`: `warm(key)`), and when it ends (epoch ms, wall
+ * clock — the next process judges it).
+ */
+export interface LeaseRecord {
+  key: string;
+  kind: "left" | "warm";
+  until: number;
+}
+
 export interface WatchedMemo<T> {
   /**
    * The value for `key`. Watched: the value the last pass computed — no
@@ -98,6 +110,29 @@ export interface WatchedMemo<T> {
    * when the memo has no `linger`.
    */
   warm(key: string): Promise<void>;
+  /**
+   * Hear the leases held after every change to them (begun, renewed, ended),
+   * at most once per operation — for a caller keeping them across a restart
+   * (`restoreLeases` in the next process). Returns the unsubscribe.
+   */
+  onLeasesChange(
+    listener: (records: readonly LeaseRecord[]) => void,
+  ): () => void;
+  /**
+   * Take back leases an earlier process held (`onLeasesChange`): each record
+   * not yet expired, on a key no reader watches and no lease holds, is leased
+   * again until its end (never past `linger.ms` from now) — its first pass
+   * started now, so a reader coming back reads a held value. At most the room
+   * `linger.max` leaves, `left` records first (a reader was just on them),
+   * then the latest-ending. Resolves once every watch it opened is live, with
+   * the keys whose watch could not be opened (their lease is gone) — never
+   * rejects for one. Throws when the memo has no `linger`. Only the key
+   * crosses: its value is computed by the new watch.
+   */
+  restoreLeases(records: readonly LeaseRecord[]): Promise<{
+    restored: number;
+    failed: { key: string; error: unknown }[];
+  }>;
   /** Drop the unwatched path's cached entry for `key`. */
   evict(key: string): void;
 }
@@ -448,10 +483,32 @@ export function createWatchedMemo<T, F, N = never>(
     {
       entry: Entry<T, F>;
       kind: LeaseKind;
+      /** When the lease ends (epoch ms, wall clock) — what `onLeasesChange` hands on. */
+      until: number;
       release: () => void;
       timer: ReturnType<typeof setTimeout>;
     }
   >();
+
+  const leaseListeners = new Set<(records: readonly LeaseRecord[]) => void>();
+  let changeQueued = false;
+  /**
+   * Tell the lease listeners the leases held, once the operation is done (a
+   * lease can end, evict and begin in one call): one notice per operation.
+   */
+  function leasesChanged(): void {
+    if (leaseListeners.size === 0 || changeQueued) return;
+    changeQueued = true;
+    queueMicrotask(() => {
+      changeQueued = false;
+      const records: LeaseRecord[] = [...leases].map(([key, held]) => ({
+        key,
+        kind: held.kind,
+        until: held.until,
+      }));
+      for (const listener of leaseListeners) listener(records);
+    });
+  }
 
   function endLease(key: string): void {
     const held = leases.get(key);
@@ -459,6 +516,7 @@ export function createWatchedMemo<T, F, N = never>(
     leases.delete(key);
     clearTimeout(held.timer);
     held.release();
+    leasesChanged();
   }
 
   /**
@@ -475,17 +533,19 @@ export function createWatchedMemo<T, F, N = never>(
     }
     leases.delete(key);
     clearTimeout(held.timer);
-    leases.set(key, { ...held, timer: leaseTimer(linger, key) });
+    leases.set(key, {
+      ...held,
+      until: wallNow("expiry") + linger.ms,
+      timer: leaseTimer(linger.ms, key),
+    });
+    leasesChanged();
     return true;
   }
 
-  function leaseTimer(
-    linger: { ms: number },
-    key: string,
-  ): ReturnType<typeof setTimeout> {
+  function leaseTimer(ms: number, key: string): ReturnType<typeof setTimeout> {
     const timer = setTimeout(() => {
       if (leases.get(key)?.timer === timer) endLease(key);
-    }, linger.ms);
+    }, ms);
     // A lease never keeps a process alive.
     (timer as { unref?: () => void }).unref?.();
     return timer;
@@ -501,12 +561,13 @@ export function createWatchedMemo<T, F, N = never>(
     return oldest;
   }
 
-  /** Lease `h` (a hold already taken on `key`) for `linger.ms`. */
+  /** Lease `h` (a hold already taken on `key`) for `ms` (default `linger.ms`). */
   function lease(
     linger: { ms: number; max: number },
     key: string,
     h: Hold,
     kind: LeaseKind,
+    ms: number = linger.ms,
   ): void {
     endLease(key);
     while (leases.size >= linger.max) {
@@ -518,9 +579,37 @@ export function createWatchedMemo<T, F, N = never>(
     leases.set(key, {
       entry: h.entry,
       kind,
+      until: wallNow("expiry") + ms,
       release: h.release,
-      timer: leaseTimer(linger, key),
+      timer: leaseTimer(ms, key),
     });
+    leasesChanged();
+  }
+
+  /**
+   * The saved records to lease again: unexpired, on keys free now, `left`
+   * before `warm`, then the latest-ending — at most `room`.
+   */
+  function restorable(
+    records: readonly LeaseRecord[],
+    now: number,
+    room: number,
+  ): LeaseRecord[] {
+    const byKey = new Map<string, LeaseRecord>();
+    for (const r of records) {
+      if (r.until <= now || leases.has(r.key)) continue;
+      const entry = entries.get(r.key);
+      if (entry !== undefined && entry.holders > 0 && !entry.closed) continue;
+      const seen = byKey.get(r.key);
+      if (seen === undefined || seen.until < r.until) byKey.set(r.key, r);
+    }
+    return [...byKey.values()]
+      .sort(
+        (a, b) =>
+          (a.kind === b.kind ? 0 : a.kind === "left" ? -1 : 1) ||
+          b.until - a.until,
+      )
+      .slice(0, Math.max(0, room));
   }
 
   return {
@@ -600,6 +689,48 @@ export function createWatchedMemo<T, F, N = never>(
         if (leases.get(key)?.entry === h.entry) endLease(key);
         throw err;
       }
+    },
+    onLeasesChange(listener) {
+      leaseListeners.add(listener);
+      return () => {
+        leaseListeners.delete(listener);
+      };
+    },
+    async restoreLeases(records) {
+      const linger = opts.linger;
+      if (linger === undefined) {
+        throw new Error(
+          `[watched-memo] ${name}: restoreLeases() needs \`linger\``,
+        );
+      }
+      // A lease's end crosses processes as a wall instant: it expires with
+      // the world's time, a sleep included.
+      const now = wallNow("expiry");
+      const chosen = restorable(records, now, linger.max - leases.size);
+      const failed: { key: string; error: unknown }[] = [];
+      await Promise.all(
+        chosen.map(async (r) => {
+          const h = hold(r.key, () => {});
+          if ("failed" in h) {
+            await h.failed.catch((error: unknown) => {
+              failed.push({ key: r.key, error });
+            });
+            return;
+          }
+          // Never past a full linger: a record from a stepped clock or
+          // another `ms` must not outlive what this memo would grant.
+          lease(linger, r.key, h, r.kind, Math.min(r.until - now, linger.ms));
+          try {
+            await h.ready;
+          } catch (error) {
+            // The open failed: the entry is closed, and so is the lease.
+            if (leases.get(r.key)?.entry === h.entry) endLease(r.key);
+            failed.push({ key: r.key, error });
+          }
+        }),
+      );
+      if (chosen.length > 0) markWait(`memo-leases-restored:${name}`);
+      return { restored: chosen.length - failed.length, failed };
     },
     evict(key) {
       cache.delete(key);

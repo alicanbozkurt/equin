@@ -60,6 +60,18 @@ into one trailing pass), `refcount-hub` (one change source per key) and
   (`memo-lease-evicted:<name>`) — so warms never push out a key a reader just
   left. A lease is a watcher, so a
   warm value is always one the source keeps fresh. There is no `prime`.
+- **Leases can outlive the process** — `onLeasesChange(listener)` hears the
+  leases held (`LeaseRecord { key, kind, until }`, `until` a wall instant)
+  once per lease operation, and `restoreLeases(records)` in the next process
+  leases each unexpired record again until its end (never past `linger.ms`)
+  — its pass 1 run then — into the room `max` leaves, `left` records first,
+  then the latest-ending, skipping keys a reader or a lease holds. A watch
+  that cannot open is returned in `failed`, never thrown. The memo stores
+  nothing itself (it is portable): the caller keeps the records (edited-files'
+  machine half, in a file). Why: edited-files' leases were lost at every
+  backend restart, and main restarts every 5–15 min on a busy day
+  (2026-12-01: 11 of 15 person-waited cold loads came within 8 min of a
+  boot). Only the key crosses, never its value: the new watch computes it.
 
 Freshness: every change after the source is live is heard after it, pass 1
 starts after that, and the value is set before the notify — so readers see the
@@ -83,9 +95,11 @@ User: `conversations/conversation-view/code` (`edited-files`).
     - `infra/runtime-profiler.markWait`
     - `infra/runtime-profiler.runTracked`
     - `packages/coalesce.createKeyedCoalescer`
+    - `packages/deadline.wallNow`
     - `packages/inflight.createInflight`
     - `packages/refcount-hub.createRefcountHub`
   - Exports (types):
+    - `LeaseRecord`
     - `WatchedMemo`
     - `WatchedMemoOptions`
   - Exports (values): `createWatchedMemo`
