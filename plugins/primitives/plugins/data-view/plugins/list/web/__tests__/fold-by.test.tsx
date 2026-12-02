@@ -242,4 +242,25 @@ describe("data-view list: fold by a field", () => {
     // The action is no press on the row: nothing opened.
     expect(changes).toEqual([]);
   });
+  // report-1796228974-4h1xlu: Done all on a bundle — an open fold row (and
+  // its members) leaving the list under the same query is still drawn while
+  // it folds out, so a framed list must place pieces it holds no entry for.
+  it("a framed list draws an open fold row whose rows all leave the list", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { rerender } = renderList({
+      options: { frame: "section" },
+      expanded: { [code]: true },
+      selectedRowId: "c",
+    });
+    expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);
+    rerender({
+      options: { frame: "section" },
+      expanded: { [code]: true },
+      selectedRowId: "c",
+      rows: ROWS.filter((r) => r.bundle !== "code"),
+    });
+    // The leaving rows are still drawn (folding out), and nothing crashed.
+    expect(drawn()).toContain("b");
+    expect(drawn()).toContain("[news]");
+  });
 });

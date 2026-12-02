@@ -1030,12 +1030,18 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   // first. An open fold row lifts out of the card (`fold-lift.ts`) and the
   // pieces either side of it round the corners it leaves. Each piece clips
   // to its corners (a row's hover and selection fill keep them).
+  //
+  // The place is read from the rows as DRAWN (`drawn`, `index`), never from
+  // the section's entries: a row folding out of the list (Done on a bundle
+  // and its members) is still drawn while it folds, and is in no entry list.
   const framedEntry = (
     entry: DataViewRowEntry<unknown>,
     group: string | null,
-    place: SectionPiece,
+    index: number,
+    drawn: readonly DataViewRowEntry<unknown>[],
   ): ReactNode => {
     if (frame !== "section") return renderEntry(entry, group);
+    const place = sectionPiece(drawn, index);
     const lifted = place.open;
     const roundTop = place.first || place.afterOpen || lifted;
     const roundBottom = place.last || place.beforeOpen || lifted;
@@ -1060,23 +1066,20 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       </Surface>
     );
   };
-  // Each entry's place in its section's card, for `framedEntry`.
-  const sectionPieces = (
-    entries: readonly DataViewRowEntry<unknown>[],
-  ): Map<string, SectionPiece> => {
-    const opens = entries.map(foldOpen);
-    return new Map(
-      entries.map((entry, i) => [
-        entry.key,
-        {
-          first: i === 0,
-          last: i === entries.length - 1,
-          open: opens[i]!,
-          afterOpen: opens[i - 1] === true,
-          beforeOpen: opens[i + 1] === true,
-        },
-      ]),
-    );
+  // The place of `drawn[index]` in its section's card, for `framedEntry`.
+  const sectionPiece = (
+    drawn: readonly DataViewRowEntry<unknown>[],
+    index: number,
+  ): SectionPiece => {
+    const before = drawn[index - 1];
+    const after = drawn[index + 1];
+    return {
+      first: index === 0,
+      last: index === drawn.length - 1,
+      open: foldOpen(drawn[index]!),
+      afterOpen: before !== undefined && foldOpen(before),
+      beforeOpen: after !== undefined && foldOpen(after),
+    };
   };
   // Whether the surface windows: on every row it holds, across its sections.
   const surfaceWindowed = windowsSurface(sections, VIRTUALIZE_THRESHOLD);
@@ -1092,7 +1095,6 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   ): ReactNode => {
     const { entries, key: group } = section;
     const windowed = surfaceWindowed;
-    const pieces = sectionPieces(entries);
     return (
       <DropBackground
         dnd={dnd}
@@ -1142,15 +1144,15 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
               query={foldQuery}
               listedElsewhere={listed}
             >
-              {(entry) => framedEntry(entry, group, pieces.get(entry.key)!)}
+              {(entry, index, drawn) => framedEntry(entry, group, index, drawn)}
             </VirtualRows>
           ) : (
             <PlainRows
               entries={entries}
               query={foldQuery}
               listedElsewhere={listed}
-              render={(entry) =>
-                framedEntry(entry, group, pieces.get(entry.key)!)
+              render={(entry, index, drawn) =>
+                framedEntry(entry, group, index, drawn)
               }
             />
           )}
@@ -1800,7 +1802,13 @@ function PlainRows({
   entries: readonly DataViewRowEntry<unknown>[];
   query: string;
   listedElsewhere: ReadonlySet<string>;
-  render: (entry: DataViewRowEntry<unknown>) => ReactNode;
+  /** One row, its place in `drawn` — the rows drawn, those folding away
+   *  included (as `VirtualRows`' children). */
+  render: (
+    entry: DataViewRowEntry<unknown>,
+    index: number,
+    drawn: readonly DataViewRowEntry<unknown>[],
+  ) => ReactNode;
 }): ReactNode {
   const fold = useRowFold({
     items: entries,
@@ -1811,9 +1819,9 @@ function PlainRows({
   });
   return (
     <Stack gap="none" {...fold.hostProps}>
-      {fold.items.map((entry) => (
+      {fold.items.map((entry, index) => (
         <div key={entry.key} {...fold.rowProps(entry.key)}>
-          {render(entry)}
+          {render(entry, index, fold.items)}
         </div>
       ))}
     </Stack>

@@ -102,7 +102,13 @@ export interface VirtualRowsProps<T> {
   /** Keys the owner lists elsewhere (another section): a row moving there
    *  does not fold out of this list. */
   listedElsewhere?: ReadonlySet<string>;
-  children: (item: T, index: number) => ReactNode;
+  /**
+   * One row. `drawn` is every row the list draws — `items` plus the rows
+   * still folding away (`useRowFold`) — and `index` is `item`'s place in it,
+   * so a row's look that depends on its neighbours is read from what is
+   * drawn, never from `items` (a row folding out is in `drawn` only).
+   */
+  children: (item: T, index: number, drawn: readonly T[]) => ReactNode;
 }
 
 export interface UseVirtualRowsOptions<T> {
@@ -620,7 +626,7 @@ export function VirtualRows<T>({
           y={{ start: 0 }}
           className={cn(itemClassName, "invisible")}
         >
-          {children(drawn[0]!, 0)}
+          {children(drawn[0]!, 0, drawn)}
         </Placed>
       )}
       {virtualItems.map((vi) => (
@@ -639,7 +645,7 @@ export function VirtualRows<T>({
           layer={vi.key === raisedKey ? "drag" : undefined}
           className={itemClassName}
         >
-          {children(drawn[vi.index]!, vi.index)}
+          {children(drawn[vi.index]!, vi.index, drawn)}
         </Placed>
       ))}
     </div>
