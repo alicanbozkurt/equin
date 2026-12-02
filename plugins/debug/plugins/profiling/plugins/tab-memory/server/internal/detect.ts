@@ -7,10 +7,12 @@ import {
   CLIMB_CURVE_MS,
   MAX_CLIMB_CURVE_POINTS,
   MAX_CLIMB_PAGE_TABS,
+  MAX_CLIMB_PAGE_VISITS,
   MAX_CLIMB_PAGES,
   TAB_MEMORY_SAMPLE_EVERY_MS,
   type ClimbPage,
   type PageSeries,
+  type RouteVisit,
   type TabMemoryClimb,
   type TabMemoryGrowth,
 } from "../../core";
@@ -38,6 +40,29 @@ const DOM_RISE_NODES = 10_000;
 const DOM_RISE_FACTOR = 1.5;
 /** A plainly large DOM, for a renderer that is high without climbing now. */
 const DOM_HIGH_NODES = 50_000;
+/**
+ * A page that loaded this long before its renderer process started cannot
+ * live in it. The slack covers a new tab's navigation starting (the page's
+ * `timeOrigin`) a moment before the browser spawns its process, and the
+ * owner sampler's start time being whole seconds.
+ */
+export const LOADED_BEFORE_SLACK_MS = 60_000;
+/**
+ * Two readings of one pid whose start times differ by more than this are two
+ * processes (the pid was reused). One process's recorded start wobbles by a
+ * second or two (`ps`'s elapsed time is whole seconds, read back from when
+ * `ps` returned); a reused pid comes back only after the pid space wraps,
+ * minutes at least.
+ */
+const SAME_PROCESS_MS = 30_000;
+/** The steepest rise is the largest climb over at most this span. */
+export const STEEP_SPAN_MS = 5 * 60_000;
+/**
+ * A visit (or load) this long before the steepest rise's first reading, up
+ * to its last, is around it: the user opens a route, then starts what fills
+ * memory there.
+ */
+export const AROUND_RISE_MS = 5 * 60_000;
 
 export interface ClimbThresholds {
   highFloorMb: number;
@@ -51,6 +76,8 @@ interface Reading {
 }
 
 interface RendererReadings {
+  /** When the process started (its newest reading's), null when none says. */
+  startedAt: number | null;
   /** Readings that named it. */
   named: Reading[];
   /**
@@ -70,13 +97,31 @@ function readingsByPid(
   owners: readonly OwnerSample[],
 ): Map<number, RendererReadings> {
   const sorted = [...owners].sort((a, b) => a.sampledAt - b.sampledAt);
+  // The process each pid names now: its newest recorded start time. An
+  // older reading of another process under the same pid is not its history.
+  const startedAt = new Map<number, number>();
+  for (const s of sorted)
+    for (const p of s.top)
+      if (p.pid !== undefined && p.startedAt !== undefined)
+        startedAt.set(p.pid, p.startedAt);
   const out = new Map<number, RendererReadings>();
   const namedIn = new Map<number, Set<number>>();
   for (const s of sorted)
     for (const p of s.top) {
       if (p.pid === undefined || !isChromeRenderer(p)) continue;
+      const current = startedAt.get(p.pid);
+      if (
+        current !== undefined &&
+        p.startedAt !== undefined &&
+        Math.abs(p.startedAt - current) > SAME_PROCESS_MS
+      )
+        continue;
       let r = out.get(p.pid);
-      if (!r) out.set(p.pid, (r = { named: [], floor: [] }));
+      if (!r)
+        out.set(
+          p.pid,
+          (r = { startedAt: current ?? null, named: [], floor: [] }),
+        );
       r.named.push({ t: s.sampledAt, mb: p.memMb });
       let seen = namedIn.get(p.pid);
       if (!seen) namedIn.set(p.pid, (seen = new Set()));
@@ -108,6 +153,37 @@ function lowest(readings: readonly Reading[]): Reading {
   return readings.reduce((m, r) => (r.mb < m.mb ? r : m));
 }
 
+/**
+ * The largest climb between two readings at most `STEEP_SPAN_MS` apart inside
+ * the window, from the lowest reading before the highest — null when the
+ * readings never rise.
+ */
+export function steepestRise(
+  readings: readonly Reading[],
+  from: number,
+  now: number,
+): TabMemoryClimb["steepestRise"] {
+  const inWindow = readings.filter((r) => r.t >= from && r.t <= now);
+  let best: { lo: Reading; hi: Reading } | null = null;
+  for (let j = 0; j < inWindow.length; j++) {
+    const hi = inWindow[j]!;
+    for (let i = j - 1; i >= 0 && hi.t - inWindow[i]!.t <= STEEP_SPAN_MS; i--) {
+      const lo = inWindow[i]!;
+      if (hi.mb - lo.mb <= (best === null ? 0 : best.hi.mb - best.lo.mb))
+        continue;
+      best = { lo, hi };
+    }
+  }
+  return best === null
+    ? null
+    : {
+        from: best.lo.t,
+        to: best.hi.t,
+        fromMb: round(best.lo.mb),
+        toMb: round(best.hi.mb),
+      };
+}
+
 /** Min / max per 20-minute bin over the last 6 h: the curve a reader sees. */
 function curveOf(
   readings: readonly Reading[],
@@ -137,8 +213,56 @@ const round = (v: number): number => Math.round(v);
 const roundOrNull = (v: number | null): number | null =>
   v === null ? null : Math.round(v);
 
+const aroundRise = (t: number, rise: TabMemoryClimb["steepestRise"]): boolean =>
+  rise !== null && t >= rise.from - AROUND_RISE_MS && t <= rise.to;
+
+/**
+ * The routes a page entered inside the window, in time order; past the cap,
+ * those around the steepest rise are kept first, then the newest. Null when
+ * none of its samples recorded visits (an older build).
+ */
+function visitsIn(
+  points: PageSeries["points"],
+  from: number,
+  now: number,
+  rise: TabMemoryClimb["steepestRise"],
+): { visits: RouteVisit[] | null; total: number } {
+  if (points.every((p) => p.visits === undefined))
+    return { visits: null, total: 0 };
+  // A sample whose post failed after the server logged it hands its visits
+  // to the next one too: one visit is one (time, route).
+  const seen = new Set<string>();
+  const all = points
+    .flatMap((p) => p.visits ?? [])
+    .filter((v) => v.t >= from && v.t <= now)
+    .filter((v) => {
+      const key = `${v.t}\u0000${v.route}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => a.t - b.t);
+  const kept =
+    all.length <= MAX_CLIMB_PAGE_VISITS
+      ? all
+      : [...all]
+          .sort(
+            (a, b) =>
+              Number(aroundRise(b.t, rise)) - Number(aroundRise(a.t, rise)) ||
+              b.t - a.t,
+          )
+          .slice(0, MAX_CLIMB_PAGE_VISITS)
+          .sort((a, b) => a.t - b.t);
+  return { visits: kept, total: all.length };
+}
+
 /** One page's figures across the window, or null when it sampled none in it. */
-function pageIn(page: PageSeries, from: number, now: number): ClimbPage | null {
+function pageIn(
+  page: PageSeries,
+  from: number,
+  now: number,
+  rise: TabMemoryClimb["steepestRise"],
+): ClimbPage | null {
   // One sample period of slack before the window: a page that sampled just
   // before the baseline still has its starting figures read.
   const inWindow = page.points.filter(
@@ -149,6 +273,9 @@ function pageIn(page: PageSeries, from: number, now: number): ClimbPage | null {
   if (first === undefined || last === undefined) return null;
   const heaps = inWindow.filter((p) => p.jsHeapUsedMb !== null);
   const latest = page.latest;
+  // Every point: the window's visits ride the samples after them, and
+  // whether the page records visits at all is its build's, not the window's.
+  const { visits, total } = visitsIn(page.points, from, now, rise);
   return {
     pageId: page.pageId,
     worktree: page.worktree,
@@ -167,6 +294,11 @@ function pageIn(page: PageSeries, from: number, now: number): ClimbPage | null {
     canvasImagesNowMb: round(last.canvasImagesMb),
     inAppTabsTotal: latest.inAppTabs.length,
     inAppTabs: latest.inAppTabs.slice(0, MAX_CLIMB_PAGE_TABS),
+    visits,
+    visitsTotal: total,
+    atRise:
+      aroundRise(latest.pageStartedAt, rise) ||
+      (visits ?? []).some((v) => aroundRise(v.t, rise)),
   };
 }
 
@@ -227,7 +359,8 @@ function explains(
 }
 
 /**
- * The page(s) behind the classification first, then open pages, then the ones
+ * The page(s) behind the classification first, then the ones that loaded or
+ * entered a route around the steepest rise, then open pages, then the ones
  * whose figures grew the most.
  */
 function rankPages(
@@ -239,6 +372,7 @@ function rankPages(
   return pages.sort(
     (a, b) =>
       Number(explainer(b)) - Number(explainer(a)) ||
+      Number(b.atRise) - Number(a.atRise) ||
       Number(b.alive) - Number(a.alive) ||
       score(b) - score(a) ||
       domRise(b) - domRise(a) ||
@@ -270,7 +404,9 @@ export function detectClimbs(
   thresholds: ClimbThresholds,
 ): TabMemoryClimb[] {
   const out: TabMemoryClimb[] = [];
-  for (const [pid, { named: readings, floor }] of readingsByPid(owners)) {
+  for (const [pid, { startedAt, named: readings, floor }] of readingsByPid(
+    owners,
+  )) {
     const inFloorWindow = (r: Reading) =>
       r.t >= now - FLOOR_WINDOW_MS && r.t <= now;
     if (readings.filter(inFloorWindow).length < MIN_FLOOR_POINTS) continue;
@@ -292,11 +428,19 @@ export function detectClimbs(
 
     const windowStart = climbing ? baseline!.t : (before[0]?.t ?? recent[0]!.t);
     const judgedRise = climbing ? riseMb : null;
-    // Classified over every page in the window, THEN cut: the page behind
-    // the classification ranks first, so it is always listed.
-    const all = pages
-      .map((p) => pageIn(p, windowStart, now))
+    const rise = steepestRise(readings, windowStart, now);
+    // Classified over every page in the window that can live in this
+    // renderer, THEN cut: the page behind the classification ranks first, so
+    // it is always listed. A page that loaded before the process started is
+    // in another renderer (the join is otherwise by time alone).
+    const inWindow = pages
+      .map((p) => pageIn(p, windowStart, now, rise))
       .filter((p): p is ClimbPage => p !== null);
+    const all = inWindow.filter(
+      (p) =>
+        startedAt === null ||
+        p.pageStartedAt >= startedAt - LOADED_BEFORE_SLACK_MS,
+    );
     const growth = classifyGrowth(all, judgedRise, floorNowMb);
     const candidates = rankPages(all, (p) =>
       explains(p, growth, judgedRise, floorNowMb),
@@ -321,6 +465,9 @@ export function detectClimbs(
       windowStart,
       windowEnd: now,
       growth,
+      rendererStartedAt: startedAt,
+      excludedPages: inWindow.length - all.length,
+      steepestRise: rise,
       curve: curveOf(readings, now),
       pages: candidates,
       thresholds: { ...thresholds },

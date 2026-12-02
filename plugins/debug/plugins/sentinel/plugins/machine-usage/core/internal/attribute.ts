@@ -16,6 +16,12 @@ export interface PsProcess {
   /** Cumulative CPU time (user + system) since the process started, ms. */
   cpuTimeMs: number;
   /**
+   * When it started, epoch ms to the second: `ps`'s elapsed time (`etime`,
+   * whole seconds) back from when `ps` returned — never from a later clock
+   * read, which would drift with whatever ran in between.
+   */
+  startedAtMs: number;
+  /**
    * CPU time of every child this process reaped (and the grandchildren they
    * reaped), ms — read from the kernel per process, where it answers (this
    * account's processes); absent where it does not. `ps` has no column for it.
@@ -25,12 +31,15 @@ export interface PsProcess {
 }
 
 /** The `-o` list `parsePs` reads. */
-export const PS_COLUMNS = "pid=,ppid=,%cpu=,rss=,time=,args=";
+export const PS_COLUMNS = "pid=,ppid=,%cpu=,rss=,time=,etime=,args=";
 
 const LINE =
-  /^\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(\d+)\s+((?:\d+-)?(?:\d+:)?\d+:\d+(?:\.\d+)?)\s+(.*)$/;
+  /^\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(\d+)\s+((?:\d+-)?(?:\d+:)?\d+:\d+(?:\.\d+)?)\s+((?:\d+-)?(?:\d+:)?\d+:\d+)\s+(.*)$/;
 
-/** `ps`'s `time`: `[[dd-]hh:]mm:ss.cc` (macOS prints unbounded minutes). */
+/**
+ * `ps`'s `time` (`[[dd-]hh:]mm:ss.cc`, macOS prints unbounded minutes) and
+ * `etime` (`[[dd-]hh:]mm:ss`), in ms.
+ */
 function parseCpuTime(text: string): number {
   const [days, rest] = text.includes("-")
     ? [Number(text.split("-")[0]), text.split("-")[1]!]
@@ -40,7 +49,7 @@ function parseCpuTime(text: string): number {
   return Math.round((days * 86_400 + seconds) * 1000);
 }
 
-export function parsePs(stdout: string): PsProcess[] {
+export function parsePs(stdout: string, psAtMs: number): PsProcess[] {
   const procs: PsProcess[] = [];
   for (const line of stdout.split("\n")) {
     if (line.trim() === "") continue;
@@ -52,7 +61,8 @@ export function parsePs(stdout: string): PsProcess[] {
       cpu: Number(m[3]),
       rssBytes: Number(m[4]) * 1024,
       cpuTimeMs: parseCpuTime(m[5]!),
-      args: m[6] ?? "",
+      startedAtMs: Math.round((psAtMs - parseCpuTime(m[6]!)) / 1000) * 1000,
+      args: m[7] ?? "",
     });
   }
   return procs;

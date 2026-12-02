@@ -55,6 +55,7 @@ export function pagesFrom(
         inAppTabs: s.inAppTabs.length,
         route: s.route,
         visible: s.visible,
+        ...(s.visits === undefined ? {} : { visits: s.visits }),
       })),
     });
   }

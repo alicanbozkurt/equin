@@ -1,4 +1,5 @@
 import { ReportKind, type ReportRow } from "@plugins/reports/server";
+import { AROUND_RISE_MS } from "./detect";
 import {
   TAB_MEMORY_CLIMB_KIND,
   TabMemoryClimbSchema,
@@ -65,7 +66,28 @@ const GROWTH_TEXT: Record<TabMemoryGrowth, string> = {
     "**Unattributed.** No equin page sampled itself through the window: the tab may not be equin, or ran a build without the tab-memory recorder.",
 };
 
-function pageLine(p: ClimbPage): string {
+const clock = (t: number): string => new Date(t).toISOString().slice(11, 19);
+
+function visitsLine(p: ClimbPage, d: TabMemoryClimb): string {
+  if (p.visits === null)
+    return "  - routes visited: not recorded (the page runs an older build)";
+  if (p.visits.length === 0) return "  - routes visited in the window: none";
+  const rise = d.steepestRise;
+  const list = p.visits
+    .map((v) => {
+      const at =
+        rise !== null && v.t >= rise.from - AROUND_RISE_MS && v.t <= rise.to;
+      return `${at ? "**" : ""}${clock(v.t)} \`${v.route}\`${at ? "**" : ""}`;
+    })
+    .join(" → ");
+  const more =
+    p.visitsTotal > p.visits.length
+      ? ` (${p.visitsTotal - p.visits.length} more not listed)`
+      : "";
+  return `  - routes visited in the window (UTC; **bold**: around the steepest rise): ${list}${more}`;
+}
+
+function pageLine(p: ClimbPage, d: TabMemoryClimb): string {
   const heap =
     p.jsHeapStartMb === null || p.jsHeapNowMb === null
       ? "JS heap n/a"
@@ -81,9 +103,10 @@ function pageLine(p: ClimbPage): string {
       ? ` … +${p.inAppTabsTotal - p.inAppTabs.length} more`
       : "";
   return [
-    `- \`${p.host}\` \`${p.route}\` (app ${p.focusedAppId ?? "none"}, worktree ${p.worktree}) — ${p.alive ? "open" : "closed"}, ${p.visible ? "visible" : "hidden"}, loaded ${time(p.pageStartedAt)}, last sample ${time(p.lastSampledAt)}`,
+    `- ${p.atRise ? "**around the rise** — " : ""}\`${p.host}\` \`${p.route}\` (app ${p.focusedAppId ?? "none"}, worktree ${p.worktree}) — ${p.alive ? "open" : "closed"}, ${p.visible ? "visible" : "hidden"}, loaded ${time(p.pageStartedAt)}, last sample ${time(p.lastSampledAt)}`,
     `  - ${heap}; DOM ${p.domStart.toLocaleString("en-US")} → ${p.domNow.toLocaleString("en-US")} nodes; canvas + images ${p.canvasImagesStartMb} → ${p.canvasImagesNowMb} MB`,
     `  - ${p.inAppTabsTotal} in-app tabs held: ${tabs || "none"}${more}`,
+    visitsLine(p, d),
     `  - page id \`${p.pageId}\``,
   ].join("\n");
 }
@@ -110,11 +133,26 @@ function renderDescription(row: ReportRow, d: TabMemoryClimb): string {
       .join(" · ") || "(none)",
   );
   lines.push("");
+  if (d.steepestRise !== null) {
+    const r = d.steepestRise;
+    lines.push(
+      `**Steepest rise:** ${r.fromMb} → ${r.toMb} MB, ${clock(r.from)} → ${clock(r.to)} UTC — what a page loaded or opened from ${clock(r.from - AROUND_RISE_MS)} to then is the likeliest cause.`,
+    );
+    lines.push("");
+  }
   lines.push(
-    "**Candidate pages** — a page cannot learn its renderer's pid, so these are the equin pages that sampled themselves through the window (joined by time): the page behind **What grew** first, then open pages, then the ones whose figures grew most:",
+    d.rendererStartedAt === null
+      ? "**Renderer started:** not recorded — no page could be ruled out, so pages of other renderers may be listed."
+      : `**Renderer started:** ${time(d.rendererStartedAt)} — ${d.excludedPages} page(s) that sampled through the window loaded before it, so live in other renderers, and are not listed.`,
   );
   lines.push("");
-  lines.push(d.pages.length ? d.pages.map(pageLine).join("\n") : "- (none)");
+  lines.push(
+    "**Candidate pages** — a page cannot learn its renderer's pid, so these are the equin pages that sampled themselves through the window and loaded after this renderer started (joined by time): the page behind **What grew** first, then the ones that loaded or opened a route around the steepest rise, then open pages, then the ones whose figures grew most:",
+  );
+  lines.push("");
+  lines.push(
+    d.pages.length ? d.pages.map((p) => pageLine(p, d)).join("\n") : "- (none)",
+  );
   lines.push("");
   lines.push(
     "Read it on one time axis in **Debug → Tab memory** (`/debug/tab-memory`): the renderer by pid, each page's JS heap, and the pages table. Raw data: the main checkout's `health-owners` log (renderers by pid) and each worktree's `tab-memory` log (page samples) — `debug` skill for where logs live. Method and past findings: `plugins/debug/plugins/profiling/plugins/tab-memory/CLAUDE.md`.",

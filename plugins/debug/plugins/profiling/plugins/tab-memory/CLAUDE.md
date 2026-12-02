@@ -15,13 +15,20 @@ its own server, which appends it to the durable `tab-memory` log of that
 worktree (`~/.equin/worktrees/<wt>/logs/tab-memory.jsonl`). A sample
 (`core/internal/sample.ts`): the page (`getTabId()` + `performance.timeOrigin`,
 so a reload is a new page), host, route, focused app, visibility, JS heap,
-DOM nodes, canvas backing stores, decoded images, iframes, media, and every
+DOM nodes, canvas backing stores, decoded images, iframes, media, every
 open in-app tab of every mounted tab set (`peekTabSets()` from
-`apps-core/tabs`) — each one mounted, keep-alive, so held in memory.
+`apps-core/tabs`) — each one mounted, keep-alive, so held in memory — and
+every route the page entered since its previous sample, with its time
+(`visits`, `web/internal/visits.ts`): a climb that starts between two samples
+5 minutes apart is tied to the route the user opened then, not only to the
+routes the samples happened to catch.
 
 Main's `health-owners` log (machine-usage's owner sampler) names each of the
-largest processes with its **pid**, so one renderer is one series. A page
-cannot learn its renderer's pid; the two are joined **by time**.
+largest processes with its **pid** and its **start time** (`ps` elapsed
+time, to the second), so one renderer is one series (a reused pid's earlier
+process is dropped). A page cannot learn its renderer's pid; the two are
+joined **by time** — and a page that loaded more than a minute before the
+renderer process started cannot live in it, so it is never its candidate.
 
 **Debug → Tab memory** (`tab-memory.series`, last 12 h): the Chrome renderers'
 footprint per pid, each page's JS heap on the same axis, and a DataView of the
@@ -61,9 +68,18 @@ one past the bar (`server/internal/detect.ts`, pure, tested):
   2026-11-06 → 11-12: the replay names all four climbs (to 3.3–10.7 GB) and
   nothing in between (normal floors 0.6–1.9 GB, peaks to 2.4 GB).
 - **Attribution by time**: the pages that sampled themselves through the
-  window (from the baseline to now), open ones first, then by JS heap +
-  canvas/images growth — each with host, route, app, visibility, figures at
-  the window's start and now, and its in-app tabs. **What grew**
+  window (from the baseline to now) and loaded after the renderer started
+  (`rendererStartedAt`; the others are counted in `excludedPages`). Ranked:
+  the page behind **What grew**, then the ones that loaded or entered a route
+  around the **steepest rise** (the largest climb between two readings ≤ 5
+  minutes apart, visits from 5 minutes before it — `atRise`), then open
+  pages, then by JS heap + canvas/images growth — each with host, route,
+  app, visibility, figures at the window's start and now, its in-app tabs and
+  the routes it visited in the window, with times. 2026-12-01
+  (report-1796145000-rqmo8a) is why: the report listed six pages of other
+  renderers, all loaded before the climbing one existed, while the
+  tab that opened Sonata a minute before its 2.6 GB jump sampled only on
+  `/agents/tasks`. **What grew**
   (`growth`): `js-heap` / `canvas-images` (a page's figure explains ≥ ⅓ of
   the climb), `dom` (≥ 10,000 more nodes, ≥ 1.5×), `native` (pages sampled,
   none explain it), `unattributed` (no page sampled).
@@ -121,9 +137,9 @@ The bell re-rings at most every 6 h.
     - `Core.Root` → `TabMemoryRecorder`
     - `Pane.Register` "debug-tab-memory"
     - `DebugApp.Sidebar` "Tab memory"
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `stats/commits` ×7
-    - `primitives/pane` ×4
+    - `primitives/pane` ×5
     - `primitives/data-view` ×3
     - `infra/endpoints` ×2
     - `primitives/css/text` ×2
@@ -160,7 +176,7 @@ The bell re-rings at most every 6 h.
     - `reports.ReportRow`
     - `reports/engine.recordReport`
   - Register: `defineJob('debug.tab-memory-climb')`
-  - Resources: `tab-memory.series` (push, notified, capped: MAX_PAGES, capped: MAX_RENDERERS, capped: MAX_PAGE_POINTS, capped: MAX_RENDERER_POINTS, capped: MAX_IN_APP_TABS)
+  - Resources: `tab-memory.series` (push, notified, capped: MAX_PAGES, capped: MAX_RENDERERS, capped: MAX_PAGE_POINTS, capped: MAX_RENDERER_POINTS, capped: MAX_IN_APP_TABS, capped: MAX_VISITS_PER_SAMPLE)
   - Routes: `POST /api/tab-memory/sample`
 - Core:
   - Uses:
@@ -176,6 +192,7 @@ The bell re-rings at most every 6 h.
     - `PagePoint`
     - `PageSeries`
     - `RendererSeries`
+    - `RouteVisit`
     - `TabMemoryClimb`
     - `TabMemoryData`
     - `TabMemoryGrowth`
@@ -188,13 +205,16 @@ The bell re-rings at most every 6 h.
     - `jsHeapGrowthMbPerHour`
     - `MAX_CLIMB_CURVE_POINTS`
     - `MAX_CLIMB_PAGE_TABS`
+    - `MAX_CLIMB_PAGE_VISITS`
     - `MAX_CLIMB_PAGES`
     - `MAX_IN_APP_TABS`
     - `MAX_PAGE_POINTS`
     - `MAX_PAGES`
     - `MAX_RENDERER_POINTS`
     - `MAX_RENDERERS`
+    - `MAX_VISITS_PER_SAMPLE`
     - `RENDERER_BUCKET_MS`
+    - `RouteVisitSchema`
     - `submitTabMemorySample`
     - `TAB_MEMORY_CLIMB_KIND`
     - `TAB_MEMORY_FIRST_SAMPLE_MS`

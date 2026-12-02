@@ -9,7 +9,15 @@ import {
 } from "./attribute";
 
 function proc(pid: number, ppid: number, args: string, cpu = 1): PsProcess {
-  return { pid, ppid, cpu, rssBytes: pid * 1024, cpuTimeMs: 0, args };
+  return {
+    pid,
+    ppid,
+    cpu,
+    rssBytes: pid * 1024,
+    cpuTimeMs: 0,
+    startedAtMs: 0,
+    args,
+  };
 }
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -18,10 +26,11 @@ const CHROME_HELPER =
 const PLAYWRIGHT = "Chromium.app/Contents/MacOS/Chromium --headless";
 
 describe("parsePs", () => {
-  it("reads pid, ppid, cpu, rss (KB), cpu time and the full command", () => {
+  it("reads pid, ppid, cpu, rss (KB), cpu time, start time (from its elapsed time) and the full command", () => {
     expect(
       parsePs(
-        "  12     1  3.5  2048   8472:47.11 /bin/zsh -l\n\n 13 12 0.0 4 0:00.25 sleep 9\n 14 1 0.0 4 1-02:00:01.00 x\n",
+        "  12     1  3.5  2048   8472:47.11 17:15:32 /bin/zsh -l\n\n 13 12 0.0 4 0:00.25    00:09 sleep 9\n 14 1 0.0 4 1-02:00:01.00 3-01:02:03 x\n",
+        100_000_000,
       ),
     ).toEqual([
       {
@@ -30,6 +39,7 @@ describe("parsePs", () => {
         cpu: 3.5,
         rssBytes: 2048 * 1024,
         cpuTimeMs: (8472 * 60 + 47.11) * 1000,
+        startedAtMs: 100_000_000 - (17 * 3600 + 15 * 60 + 32) * 1000,
         args: "/bin/zsh -l",
       },
       {
@@ -38,6 +48,7 @@ describe("parsePs", () => {
         cpu: 0,
         rssBytes: 4096,
         cpuTimeMs: 250,
+        startedAtMs: 100_000_000 - 9000,
         args: "sleep 9",
       },
       {
@@ -46,13 +57,14 @@ describe("parsePs", () => {
         cpu: 0,
         rssBytes: 4096,
         cpuTimeMs: (86_400 + 7_201) * 1000,
+        startedAtMs: 100_000_000 - (3 * 86_400 + 3723) * 1000,
         args: "x",
       },
     ]);
   });
 
   it("throws on a line it cannot read", () => {
-    expect(() => parsePs("not a ps line")).toThrow(/unexpected ps line/);
+    expect(() => parsePs("not a ps line", 0)).toThrow(/unexpected ps line/);
   });
 });
 

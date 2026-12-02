@@ -171,6 +171,7 @@ export function summarizeOwners(opts: {
       bucket,
       name: processLabel(p.args),
       pid: p.pid,
+      startedAt: p.startedAtMs,
       memMb,
       ...(cpuCores === undefined ? {} : { cpuCores }),
     });

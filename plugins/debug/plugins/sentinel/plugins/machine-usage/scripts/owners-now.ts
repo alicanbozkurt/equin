@@ -29,11 +29,13 @@ const windowSec = windowArg === -1 ? 10 : Number(process.argv[windowArg + 1]);
 
 async function read(baseline: CpuBaseline | null) {
   const [ps, ops] = await Promise.all([
-    spawnExpectOk(["ps", "-A", "-o", PS_COLUMNS], { timeoutMs: 5_000 }),
+    spawnExpectOk(["ps", "-A", "-o", PS_COLUMNS], { timeoutMs: 5_000 }).then(
+      (r) => ({ stdout: r.stdout, atMs: Date.now() }),
+    ),
     listActiveWorktreeOps(),
   ]);
   const browser = await readAgentBrowserStatus();
-  const procs = parsePs(ps.stdout);
+  const procs = parsePs(ps.stdout, ps.atMs);
   const memBytes = new Map<number, number>();
   // The proportional reading (Linux's Pss), as the owner sampler reads it.
   const reads = await Promise.all(procs.map((p) => readProcRusage(p.pid)));

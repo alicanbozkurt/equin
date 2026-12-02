@@ -101,11 +101,14 @@ export interface AttributedProcesses {
  */
 export async function readAttributedProcesses(): Promise<AttributedProcesses> {
   const [ps, ops, holders] = await Promise.all([
-    spawnExpectOk(["ps", "-A", "-o", PS_COLUMNS], { timeoutMs: PS_MS }),
+    // Stamped as `ps` returns: its elapsed times are read back from then.
+    spawnExpectOk(["ps", "-A", "-o", PS_COLUMNS], { timeoutMs: PS_MS }).then(
+      (r) => ({ stdout: r.stdout, atMs: Date.now() }),
+    ),
     listActiveWorktreeOps(),
     listCpuHolders(),
   ]);
-  const procs = parsePs(ps.stdout);
+  const procs = parsePs(ps.stdout, ps.atMs);
   const { memBytesOf, peakBytesOf } = await readKernelUsage(procs);
   const owner = attributeProcesses(procs, {
     agentBrowser: await agentBrowserRoot(),

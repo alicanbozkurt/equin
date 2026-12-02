@@ -26,6 +26,16 @@ export const InAppTabSchema = z.object({
 });
 export type InAppTab = z.infer<typeof InAppTabSchema>;
 
+/** Route visits one sample carries (the newest kept, the rest counted). */
+export const MAX_VISITS_PER_SAMPLE = 30;
+
+/** A route the page entered, and when. */
+export const RouteVisitSchema = z.object({
+  t: z.number().int(),
+  route: z.string().max(500),
+});
+export type RouteVisit = z.infer<typeof RouteVisitSchema>;
+
 /**
  * One page's reading of itself. A page is one document load in one browser
  * tab (`tabId` + `pageStartedAt`): a reload starts a new heap, so a new page.
@@ -63,6 +73,18 @@ export const TabMemorySampleSchema = z.object({
   /** `<video>` / `<audio>` elements. */
   media: z.number().int().min(0),
   inAppTabs: cappedList(InAppTabSchema, { max: MAX_IN_APP_TABS }),
+  /**
+   * Every route the page entered since its previous sample (the first
+   * sample: since it loaded, from the route it loaded on), in time order —
+   * so a climb between two samples 5 minutes apart is tied to the route the
+   * user was on when it started, not only to the routes the samples caught.
+   * Absent on samples of builds from before it was recorded.
+   */
+  visits: cappedList(RouteVisitSchema, {
+    max: MAX_VISITS_PER_SAMPLE,
+  }).optional(),
+  /** Visits past `MAX_VISITS_PER_SAMPLE` since the previous sample (the oldest). */
+  visitsDropped: z.number().int().min(0).optional(),
 });
 export type TabMemorySample = z.infer<typeof TabMemorySampleSchema>;
 

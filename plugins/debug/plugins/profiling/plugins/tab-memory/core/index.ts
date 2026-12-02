@@ -1,11 +1,14 @@
 export {
   InAppTabSchema,
   MAX_IN_APP_TABS,
+  MAX_VISITS_PER_SAMPLE,
+  RouteVisitSchema,
   submitTabMemorySample,
   TAB_MEMORY_FIRST_SAMPLE_MS,
   TAB_MEMORY_SAMPLE_EVERY_MS,
   TabMemorySampleSchema,
   type InAppTab,
+  type RouteVisit,
   type TabMemorySample,
 } from "./internal/sample";
 export {
@@ -29,6 +32,7 @@ export {
   ClimbPageSchema,
   MAX_CLIMB_CURVE_POINTS,
   MAX_CLIMB_PAGE_TABS,
+  MAX_CLIMB_PAGE_VISITS,
   MAX_CLIMB_PAGES,
   TAB_MEMORY_CLIMB_KIND,
   TAB_MEMORY_GROWTH,

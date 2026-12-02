@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { liveValue } from "@plugins/network/plugins/live/core";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
-import { TabMemorySampleSchema } from "./sample";
+import {
+  MAX_VISITS_PER_SAMPLE,
+  RouteVisitSchema,
+  TabMemorySampleSchema,
+} from "./sample";
 
 /** How far back the pane reads: longer than the climbs it exists to name. */
 export const TAB_MEMORY_WINDOW_MS = 12 * 60 * 60_000;
@@ -25,6 +29,10 @@ export const PagePointSchema = z.object({
   inAppTabs: z.number(),
   route: z.string(),
   visible: z.boolean(),
+  /** The routes the page entered since its previous sample (absent: an older build). */
+  visits: cappedList(RouteVisitSchema, {
+    max: MAX_VISITS_PER_SAMPLE,
+  }).optional(),
 });
 export type PagePoint = z.infer<typeof PagePointSchema>;
 

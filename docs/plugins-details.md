@@ -30894,9 +30894,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Core.Root` → `TabMemoryRecorder`
               - `Pane.Register` "debug-tab-memory"
               - `DebugApp.Sidebar` "Tab memory"
-            - Uses: 30 symbols — full list in [`plugins/debug/plugins/profiling/plugins/tab-memory/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/tab-memory/REFERENCE.md)
+            - Uses: 31 symbols — full list in [`plugins/debug/plugins/profiling/plugins/tab-memory/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/tab-memory/REFERENCE.md)
               - `stats/commits` ×7
-              - `primitives/pane` ×4
+              - `primitives/pane` ×5
               - `primitives/data-view` ×3
               - `infra/endpoints` ×2
               - `primitives/css/text` ×2
@@ -30933,7 +30933,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reports.ReportRow`
               - `reports/engine.recordReport`
             - Register: `defineJob('debug.tab-memory-climb')`
-            - Resources: `tab-memory.series` (push, notified, capped: MAX_PAGES, capped: MAX_RENDERERS, capped: MAX_PAGE_POINTS, capped: MAX_RENDERER_POINTS, capped: MAX_IN_APP_TABS)
+            - Resources: `tab-memory.series` (push, notified, capped: MAX_PAGES, capped: MAX_RENDERERS, capped: MAX_PAGE_POINTS, capped: MAX_RENDERER_POINTS, capped: MAX_IN_APP_TABS, capped: MAX_VISITS_PER_SAMPLE)
             - Routes: `POST /api/tab-memory/sample`
           - Core:
             - Uses:
@@ -30949,6 +30949,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PagePoint`
               - `PageSeries`
               - `RendererSeries`
+              - `RouteVisit`
               - `TabMemoryClimb`
               - `TabMemoryData`
               - `TabMemoryGrowth`
@@ -30961,13 +30962,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `jsHeapGrowthMbPerHour`
               - `MAX_CLIMB_CURVE_POINTS`
               - `MAX_CLIMB_PAGE_TABS`
+              - `MAX_CLIMB_PAGE_VISITS`
               - `MAX_CLIMB_PAGES`
               - `MAX_IN_APP_TABS`
               - `MAX_PAGE_POINTS`
               - `MAX_PAGES`
               - `MAX_RENDERER_POINTS`
               - `MAX_RENDERERS`
+              - `MAX_VISITS_PER_SAMPLE`
               - `RENDERER_BUCKET_MS`
+              - `RouteVisitSchema`
               - `submitTabMemorySample`
               - `TAB_MEMORY_CLIMB_KIND`
               - `TAB_MEMORY_FIRST_SAMPLE_MS`

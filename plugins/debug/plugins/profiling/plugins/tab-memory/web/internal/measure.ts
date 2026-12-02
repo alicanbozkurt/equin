@@ -71,8 +71,10 @@ function inAppTabs(): { tabs: InAppTab[]; focusedAppId: string | null } {
   return { tabs: tabs.slice(0, MAX_IN_APP_TABS), focusedAppId };
 }
 
-/** This page's reading of itself, now. */
-export function takeSample(): TabMemorySample {
+/** This page's reading of itself, now, carrying the visits given. */
+export function takeSample(
+  visits: Pick<TabMemorySample, "visits" | "visitsDropped">,
+): TabMemorySample {
   const memory = chromeMemory();
   const { tabs, focusedAppId } = inAppTabs();
   return {
@@ -87,5 +89,6 @@ export function takeSample(): TabMemorySample {
     jsHeapTotalMb: memory === null ? null : round(memory.totalJSHeapSize / MB),
     ...measureDocument(document),
     inAppTabs: tabs,
+    ...visits,
   };
 }

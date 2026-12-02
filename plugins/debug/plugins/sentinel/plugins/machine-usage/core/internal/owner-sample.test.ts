@@ -9,7 +9,16 @@ function proc(
   args = `p${pid}`,
   extra: Partial<PsProcess> = {},
 ): PsProcess {
-  return { pid, ppid: 1, cpu: 0, rssBytes: 0, cpuTimeMs, args, ...extra };
+  return {
+    pid,
+    ppid: 1,
+    cpu: 0,
+    rssBytes: 0,
+    cpuTimeMs,
+    startedAtMs: 0,
+    args,
+    ...extra,
+  };
 }
 
 const MB = 1_048_576;
@@ -173,6 +182,19 @@ describe("summarizeOwners", () => {
     // Each named process carries its pid: one process, one series.
     expect(sample.top.every((t) => typeof t.pid === "number")).toBe(true);
     expect(sample.top.length).toBe(7);
+  });
+
+  it("stamps each named process with its start time", () => {
+    const { sample } = summarizeOwners({
+      procs: [proc(7, 0, "p7", { startedAtMs: 935_000 })],
+      owner,
+      memBytesOf: () => MB,
+      baseline: null,
+      // Read later than `ps` ran: the start time is not derived from it.
+      nowMs: 9_000_000,
+      cores: 4,
+    });
+    expect(sample.top[0]!.startedAt).toBe(935_000);
   });
 });
 

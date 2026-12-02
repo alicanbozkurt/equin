@@ -12,7 +12,15 @@ const GB = 1e9;
 // The process's memory now rides in `rssBytes` (read back by `memOf`), its
 // lifetime peak in `cpuTimeMs` (read back by `peakOf`) — test plumbing only.
 function proc(pid: number, ppid: number, mem: number, peak = mem): PsProcess {
-  return { pid, ppid, cpu: 0, rssBytes: mem, cpuTimeMs: peak, args: "x" };
+  return {
+    pid,
+    ppid,
+    cpu: 0,
+    rssBytes: mem,
+    cpuTimeMs: peak,
+    startedAtMs: 0,
+    args: "x",
+  };
 }
 const memOf = (p: PsProcess): number => p.rssBytes;
 const peakOf = (p: PsProcess): number => p.cpuTimeMs;

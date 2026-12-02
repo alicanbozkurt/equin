@@ -138,6 +138,14 @@ export const TopProcessSchema = z.object({
    * Absent on lines written before it was recorded.
    */
   pid: z.number().int().optional(),
+  /**
+   * When it started (epoch ms, to the second: `ps`'s elapsed time read back
+   * from the sample's time), so a pid reused by a new process reads as a new
+   * series, and a renderer can never be charged with a page that loaded
+   * before it existed (tab-memory). Absent on lines written before it was
+   * recorded.
+   */
+  startedAt: z.number().int().optional(),
   cpuCores: z.number().min(0).optional(),
   memMb: z.number().min(0),
 });

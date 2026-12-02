@@ -3,7 +3,7 @@ import { defineConfig } from "@plugins/config_v2/core";
 import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
 import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
-import { InAppTabSchema } from "./sample";
+import { InAppTabSchema, RouteVisitSchema } from "./sample";
 
 /** The report kind a climbing (or plainly too large) Chrome renderer files. */
 export const TAB_MEMORY_CLIMB_KIND = "tab-memory-climb";
@@ -67,6 +67,8 @@ export type TabMemoryGrowth = (typeof TAB_MEMORY_GROWTH)[number];
 export const MAX_CLIMB_PAGES = 6;
 /** In-app tabs listed per candidate page (the total rides beside it). */
 export const MAX_CLIMB_PAGE_TABS = 20;
+/** Route visits listed per candidate page (the total rides beside it). */
+export const MAX_CLIMB_PAGE_VISITS = 30;
 /** The renderer's curve: 20-minute bins over the last 6 hours. */
 export const CLIMB_CURVE_BIN_MS = 20 * 60_000;
 export const CLIMB_CURVE_MS = 6 * 60 * 60_000;
@@ -93,6 +95,19 @@ export const ClimbPageSchema = z.object({
   canvasImagesNowMb: z.number(),
   inAppTabsTotal: z.number(),
   inAppTabs: cappedList(InAppTabSchema, { max: MAX_CLIMB_PAGE_TABS }),
+  /**
+   * The routes it entered inside the window, in time order — those around
+   * the renderer's steepest rise kept first when there are more. Null: the
+   * page runs a build that does not record its visits.
+   */
+  // The defaults read a report filed before these were recorded (Dec 2026):
+  // its visits unknown, nothing known to be around the rise.
+  visits: cappedList(RouteVisitSchema, { max: MAX_CLIMB_PAGE_VISITS })
+    .nullable()
+    .default(null),
+  visitsTotal: z.number().default(0),
+  /** It loaded, or entered a route, around the renderer's steepest rise. */
+  atRise: z.boolean().default(false),
 });
 export type ClimbPage = z.infer<typeof ClimbPageSchema>;
 
@@ -112,6 +127,30 @@ export const TabMemoryClimbSchema = z.object({
   windowStart: z.number(),
   windowEnd: z.number(),
   growth: z.enum(TAB_MEMORY_GROWTH),
+  /**
+   * When the renderer process started (from the owner sampler), or null when
+   * no reading recorded it. A page that loaded before it cannot live in it,
+   * so it is never a candidate.
+   */
+  // Defaults: a report filed before these were recorded (Dec 2026) read as
+  // "start not recorded, nothing excluded, no rise computed".
+  rendererStartedAt: z.number().nullable().default(null),
+  /** Pages that sampled through the window but loaded before the renderer started. */
+  excludedPages: z.number().default(0),
+  /**
+   * The renderer's steepest rise: the largest climb between two of its
+   * readings at most 5 minutes apart. The page that loaded or entered a
+   * route around it is the likeliest cause.
+   */
+  steepestRise: z
+    .object({
+      from: z.number(),
+      to: z.number(),
+      fromMb: z.number(),
+      toMb: z.number(),
+    })
+    .nullable()
+    .default(null),
   curve: cappedList(
     z.object({ t: z.number(), minMb: z.number(), maxMb: z.number() }),
     { max: MAX_CLIMB_CURVE_POINTS },
