@@ -6,6 +6,7 @@ import { sortingDeriver } from "./internal/deriver";
 import { watchSortingSettings } from "./internal/watch";
 import { mailUpcomingServed } from "./internal/upcoming";
 import { mailSortingHoldExpiredJob } from "./internal/hold";
+import { resortStaleWarmup } from "./internal/resort";
 
 export { MailSorting } from "./internal/rules-slot";
 export { replayStage1, sortingEnabled } from "./internal/deriver";
@@ -34,6 +35,6 @@ export default {
     MailRowDerivers.Deriver(sortingDeriver),
     ...mailUpcomingServed.declare,
   ],
-  register: [mailSortingHoldExpiredJob],
+  register: [mailSortingHoldExpiredJob, resortStaleWarmup],
   onReady: watchSortingSettings,
 } satisfies ServerPluginDefinition;

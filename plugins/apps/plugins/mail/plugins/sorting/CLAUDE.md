@@ -19,9 +19,10 @@ every conversation.
 
 Every sort a rule, the memo or the model makes records `sorted_under`
 (`sortFingerprint`: the memo fingerprint — prompt and answer schema, so the
-bundle set — and the built-in rules). At boot and when the switch turns on,
-`resortStale` drops every sorted message made under another one (the
-user's own rule's and moves kept) and puts its CACHED thread through stage 1
+bundle set — and the built-in rules). Once per boot (the
+`mail-sorting.resort-stale` warm-up, after the restart replay settled) and
+when the switch turns on, `resortStale` drops every sorted message made
+under another one (the user's own rule's and moves kept) and puts its CACHED thread through stage 1
 and, for what stage 1 leaves, the model drain — only mail that was loaded,
 never a backfill; a stale sort whose thread is no longer cached is just
 dropped. Meanwhile its thread reads `sorting` and keeps its own Inbox row.
@@ -297,26 +298,15 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `resource.declare` "mail.upcoming"
     - `resource.declare` "mail.upcoming:rows"
     - `mail.enricher` "Sorting"
-  - Uses:
-    - `apps/mail/cache._mailAccounts`
-    - `apps/mail/cache._mailMailboxes`
-    - `apps/mail/cache._mailThreads`
-    - `apps/mail/cache.defineMailRowDeriver`
-    - `apps/mail/cache.loadSummary`
-    - `apps/mail/cache.mailCache`
-    - `apps/mail/cache.MailRowDerivers`
-    - `apps/mail/cache.onMailThreadsChanged`
-    - `config_v2.ConfigV2`
-    - `config_v2.getConfig`
-    - `config_v2.watchConfig`
-    - `database.db`
-    - `database/derived-updated-at.derivedUpdatedAt`
-    - `database/derived-updated-at.deriveUpdatedAt`
-    - `database/sql-column.parsedJson`
-    - `database/sql-column.parsedText`
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps/mail/cache` ×8
+    - `config_v2` ×3
+    - `database/derived-updated-at` ×2
+    - `database/sql-column` ×2
+    - `infra/jobs` ×2
     - `database/sql-projection.nullable`
-    - `infra/jobs.defineJob`
-    - `infra/jobs.EnqueueTx`
+    - `database.db`
+    - `infra/warmup.defineWarmup`
     - `network/live.serveCollection`
   - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
   - Exports (types):
@@ -335,7 +325,9 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `queueForModel`
     - `replayStage1`
     - `sortingEnabled`
-  - Register: `defineJob('mail-sorting.hold-expired')`
+  - Register:
+    - `defineJob('mail-sorting.hold-expired')`
+    - `defineWarmup('mail-sorting.resort-stale')`
   - Resources:
     - `mail-sorting.status` (push, notified)
     - `mail.upcoming` (keyed)

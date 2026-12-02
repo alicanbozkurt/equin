@@ -8421,26 +8421,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` "mail.upcoming"
               - `resource.declare` "mail.upcoming:rows"
               - `mail.enricher` "Sorting"
-            - Uses:
-              - `apps/mail/cache._mailAccounts`
-              - `apps/mail/cache._mailMailboxes`
-              - `apps/mail/cache._mailThreads`
-              - `apps/mail/cache.defineMailRowDeriver`
-              - `apps/mail/cache.loadSummary`
-              - `apps/mail/cache.mailCache`
-              - `apps/mail/cache.MailRowDerivers`
-              - `apps/mail/cache.onMailThreadsChanged`
-              - `config_v2.ConfigV2`
-              - `config_v2.getConfig`
-              - `config_v2.watchConfig`
-              - `database.db`
-              - `database/derived-updated-at.derivedUpdatedAt`
-              - `database/derived-updated-at.deriveUpdatedAt`
-              - `database/sql-column.parsedJson`
-              - `database/sql-column.parsedText`
+            - Uses: 21 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
+              - `apps/mail/cache` ×8
+              - `config_v2` ×3
+              - `database/derived-updated-at` ×2
+              - `database/sql-column` ×2
+              - `infra/jobs` ×2
               - `database/sql-projection.nullable`
-              - `infra/jobs.defineJob`
-              - `infra/jobs.EnqueueTx`
+              - `database.db`
+              - `infra/warmup.defineWarmup`
               - `network/live.serveCollection`
             - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
             - Exports (types):
@@ -8459,7 +8448,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `queueForModel`
               - `replayStage1`
               - `sortingEnabled`
-            - Register: `defineJob('mail-sorting.hold-expired')`
+            - Register:
+              - `defineJob('mail-sorting.hold-expired')`
+              - `defineWarmup('mail-sorting.resort-stale')`
             - Resources:
               - `mail-sorting.status` (push, notified)
               - `mail.upcoming` (keyed)
@@ -45667,8 +45658,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WarmupHost`
           - `warmupRunOf`
       - Cross-plugin:
-        - Imported by: 40 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
-          - `apps` ×9
+        - Imported by: 41 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
+          - `apps` ×10
           - `tasks` ×7
           - `infra` ×6
           - `conversations` ×5

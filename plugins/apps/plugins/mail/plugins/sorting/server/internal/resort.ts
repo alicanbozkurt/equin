@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@plugins/database/server";
+import { defineWarmup } from "@plugins/infra/plugins/warmup/server";
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
   _mailThreads,
@@ -42,7 +43,8 @@ const RESORT_CHUNK = 200;
  * waits for the model it reads `sorting` and keeps its own Inbox row (the
  * fold keeps what is sorting), so nothing is hidden on an old answer.
  *
- * Run when sorting is on: at boot and when the switch turns on.
+ * Run when sorting is on: once per boot as a warm-up (`resortStaleWarmup`),
+ * and when the switch turns on (`watchSortingSettings`).
  */
 export async function resortStale(
   deps: ResortDeps = {
@@ -118,3 +120,23 @@ export async function resortStale(
   if (queued) deps.queued();
   return resorted;
 }
+
+/**
+ * The boot pass: stale sorts exist only after a change to the prompt, the
+ * bundle set or the built-in rules — that is, after a restart — so each boot
+ * looks once (a select that finds nothing when nothing changed). A warm-up,
+ * not `onReady` work: it runs after the tabs' restart replay has settled
+ * instead of competing with it, and when there is work (≈240 sorts on main
+ * after the bundles changed, 10 s) it is re-sorting and Haiku calls nobody
+ * waits on. Until it runs, a stale sort folds by its old bundle for those
+ * few seconds, as it did while the onReady pass was running.
+ */
+export const resortStaleWarmup = defineWarmup({
+  name: "mail-sorting.resort-stale",
+  description:
+    "Re-sorts the cached mail that was sorted under older bundles, prompt or rules, so the Inbox never folds by a bundle set that is gone.",
+  scope: "worktree",
+  run: async () => {
+    await resortStale();
+  },
+});

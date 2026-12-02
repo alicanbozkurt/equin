@@ -5,11 +5,13 @@ import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
 import { resortStale } from "./resort";
 
 /** `fn` on every call but the first. */
-function afterFirst(fn: () => void): () => void {
+function afterFirst<A extends unknown[]>(
+  fn: (...args: A) => void,
+): (...args: A) => void {
   let first = true;
-  return () => {
+  return (...args) => {
     if (first) first = false;
-    else fn();
+    else fn(...args);
   };
 }
 
@@ -23,13 +25,18 @@ export function watchSortingSettings(): void {
     mailSortingConfig,
     afterFirst(() => mailCache.derivedChanged()),
   );
-  // At boot and when the switch turns on: sorts made under other bundles,
-  // prompt or rules are re-done for the mail the cache holds. A listener
-  // cannot await: a failure is an unhandled rejection, reported as one.
-  watchConfig(mailSortingConfig, (c) => {
-    if (c.enabled)
-      void runTracked("mail-sorting:resort-stale", () => resortStale());
-  });
+  // When the switch turns on: sorts made under other bundles, prompt or
+  // rules are re-done for the mail the cache holds. Not the watcher's first
+  // call (boot): the boot pass is `resortStaleWarmup`, after the restart
+  // replay. A listener cannot await: a failure is an unhandled rejection,
+  // reported as one.
+  watchConfig(
+    mailSortingConfig,
+    afterFirst((c) => {
+      if (c.enabled)
+        void runTracked("mail-sorting:resort-stale", () => resortStale());
+    }),
+  );
   watchConfig(
     mailBundlesConfig,
     afterFirst(() => mailCache.derivedChanged()),
