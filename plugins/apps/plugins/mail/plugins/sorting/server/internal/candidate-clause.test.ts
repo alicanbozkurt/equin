@@ -46,3 +46,42 @@ describe("the residual conjunct that names sorting's candidates", () => {
     ).toBeNull();
   });
 });
+
+describe("Pending's conjunct: the threads still sorting or that could not be", () => {
+  it("reads is, is-any-of and an or of is", () => {
+    const or: Filter = {
+      or: [
+        { column: "sortState", op: "eqCi", operand: "sorting" },
+        { column: "sortState", op: "eqCi", operand: "failed" },
+      ],
+    };
+    expect(candidateClause({ and: [inbox, or] })).toEqual({
+      kind: "states",
+      values: ["sorting", "failed"],
+    });
+    expect(
+      candidateClause({ column: "sortState", op: "eq", operand: "sorting" }),
+    ).toEqual({ kind: "states", values: ["sorting"] });
+    expect(
+      candidateClause({
+        column: "sortState",
+        op: "in",
+        operand: ["failed"],
+      }),
+    ).toEqual({ kind: "states", values: ["failed"] });
+  });
+
+  it("names none for sorted, or an or mixing in another column", () => {
+    expect(
+      candidateClause({ column: "sortState", op: "eq", operand: "sorted" }),
+    ).toBeNull();
+    expect(
+      candidateClause({
+        or: [
+          { column: "sortState", op: "eq", operand: "sorting" },
+          { column: "needsYou", op: "eq", operand: true },
+        ],
+      }),
+    ).toBeNull();
+  });
+});

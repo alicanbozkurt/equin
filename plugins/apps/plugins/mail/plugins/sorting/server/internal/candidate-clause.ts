@@ -18,10 +18,16 @@ import { labelOfBundle } from "../../core";
  */
 export function candidateClause(
   residual: Filter,
-): { kind: "needs" } | { kind: "bundles"; values: string[] } | null {
+):
+  | { kind: "needs" }
+  | { kind: "bundles"; values: string[] }
+  | { kind: "states"; values: UnsortedState[] }
+  | null {
   const conjuncts: readonly Filter[] =
     "and" in residual ? residual.and : [residual];
   for (const c of conjuncts) {
+    const states = unsortedStates(c);
+    if (states !== null) return { kind: "states", values: states };
     if (!("column" in c)) continue;
     const clause = c as { column: string; op: string; operand?: unknown };
     if (
@@ -48,4 +54,41 @@ export function candidateClause(
     return { kind: "bundles", values: values as string[] };
   }
   return null;
+}
+
+/** A thread's `sortState` that is not `sorted`: Pending's (the sidebar view of what is still to sort). */
+export type UnsortedState = "sorting" | "failed";
+
+const UNSORTED: readonly string[] = ["sorting", "failed"];
+
+/**
+ * The thread states a `sortState` conjunct asks for, when each is one a
+ * sort row can name (`sorting`, `failed`): `eq` / `eqCi` (the text filter's
+ * "is") / `in`, or an `or` of those (Pending's "is sorting or is failed").
+ * `sorted` — nearly every thread — or any other spelling: `null`.
+ */
+function unsortedStates(c: Filter): UnsortedState[] | null {
+  if ("or" in c) {
+    const parts = c.or.map(unsortedStates);
+    if (parts.length === 0 || parts.some((p) => p === null)) return null;
+    return [...new Set(parts.flatMap((p) => p!))];
+  }
+  if (!("column" in c)) return null;
+  const clause = c as { column: string; op: string; operand?: unknown };
+  if (clause.column !== "sortState") return null;
+  const values =
+    clause.op === "eq"
+      ? [clause.operand]
+      : clause.op === "eqCi" && typeof clause.operand === "string"
+        ? [asciiLower(clause.operand)]
+        : clause.op === "in" && Array.isArray(clause.operand)
+          ? clause.operand
+          : null;
+  if (
+    values === null ||
+    values.length === 0 ||
+    values.some((v) => typeof v !== "string" || !UNSORTED.includes(v))
+  )
+    return null;
+  return values as UnsortedState[];
 }

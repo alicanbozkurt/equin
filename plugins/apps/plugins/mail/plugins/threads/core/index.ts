@@ -12,6 +12,7 @@ export {
   MAIL_THREADS_SOURCE,
   MAIL_UPCOMING_SOURCE,
   MAIL_UPCOMING_VIEW,
+  MAIL_PENDING_VIEW,
   labelColor,
   labelOfView,
   labelView,

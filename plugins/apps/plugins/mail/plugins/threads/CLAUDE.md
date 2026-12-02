@@ -57,6 +57,12 @@ overlay start), as the prototype's `.pane` does.
   sidebar's **Bundles** section (Other included, to review what fits none).
   A label's "Show as a bundle" is in its ⋯ menu (sidebar, bundle row);
   Settings → Config → mail-bundles holds them all.
+- **Pending** (`MAIL_PENDING_VIEW`, `pending`, while `mail-sorting` is on,
+  its placeholder under Upcoming): the Inbox's mail not sorted yet —
+  `sortState` is sorting or failed (a locked `or` of two "is" rules) — the
+  rows the Inbox keeps unfolded for that reason, on their own. A residual
+  window over the Inbox's coverage, bounded by sorting's candidates (the
+  threads with a message still sorting or failed). Empty: "All sorted".
 - **Labels**: one locked view per user label (`labelView`), a parent's
   including its sub-labels (`mailboxViewIds`), coloured by its nearest
   coloured ancestor; drawn as the sidebar's tree, not in the views list.
@@ -255,6 +261,7 @@ overlay start), as the prototype's `.pane` does.
     - `MAIL_INBOX_MAILBOXES`
     - `MAIL_INBOX_VIEW`
     - `MAIL_INBOX_VIEW_SORTED`
+    - `MAIL_PENDING_VIEW`
     - `MAIL_THREADS_SOURCE`
     - `MAIL_TUCKED_VIEWS`
     - `MAIL_UPCOMING_SOURCE`

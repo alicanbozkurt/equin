@@ -37,7 +37,10 @@ normal course it finds nothing.
 ## Candidates of a residual (the deriver's `candidates`)
 
 A `bundle = X` / `bundle in […]` (built-in bundles) or `needsYou = true`
-conjunct names its candidates: the threads with a SORTED message saying so.
+conjunct names its candidates: the threads with a SORTED message saying so;
+a `sortState` = sorting / failed one (the Pending view: `eq`, `eqCi`, `in`
+or an `or` of them) the threads with a message in that state (stage 1
+writes a row for every sortable message).
 The cache reads on from the provider only while one of them may still be
 below the base query's coverage (cache CLAUDE.md, "A residual's fill is
 bounded by its candidates") — so a bundle view never pages the Inbox for a

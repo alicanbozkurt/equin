@@ -1,6 +1,7 @@
 import type {
   DataViewLockedView,
   FilterGroup,
+  FilterNode,
   FilterRule,
   FoldByRule,
 } from "@plugins/primitives/plugins/data-view/core";
@@ -56,7 +57,7 @@ function notBin(id: string): FilterRule {
   return { ...rule(id, "lacks-nested", BIN), locked: true };
 }
 
-function group(id: string, children: FilterRule[]): FilterGroup {
+function group(id: string, children: FilterNode[]): FilterGroup {
   return { kind: "group", id, conjunction: "and", children };
 }
 
@@ -241,6 +242,38 @@ export const MAIL_UPCOMING_VIEW: MailBuiltInView = {
   },
   count: null,
 };
+
+/**
+ * Pending: the Inbox's mail not sorted yet — still being sorted
+ * ("sorting…": waiting on the hold, the full read or the model) or that
+ * could not be ("Could not sort") — the rows the Inbox keeps unfolded for
+ * that reason, listed on their own, under Upcoming, while Mail sorting is
+ * on. The Inbox's own filter and the state (locked), so it is the Inbox's
+ * coverage read locally (a residual window, bounded by sorting's
+ * candidates: the threads with a message still sorting or failed).
+ */
+export const MAIL_PENDING_VIEW: MailBuiltInView = builtIn(
+  "pending",
+  "Pending",
+  symbol("hourglass-empty"),
+  group("pending-root", [
+    rule("pending-in", "contains-any-of", MAIL_INBOX_MAILBOXES),
+    {
+      kind: "group",
+      id: "pending-unsorted",
+      conjunction: "or",
+      children: (["sorting", "failed"] as const).map((state): FilterRule => ({
+        kind: "rule",
+        id: `pending-${state}`,
+        fieldId: "sortState",
+        operatorId: "is",
+        value: state,
+        locked: true,
+      })),
+    },
+  ]),
+  null,
+);
 
 /** The Inbox while Mail sorting is on: the same window, folded into bundles. */
 export const MAIL_INBOX_VIEW_SORTED: MailBuiltInView = {

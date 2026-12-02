@@ -45,6 +45,7 @@ import {
   MAIL_INBOX_VIEW_SORTED,
   MAIL_THREADS_SOURCE,
   MAIL_UPCOMING_VIEW,
+  MAIL_PENDING_VIEW,
 } from "../../core";
 import { BundleActions, BundleGlyph, BundleRow } from "./bundle-row";
 import type { DataViewFoldGroup } from "@plugins/primitives/plugins/data-view/core";
@@ -103,12 +104,13 @@ const withoutCount = ({
 
 /**
  * The same while Mail sorting is on: the Inbox folds into bundles,
- * Upcoming joins right after it, and each built-in bundle is a view of its
- * own (the sidebar's Bundles).
+ * Upcoming and Pending (the Inbox's mail not sorted yet) join right after
+ * it, and each built-in bundle is a view of its own (the sidebar's Bundles).
  */
 const BUILT_IN_VIEWS_SORTING: readonly DataViewLockedView[] = [
   withoutCount(MAIL_INBOX_VIEW_SORTED),
   withoutCount(MAIL_UPCOMING_VIEW),
+  withoutCount(MAIL_PENDING_VIEW),
   ...BUILT_IN_VIEWS.slice(1),
   ...MAIL_BUNDLE_VIEWS.map(withoutCount),
 ];
@@ -225,8 +227,13 @@ export function MailScreen(): ReactNode {
   if (labelOfView(activeViewId) !== null && mailboxes.kind === "loading") {
     return <Loading variant="rows" count={8} />;
   }
-  // Upcoming named by the URL waits for the sorting switch the same way.
-  if (activeViewId === MAIL_UPCOMING_VIEW.id && sorting === "loading") {
+  // Upcoming and Pending named by the URL wait for the sorting switch the
+  // same way.
+  if (
+    (activeViewId === MAIL_UPCOMING_VIEW.id ||
+      activeViewId === MAIL_PENDING_VIEW.id) &&
+    sorting === "loading"
+  ) {
     return <Loading variant="rows" count={8} />;
   }
   // The pane has no chrome (the sidebar names the view), so it opens its own
@@ -379,7 +386,12 @@ export function ThreadsSource({
     errorState: refusalState,
     selectedRowId: openThreadId,
     rowActivation: (t) => threadLink(t.id),
-    emptyState: <EmptyMail inbox={activeViewId === MAIL_INBOX_VIEW.id} />,
+    emptyState: (
+      <EmptyMail
+        inbox={activeViewId === MAIL_INBOX_VIEW.id}
+        pending={activeViewId === MAIL_PENDING_VIEW.id}
+      />
+    ),
     itemActions: ThreadItemActions,
     selection,
     headerActions: doneAllAction,
@@ -425,8 +437,14 @@ function refusalState(failure: DataViewReadFailure): ReactNode | undefined {
   return <MailProviderConnect message={error.message} />;
 }
 
-/** Ready, and no thread: the Inbox is done; any other view is empty. */
-function EmptyMail({ inbox }: { inbox: boolean }): ReactNode {
+/** Ready, and no thread: the Inbox is done, Pending all sorted; any other view is empty. */
+function EmptyMail({
+  inbox,
+  pending,
+}: {
+  inbox: boolean;
+  pending: boolean;
+}): ReactNode {
   return (
     <Center axis="horizontal" className="py-2xl">
       <Stack gap="lg" align="center">
@@ -441,10 +459,16 @@ function EmptyMail({ inbox }: { inbox: boolean }): ReactNode {
           />
         ) : null}
         <Stack gap="2xs" align="center">
-          <Text variant="heading">{inbox ? "All done" : "Nothing here"}</Text>
+          <Text variant="heading">
+            {inbox ? "All done" : pending ? "All sorted" : "Nothing here"}
+          </Text>
           {inbox ? (
             <Text variant="body" tone="faint">
               Nothing needs you right now.
+            </Text>
+          ) : pending ? (
+            <Text variant="body" tone="faint">
+              Every mail in the Inbox has been sorted.
             </Text>
           ) : null}
         </Stack>

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
 import { db } from "@plugins/database/server";
 import { candidateClause } from "./candidate-clause";
@@ -262,7 +262,10 @@ async function rowsOf(
  * thread is in a built-in bundle, or needs you, only through a SORTED
  * message saying so — so a root conjunct `bundle = X` / `bundle in [X…]`
  * (built-in bundles) or `needsYou = true` names its candidates in
- * `mail_message_sorts`. A bundled label's value (read from the thread's
+ * `mail_message_sorts`. A thread is still sorting, or could not be sorted,
+ * only through a message whose sort says so (stage 1 writes a row for every
+ * sortable message it sees), so `sortState` = sorting / failed (Pending)
+ * names its candidates too. A bundled label's value (read from the thread's
  * labels, not stored) and every other residual: `null`, any thread may.
  */
 async function candidatesOf(
@@ -274,23 +277,26 @@ async function candidatesOf(
   // Sorting off: no row has a needs-you or a bundle to pass.
   if (!sortingEnabled()) return [];
   const s = _mailMessageSorts;
+  if (named.kind === "states") {
+    return threadIdsWhere(accountId, inArray(s.state, named.values));
+  }
   return threadIdsWhere(
     accountId,
-    named.kind === "needs"
-      ? eq(s.needs, true)
-      : inArray(s.bundle, named.values),
+    and(
+      eq(s.state, "sorted"),
+      named.kind === "needs"
+        ? eq(s.needs, true)
+        : inArray(s.bundle, named.values),
+    )!,
   );
 }
 
-async function threadIdsWhere(
-  accountId: string,
-  cond: ReturnType<typeof eq>,
-): Promise<string[]> {
+async function threadIdsWhere(accountId: string, cond: SQL): Promise<string[]> {
   const s = _mailMessageSorts;
   const rows = await db
     .selectDistinct({ threadId: s.threadId })
     .from(s)
-    .where(and(eq(s.accountId, accountId), eq(s.state, "sorted"), cond));
+    .where(and(eq(s.accountId, accountId), cond));
   return rows.map((r) => r.threadId);
 }
 

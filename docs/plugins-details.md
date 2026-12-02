@@ -8955,6 +8955,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MAIL_INBOX_MAILBOXES`
               - `MAIL_INBOX_VIEW`
               - `MAIL_INBOX_VIEW_SORTED`
+              - `MAIL_PENDING_VIEW`
               - `MAIL_THREADS_SOURCE`
               - `MAIL_TUCKED_VIEWS`
               - `MAIL_UPCOMING_SOURCE`
