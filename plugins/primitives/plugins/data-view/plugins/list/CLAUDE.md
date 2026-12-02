@@ -208,7 +208,9 @@ read can grow), the surface's `foldBy.renderSummary`, the first member's
 trailing fields (the list's aligned slots) and a chevron — or, for a surface
 drawing its rows itself, `foldBy.renderRow(group, { open })`, its body in the
 rows' own layout, so the fold row lines up with them. A press toggles
-`foldGroupExpandKey(…)` in the view's expand map; open, its members are drawn
+`foldGroupExpandKey(…)` in the view's expand map — one open at a time:
+opening one closes every other open fold row in the same write (one held
+open by the selection too, through the selection's reveal); open, its members are drawn
 beneath it, indented, a hairline above each, folding with `FoldMotion` (no
 rank, no drag), ending in "Open <value> as a view" when `foldBy.openAsView`
 is given and the count is a lower bound. `foldBy.renderActions(group)` is its

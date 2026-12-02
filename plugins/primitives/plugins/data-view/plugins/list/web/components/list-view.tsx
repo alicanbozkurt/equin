@@ -591,6 +591,31 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       )
     );
   };
+  // A fold row's press. Opening one closes every other open fold row in the
+  // same write (one bundle open at a time) — those open by the expand map
+  // and the one open because it holds the selected row alike: the write goes
+  // through the selection's reveal, so that one folds too.
+  const toggleFold = useEventCallback(
+    (entry: DataViewRowEntry<unknown>, open: boolean) => {
+      const foldGroup = entry.foldGroup;
+      if (!foldGroup) throw new Error("data-view list: not a fold row");
+      const key = foldGroupExpandKey(foldGroup.fieldId, foldGroup.valueKey);
+      const changes = [{ id: key, expanded: !open }];
+      if (!open) {
+        for (const section of sections) {
+          for (const other of section.entries) {
+            const g = other.foldGroup;
+            if (!g || other.key === entry.key || !foldOpen(other)) continue;
+            changes.push({
+              id: foldGroupExpandKey(g.fieldId, g.valueKey),
+              expanded: false,
+            });
+          }
+        }
+      }
+      setExpanded(changes);
+    },
+  );
   // The rows as painted, per section: a `"between"` drop's gap is spelled by
   // the row above it, so the gap between two rows is one target and one line.
   const sequence = useMemo<RowDndSequence<unknown>>(
@@ -927,10 +952,6 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   ): ReactNode => {
     const foldGroup = entry.foldGroup;
     if (foldGroup) {
-      const expandKey = foldGroupExpandKey(
-        foldGroup.fieldId,
-        foldGroup.valueKey,
-      );
       const open = foldOpen(entry);
       return (
         <FoldRow
@@ -938,9 +959,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
           entry={entry}
           group={foldGroup}
           open={open}
-          onToggle={() =>
-            config.setExpanded([{ id: expandKey, expanded: !open }])
-          }
+          onToggle={() => toggleFold(entry, open)}
           foldBy={foldBy}
           // The newest member's trailing fields, in the aligned slots: when
           // the value last had a row (a feed's time).
