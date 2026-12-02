@@ -369,4 +369,40 @@ describe("Row — a body holding controls (`bodyControls`)", () => {
     );
     expect(screen.getByRole("link", { name: "file" })).toBeTruthy();
   });
+
+  // The same part drawn in a row and elsewhere (Mail's "sorting…" mark in a
+  // list row and in the reader, report-1796214426-p9ma47): under no row it
+  // is its content, never a crash.
+  it("draws an island under no row as its content", () => {
+    render(
+      <div>
+        <RowIsland presses="row">
+          <span>sorting…</span>
+        </RowIsland>
+        <RowIsland>
+          <a href="/f">file</a>
+        </RowIsland>
+      </div>,
+    );
+    expect(screen.getByText("sorting…")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "file" })).toBeTruthy();
+  });
+
+  it("keeps a control island's click its own under no row (a table cell)", () => {
+    const onCell = vi.fn();
+    render(
+      <div onClick={onCell}>
+        <RowIsland>
+          <button type="button">file</button>
+        </RowIsland>
+        <RowIsland presses="row">
+          <span>+2</span>
+        </RowIsland>
+      </div>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "file" }));
+    expect(onCell).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("+2"));
+    expect(onCell).toHaveBeenCalledTimes(1);
+  });
 });

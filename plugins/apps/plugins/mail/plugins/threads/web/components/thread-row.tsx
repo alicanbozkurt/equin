@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { RowIsland } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -158,9 +158,7 @@ export function ThreadRow({
   // makes for the rows on screen (`MAIL_FILES_FIELD`).
   const files =
     thread.attachments.length > 0 || thread.hasAttachment ? (
-      <InRowBody.Provider value>
-        <RowReadCell field={MAIL_FILES_FIELD} row={thread} />
-      </InRowBody.Provider>
+      <RowReadCell field={MAIL_FILES_FIELD} row={thread} />
     ) : null;
   // Its sort and fact in plain grey before the labels ("sorting…", a code
   // in use, an amount due, a date, a parcel's steps…): `mail/facts`.
@@ -271,19 +269,6 @@ export const MAIL_FILES_FIELD: FieldDef<MailThreadRow> = {
   }),
 };
 
-/** Whether the files are drawn in the list's row body (`ThreadRow`), where they are its `RowIsland`s. */
-const InRowBody = createContext(false);
-
-/** A table cell's stand-in for `RowIsland`: the content, as is. */
-function Bare({
-  children,
-}: {
-  children: ReactNode;
-  presses?: "row";
-}): ReactNode {
-  return children;
-}
-
 /** A thread's files, as its row shows them (see {@link MAIL_FILES_FIELD}). */
 function ThreadFiles({
   thread,
@@ -292,10 +277,8 @@ function ThreadFiles({
   thread: MailThreadRow;
   read: EnrichmentRead;
 }): ReactNode {
-  // In the list's row body, the parts that take their own presses (the
-  // chip's link) or carry a tooltip are its islands; a table cell is no row
-  // body, and draws them bare.
-  const Island = useContext(InRowBody) ? RowIsland : Bare;
+  // The parts that take their own presses (the chip's link) or carry a
+  // tooltip are islands: of the list's row body, or plain in a table cell.
   const files = thread.attachments;
   // As many chips as the row has room for, then how many more: one line
   // stacked under the subject (the reader open beside the list), the room a
@@ -310,7 +293,7 @@ function ThreadFiles({
         total={thread.attachmentCount}
         className="max-w-[13rem] gap-xs @max-[640px]/thread:max-w-none"
         more={(hidden) => (
-          <Island presses="row">
+          <RowIsland presses="row">
             <Text
               variant="caption"
               tone="faint"
@@ -322,20 +305,20 @@ function ThreadFiles({
             >
               +{hidden}
             </Text>
-          </Island>
+          </RowIsland>
         )}
       >
         {files.map((file) => (
-          <Island key={`${file.messageId}/${file.partId}`}>
+          <RowIsland key={`${file.messageId}/${file.partId}`}>
             <MailFileChip threadId={thread.id} attachment={file} />
-          </Island>
+          </RowIsland>
         ))}
       </FitRow>
     );
   }
   if (!thread.hasAttachment) return null;
   return (
-    <Island presses="row">
+    <RowIsland presses="row">
       <Icon
         icon={attachIcon}
         className={cn(
@@ -348,7 +331,7 @@ function ThreadFiles({
         // being read now.
         title={thread.enriched ? undefined : pendingTitle(read)}
       />
-    </Island>
+    </RowIsland>
   );
 }
 

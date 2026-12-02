@@ -25,9 +25,9 @@ const attachIcon = symbol("attach-file");
  * file (`useOpensInPane`): a file the viewer shows (or an attached message) in
  * the attachment pane alone, beside the list — not inside its thread: the
  * chip is a way to the file, the row itself the way to the thread — and
- * anything else downloaded. Inside a list row it must sit in a `RowIsland` of
+ * anything else downloaded. It sits in a `RowIsland`: in a list row, one of
  * a row whose body holds controls (`bodyControls`), never inside the row's own
- * link.
+ * link; in a table cell, a plain one.
  */
 export function MailFileChip({
   threadId,

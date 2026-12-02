@@ -662,6 +662,13 @@ interface RowBodyValue {
 
 const RowBodyContext = createContext<RowBodyValue | null>(null);
 
+/** Under no row: nothing to hand a press to, so an island is a plain row's. */
+const NO_ROW: RowBodyValue = {
+  kind: "plain",
+  disabled: false,
+  control: { current: null },
+};
+
 /**
  * A part of a row's body that takes the pointer itself.
  *
@@ -676,6 +683,11 @@ const RowBodyContext = createContext<RowBodyValue | null>(null);
  * Legal only where the body is not inside the row's control: a `bodyControls`
  * row, or a row with no control. In a clickable row without `bodyControls` it
  * throws — the island would be nested in the row's link or button.
+ *
+ * Drawn under no row at all (the same mark in a reader, a table cell), there
+ * is no row to take the pointer back from: it draws its content as a plain
+ * row's island does, so a part shared by a row and a non-row surface needs
+ * no second spelling.
  */
 export function RowIsland({
   children,
@@ -686,10 +698,7 @@ export function RowIsland({
   className?: string;
   presses?: "island" | "row";
 }): React.ReactNode {
-  const body = useContext(RowBodyContext);
-  if (body === null) {
-    throw new Error("RowIsland: drawn outside a Row's body.");
-  }
+  const body = useContext(RowBodyContext) ?? NO_ROW;
   if (body.kind === "control") {
     throw new Error(
       "RowIsland: in a clickable Row whose body is inside its control, so the " +

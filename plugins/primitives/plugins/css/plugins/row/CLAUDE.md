@@ -33,8 +33,11 @@ middle- / ⌘-click and Enter are the control's own. An island takes the pointer
 back. By default it is a control, and its click and press never reach the row.
 `presses="row"` is for content that only needs the hover (a `title` tooltip, a
 truncated `Text`): its click and middle-click are re-dispatched on the row's
-control. A `RowIsland` in a clickable row without `bodyControls` throws. In a
-DataView list, `bodyControls` is the list option of the same name.
+control. A `RowIsland` in a clickable row without `bodyControls` throws. Under
+no row at all (the same part drawn in a reader or a table cell) it is a plain
+island — its content — so a part shared with a non-row surface needs no second
+spelling. In a DataView list, `bodyControls` is the list option of the same
+name.
 
 "Presentational" bans nested **click targets**, not hover. A clickable row's body
 may hold hover-driven affordances — a tooltip trigger, a CSS `group-hover`
