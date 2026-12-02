@@ -108,6 +108,13 @@ const blocksEntity = defineEntity(
         t.rank,
       ),
       index("page_blocks_page_id_idx").on(t.pageId),
+      // The live blocks of one TYPE on a page: the instructions lookup's seek for
+      // the cards and link-to-page blocks on each page of a chain (`instructions`'
+      // `instructionsInScope`), where `page_id` alone reads every block of the
+      // page off the heap to find the one or two of that type.
+      index("page_blocks_page_type_live_idx")
+        .on(t.pageId, t.type)
+        .where(sql`deleted_at IS NULL`),
       // One level of the page TREE (`pagesTree`, a window): the live pages of a
       // `pageId` group in `doc_rank` order — the read every open sidebar node
       // and the root level page through, and its `:ancestors` walk up `page_id`.

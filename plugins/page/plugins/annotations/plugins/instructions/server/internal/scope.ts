@@ -76,29 +76,41 @@ function hiddenCandidates(): SQL {
   const isHuman =
     human.length === 0
       ? sql`false`
-      : sql`p.type IN (${sql.join(
+      : sql`a.type IN (${sql.join(
           human.map((t) => sql`${t}`),
           sql`, `,
         )})`;
   return sql`
     anc AS (
-      SELECT c.id AS candidate_id, c.parent_id AS ancestor_id, c.page_id AS stop_id, 1 AS steps
+      SELECT c.id AS candidate_id, p.type, p.parent_id, c.page_id AS stop_id, 1 AS steps
       FROM placements c
+      CROSS JOIN LATERAL (${rowById(sql`c.parent_id`)}) p
       WHERE c.parent_id IS NOT NULL AND c.parent_id IS DISTINCT FROM c.page_id
       UNION ALL
-      SELECT a.candidate_id, p.parent_id, a.stop_id, a.steps + 1
+      SELECT a.candidate_id, p.type, p.parent_id, a.stop_id, a.steps + 1
       FROM anc a
-      JOIN page_blocks p ON p.id = a.ancestor_id
-      WHERE p.parent_id IS NOT NULL
-        AND p.parent_id IS DISTINCT FROM a.stop_id
+      CROSS JOIN LATERAL (${rowById(sql`a.parent_id`)}) p
+      WHERE a.parent_id IS NOT NULL
+        AND a.parent_id IS DISTINCT FROM a.stop_id
         AND a.steps < 10000
     ),
     hidden AS (
       SELECT DISTINCT a.candidate_id AS id
       FROM anc a
-      JOIN page_blocks p ON p.id = a.ancestor_id
       WHERE ${isHuman}
     )`;
+}
+
+/**
+ * One `page_blocks` row (`type`, `parent_id`) by primary key, as a LATERAL
+ * subquery an ancestor walk steps through. The `LIMIT 1` (a no-op on a primary
+ * key) keeps the planner from flattening it into a join: a recursive CTE's
+ * worktable is estimated at ten times its seed, so a flattened step was planned
+ * as a hash join over a sequential scan of the whole table. The walk visits a
+ * handful of rows; each step must stay one index probe.
+ */
+function rowById(id: SQL): SQL {
+  return sql`SELECT p.type, p.parent_id FROM page_blocks p WHERE p.id = ${id} LIMIT 1`;
 }
 
 /**
@@ -133,9 +145,13 @@ const IS_INSTRUCTIONS_PAGE = sql`(b.type = ${PAGE_BLOCK_TYPE} AND b.data->>'inst
  * since deliveries are keyed by block id. Within one covered page, cards come
  * before pages, then sibling order.
  *
- * Bounded by the chain: every candidate filter is `page_id ∈ chain` (the
- * `page_blocks_page_id_idx` seek) or `id ∈ chain`; a link's target is a primary
- * key lookup.
+ * Bounded by the chain: every candidate is reached FROM a chain page — a seek
+ * of `page_blocks_page_type_live_idx` on `(page_id, type)` per page, or the
+ * page's own row — and a link's target and every step of the human-audience
+ * walk are primary key lookups. Spelled as joins driven by `chain` rather than
+ * `page_id IN (SELECT … FROM chain)` under an `OR`: that form was planned as
+ * three sequential scans of the whole table (report-1796186322-cqe7yo, 1.4–2.1 s
+ * on a loaded host), as the planner cannot seek an `OR` of `IN`-subqueries.
  *
  * Throws nothing for an unknown or trashed page: its chain is empty, so nothing
  * covers it — the caller has already resolved `pageId` from a live block.
@@ -162,22 +178,27 @@ export async function instructionsInScope(
         SELECT b.id, b.type, b.rank, b.data,
           ${COVERS_PAGE_ID} AS covers_page_id,
           b.id AS anchor_id
-        FROM page_blocks b
-        WHERE b.deleted_at IS NULL AND (
-          (b.type = ${instructionsBlock.type} AND b.page_id IN (SELECT id FROM chain))
-          OR (${IS_INSTRUCTIONS_PAGE} AND (
-            b.page_id IN (SELECT id FROM chain) OR b.id IN (SELECT id FROM chain)
-          ))
-        )
+        FROM chain ch
+        JOIN page_blocks b ON b.page_id = ch.id
+        WHERE b.deleted_at IS NULL
+          AND b.type IN (${instructionsBlock.type}, ${PAGE_BLOCK_TYPE})
+          AND (b.type = ${instructionsBlock.type} OR ${IS_INSTRUCTIONS_PAGE})
+        UNION ALL
+        SELECT b.id, b.type, b.rank, b.data,
+          ${COVERS_PAGE_ID} AS covers_page_id,
+          b.id AS anchor_id
+        FROM chain ch
+        JOIN page_blocks b ON b.id = ch.id
+        WHERE ${IS_INSTRUCTIONS_PAGE}
         UNION ALL
         SELECT b.id, b.type, l.rank, b.data,
           l.page_id AS covers_page_id,
           l.id AS anchor_id
-        FROM page_blocks l
+        FROM chain ch
+        JOIN page_blocks l ON l.page_id = ch.id
         JOIN page_blocks b ON b.id = l.data->>'pageId'
         WHERE l.deleted_at IS NULL
           AND l.type = ${pageLinkBlock.type}
-          AND l.page_id IN (SELECT id FROM chain)
           AND b.deleted_at IS NULL
           AND ${IS_INSTRUCTIONS_PAGE}
       ),
