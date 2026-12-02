@@ -26,6 +26,9 @@ export class BackendHoldError extends Error {
   }
 }
 
+/** How long a deploy start may take to answer (the gateway waits for its boot). */
+const RESTART_BOUND_MS = 180_000;
+
 const gatewayWorktreeUrl = (
   ns: Namespace,
   port: number,
@@ -112,20 +115,69 @@ export async function holdBackendDown(
  * failure is thrown.
  */
 export async function startBackend(backend: HeldBackend): Promise<void> {
-  const ns = backend.namespace;
+  const r = await postRestart(
+    backend.namespace,
+    backend.gatewayPort,
+    "replaced data",
+  );
+  if (r.kind === "timed-out")
+    throw new BackendHoldError(
+      `the backend of "${backend.namespace}" did not answer its start on its replaced data within ${Math.round(r.afterMs / 1000)} s.`,
+    );
+}
+
+/** What a deploy start of a namespace's backend did (`restartBackend`). */
+export type BackendRestart =
+  /** A backend of this checkout's code booted and took over. */
+  | { readonly kind: "restarted" }
+  /** No gateway answered: no backend runs, and none was started. */
+  | { readonly kind: "gateway-down" }
+  /** The gateway has no such namespace (never built): nothing was started. */
+  | { readonly kind: "not-registered" }
+  /**
+   * No answer within the bound: the boot may still be running (a deploy
+   * start boots at background priority) and commit later — or not.
+   */
+  | { readonly kind: "timed-out"; readonly afterMs: number };
+
+/**
+ * A deploy start of the namespace's backend on its checkout's current code,
+ * without stopping it first: the gateway boots a new backend beside the one
+ * serving (or cold-starts one when none runs), swaps to it once it is ready
+ * and only then answers — so its boot hooks (the schema layer, as the
+ * database's owner) have committed when this returns. What `./equin build`'s
+ * restart step does, minus the build. A boot that fails leaves the old
+ * backend serving and is thrown (`BackendHoldError`, with the gateway's
+ * reason).
+ */
+export async function restartBackend(
+  ns: Namespace,
+  gatewayPort: number,
+): Promise<BackendRestart> {
+  return postRestart(ns, gatewayPort, "current code");
+}
+
+async function postRestart(
+  ns: Namespace,
+  gatewayPort: number,
+  onto: string,
+): Promise<BackendRestart> {
   let resp: Response;
   try {
-    resp = await fetch(gatewayWorktreeUrl(ns, backend.gatewayPort, "restart"), {
+    resp = await fetch(gatewayWorktreeUrl(ns, gatewayPort, "restart"), {
       method: "POST",
-      signal: awakeTimeoutSignal(180_000),
+      signal: awakeTimeoutSignal(RESTART_BOUND_MS),
     });
   } catch (err) {
-    if (err instanceof TypeError) return; // gateway down: spawns on first request
+    if (err instanceof TypeError) return { kind: "gateway-down" }; // spawns on first request
+    if (err instanceof DOMException && err.name === "TimeoutError")
+      return { kind: "timed-out", afterMs: RESTART_BOUND_MS };
     throw err;
   }
-  if (resp.ok || resp.status === 404) return;
+  if (resp.ok) return { kind: "restarted" };
+  if (resp.status === 404) return { kind: "not-registered" };
   throw new BackendHoldError(
-    `the backend of "${ns}" failed to boot on its replaced data ` +
+    `the backend of "${ns}" failed to boot on its ${onto} ` +
       `(gateway ${resp.status}: ${(await resp.text()).trim()}).`,
   );
 }

@@ -42,6 +42,7 @@ import {
   type KnownTestReport,
 } from "@plugins/debug/plugins/tests/plugins/failing-report/cli";
 import { withScratchCheckout } from "./scratch-checkout";
+import { describePending, schemaStateOf, settleWorktreeSchema } from "./schema";
 import {
   affectedTests,
   describeIntermittence,
@@ -88,7 +89,7 @@ function minutes(ms: number): string {
 async function runTests(
   root: AppPath,
   files: readonly string[],
-): Promise<{ ran: true } | { ran: false; exitCode: number }> {
+): Promise<{ ran: true } | { ran: false; why: string }> {
   console.log(`\n$ (${root}) ./${CLI_NAME} test <${files.length} files>`);
   // Never the call hand-off: the gate waits for the verdict itself, and
   // a handed-off run would exit before it had one.
@@ -106,7 +107,10 @@ async function runTests(
     { cwd: root, env },
   );
   if (exitCode === 0 || exitCode === TESTS_FAILED_EXIT) return { ran: true };
-  return { ran: false, exitCode };
+  return {
+    ran: false,
+    why: `\`./${CLI_NAME} test\` could not run the affected tests (exit ${exitCode}) — see its output above.`,
+  };
 }
 
 /**
@@ -116,14 +120,29 @@ async function runTests(
  * verdicts by, so the judgement then rests on the base itself. `slug` is the
  * checkout's namespace, which its run's records carry: the gate judges on
  * those alone.
+ *
+ * Its database is a fork of main's, whose ledger is main's last boot's: it
+ * holds the merge base's migrations unless main's build has not applied them
+ * yet (or failed to). A run on a database missing some would read a failure
+ * of the base's SCHEMA as the base's code failing — settling a break this
+ * change made as "already failing" — so it is not made.
  */
 async function runAtCommit(
   root: AppPath,
   commit: string,
   files: readonly string[],
-): Promise<{ ran: true; slug: string } | { ran: false; exitCode: number }> {
+): Promise<{ ran: true; slug: string } | { ran: false; why: string }> {
   return withScratchCheckout(root, commit, async (dir) => {
     const slug = await checkoutNamespace(dir);
+    const schema = await schemaStateOf(dir);
+    if (schema.kind === "behind")
+      return {
+        ran: false,
+        why:
+          `the merge base's checkout got a fork of main's database, which lacks ${describePending(schema.pending)} ` +
+          `of the merge base's code — main's build has not applied them (still running, or failed: see the Deploy app), ` +
+          `so a run there cannot tell whether these tests already failed. Re-run ./${CLI_NAME} push once main's build has succeeded.`,
+      };
     const r = await runTests(dir, files);
     return r.ran ? { ran: true, slug } : r;
   });
@@ -235,8 +254,15 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
   );
   if (toRun.length === 0) return { ok: true };
 
+  // The tests that drive this checkout's database must see HEAD's schema,
+  // not the one its last build left (./schema.ts).
+  const schema = await settleWorktreeSchema(root);
+  if (!schema.ok)
+    return refuseUnrun(
+      `this checkout's database lacks migrations of the code being pushed, so its tests would run on an older schema: ${schema.why}`,
+    );
   const first = await runTests(root, toRun);
-  if (!first.ran) return refuseUnrun(first.exitCode);
+  if (!first.ran) return refuseUnrun(first.why);
   const firstRun = await newRunsAt(headTree, opIdsOf(records), mainSlug);
   const missing: string[] = [];
   const failing: Failing[] = [];
@@ -279,7 +305,7 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
       mergeBase,
       unsettled.map((f) => f.file),
     );
-    if (!atBase.ran) return refuseUnrun(atBase.exitCode);
+    if (!atBase.ran) return refuseUnrun(atBase.why);
     // Only the run just made, in the scratch checkout: an older verdict at
     // the same digest may be another host state's and would outvote it, and
     // another checkout's run finishing meanwhile (a flaky failure at the base,
@@ -329,7 +355,7 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
   for (const s of suspects) {
     records = await readTestRunRecords();
     const again = await runTests(root, [s.file]);
-    if (!again.ran) return refuseUnrun(again.exitCode);
+    if (!again.ran) return refuseUnrun(again.why);
     const alone = (await newRunsAt(headTree, opIdsOf(records), mainSlug)).at(
       s.file,
       head.get(s.file)!,
@@ -366,7 +392,7 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
       for (let i = 0; i < INTERMITTENT_RERUNS; i++) {
         records = await readTestRunRecords();
         const again = await runTests(root, [c.file]);
-        if (!again.ran) return refuseUnrun(again.exitCode);
+        if (!again.ran) return refuseUnrun(again.why);
         const v = (await newRunsAt(headTree, opIdsOf(records), mainSlug)).at(
           c.file,
           head.get(c.file)!,
@@ -597,9 +623,7 @@ function newFlakeCases(f: Failing): string[] {
   return f.headCases.filter((c) => !seen.has(c)).slice(0, 10);
 }
 
-function refuseUnrun(exitCode: number): TestGateResult {
-  console.error(
-    `\nPush refused by the test gate: \`./${CLI_NAME} test\` could not run the affected tests (exit ${exitCode}) — see its output above.`,
-  );
+function refuseUnrun(why: string): TestGateResult {
+  console.error(`\nPush refused by the test gate: ${why}`);
   return { ok: false };
 }

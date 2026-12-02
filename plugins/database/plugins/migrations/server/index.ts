@@ -24,7 +24,10 @@ export {
   recordSchemaLayerStamp,
   SCHEMA_STAMPED_CHANNEL,
 } from "./internal/layer-stamp";
-export { verifySchemaLayer } from "./internal/layer-verify";
+export {
+  pendingMigrationFiles,
+  verifySchemaLayer,
+} from "./internal/layer-verify";
 export { SchemaStampPart } from "./internal/stamp-part";
 export type { SchemaStampPartSpec } from "./internal/stamp-part";
 export type { SchemaLayerCheck } from "./internal/layer-verify";

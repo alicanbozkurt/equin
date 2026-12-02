@@ -720,6 +720,7 @@ only agreement that matters.
     - `migrationsFrom`
     - `MigrationSource`
     - `migrationsReady`
+    - `pendingMigrationFiles`
     - `planSchemaSteps`
     - `recordSchemaLayerStamp`
     - `SCHEMA_STAMPED_CHANNEL`
@@ -849,6 +850,7 @@ only agreement that matters.
     - `database/migrations/schema-question`
     - `framework/browser-server/bun-host`
     - `framework/cli/migrations`
+    - `framework/cli/push/test-gate`
     - `framework/cli/regen-migrations`
     - `infra/jobs`
 - Exemptions:

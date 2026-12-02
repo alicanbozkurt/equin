@@ -47,7 +47,7 @@ export async function verifySchemaLayer(
   opts: { readonly partial: boolean },
 ): Promise<SchemaLayerCheck> {
   const expected = schemaLayerStamp(migrations, inputs);
-  const pending = await pendingMigrations(db, migrations);
+  const pending = await pendingMigrationFiles(db, migrations);
   if (pending.length > 0) {
     return {
       kind: "not-ready",
@@ -73,7 +73,15 @@ export async function verifySchemaLayer(
   };
 }
 
-async function pendingMigrations(
+/**
+ * The migrations of `migrations` (a checkout's code) its database's ledger
+ * does not hold yet, as its owner's next boot would plan them (the last
+ * group's contract deferred, so a contract only that boot leaves pending is
+ * not counted). Every migration when there is no ledger. One read, no lock
+ * beyond ACCESS SHARE on the ledger, no DDL — so a process that does not own
+ * the database (a verifier, the push's test gate) can ask.
+ */
+export async function pendingMigrationFiles(
   db: NodePgDatabase,
   migrations: readonly Migration[],
 ): Promise<string[]> {

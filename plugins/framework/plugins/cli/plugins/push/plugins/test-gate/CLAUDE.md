@@ -20,7 +20,27 @@ Agents run the tests they think of; nothing ran the tests the change reached.
 3. **Reuse**: a file whose newest conclusive verdict at its HEAD digest — any
    checkout's harvested run, usually the agent's own — is a pass that ran at
    least one case is not run again.
-4. **One `./equin test <files>`** over the rest. Its results are read back from
+4. **The worktree's database is set up for HEAD's code first**
+   (`cli/internal/schema.ts`). Suites that drive the checkout's own database
+   run on whatever schema it holds, and only its owner — the serving
+   backend, at boot — sets it up, so it holds the migrations of the code its
+   backend last booted. On 2026-12-01 a push rebased onto a main that added
+   `task_handoffs`, take.test.ts failed with `relation "task_handoffs" does
+   not exist`, and the gate blamed the change (task-1796166527-kvarst). Now
+   when the ledger lacks a migration of HEAD's files (`pendingMigrationFiles`,
+   the boot verifier's read), the gate restarts the checkout's backend
+   (`restartBackend`: a deploy start, `./equin build`'s restart step without
+   the build). It boots HEAD's code, its schema layer applies them as the
+   owner (the last contract deferred, as always), and it answers once that
+   committed. The gate never runs the migration runner itself: it does not
+   own a database a backend serves. Whatever the restart answered (a late or
+   ambiguous answer included), the ledger read again decides. Refused only
+   when the migrations are still missing then: no backend registered (never
+   built: run `./equin build`), the gateway down (the user's `./equin start`),
+   or HEAD's backend failing to boot here. Side effect: the push leaves the
+   worktree's backend on HEAD's code while its web dist stays the last
+   build's.
+5. **One `./equin test <files>`** over the rest. Its results are read back from
    the harvest (`test-runs` records), never from its exit code: the new records
    whose `treeHash` is HEAD's tree (the run it led, or the identical in-flight
    run it joined). A file with no such verdict, or a `not-loaded` one (the
@@ -29,7 +49,7 @@ Agents run the tests they think of; nothing ran the tests the change reached.
    cases (every case skipped here) is accepted at HEAD but never reused.
    An unreadable file in the shared records dir is named and left out, so one
    truncated write cannot refuse every push on the machine.
-5. **Each failing file is judged** (`judgeFailure` from
+6. **Each failing file is judged** (`judgeFailure` from
    `test/plugins/main-standing` — the one notion of "already failing on main",
    shared with `./equin test`; per file, never per case):
    - not at the merge base → new;
@@ -59,11 +79,16 @@ Agents run the tests they think of; nothing ran the tests the change reached.
      The checkout gets a database forked from main's (`./equin db fork`, as
      every agent worktree starts with), so suites that drive the checkout's
      own database do not fail there for want of one; its namespace is stamped
-     first, so a killed push leaves it to the worktree reaper. Still no
+     first, so a killed push leaves it to the worktree reaper. That fork holds
+     main's last boot's ledger: when it lacks a migration of the merge base
+     (main's build has not applied it yet, or failed), the run is not made —
+     a failure of the base's schema would settle a break this change made as
+     "already failing" — and the push is refused, saying to re-run once main's
+     build succeeded. Still no
      verdict (`NO VERDICT AT THE MERGE BASE`) refuses the push. Because that
      checkout's environment is fresh, a failure there settles the file as
      pre-existing only when it failed every case that fails here; a case
-     failing only here makes it a suspect (step 6).
+     failing only here makes it a suspect (step 7).
    Main's own newest verdict at another digest (`judgeFailure`'s last rung,
    `restsOnMergeBase` false) never decides here: on 2026-11-23 the idle
    runner's last verdicts were from 11-21, two breakages had landed since,
@@ -71,12 +96,12 @@ Agents run the tests they think of; nothing ran the tests the change reached.
    Pre-existing failures are printed loudly, with main's `test-failing` report
    (and task, if any) for each (`standingLines`) and any failing case no run on
    main saw fail — a warning, not a refusal.
-6. **Each suspect runs again on its own** (its own runner process). Passing
+7. **Each suspect runs again on its own** (its own runner process). Passing
    there = another file's state leaked into it in the shared bun process: a
    warning, not a refusal (both verdicts are harvested, so Debug → Tests shows
    it flaky). Failing again = refused, with the command that reproduces it —
-   unless step 7 shows it a known flake.
-7. **A known flake is not refused on two runs** (`core/internal/intermittent.ts`).
+   unless step 8 shows it a known flake.
+8. **A known flake is not refused on two runs** (`core/internal/intermittent.ts`).
    When main already knows the file fails sometimes at the base's code (its
    `test-failing` report is `open` / `regressed`, or a run at the merge-base
    digest recorded a failure), the gate's one passing base run proves little.
@@ -107,6 +132,17 @@ a cap would let exactly the wide changes through untested.
   batch-only failure of those files: warned, not refused.
 - A change that makes a known-flaky file fail MORE often passes when one
   rerun passes (warned); the flake's report task owns it.
+- Only migrations are compared. The derived layer (views, rollups,
+  triggers) a restart also rebuilds is not checked on its own: a worktree
+  whose ledger matches HEAD but whose views are an older build's (main
+  changed a view, no migration) still runs on them.
+- The last migration group's contract (a dropped column, a new constraint)
+  runs only after the restarted backend's predecessor drained, so it may not
+  have run when the tests start: a test of exactly that contract can still
+  fail at HEAD for the schema. The ledger read counts it as applied, as boot's
+  own verifier does.
+- The merge base's fork may hold migrations main gained after the merge base
+  (main moved while the gate ran): a superset, which the base's code ignores.
 - `--from-main` is not gated.
 
 <!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->

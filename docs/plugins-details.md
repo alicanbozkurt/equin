@@ -28319,6 +28319,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `migrationsFrom`
           - `MigrationSource`
           - `migrationsReady`
+          - `pendingMigrationFiles`
           - `planSchemaSteps`
           - `recordSchemaLayerStamp`
           - `SCHEMA_STAMPED_CHANNEL`
@@ -28448,6 +28449,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database/migrations/schema-question`
           - `framework/browser-server/bun-host`
           - `framework/cli/migrations`
+          - `framework/cli/push/test-gate`
           - `framework/cli/regen-migrations`
           - `infra/jobs`
       - Exemptions:
@@ -43794,10 +43796,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `renderGatewayPortRecord`
               - `servedGatewayPort`
           - Cross-plugin:
-            - Imported by: 40 plugins — full list in [`plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md)
+            - Imported by: 41 plugins — full list in [`plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md)
               - `debug` ×7
+              - `framework` ×7
               - `apps` ×6
-              - `framework` ×6
               - `infra` ×5
               - `conversations` ×3
               - `auth` ×2
@@ -44193,8 +44195,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 92 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
-          - `framework` ×16
+        - Imported by: 93 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+          - `framework` ×17
           - `apps` ×15
           - `debug` ×12
           - `infra` ×12
@@ -45744,19 +45746,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `OP_KINDS`
           - `stripAttemptBranchPrefix`
       - Plugins:
-        - **`backend-hold`** — Backend down before its data: holdBackendDown stops a namespace's backend through the gateway and holds it down (POST /gateway/worktrees/<ns>/stop?hold=1), answering the HeldBackend proof database/admin's dropDatabase / recreateDatabase require for a namespace's database; startBackend cold-starts it again (a deploy start, which releases the hold).
+        - **`backend-hold`** — Backend down before its data: holdBackendDown stops a namespace's backend through the gateway and holds it down (POST /gateway/worktrees/<ns>/stop?hold=1), answering the HeldBackend proof database/admin's dropDatabase / recreateDatabase require for a namespace's database; startBackend cold-starts it again (a deploy start, which releases the hold); restartBackend is that deploy start on a running backend, without the hold — a hot restart onto its checkout's current code, answered once the new backend's boot hooks committed.
           - Cross-plugin:
             - Imported by:
               - `build/serve-composition`
               - `debug/worktree-cleanup`
               - `framework/cli/db`
+              - `framework/cli/push/test-gate`
               - `infra/worktree/reclaim`
           - Exemptions:
             - Exempts itself from: `endpoints:no-raw-json-handlers` — `server/internal/hold.test.ts` (sanctioned)
           - Server:
+            - Exports (types): `BackendRestart`
             - Exports (values):
               - `BackendHoldError`
               - `holdBackendDown`
+              - `restartBackend`
               - `startBackend`
           - Core:
             - Exports (types): `HeldBackend`

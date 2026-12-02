@@ -35,19 +35,22 @@ Callers: composition reset (`build/serve-composition`), namespace reclaim
 
 ## Plugin reference
 
-- Description: Backend down before its data: holdBackendDown stops a namespace's backend through the gateway and holds it down (POST /gateway/worktrees/<ns>/stop?hold=1), answering the HeldBackend proof database/admin's dropDatabase / recreateDatabase require for a namespace's database; startBackend cold-starts it again (a deploy start, which releases the hold).
+- Description: Backend down before its data: holdBackendDown stops a namespace's backend through the gateway and holds it down (POST /gateway/worktrees/<ns>/stop?hold=1), answering the HeldBackend proof database/admin's dropDatabase / recreateDatabase require for a namespace's database; startBackend cold-starts it again (a deploy start, which releases the hold); restartBackend is that deploy start on a running backend, without the hold — a hot restart onto its checkout's current code, answered once the new backend's boot hooks committed.
 - Cross-plugin:
   - Imported by:
     - `build/serve-composition`
     - `debug/worktree-cleanup`
     - `framework/cli/db`
+    - `framework/cli/push/test-gate`
     - `infra/worktree/reclaim`
 - Exemptions:
   - Exempts itself from: `endpoints:no-raw-json-handlers` — `server/internal/hold.test.ts` (sanctioned)
 - Server:
+  - Exports (types): `BackendRestart`
   - Exports (values):
     - `BackendHoldError`
     - `holdBackendDown`
+    - `restartBackend`
     - `startBackend`
 - Core:
   - Exports (types): `HeldBackend`

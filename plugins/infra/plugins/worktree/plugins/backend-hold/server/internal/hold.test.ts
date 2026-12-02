@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { asNamespace } from "@plugins/infra/plugins/namespace/core";
-import { BackendHoldError, holdBackendDown, startBackend } from "./hold";
+import {
+  BackendHoldError,
+  holdBackendDown,
+  restartBackend,
+  startBackend,
+} from "./hold";
 
 const realFetch = globalThis.fetch;
 const calls: string[] = [];
@@ -81,5 +86,39 @@ describe("startBackend", () => {
     const held = await holdBackendDown(ns, 8700);
     gatewayAnswers(() => new Response("boot crashed", { status: 502 }));
     expect(startBackend(held)).rejects.toThrow(/failed to boot/);
+  });
+});
+
+describe("restartBackend", () => {
+  test("deploy-starts the namespace without a hold, and says it restarted", async () => {
+    gatewayAnswers(() => Response.json({ restarted: true }));
+    expect(await restartBackend(ns, 8700)).toEqual({ kind: "restarted" });
+    expect(calls).toEqual([
+      "http://localhost:8700/gateway/worktrees/sonata.att-1-x/restart",
+    ]);
+  });
+
+  test("an unregistered namespace starts nothing", async () => {
+    gatewayAnswers(() => new Response("not found", { status: 404 }));
+    expect(await restartBackend(ns, 8700)).toEqual({ kind: "not-registered" });
+  });
+
+  test("an unreachable gateway starts nothing", async () => {
+    gatewayAnswers(() => {
+      throw new TypeError("fetch failed");
+    });
+    expect(await restartBackend(ns, 8700)).toEqual({ kind: "gateway-down" });
+  });
+
+  test("no answer within the bound is its own outcome, not a throw", async () => {
+    gatewayAnswers(() => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+    expect((await restartBackend(ns, 8700)).kind).toBe("timed-out");
+  });
+
+  test("a boot failure is thrown with the gateway's reason", () => {
+    gatewayAnswers(() => new Response("migration failed", { status: 500 }));
+    expect(restartBackend(ns, 8700)).rejects.toThrow(/migration failed/);
   });
 });
