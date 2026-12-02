@@ -1822,14 +1822,19 @@ function createPaneStore(opts: { live: boolean } = { live: false }): PaneStore {
     if (typeof window === "undefined") return;
     const route = currentSlots();
     const idx = route.findIndex((s) => s.instanceId === instanceId);
-    if (idx < 0) return;
-    const newRoute = closedRoute(
-      route,
-      idx,
-      idx === 0 && indexBeside(internal, indexPaneFor(currentBasePath)),
-      gesture,
-    );
-    if (newRoute === null) return;
+    // The route's head has nothing to close to — unless the index pane stands
+    // beside it (a pinned index, a peek head): closing it empties the route,
+    // and the bare root shows that index pane alone again.
+    if (
+      idx < 0 ||
+      (idx === 0 && !indexBeside(internal, indexPaneFor(currentBasePath)))
+    )
+      return;
+    // ⌥-close keeps the others: only this pane goes (and whatever only it
+    // addressed), the panes right of it stay.
+    const newRoute = gesture.keepOthers
+      ? withoutSlot(route, idx)
+      : route.slice(0, idx);
     const replace = !internal.chrome.history;
     setRoute(newRoute, replace);
     // A closed instance is gone for good (an unmount is not): its view state
@@ -2698,34 +2703,6 @@ export interface OpenRequest {
  * left of it: its address was chained through the removed slot's params, and
  * without them it names nothing.
  */
-/**
- * The route a close of the slot at `idx` leaves, or null when it has nothing
- * to close to — the ONE rule the store's close and `useClose` (whether the ×
- * is drawn) both read, so they cannot disagree.
- *
- * - A slot right of the head: a plain close drops it and everything right of
- *   it; ⌥-close ({@link Gesture.keepOthers}) drops only it ({@link withoutSlot}).
- * - The head with its app's index pane beside it (`indexBesideHead`: a pinned
- *   index, a peek head): the same, so a plain close empties the route and the
- *   bare root shows that index pane alone again.
- * - Any other head: nothing stands left of it to fall back to, so its close
- *   always keeps the panes right of it — the next standalone one becomes the
- *   head (two conversations side by side: closing the first leaves the second).
- *   Null when none would stand (each right of it is addressed through it).
- */
-function closedRoute(
-  route: PaneSlot[],
-  idx: number,
-  indexBesideHead: boolean,
-  gesture: Gesture,
-): PaneSlot[] | null {
-  if (idx === 0 && !indexBesideHead) {
-    const rest = withoutSlot(route, 0);
-    return rest.length > 0 ? rest : null;
-  }
-  return gesture.keepOthers ? withoutSlot(route, idx) : route.slice(0, idx);
-}
-
 function withoutSlot(route: PaneSlot[], idx: number): PaneSlot[] {
   const removed = new Set([route[idx]!.paneId]);
   const kept = route.slice(0, idx);
@@ -3786,11 +3763,9 @@ export interface PaneObject<
   /** Detach from ancestors and make this pane the root of a fresh route. */
   promote(instanceId: number): void;
   /**
-   * Hook: returns a bound close function for the current instance, or null
-   * when it is not in the route or its close has nothing to leave (see
-   * `closedRoute`). The route's head closes to its surface's index pane when
-   * that is shown to its left ({@link indexBeside}); otherwise it closes
-   * keeping the panes right of it, and is null only when none would stand.
+   * Hook: returns a bound close function for the current instance, or null if
+   * root/not in route. The route's head is not "root" while its surface's
+   * index pane is shown to its left ({@link indexBeside}) — closing it returns to that pane.
    */
   useClose: Hook<() => ((gesture: Gesture) => void) | null>;
   /**
@@ -4021,13 +3996,13 @@ function makePaneObject(
       if (instanceId === undefined) return null;
       const idx = route.findIndex((s) => s.instanceId === instanceId);
       if (idx < 0) return null;
-      // The surface shows a pane left of the head (its app's index pane,
-      // `indexBeside`) — the store's close reads the same rule.
-      const indexShown =
-        idx === 0 &&
-        (match?.panes.findIndex((e) => e.instanceId === instanceId) ?? -1) > 0;
-      if (closedRoute(route, idx, indexShown, PLAIN_GESTURE) === null)
-        return null;
+      // The route's head is closable while the surface shows a pane to its
+      // left (its app's index pane, `indexBeside`) — that is where it goes.
+      if (idx === 0) {
+        const shownAt =
+          match?.panes.findIndex((e) => e.instanceId === instanceId) ?? -1;
+        if (shownAt <= 0) return null;
+      }
       return (gesture: Gesture) => store.close(internal, instanceId, gesture);
     }, [store, instanceId, route, match]);
   }

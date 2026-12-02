@@ -900,12 +900,6 @@ Either way the URL is unchanged (the index has none), `useClose()` on the head
 empties the route (back to the index alone), and deeper in a route both are
 ordinary panes.
 
-With no index beside it, the head's close always keeps the panes right of it
-(`A | B` → `B`: two conversations side by side, the first closed) — there is
-nothing left of it to fall back to. The × is not drawn when nothing would stand
-(every pane right of it is addressed through it). One pure rule, `closedRoute`,
-is read by the store's close and `useClose` alike.
-
 ### Navigator columns (`opensInPlace`)
 
 `opensInPlace: true` = a list borrowed as a column (the pages tree, the
