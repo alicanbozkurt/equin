@@ -1,4 +1,5 @@
 import { reportServerError } from "@plugins/framework/plugins/server-core/core";
+import { runInRootContext } from "@plugins/infra/plugins/runtime-profiler/core";
 import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
 import { db } from "@plugins/database/server";
 import { isMain } from "@plugins/infra/plugins/runtime-identity/core";
@@ -64,7 +65,15 @@ export const mailCache = createMailCache({
   refuse: (code, message) => mailThreads.refuse(code, message),
   notifyThreads: (ids) => {
     mailThreadsServed.notify(ids === undefined ? undefined : { ids: [...ids] });
-    for (const l of threadListeners) l(ids);
+    // Every listener hears the change in the ROOT context, never in the one
+    // that happened to announce it: the cache announces from inside whatever
+    // read moved a thread — often a loader's (`mail.thread` refetching a
+    // summary) — and any work a listener starts there would be counted in
+    // that loader's read set, a route drift for a table it never reads (the
+    // sort check's pick and mail_sort_check_draws, report-1796214796-93tich).
+    runInRootContext(() => {
+      for (const l of threadListeners) l(ids);
+    });
   },
   notifyMailboxes: () => mailMailboxesServed.notify(),
   notifyStatus: () => mailAccountStatusServed.notify(),

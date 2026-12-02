@@ -146,6 +146,9 @@ export async function kickDraw(): Promise<void> {
 export function watchForPick(): () => void {
   const picker = createCoalescer({
     name: "mail-sorting-check-pick",
+    // Its own root entry: a thread change announced from any caller asks for
+    // the pick, which belongs to none of them.
+    rootEntry: "mail-sorting-check:pick",
     run: async () => {
       await pickIfSettled(userZone());
     },

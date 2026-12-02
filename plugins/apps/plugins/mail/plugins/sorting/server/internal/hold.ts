@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { and, eq, lte } from "drizzle-orm";
 import { db } from "@plugins/database/server";
+import { runInRootContext } from "@plugins/infra/plugins/runtime-profiler/core";
 import { defineJob, type EnqueueTx } from "@plugins/infra/plugins/jobs/server";
 import { mailCache } from "@plugins/apps/plugins/mail/plugins/cache/server";
 import { _mailMessageSorts } from "./tables";
@@ -74,5 +75,11 @@ export function onSortsQueued(
 }
 
 export function notifySortsQueued(lane: "new" | "old"): void {
-  for (const l of queuedListeners) l(lane);
+  // In the ROOT context: stage 1 queues from inside whatever read summarized
+  // the message — often a loader's (`mail.thread` refetching a summary) — and
+  // the model job a listener enqueues there would be counted in that
+  // loader's read set (report-1796214796-93tich).
+  runInRootContext(() => {
+    for (const l of queuedListeners) l(lane);
+  });
 }
