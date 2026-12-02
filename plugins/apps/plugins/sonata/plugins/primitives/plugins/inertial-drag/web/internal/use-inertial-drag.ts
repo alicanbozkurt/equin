@@ -29,13 +29,37 @@ export interface InertialDragConfig {
 export interface InertialDragHandle {
   handlers: Pick<
     React.DOMAttributes<Element>,
-    "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel"
+    | "onPointerDown"
+    | "onPointerMove"
+    | "onPointerUp"
+    | "onPointerCancel"
+    | "onLostPointerCapture"
   >;
   phase: "idle" | "dragging" | "flinging";
 }
 
 const DEFAULT_FRICTION = 5;
 const DEFAULT_MIN_VELOCITY = 10;
+
+/** Where a grab started: the pointer position and the value it maps to. */
+interface Anchor {
+  startPixel: number;
+  originValue: number;
+}
+
+/** What the surface is doing — the phase, with what that phase owns. */
+type Motion =
+  | { kind: "idle" }
+  | { kind: "dragging"; pointerId: number; anchor: Anchor }
+  | { kind: "flinging"; raf: number };
+
+/** The live drag `pointerId` owns, if it owns the grab. */
+function ownDrag(
+  m: Motion,
+  pointerId: number,
+): Extract<Motion, { kind: "dragging" }> | null {
+  return m.kind === "dragging" && m.pointerId === pointerId ? m : null;
+}
 
 /** Clamp a value to an inclusive `[min, max]` range, reporting whether it hit a bound. */
 function clampToBounds(
@@ -57,8 +81,14 @@ function clampToBounds(
  * instant it hits a bound (no rubber-band). The hook OWNS the position during a
  * drag/fling: it reads `origin()` exactly once per grab and never again, so
  * there is no feedback loop with the consumer's live state.
+ *
+ * One grab at a time, owned by the pointer that started it: a second finger, or
+ * a mouse pressed elsewhere and released over the surface, neither moves nor
+ * ends it. A fling carries its own anchor, so nothing but its own cancel stops it.
  */
-export function useInertialDrag(config: InertialDragConfig): InertialDragHandle {
+export function useInertialDrag(
+  config: InertialDragConfig,
+): InertialDragHandle {
   // Read live config through a ref so the returned handlers stay stable across
   // renders (the surface re-attaches nothing on every config change).
   const configRef = useLatestRef(config);
@@ -66,15 +96,12 @@ export function useInertialDrag(config: InertialDragConfig): InertialDragHandle 
   const [phase, setPhase] = useState<InertialDragHandle["phase"]>("idle");
 
   const tracker = useRef(createVelocityTracker()).current;
-  // Per-grab pointer-space anchor.
-  const grab = useRef<{ startPixel: number; originValue: number } | null>(null);
-  // In-flight fling animation frame.
-  const flingRaf = useRef<number | null>(null);
+  const motion = useRef<Motion>({ kind: "idle" });
 
   const cancelFling = useCallback(() => {
-    if (flingRaf.current !== null) {
-      cancelAnimationFrame(flingRaf.current);
-      flingRaf.current = null;
+    if (motion.current.kind === "flinging") {
+      cancelAnimationFrame(motion.current.raf);
+      motion.current = { kind: "idle" };
     }
   }, []);
 
@@ -85,22 +112,37 @@ export function useInertialDrag(config: InertialDragConfig): InertialDragHandle 
   );
 
   /** Map a pixel position to the clamped unit value, reporting a bound-hit. */
-  const toValue = useCallback((pixel: number): { value: number; atBound: boolean } => {
-    const g = grab.current!;
-    const { unitsPerPixel, bounds } = configRef.current;
-    const raw = g.originValue + (pixel - g.startPixel) * unitsPerPixel;
-    return clampToBounds(raw, bounds);
-  }, []);
+  const toValue = useCallback(
+    (anchor: Anchor, pixel: number): { value: number; atBound: boolean } => {
+      const { unitsPerPixel, bounds } = configRef.current;
+      const raw =
+        anchor.originValue + (pixel - anchor.startPixel) * unitsPerPixel;
+      return clampToBounds(raw, bounds);
+    },
+    [],
+  );
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent<Element>) => {
+      // One grab at a time: a second pointer does not steal it — while the
+      // owner still holds its capture. A drag whose capture is gone without a
+      // release reaching us (the handlers came off the surface mid-drag) is
+      // dead, so a new press grabs afresh.
+      const m = motion.current;
+      if (
+        m.kind === "dragging" &&
+        e.currentTarget.hasPointerCapture(m.pointerId)
+      ) {
+        return;
+      }
       // Grab-to-catch: an in-flight fling stops the instant the surface is grabbed.
       cancelFling();
       e.currentTarget.setPointerCapture(e.pointerId);
       const pixel = axisPixel(e);
-      grab.current = {
-        startPixel: pixel,
-        originValue: configRef.current.origin(),
+      motion.current = {
+        kind: "dragging",
+        pointerId: e.pointerId,
+        anchor: { startPixel: pixel, originValue: configRef.current.origin() },
       };
       tracker.reset();
       tracker.sample(e.timeStamp, pixel);
@@ -112,10 +154,11 @@ export function useInertialDrag(config: InertialDragConfig): InertialDragHandle 
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent<Element>) => {
+      const drag = ownDrag(motion.current, e.pointerId);
       // Only while the primary button is held (a live drag).
-      if (!grab.current || (e.buttons & 1) === 0) return;
+      if (!drag || (e.buttons & 1) === 0) return;
       const pixel = axisPixel(e);
-      const { value } = toValue(pixel);
+      const { value } = toValue(drag.anchor, pixel);
       configRef.current.onScrub(value);
       tracker.sample(e.timeStamp, pixel);
     },
@@ -124,9 +167,10 @@ export function useInertialDrag(config: InertialDragConfig): InertialDragHandle 
 
   const release = useCallback(
     (e: React.PointerEvent<Element>) => {
-      const g = grab.current;
-      if (!g) return;
-      grab.current = null;
+      const drag = ownDrag(motion.current, e.pointerId);
+      if (!drag) return;
+      const { anchor } = drag;
+      motion.current = { kind: "idle" };
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
@@ -143,8 +187,7 @@ export function useInertialDrag(config: InertialDragConfig): InertialDragHandle 
       }
 
       // Decay rAF: sample the closed-form fling by elapsed wall-time so it is
-      // frame-rate-independent. The grab anchor stays live for `toValue`.
-      grab.current = g;
+      // frame-rate-independent, from the grab's own anchor.
       setPhase("flinging");
       const releasePixel = axisPixel(e);
       const releaseTime = performance.now();
@@ -152,24 +195,34 @@ export function useInertialDrag(config: InertialDragConfig): InertialDragHandle 
       const step = () => {
         const t = (performance.now() - releaseTime) / 1000;
         const pixel = flingPosition(releasePixel, v0, friction, t);
-        const { value, atBound } = toValue(pixel);
+        const { value, atBound } = toValue(anchor, pixel);
         configRef.current.onScrub(value);
 
         const stopped =
           Math.abs(flingVelocity(v0, friction, t)) < minVelocity || atBound;
         if (stopped) {
-          flingRaf.current = null;
-          grab.current = null;
+          motion.current = { kind: "idle" };
           setPhase("idle");
           configRef.current.onSettle?.();
           return;
         }
-        flingRaf.current = requestAnimationFrame(step);
+        motion.current = { kind: "flinging", raf: requestAnimationFrame(step) };
       };
-      flingRaf.current = requestAnimationFrame(step);
+      motion.current = { kind: "flinging", raf: requestAnimationFrame(step) };
     },
     [axisPixel, toValue, tracker],
   );
+
+  // The owner losing its capture without a pointerup (the element
+  // re-parented, a context menu) ends the drag where it is — no coast, since
+  // nothing was let go of. After a release the motion has already moved on,
+  // so the lostpointercapture that follows it is ignored.
+  const onLostPointerCapture = useCallback((e: React.PointerEvent<Element>) => {
+    if (!ownDrag(motion.current, e.pointerId)) return;
+    motion.current = { kind: "idle" };
+    setPhase("idle");
+    configRef.current.onSettle?.();
+  }, []);
 
   // Cancel any in-flight fling on unmount.
   useEffect(() => cancelFling, [cancelFling]);
@@ -180,6 +233,7 @@ export function useInertialDrag(config: InertialDragConfig): InertialDragHandle 
       onPointerMove,
       onPointerUp: release,
       onPointerCancel: release,
+      onLostPointerCapture,
     },
     phase,
   };
