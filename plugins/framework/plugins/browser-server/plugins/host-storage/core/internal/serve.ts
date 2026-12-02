@@ -49,6 +49,10 @@ export type BrowserHostStorage =
       start?: HostStorageStart;
     };
 
+function messageOf(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 function originLabel(origin: HostStorageOrigin): string {
   switch (origin.kind) {
     case "stored":
@@ -83,6 +87,20 @@ function storageUnavailableError(
     errorType: "HostStorageUnavailable",
     // The browser's error name: a quota is not a broken backing store.
     scope: memoryOnly.error.split(":")[0] ?? null,
+  };
+}
+
+/** The report of a leftover database deleted at open (`open.ts`), as a server error the page files. */
+function leftoverError(
+  spec: BrowserHostStorage,
+  leftover: { database: string },
+): HostServerError {
+  const name = spec.kind === "persistent" ? spec.name : "memory";
+  return {
+    message: `[host-storage] ${name}: the browser kept ${leftover.database} but lost the stores' database that records it, so it was deleted and the host started fresh`,
+    stack: null,
+    errorType: "HostStorageLeftover",
+    scope: null,
   };
 }
 
@@ -133,7 +151,17 @@ export function serveBrowserHost(opts: {
     try {
       const host = await opts.boot(storage);
       await storage.booted();
-      const { memoryOnly } = storage;
+      const { memoryOnly, leftover } = storage;
+      // What this worker's storage has to say beside the host's own errors:
+      // the browser's refusal is not a fault of this code, nor is a database
+      // it kept without its record, but a visitor who loses their changes is
+      // one to count — each reported once per worker, as what it is.
+      const storageErrors: HostServerError[] = [
+        ...(memoryOnly?.why === "storage-unavailable"
+          ? [storageUnavailableError(opts.storage, memoryOnly)]
+          : []),
+        ...(leftover === null ? [] : [leftoverError(opts.storage, leftover)]),
+      ];
       // The boot report says where the data came from, what loading the
       // worker's own code cost, and what opening the storage cost (a
       // snapshot's load included) before the graph booted.
@@ -149,34 +177,36 @@ export function serveBrowserHost(opts: {
           // A persistent storage opened in memory (`open.ts`): said in the
           // label, and to the page, which tells the visitor.
           data:
-            memoryOnly === null
+            (memoryOnly === null
               ? originLabel(storage.origin)
-              : `${originLabel(storage.origin)}, in memory (${memoryOnlyLabel(memoryOnly)})`,
+              : `${originLabel(storage.origin)}, in memory (${memoryOnlyLabel(memoryOnly)})`) +
+            (leftover === null
+              ? ""
+              : ` (after deleting ${leftover.database}, which nothing recorded)`),
           ...(memoryOnly === null ? {} : { memoryOnly }),
           createdAt: performance.timeOrigin,
         },
         errors:
-          memoryOnly?.why === "storage-unavailable"
-            ? (forward) => {
-                // The browser's refusal is not a fault of this code, but a
-                // visitor who loses their changes is one to count: reported
-                // once per worker, as the error it is.
-                forward(storageUnavailableError(opts.storage, memoryOnly));
+          storageErrors.length === 0
+            ? host.errors
+            : (forward) => {
+                for (const e of storageErrors) forward(e);
                 host.errors(forward);
-              }
-            : host.errors,
+              },
       };
     } catch (err) {
       // A host that cannot boot holds the storage for nothing: release it,
       // so another tab (or a fixed build) can open it. A close that fails
       // too (a write the same cause cut short) must not hide why the boot
       // ended: it is thrown with the boot's error as its cause, which the
-      // classifiers below read through.
+      // classifiers below read through, and its message leads with the
+      // boot's — the page's report carries the message, not the cause chain
+      // (report-1796222117-lqruoe named only the close's).
       try {
         await storage.close();
       } catch (closeErr) {
         throw new Error(
-          `[host-storage] the boot failed, and closing its storage then failed too: ${closeErr instanceof Error ? closeErr.message : String(closeErr)}`,
+          `[host-storage] the boot failed: ${messageOf(err)} — and closing its storage then failed too: ${messageOf(closeErr)}`,
           { cause: err },
         );
       }

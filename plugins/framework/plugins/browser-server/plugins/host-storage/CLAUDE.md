@@ -120,6 +120,21 @@ serveBrowserHost({
   as a server error (`HostStorageUnavailable`), which the page files
   (`reports/crash`), so the visits it costs stay counted. A refusal later
   (a transaction, not an open) stays the error it is.
+- **A database the record does not account for is a leftover.** The
+  lifecycle record lives in the stores' database; our writes are ordered so
+  PGlite's database never stays without it (the record is written before
+  PGlite's first write and deleted after it). The browser can still leave
+  one without the other (two databases, two commits): an iOS Safari visitor
+  had PGlite's database and no record, so the open read the storage as fresh and PGlite refused to load the snapshot over the data dir it found
+  ("Database already exists, cannot load from tarball",
+  report-1796222117-lqruoe). So `openPersistent` reads the probe's answer
+  (`idbProbeOpen`: `present` / `absent`) against the record: no record and
+  PGlite's database present → once the snapshot loaded, everything of the
+  storage is deleted and it starts fresh (`OpenedHostStorage.leftover`), said in the boot report's
+  `data` and forwarded once per worker as a server error
+  (`HostStorageLeftover`), so how often browsers do this stays counted.
+  Proven in Chromium by `apps/website/landing/screenshot`'s
+  `e2e/leftover-database.ts`.
 - **Several tabs** share one SharedWorker per build (the page's
   `startShared(name)`; `serveBrowserHost` accepts every connection). A tab that
   goes away is noticed through the Web Lock its page holds for its end

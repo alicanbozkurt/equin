@@ -149,7 +149,8 @@ async function unavailableAsTyped<T>(
 /**
  * Whether the browser opens `name`, without creating it or changing it: an
  * existing database opens as it is (no version, so never upgraded) and is
- * closed at once; an absent one's creation is aborted. Rejects
+ * closed at once (`present`); an absent one's creation is aborted
+ * (`absent`). Rejects
  * `StorageUnavailableError` when the browser refuses (the open itself, before
  * any upgrade: WebKit opens the database's file first), and any other error
  * as it is.
@@ -158,10 +159,10 @@ async function unavailableAsTyped<T>(
  * PGlite opens it later, inside the boot, where a refusal could no longer be
  * served from memory.
  */
-export function idbProbeOpen(name: string): Promise<void> {
+export function idbProbeOpen(name: string): Promise<"present" | "absent"> {
   return unavailableAsTyped(
     name,
-    new Promise<void>((resolve, reject) => {
+    new Promise<"present" | "absent">((resolve, reject) => {
       const req = indexedDB.open(name);
       let absent = false;
       req.onupgradeneeded = () => {
@@ -170,10 +171,10 @@ export function idbProbeOpen(name: string): Promise<void> {
       };
       req.onsuccess = () => {
         req.result.close();
-        resolve();
+        resolve("present");
       };
       req.onerror = () => {
-        if (absent) resolve();
+        if (absent) resolve("absent");
         else
           reject(req.error ?? new Error(`IndexedDB: could not open ${name}`));
       };

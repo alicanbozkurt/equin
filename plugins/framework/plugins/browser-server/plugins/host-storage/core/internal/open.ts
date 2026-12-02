@@ -147,6 +147,13 @@ export interface OpenedHostStorage extends HostStorage {
    * asked — persistent, or a memory storage by the spec.
    */
   readonly memoryOnly: HostMemoryOnly | null;
+  /**
+   * A database of the storage that its lifecycle record did not account for,
+   * found at open and deleted before the storage was filled (`openPersistent`):
+   * the browser kept PGlite's data while the stores' database, the record in
+   * it, was gone. `null`: none — the usual case.
+   */
+  readonly leftover: { database: string } | null;
   /** The host booted on it (and, when fresh, filled it): record it as ready. */
   booted(): Promise<void>;
   /** Flush and close it, and everything it adopted; nothing writes after. */
@@ -163,6 +170,7 @@ export async function openHostStorage(
       ...memoryHostStorage(),
       origin: { kind: "empty" },
       memoryOnly: null,
+      leftover: null,
       booted: () => Promise.resolve(),
       close: () => Promise.resolve(),
       wipe: () => Promise.resolve(),
@@ -222,8 +230,11 @@ async function openPersistent(
   const prefix = storagePrefix(name);
   const storesName = storesDbName(name);
   // PGlite opens its database only inside the boot, where a refusal could no
-  // longer fall back to memory: asked first, before anything is opened.
-  await idbProbeOpen(pgliteDbName(name));
+  // longer fall back to memory: asked first, before anything is opened. Whether
+  // it is there is the one fact about it the lifecycle record must agree with.
+  const pgliteDb = pgliteDbName(name);
+  const pgliteStored = await idbProbeOpen(pgliteDb);
+  let leftover: { database: string } | null = null;
   let db = await idbConnect(storesName, [ENTRIES_STORE, META_STORE]);
 
   const readLifecycle = async (): Promise<Lifecycle | undefined> =>
@@ -255,6 +266,9 @@ async function openPersistent(
   let origin: HostStorageOrigin;
   try {
     let lifecycle = await readLifecycle();
+    // Whether anything recorded the storage at open — the wipes below clear
+    // `lifecycle` after deleting what it recorded.
+    const recorded = lifecycle !== undefined;
     // Data from an older snapshot, which this app's policy replaces: what
     // its migrations were does not matter (it is thrown away), only that it
     // is older — so a migration since squashed away cannot strand it.
@@ -306,6 +320,23 @@ async function openPersistent(
       );
       await wipeStored();
       lifecycle = undefined;
+    }
+    if (!recorded && pgliteStored === "present") {
+      // No record, yet PGlite's database is there: the record is the one fact
+      // that says what the rest is, so what it does not account for is a
+      // leftover — never data to boot on, and never a data dir a snapshot can
+      // be loaded into (PGlite refuses: "Database already exists, cannot load
+      // from tarball", report-1796222117-lqruoe). Our writes are ordered so
+      // this never stays behind (the record is written before PGlite's first
+      // write and deleted after it); the browser can still leave it — lose
+      // the stores' database alone, or keep one database's commits and not
+      // the other's. Deleted with the rest (after the snapshot loaded, as
+      // outdated data is), and the storage starts fresh.
+      console.warn(
+        `[host-storage] ${name}: ${pgliteDb} is stored but nothing records it — deleting it and starting fresh`,
+      );
+      leftover = { database: pgliteDb };
+      await wipeStored();
     }
     origin =
       lifecycle !== undefined
@@ -437,6 +468,7 @@ async function openPersistent(
     databaseStart,
     origin,
     memoryOnly: null,
+    leftover,
     store<V>(
       storeName: string,
       options: HostStoreOptions<V>,
@@ -573,6 +605,7 @@ async function openInMemory(
         ? { kind: "empty" }
         : { kind: "snapshot", replacedOutdated: false },
     memoryOnly,
+    leftover: null,
     store<V>(
       storeName: string,
       options: HostStoreOptions<V>,

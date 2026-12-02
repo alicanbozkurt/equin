@@ -221,9 +221,25 @@ export function createPgliteDriver(
       }
       await pglite.fs.syncToFs(false);
     };
+    // Whether PGlite opened. One that did not has nothing to flush, and
+    // closing it as an open one would only throw its open's failure again,
+    // in the close's name (report-1796222117-lqruoe read "closing its
+    // storage then failed too"). No flaw: the failure is not absorbed —
+    // `ready` throws it, as the boot's own error.
+    const opened = pglite.waitReady.then(
+      () => true,
+      () => false,
+    );
     storage.adopt({
       flush,
       async close() {
+        if (!(await opened)) {
+          // Its filesystem may have got as far as opening PGlite's IndexedDB
+          // database (IDBFS keeps that connection until closed): closed here,
+          // so a later delete of it is not blocked while this worker lives.
+          await pglite.fs?.closeFs();
+          return;
+        }
         await flush();
         await pglite.close();
       },
