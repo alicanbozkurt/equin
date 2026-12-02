@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { floorAtLabel, trackMin } from "./track-min";
+import { floorAtLabel, isContentSized, trackMin } from "./track-min";
 
 describe("floorAtLabel", () => {
   test("a zero minmax floor becomes the measured label", () => {
@@ -50,6 +50,38 @@ describe("trackMin", () => {
       "calc(2rem + 4px)",
     ]) {
       expect(trackMin(t, 16)).toEqual({ kind: "measured" });
+    }
+  });
+});
+
+describe("isContentSized", () => {
+  test("a track that follows its cells", () => {
+    for (const t of [
+      undefined,
+      "auto",
+      " auto ",
+      "max-content",
+      "min-content",
+      "fit-content(12rem)",
+      "minmax(8rem, auto)",
+      "minmax(auto, 20rem)",
+    ]) {
+      expect(isContentSized(t)).toBe(true);
+    }
+  });
+
+  test("a definite or space-sized track", () => {
+    for (const t of [
+      "6rem",
+      "80px",
+      "1fr",
+      "minmax(0,1fr)",
+      "minmax(0, 2fr)",
+      "minmax(auto, 1fr)",
+      "minmax(120px,200px)",
+      "minmax(64px, 1fr)",
+    ]) {
+      expect(isContentSized(t)).toBe(false);
     }
   });
 });

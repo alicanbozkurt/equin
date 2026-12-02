@@ -43,6 +43,7 @@ import {
   visibleSections,
   type Slot,
   type ViewSlots,
+  windowsSurface,
 } from "@plugins/primitives/plugins/data-view/core";
 import type { TableViewOptions } from "../../core";
 import { mapPrimary } from "../internal/map-primary";
@@ -451,8 +452,10 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
   };
 
   // Ungrouped renders as one flat body; grouped interleaves a header row per
-  // section. Either windows its rows past DATA_TABLE_VIRTUALIZE_THRESHOLD —
-  // grouped, per section.
+  // section. Either windows its rows once the whole surface holds more than
+  // DATA_TABLE_VIRTUALIZE_THRESHOLD (every section's body, then): a
+  // windowed table pins its content-sized columns, so they hold their width.
+  const windows = windowsSurface(sections, DATA_TABLE_VIRTUALIZE_THRESHOLD);
   const ungrouped = sections.length === 1 && sections[0]!.key === null;
 
   const renderTable = (activeId: string | null): ReactNode =>
@@ -474,6 +477,7 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
         // it — otherwise its draggable unregisters mid-gesture and dnd-kit
         // cancels the drop.
         keepMountedRowKeys={activeId ? [activeId] : undefined}
+        windows={windows}
         {...shared}
       />
     ) : (
@@ -519,6 +523,7 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
             };
           },
         )}
+        windows={windows}
         {...shared}
       />
     );
@@ -530,17 +535,16 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
   if (manualOrder) {
     // Rows mount/unmount mid-drag only when the body windows; the shell then
     // re-measures droppables every frame so a freshly mounted row (autoscrolled
-    // into view) is a valid drop target. `filter` is undefined here, so the
-    // table's row count is exactly the section's entry count.
-    const windowed = sections.some(
-      (section) =>
-        !(props.collapsedSections?.has(section.key!) ?? false) &&
-        section.entries.length > DATA_TABLE_VIRTUALIZE_THRESHOLD,
-    );
+    // into view) is a valid drop target.
     return (
       <RankReorderProvider
         items={manualOrderItems(sections, manualOrder)}
-        measuringAlways={windowed}
+        measuringAlways={
+          windows &&
+          sections.some(
+            (section) => !(props.collapsedSections?.has(section.key!) ?? false),
+          )
+        }
         onMove={(id, dest) =>
           manualOrder.onMove(id, {
             rank: dest.rank,

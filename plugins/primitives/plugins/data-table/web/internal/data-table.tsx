@@ -77,6 +77,7 @@ import type {
 } from "./types";
 import { useDataTable } from "./use-data-table";
 import { frozenLeftVar, useColumnFit } from "./use-column-fit";
+import { usePinnedTracks } from "./use-pinned-tracks";
 import {
   runActivation,
   type Activation,
@@ -159,7 +160,10 @@ const useNoRowDecoration = (): DataTableRowDecoration | undefined => undefined;
  *  Smaller tables keep the plain map — no virtualizer overhead. Exported because
  *  a drag-reordering consumer must know whether the body windows to decide
  *  whether its `RankReorderProvider` needs `measuringAlways`. */
-export const VIRTUALIZE_THRESHOLD = 100;
+export const VIRTUALIZE_THRESHOLD = 40;
+
+/** The trailing row-actions track's name among the pinned tracks. */
+const ACTIONS_TRACK_ID = "\u0000actions";
 
 /**
  * Compose two callback refs into one, STABLE while both are. A row can be a
@@ -435,6 +439,7 @@ export function DataTable<TRow>({
   selectedRowId,
   useRowDecoration,
   keepMountedRowKeys,
+  windows,
   openKeys: hostOpenKeys,
   query,
   controlSize = "xs",
@@ -485,35 +490,8 @@ export function DataTable<TRow>({
     if (px === undefined) return col.width ?? "auto";
     return col.grow ? `minmax(${px}px, 1fr)` : `${px}px`;
   });
-  // Destructured: render never reads a member off the hook output (the refs
-  // rule flags member access on a value carrying refs).
-  const {
-    scroller,
-    tracks: columnTracks,
-    boxStyle,
-    frozenStyle,
-    containerRef: fitContainerRef,
-    gridRef: fitGridRef,
-  } = useColumnFit(columns, baseTracks, {
-    mode: sideways ? "sideways" : "none",
-    inSidewaysRegion,
-    frozen: frozenCount,
-  });
-  // Full-span bands pin to the visible part of a table that scrolls sideways.
-  const pinBands = scroller !== null;
-  // While its own box scrolls it sideways, that box is the sticky rows'
-  // scrollport (it never scrolls vertically): an offset meant for the page's
-  // scroller (a DataView toolbar above) would push the header down over the
-  // first rows, so they pin flush.
-  const stickyHeaderOffset = boxStyle ? "0px" : pageHeaderOffset;
   // The grid element itself, for the fit-to-content measure and the edge line.
   const [gridEl, setGridEl] = useState<HTMLElement | null>(null);
-  // The grid's ref: the keyboard host's, the column fit's and ours, one
-  // stable callback.
-  const gridRef = useComposedRef<HTMLElement>(
-    tree?.containerRef,
-    useComposedRef<HTMLElement>(fitGridRef, setGridEl),
-  );
   // The accent line along the right edge of the column being resized (or
   // whose grip is hovered), the table's full height: placed under the grip,
   // written straight to the line's style (a layout read, no re-render).
@@ -597,6 +575,58 @@ export function DataTable<TRow>({
       line.kind === "footer" ||
       (line.kind === "row" && fullSpan?.(line.row) != null),
   });
+  // A grouped body as what draws it: per group, its rows plain or windowed.
+  const segments = groups ? bodySegments(fold.items, windows) : null;
+  const windowed = segments
+    ? segments.some((segment) => segment.kind === "window")
+    : (windows ?? rows.length > VIRTUALIZE_THRESHOLD);
+  // Windowed, a content-sized column is pinned at its first laid-out width:
+  // sized to the rows drawn, it would move as the window scrolls. Ahead of
+  // the fit, so its pass (the frozen columns' offsets) follows the pins.
+  const { tracks: pinnedTracks, windowDrawn } = usePinnedTracks(
+    gridEl,
+    [
+      ...columns.map((col, c) => ({ id: col.id, track: baseTracks[c]! })),
+      // The row-actions cluster: pinned, a wider one would be clipped.
+      ...(hasActionsTrack
+        ? [{ id: ACTIONS_TRACK_ID, track: "auto", pin: false as const }]
+        : []),
+    ],
+    windowed,
+  );
+  // Destructured: render never reads a member off the hook output (the refs
+  // rule flags member access on a value carrying refs).
+  const {
+    scroller,
+    tracks: columnTracks,
+    boxStyle,
+    frozenStyle,
+    containerRef: fitContainerRef,
+    gridRef: fitGridRef,
+  } = useColumnFit(columns, pinnedTracks.slice(0, columns.length), {
+    mode: sideways ? "sideways" : "none",
+    inSidewaysRegion,
+    frozen: frozenCount,
+  });
+  // Full-span bands pin to the visible part of a table that scrolls sideways.
+  const pinBands = scroller !== null;
+  // While its own box scrolls it sideways, that box is the sticky rows'
+  // scrollport (it never scrolls vertically): an offset meant for the page's
+  // scroller (a DataView toolbar above) would push the header down over the
+  // first rows, so they pin flush.
+  const stickyHeaderOffset = boxStyle ? "0px" : pageHeaderOffset;
+  // The grid's ref: the keyboard host's, the column fit's and ours, one
+  // stable callback.
+  const gridRef = useComposedRef<HTMLElement>(
+    tree?.containerRef,
+    useComposedRef<HTMLElement>(fitGridRef, setGridEl),
+  );
+  // A sideways table floors a flexible column at its label (`floorAtLabel`),
+  // so overflowing scrolls it rather than collapsing the column to nothing.
+  const templateTracks = [
+    ...columnTracks,
+    ...(hasActionsTrack ? ["auto"] : []),
+  ];
 
   if (bodyRowCount === 0 && !hasFooter) {
     return (
@@ -661,10 +691,7 @@ export function DataTable<TRow>({
   const fitColumn = (id: string) => {
     const index = columns.findIndex((c) => c.id === id);
     if (!gridEl || index === -1 || !onColumnResize) return;
-    const px = maxContentTrackPx(gridEl, index, [
-      ...columnTracks,
-      ...(hasActionsTrack ? ["auto"] : []),
-    ]);
+    const px = maxContentTrackPx(gridEl, index, templateTracks);
     onColumnResize(id, Math.max(floorOf(id), Math.ceil(px)));
   };
 
@@ -804,12 +831,7 @@ export function DataTable<TRow>({
         style: HEADER_SCOPE,
       }
     : undefined;
-  const template = [
-    // A sideways table floors a flexible column at its label (`floorAtLabel`),
-    // so overflowing scrolls it rather than collapsing the column to nothing.
-    ...columnTracks,
-    ...(hasActionsTrack ? ["auto"] : []),
-  ].join(" ");
+  const template = templateTracks.join(" ");
 
   // Shared row renderer so the plain branch and the windowed branch render
   // identical rows. The optional `measure` ref is supplied only by the
@@ -1021,7 +1043,7 @@ export function DataTable<TRow>({
               base={groupHeaderTop}
             >
               {renderBranchParts(
-                groupBranches(bodySegments(fold.items)),
+                groupBranches(segments!),
                 (segment) =>
                   segment.kind === "line" ? (
                     renderLine(segment.line)
@@ -1034,12 +1056,13 @@ export function DataTable<TRow>({
                       renderLine={renderLine}
                       keepMounted={keepMountedRowKeys}
                       drawPastEnd={fold.inFlight}
+                      onDrawn={windowDrawn}
                     />
                   ),
                 tree ? "rowgroup" : undefined,
               )}
             </StickyStack>
-          ) : rows.length > VIRTUALIZE_THRESHOLD ? (
+          ) : windowed ? (
             <VirtualTableBody
               lines={fold.items}
               estimateSize={ROW_ESTIMATE[presentation]}
@@ -1047,6 +1070,7 @@ export function DataTable<TRow>({
               renderLine={renderLine}
               keepMounted={keepMountedRowKeys}
               drawPastEnd={fold.inFlight}
+              onDrawn={windowDrawn}
             />
           ) : (
             fold.items.map((line) => renderLine(line))
@@ -1735,6 +1759,7 @@ function VirtualTableBody<TRow>({
   renderLine,
   keepMounted,
   drawPastEnd,
+  onDrawn,
 }: {
   lines: readonly BodyLine<TRow>[];
   /** The first guess, px per row (`ROW_ESTIMATE`, per presentation). */
@@ -1744,6 +1769,9 @@ function VirtualTableBody<TRow>({
   keepMounted: readonly string[] | undefined;
   /** Rows the fold in flight moves (`useRowFold().inFlight`). */
   drawPastEnd: number;
+  /** The window drew rows: the table pins its content-sized columns before
+   *  the frame paints (`usePinnedTracks`). Stable. */
+  onDrawn: () => void;
 }) {
   const {
     measureRef,
@@ -1768,6 +1796,14 @@ function VirtualTableBody<TRow>({
     // eslint-disable-next-line layout/no-adhoc-layout -- full-span spacer in the subgrid table that reserves the off-screen windowed height
     <div ref={measureRef} aria-hidden className="col-span-full h-0" />
   );
+
+  // Once the window draws rows (never its probe alone, nor before its
+  // scroller is found) every commit tells the table, which pins once per set
+  // of columns — a no-op past that.
+  const drawn = virtualItems.length > 0;
+  useLayoutEffect(() => {
+    if (drawn) onDrawn();
+  });
 
   if (virtualItems.length === 0) {
     return (
@@ -1983,7 +2019,8 @@ function bodyLines<TRow>(
 /**
  * A grouped body as what draws it: each header and footer line on its own,
  * and each group's run of rows — plain lines while the run holds at most
- * `VIRTUALIZE_THRESHOLD` of them, one windowed body past that. A run is keyed
+ * `VIRTUALIZE_THRESHOLD` of them, one windowed body past that (or as the
+ * caller's `windows` decides for the whole table). A run is keyed
  * by the line before it (its group's header), so its window survives the
  * rows changing under it.
  */
@@ -1993,12 +2030,17 @@ type BodySegment<TRow> =
 
 function bodySegments<TRow>(
   lines: readonly BodyLine<TRow>[],
+  windows: boolean | undefined,
 ): BodySegment<TRow>[] {
   const out: BodySegment<TRow>[] = [];
   let run: BodyLine<TRow>[] = [];
   let runKey = "\u0000run:start";
   const flush = () => {
-    if (run.length > VIRTUALIZE_THRESHOLD) {
+    if (
+      windows === undefined
+        ? run.length > VIRTUALIZE_THRESHOLD
+        : windows && run.length > 0
+    ) {
       out.push({ kind: "window", key: runKey, lines: run });
     } else {
       for (const line of run) out.push({ kind: "line", line });

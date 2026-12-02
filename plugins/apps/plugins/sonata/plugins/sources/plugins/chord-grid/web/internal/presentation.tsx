@@ -20,6 +20,11 @@ export const chordGridPresentation = FieldPresentation.Register({
   fields: {
     chordText: {
       icon: chordsIcon,
+      // Its own width, never its content's: a windowed table pins a
+      // content-sized column at the rows it first draws, and the library's
+      // top rows (MIDI files) have no chords. Four chords fit
+      // ("Ebm7 · Ab7 · Db7 · Gbmaj7" ≈ 142 px).
+      width: "9.5rem",
       cell: (text) => {
         if (text === null) return null;
         const names = gridChordNames(text, CELL_CHORDS);

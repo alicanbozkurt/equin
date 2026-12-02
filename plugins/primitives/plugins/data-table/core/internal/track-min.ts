@@ -53,3 +53,17 @@ function minmaxFloor(track: string): string {
   }
   return inner.trim();
 }
+
+/**
+ * Whether a track's width follows what its cells draw: `auto`, a `*-content`
+ * keyword or `fit-content(…)` anywhere in it (`minmax(8rem, auto)` included),
+ * and no `fr` share. A windowed table draws a few of its rows, so such a track
+ * would follow which rows are drawn — the table pins it instead
+ * (`usePinnedTracks`). An `fr` track is space-sized: its content minimum is
+ * zero here (every cell is `min-w-0`), so it never follows the rows.
+ */
+export function isContentSized(track: string | undefined): boolean {
+  const t = (track ?? "auto").trim();
+  if (/\d\s*fr\b/.test(t)) return false;
+  return /\bauto\b|\b(min|max|fit)-content\b/.test(t);
+}

@@ -2723,17 +2723,16 @@ list, table and `primitives/tree` share it.
   against the view's threshold; past it, every section's body windows. Never
   a section's own count: a grouped surface of any size then mounted every
   row (the Sonata library — four source sections, 65 cards, ~16k fibers for
-  ~15 cards on screen). Gallery, list and icons; **not yet the table**:
-  data-table's content-sized columns size to the rows mounted, so a
-  windowed table's columns move as rows scroll in and out — it windows per
-  group past 100 until its columns hold their width.
+  ~15 cards on screen). Gallery, list, icons and table (data-table's
+  `windows`; a windowed table pins its content-sized columns so they hold
+  their width as rows scroll in and out — data-table's CLAUDE.md).
 
 | View | Threshold (the surface's whole count) | Notes |
 |---|---|---|
 | **list** | 100 entries | Composes with drag via `keepMounted` + `raisedKey`. |
 | **gallery** | 60 cards | Lane-aware: a windowed row is one line of `columns` cards. |
 | **icons** | 120 tiles | Lane-aware; lanes from the probe grid's track count. |
-| **table** | 100 rows (grouped: per section — not yet the whole surface: a windowed table's content-sized columns move as rows mount, see data-table's CLAUDE.md) | Grid-flow spacers, not absolute positioning (subgrid tracks stay aligned). Nested: windows visible lines, keeps drag source and selected row mounted, `revealKey` for reveal (once per selected key, never on an index shift). |
+| **table** | 40 rows | Grid-flow spacers, not absolute positioning (subgrid tracks stay aligned). Nested: windows visible lines, keeps drag source and selected row mounted, `revealKey` for reveal (once per selected key, never on an index shift). |
 
 **Below the threshold, the browser skips what is off screen.** A surface
 under its threshold mounts every card, and every ancestor restyle (a theme or

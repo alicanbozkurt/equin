@@ -305,6 +305,14 @@ export interface DataTableProps<TRow> {
    */
   keepMountedRowKeys?: readonly string[];
   /**
+   * Whether the body windows, decided by the caller for its whole surface
+   * (data-view's `windowsSurface`: every row of every section, counted on the
+   * server's counts so a loading surface never flips). `true` windows every
+   * group's rows, however few; `false` draws every row. Absent: past
+   * `VIRTUALIZE_THRESHOLD` rows — per group when grouped.
+   */
+  windows?: boolean;
+  /**
    * The host's open disclosures the rows were flattened under, in its own key
    * space — a nested table's expanded node ids, the open fold lines. A change
    * of the rows that comes with a flip here folds (revealed rows grow in,
