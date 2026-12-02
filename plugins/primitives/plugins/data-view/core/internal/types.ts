@@ -28,7 +28,7 @@ import type {
   RowSelectionState,
 } from "@plugins/primitives/plugins/tree/core";
 import type { DataViewId } from "./define-data-view";
-import type { GroupBucketSpan, GroupByRule } from "./grouping";
+import type { GroupByRule } from "./grouping";
 import type { FieldOptionsWindow } from "./options-window";
 import type { FilterScope } from "./filter-scope";
 import type { Nesting } from "./nesting";
@@ -1235,32 +1235,6 @@ export interface DataViewSection<TRow> {
    * with no identity, the "None" section and the implicit section.
    */
   identity?: DataViewSectionIdentity;
-  /**
-   * The span of the grouped value the section holds (`GroupBucket.span`):
-   * present only on a bucket section whose grouping declares one (the date
-   * groupings). With the read's filter it names the section's WHOLE set,
-   * loaded or not ({@link DataViewSectionSet}).
-   */
-  span?: GroupBucketSpan;
-}
-
-/**
- * A section's WHOLE set on a live source, rows not loaded yet included: the
- * rows of the read `where` (the source's scope, the view's filter and its
- * search, canonical over the collection's columns) whose `column` value lies
- * in `[from, to)` — the read's order is on that column, so the set is one
- * contiguous range of it. Handed to `DataViewProps.headerActions`, for an
- * action on the whole section (Mail's "Done all" on Today): the consumer's
- * server reads the range itself (and with it the read's own value semantics,
- * which ANDing a clause onto `where` might change — Mail's `date` is the
- * latest message matching the filter). Bounds are the span's numeric form
- * (instants: epoch ms).
- */
-export interface DataViewSectionSet {
-  where: Filter | undefined;
-  column: string;
-  from: number | null;
-  to: number | null;
 }
 
 /**
@@ -2813,15 +2787,11 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * a "⋯" menu); `null` for a section with nothing to offer. Drawn by the
    * views rendering through `GroupedSections`.
    *
-   * `whole` names the section's WHOLE set, rows not loaded included
-   * ({@link DataViewSectionSet}) — given on a live source's flat read whose
-   * section is a bucket with a `span` (a date grouping), `null` otherwise
-   * (in memory the section's rows are the whole set already).
+   * An action acts on what the section draws — its `entries` — and never on
+   * rows not loaded: there is no way to name a section's unloaded rows, so an
+   * action cannot reach a row the user never saw.
    */
-  headerActions?: (
-    section: DataViewSection<unknown>,
-    whole: DataViewSectionSet | null,
-  ) => ReactNode;
+  headerActions?: (section: DataViewSection<unknown>) => ReactNode;
   /**
    * What each group header says about its section AT REST, trailing its
    * label run (the `+a −d` sums of a section of changed files); `null` for a

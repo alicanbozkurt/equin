@@ -254,7 +254,6 @@ export type {
   DataViewFoldByConfig,
   DataViewFoldLines,
   DataViewSection,
-  DataViewSectionSet,
   DataViewRowEntry,
   DataViewAggregateConfig,
   DataViewAttachConfig,

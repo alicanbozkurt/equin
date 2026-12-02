@@ -9,7 +9,7 @@ export { _mailPins } from "./internal/tables";
 
 export default {
   description:
-    "Mail pins, server half: the mail_pins table (user data, kept in backups and forks — the provider has no pin), POST /api/mail/pins (pin or unpin a thread, its rows redrawn) and the Mail cache's row deriver answering every thread row's Pinned column — a pin held while the thread is in the Inbox, dropped once a summary shows it out (Done, Delete, Spam, here or in the provider's own app). A Done all over a section leaves pinned threads (cache, POST /api/mail/threads/apply-span).",
+    "Mail pins, server half: the mail_pins table (user data, kept in backups and forks — the provider has no pin), POST /api/mail/pins (pin or unpin a thread, its rows redrawn) and the Mail cache's row deriver answering every thread row's Pinned column — a pin held while the thread is in the Inbox, dropped once a summary shows it out (Done, Delete, Spam, here or in the provider's own app). A Done all leaves pinned threads (the threads list).",
   contributions: [MailRowDerivers.Deriver(pinsDeriver)],
   httpRoutes: {
     [setMailPin.route]: implement(setMailPin, async ({ body }) => {

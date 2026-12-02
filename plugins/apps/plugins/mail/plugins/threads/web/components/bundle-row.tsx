@@ -12,14 +12,8 @@ import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
-import type {
-  DataViewFoldGroup,
-  DataViewSectionSet,
-} from "@plugins/primitives/plugins/data-view/core";
-import {
-  primaryMailAction,
-  type MailThreadRow,
-} from "@plugins/apps/plugins/mail/plugins/cache/core";
+import type { DataViewFoldGroup } from "@plugins/primitives/plugins/data-view/core";
+import type { MailThreadRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import {
   labelIsBundled,
   labelOfBundle,
@@ -31,8 +25,9 @@ import {
   listTime,
   shortName,
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
-import { bundleViewId, labelViewId, mailBundleFolded } from "../../core";
-import { useMailActions } from "../internal/actions";
+import { bundleViewId, labelViewId } from "../../core";
+import { useDoneAll, useMailActions } from "../internal/actions";
+import { doneAllTarget } from "../internal/done-all";
 import type { MailboxesState } from "../internal/mailboxes";
 
 const doneAllIcon = symbol("done-all");
@@ -100,21 +95,12 @@ export function BundleTime({
 }
 
 /**
- * The Inbox's mail folded into one bundle's row, as the cache reads it
- * (`mailBundleFolded`: never a needs-you, sorting or pinned row drawn
- * outside it) — every such conversation, loaded or not.
- */
-function bundleSet(value: string, to: number): DataViewSectionSet {
-  return { where: mailBundleFolded(value), column: "date", from: null, to };
-}
-
-/**
  * A bundle row's own actions (its hover cluster, the prototype's): ⋯ —
  * Show as a bundle (a label's), Mark all as read, Open as a view (a label:
- * Open label) — and Done all: Done on EVERY conversation folded into the
- * bundle's row, loaded or not (never one drawn as its own row), with Undo (`runSpan` over the
- * Inbox ∧ the bundle, through the cache's apply-span). The span ends just
- * past its newest conversation drawn, so mail that arrived since is left.
+ * Open label) — and Done all, with Undo. Both act on the row's members as
+ * the list has loaded them — exactly what the row counts, open or closed —
+ * never older mail of the bundle the list has not loaded (`doneAllTarget`,
+ * the rule a day's Done all shares).
  */
 export function BundleActions({
   group,
@@ -125,19 +111,13 @@ export function BundleActions({
   mailboxes: MailboxesState;
   openView: (viewId: string) => void;
 }): ReactNode {
-  const { runSpan } = useMailActions();
+  const { run } = useMailActions();
+  const doneAll = useDoneAll();
   const threads = threadsOf(group);
   const value = group.valueKey;
-  const newest = Math.max(...threads.map((t) => t.date.getTime()));
-  const doneable = threads
-    .filter(
-      (t) =>
-        primaryMailAction(t.mailboxes).op === "archive" && t.pinned !== true,
-    )
-    .map((t) => t.id);
+  const target = doneAllTarget(threads);
   const unread = threads.filter((t) => t.unread).map((t) => t.id);
   const label = labelOfBundle(value);
-  const whole = bundleSet(value, newest + 1);
   return (
     <>
       <DropdownMenu>
@@ -155,9 +135,7 @@ export function BundleActions({
           ) : null}
           <DropdownMenuItem
             disabled={unread.length === 0}
-            onClick={() =>
-              runSpan(whole, unread, { kind: "read", unread: false })
-            }
+            onClick={() => run(unread, { kind: "read", unread: false })}
           >
             <Icon icon={readIcon} />
             Mark all as read
@@ -176,12 +154,12 @@ export function BundleActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {doneable.length > 0 ? (
+      {target !== null ? (
         <IconButton
           icon={doneAllIcon}
           label="Done all"
-          tooltip={`Done all: every conversation in ${group.label}`}
-          onClick={() => runSpan(whole, doneable, { kind: "archive" })}
+          tooltip={`Done all: the ${target.ids.length} conversation${target.ids.length === 1 ? "" : "s"} in ${group.label}`}
+          onClick={() => doneAll(target)}
         />
       ) : null}
     </>

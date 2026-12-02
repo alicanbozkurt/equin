@@ -1,19 +1,13 @@
 import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-core/core";
 import { ConfigV2 } from "@plugins/config_v2/server";
 import {
-  applyMailSpanOp,
   applyMailThreadOp,
   createMailLabel,
   deleteMailLabel,
   mailAccountConfig,
   mailCacheConfig,
-  mailThreads,
   updateMailLabel,
 } from "../core";
-import { decodeFilter } from "@plugins/network/plugins/live/plugins/filter/core";
-import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-protocol/core";
-import { HttpError } from "@plugins/infra/plugins/endpoints/server";
-import { SpanTooLargeError } from "./internal/engine";
 import { implement } from "@plugins/infra/plugins/endpoints/server";
 import { refusedAs400 } from "./internal/label-routes";
 import { cacheTableExclusions } from "./internal/declarations";
@@ -78,27 +72,6 @@ export default {
       applyMailThreadOp,
       async ({ body }) => ({ undo: await cache.apply(body.ids, body.op) }),
     ),
-    [applyMailSpanOp.route]: implement(applyMailSpanOp, async ({ body }) => {
-      try {
-        return await cache.applySpan(
-          {
-            where:
-              body.where === undefined
-                ? undefined
-                : decodeFilter(body.where, mailThreads.filterable),
-            from: body.from === null ? null : new Date(body.from),
-            to: body.to === null ? null : new Date(body.to),
-          },
-          body.op,
-        );
-      } catch (err) {
-        // Asked for too much, or a read the provider refuses (not
-        // connected, a rule it cannot run): the caller's to fix, said so.
-        if (err instanceof SpanTooLargeError || err instanceof ResourceRefusal)
-          throw new HttpError(400, err.message);
-        throw err;
-      }
-    }),
     [createMailLabel.route]: implement(createMailLabel, ({ body }) =>
       refusedAs400(async () => ({ id: await cache.createLabel(body) })),
     ),

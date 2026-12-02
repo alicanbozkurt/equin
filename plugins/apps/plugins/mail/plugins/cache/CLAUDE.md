@@ -447,17 +447,9 @@ message processed once by an AI model").
   name taken, a move under itself, a colour off the palette) is a 400. Not
   optimistic: the tag picker shows the relisted tree. The account status
   carries the provider's `mailboxColors` for the picker's palette.
-- **Done all: an op on a span** — `POST /api/mail/threads/apply-span`
-  (`applyMailSpanOp` → `mailCache.applySpan`): the op on a DataView section's
-  WHOLE set (`DataViewSectionSet`): every thread of the read `where` (encoded
-  canonically) whose `date` lies in `[from, to)`, rows never loaded included.
-  It reads the same `window` the list reads, from `to` down past `from` (100
-  a page, filled from the provider as a scroll that far would), so `date`
-  means what the list's sections mean (the latest message matching the
-  read). Left out: pinned threads (`kept` counts them) and threads the op
-  would not change. More than 1,000 to act on is refused whole (400,
-  `SpanTooLargeError`), nothing written; a refused read is a 400 too. Then
-  `apply(ids, op)`: answered with the ids and the undo ops.
+- **Done all** is an ordinary `apply` of the ids the list has drawn (the
+  threads list, `doneAllTarget`): the cache has no op over a range of a
+  view, so nothing can act on mail the user has not seen.
 - **Undo is per thread, not per message**: it restores the thread's union
   facts on every message (Undo Done puts INBOX on each message of the
   thread, Undo mark-read marks each unread).
@@ -592,7 +584,6 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mail.threads:rows` (keyed, point)
   - Routes:
     - `POST /api/mail/threads/apply`
-    - `POST /api/mail/threads/apply-span`
     - `POST /api/mail/labels`
     - `PATCH /api/mail/labels/:id`
     - `DELETE /api/mail/labels/:id`
@@ -628,7 +619,6 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailThreadsRefusal`
   - Exports (values):
     - `applyMailOp`
-    - `applyMailSpanOp`
     - `applyMailThreadOp`
     - `createMailLabel`
     - `deleteMailLabel`

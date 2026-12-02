@@ -14,7 +14,6 @@ import type {
   DataViewLockedView,
   DataViewReadFailure,
   DataViewSection,
-  DataViewSectionSet,
 } from "@plugins/primitives/plugins/data-view/core";
 import {
   foldResource,
@@ -58,12 +57,9 @@ import { mailThreadPane } from "../panes";
 import { useSortFieldOverrides } from "../internal/sort-fields";
 import { MailSources, ThreadItemActions, type MailHostProps } from "../slots";
 import { MailBulkActions } from "./thread-triage";
-import {
-  SectionDoneAll,
-  sectionDoneAll,
-  useMailActions,
-} from "../internal/actions";
+import { SectionDoneAll, useMailActions } from "../internal/actions";
 import { mailThreadsStepper } from "../internal/stepper";
+import { sectionDoneAll } from "../internal/done-all";
 import { MailSidebar } from "./mail-sidebar";
 import { MAIL_MEASURE, mailToolbar } from "./mail-toolbar";
 import {
@@ -389,12 +385,9 @@ export function ThreadsSource({
   });
 }
 
-/** Each day's Done all, in its header (the whole day; pinned threads kept). */
-function doneAllAction(
-  section: DataViewSection<unknown>,
-  whole: DataViewSectionSet | null,
-): ReactNode {
-  const target = sectionDoneAll(section, whole);
+/** Each day's Done all, in its header (what it draws; pinned threads kept). */
+function doneAllAction(section: DataViewSection<unknown>): ReactNode {
+  const target = sectionDoneAll(section);
   return target === null ? null : <SectionDoneAll target={target} />;
 }
 

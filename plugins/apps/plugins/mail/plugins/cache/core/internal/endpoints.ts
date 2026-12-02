@@ -20,29 +20,6 @@ export const applyMailThreadOp = defineEndpoint({
   response: z.object({ undo: z.array(MailOpUndoSchema) }),
 });
 
-/**
- * Done all: one triage op on a section's WHOLE set — the threads of the read
- * `where` (a `mail.threads` filter, canonically encoded) whose `date` lies in
- * `[from, to)` (epoch ms, null: unbounded), rows not loaded included. Pinned
- * threads and threads the op would not change are left out (`kept` counts
- * the pinned ones); more than 1,000 to act on is refused, nothing written.
- * Answers the ids acted on and the ops that undo it, like the apply above.
- */
-export const applyMailSpanOp = defineEndpoint({
-  route: "POST /api/mail/threads/apply-span",
-  body: z.object({
-    where: z.string().min(1).optional(),
-    from: z.number().nullable(),
-    to: z.number().nullable(),
-    op: MailThreadOpSchema,
-  }),
-  response: z.object({
-    ids: z.array(z.string()),
-    kept: z.number().int(),
-    undo: z.array(MailOpUndoSchema),
-  }),
-});
-
 const LabelNameSchema = z
   .string()
   .trim()

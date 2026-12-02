@@ -5,7 +5,6 @@ export {
   MAIL_INBOX_VIEW,
   MAIL_INBOX_VIEW_SORTED,
   MAIL_INBOX_FOLD,
-  mailBundleFolded,
   MAIL_BUNDLE_VIEWS,
   bundleOfView,
   bundleViewId,

@@ -41,11 +41,6 @@ it already declares its cell, its filter, its SQL cast and its value codec.
 - **Smart's ladder is ordered by proximity, not calendar containment.** A date
   next Tuesday that falls in the next month is "Next week", not "Next month" —
   the nearer of two true statements is the informative one.
-- **Every bucket declares its span** (`GroupBucket.span`, `[from, to)` in
-  epoch ms, `null` unbounded) — the day, the week, Smart's rung (its rungs
-  tile time: a far rung starts where the nearer one ends) — so an action on a
-  whole section can name it (data-view's `DataViewSectionSet`: Mail's Done
-  all). None over a field with an all-day flag (not a span of the column).
 - **A value that cannot be bucketed answers `null`**, never a minted "None"
   bucket — data-view files that row in its own None section. A catch-all bucket
   would be a second section wearing that name, and its ordinal would have to be

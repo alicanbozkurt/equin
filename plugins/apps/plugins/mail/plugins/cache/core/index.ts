@@ -45,7 +45,6 @@ export {
   type MailThreadOp,
 } from "./internal/ops";
 export {
-  applyMailSpanOp,
   applyMailThreadOp,
   createMailLabel,
   deleteMailLabel,

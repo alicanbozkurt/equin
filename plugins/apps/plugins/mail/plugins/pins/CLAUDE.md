@@ -31,7 +31,7 @@ The workflow: read the list, pin what must stay, press Done all.
 
 ## Plugin reference
 
-- Description: Mail pins, server half: the mail_pins table (user data, kept in backups and forks — the provider has no pin), POST /api/mail/pins (pin or unpin a thread, its rows redrawn) and the Mail cache's row deriver answering every thread row's Pinned column — a pin held while the thread is in the Inbox, dropped once a summary shows it out (Done, Delete, Spam, here or in the provider's own app). A Done all over a section leaves pinned threads (cache, POST /api/mail/threads/apply-span).
+- Description: Mail pins, server half: the mail_pins table (user data, kept in backups and forks — the provider has no pin), POST /api/mail/pins (pin or unpin a thread, its rows redrawn) and the Mail cache's row deriver answering every thread row's Pinned column — a pin held while the thread is in the Inbox, dropped once a summary shows it out (Done, Delete, Spam, here or in the provider's own app). A Done all leaves pinned threads (the threads list).
 - Server:
   - Contributes: `mail.row-deriver` "Pins"
   - Uses:

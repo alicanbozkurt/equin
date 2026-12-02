@@ -16,7 +16,6 @@ import {
   type FieldValue,
   type FilterOperatorSet,
   type GroupBucket,
-  type GroupBucketSpan,
   type GroupByRule,
   type GroupingRow,
   type SectionCount,
@@ -230,8 +229,6 @@ export function partitionIntoSections<TRow>(
   interface Bucket {
     label: string;
     identity?: DataViewSectionIdentity;
-    /** The bucket's own span (never an ancestor's): see `GroupBucket.span`. */
-    span?: GroupBucketSpan;
     order: number;
     seq: number;
     rows: TRow[];
@@ -266,7 +263,7 @@ export function partitionIntoSections<TRow>(
   const node = (
     entry: Pick<
       GroupBucket,
-      "key" | "label" | "order" | "icon" | "tint" | "swatch" | "span"
+      "key" | "label" | "order" | "icon" | "tint" | "swatch"
     >,
     above: readonly string[],
   ): Bucket => {
@@ -287,7 +284,6 @@ export function partitionIntoSections<TRow>(
     const bucket: Bucket = {
       label: entry.label,
       ...(identity === undefined ? {} : { identity }),
-      ...(entry.span === undefined ? {} : { span: entry.span }),
       order: entry.order,
       seq: buckets.size,
       rows: [],
@@ -407,7 +403,6 @@ export function partitionIntoSections<TRow>(
     sectionCount(bucket.rows, rows, completeness, { fieldId: field.id });
   const withIdentity = (bucket: Bucket) => ({
     ...(bucket.identity === undefined ? {} : { identity: bucket.identity }),
-    ...(bucket.span === undefined ? {} : { span: bucket.span }),
   });
 
   const sections: DataViewSection<TRow>[] = [];

@@ -859,15 +859,10 @@ per-section affordance (a `+`, a `⋯` menu) to `GroupedSections` (list).
 
 - It sits in a nested `<RowActions pin={null}>`, hover-revealed (the count stays
   at rest).
-- **`whole`, its second argument — the section's WHOLE set**
-  (`DataViewSectionSet`, core): over a live source's flat read whose sections
-  are buckets with a `span` (`GroupBucket.span`, declared by a monotone
-  grouping — the date groupings), `{ where, column, from, to }`: the rows of
-  the read `where` (scope, filter, search; canonical) whose `column` lies in
-  `[from, to)`, loaded or not. `null` in memory (the rows are the whole set),
-  for sections in row order or declared ones, and without a span. The
-  consumer's server reads that range itself — Mail's Done all on Today
-  (`section-set.ts`; the read is `FlatSourceView.read`).
+- **It acts on what the section draws** — `section.entries` — never on rows not
+  loaded: nothing names a section's unloaded rows, so an action cannot reach a
+  row the user never saw. An action over "everything in this group" is an
+  action over the entries shown.
 - No click guard needed (`RowActions` stops propagation).
 - Not `hover-reveal` (that primitive defers to `row-actions` for row-action
   clusters).
@@ -2939,7 +2934,6 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewRenderProps`
     - `DataViewRowEntry`
     - `DataViewSection`
-    - `DataViewSectionSet`
     - `DataViewSettingContribution`
     - `DataViewSettingPromotion`
     - `DataViewSourceBundle`
@@ -3202,7 +3196,6 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSectionIdentity`
     - `DataViewSectioning`
     - `DataViewSectionPaging`
-    - `DataViewSectionSet`
     - `DataViewSurfaceChrome`
     - `DataViewToolbarSpec`
     - `DataViewViewEdits`
@@ -3239,7 +3232,6 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `FoldRule`
     - `GroupBucket`
     - `GroupBucketAncestor`
-    - `GroupBucketSpan`
     - `GroupByRule`
     - `GroupEditConfig`
     - `GroupingPlanContext`

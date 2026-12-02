@@ -19,10 +19,6 @@ import {
   mailInboxView,
 } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
-import {
-  and,
-  type Filter,
-} from "@plugins/network/plugins/live/plugins/filter/core";
 
 /**
  * The name of the action that takes a thread out of the Inbox — and so of
@@ -177,25 +173,6 @@ export const MAIL_INBOX_FOLD: FoldByRule = {
     ],
   },
 };
-
-/**
- * The Inbox mail {@link MAIL_INBOX_FOLD} folds into bundle `value`'s row,
- * as the cache reads it (a live filter over the derived columns): the
- * Inbox's filter and the bundle, minus everything `keep` draws as its own
- * row — needs-you, still sorting or failed, pinned. (The non-folding
- * bundles never equal a folding `value`.) What a bundle row's Done all and
- * Mark all as read act on, loaded or not, so they never touch a row drawn
- * outside the bundle. Kept in step with `keep` by `views.test.ts`.
- */
-export function mailBundleFolded(value: string): Filter {
-  return and(
-    mailInboxView.where,
-    { column: "bundle", op: "eq", operand: value },
-    { column: "needsYou", op: "ne", operand: true },
-    { column: "sortState", op: "notIn", operand: ["sorting", "failed"] },
-    { column: "pinned", op: "ne", operand: true },
-  );
-}
 
 /** The Inbox view: {@link MAIL_INBOX_MAILBOXES}, and nothing else. */
 export const MAIL_INBOX_VIEW: MailBuiltInView = builtIn(

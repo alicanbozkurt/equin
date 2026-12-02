@@ -40,7 +40,6 @@ import {
   type DataViewRowEntry,
   type DataViewPaging,
   type DataViewLoadedWindow,
-  type DataViewSection,
   type DataViewSectioning,
   type DataViewPageNotice,
   type DataViewViewportSink,
@@ -70,12 +69,7 @@ import {
   type SortController,
 } from "../internal/use-sort-controller";
 import { useGroupingRegistry } from "../grouping-slot";
-import {
-  useLiveSource,
-  type FlatSourceView,
-  type SourceView,
-} from "../internal/live-source";
-import { sectionSetOf } from "../internal/section-set";
+import { useLiveSource, type SourceView } from "../internal/live-source";
 import { groupDirection } from "../internal/group-direction";
 import {
   unavailableRules,
@@ -885,26 +879,6 @@ function DataViewBodyInner<TRow>(
   });
   // The server-ordered origin in effect, as the body renders it.
   const origin: SourceView<TRow> | null = treeView?.origin ?? live;
-  // A section's whole set, for an action on all of it (`headerActions`'
-  // `whole`): over the flat live read only, sections bucketed from its rows.
-  const flatRead =
-    treeView === null && live?.kind === "flat" && live.sectionOrder === "bucket"
-      ? live.read
-      : null;
-  const sectionHeaderActions = useMemo(
-    () =>
-      headerActions === undefined
-        ? undefined
-        : (section: DataViewSection<unknown>) =>
-            headerActions(
-              section,
-              sectionSetOf(
-                section,
-                flatRead as FlatSourceView<unknown>["read"],
-              ),
-            ),
-    [headerActions, flatRead],
-  );
   // A live tree drawn FLAT: its rows carry their child count, so a parent is
   // still one. Nested, a view counts the children it draws (in hits mode a
   // node has only those).
@@ -1905,7 +1879,7 @@ function DataViewBodyInner<TRow>(
           density: chrome.density,
           rowHover,
           groupEdit,
-          headerActions: sectionHeaderActions,
+          headerActions,
           sectionSummary,
         };
         // The grouped field's value of a row: what a held cross-section drop

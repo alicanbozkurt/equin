@@ -7637,7 +7637,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mail.threads:rows` (keyed, point)
             - Routes:
               - `POST /api/mail/threads/apply`
-              - `POST /api/mail/threads/apply-span`
               - `POST /api/mail/labels`
               - `PATCH /api/mail/labels/:id`
               - `DELETE /api/mail/labels/:id`
@@ -7673,7 +7672,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailThreadsRefusal`
             - Exports (values):
               - `applyMailOp`
-              - `applyMailSpanOp`
               - `applyMailThreadOp`
               - `createMailLabel`
               - `deleteMailLabel`
@@ -8048,7 +8046,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: 23 symbols — full list in [`plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/isle-building/REFERENCE.md)
               - `apps/isle/buildings` ×23
             - Exports (values): `pillarBox`
-        - **`pins`** — Mail pins, server half: the mail_pins table (user data, kept in backups and forks — the provider has no pin), POST /api/mail/pins (pin or unpin a thread, its rows redrawn) and the Mail cache's row deriver answering every thread row's Pinned column — a pin held while the thread is in the Inbox, dropped once a summary shows it out (Done, Delete, Spam, here or in the provider's own app). A Done all over a section leaves pinned threads (cache, POST /api/mail/threads/apply-span).
+        - **`pins`** — Mail pins, server half: the mail_pins table (user data, kept in backups and forks — the provider has no pin), POST /api/mail/pins (pin or unpin a thread, its rows redrawn) and the Mail cache's row deriver answering every thread row's Pinned column — a pin held while the thread is in the Inbox, dropped once a summary shows it out (Done, Delete, Spam, here or in the provider's own app). A Done all leaves pinned threads (the threads list).
           - Server:
             - Contributes: `mail.row-deriver` "Pins"
             - Uses:
@@ -8898,8 +8896,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/provider.roleMailboxId`
               - `apps/mail/sorting.MAIL_BUNDLES`
               - `apps/mail/sorting.MailBundleId`
-              - `network/live/filter.and`
-              - `network/live/filter.Filter`
               - `ui/icons.IconRef`
               - `ui/icons.symbol`
             - Exports (types):
@@ -8923,7 +8919,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MAIL_TUCKED_VIEWS`
               - `MAIL_UPCOMING_SOURCE`
               - `MAIL_UPCOMING_VIEW`
-              - `mailBundleFolded`
           - Cross-plugin:
             - Uses tokens: 29 vars — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `ui/tokens/density` ×10
@@ -48418,8 +48413,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Types: `ChangeFeedLayerOptions`, `TestChangeFeedListenerOptions`
         - **`filter`** — The filter language's SQL half: renderOpSql renders one op's dialect-free template over a rendered target (operands as params cast to the domain's SQL type, lists as ONE array param), and filterSql compiles a whole and/or Filter tree over a column → rendered-SQL target map.
           - Cross-plugin:
-            - Imported by: 22 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
-              - `apps` ×10
+            - Imported by: 21 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
+              - `apps` ×9
               - `fields` ×7
               - `infra/jobs`
               - `network/live`
@@ -58355,7 +58350,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewRenderProps`
           - `DataViewRowEntry`
           - `DataViewSection`
-          - `DataViewSectionSet`
           - `DataViewSettingContribution`
           - `DataViewSettingPromotion`
           - `DataViewSourceBundle`
@@ -58618,7 +58612,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSectionIdentity`
           - `DataViewSectioning`
           - `DataViewSectionPaging`
-          - `DataViewSectionSet`
           - `DataViewSurfaceChrome`
           - `DataViewToolbarSpec`
           - `DataViewViewEdits`
@@ -58655,7 +58648,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FoldRule`
           - `GroupBucket`
           - `GroupBucketAncestor`
-          - `GroupBucketSpan`
           - `GroupByRule`
           - `GroupEditConfig`
           - `GroupingPlanContext`

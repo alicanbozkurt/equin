@@ -43,12 +43,9 @@ overlay start), as the prototype's `.pane` does.
   (`components/bundle-row.tsx`, `foldBy`): name, "N new" and who wrote,
   its newest mail's time; hover — ⋯ (Show as a bundle for a label, Mark all
   as read, Open as a view / Open label) and **Done all** (✓✓): Done on
-  every conversation folded into the bundle's row, loaded or not, with
-  Undo — `runSpan` over `mailBundleFolded(bundle)` (core: the Inbox ∧ the
-  bundle minus what the fold's `keep` draws as its own row — needs-you,
-  sorting / failed, pinned; `views.test.ts` keeps the two in step) through
-  `apply-span`, ending just past its newest drawn mail. Mark all as read
-  acts on the same set.
+  the row's members as loaded — exactly what its count counts, open or
+  closed — with Undo (see Triage, Done all). Mark all as read acts on the
+  same members.
 - **Bundle views** (`MAIL_BUNDLE_VIEWS`, `bundle-<id>`): one locked view per
   built-in bundle but Direct — the Inbox's rule and the bundle (locked), a
   residual window over the Inbox's coverage (cache) — listed in the
@@ -98,17 +95,19 @@ overlay start), as the prototype's `.pane` does.
   server answers, each thread as the cache held it). A failed send raises an
   error toast; nothing reverts silently. Actions take thread ids — the
   selection bar never reads the selected threads' rows.
-- **Done all** (each day section's header, the prototype's ✓✓): Done on the
-  WHOLE day — not only its loaded rows — but pinned threads, with Undo.
-  `headerActions` hands the section's `DataViewSectionSet` (the read's filter
-  and the day's span; data-view); `sectionDoneAll` offers it while a loaded
-  row of the day is in the Inbox and not pinned, and ends the span just past
-  the newest thread of the day drawn (mail that arrived since, not on screen
-  yet, is left; older ones not loaded are included); `runSpan` draws the
-  loaded ones of the day (a fold row's members of other days excluded) gone
-  at once and sends `POST /api/mail/threads/apply-span` (cache),
-  whose answer (ids, pinned kept, undo) makes the toast ("12 marked done ·
-  2 pinned kept").
+- **Done all** (each day section's header, the prototype's ✓✓, and each
+  bundle row's): ONE rule, `doneAllTarget(threads)`: **only mail the list
+  has drawn** — a day's: every thread drawn in its section
+  (`drawnThreads(section.entries)`: its rows, attached rows, and the bundle
+  rows in it with all the members they count); a bundle's: its members as
+  the row counts them. Of those, the threads whose action is Done; pinned
+  ones left out (counted in the toast). Never a thread the list has not
+  loaded — no older mail of the day or the bundle below the loaded window,
+  no mail that arrived since. Sent as ids through `run` (`POST
+  /api/mail/threads/apply`), drawn at once, toast with Undo ("12 marked
+  done · 2 pinned kept"). Offered only while that set is not empty. There
+  is no "whole section" op: DataView hands a section action its drawn
+  entries only.
 - **Pin** (`mail/pins`): the row's hover Pin / Unpin and the reader's, only
   where the thread's action is Done (the Inbox); pinned, a quiet pin by the
   row's time. It never moves the row. A pin ends when the thread leaves the
@@ -225,8 +224,6 @@ overlay start), as the prototype's `.pane` does.
     - `apps/mail/provider.roleMailboxId`
     - `apps/mail/sorting.MAIL_BUNDLES`
     - `apps/mail/sorting.MailBundleId`
-    - `network/live/filter.and`
-    - `network/live/filter.Filter`
     - `ui/icons.IconRef`
     - `ui/icons.symbol`
   - Exports (types):
@@ -250,7 +247,6 @@ overlay start), as the prototype's `.pane` does.
     - `MAIL_TUCKED_VIEWS`
     - `MAIL_UPCOMING_SOURCE`
     - `MAIL_UPCOMING_VIEW`
-    - `mailBundleFolded`
 - Cross-plugin:
   - Uses tokens: 29 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/density` ×10
