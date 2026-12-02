@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-git-repo-maintenance",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The shared repo's object-store maintenance, owned by equin: the hourly git-maintenance.run job (main only) runs `./equin git-maintenance` as a supervised child — clears a maintenance lock a killed run left behind, then commit-graph, loose-objects and incremental-repack (git's concurrency-safe tasks) demoted to the background tier, and fails loudly when loose objects still pile up."
+}

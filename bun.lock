@@ -5054,6 +5054,10 @@
       "name": "@equin/plugin-infra-git-remotes",
       "version": "0.0.1",
     },
+    "plugins/infra/plugins/git/plugins/repo-maintenance": {
+      "name": "@equin/plugin-infra-git-repo-maintenance",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/health": {
       "name": "@equin/plugin-infra-health",
       "version": "0.0.1",
@@ -11188,6 +11192,8 @@
     "@equin/plugin-infra-git-private-index": ["@equin/plugin-infra-git-private-index@workspace:plugins/infra/plugins/git/plugins/private-index"],
 
     "@equin/plugin-infra-git-remotes": ["@equin/plugin-infra-git-remotes@workspace:plugins/infra/plugins/git/plugins/remotes"],
+
+    "@equin/plugin-infra-git-repo-maintenance": ["@equin/plugin-infra-git-repo-maintenance@workspace:plugins/infra/plugins/git/plugins/repo-maintenance"],
 
     "@equin/plugin-infra-health": ["@equin/plugin-infra-health@workspace:plugins/infra/plugins/health"],
 
