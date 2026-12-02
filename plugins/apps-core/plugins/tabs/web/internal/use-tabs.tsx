@@ -724,14 +724,20 @@ export function bootTabs(
  * mode first, and anything else is `onLeave(url)`.
  */
 export interface EmbeddedTabSet {
-  /** Where the first tab opens (read once, at the set's first render). */
+  /**
+   * The set's default place (read once, at its first render): where it opens
+   * while the host holds no {@link location}, and where it goes back to when
+   * the host's location returns to none (its page's Back to the bare page).
+   */
   at: EmbeddedAt;
   /**
    * Where the host keeps the set's location: what {@link onLocationChange}
    * told it, or a place the host moved to itself (its page's Back / Forward).
-   * Changed to one other than the set's last report, the set moves there —
-   * its surface mode included (`/desktop/sonata`). Omitted: the host keeps
-   * none, and the set goes only where its user takes it.
+   * The set opens there (else at {@link at}). Changed to one other than the
+   * set's last report, the set moves there — its surface mode included
+   * (`/desktop/sonata`); changed to none, the set goes back to {@link at},
+   * which is again not reported until the user moves. Omitted: the host
+   * keeps none, and the set goes only where its user takes it.
    *
    * A store, read when the set decides, never a value the host renders: a
    * rendered copy can trail what the host holds (a pane surface draws its
@@ -810,6 +816,31 @@ const NO_HOST_LOCATION: HostLocation = {
  */
 export type EmbeddedAt =
   { app: string; route: string } | { url: string | undefined };
+
+/** Where an embedded set opens: the host's location, else its default. */
+function embeddedOpening(embedded: EmbeddedTabSet): EmbeddedAt {
+  const held = embedded.location?.read();
+  return held === undefined ? embedded.at : { url: held };
+}
+
+/**
+ * An embedded set's default place ({@link EmbeddedTabSet.at}): the location
+ * it stands at there, spelled as {@link embeddedLocation} reports it, and the
+ * surface mode it opens in.
+ */
+function defaultEmbeddedPlace(
+  apps: AppList,
+  at: EmbeddedAt,
+  homeId: string | null,
+): { location: string; mode: Placement } {
+  const { appId, route, mode } = embeddedSeed(apps, at, homeId);
+  const rawPath = normalizeRawPath(route);
+  const path = appPathFor(appId, apps) + (rawPath === "" ? "" : `/${rawPath}`);
+  return {
+    location: withModePrefix(path === "" ? "/" : path, mode, apps),
+    mode,
+  };
+}
 
 /** The embedded boot: one tab of the seed app, its route pending until resolved. */
 function bootEmbedded(
@@ -944,7 +975,7 @@ export function TabsProvider({
   const [{ tabs: initialTabs, focusedTabId: initialFocus, mode: initialMode }] =
     useState(() =>
       embedded !== undefined
-        ? bootEmbedded(apps, embedded.at, homeId)
+        ? bootEmbedded(apps, embeddedOpening(embedded), homeId)
         : bootTabs(
             apps,
             initialApp?.id ?? registeredHome(apps, homeId)?.id ?? "",
@@ -1985,9 +2016,18 @@ export function TabsProvider({
     undefined,
   );
   const movedRef = useRef(false);
+  const returningRef = useRef(false);
   // The host location the set last stood at: the one it opened at, last
-  // reported, or last followed (see the follow below).
+  // reported, or last followed (see the follow below) — `undefined` while it
+  // stands at its default with no place chosen.
   const [openedAt] = useState(() => hostLocation.read());
+  // Resolved at the first render, whatever the host holds: a default that
+  // names no app in scope fails at mount, not at the first Back.
+  const [defaultPlace] = useState(() =>
+    embedded === undefined
+      ? undefined
+      : defaultEmbeddedPlace(apps, embedded.at, homeId),
+  );
   const followedRef = useRef(openedAt);
   useEffect(() => {
     if (page) return;
@@ -2000,6 +2040,9 @@ export function TabsProvider({
       const history: HistoryMode =
         write !== undefined && write.seq > seen ? write.mode : "replace";
       reportedRef.current = { url, seq: Math.max(seen, write?.seq ?? 0) };
+      // Going back to its default at the host's word: that move is no one's
+      // to report (see the follow below, which sets the new opening).
+      if (returningRef.current) return;
       // What the set did by itself before its first report is its opening.
       const opened = (openedRef.current ??= {
         seq: write?.seq ?? 0,
@@ -2075,34 +2118,62 @@ export function TabsProvider({
   useEffect(() => hostLocation.subscribe(noticeHost), [hostLocation]);
   useEffect(() => {
     const followed = hostLocationRef.current.read();
-    if (page || followed === undefined || followed === followedRef.current)
-      return;
+    if (page || followed === followedRef.current) return;
     followedRef.current = followed;
-    if (followed === reportedRef.current?.url) return;
+    if (followed !== undefined && followed === reportedRef.current?.url) return;
     const apps = appsRef.current;
-    const prefixed = splitSurfacePrefix(followed, apps);
+    // No place: the set's default, where it opens while the host holds none
+    // — its location and its mode.
+    if (defaultPlace === undefined)
+      throw new Error("An embedded tab set has no default place.");
+    const target = followed ?? defaultPlace.location;
+    const prefixed = splitSurfacePrefix(target, apps);
     // An unprefixed location leaves a prefixed mode for the set's default.
+    // Judged on the requested mode, the one locations are spelled under
+    // (a prefixed mode not registered here resolves to another).
     const mode =
-      prefixed?.mode ??
-      (routePrefixForMode(modeRef.current, apps) === undefined
-        ? modeRef.current
-        : "");
-    setMode(mode);
-    // A tab already there (a desktop window) is the one the user was in:
-    // focus it, as the page's own Back refocuses the tab that wrote the entry.
-    const there = tabsRef.current.find(
-      (t) => embeddedLocation(t, mode, apps) === followed,
-    );
-    if (there !== undefined) {
-      focusTab(there.tabId);
-      return;
+      followed === undefined
+        ? defaultPlace.mode
+        : (prefixed?.mode ??
+          (routePrefixForMode(rawModeRef.current, apps) === undefined
+            ? rawModeRef.current
+            : ""));
+    // Back at its default, the set is as it opened: nothing is reported until
+    // the user moves it again, so the default never reaches the host. The
+    // moves made here are its new opening.
+    returningRef.current = followed === undefined;
+    try {
+      if (mode !== rawModeRef.current) setMode(mode);
+      // A tab already there (a desktop window) is the one the user was in:
+      // focus it, as the page's own Back refocuses the tab that wrote the
+      // entry.
+      const there = tabsRef.current.find(
+        (t) => embeddedLocation(t, mode, apps) === target,
+      );
+      if (there !== undefined) focusTab(there.tabId);
+      else {
+        const path = prefixed?.rest ?? target;
+        if (path !== "/") navigate(path);
+      }
+    } finally {
+      if (returningRef.current) {
+        returningRef.current = false;
+        const tab = tabsRef.current.find((t) => t.tabId === focusedRef.current);
+        openedRef.current = {
+          seq: Math.max(
+            tab?.store.lastHistoryWrite()?.seq ?? 0,
+            reportedRef.current?.seq ?? 0,
+          ),
+          mode: rawModeRef.current,
+        };
+        movedRef.current = false;
+      }
     }
-    const path = prefixed?.rest ?? followed;
-    if (path !== "/") navigate(path);
   }, [
     page,
     hostNotices,
     hostLocationRef,
+    defaultPlace,
     appsRef,
     navigate,
     setMode,

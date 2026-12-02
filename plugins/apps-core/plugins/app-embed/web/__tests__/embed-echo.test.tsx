@@ -106,7 +106,7 @@ function host(seed: string | undefined, late: boolean) {
     writes,
     held: () => held,
     /** The page's Back / Forward: the host moves by itself. */
-    moveTo(url: string) {
+    moveTo(url: string | undefined) {
       held = url;
       notify();
     },
@@ -213,5 +213,50 @@ describe("an embed opened where its host keeps no place", () => {
     move("/two");
     expect(h.writes).toEqual(["/two"]);
     expect(at()).toBe("/two");
+  });
+
+  // The page's Back to bare /about/demo: the host holds no place again, and
+  // the embed goes back to where it opened by itself — without writing that
+  // place into the host (the default is never the host's to write down).
+  it("the host's Back to no place: the embed goes back to its default, and writes nothing", () => {
+    const h = mount(undefined, false);
+    move("/two");
+    act(() => h.moveTo(undefined));
+    expect(at()).toBe("/one");
+    expect(h.writes).toEqual(["/two"]);
+    expect(h.held()).toBe(undefined);
+  });
+
+  it("after a Back to no place, Forward and a new move are followed and written", () => {
+    const h = mount(undefined, false);
+    move("/two/b");
+    act(() => h.moveTo(undefined));
+    act(() => h.moveTo("/two/b"));
+    expect(at()).toBe("/two/b");
+    act(() => h.moveTo(undefined));
+    expect(at()).toBe("/one");
+    move("/one/c");
+    expect(h.writes).toEqual(["/two/b", "/one/c"]);
+    expect(at()).toBe("/one/c");
+  });
+
+  it("out of a surface mode, back to no place: the default's mode, nothing written", () => {
+    const h = mount(undefined, false);
+    move("/desk/two/b");
+    act(() => h.moveTo(undefined));
+    expect(at()).toBe("/one");
+    expect(h.writes).toEqual(["/desk/two/b"]);
+    move("/two");
+    expect(h.writes).toEqual(["/desk/two/b", "/two"]);
+  });
+});
+
+describe("an embed opened at a place its host held", () => {
+  // A reload on /about/demo/at/two, then Back to bare /about/demo.
+  it("the host's Back to no place: the embed goes to its default, and writes nothing", () => {
+    const h = mount("/two/b", false);
+    act(() => h.moveTo(undefined));
+    expect(at()).toBe("/one");
+    expect(h.writes).toEqual([]);
   });
 });

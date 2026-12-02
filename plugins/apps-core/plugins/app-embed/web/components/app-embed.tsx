@@ -163,16 +163,14 @@ export function AppEmbed({
   const paneBinding = usePaneTailBinding();
   const binding = place ?? paneBinding;
   const location = binding?.location;
-  // The seed is read once, at the tab set's first render: the host's place
-  // first, else the host's app / route, else the composition's home app.
-  const [embeddedAt] = useState((): EmbeddedAt => {
-    const held = location?.read();
-    return held !== undefined
-      ? { url: held }
-      : at.app !== undefined
-        ? { app: at.app, route: at.route }
-        : { url: undefined };
-  });
+  // The default place, read once: the host's app / route, else the
+  // composition's home app. The tab set opens at the host's place when it
+  // holds one, and comes back here when it returns to none.
+  const [embeddedAt] = useState((): EmbeddedAt =>
+    at.app !== undefined
+      ? { app: at.app, route: at.route }
+      : { url: undefined },
+  );
   const onLocationChange = binding?.onLocationChange;
   const browserTabUrl = binding?.browserTabUrl;
   const embedded = useMemo<EmbeddedTabSet>(

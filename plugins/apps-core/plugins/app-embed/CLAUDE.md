@@ -71,7 +71,9 @@ around nothing the real instance. Designs:
     the embed, so mounting an embed never rewrites its host page's address.
   - A move rewrites the current history entry (a box on a page: Back leaves
     the page); when the URL changes under it (Back / Forward), the embed
-    follows its place.
+    follows its place — and a URL back to no place (bare `/about/demo`)
+    takes it back to its default (`app` / `route`, else the home app), which
+    is again not written until the user moves it.
   - One embed per pane instance (two would share the tail). Outside any pane
     (a test, an exhibit with no address) the place is kept in memory only.
   - **The host's place is a store, read when the embed decides** —
