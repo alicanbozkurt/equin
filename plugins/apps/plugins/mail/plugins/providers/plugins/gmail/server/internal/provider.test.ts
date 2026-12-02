@@ -515,6 +515,82 @@ describe("Gmail provider: reads", () => {
     ]);
   });
 
+  test("a forwarded message Gmail gave only as its parts is read from the message's raw bytes", async () => {
+    const enc = (t: string) => encodeBase64Url(new TextEncoder().encode(t));
+    const inner = "From: b@x.test\r\nSubject: Inner\r\n\r\ninner body";
+    const raw = [
+      "From: a@x.test",
+      'Content-Type: multipart/mixed; boundary="o"',
+      "",
+      "--o",
+      "Content-Type: text/plain",
+      "",
+      "outer",
+      "--o",
+      "Content-Type: message/rfc822",
+      "",
+      inner,
+      "--o--",
+      "",
+    ].join("\r\n");
+    const m1 = msg({
+      id: "f1",
+      thread: "00000000000000f1",
+      labels: ["INBOX"],
+      at: "1767312000000",
+      from: "a@x.test",
+      mime: "multipart/mixed",
+      extra: {
+        parts: [
+          {
+            partId: "0",
+            mimeType: "text/plain",
+            filename: "",
+            body: { size: 5, data: enc("outer") },
+          },
+          {
+            partId: "1",
+            mimeType: "message/rfc822",
+            filename: "",
+            body: { size: 0 },
+            parts: [
+              {
+                partId: "1.0",
+                mimeType: "text/plain",
+                filename: "",
+                body: { size: 10, data: enc("inner body") },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const g = gmail((r) => {
+      if (r.path === `${ME}/threads/00000000000000f1`)
+        return json(200, {
+          id: "00000000000000f1",
+          historyId: "9",
+          messages: [m1],
+        });
+      if (r.path === `${ME}/messages/f1` && r.query.get("format") === "raw")
+        return json(200, {
+          id: "f1",
+          threadId: "00000000000000f1",
+          raw: enc(raw),
+        });
+    });
+    const r = await g.provider.getThreadContent(
+      threadOfGmail("00000000000000f1"),
+    );
+    if (r.kind !== "found") throw new Error("gone");
+    const fwd = r.content.messages[0]!.attachments;
+    expect(fwd.map((a) => [a.mimeType, a.ref.handle])).toEqual([
+      ["message/rfc822", "raw-part:1"],
+    ]);
+    const bytes = await g.provider.getAttachment(fwd[0]!.ref);
+    expect(new TextDecoder().decode(bytes)).toBe(inner);
+  });
+
   test("getMessageContent: one message read with messages.get, versioned by its historyId; gone when missing or moved", async () => {
     const enc = (t: string) => encodeBase64Url(new TextEncoder().encode(t));
     const one = {

@@ -47,7 +47,11 @@ Registered as `MailProviders.Provider` (id `gmail`). Only this plugin imports
     a `text/calendar` invite). A forwarded `message/rfc822` is one attachment,
     never walked into: its body is not the outer message's. The handle is
     Gmail's attachment id, or `inline-part:<id>` for a small part Gmail sent
-    inline, which `getAttachment` re-reads from the message;
+    inline, which `getAttachment` re-reads from the message (`full`), or
+    `raw-part:<id>` for a forwarded message Gmail gave only as its parts (no
+    bytes, no attachment id), which `getAttachment` cuts out of the message's
+    `format=raw` bytes at the part id's place in the MIME tree
+    (`mime`'s `mimePartBytes`);
   - a message deleted while its body was fetched (a 404) is `gone`.
   - `getMessageContent(thread, message)` reads one message the same way
     with `messages.get` full (60 units, half of `threads.get` full's 120),

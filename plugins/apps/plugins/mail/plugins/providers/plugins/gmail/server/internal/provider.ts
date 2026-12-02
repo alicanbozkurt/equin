@@ -1,6 +1,8 @@
 import {
+  decodeBase64Url,
   GmailApiError,
   GmailOutcomeUnknownError,
+  GmailResponseShapeError,
   GmailUnreachableError,
   type GmailLabel,
   type PacerWaitReason,
@@ -29,13 +31,15 @@ import {
   type OutgoingMessage,
   type ThreadId,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import { mimePartBytes } from "@plugins/packages/plugins/mime/core";
 import { gmailThreadOf, threadOfGmail } from "./thread-id";
 import { withCut } from "./compile-query";
 import {
   contentOfMessage,
   contentOfThread,
   inlinePartBytes,
-  inlinePartOf,
+  partLocationOf,
+  partPathOf,
 } from "./content";
 import {
   FLAG_LABELS,
@@ -496,18 +500,54 @@ export function createGmailMailProvider(
 
     getAttachment: (ref, o) =>
       neutral(`attachment ${ref.partId} of ${ref.messageId}`, async () => {
-        const partId = inlinePartOf(ref.handle);
-        if (partId === null)
-          return client.getAttachment(ref.messageId, ref.handle, gmailOpts(o));
+        const at = partLocationOf(ref.handle);
+        if (at.kind === "attachment-id")
+          return client.getAttachment(
+            ref.messageId,
+            at.attachmentId,
+            gmailOpts(o),
+          );
+        const what = `messages.get ${ref.messageId}`;
+        if (at.kind === "inline") {
+          const m = await client.getMessage(
+            ref.messageId,
+            { format: "full" },
+            gmailOpts(o),
+          );
+          const bytes = inlinePartBytes(m, at.partId);
+          if (bytes === null) {
+            throw new GmailResponseShapeError(
+              what,
+              `message ${ref.messageId} has no inline part ${at.partId}`,
+            );
+          }
+          return bytes;
+        }
+        // A forwarded message Gmail gave only as its parts: cut out of the
+        // message's raw bytes, at the part's place in the MIME tree.
+        const path = partPathOf(at.partId);
+        if (path === null) {
+          throw new GmailResponseShapeError(
+            what,
+            `part id ${JSON.stringify(at.partId)} is not a MIME path`,
+          );
+        }
         const m = await client.getMessage(
           ref.messageId,
-          { format: "full" },
+          { format: "raw" },
           gmailOpts(o),
         );
-        const bytes = inlinePartBytes(m, partId);
+        if (m.raw === undefined) {
+          throw new GmailResponseShapeError(
+            what,
+            `format=raw answered no raw bytes for ${ref.messageId}`,
+          );
+        }
+        const bytes = mimePartBytes(decodeBase64Url(m.raw), path);
         if (bytes === null) {
-          throw new Error(
-            `Gmail message ${ref.messageId} has no inline part ${partId}`,
+          throw new GmailResponseShapeError(
+            what,
+            `message ${ref.messageId} has no part ${at.partId} in its raw bytes`,
           );
         }
         return bytes;

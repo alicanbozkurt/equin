@@ -25,6 +25,7 @@ import { FLAG_LABELS, mailboxesOfLabels } from "./labels";
 import { messageDate } from "./summary";
 
 const INLINE_PREFIX = "inline-part:";
+const RAW_PREFIX = "raw-part:";
 
 /**
  * The handle of an attachment whose bytes Gmail sent inline (a small one has
@@ -32,11 +33,36 @@ const INLINE_PREFIX = "inline-part:";
  */
 export const inlinePartHandle = (partId: string) => `${INLINE_PREFIX}${partId}`;
 
-/** The part id an inline handle names, or null for a Gmail attachment id. */
-export function inlinePartOf(handle: string): string | null {
-  return handle.startsWith(INLINE_PREFIX)
-    ? handle.slice(INLINE_PREFIX.length)
-    : null;
+/**
+ * The handle of a forwarded message (`message/rfc822`) Gmail gave only as its
+ * parts, with neither `body.data` nor an attachment id: its bytes are cut out
+ * of the message's raw form (`format=raw`).
+ */
+export const rawPartHandle = (partId: string) => `${RAW_PREFIX}${partId}`;
+
+/** Where an attachment handle says its bytes are. */
+export type PartLocation =
+  | { kind: "attachment-id"; attachmentId: string }
+  | { kind: "inline"; partId: string }
+  | { kind: "raw"; partId: string };
+
+export function partLocationOf(handle: string): PartLocation {
+  if (handle.startsWith(INLINE_PREFIX))
+    return { kind: "inline", partId: handle.slice(INLINE_PREFIX.length) };
+  if (handle.startsWith(RAW_PREFIX))
+    return { kind: "raw", partId: handle.slice(RAW_PREFIX.length) };
+  return { kind: "attachment-id", attachmentId: handle };
+}
+
+/**
+ * Gmail's part id as the child-index path into the message's MIME tree
+ * (`mimePartBytes`): `""` the root, `"1"` its second child, `"1.0"` that
+ * child's first. Null for an id that is not one.
+ */
+export function partPathOf(partId: string): number[] | null {
+  if (partId === "") return [];
+  if (!/^\d+(\.\d+)*$/.test(partId)) return null;
+  return partId.split(".").map(Number);
 }
 
 /** The bytes of part `partId` of a `full` message, or null when it has none inline. */
@@ -146,8 +172,8 @@ async function messageContent(
     // An empty multipart, or a part with no bytes at all, has nothing to list.
     const hasBytes =
       part.body?.attachmentId !== undefined || part.body?.data !== undefined;
-    // A forwarded message is listed even when Gmail gave only its parts:
-    // fetching it then fails loudly rather than it going unseen.
+    // A forwarded message is listed even when Gmail gave only its parts
+    // (no bytes): its bytes are then read from the message's raw form.
     if (
       type.startsWith("multipart/") ||
       (!hasBytes && type !== "message/rfc822")
@@ -160,7 +186,9 @@ async function messageContent(
       ref: {
         messageId: messageId(m.id),
         partId: part.partId ?? "",
-        handle: part.body?.attachmentId ?? inlinePartHandle(part.partId ?? ""),
+        handle:
+          part.body?.attachmentId ??
+          (hasBytes ? inlinePartHandle : rawPartHandle)(part.partId ?? ""),
       },
       filename: decodeEncodedWords(part.filename ?? ""),
       mimeType: part.mimeType,

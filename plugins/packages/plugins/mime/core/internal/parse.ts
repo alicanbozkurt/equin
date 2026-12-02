@@ -148,12 +148,16 @@ function bodyBytes(p: Part): Uint8Array {
   return binary(p.body);
 }
 
-/** The leaf parts, in order; a forwarded message (`message/rfc822`) is one leaf. */
-function leaves(p: Part): Part[] {
+/**
+ * A multipart's child parts, in order, or null for a part that is not one
+ * (a leaf, a forwarded message — `message/rfc822` — or a multipart with no
+ * boundary).
+ */
+function children(p: Part): Part[] | null {
   const type = mainValue(p.headers.get("content-type"));
-  if (!type.startsWith("multipart/")) return [p];
+  if (!type.startsWith("multipart/")) return null;
   const boundary = param(p.headers.get("content-type"), "boundary");
-  if (boundary === null) return [p];
+  if (boundary === null) return null;
   const delimiter = `--${boundary}`;
   const out: Part[] = [];
   const chunks = p.body.split(delimiter);
@@ -161,12 +165,47 @@ function leaves(p: Part): Part[] {
   for (const chunk of chunks.slice(1)) {
     if (chunk.startsWith("--")) break;
     out.push(
-      ...leaves(
-        splitPart(chunk.replace(/^[ \t]*\r?\n/, "").replace(/\r?\n$/, "")),
-      ),
+      splitPart(chunk.replace(/^[ \t]*\r?\n/, "").replace(/\r?\n$/, "")),
     );
   }
   return out;
+}
+
+/** The leaf parts, in order; a forwarded message (`message/rfc822`) is one leaf. */
+function leaves(p: Part): Part[] {
+  const kids = children(p);
+  return kids === null ? [p] : kids.flatMap(leaves);
+}
+
+/** The message's root part; a single-part body's own trailing line break dropped. */
+function rootOf(mime: Uint8Array): Part {
+  const parsed = splitPart(byteString(mime));
+  // A single-part message's body ends with the message's own line break, as
+  // a multipart's part ends with the delimiter's (which `children` drops).
+  return mainValue(parsed.headers.get("content-type")).startsWith("multipart/")
+    ? parsed
+    : { ...parsed, body: parsed.body.replace(/\r?\n$/, "") };
+}
+
+/**
+ * The bytes of one part of the message `mime` holds, its transfer encoding
+ * undone: the part reached from the root by `path`, each step a child's
+ * index in its multipart (`[]` the root, `[1, 0]` the first child of the
+ * second). A forwarded message (`message/rfc822`) is a part like any other —
+ * its bytes are the whole attached message — and is never stepped into.
+ * Null when the message has no part at that path.
+ */
+export function mimePartBytes(
+  mime: Uint8Array,
+  path: readonly number[],
+): Uint8Array | null {
+  let part = rootOf(mime);
+  for (const i of path) {
+    const next = children(part)?.[i];
+    if (next === undefined) return null;
+    part = next;
+  }
+  return bodyBytes(part);
 }
 
 function messageIds(value: string | undefined): string[] {
@@ -194,14 +233,7 @@ function textOf(p: Part): ParsedMimeBody {
  * are not attachments are its bodies; every other leaf is an attachment.
  */
 export function parseMimeMessage(mime: Uint8Array): ParsedMimeMessage {
-  const parsed = splitPart(byteString(mime));
-  // A single-part message's body ends with the message's own line break, as
-  // a multipart's part ends with the delimiter's (which `leaves` drops).
-  const root = mainValue(parsed.headers.get("content-type")).startsWith(
-    "multipart/",
-  )
-    ? parsed
-    : { ...parsed, body: parsed.body.replace(/\r?\n$/, "") };
+  const root = rootOf(mime);
   const h = root.headers;
   let text: ParsedMimeBody | null = null;
   let html: ParsedMimeBody | null = null;

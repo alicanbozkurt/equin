@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { buildMimeMessage } from "./build";
-import { parseMimeMessage } from "./parse";
+import { mimePartBytes, parseMimeMessage } from "./parse";
 
 test("parseMimeMessage reads back what buildMimeMessage wrote", () => {
   const bytes = new Uint8Array([0, 1, 2, 250, 255]);
@@ -108,4 +108,53 @@ test("an 8-bit UTF-8 body round-trips every byte (0x80–0x9F included)", () => 
   expect(parseMimeMessage(mime).html?.content).toBe(
     "<p>Minimum €15 — “quoted”</p>",
   );
+});
+
+test("mimePartBytes: a part by its child-index path; a forwarded message whole, never stepped into", () => {
+  const fwd = [
+    "From: b@x.test",
+    "Subject: Inner",
+    "Content-Type: text/plain",
+    "",
+    "inner body",
+  ].join("\r\n");
+  const mime = new TextEncoder().encode(
+    [
+      "From: a@x.test",
+      'Content-Type: multipart/mixed; boundary="o"',
+      "",
+      "--o",
+      'Content-Type: multipart/alternative; boundary="a"',
+      "",
+      "--a",
+      "Content-Type: text/plain",
+      "",
+      "outer",
+      "--a--",
+      "--o",
+      "Content-Type: message/rfc822",
+      "",
+      fwd,
+      "--o",
+      "Content-Type: image/png",
+      "Content-Transfer-Encoding: base64",
+      "",
+      "AAEC",
+      "--o--",
+      "",
+    ].join("\r\n"),
+  );
+  const text = (b: Uint8Array | null) =>
+    b === null ? null : new TextDecoder().decode(b);
+  expect(text(mimePartBytes(mime, [0, 0]))).toBe("outer");
+  expect(text(mimePartBytes(mime, [1]))).toBe(fwd);
+  expect(parseMimeMessage(mimePartBytes(mime, [1])!).subject).toBe("Inner");
+  expect([...mimePartBytes(mime, [2])!]).toEqual([0, 1, 2]);
+  // Not a multipart: no children to step into, the forwarded message included.
+  expect(mimePartBytes(mime, [1, 0])).toBeNull();
+  expect(mimePartBytes(mime, [3])).toBeNull();
+  const single = new TextEncoder().encode(
+    "Content-Type: text/plain\r\n\r\nhi\r\n",
+  );
+  expect(text(mimePartBytes(single, []))).toBe("hi");
 });

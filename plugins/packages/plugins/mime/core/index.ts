@@ -18,6 +18,7 @@ export {
   type ParsedAddress,
 } from "./internal/headers";
 export {
+  mimePartBytes,
   parseMimeMessage,
   type ParsedMimeAttachment,
   type ParsedMimeBody,

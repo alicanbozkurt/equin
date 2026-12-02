@@ -32,6 +32,7 @@
     - `encodeQuotedPrintable`
     - `encodeWord`
     - `formatAddress`
+    - `mimePartBytes`
     - `newMessageId`
     - `parseAddressList`
     - `parseMailbox`
