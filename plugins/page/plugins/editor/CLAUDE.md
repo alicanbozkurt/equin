@@ -1266,7 +1266,9 @@ Both open the same caret-anchored block menu (`components/block-menu-plugin.tsx`
   converts.
 - **Gutter `+`** (`useForcedCaretQuery`): `useInsertBlockBelow` inserts an empty
   paragraph and `requestBlockMenu(newId)`; the block force-opens the menu with its own
-  text as filter. Commit drops the filter text and converts; Esc keeps the empty line.
+  text as filter, less one leading `/` (`draftMenuFilter`: a `/` typed into the open
+  draft is the same trigger, so `/p` filters by `p` instead of closing the menu on no
+  match). Commit drops the filter text and converts; Esc keeps the empty line.
 
 `blockMenuDraftId` is the single source of truth for the draft's open state. The draft
 type is the `defaultText` handle (`defaultTextHandle`). **No bottom "Add block"

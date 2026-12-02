@@ -29,8 +29,10 @@ import {
   useInsertMenuSections,
 } from "./block-type-list";
 import type { InsertSection } from "../internal/block-sections";
-
-const TRIGGER = "/";
+import {
+  BLOCK_MENU_TRIGGER as TRIGGER,
+  draftMenuFilter,
+} from "../internal/block-menu-filter";
 
 const NO_SECTIONS: InsertSection[] = [];
 
@@ -68,8 +70,9 @@ function useInsertMenuList(blockId: string): InsertMenuList {
  * - **Gutter `+` draft** — the gutter `+` inserts an empty paragraph below,
  *   focuses it, and flags it as the draft (`blockMenuDraftId`). This block's
  *   `useForcedCaretQuery` force-opens the same surface, filtered by the block's
- *   OWN text before the caret. Esc / outside-press clears the draft (keeping the
- *   block); the placeholder reads "Type to filter" while it is open.
+ *   OWN text before the caret — less one leading `/`, the same trigger typed
+ *   out of habit. Esc / outside-press clears the draft (keeping the block); the
+ *   placeholder reads "Type to filter" while it is open.
  *
  * On commit the query span is stripped and the block is converted in place: the
  * `/` flow keeps the text around the slash; the draft flow drops the whole text
@@ -116,16 +119,16 @@ export function BlockMenuPlugin({ blockId }: { blockId: string }) {
 
   const useForced = active;
   const menu = useForced ? forced : caret;
+  // The draft's filter drops a leading `/` (see `draftMenuFilter`).
+  const filter = useForced ? draftMenuFilter(menu.query) : menu.query;
   // While filtering, collapse to a single flat label-less section (headers make
   // no sense over a relevance-ranked result); with no query, show the grouped
   // sections. `flat` is the keyboard nav index space (over selectable rows only),
   // matching what `BlockTypeList` renders.
   const sections = useMemo(
     () =>
-      menu.query
-        ? [{ entries: filterInsertEntries(flatAll, menu.query) }]
-        : grouped,
-    [menu.query, flatAll, grouped],
+      filter ? [{ entries: filterInsertEntries(flatAll, filter) }] : grouped,
+    [filter, flatAll, grouped],
   );
   const flat = useMemo(() => flattenEntries(sections), [sections]);
   // Every contributed action's runner, bound by `InsertActionBinding` — its
