@@ -114,7 +114,7 @@ overlay start), as the prototype's `.pane` does.
   is no "whole section" op: DataView hands a section action its drawn
   entries only.
 - **Pin** (`mail/pins`): the row's hover Pin / Unpin and the reader's, only
-  where the thread's action is Done (the Inbox); pinned, a quiet pin by the
+  where the thread's action is Done (the Inbox); pinned, a quiet filled pin by the
   row's time. It never moves the row, nor takes it out of its bundle. A pin ends when the thread leaves the
   Inbox.
 - **Where**: each row's hover cluster (`ThreadItemActions` "triage": Pin, Label,

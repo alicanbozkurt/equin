@@ -197,12 +197,14 @@ export function ThreadRow({
       {listTime(thread.date, ctx.now, fmt)}
     </Text>
   );
-  // Pinned (kept through a Done all): a quiet pin by the time, faint ink.
+  // Pinned (kept through a Done all): a quiet pin by the time, faint ink —
+  // drawn active (filled), as the hover Unpin toggle draws it.
   const pin =
     thread.pinned === true ? (
       <RowIsland presses="row">
         <Icon
           icon={pinIcon}
+          active
           className="size-3.5 text-faint-foreground"
           aria-label="Pinned"
           title="Pinned: Done all keeps it"
