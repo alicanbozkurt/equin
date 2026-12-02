@@ -267,3 +267,23 @@ export function resizeColumn(
     widths: base.map((w, j) => Math.round(j === c ? width : w)),
   };
 }
+
+/**
+ * `d` with its columns fixed at `drawn` — the widths they are drawn at — when
+ * it still sizes them to their content (no stored widths matching its
+ * columns); else `d` itself. An edited table is a fixed one: a content-sized
+ * table reflows on every keystroke, so its first write stores the widths it
+ * was frozen at while being edited.
+ */
+export function freezeWidths(
+  d: TableData,
+  drawn: readonly number[],
+): TableData {
+  if (d.widths && d.widths.length === d.header.length) return d;
+  if (drawn.length !== d.header.length) {
+    throw new Error(
+      `freezeWidths: ${drawn.length} widths for ${d.header.length} column(s)`,
+    );
+  }
+  return { ...d, widths: drawn.map((w) => Math.round(w)) };
+}

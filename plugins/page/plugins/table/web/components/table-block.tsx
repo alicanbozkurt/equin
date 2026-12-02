@@ -27,6 +27,7 @@ import { columnWidths, tableBlock, type TableData } from "../../core";
 import {
   cellsIn,
   clearCells,
+  freezeWidths,
   insertRow,
   pasteCells,
   rowAt,
@@ -47,6 +48,7 @@ import {
 } from "../internal/cell-range";
 import { isCellGrid, readCells, writeCells } from "../internal/cell-clipboard";
 import {
+  drawnColumnWidths,
   insertPointNear,
   measureTable,
   sameGeometry,
@@ -162,10 +164,39 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
   // A write can shrink the table under the selection.
   const shown = range && clampRange(range, rows, cols);
 
+  // While it is edited (a cell open or cells selected), a content-sized table
+  // is drawn at FROZEN widths — the ones it had when editing began — and its
+  // first write stores them (`freezeWidths`). Content sizing is the browser's
+  // auto table layout, which shares the spare width out by each column's
+  // content: typing would re-split it on every keystroke, the edited column
+  // pushing its neighbours. An edited table is a fixed one, as a resized one is.
+  // Measured where editing begins (`freezeOnBegin`); unused once it ends, so a
+  // table left without a write sizes to its content again.
+  const editing = active !== null || shown !== null;
+  const stored = columnWidths(data);
+  const [frozenAt, setFrozenAt] = useState<readonly number[] | null>(null);
+  const frozen =
+    editing && stored === null && frozenAt?.length === cols ? frozenAt : null;
+  const latestFrozen = useLatestRef(frozen);
+  // The widths to freeze at when editing begins now: the table as drawn,
+  // content-sized; `null` when it is already edited or has stored widths.
+  const freezeOnBegin = (): readonly number[] | null => {
+    const table = tableRef.current;
+    if (editing || stored !== null || !table) return null;
+    const at = drawnColumnWidths(table);
+    setFrozenAt(at);
+    return at;
+  };
+
   // Every change goes through here: the draft folded in, then `change`, against
   // the current data — and nothing written when nothing changed.
+  // `freezeAt` stands in for the frozen widths when editing begins with this
+  // write (the state holding them is not rendered yet).
   const write = useEventCallback(
-    (change: (d: TableData) => TableData = (d) => d): TableData => {
+    (
+      change: (d: TableData) => TableData = (d) => d,
+      freezeAt: readonly number[] | null = null,
+    ): TableData => {
       const base = latest.current;
       const pending = draft.current;
       draft.current = null;
@@ -173,8 +204,15 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
         pending && pending.r < rowCount(base) && pending.c < base.header.length
           ? setCell(base, pending.r, pending.c, pending.runs)
           : base;
-      const next = change(withDraft);
-      if (!dataEqual(next, base)) editor.update(next);
+      let next = change(withDraft);
+      if (dataEqual(next, base)) return next;
+      // An edit of a table drawn frozen stores the widths it is drawn at,
+      // before the change — so a column it inserts gets its own width.
+      const at = freezeAt ?? latestFrozen.current;
+      if (at && at.length === withDraft.header.length) {
+        next = change(freezeWidths(withDraft, at));
+      }
+      editor.update(next);
       return next;
     },
   );
@@ -189,7 +227,7 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
       change?: (d: TableData) => TableData,
       seed?: RichText,
     ) => {
-      const next = write(change);
+      const next = write(change, freezeOnBegin());
       setRange(null);
       // A `seed` replaces the cell's text, as typing over a selected cell does
       // — a draft until the cell is left, so typing on is one write.
@@ -200,6 +238,7 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
 
   // Select cells: the open cell written and closed, the keyboard on the grid.
   const selectCells = useEventCallback((next: CellRange) => {
+    freezeOnBegin();
     write();
     setActive(null);
     setRange(next);
@@ -521,7 +560,7 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
     setActive(null);
   };
 
-  const widths = previewWidths ?? columnWidths(data);
+  const widths = previewWidths ?? stored ?? frozen;
   const sizing = tableSizing(data, widths);
   const band =
     chrome.drag ??
@@ -554,8 +593,8 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
           aria-label="Table"
           className={cn(
             "relative outline-none",
-            // A content-sized table fills the column (`w-full`); a resized one
-            // is exactly its columns wide, and so is its host.
+            // A content-sized table fills the column (`w-full`); a resized
+            // (or frozen) one is exactly its columns wide, and so is its host.
             widths !== null && "w-fit max-w-full",
             cue,
           )}

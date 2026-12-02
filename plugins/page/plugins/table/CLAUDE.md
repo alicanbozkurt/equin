@@ -9,8 +9,13 @@ take the schema's `.shape` away). Design:
 
 ## Column widths are display-only
 
-`widths` (px per column) exists once a column was resized; absent, the table
-sizes its columns to their content and fills the column. It is declared
+`widths` (px per column) exists once a column was resized or the table was
+edited; absent, the table sizes its columns to their content and fills the
+column. Content sizing is for reading only: while the editable grid is edited
+(a cell open or cells selected) a content-sized table is drawn frozen at the
+widths it had when editing began, and its first write stores them
+(`freezeWidths`) — the browser's auto layout would otherwise re-split the
+spare width on every keystroke. It is declared
 `displayOnly` (see the editor's CLAUDE.md, *Display-only data*): never in the
 markdown, carried across an agent's rewrite, kept by in-app copy / duplicate.
 So it is NOT held to the header's width — a rewrite that changed the column

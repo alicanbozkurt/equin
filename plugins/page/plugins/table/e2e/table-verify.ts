@@ -107,12 +107,30 @@ await withBrowser(async (h) => {
   const editing = page.locator(
     "[data-block-id] table [contenteditable='true']",
   );
+  const colWidths = () =>
+    table.evaluate((t: HTMLTableElement) =>
+      Array.from(t.rows[0]!.cells).map((c) =>
+        Math.round(c.getBoundingClientRect().width),
+      ),
+    );
+  // The pasted table sizes its columns to its content until it is edited.
+  const before = await colWidths();
   await table.getByText("pear", { exact: true }).click();
   await editing.waitFor({ state: "visible", timeout: ELEMENT_TIMEOUT_MS });
   r.eq(
     "2a: the clicked cell opens in place",
     await editing.getAttribute("aria-label"),
     "Row 2, column 1",
+  );
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.type("plum");
+  // A content-sized table is frozen while edited: typing never re-splits the
+  // columns (the browser's auto layout would grow the typed-in one).
+  await page.keyboard.type(" and a much longer cell text");
+  r.eq(
+    "2a': typing leaves every column where it was",
+    await colWidths(),
+    before,
   );
   await page.keyboard.press("Meta+a");
   await page.keyboard.type("plum");
@@ -360,11 +378,8 @@ await withBrowser(async (h) => {
     Math.abs(cue.grid - cue.table) <= 1,
   );
   await snap(page, out, "cue");
-  // Back to content-sized for phase 8 (the fit is one undo step).
+  // Undo the fit (one undo step); the widths phase 2's edit froze stay.
   await page.keyboard.press("Meta+z");
-  await table
-    .locator("colgroup")
-    .waitFor({ state: "detached", timeout: ELEMENT_TIMEOUT_MS });
   await page.keyboard.press("Escape");
 
   // ---- 8: the selection band surrounds a widened table ------------------------
@@ -375,6 +390,14 @@ await withBrowser(async (h) => {
   await page.keyboard.type(longCell);
   await page.keyboard.press("Escape");
   await editing.waitFor({ state: "detached", timeout: ELEMENT_TIMEOUT_MS });
+  // The edited table's widths are fixed, so the long cell wraps; fitting its
+  // column to the one-line text widens the table past the column.
+  await table.hover();
+  await page
+    .locator('[title="Drag to resize · double-click to fit"]')
+    .first()
+    .dblclick();
+  await page.keyboard.press("Escape");
 
   // Escape twice out of the cell leaves the table block-selected.
   await table.getByText("apple", { exact: true }).click();
@@ -432,6 +455,34 @@ await withBrowser(async (h) => {
   );
   await snap(page, out, "wide-run");
   await page.keyboard.press("Escape");
+
+  // ---- 9: typing into a new /table never moves its columns -------------------
+  await openBlankPage(page, { settleMs: 3000 });
+  await page.keyboard.type("/table");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Enter");
+  const fresh = page.locator("[data-block-id] table").first();
+  await fresh.waitFor({ state: "visible", timeout: ELEMENT_TIMEOUT_MS });
+  const freshWidths = () =>
+    fresh.evaluate((t: HTMLTableElement) =>
+      Array.from(t.rows[0]!.cells).map((c) =>
+        Math.round(c.getBoundingClientRect().width),
+      ),
+    );
+  // Into the header's first cell (the new table may already have opened it).
+  await fresh.locator("th").first().click();
+  await editing.waitFor({ state: "visible", timeout: ELEMENT_TIMEOUT_MS });
+  const empty = await freshWidths();
+  await page.keyboard.type("sdf and some more words");
+  await page.waitForTimeout(200);
+  r.eq(
+    "9a: typing in a new table leaves its columns",
+    await freshWidths(),
+    empty,
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  r.eq("9b: … and leaving the cell keeps them", await freshWidths(), empty);
 });
 
 await r.finish();

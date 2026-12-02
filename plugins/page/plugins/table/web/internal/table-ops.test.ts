@@ -10,6 +10,7 @@ import {
   deleteRow,
   duplicateColumn,
   duplicateRow,
+  freezeWidths,
   insertColumn,
   insertRow,
   moveColumn,
@@ -246,5 +247,30 @@ describe("cell ranges", () => {
     expect(() =>
       pasteCells(g, b(0, 0, 0, 0), [[r("1"), r("2")], [r("3")]], 140),
     ).toThrow();
+  });
+});
+
+describe("freezeWidths", () => {
+  test("a content-sized table takes the drawn widths, rounded", () => {
+    const d = freezeWidths(
+      t([
+        ["a", "b"],
+        ["c", "d"],
+      ]),
+      [120.4, 99.6],
+    );
+    expect(valid(d).widths).toEqual([120, 100]);
+  });
+  test("a stale list (other column count) is replaced", () => {
+    expect(freezeWidths(t([["a", "b"]], [50]), [80, 90]).widths).toEqual([
+      80, 90,
+    ]);
+  });
+  test("a table with fixed widths keeps them", () => {
+    const d = t([["a", "b"]], [50, 60]);
+    expect(freezeWidths(d, [80, 90])).toBe(d);
+  });
+  test("drawn widths for another column count are refused", () => {
+    expect(() => freezeWidths(t([["a", "b"]]), [80])).toThrow();
   });
 });

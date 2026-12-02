@@ -125,3 +125,13 @@ export function insertPointNear(
   }
   return null;
 }
+
+/** Each column's width as drawn (from the header row's cells), rounded to px. */
+export function drawnColumnWidths(table: HTMLTableElement): number[] {
+  const head = table.rows[0];
+  return head
+    ? Array.from(head.cells).map((cell) =>
+        Math.round(cell.getBoundingClientRect().width),
+      )
+    : [];
+}
