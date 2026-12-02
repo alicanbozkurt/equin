@@ -11,6 +11,7 @@ export function StoryNavItem() {
     <WebsiteLearnLink
       label="Story"
       gloss="How equin came to be"
+      current={storyPane.useRouteEntry() !== null}
       {...openPane.link(storyPane, {}, { mode: "root" })}
     />
   );

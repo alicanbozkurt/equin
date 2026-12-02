@@ -37,11 +37,21 @@
 
 /* No scroll timelines: the scroll observer's answer, a frame late. */
 @supports not (animation-timeline: scroll()) {
-  .floating-header[data-at-top] {
+  .floating-header[data-at-top]:not([data-solid]) {
     background-color: transparent;
     backdrop-filter: none;
   }
   .floating-header[data-at-top] .floating-header-rule {
     border-bottom-color: transparent;
   }
+}
+
+/* The header's menu is open under it (`solid`): masked at once, wherever the
+   page is, and no rule between the header and the sheet it continues into. */
+.floating-header[data-solid] {
+  animation: none;
+}
+.floating-header[data-solid] .floating-header-rule {
+  animation: none;
+  border-bottom-color: transparent;
 }

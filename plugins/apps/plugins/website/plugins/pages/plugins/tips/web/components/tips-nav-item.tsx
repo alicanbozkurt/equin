@@ -9,6 +9,7 @@ export function TipsNavItem() {
     <WebsiteLearnLink
       label="Tips"
       gloss="Small things equin can do"
+      current={tipsPane.useRouteEntry() !== null}
       {...openPane.link(tipsPane, {}, { mode: "root" })}
     />
   );

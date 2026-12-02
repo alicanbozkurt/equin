@@ -8,10 +8,12 @@ import { guidePane } from "../panes";
  */
 export function GuideNavItem() {
   const openPane = useOpenPane();
+  const current = guidePane.useRouteEntry() !== null;
   if (!GUIDE_READY) return null;
   return (
     <WebsiteNavLink
       label="Guide"
+      current={current}
       {...openPane.link(guidePane, {}, { mode: "root" })}
     />
   );

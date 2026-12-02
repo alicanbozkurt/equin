@@ -4,11 +4,13 @@ import {
   type ControlSize,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import type { ElementType, HTMLAttributes } from "react";
+import type { ElementType, HTMLAttributes, Ref } from "react";
 
 export type BarTier = "chrome" | "pane" | "subpane";
 
 export interface BarProps extends HTMLAttributes<HTMLElement> {
+  /** The bar's own element (the row a sheet hangs from: `AdaptiveBar`'s `overflowPanel`). */
+  ref?: Ref<HTMLElement>;
   /**
    * Which chrome tier this bar belongs to.
    * - `"chrome"` (default): the app/pane **toolbar** tier — a `<header>` at

@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useState,
   type MouseEvent,
   type ReactNode,
 } from "react";
@@ -52,7 +53,6 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 
 const closeIcon = symbol("close");
 const arrowBackIcon = symbol("arrow-back");
-const menuIcon = symbol("menu");
 
 /**
  * How the header is drawn. `"bar"` (the default) is the full-width header row
@@ -99,7 +99,8 @@ type HeaderPresentation =
        * named More actions — the header's actions that did not fit. `"menu"`: a ☰
        * named Menu, for a header whose items are a site's navigation (the
        * website's pages), where the panel behind it IS the site's menu — so it
-       * spans the header row rather than hanging off the ☰.
+       * is a sheet hanging from the header row across the window, the ☰
+       * turning into ✕ while it is open (`AdaptiveBar`'s `overflowPanel`).
        */
       headerOverflow?: "more" | "menu";
     }
@@ -399,8 +400,14 @@ export function PaneChrome({
   // A floating header's rule is drawn only once the page runs under it — read
   // off the scroll itself by `FloatingHeaderScroll`'s stylesheet, through the
   // rule class (nothing to separate while the body rests at its top).
+  // A site's menu (`headerOverflow="menu"`) is a sheet hanging from this row,
+  // and while it is open a floating header stops being see-through: the sheet
+  // reads as the header's continuation.
+  const [headerRow, setHeaderRow] = useState<HTMLElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const header = (
     <Bar
+      ref={setHeaderRow}
       tier="pane"
       endSafeArea={reserveEnd}
       data-part="pane.header"
@@ -428,7 +435,11 @@ export function PaneChrome({
         gap="xs"
         align="end"
         {...(headerOverflow === "menu"
-          ? { label: "Menu", overflowIcon: menuIcon, overflowPanel: "span" }
+          ? {
+              label: "Menu",
+              overflowPanel: { sheet: headerRow },
+              onPanelOpenChange: setMenuOpen,
+            }
           : { label: "More actions" })}
       >
         <PaneTitleContext.Provider value={titleValue}>
@@ -520,6 +531,7 @@ export function PaneChrome({
       header={header}
       theme={headerTheme}
       glass={headerGlass}
+      solid={menuOpen}
     >
       {/* Below the floating header in the same scroller: the region only
           pads, it does not fill (the header already takes room). */}

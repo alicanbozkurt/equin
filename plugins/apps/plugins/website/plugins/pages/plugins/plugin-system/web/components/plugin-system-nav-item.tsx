@@ -12,6 +12,7 @@ export function PluginSystemNavItem() {
     <WebsiteLearnLink
       label="Plugin system"
       gloss="How everything is built from plugins"
+      current={pluginSystemPane.useRouteEntry() !== null}
       {...openPane.link(pluginSystemPane, {}, { mode: "root" })}
     />
   );

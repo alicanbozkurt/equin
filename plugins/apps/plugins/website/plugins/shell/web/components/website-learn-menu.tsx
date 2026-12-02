@@ -14,7 +14,7 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { linkPlacement } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/core";
 import { Website } from "../slots";
-import { WEBSITE_NAV_LADDER, WebsiteMenuRow } from "./website-nav-link";
+import { WEBSITE_NAV_LADDER } from "./website-nav-link";
 
 const chevronIcon = symbol("keyboard-arrow-down");
 
@@ -36,8 +36,9 @@ const ROW_PLACE: LearnPlace = { kind: "row" };
  *
  * It opens on hover (or ArrowDown, or a first tap): the word itself is no
  * destination, so there is nothing for its click to do. On a phone it is in the
- * header's navigation cohort ({@link WEBSITE_NAV_LADDER}) and its entries
- * become rows of the ☰ menu — the menu's own entries, never a menu in a menu.
+ * header's navigation cohort ({@link WEBSITE_NAV_LADDER}) and becomes a group
+ * of the ☰ menu: its name over its entries, each still with its gloss — the
+ * menu's own entries, never a menu in a menu.
  */
 export function WebsiteLearnMenu() {
   const form = useActionForm(WEBSITE_NAV_LADDER);
@@ -45,7 +46,14 @@ export function WebsiteLearnMenu() {
     return (
       <LearnPlaceContext.Provider value={ROW_PLACE}>
         <ActionFormShield>
-          <Website.LearnEntry.Render />
+          {/* One group of the ☰ menu, between rules: its name, then each page
+              with the line saying what it is — the hover panel's entries. */}
+          <div role="group" aria-label="Learn" className="website-menu-learn">
+            <div aria-hidden className="website-menu-learn-label">
+              Learn
+            </div>
+            <Website.LearnEntry.Render />
+          </div>
         </ActionFormShield>
       </LearnPlaceContext.Provider>
     );
@@ -95,12 +103,15 @@ function LearnPanel({ api }: { api: HoverPopoverApi }) {
 export function WebsiteLearnLink({
   label,
   gloss,
+  current = false,
   onClick,
   ...link
 }: {
   label: string;
   /** What the page is, in one line under its name. */
   gloss: string;
+  /** This page is the one on screen: marked so in the ☰ menu. */
+  current?: boolean;
 } & Omit<ComponentProps<"button">, "children" | "className" | "type">) {
   const place = useContext(LearnPlaceContext);
   if (!place)
@@ -108,7 +119,19 @@ export function WebsiteLearnLink({
       "WebsiteLearnLink renders only inside the header's Learn menu (a Website.LearnEntry contribution).",
     );
   if (place.kind === "row")
-    return <WebsiteMenuRow label={label} onClick={onClick} {...link} />;
+    return (
+      <button
+        type="button"
+        {...linkPlacement("menu")}
+        {...link}
+        onClick={onClick}
+        aria-current={current ? "page" : undefined}
+        className="website-menu-learn-entry"
+      >
+        <span className="website-menu-learn-name">{label}</span>
+        <span className="website-menu-learn-gloss">{gloss}</span>
+      </button>
+    );
   return (
     <button
       type="button"

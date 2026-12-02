@@ -12,6 +12,7 @@ export function FoundationsNavItem() {
     <WebsiteLearnLink
       label="Foundations"
       gloss="The infra and harness behind the apps"
+      current={foundationsPane.useRouteEntry() !== null}
       {...openPane.link(foundationsPane, {}, { mode: "root" })}
     />
   );

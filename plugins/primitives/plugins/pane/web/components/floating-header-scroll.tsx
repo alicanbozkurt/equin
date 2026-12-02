@@ -55,6 +55,7 @@ export function FloatingHeaderScroll({
   header,
   theme,
   glass = false,
+  solid = false,
   children,
 }: {
   header: ReactNode;
@@ -62,6 +63,11 @@ export function FloatingHeaderScroll({
   theme?: string;
   /** Frost the mask instead of painting it opaque (`PaneChrome headerGlass`). */
   glass?: boolean;
+  /**
+   * Masked now, wherever the page is, with no rule under it: the header's menu
+   * is open below it, and the two read as one sheet.
+   */
+  solid?: boolean;
   children: ReactNode;
 }) {
   const scrollRef = useRef<HTMLElement>(null);
@@ -78,6 +84,7 @@ export function FloatingHeaderScroll({
       ref={barRef}
       mask={glass ? "glass" : true}
       data-at-top={atTop ? "" : undefined}
+      data-solid={solid ? "" : undefined}
       className={cn(
         "floating-header",
         // the bar masks with the background of the theme it wears, which the

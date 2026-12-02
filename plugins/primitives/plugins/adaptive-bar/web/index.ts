@@ -6,11 +6,13 @@ export {
   type AdaptiveBarProps,
   type AdaptiveBarCollapsedProps,
   type AdaptiveBarOverflow,
+  type AdaptiveBarPanel,
   type AdaptiveBarAlign,
 } from "./internal/adaptive-bar";
 export {
   AdaptiveBarItem,
   isAdaptiveBarItem,
+  usePanelInline,
   type AdaptiveBarItemProps,
 } from "./internal/bar-item";
 export {

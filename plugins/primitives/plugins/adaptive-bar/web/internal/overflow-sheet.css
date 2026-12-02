@@ -1,0 +1,161 @@
+/*
+ * A sheet panel (`overflowPanel={{ sheet }}`): a site's menu hanging from its
+ * header row across the whole window, over a dimmed page.
+ *
+ * The geometry (top = the row's bottom edge, the rows' inline inset = the row's
+ * content edges) is measured and set inline by `OverflowPanel`; this sheet only
+ * draws: the scrim, the panel's fill and rounded foot, the dock's flow, and the
+ * way in.
+ */
+
+/* ☰ → ✕: three 18px bars, 6px apart, centred in the button's square. */
+.adaptive-bar-menu-toggle {
+  position: relative;
+}
+.adaptive-bar-menu-toggle > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 2px;
+  margin: -1px 0 0 -9px;
+  border-radius: 2px;
+  background: currentColor;
+  transition:
+    transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.15s;
+}
+.adaptive-bar-menu-toggle > i:nth-child(1) {
+  transform: translateY(-6px);
+}
+.adaptive-bar-menu-toggle > i:nth-child(3) {
+  transform: translateY(6px);
+}
+.adaptive-bar-menu-toggle[aria-expanded="true"] > i:nth-child(1) {
+  transform: rotate(45deg);
+}
+.adaptive-bar-menu-toggle[aria-expanded="true"] > i:nth-child(2) {
+  opacity: 0;
+  transform: scaleX(0.3);
+}
+.adaptive-bar-menu-toggle[aria-expanded="true"] > i:nth-child(3) {
+  transform: rotate(-45deg);
+}
+
+/* The page under the sheet: dimmed and blurred, a press on it closes. */
+.adaptive-bar-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--background), transparent 30%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: adaptive-bar-sheet-fade 0.2s ease-out;
+}
+
+/* The sheet: the page's own ground, its foot rounded, as tall as its rows. */
+.adaptive-bar-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  max-height: calc(100dvh - var(--sheet-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  padding-top: 4px;
+  padding-bottom: 22px;
+  background: var(--background);
+  color: var(--foreground);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0 0 22px 22px;
+  box-shadow: 0 30px 60px -30px #000;
+  animation: adaptive-bar-sheet-drop 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The dock: each occupant a full line, unless it asked to sit inline
+   (`usePanelInline`) — then beside its inline neighbours, 8px apart. */
+.adaptive-bar-sheet-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+.adaptive-bar-sheet-dock > * {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.adaptive-bar-sheet-dock > [data-adaptive-bar-panel-inline] {
+  flex: 0 0 auto;
+}
+
+/* Each occupant's place in the sheet, for a staggered way in drawn by the
+   occupant itself (`--adaptive-bar-sheet-index`: 0 for the first). */
+.adaptive-bar-sheet-dock > * {
+  --adaptive-bar-sheet-index: 0;
+}
+.adaptive-bar-sheet-dock > :nth-child(2) {
+  --adaptive-bar-sheet-index: 1;
+}
+.adaptive-bar-sheet-dock > :nth-child(3) {
+  --adaptive-bar-sheet-index: 2;
+}
+.adaptive-bar-sheet-dock > :nth-child(4) {
+  --adaptive-bar-sheet-index: 3;
+}
+.adaptive-bar-sheet-dock > :nth-child(5) {
+  --adaptive-bar-sheet-index: 4;
+}
+.adaptive-bar-sheet-dock > :nth-child(6) {
+  --adaptive-bar-sheet-index: 5;
+}
+.adaptive-bar-sheet-dock > :nth-child(7) {
+  --adaptive-bar-sheet-index: 6;
+}
+.adaptive-bar-sheet-dock > :nth-child(8) {
+  --adaptive-bar-sheet-index: 7;
+}
+.adaptive-bar-sheet-dock > :nth-child(9) {
+  --adaptive-bar-sheet-index: 8;
+}
+.adaptive-bar-sheet-dock > :nth-child(10) {
+  --adaptive-bar-sheet-index: 9;
+}
+.adaptive-bar-sheet-dock > :nth-child(11) {
+  --adaptive-bar-sheet-index: 10;
+}
+.adaptive-bar-sheet-dock > :nth-child(12) {
+  --adaptive-bar-sheet-index: 11;
+}
+.adaptive-bar-sheet-dock > :nth-child(13) {
+  --adaptive-bar-sheet-index: 12;
+}
+.adaptive-bar-sheet-dock > :nth-child(14) {
+  --adaptive-bar-sheet-index: 13;
+}
+.adaptive-bar-sheet-dock > :nth-child(15) {
+  --adaptive-bar-sheet-index: 14;
+}
+.adaptive-bar-sheet-dock > :nth-child(16) {
+  --adaptive-bar-sheet-index: 15;
+}
+
+@keyframes adaptive-bar-sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes adaptive-bar-sheet-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adaptive-bar-sheet-scrim,
+  .adaptive-bar-sheet {
+    animation: none;
+  }
+  .adaptive-bar-menu-toggle > i {
+    transition: none;
+  }
+}

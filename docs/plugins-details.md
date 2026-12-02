@@ -16191,11 +16191,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/slot-render` ×2
               - `apps-core.Apps`
               - `layouts/full-pane.FullPane`
+              - `primitives/adaptive-bar.usePanelInline`
               - `primitives/css/cluster.Cluster`
               - `primitives/css/coords.Placed`
               - `primitives/css/fill.Fill`
               - `primitives/css/inline.Inline`
-              - `primitives/css/row.Row`
               - `primitives/css/theme-boundary.Theme`
               - `primitives/dom/auto-scroll.findScrollParent`
               - `primitives/dom/page-styles.usePageStylesApplied`
@@ -16218,7 +16218,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `WebsiteHeader`
               - `WebsiteHero`
               - `WebsiteLearnLink`
-              - `WebsiteMenuRow`
+              - `WebsiteMenuChip`
+              - `WebsiteMenuPage`
               - `WebsiteNavLead`
               - `WebsiteNavLink`
               - `websitePagePart`
@@ -16266,27 +16267,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `websiteApp`
               - `websiteDestinationOf`
           - Cross-plugin:
-            - Uses tokens:
+            - Uses tokens: 22 vars — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
+              - `ui/tokens/color-palette` ×11
+              - `ui/tokens/density` ×4
+              - `ui/tokens/type-scale` ×3
+              - `ui/tokens/shape` ×2
               - `ui/tokens/chart --chart-1`
-              - `ui/tokens/color-palette --background`
-              - `ui/tokens/color-palette --border`
-              - `ui/tokens/color-palette --faint-foreground`
-              - `ui/tokens/color-palette --foreground`
-              - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --popover`
-              - `ui/tokens/color-palette --primary`
-              - `ui/tokens/color-palette --primary-foreground`
-              - `ui/tokens/color-palette --primary-text`
-              - `ui/tokens/density --chrome-pad-x`
-              - `ui/tokens/density --control-height-sm`
-              - `ui/tokens/density --control-pad-sm`
-              - `ui/tokens/density --space-2xl`
               - `ui/tokens/shadow --shadow-popover`
-              - `ui/tokens/shape --radius`
-              - `ui/tokens/shape --spacing`
-              - `ui/tokens/type-scale --font-weight-bold`
-              - `ui/tokens/type-scale --font-weight-normal`
-              - `ui/tokens/type-scale --font-weight-semibold`
             - Imported by: 27 plugins — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
               - `apps` ×25
               - `companions/browser-extension/equin-site`
@@ -55516,24 +55503,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell/global-action-bar`
     - **`adaptive-bar`** — Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an always-mounted panel. Each occupant owns one stable portal container the bar re-parents imperatively, so a relocated slider is still the same slider mid-drag; measurement reads the real nodes, and every policy (which forms exist, how eagerly to yield) comes from the widget through action-presentation rather than from the host.
       - Web:
-        - Uses:
-          - `primitives/action-presentation/action-form.ActionFormProvider`
-          - `primitives/action-presentation/action-form.ItemFormChannel`
+        - Uses: 22 symbols — full list in [`plugins/primitives/plugins/adaptive-bar/REFERENCE.md`](../plugins/primitives/plugins/adaptive-bar/REFERENCE.md)
+          - `primitives/css/ui-kit` ×6
+          - `primitives/action-presentation/action-form` ×2
           - `primitives/css/fill.fillClasses`
           - `primitives/css/grow-relay.useRequestGrow`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/spacing.Stack`
-          - `primitives/css/ui-kit.cn`
-          - `primitives/css/ui-kit.OverlayPanel`
-          - `primitives/css/ui-kit.SingleLineProvider`
-          - `primitives/css/ui-kit.usePortalForwardedAttrs`
-          - `primitives/css/ui-kit.useRegionForwardedAttrs`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/yield.yieldClass`
           - `primitives/dom/box-presence.generatesBox`
           - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/icon-button.IconButton`
+          - `primitives/latest-ref.useLatestRef`
           - `primitives/overlay/popup-open.PopupOpenScope`
           - `primitives/slot-render.SlotItemLayout`
           - `primitives/ui-context.collectLineage`
@@ -55544,6 +55527,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AdaptiveBarFaultKind`
           - `AdaptiveBarItemProps`
           - `AdaptiveBarOverflow`
+          - `AdaptiveBarPanel`
           - `AdaptiveBarProps`
           - `AdaptiveBarYieldProps`
         - Exports (values):
@@ -55553,11 +55537,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `adaptiveBarReportSink`
           - `AdaptiveBarYield`
           - `isAdaptiveBarItem`
+          - `usePanelInline`
       - Cross-plugin:
+        - Uses tokens:
+          - `ui/tokens/color-palette --background`
+          - `ui/tokens/color-palette --border`
+          - `ui/tokens/color-palette --foreground`
         - Imported by:
           - `apps-core/tab-bar`
           - `apps/prototypes/canvas`
           - `apps/sonata`
+          - `apps/website/shell`
           - `conversations/conversation-view/prompt-templates`
           - `primitives/pane`
           - `reorder/node-types/divider`
@@ -57104,8 +57094,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×4
               - `ui/tokens/sidebar-metrics` ×4
               - `ui/tokens/shape` ×2
-            - Imported by: 79 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
-              - `apps` ×17
+            - Imported by: 78 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
+              - `apps` ×16
               - `ui` ×14
               - `page` ×11
               - `primitives` ×9
@@ -61396,8 +61386,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `seekPredicate`
     - **`latest-ref`** — Latest-value ref idiom as a primitive: useLatestRef(value) mirrors the latest value into a ref written in render (read only in callbacks/effects), useEventCallback(fn) is the stable-identity callback built on it, and useLatestStore(value) / useLatestSelector(store, select) hand a per-render value down to many memoized readers, each re-rendering only when its own selected answer changes. The single sanctioned home + exemption for the idiom, so react-hooks/refs can be enforced at error.
       - Cross-plugin:
-        - Imported by: 101 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
-          - `primitives` ×40
+        - Imported by: 102 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
+          - `primitives` ×41
           - `apps` ×26
           - `page` ×6
           - `conversations` ×3
@@ -74738,10 +74728,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 582 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 583 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×132
               - `conversations` ×92
-              - `primitives` ×87
+              - `primitives` ×88
               - `debug` ×44
               - `page` ×34
               - `plugin-meta` ×27

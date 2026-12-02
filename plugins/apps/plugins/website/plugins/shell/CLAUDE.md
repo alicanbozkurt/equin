@@ -128,11 +128,11 @@ hover.
     - `primitives/slot-render` ×2
     - `apps-core.Apps`
     - `layouts/full-pane.FullPane`
+    - `primitives/adaptive-bar.usePanelInline`
     - `primitives/css/cluster.Cluster`
     - `primitives/css/coords.Placed`
     - `primitives/css/fill.Fill`
     - `primitives/css/inline.Inline`
-    - `primitives/css/row.Row`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/page-styles.usePageStylesApplied`
@@ -155,7 +155,8 @@ hover.
     - `WebsiteHeader`
     - `WebsiteHero`
     - `WebsiteLearnLink`
-    - `WebsiteMenuRow`
+    - `WebsiteMenuChip`
+    - `WebsiteMenuPage`
     - `WebsiteNavLead`
     - `WebsiteNavLink`
     - `websitePagePart`
@@ -203,27 +204,13 @@ hover.
     - `websiteApp`
     - `websiteDestinationOf`
 - Cross-plugin:
-  - Uses tokens:
+  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×11
+    - `ui/tokens/density` ×4
+    - `ui/tokens/type-scale` ×3
+    - `ui/tokens/shape` ×2
     - `ui/tokens/chart --chart-1`
-    - `ui/tokens/color-palette --background`
-    - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --faint-foreground`
-    - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --popover`
-    - `ui/tokens/color-palette --primary`
-    - `ui/tokens/color-palette --primary-foreground`
-    - `ui/tokens/color-palette --primary-text`
-    - `ui/tokens/density --chrome-pad-x`
-    - `ui/tokens/density --control-height-sm`
-    - `ui/tokens/density --control-pad-sm`
-    - `ui/tokens/density --space-2xl`
     - `ui/tokens/shadow --shadow-popover`
-    - `ui/tokens/shape --radius`
-    - `ui/tokens/shape --spacing`
-    - `ui/tokens/type-scale --font-weight-bold`
-    - `ui/tokens/type-scale --font-weight-normal`
-    - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×25
     - `companions/browser-extension/equin-site`

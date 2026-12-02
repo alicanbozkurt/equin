@@ -44,6 +44,14 @@ the widgets via [`action-presentation`](../action-presentation/CLAUDE.md)'s
   - `overflow` is `"panel"` (default) | `"scroll"` (nothing leaves) | `"clip"`.
   - It measures nothing and takes no slack, so it may nest inside a bar
     (`reorder`'s `overflow` node type does).
+- **`overflowPanel`** `"fit"` (default: hung off the `⋯`) | `{ sheet: rowEl }` —
+  a site's menu: a sheet hanging from `rowEl`'s bottom edge across the window
+  over a scrim (a press on it closes and goes no further), its rows inset to
+  `rowEl`'s content edges, the trigger a ☰ morphing into ✕
+  (`PaneChrome headerOverflow="menu"`). `onPanelOpenChange` tells the host.
+  In a sheet each occupant takes a full line unless it calls
+  **`usePanelInline()`** (a chip: beside its inline neighbours); each docked
+  occupant gets `--adaptive-bar-sheet-index` for a staggered way in.
 - **`<AdaptiveBar.Item className>`** — classes go on the occupant's own
   container (travels between row and panel), for traits of the whole occupant
   (hover reveal).
@@ -538,24 +546,20 @@ half in the panel reads as two broken navigations.
 
 - Description: Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an always-mounted panel. Each occupant owns one stable portal container the bar re-parents imperatively, so a relocated slider is still the same slider mid-drag; measurement reads the real nodes, and every policy (which forms exist, how eagerly to yield) comes from the widget through action-presentation rather than from the host.
 - Web:
-  - Uses:
-    - `primitives/action-presentation/action-form.ActionFormProvider`
-    - `primitives/action-presentation/action-form.ItemFormChannel`
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×6
+    - `primitives/action-presentation/action-form` ×2
     - `primitives/css/fill.fillClasses`
     - `primitives/css/grow-relay.useRequestGrow`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/ui-kit.cn`
-    - `primitives/css/ui-kit.OverlayPanel`
-    - `primitives/css/ui-kit.SingleLineProvider`
-    - `primitives/css/ui-kit.usePortalForwardedAttrs`
-    - `primitives/css/ui-kit.useRegionForwardedAttrs`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/yield.yieldClass`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/icon-button.IconButton`
+    - `primitives/latest-ref.useLatestRef`
     - `primitives/overlay/popup-open.PopupOpenScope`
     - `primitives/slot-render.SlotItemLayout`
     - `primitives/ui-context.collectLineage`
@@ -566,6 +570,7 @@ half in the panel reads as two broken navigations.
     - `AdaptiveBarFaultKind`
     - `AdaptiveBarItemProps`
     - `AdaptiveBarOverflow`
+    - `AdaptiveBarPanel`
     - `AdaptiveBarProps`
     - `AdaptiveBarYieldProps`
   - Exports (values):
@@ -575,11 +580,17 @@ half in the panel reads as two broken navigations.
     - `adaptiveBarReportSink`
     - `AdaptiveBarYield`
     - `isAdaptiveBarItem`
+    - `usePanelInline`
 - Cross-plugin:
+  - Uses tokens:
+    - `ui/tokens/color-palette --background`
+    - `ui/tokens/color-palette --border`
+    - `ui/tokens/color-palette --foreground`
   - Imported by:
     - `apps-core/tab-bar`
     - `apps/prototypes/canvas`
     - `apps/sonata`
+    - `apps/website/shell`
     - `conversations/conversation-view/prompt-templates`
     - `primitives/pane`
     - `reorder/node-types/divider`

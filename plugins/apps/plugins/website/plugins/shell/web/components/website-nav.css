@@ -28,30 +28,208 @@
 }
 
 /*
- * A row of the header's ☰ menu: the page's own type, not a menu item's — the
- * menu is the site's navigation, read at the size and weight of the header's
- * words (16px, medium, the page foreground), with a thumb-sized row. What comes
- * after the pages (the demo, the download, the source) a step quieter.
+ * The header's ☰ menu (a sheet under the header, `AdaptiveBar`'s sheet
+ * panel): the site's pages read as its table of contents.
+ *
+ * - a page (Vision, Apps): large, a row of its own, a chevron at its end;
+ * - the Learn group between rules: its name small and spaced, then each page
+ *   over the line saying what it is;
+ * - a chip row at the foot: the download, the source, the community, the demo
+ *   and Wish (filled, the header's call to action).
+ *
+ * The page on screen wears the accent dot and a faint accent wash. Rows hang
+ * their hover fill 12px past the sheet's edge, so their text lines up under
+ * the wordmark. Each piece comes in a step after the one above it (the
+ * sheet's `--adaptive-bar-sheet-index`).
  */
-.website-menu-row {
-  padding-block: 0.6875rem;
-  padding-inline: 0.875rem;
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--foreground);
+.website-menu-page,
+.website-menu-learn-label,
+.website-menu-learn-entry,
+.website-menu-chip {
   /* The page's antialiasing (WebsiteChrome): the menu is drawn outside it. */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  animation: website-menu-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--website-menu-step, 0) * 28ms + 40ms);
 }
-.website-menu-row-muted {
-  font-size: 0.9375rem;
+.website-menu-page,
+.website-menu-learn {
+  --website-menu-step: var(--adaptive-bar-sheet-index, 0);
+}
+@keyframes website-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .website-menu-page,
+  .website-menu-learn-label,
+  .website-menu-learn-entry,
+  .website-menu-chip {
+    animation: none;
+  }
+}
+
+.website-menu-page {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% + 24px);
+  min-height: 56px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.6;
+  text-align: start;
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.website-menu-page:hover,
+.website-menu-page:active,
+.website-menu-learn-entry:hover,
+.website-menu-learn-entry:active {
+  background: color-mix(in srgb, var(--muted-foreground) 9%, transparent);
+}
+.website-menu-go {
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--faint-foreground);
+  transition:
+    transform 0.2s,
+    color 0.2s;
+}
+.website-menu-page:hover .website-menu-go {
+  transform: translateX(3px);
   color: var(--muted-foreground);
 }
-/* The label's `Text` leaf (kept for its truncation) takes the row's type. */
-.website-menu-row * {
-  font-size: inherit;
-  font-weight: inherit;
-  color: inherit;
+
+/* The Learn group: after the pages, between rules. */
+.website-menu-learn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+  padding: 14px 0 12px;
+  border-block: 1px solid var(--border);
+}
+.website-menu-learn-label {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--faint-foreground);
+}
+.website-menu-learn-entry {
+  display: block;
+  width: calc(100% + 24px);
+  margin: 0 -12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  /* The name's size on the entry too: the gloss's line box takes its strut
+     from here, which sets the gap between entries. */
+  font-size: 17px;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.website-menu-learn-name {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.website-menu-learn-gloss {
+  font-size: 13.5px;
+  color: var(--faint-foreground);
+}
+.website-menu-learn-label {
+  --website-menu-step: calc(var(--adaptive-bar-sheet-index, 0));
+}
+.website-menu-learn-entry:nth-of-type(1) {
+  --website-menu-step: calc(var(--adaptive-bar-sheet-index, 0) + 1);
+}
+.website-menu-learn-entry:nth-of-type(2) {
+  --website-menu-step: calc(var(--adaptive-bar-sheet-index, 0) + 2);
+}
+.website-menu-learn-entry:nth-of-type(3) {
+  --website-menu-step: calc(var(--adaptive-bar-sheet-index, 0) + 3);
+}
+.website-menu-learn-entry:nth-of-type(n + 4) {
+  --website-menu-step: calc(var(--adaptive-bar-sheet-index, 0) + 4);
+}
+
+/* The page on screen. */
+.website-menu-page[aria-current="page"],
+.website-menu-learn-entry[aria-current="page"] {
+  background: color-mix(in srgb, var(--primary-text) 8%, transparent);
+}
+.website-menu-page[aria-current="page"] {
+  justify-content: flex-start;
+}
+.website-menu-page[aria-current="page"] .website-menu-go {
+  margin-left: auto;
+}
+.website-menu-page[aria-current="page"]::before,
+.website-menu-learn-entry[aria-current="page"] .website-menu-learn-name::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--primary-text);
+  box-shadow: 0 0 10px var(--primary-text);
+  vertical-align: middle;
+}
+
+/* The chip row at the foot: they come in together, after the pages. */
+.website-menu-chip {
+  --website-menu-step: 7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  margin-top: 16px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted-foreground) 6%, transparent);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+.website-menu-chip:hover,
+.website-menu-chip[aria-current="page"] {
+  color: var(--foreground);
+  border-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+}
+.website-menu-chip-icon {
+  width: 40px;
+  padding: 0;
+}
+.website-menu-chip-strong,
+.website-menu-chip-strong:hover {
+  border-color: transparent;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.website-menu-chip-strong:hover {
+  background: color-mix(in srgb, var(--secondary), var(--foreground) 50%);
 }
 
 /*

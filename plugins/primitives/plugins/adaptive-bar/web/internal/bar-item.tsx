@@ -1,4 +1,5 @@
 import {
+  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -298,6 +299,7 @@ function PortaledBarItem({
       */}
       <span hidden data-adaptive-bar-anchor={id} />
       {createPortal(
+        <OccupantContainerContext.Provider value={container}>
         <ActionFormProvider channel={channel}>
           <PopupOpenScope>
             {(popupOpen) => (
@@ -306,7 +308,8 @@ function PortaledBarItem({
               </PopupPin>
             )}
           </PopupOpenScope>
-        </ActionFormProvider>,
+          </ActionFormProvider>
+        </OccupantContainerContext.Provider>,
         container,
       )}
     </>
@@ -341,3 +344,28 @@ function PopupPin({
   }, [registry, id, open]);
   return <>{children}</>;
 }
+
+/** The occupant's own container, for {@link usePanelInline}. */
+const OccupantContainerContext = createContext<HTMLElement | null>(null);
+
+/**
+ * Marks the calling occupant as one that, parked in a SHEET panel
+ * (`overflowPanel={{ sheet }}`), sits beside its inline neighbours instead of
+ * taking a line of its own — a row of chips at the foot of a site's menu.
+ * Where it sits in the row, and in a fit panel, it changes nothing.
+ *
+ * A mark on the occupant's container (the flex item of the sheet's dock),
+ * which nothing inside the occupant could set: its own element is a child of
+ * that item. Pass `false` for a form that takes its full line again. Outside a
+ * bar it does nothing.
+ */
+export function usePanelInline(inline = true): void {
+  const container = useContext(OccupantContainerContext);
+  useLayoutEffect(() => {
+    if (container === null || !inline) return;
+    container.setAttribute(PANEL_INLINE_ATTR, "");
+    return () => container.removeAttribute(PANEL_INLINE_ATTR);
+  }, [container, inline]);
+}
+
+const PANEL_INLINE_ATTR = "data-adaptive-bar-panel-inline";

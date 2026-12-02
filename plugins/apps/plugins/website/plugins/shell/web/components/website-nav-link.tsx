@@ -1,7 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
-import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { usePanelInline } from "@plugins/primitives/plugins/adaptive-bar/web";
 import {
   useActionForm,
   type ShrinkLadder,
@@ -104,21 +103,46 @@ interface NavLinkProps extends ButtonProps {
 export function WebsiteNavLink({
   emphasis = "quiet",
   ...props
-}: NavLinkProps & {
-  /**
-   * `quiet` = a page of this site. `strong` = the header's one call to action.
-   * `outline` = an action beside it, in its shape.
-   */
-  emphasis?: "quiet" | "strong" | "outline";
-}) {
-  if (emphasis === "strong") return <StrongNavLink {...props} />;
-  if (emphasis === "outline") return <OutlineNavLink {...props} />;
-  return <QuietNavLink {...props} />;
+}: NavLinkProps &
+  MenuFormProps & {
+    /**
+     * `quiet` = a page of this site. `strong` = the header's one call to action.
+     * `outline` = an action beside it, in its shape.
+     */
+    emphasis?: "quiet" | "strong" | "outline";
+  }) {
+  const { menu, menuIcon, current, ...link } = props;
+  if (emphasis === "strong") return <StrongNavLink {...link} />;
+  if (emphasis === "outline") return <OutlineNavLink {...link} />;
+  return (
+    <QuietNavLink menu={menu} menuIcon={menuIcon} current={current} {...link} />
+  );
 }
 
-function QuietNavLink({ label, icon, ...rest }: NavLinkProps) {
+function QuietNavLink({
+  label,
+  icon,
+  menu = "page",
+  menuIcon,
+  current = false,
+  ...rest
+}: NavLinkProps & MenuFormProps) {
   const form = useActionForm(WEBSITE_NAV_LADDER);
-  if (form === "row") return <WebsiteMenuRow label={label} {...rest} />;
+  if (form === "row")
+    return menu === "chip" ? (
+      <WebsiteMenuChip
+        label={label}
+        icon={menuIcon}
+        current={current}
+        {...(rest as MenuEntryProps)}
+      />
+    ) : (
+      <WebsiteMenuPage
+        label={label}
+        current={current}
+        {...(rest as MenuEntryProps)}
+      />
+    );
   return (
     <Button
       variant="ghost"
@@ -150,7 +174,13 @@ function StrongNavLink({ label, icon, ...rest }: NavLinkProps) {
 function OutlineNavLink({ label, icon, ...rest }: NavLinkProps) {
   const form = useActionForm(WEBSITE_DEMO_LADDER);
   if (form === "row")
-    return <WebsiteMenuRow label={label} tone="muted" {...rest} />;
+    return (
+      <WebsiteMenuChip
+        label={label}
+        icon={icon}
+        {...(rest as MenuEntryProps)}
+      />
+    );
   return (
     // Boxed, at the trailing end beside the call to action: spaced as the
     // lead is (the menu row above keeps the menu's own inset).
@@ -180,30 +210,114 @@ export function WebsiteNavLead({ children }: { children: ReactNode }) {
   return <div className="website-nav-lead">{children}</div>;
 }
 
+/** How a quiet link is drawn once it is in the ☰ menu. */
+interface MenuFormProps {
+  /**
+   * `page` (the default): a page of the site, a large row of its own.
+   * `chip`: a destination that is not a page to read (the download), a chip
+   * in the row at the menu's foot.
+   */
+  menu?: "page" | "chip";
+  /** The chip's glyph (`menu: "chip"`), drawn in the ☰ menu only. */
+  menuIcon?: ReactNode;
+  /** This link opens the page on screen: marked so in the ☰ menu. */
+  current?: boolean;
+}
+
+type MenuEntryProps = Omit<ComponentProps<"button">, "children" | "className">;
+
 /**
- * One row of the header's ☰ menu: the destination's name, left-aligned across
- * the panel. `muted` for what comes after the pages (the demo, the download,
- * the source).
+ * A page of the site in the header's ☰ menu: its name, large, across the
+ * sheet, with a chevron at the end — the menu read as the site's table of
+ * contents, at a size a thumb finds without aiming. The page on screen is
+ * marked with the accent dot and a faint wash.
  */
-export function WebsiteMenuRow({
+export function WebsiteMenuPage({
   label,
-  tone = "default",
+  current = false,
+  ...rest
+}: { label: string; current?: boolean } & MenuEntryProps) {
+  return (
+    <button
+      type="button"
+      {...IN_MENU}
+      {...rest}
+      aria-current={current ? "page" : undefined}
+      className="website-menu-page"
+    >
+      {label}
+      <span aria-hidden className="website-menu-go">
+        ›
+      </span>
+    </button>
+  );
+}
+
+/**
+ * A chip in the row at the foot of the header's ☰ menu: what is not a page to
+ * read — the download, the source and the community, the demo and Wish. It
+ * sits beside the other chips rather than on a line of its own
+ * (`usePanelInline`). `icon` alone (no visible `label`) draws a round icon
+ * chip; `strong` is the call to action, filled as the header draws it.
+ */
+export function WebsiteMenuChip({
+  label,
+  icon,
+  iconOnly = false,
+  strong = false,
+  current = false,
+  href,
+  target,
+  rel,
   ...rest
 }: {
   label: string;
-  tone?: "default" | "muted";
-} & Omit<ComponentProps<typeof Row>, "children" | "icon">) {
+  icon?: ReactNode;
+  /** Draw the icon alone; `label` then names the chip to assistive tech. */
+  iconOnly?: boolean;
+  strong?: boolean;
+  current?: boolean;
+} & Pick<ComponentProps<"a">, "href" | "target" | "rel"> &
+  MenuEntryProps) {
+  usePanelInline();
+  const className = cn(
+    "website-menu-chip",
+    iconOnly && "website-menu-chip-icon",
+    strong && "website-menu-chip-strong",
+  );
+  const content = iconOnly ? (
+    icon
+  ) : (
+    <>
+      {icon}
+      {label}
+    </>
+  );
+  // A link off the site is an anchor; everything else a button carrying the
+  // link props it was handed (an in-site link opens on click).
+  if (href !== undefined)
+    return (
+      <a
+        {...IN_MENU}
+        href={href}
+        target={target}
+        rel={rel}
+        aria-label={iconOnly ? label : undefined}
+        className={className}
+      >
+        {content}
+      </a>
+    );
   return (
-    <Row
+    <button
+      type="button"
       {...IN_MENU}
       {...rest}
-      className={
-        tone === "muted"
-          ? "website-menu-row website-menu-row-muted"
-          : "website-menu-row"
-      }
+      aria-label={iconOnly ? label : undefined}
+      aria-current={current ? "page" : undefined}
+      className={className}
     >
-      <Text>{label}</Text>
-    </Row>
+      {content}
+    </button>
   );
 }

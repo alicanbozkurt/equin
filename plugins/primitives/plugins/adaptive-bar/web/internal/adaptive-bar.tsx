@@ -1,6 +1,7 @@
 import {
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -65,6 +66,7 @@ import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { SlotItemLayout } from "@plugins/primitives/plugins/slot-render/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
+import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { AdaptiveBarItem } from "./bar-item";
 import {
   failLoudly,
@@ -103,6 +105,7 @@ import {
   supportsStatePreservingMove,
 } from "./relocate";
 import { AdaptiveBarYield, yieldFloorPx } from "./bar-yield";
+import { MenuToggle } from "./menu-toggle";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { rendersNothing } from "./presence";
 import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
@@ -117,6 +120,9 @@ export type AdaptiveBarOverflow =
   | "scroll"
   /** Drop it. Only legitimate when the host has a SECOND route to the content. */
   | "clip";
+
+/** How the overflow panel sits: hung off the trigger, or a sheet under a row (`AdaptiveBarProps.overflowPanel`). */
+export type AdaptiveBarPanel = "fit" | { sheet: HTMLElement | null };
 
 /** Which end of its own slack the row's occupants sit against. */
 export type AdaptiveBarAlign = "start" | "end";
@@ -134,11 +140,19 @@ interface AdaptiveBarBaseProps {
   overflowIcon?: IconRef;
   /**
    * How the panel sits. `"fit"` (default): hung off the trigger, as wide as
-   * what is in it. `"span"`: under the whole bar and exactly as wide — for a
-   * bar whose panel is a site's menu, where the rows read as a sheet under the
-   * header rather than a popover off its corner.
+   * what is in it. `{ sheet }`: a site's menu — a sheet hanging from the bottom
+   * edge of `sheet` (the header row the bar sits in) across the whole window,
+   * over a dimmed page, its rows lined up with that row's content edges, and
+   * the trigger a ☰ that turns into ✕ while it is open (`overflowIcon` is not
+   * used). `sheet` is `null` until the row has mounted; the panel stays shut
+   * until then.
    */
-  overflowPanel?: "fit" | "span";
+  overflowPanel?: AdaptiveBarPanel;
+  /**
+   * Told whenever the panel opens or closes — for a host that dresses its own
+   * chrome for it (a floating header turning solid above an open sheet).
+   */
+  onPanelOpenChange?: (open: boolean) => void;
   /**
    * Where the occupants sit inside the bar. Default `"start"`; `"end"` packs
    * them against the far edge — a trailing action cluster with the row's slack
@@ -307,6 +321,7 @@ export function AdaptiveBar(props: AdaptiveBarProps): ReactElement {
     label = "More",
     overflowIcon = moreHorizIcon,
     overflowPanel = "fit",
+    onPanelOpenChange,
     overflow = "panel",
     align = "start",
     spill = false,
@@ -319,6 +334,7 @@ export function AdaptiveBar(props: AdaptiveBarProps): ReactElement {
       label={label}
       overflowIcon={overflowIcon}
       overflowPanel={overflowPanel}
+      onPanelOpenChange={onPanelOpenChange}
       overflow={overflow}
       align={align}
       spill={spill}
@@ -546,6 +562,7 @@ function AdaptiveBarShell({
   label,
   overflowIcon,
   overflowPanel,
+  onPanelOpenChange,
   overflow,
   align,
   spill,
@@ -556,7 +573,8 @@ function AdaptiveBarShell({
   gap: SpaceStep;
   label: string;
   overflowIcon: IconRef;
-  overflowPanel: "fit" | "span";
+  overflowPanel: AdaptiveBarPanel;
+  onPanelOpenChange?: (open: boolean) => void;
   overflow: AdaptiveBarOverflow;
   align: AdaptiveBarAlign;
   spill: boolean;
@@ -612,6 +630,11 @@ function AdaptiveBarShell({
 
   const [placement, setPlacement] = useState<Placement>(EMPTY_PLACEMENT);
   const [panelOpen, setPanelOpen] = useState(false);
+  const sheet = overflowPanel === "fit" ? undefined : overflowPanel.sheet;
+  const onPanelOpenChangeRef = useLatestRef(onPanelOpenChange);
+  useEffect(() => {
+    onPanelOpenChangeRef.current?.(panelOpen);
+  }, [panelOpen, onPanelOpenChangeRef]);
 
   /**
    * The bar has stopped believing its own width, and renders every occupant
@@ -1954,13 +1977,21 @@ function AdaptiveBarShell({
                 // longer declares rigidity for its children — see `BAR_ROOT`.
                 className={rigidClass()}
               >
-                <IconButton
-                  icon={overflowIcon}
-                  label={label}
-                  aria-haspopup="dialog"
-                  aria-expanded={panelOpen}
-                  onClick={() => setPanelOpen((open) => !open)}
-                />
+                {sheet === undefined ? (
+                  <IconButton
+                    icon={overflowIcon}
+                    label={label}
+                    aria-haspopup="dialog"
+                    aria-expanded={panelOpen}
+                    onClick={() => setPanelOpen((open) => !open)}
+                  />
+                ) : (
+                  <MenuToggle
+                    label={label}
+                    open={panelOpen}
+                    onToggle={() => setPanelOpen((open) => !open)}
+                  />
+                )}
               </span>
               {/*
               The parking dock: a live, hidden parent that always exists inside
@@ -1973,7 +2004,7 @@ function AdaptiveBarShell({
           </SingleLineProvider>
           <OverflowPanel
             open={panelOpen}
-            span={overflowPanel === "span" ? root : null}
+            sheet={sheet}
             anchor={trigger}
             label={label}
             dockRef={setPanelDock}

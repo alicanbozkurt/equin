@@ -22,7 +22,8 @@ import {
 export { Website, WebsiteHeader } from "./slots";
 export {
   WEBSITE_WISH_LADDER,
-  WebsiteMenuRow,
+  WebsiteMenuChip,
+  WebsiteMenuPage,
   WebsiteNavLead,
   WebsiteNavLink,
 } from "./components/website-nav-link";

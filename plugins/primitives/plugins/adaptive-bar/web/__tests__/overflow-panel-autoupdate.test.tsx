@@ -36,7 +36,7 @@ afterEach(() => {
 function panel(open: boolean, anchor: HTMLElement) {
   return (
     <OverflowPanel
-      span={null}
+      sheet={undefined}
       popupAttrs={{}}
       open={open}
       anchor={anchor}

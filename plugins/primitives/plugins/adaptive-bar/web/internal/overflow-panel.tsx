@@ -1,25 +1,33 @@
-import { useEffect, useState, type ReactElement } from "react";
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+} from "react";
 import {
   autoUpdate,
   flip,
   offset,
   shift,
-  size,
   useFloating,
 } from "@floating-ui/react-dom";
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { ViewportOverlay } from "@plugins/primitives/plugins/css/plugins/viewport-overlay/web";
 import type { PortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import "./overflow-sheet.css";
 
 export interface OverflowPanelProps {
   open: boolean;
   /**
-   * The element the panel spans: placed under it and exactly as wide (a site's
-   * menu under its header row). `null`: the panel hangs off the trigger, as
-   * wide as its contents.
+   * Set when the panel is a sheet (a site's menu): the row it hangs from — its
+   * bottom edge is the sheet's top, its content edges the rows' inline inset —
+   * or `null` while that row has not mounted (the sheet then stays shut).
+   * `undefined`: the panel hangs off the trigger, as wide as its contents.
    */
-  span: HTMLElement | null;
+  sheet: HTMLElement | null | undefined;
   /** The `⋯` trigger the panel positions against. */
   anchor: HTMLElement | null;
   /** Accessible name for the panel — the bar's own label. */
@@ -87,9 +95,16 @@ export interface OverflowPanelProps {
  * itself, which returns `null` when closed and would therefore reintroduce
  * exactly the unmount this design cannot have.
  */
-export function OverflowPanel({
+export function OverflowPanel(props: OverflowPanelProps): ReactElement {
+  return props.sheet === undefined ? (
+    <FitPanel {...props} />
+  ) : (
+    <SheetPanel {...props} sheet={props.sheet} />
+  );
+}
+
+function FitPanel({
   open,
-  span,
   anchor,
   label,
   dockRef,
@@ -118,55 +133,21 @@ export function OverflowPanel({
     // both elements set and no `whileElementsMounted`, Floating UI still
     // positions once on mount — one async state update, so one commit, per
     // closed panel. A sidebar of collapsed rows is one panel per row.
-    // A spanning panel takes its reference's box: under it, and its width.
     elements: {
-      reference: open ? (span ?? anchor) : null,
+      reference: open ? anchor : null,
       floating: floatingEl,
     },
-    middleware: [
-      offset(4),
-      flip({ padding: 9 }),
-      shift({ padding: 8 }),
-      ...(span === null
-        ? []
-        : [
-            size({
-              apply({ rects, elements }) {
-                elements.floating.style.width = `${rects.reference.width}px`;
-              },
-            }),
-          ]),
-    ],
+    middleware: [offset(4), flip({ padding: 9 }), shift({ padding: 8 })],
   });
 
-  // Esc and outside-press close. Both are document-level and capture-phase so
-  // they still fire for a press that lands inside a relocated widget's own
-  // popover, which lives in the top layer above everything — and that is why
-  // both first defer to an open child popup: it is the innermost layer, so the
-  // press or Esc is its to handle (it closes itself), and the panel only
-  // dismisses on the NEXT one. Read at event time: the popup's open state lives
-  // in the bar's ledger, not in React state this effect could depend on.
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(e: KeyboardEvent): void {
-      if (e.key === "Escape" && !hasOpenChildPopup()) onDismiss();
-    }
-    function onPointerDown(e: PointerEvent): void {
-      const target = e.target as Node | null;
-      if (target === null) return;
-      if (hasOpenChildPopup()) return;
-      if (floatingEl?.contains(target) === true) return;
-      if (anchor?.contains(target) === true) return;
-      onDismiss();
-    }
-    // eslint-disable-next-line shortcuts/no-window-key-listener -- listens only while this panel is open; capture-phase on the document so Escape still reaches it from a relocated widget's own top-layer popover, and any outside press closes it.
-    document.addEventListener("keydown", onKeyDown, true);
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
-      document.removeEventListener("pointerdown", onPointerDown, true);
-    };
-  }, [open, onDismiss, hasOpenChildPopup, floatingEl, anchor]);
+  useDismiss({
+    open,
+    inside: (target) =>
+      floatingEl?.contains(target) === true ||
+      anchor?.contains(target) === true,
+    hasOpenChildPopup,
+    onDismiss,
+  });
 
   return (
     <ViewportOverlay
@@ -210,6 +191,166 @@ export function OverflowPanel({
       </div>
     </ViewportOverlay>
   );
+}
+
+/** Where a sheet sits: under its row, its rows inset to the row's content edges. */
+interface SheetPlace {
+  top: number;
+  insetStart: number;
+  insetEnd: number;
+}
+
+/**
+ * The sheet form: a site's menu. It hangs from the bottom edge of its row
+ * across the whole window, over a scrim that dims the rest of the page — a
+ * press on it closes the sheet and goes no further, so a tap meant to close
+ * the menu never lands on a link under it. The scrim also takes the wheel and
+ * the touch scroll, so the page under an open menu stays where it is.
+ *
+ * Its rows line up with the row's own content: the sheet spans the window but
+ * pads by the row's content edges, so a page name sits under the wordmark.
+ * Both are measured from the row while open (and again whenever it or the
+ * window resizes), never assumed.
+ *
+ * Always mounted like the fit panel (the dock holds live occupants); closed
+ * is `display: none` + `inert`, which also restarts the way-in animations of
+ * whatever the dock holds each time it opens.
+ */
+function SheetPanel({
+  open,
+  sheet,
+  anchor,
+  label,
+  dockRef,
+  regionAttrs,
+  popupAttrs,
+  hasOpenChildPopup,
+  onDismiss,
+}: OverflowPanelProps & { sheet: HTMLElement | null }): ReactElement {
+  const [panelEl, setPanelEl] = useState<HTMLElement | null>(null);
+  const [place, setPlace] = useState<SheetPlace | null>(null);
+  const shown = open && sheet !== null;
+
+  // Measured while open, and again whenever the row resizes (the window's
+  // width is the row's): before paint, so the sheet never shows a frame at
+  // the old place.
+  useResizeObserver(
+    () => (shown ? sheet : null),
+    () => {
+      if (!shown || sheet === null) return;
+      const box = sheet.getBoundingClientRect();
+      const style = getComputedStyle(sheet);
+      const viewport = document.documentElement.clientWidth;
+      setPlace({
+        top: box.bottom,
+        insetStart: box.left + parseFloat(style.paddingLeft),
+        insetEnd: viewport - box.right + parseFloat(style.paddingRight),
+      });
+    },
+    { deps: [shown, sheet], beforePaint: true },
+  );
+
+  useDismiss({
+    open: shown,
+    // The scrim is not "inside", but a press on it is the scrim's own to
+    // handle (its click closes): dismissing on the press would take the scrim
+    // away under the finger, and the click would land on the page below.
+    inside: (target) =>
+      panelEl?.contains(target) === true ||
+      anchor?.contains(target) === true ||
+      (target instanceof Element &&
+        target.closest("[data-adaptive-bar-sheet-scrim]") !== null),
+    hasOpenChildPopup,
+    onDismiss,
+  });
+
+  return (
+    <ViewportOverlay
+      layer="popover"
+      className="pointer-events-none"
+      aria-hidden={!shown}
+      {...popupAttrs}
+    >
+      <div className="contents" {...attrsBeyond(regionAttrs, popupAttrs)}>
+        {shown && place !== null && (
+          <div
+            data-adaptive-bar-sheet-scrim=""
+            aria-hidden
+            className="adaptive-bar-sheet-scrim"
+            style={{ top: place.top }}
+            onClick={() => {
+              if (!hasOpenChildPopup()) onDismiss();
+            }}
+          />
+        )}
+        <div
+          ref={setPanelEl}
+          role="dialog"
+          aria-label={label}
+          inert={!shown}
+          aria-hidden={!shown}
+          className="adaptive-bar-sheet"
+          // Measured geometry, inline; `display: none` rides with it for the
+          // same reason as the fit panel's (one switch, agreeing with `inert`).
+          style={
+            {
+              display: shown && place !== null ? undefined : "none",
+              top: place?.top,
+              paddingInlineStart: place?.insetStart,
+              paddingInlineEnd: place?.insetEnd,
+              "--sheet-top": `${place?.top ?? 0}px`,
+            } as CSSProperties
+          }
+        >
+          <div ref={dockRef} className="adaptive-bar-sheet-dock" />
+        </div>
+      </div>
+    </ViewportOverlay>
+  );
+}
+
+/**
+ * Esc and outside-press close, for both forms of the panel.
+ */
+function useDismiss({
+  open,
+  inside,
+  hasOpenChildPopup,
+  onDismiss,
+}: {
+  open: boolean;
+  inside: (target: Node) => boolean;
+  hasOpenChildPopup: () => boolean;
+  onDismiss: () => void;
+}): void {
+  const insideRef = useLatestRef(inside);
+  // Esc and outside-press close. Both are document-level and capture-phase so
+  // they still fire for a press that lands inside a relocated widget's own
+  // popover, which lives in the top layer above everything — and that is why
+  // both first defer to an open child popup: it is the innermost layer, so the
+  // press or Esc is its to handle (it closes itself), and the panel only
+  // dismisses on the NEXT one. Read at event time: the popup's open state lives
+  // in the bar's ledger, not in React state this effect could depend on.
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent): void {
+      if (e.key === "Escape" && !hasOpenChildPopup()) onDismiss();
+    }
+    function onPointerDown(e: PointerEvent): void {
+      const target = e.target as Node | null;
+      if (target === null) return;
+      if (hasOpenChildPopup()) return;
+      if (insideRef.current(target)) return;
+      onDismiss();
+    }
+    // eslint-disable-next-line shortcuts/no-window-key-listener -- listens only while this panel is open; capture-phase on the document so Escape still reaches it from a relocated widget's own top-layer popover, and any outside press closes it.
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [open, onDismiss, hasOpenChildPopup, insideRef]);
 }
 
 /** The attributes of `inner` that `outer` does not already carry, as is. */

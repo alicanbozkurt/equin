@@ -9,6 +9,7 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 import { downloadPane } from "../panes";
 
 const playIcon = symbol("play-arrow");
+const downloadIcon = symbol("download");
 
 /** The demo page at its own start, as the download page's closing card opens it. */
 const DEMO_URL = demoPagePath(undefined);
@@ -19,6 +20,13 @@ export function DownloadNavItem() {
   return (
     <WebsiteNavLink
       label="Download"
+      // In the ☰ menu a chip at its foot, not a page row: the way in, not a
+      // page to read. The glyph is drawn there only (the header's word has none).
+      menu="chip"
+      menuIcon={
+        <Icon icon={downloadIcon} className="text-primary-text size-3.5" />
+      }
+      current={downloadPane.useRouteEntry() !== null}
       {...openPane.link(downloadPane, {}, { mode: "root" })}
     />
   );

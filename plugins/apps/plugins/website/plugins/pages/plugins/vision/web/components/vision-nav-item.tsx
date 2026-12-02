@@ -11,6 +11,7 @@ export function VisionNavItem() {
   return (
     <WebsiteNavLink
       label="Vision"
+      current={visionPane.useRouteEntry() !== null}
       {...openPane.link(visionPane, {}, { mode: "root" })}
     />
   );

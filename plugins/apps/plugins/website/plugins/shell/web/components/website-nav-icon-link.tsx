@@ -7,7 +7,8 @@ import {
 import { SOURCE_REPO_URL } from "@plugins/framework/plugins/product-name/core";
 import { brand, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { DISCORD_URL } from "../../core";
-import { WEBSITE_NAV_LADDER, WebsiteMenuRow } from "./website-nav-link";
+import { Icon } from "@plugins/ui/plugins/icons/web";
+import { WEBSITE_NAV_LADDER, WebsiteMenuChip } from "./website-nav-link";
 
 const githubIcon = brand("github");
 const discordIcon = brand("discord");
@@ -22,13 +23,12 @@ const discordIcon = brand("discord");
  * height of the words beside it, and spaced like them (`website-nav-icon`).
  *
  * In the header's navigation cohort ({@link WEBSITE_NAV_LADDER}): on a phone
- * it is a row of the ☰ menu, named. The icon button is shielded, so its own
+ * it is a round icon chip at the foot of the ☰ menu. The icon button is shielded, so its own
  * `row` rung (an icon row) never stands in for this one.
  */
 function WebsiteNavIconLink({
   href,
   icon,
-  name,
   label,
   placement,
 }: {
@@ -36,8 +36,6 @@ function WebsiteNavIconLink({
   /** The link's analytics placement suffix: `github` → `header_github` (`menu_github` in the ☰ menu). */
   placement: string;
   icon: IconRef;
-  /** The destination's name, as the ☰ menu's row reads it. */
-  name: string;
   /** What the icon says to assistive tech and in its tooltip. */
   label: string;
 }) {
@@ -45,13 +43,14 @@ function WebsiteNavIconLink({
   if (form === "row") {
     return (
       <span {...linkPlacement(`menu_${placement}`)} className="contents">
-      <WebsiteMenuRow
-        label={name}
-        tone="muted"
-        href={href}
-        target="_blank"
-        rel="noreferrer noopener"
-      />
+        <WebsiteMenuChip
+          label={label}
+          iconOnly
+          icon={<Icon icon={icon} className="size-[18px]" />}
+          href={href}
+          target="_blank"
+          rel="noreferrer noopener"
+        />
       </span>
     );
   }
@@ -75,7 +74,6 @@ export function WebsiteGithubLink() {
     <WebsiteNavIconLink
       href={SOURCE_REPO_URL}
       icon={githubIcon}
-      name="GitHub"
       placement="github"
       label="equin on GitHub"
     />
@@ -88,7 +86,6 @@ export function WebsiteDiscordLink() {
     <WebsiteNavIconLink
       href={DISCORD_URL}
       icon={discordIcon}
-      name="Discord"
       placement="discord"
       label="equin on Discord"
     />

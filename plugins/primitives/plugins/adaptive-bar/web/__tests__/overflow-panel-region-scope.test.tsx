@@ -19,7 +19,7 @@ describe("OverflowPanel region attributes", () => {
     let dock: HTMLElement | null = null;
     render(
       <OverflowPanel
-        span={null}
+        sheet={undefined}
         popupAttrs={{}}
         open
         anchor={anchor}
@@ -45,7 +45,7 @@ describe("OverflowPanel region attributes", () => {
     document.body.appendChild(anchor);
     render(
       <OverflowPanel
-        span={null}
+        sheet={undefined}
         popupAttrs={{
           "data-theme-scope": "app:site",
           "data-color-scheme": "dark",

@@ -16,7 +16,7 @@ function mount(childPopupOpen: boolean) {
   const onDismiss = vi.fn();
   render(
     <OverflowPanel
-      span={null}
+      sheet={undefined}
       popupAttrs={{}}
       open
       anchor={anchor}

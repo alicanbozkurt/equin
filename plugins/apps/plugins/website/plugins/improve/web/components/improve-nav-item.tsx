@@ -10,7 +10,7 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   WEBSITE_WISH_LADDER,
-  WebsiteMenuRow,
+  WebsiteMenuChip,
   WebsiteNavLead,
   WebsiteNavLink,
 } from "@plugins/apps/plugins/website/plugins/shell/web";
@@ -51,7 +51,8 @@ const autoAwesomeIcon = symbol("auto-awesome");
  *
  * On a narrow screen the header runs out of room and moves items into its ☰
  * menu. The page links give way first; Wish next, before the demo
- * (`WEBSITE_WISH_LADDER`) — in the ☰ it is a row that opens the same panel.
+ * (`WEBSITE_WISH_LADDER`) — in the ☰ it is the filled chip at the menu's foot,
+ * opening the same panel.
  */
 /** The visitor's wish: work, kept across a reload until it is filed. */
 const improveDraft = defineKept<ImproveDraft>({
@@ -85,7 +86,11 @@ export function ImproveNavItem() {
       contentClassName={picking ? cn("hidden") : undefined}
       trigger={
         form === "row" ? (
-          <WebsiteMenuRow label="Wish" />
+          <WebsiteMenuChip
+            label="Wish"
+            strong
+            icon={<Icon icon={autoAwesomeIcon} className="size-3.5" />}
+          />
         ) : (
           <WebsiteNavLink
             label="Wish"

@@ -8,6 +8,7 @@ export function AppsNavItem() {
   return (
     <WebsiteNavLink
       label="Apps"
+      current={appsPane.useRouteEntry() !== null}
       {...openPane.link(appsPane, {}, { mode: "root" })}
     />
   );
