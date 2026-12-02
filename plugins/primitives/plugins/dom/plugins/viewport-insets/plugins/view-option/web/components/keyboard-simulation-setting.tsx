@@ -12,7 +12,7 @@ const keyboardIcon = symbol("keyboard");
  * The simulated on-screen keyboard, as a switch of the view-options popover:
  * while on, a focused text field takes a phone keyboard's height off the
  * bottom of the page, so what docks above the keyboard can be checked on a
- * laptop (the phone window) without a phone.
+ * laptop (a tab in Mobile view) without a phone.
  */
 export function KeyboardSimulationSetting() {
   const on = useKeyboardSimulation() !== null;

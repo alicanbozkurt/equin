@@ -4,15 +4,20 @@
  * - **How is the user pointing?** `touch`: the primary pointer is a finger —
  *   coarse, and it cannot hover. A tablet is touch; a touch laptop is not (its
  *   primary pointer, the trackpad, hovers).
- * - **How much room is there for the whole window?** `phone`: the viewport is
- *   narrower than {@link PHONE_WIDTH}. A component sizing ITSELF reads
- *   its own box (container queries, `useElementSize`), never this.
+ * - **Is the page drawn as a phone's?** `phone`: on a device with no mouse,
+ *   a viewport narrower than {@link PHONE_WIDTH}; anywhere, a tab whose
+ *   Mobile view is on ({@link MOBILE_VIEW_ATTRIBUTE}). A desktop window
+ *   narrowed by hand stays a desktop's: the phone layout there is an explicit
+ *   choice, never a side effect of the window's width. A component sizing
+ *   ITSELF reads its own box (container queries, `useElementSize`), never
+ *   this.
  *
- * The two are independent: a tablet is touch and not phone, a narrow desktop
- * window is phone and not touch.
+ * The two are independent: a tablet is touch and not phone; a desktop tab in
+ * Mobile view is phone, and touch only through Touch mode (Auto there means
+ * touch).
  *
- * `ui-kit`'s `app.css` spells both queries again in its `touch:` / `phone:`
- * variants (CSS cannot import them); `ui-kit/web/__tests__/input-mode-variants
+ * `ui-kit`'s `app.css` spells both again in its `touch:` / `phone:` variants
+ * (CSS cannot import them); `ui-kit/web/__tests__/input-mode-variants
  * .test.ts` fails when the two disagree.
  */
 
@@ -38,8 +43,29 @@ export const MOUSE_QUERY = "(pointer: fine) and (hover: hover)";
  */
 export const PHONE_WIDTH = 768;
 
-/** The viewport is a phone's: narrower than {@link PHONE_WIDTH}. */
-export const PHONE_QUERY = `(width < ${PHONE_WIDTH}px)`;
+/**
+ * The window is a real phone's: narrower than {@link PHONE_WIDTH} on a
+ * device with no mouse ({@link MOUSE_QUERY} false). A desktop window as
+ * narrow is not: there the phone layout is Mobile view's, chosen
+ * ({@link MOBILE_VIEW_ATTRIBUTE}).
+ */
+export const PHONE_QUERY = `(width < ${PHONE_WIDTH}px) and (not (${MOUSE_QUERY}))`;
+
+/**
+ * This tab's Mobile view, stamped on `<html>`: `on` draws the page as a
+ * phone's whatever the window's width (`phone:`, `useIsPhone()`), `off` leaves
+ * it to {@link PHONE_QUERY}. Stamped once the page has booted, so its
+ * presence also says the page answers {@link MOBILE_VIEW_EVENT} (the browser
+ * extension reads it to show its switch).
+ */
+export const MOBILE_VIEW_ATTRIBUTE = "data-mobile-view";
+
+/**
+ * The event that sets this tab's Mobile view from outside the page's code —
+ * the browser extension, which also sizes the window: a `CustomEvent` on
+ * `window` whose `detail` is `"on"` or `"off"`.
+ */
+export const MOBILE_VIEW_EVENT = "equin:mobile-view";
 
 /**
  * The Touch mode override, stamped on `<html>` (absent: the device decides).
@@ -51,24 +77,20 @@ export const TOUCH_MODE_ATTRIBUTE = "data-touch-mode";
 /**
  * What the user picked for Touch mode:
  *
- * - `auto` — the device decides (touch inside the phone window).
- * - `phone` — touch while this window is phone-sized (under
- *   {@link PHONE_WIDTH}), or is the phone window: a laptop tab narrowed to a
- *   phone's width gets finger controls, every wider window keeps the mouse.
+ * - `auto` — the device decides; a tab in Mobile view is touch (it stands in
+ *   for a phone).
  * - `on` — touch in every window.
- * - `off` — never touch, even on a touch device.
+ * - `off` — never touch, even on a touch device or in Mobile view.
  */
-export const TOUCH_MODES = ["auto", "phone", "on", "off"] as const;
+export const TOUCH_MODES = ["auto", "on", "off"] as const;
 export type TouchMode = (typeof TOUCH_MODES)[number];
 
 /** What decides touch beyond the device's own answer: the user's pick, and
- *  what this window is. */
+ *  this tab's Mobile view. */
 export interface TouchWindow {
   mode: TouchMode;
-  /** This page is the phone window (`phone-window`'s pop-up). */
-  phoneWindow: boolean;
-  /** The window is phone-sized ({@link PHONE_QUERY}). */
-  phoneSized: boolean;
+  /** This tab's Mobile view is on ({@link MOBILE_VIEW_ATTRIBUTE}). */
+  mobileView: boolean;
 }
 
 /**
@@ -81,13 +103,6 @@ export const INSTALLED_WINDOW_QUERY =
   "(display-mode: standalone), (display-mode: fullscreen)";
 
 /**
- * The phone window's browsing-context name (`phone-window` opens it). Inside
- * it, Touch mode Auto (and Phone-sized) means touch: the window stands in for
- * a phone.
- */
-export const PHONE_WINDOW_NAME = "equin-phone";
-
-/**
  * What this window forces, over the device: `on` / `off`, or `undefined` when
  * the device decides. The one reading of Touch mode — {@link resolveTouch},
  * the `<html>` stamp ({@link TOUCH_MODE_ATTRIBUTE}) and whether a mouse press
@@ -98,10 +113,8 @@ export function forcedTouchMode(input: TouchWindow): "on" | "off" | undefined {
     case "on":
     case "off":
       return input.mode;
-    case "phone":
-      return input.phoneWindow || input.phoneSized ? "on" : undefined;
     case "auto":
-      return input.phoneWindow ? "on" : undefined;
+      return input.mobileView ? "on" : undefined;
   }
 }
 

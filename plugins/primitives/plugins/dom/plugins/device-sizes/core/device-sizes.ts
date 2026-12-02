@@ -2,7 +2,7 @@
  * The device screens equin is designed and checked at: each device's SCREEN,
  * in CSS pixels at its default scaling. One list for the whole app — the
  * prototype canvas's size menu, its `prototype-viewport` tag, Compare and the
- * action bar's phone window all read it, so a size one of them knows is a size
+ * browser extension's Mobile view all read it, so a size one of them knows is a size
  * all of them know.
  *
  * Each is a real, common device rather than a CSS breakpoint: a layout judged

@@ -137,8 +137,7 @@ promoted), and keeps any other until it closes — so a popover the item opened
 is never torn down by the move. e2e: `e2e/music-promotion.ts`.
 
 The floating host draws there only on a device with a mouse (`useHasMouse`:
-a laptop testing the phone layout — a narrowed tab, the phone window, Touch
-mode On), whatever the surface mode: its user keeps the dot, Wish and the
+a laptop testing the phone layout — a tab in Mobile view), whatever the surface mode: its user keeps the dot, Wish and the
 element picker beside the phone button, to send feedback on what they test.
 A real phone has no mouse, so it draws only the phone button. At home the dot
 rests in the header's corner and the phone button never rises above the

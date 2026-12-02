@@ -17,8 +17,8 @@ leaves selection mode before it navigates.
   - touch selection mode (multi-select, while anything is selected on touch).
 - **Desktop with a mouse is unchanged**: none of the above is active there
   (no sheets, checkboxes rather than a mode). The same gates as the forms
-  themselves: a desktop window narrowed under 768px draws sheets, and Touch
-  mode On / Phone-sized makes selection a mode — and those claim Back. Desktop dialogs do not claim
+  themselves: a desktop tab in Mobile view draws sheets, and Touch
+  mode On (or Auto in Mobile view) makes selection a mode — and those claim Back. Desktop dialogs do not claim
   Back: a modal on a desktop closes by Escape, ✕ or its scrim, and Back
   leaving the page under it is what the browser has always done there.
 

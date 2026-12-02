@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The device screens equin is designed and checked at (DEVICE_SIZES: Phone 390×844, Phone landscape, Tablet, Laptop, Desktop, Wide — each a real device's screen in CSS pixels) and deviceSize(name). One list read by the prototype canvas, Compare and the action bar's phone window.
+- Description: The device screens equin is designed and checked at (DEVICE_SIZES: Phone 390×844, Phone landscape, Tablet, Laptop, Desktop, Wide — each a real device's screen in CSS pixels) and deviceSize(name). One list read by the prototype canvas, Compare and the browser extension's Mobile view.
 - Cross-plugin:
   - Imported by:
     - `apps-core/phone-actions`
@@ -13,7 +13,6 @@
     - `apps/prototypes/compare`
     - `apps/prototypes/files`
     - `debug/phone-audit`
-    - `phone-window`
     - `primitives/dom/gestures`
     - `primitives/dom/viewport-insets`
     - `primitives/pane/back-claim`

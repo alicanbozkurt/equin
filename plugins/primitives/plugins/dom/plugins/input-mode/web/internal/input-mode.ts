@@ -8,9 +8,10 @@ import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage
 import {
   forcedTouchMode,
   INSTALLED_WINDOW_QUERY,
+  MOBILE_VIEW_ATTRIBUTE,
+  MOBILE_VIEW_EVENT,
   MOUSE_QUERY,
   PHONE_QUERY,
-  PHONE_WINDOW_NAME,
   resolveTouch,
   TOUCH_MODE_ATTRIBUTE,
   TOUCH_QUERY,
@@ -20,9 +21,9 @@ import {
 /**
  * The Touch mode the user picked (one entry; none = Auto). Per browser, not
  * per account: forcing touch on a laptop must not force it on the phone.
- * `local`, so the phone window (another window of the same browser) shares it.
+ * `local`, so every window of the browser shares it.
  */
-const touchModeStore = defineStore<Exclude<TouchMode, "auto">>({
+const touchModeStore = defineStore<Exclude<TouchMode, "auto"> | "phone">({
   owner: "input-mode.touch",
   pageWide: { reason: "how the whole page is pointed at, not one app's state" },
   label: "Touch mode settings",
@@ -30,17 +31,20 @@ const touchModeStore = defineStore<Exclude<TouchMode, "auto">>({
   cap: "1 KB",
   ttl: Infinity,
   whenFull: "refuse",
+  // `phone` (Phone-sized) was written by builds before Mobile view: a
+  // narrowed window is no longer a phone, and Auto is touch in Mobile view,
+  // so it reads as Auto.
   schema: z.enum(["phone", "on", "off"]),
 });
 
 const readTouchMode = (): TouchMode => {
   const read = touchModeStore.read();
-  return read.kind === "value" ? read.value : "auto";
+  return read.kind === "value" && read.value !== "phone" ? read.value : "auto";
 };
 const subscribeTouchMode = (onChange: () => void): (() => void) =>
   touchModeStore.subscribe("", onChange);
 
-/** The Touch mode the user picked: Auto, Phone-sized, or forced on / off. */
+/** The Touch mode the user picked: Auto, or forced on / off. */
 export function useTouchMode(): TouchMode {
   return useBrowserValue({
     name: "Touch mode",
@@ -50,8 +54,7 @@ export function useTouchMode(): TouchMode {
   });
 }
 
-/** Pick Touch mode, for every window of this browser (Phone-sized then
- *  turns touch on only in the windows that are a phone's width). */
+/** Pick Touch mode, for every window of this browser. */
 export function setTouchMode(mode: TouchMode): void {
   if (mode === "auto") {
     touchModeStore.remove();
@@ -62,33 +65,61 @@ export function setTouchMode(mode: TouchMode): void {
   touchModeStore.write("", mode);
 }
 
-const readIsPhoneWindow = (): boolean => window.name === PHONE_WINDOW_NAME;
-
 /**
- * Whether this page is the phone window (`phone-window`'s pop-up). Fixed for
- * the window's life (`window.name`), so it is read once.
+ * This tab's Mobile view (one entry; none = off). Per tab — `session`, so a
+ * reload keeps it and every other tab stays as it is: one tab tries the phone
+ * layout while the rest keep the desktop's.
  */
-export function useIsPhoneWindow(): boolean {
+const mobileViewStore = defineStore<true>({
+  owner: "input-mode.mobile-view",
+  pageWide: { reason: "how the whole tab is drawn, not one app's state" },
+  label: "Mobile view",
+  area: "session",
+  cap: "1 KB",
+  ttl: Infinity,
+  whenFull: "refuse",
+  schema: z.literal(true),
+});
+
+const readMobileView = (): boolean => mobileViewStore.read().kind === "value";
+const subscribeMobileView = (onChange: () => void): (() => void) =>
+  mobileViewStore.subscribe("", onChange);
+
+/** Whether this tab's Mobile view is on: the page drawn as a phone's at any
+ *  width, and touch under Touch mode Auto. */
+export function useMobileView(): boolean {
   return useBrowserValue({
-    name: "window.name",
-    read: readIsPhoneWindow,
+    name: "Mobile view",
+    read: readMobileView,
+    subscribe: subscribeMobileView,
     staticValue: false,
   });
 }
 
+/** Turn this tab's Mobile view on or off (this tab only). The window keeps
+ *  its size: the browser extension's Mobile view also sizes it. */
+export function setMobileView(on: boolean): void {
+  if (!on) {
+    mobileViewStore.remove();
+    return;
+  }
+  // A refused write is announced by web-storage (a toast and the health
+  // row); the tab then stays as it was.
+  mobileViewStore.write("", true);
+}
+
 /**
  * Whether the user is pointing with a finger: a coarse pointer that cannot
- * hover — or Touch mode forcing it in this window (On; Auto inside the phone
- * window; Phone-sized while the window is a phone's). For what the finger
+ * hover — or Touch mode forcing it in this tab (On; Auto in Mobile view).
+ * For what the finger
  * changes: target sizes, hover-revealed controls, drag activation, keyboard
  * hints. Static render: false.
  */
 export function useIsTouch(): boolean {
   const deviceTouch = useMediaQuery(TOUCH_QUERY, false);
   const mode = useTouchMode();
-  const phoneWindow = useIsPhoneWindow();
-  const phoneSized = useIsPhone();
-  return resolveTouch({ mode, deviceTouch, phoneWindow, phoneSized });
+  const mobileView = useMobileView();
+  return resolveTouch({ mode, deviceTouch, mobileView });
 }
 
 /**
@@ -104,28 +135,38 @@ export function isFingerPointer(pointerType: string): boolean {
   return (
     forcedTouchMode({
       mode: readTouchMode(),
-      phoneWindow: readIsPhoneWindow(),
-      phoneSized: window.matchMedia(PHONE_QUERY).matches,
+      mobileView: readMobileView(),
     }) === "on"
   );
 }
 
 /**
- * Whether the WHOLE WINDOW is a phone's: under 768 px wide. For frame-level
- * choices only (the phone action button, one pane at a time, a drawer for the
- * sidebar); a component sizing itself reads its own box. Static render: false.
+ * {@link useIsPhone}, read once (not a hook): for code running in event
+ * listeners.
+ */
+export function readIsPhone(): boolean {
+  return window.matchMedia(PHONE_QUERY).matches || readMobileView();
+}
+
+/**
+ * Whether the page is drawn as a phone's: a real phone's window (under
+ * 768 px, no mouse — {@link PHONE_QUERY}), or this tab's Mobile view. A
+ * desktop window narrowed by hand is not. For frame-level choices only (the
+ * phone action button, one pane at a time, a drawer for the sidebar); a
+ * component sizing itself reads its own box. Static render: false.
  */
 export function useIsPhone(): boolean {
-  return useMediaQuery(PHONE_QUERY, false);
+  const phoneDevice = useMediaQuery(PHONE_QUERY, false);
+  const mobileView = useMobileView();
+  return phoneDevice || mobileView;
 }
 
 /**
  * Whether the device is driven by a mouse or a trackpad ({@link MOUSE_QUERY}): a real
- * device signal, independent of the window's width and of Touch mode — a
- * laptop's phone window, or a tab narrowed to a phone's width with Touch mode
- * on, still has one; a real phone has none. For desktop tools kept on a
- * laptop testing the phone layout (the floating action bar beside the phone
- * action button). Static render: false.
+ * device signal, independent of the window's width, Mobile view and Touch
+ * mode — a laptop tab in Mobile view still has one; a real phone has none. For desktop tools kept on a
+ * laptop in Mobile view (the floating action bar beside the phone action
+ * button). Static render: false.
  */
 export function useHasMouse(): boolean {
   return useMediaQuery(MOUSE_QUERY, false);
@@ -143,21 +184,39 @@ export function useIsInstalledWindow(): boolean {
 }
 
 /**
- * Keeps {@link TOUCH_MODE_ATTRIBUTE} on `<html>` in step with what CSS cannot
- * know by itself — the user's Touch mode, the phone window (and, for
- * Phone-sized, the window's width) — so the `touch:`
- * variant agrees with {@link useIsTouch}. Mounted once, at `Core.Root`.
+ * Keeps `<html>` in step with what CSS cannot know by itself: the forced
+ * Touch mode ({@link TOUCH_MODE_ATTRIBUTE}, so `touch:` agrees with
+ * {@link useIsTouch}) and this tab's Mobile view
+ * ({@link MOBILE_VIEW_ATTRIBUTE}, so `phone:` agrees with
+ * {@link useIsPhone}); and answers {@link MOBILE_VIEW_EVENT}, the browser
+ * extension's Mobile view switch. Mounted once, at `Core.Root`.
  */
-export function TouchModeAttribute(): null {
+export function InputModeAttributes(): null {
   const mode = useTouchMode();
-  const phoneWindow = useIsPhoneWindow();
-  const phoneSized = useIsPhone();
-  const forced = forcedTouchMode({ mode, phoneWindow, phoneSized });
+  const mobileView = useMobileView();
+  const forced = forcedTouchMode({ mode, mobileView });
   useLayoutEffect(() => {
     const root = document.documentElement;
     if (forced === undefined) root.removeAttribute(TOUCH_MODE_ATTRIBUTE);
     else root.setAttribute(TOUCH_MODE_ATTRIBUTE, forced);
     return () => root.removeAttribute(TOUCH_MODE_ATTRIBUTE);
   }, [forced]);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute(MOBILE_VIEW_ATTRIBUTE, mobileView ? "on" : "off");
+    return () => root.removeAttribute(MOBILE_VIEW_ATTRIBUTE);
+  }, [mobileView]);
+  useLayoutEffect(() => {
+    const onEvent = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (detail !== "on" && detail !== "off")
+        throw new Error(
+          `${MOBILE_VIEW_EVENT} carries "on" or "off", not ${JSON.stringify(detail)}`,
+        );
+      setMobileView(detail === "on");
+    };
+    window.addEventListener(MOBILE_VIEW_EVENT, onEvent);
+    return () => window.removeEventListener(MOBILE_VIEW_EVENT, onEvent);
+  }, []);
   return null;
 }

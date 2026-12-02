@@ -6,11 +6,14 @@ code never writes a media query.
 | Question | Answer | Read with | Style with |
 |---|---|---|---|
 | **How is the user pointing?** | `touch`: a finger. The primary pointer is coarse and cannot hover (`TOUCH_QUERY`), or Touch mode forces it | `useIsTouch()` | `touch:` |
-| **How much room does the whole window have?** | `phone`: the viewport is narrower than 768px, where Tailwind's `md:` starts (`PHONE_QUERY`) | `useIsPhone()` | `phone:` |
+| **Is the page drawn as a phone's?** | `phone`: a real phone's window — narrower than 768px, where Tailwind's `md:` starts, on a device with no mouse (`PHONE_QUERY`) — or this tab's **Mobile view** | `useIsPhone()` | `phone:` |
 
-The two are independent. A tablet is touch and not phone. A narrow desktop
-window is phone and not touch. A touch laptop is neither: its primary pointer,
-the trackpad, hovers.
+The two are independent. A tablet is touch and not phone. A touch laptop is
+neither: its primary pointer, the trackpad, hovers.
+
+**A desktop window narrowed by hand stays a desktop's.** On a device with a
+mouse the phone layout is never a side effect of the window's width (the ⋯
+phone button appearing on a desktop read as a bug): it is Mobile view, chosen.
 
 - **`touch`** is for what a finger changes: target sizes, controls a mouse
   reveals on hover, drag activation, keyboard hints.
@@ -20,6 +23,29 @@ the trackpad, hovers.
 - **Prefer the variant to the hook.** `touch:` and `phone:` need no React and
   cannot be wrong in the first frame.
 - In a static render (HTML for robots) both hooks answer `false`.
+
+## Mobile view
+
+A per-tab switch (`useMobileView()` / `setMobileView(on)`; a page-wide
+`web-storage` store in `sessionStorage`, so a reload keeps it and every other
+tab stays desktop) that draws this tab as a phone's at any window width, and
+touch under Touch mode Auto. `InputModeAttributes` (a `Core.Root`) stamps it on
+`<html>` as `data-mobile-view` (`on` / `off`, present once the page booted),
+which the `phone:` variant reads, so it always agrees with `useIsPhone()`.
+
+Two switches set it:
+
+- **The view-options popover** (developer, `plugins/view-option`): the mode
+  only. A page cannot resize its own window.
+- **The browser extension's popup** (`companions/browser-extension/plugins/mobile-view`):
+  sizes the window so the page is the Phone device size, then sets the mode;
+  off puts the window back. It reaches the page through `MOBILE_VIEW_EVENT`
+  (`equin:mobile-view`, a `CustomEvent` on `window` with `detail` `"on"` /
+  `"off"`), dispatched by a script in the page — the page's own store stays
+  the one owner — and reads the state off the attribute.
+
+`readIsPhone()` is `useIsPhone()` read once, for event-listener code (the
+simulated keyboard).
 
 The variants are declared in ui-kit's `app.css`, next to `dark:` and `rail:`.
 CSS cannot import the queries, so they are written out there.
@@ -32,8 +58,7 @@ answers whether the device is driven by a mouse or a trackpad — a device
 fact, blind to the window's width and to Touch mode (which changes what the
 app draws, never what the browser reports). A phone's primary pointer stays
 the finger with a stylus or a paired mouse, so it answers false there.
-A laptop testing the phone layout (a tab narrowed to a phone's width, the
-phone window, Touch mode On) still has one; a real phone has none. It keeps
+A laptop testing the phone layout (a tab in Mobile view, Touch mode On) still has one; a real phone has none. It keeps
 desktop tools on such a laptop: the global action bar's floating dot (Wish,
 the element picker) is drawn beside the phone action button whenever it is
 true.
@@ -63,27 +88,24 @@ What `touch` changes in sizes is not written per component:
 
 ## Touch mode
 
-Auto / Phone-sized / On / Off, per browser (a page-wide `web-storage` store in
+Auto / On / Off, per browser (a page-wide `web-storage` store in
 `localStorage`, so every window of the browser shares it). It is a
 developer-only row in the action bar's view options (`plugins/view-option`).
 
-- **Auto** (no entry): the device decides. Inside the phone window
-  (`phone-window`'s pop-up, named `PHONE_WINDOW_NAME`) Auto means touch: that
-  window stands in for a phone.
-- **Phone-sized**: touch only in a window that is phone-sized (`PHONE_QUERY`)
-  or is the phone window. One laptop tab narrowed to a phone's width gets
-  finger controls while every wider tab keeps the mouse; widening it puts the
-  mouse back. A real touch device stays touch at any width.
+- **Auto** (no entry): the device decides. A tab in Mobile view is touch: it
+  stands in for a phone. (A `phone` entry, Phone-sized — written before
+  Mobile view — reads as Auto.)
 - **On**: draws every window as for a finger on a laptop, to test the touch
   layout without a phone.
-- **Off**: draws the app as for a mouse on a touch device. Nothing hovers
+- **Off**: draws the app as for a mouse on a touch device (Mobile view
+  included). Nothing hovers
   there, so a control revealed only on hover stays hidden: Off is for
   checking the mouse layout, not for using the app.
 
 `useTouchMode()` / `setTouchMode(mode)` read and write it. What a window forces
-is one function, `forcedTouchMode({ mode, phoneWindow, phoneSized })` (core):
+is one function, `forcedTouchMode({ mode, mobileView })` (core):
 `useIsTouch()`, the stamp and `isFingerPointer` all derive from it.
-`TouchModeAttribute` (a `Core.Root`) stamps it on `<html>` as `data-touch-mode`
+`InputModeAttributes` (a `Core.Root`) stamps it on `<html>` as `data-touch-mode`
 (`on` / `off`, or absent when the media query decides). `touch:` reads that
 attribute, so it always agrees with `useIsTouch()`.
 
@@ -137,24 +159,26 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
 
 ## Plugin reference
 
-- Description: How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, Auto inside the phone window, Phone-sized while the window is under 768px), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the whole window under 768px), useHasMouse() (the device's primary pointer is a mouse or trackpad — fine and hovering — whatever the width and Touch mode: a laptop's phone window has one, a real phone none), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / Phone-sized / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
+- Description: How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, or Auto in Mobile view), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the page drawn as a phone's: a real phone's window — under 768px with no mouse — or this tab's Mobile view; a desktop window narrowed by hand stays a desktop's), useMobileView() / setMobileView(on) (this tab's Mobile view, per tab in sessionStorage, stamped on <html> as data-mobile-view and settable from outside the page's code by the equin:mobile-view event — the browser extension's switch, which also sizes the window), useHasMouse() (the device's primary pointer is a mouse or trackpad — fine and hovering — whatever the width and Touch mode: a laptop in Mobile view has one, a real phone none), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
 - Web:
-  - Contributes: `Core.Root` → `TouchModeAttribute`
+  - Contributes: `Core.Root` → `InputModeAttributes`
   - Uses:
     - `primitives/dom/render-mode.useBrowserValue`
     - `primitives/dom/render-mode.useMediaQuery`
     - `primitives/dom/web-storage.defineStore`
   - Exports (values):
     - `isFingerPointer`
+    - `readIsPhone`
+    - `setMobileView`
     - `setTouchMode`
     - `useHasMouse`
     - `useIsInstalledWindow`
     - `useIsPhone`
-    - `useIsPhoneWindow`
     - `useIsTouch`
+    - `useMobileView`
     - `useTouchMode`
 - Cross-plugin:
-  - Imported by: 24 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×9
     - `apps` ×4
     - `apps-core` ×2
@@ -162,7 +186,6 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
     - `hints`
     - `map`
     - `media/player`
-    - `phone-window`
     - `shell/global-action-bar`
     - `ui/theme-engine`
     - `wish`
@@ -177,16 +200,17 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
   - Exports (values):
     - `forcedTouchMode`
     - `INSTALLED_WINDOW_QUERY`
+    - `MOBILE_VIEW_ATTRIBUTE`
+    - `MOBILE_VIEW_EVENT`
     - `MOUSE_QUERY`
     - `PHONE_QUERY`
     - `PHONE_WIDTH`
-    - `PHONE_WINDOW_NAME`
     - `resolveTouch`
     - `TOUCH_MODE_ATTRIBUTE`
     - `TOUCH_MODES`
     - `TOUCH_QUERY`
     - `touchRule`
 - Sub-plugins:
-  - **`view-option`** — Touch mode in the action bar's view-options popover (developer-only): Auto / Phone-sized / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone: Phone-sized only in…
+  - **`view-option`** — Mobile view and Touch mode in the action bar's view-options popover (developer-only). Mobile view: a switch drawing this tab as a phone's (the phone layout, and touch under Touch mode Auto) at any…
 
 <!-- AUTOGENERATED:END -->

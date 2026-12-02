@@ -1,4 +1,4 @@
-// @hash 95287c8e3c52
+// @hash 41643dfad239
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -34,12 +34,13 @@
   // Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   // The popup, top to bottom (the prototype's popover): the header, the Wish
-  // section, the Record section, the page actions for the tab (one section per site, absent when
+  // section, the Record section, this tab's Mobile view switch, the page actions for the tab (one section per site, absent when
   // none matches), then the footer under a rule.
   "items": [
     "companions.browser-extension:header",
     "companions.browser-extension.wish:wish",
     "companions.browser-extension.recorder:record",
+    "companions.browser-extension.mobile-view:mobile-view",
     "companions.browser-extension:page-actions",
     { "type": "divider", "id": "before-footer" },
     "companions.browser-extension:footer"

@@ -91,6 +91,7 @@ pick which companions they appear in.
     - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by:
     - `companions/browser-extension`
+    - `companions/browser-extension/mobile-view`
     - `companions/browser-extension/recorder`
     - `companions/browser-extension/wish`
     - `companions/menu-bar`

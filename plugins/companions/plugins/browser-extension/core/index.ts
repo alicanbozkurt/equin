@@ -34,6 +34,15 @@ export {
   type ExtensionHostInfo,
 } from "./bridge";
 export {
+  mobileViewRestoreKey,
+  MobileViewCommandSchema,
+  MobileViewStateSchema,
+  WindowRestoreSchema,
+  type MobileViewCommand,
+  type MobileViewState,
+  type WindowRestore,
+} from "./mobile-view";
+export {
   groupPageActions,
   type PageAction,
   type PageActionGroup,

@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { z } from "zod";
 import { useBrowserValue } from "@plugins/primitives/plugins/dom/plugins/render-mode/web";
 import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
-import { PHONE_QUERY } from "@plugins/primitives/plugins/dom/plugins/input-mode/core";
+import { readIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   KEYBOARD_INSET_VAR,
   keyboardInsetOf,
@@ -14,8 +14,7 @@ import {
  * The simulated keyboard's height, when the user (or a test) turned it on.
  * Headless Chromium and a laptop have no on-screen keyboard, so this stands in
  * for one: while an editable element has focus, the inset is this tall, as a
- * phone's keyboard would be. Per browser, like Touch mode, so the phone window
- * shares it. No entry: off.
+ * phone's keyboard would be. Per browser, like Touch mode. No entry: off.
  */
 const simulationStore = defineStore<number>({
   owner: "viewport-insets.keyboard-simulation",
@@ -83,14 +82,12 @@ function measure(): number {
         scale: vv.scale,
       })
     : 0;
-  // Only in a phone-sized window (the phone window, a narrowed one): the
-  // setting is per browser, and a laptop's own windows have no keyboard to
-  // stand in for.
+  // Only in a page drawn as a phone's (a tab in Mobile view): the setting
+  // is per browser, and a laptop's other tabs have no keyboard to stand in
+  // for.
   const simulated = readSimulation();
   const fake =
-    simulated !== null &&
-    window.matchMedia(PHONE_QUERY).matches &&
-    opensKeyboard(document.activeElement)
+    simulated !== null && readIsPhone() && opensKeyboard(document.activeElement)
       ? simulated
       : 0;
   return Math.max(real, fake);

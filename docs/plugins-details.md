@@ -19097,6 +19097,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `BrowserExtension.PageAction`
         - Slot contributors:
           - `BrowserExtension.Section` ← `companions.browser-extension`
+          - `BrowserExtension.Section` ← `companions.browser-extension.mobile-view`
           - `BrowserExtension.Section` ← `companions.browser-extension.recorder`
           - `BrowserExtension.Section` ← `companions.browser-extension.wish`
           - `BrowserExtension.PageAction` ← `companions.browser-extension.equin-site`
@@ -19129,6 +19130,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/logo.Logo`
         - Exports (types):
           - `ExtensionHost`
+          - `ExtensionMobileView`
           - `ExtensionRecorder`
         - Exports (values):
           - `BrowserExtension`
@@ -19168,6 +19170,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ExtensionHostInfo`
           - `LastRecording`
           - `MicPermission`
+          - `MobileViewCommand`
+          - `MobileViewState`
           - `PageAction`
           - `PageActionGroup`
           - `PageActionHost`
@@ -19196,6 +19200,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TabFit`
           - `TabMeasure`
           - `WindowBounds`
+          - `WindowRestore`
         - Exports (values):
           - `acceptBridgePort`
           - `ActiveTabSchema`
@@ -19222,6 +19227,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `groupPageActions`
           - `LastRecordingSchema`
           - `MicPermissionSchema`
+          - `MobileViewCommandSchema`
+          - `mobileViewRestoreKey`
+          - `MobileViewStateSchema`
           - `outputFor`
           - `PointerTrackSchema`
           - `POPUP_TRACE_MAX_EVENTS`
@@ -19249,6 +19257,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `stopCauseText`
           - `TabFitSchema`
           - `windowBoundsFor`
+          - `WindowRestoreSchema`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --destructive`
@@ -19258,6 +19267,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `companions/browser-extension/accounts-row`
           - `companions/browser-extension/equin-site`
+          - `companions/browser-extension/mobile-view`
           - `companions/browser-extension/recorder`
           - `companions/browser-extension/wish`
       - Exemptions:
@@ -19326,6 +19336,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `moveInstance`
               - `parseEquinAddress`
               - `sameInstance`
+        - **`mobile-view`** — The browser extension's Mobile view switch (BrowserExtension.Section 'mobile-view'), shown on an equin page: on moves the tab into a phone-sized window of its own (the Phone device size, no reload) and draws it as a phone's (input-mode's Mobile view: the phone layout, touch under Touch mode Auto); off — here, or the page's own view-options switch — sets the page back and moves the tab back where it was.
+          - Web:
+            - Contributes: `BrowserExtension.Section` "Mobile view" → `MobileViewSection`
+            - Uses:
+              - `companions/browser-extension.BrowserExtension`
+              - `companions/browser-extension.ExtensionMobileView`
+              - `companions/browser-extension.useExtensionHost`
+              - `companions/panel.PanelSection`
+              - `companions/panel.PanelTile`
+              - `primitives/css/line.Line`
+              - `primitives/css/row.Row`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/switch.SwitchIndicator`
+              - `primitives/css/text.Text`
+              - `primitives/css/yield.yieldClass`
         - **`recorder`** — The browser extension's tab recorder, in the panel: the Record section (BrowserExtension.Section 'record', after Wish) — the 'Record this tab' row with the size dropdown (each preset named by the page size it lays the tab out at — 1280 × 720, 1920 × 1080, 2560 × 1440, 540 × 960, As is — with 720p… and the video size on this display beneath, the video always every physical pixel of the page; one this tab cannot record now stays choosable with a Too big / Zoomed badge) and its Apply button (size the window to the chosen preset now, without recording), the tab audio / mic / clicks / countdown toggles and the round Record button (⌥⇧R); the live recording card (timer, Discard, Pause, Stop); and the last recording saved, with Show in Files and Delete (to the Trash) on hover — or, when an upload stopped it, what was uploaded saved and the failure said. The relay page the extension's offscreen recorder frames to upload a recording as the owner (resending a request equin did not answer — a backend switch on redeploy — and waiting on the save job's outcome for a finish) (its own unlisted app at /home/browser-extension-recorder). Registers the Recordings folder setting. The tab recorder, every host's half: registers the Recordings folder setting (Settings → Config), which the machine half writes recordings into, and owns the recorder_saves table (each recording's save outcome, by id — kept a week).
           - Web:
             - Contributes:
@@ -19634,6 +19659,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-weight-semibold`
         - Imported by:
           - `companions/browser-extension`
+          - `companions/browser-extension/mobile-view`
           - `companions/browser-extension/recorder`
           - `companions/browser-extension/wish`
           - `companions/menu-bar`
@@ -53558,15 +53584,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --spacing`
 
-- **`phone-window`** — Open phone window: a row in the action bar's view-options popover that opens this page (the same URL, the same browser session) in a pop-up window sized like a phone (the Phone device size), with no address bar — a real narrow window, so the app takes its phone layout, and drawn as for a finger (input-mode's Touch mode is on there unless set Off). Developer-only; never shown inside the phone window itself.
-  - Web:
-    - Contributes: `ActionBar.ViewOption` → `OpenPhoneWindowRow`
-    - Uses:
-      - `primitives/css/control-panel.ControlPanel`
-      - `primitives/dom/input-mode.useIsPhoneWindow`
-      - `shell/action-bar.ActionBar`
-      - `ui/icons.Icon`
-
 - **`plugin-meta`** — Plugins about the plugin system itself — browsing, inspecting, and publishing.
   - Plugins:
     - **`barrel-import`** — Bun runtime stubs for importing web/server barrels outside the browser (docgen, introspection).
@@ -56438,7 +56455,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×10
               - `ui/tokens/type-scale` ×8
               - `ui/tokens/shape` ×3
-            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
+            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
               - `apps` ×14
               - `fields` ×6
               - `page` ×6
@@ -56454,7 +56471,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/build/experimental-marks`
               - `fullscreen`
               - `music/background`
-              - `phone-window`
               - `reports/panel-overflow`
               - `shell/global-action-bar`
               - `tag-tree/picker`
@@ -56711,7 +56727,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 154 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+            - Imported by: 155 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
               - `apps` ×50
               - `primitives` ×24
               - `conversations` ×20
@@ -56722,9 +56738,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `plugin-meta` ×4
               - `review` ×4
               - `build` ×3
+              - `companions` ×3
               - `shell` ×3
               - `apps-core` ×2
-              - `companions` ×2
               - `fields` ×2
               - `infra` ×2
               - `reorder` ×2
@@ -57067,14 +57083,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×4
               - `ui/tokens/sidebar-metrics` ×4
               - `ui/tokens/shape` ×2
-            - Imported by: 78 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
+            - Imported by: 79 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
               - `apps` ×17
               - `ui` ×14
               - `page` ×11
               - `primitives` ×9
               - `conversations` ×7
               - `tasks` ×6
-              - `companions` ×3
+              - `companions` ×4
               - `plugin-meta` ×3
               - `reorder` ×2
               - `shell` ×2
@@ -57244,7 +57260,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 494 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 495 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×126
               - `conversations` ×79
               - `primitives` ×59
@@ -57257,9 +57273,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra` ×10
               - `apps-core` ×7
               - `stats` ×7
+              - `companions` ×6
               - `auth` ×5
               - `build` ×5
-              - `companions` ×5
               - `shell` ×5
               - `config_v2` ×4
               - `review` ×4
@@ -57568,6 +57584,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/rich/rhythm-controls`
               - `apps/sonata/rich/swing`
               - `apps/website/improve`
+              - `companions/browser-extension/mobile-view`
               - `config_v2/fields`
               - `debug/queue`
               - `media/player`
@@ -57603,7 +57620,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 468 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 469 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×84
               - `primitives` ×51
@@ -57617,7 +57634,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `stats` ×7
               - `auth` ×5
               - `build` ×5
-              - `companions` ×4
+              - `companions` ×5
               - `config_v2` ×4
               - `integrations` ×4
               - `review` ×4
@@ -57753,7 +57770,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `build/serve-composition`
               - `review`
               - `shell/notifications`
-        - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
+        - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — `useIsPhone()`: a real phone, or a tab in Mobile view — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
             - Uses: 30 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
@@ -58079,14 +58096,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/pending-turn`
         - **`yield`** — Yielding-cell layout primitive: yieldClass(axis) is the flex child that falls below its own content width (min-w-0) but never takes slack. The half of <Fill> that gives, without the half that grows.
           - Cross-plugin:
-            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/yield/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/yield/REFERENCE.md)
+            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/css/plugins/yield/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/yield/REFERENCE.md)
               - `primitives` ×13
               - `apps` ×11
               - `conversations` ×9
               - `debug` ×5
+              - `companions` ×3
               - `tasks` ×3
               - `ui` ×3
-              - `companions` ×2
               - `fields` ×2
               - `config_v2/auto-merge`
               - `infra/claude-cli`
@@ -59758,7 +59775,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `active-data/go`
               - `primitives/css/badge`
               - `primitives/text-editor/inline-chip`
-        - **`device-sizes`** — The device screens equin is designed and checked at (DEVICE_SIZES: Phone 390×844, Phone landscape, Tablet, Laptop, Desktop, Wide — each a real device's screen in CSS pixels) and deviceSize(name). One list read by the prototype canvas, Compare and the action bar's phone window.
+        - **`device-sizes`** — The device screens equin is designed and checked at (DEVICE_SIZES: Phone 390×844, Phone landscape, Tablet, Laptop, Desktop, Wide — each a real device's screen in CSS pixels) and deviceSize(name). One list read by the prototype canvas, Compare and the browser extension's Mobile view.
           - Cross-plugin:
             - Imported by:
               - `apps-core/phone-actions`
@@ -59767,7 +59784,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/prototypes/compare`
               - `apps/prototypes/files`
               - `debug/phone-audit`
-              - `phone-window`
               - `primitives/dom/gestures`
               - `primitives/dom/viewport-insets`
               - `primitives/pane/back-claim`
@@ -59971,24 +59987,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `idbFailureOf`
               - `isSuspensionAbort`
-        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, Auto inside the phone window, Phone-sized while the window is under 768px), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the whole window under 768px), useHasMouse() (the device's primary pointer is a mouse or trackpad — fine and hovering — whatever the width and Touch mode: a laptop's phone window has one, a real phone none), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / Phone-sized / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
+        - **`input-mode`** — How the user points and how much room the window has, each answered once: useIsTouch() (a finger — coarse pointer, no hover — or Touch mode forcing it: On, or Auto in Mobile view), isFingerPointer(pointerType) (a touch, or a mouse while Touch mode forces touch: gestures read it at the press, so a laptop long-presses, holds-to-drag and swipes with the mouse), useIsPhone() (the page drawn as a phone's: a real phone's window — under 768px with no mouse — or this tab's Mobile view; a desktop window narrowed by hand stays a desktop's), useMobileView() / setMobileView(on) (this tab's Mobile view, per tab in sessionStorage, stamped on <html> as data-mobile-view and settable from outside the page's code by the equin:mobile-view event — the browser extension's switch, which also sizes the window), useHasMouse() (the device's primary pointer is a mouse or trackpad — fine and hovering — whatever the width and Touch mode: a laptop in Mobile view has one, a real phone none), useIsInstalledWindow() (an installed app's own window: no browser Back, no browser edge swipe), with the matching Tailwind variants touch: and phone: in ui-kit's app.css. Touch mode (Auto / On / Off, per browser: useTouchMode / setTouchMode) is stamped on <html> as data-touch-mode so the touch: variant follows it. The input-mode/no-raw-input-query lint rule sends every pointer / hover / viewport-width media query here.
           - Web:
-            - Contributes: `Core.Root` → `TouchModeAttribute`
+            - Contributes: `Core.Root` → `InputModeAttributes`
             - Uses:
               - `primitives/dom/render-mode.useBrowserValue`
               - `primitives/dom/render-mode.useMediaQuery`
               - `primitives/dom/web-storage.defineStore`
             - Exports (values):
               - `isFingerPointer`
+              - `readIsPhone`
+              - `setMobileView`
               - `setTouchMode`
               - `useHasMouse`
               - `useIsInstalledWindow`
               - `useIsPhone`
-              - `useIsPhoneWindow`
               - `useIsTouch`
+              - `useMobileView`
               - `useTouchMode`
           - Cross-plugin:
-            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
+            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
               - `primitives` ×9
               - `apps` ×4
               - `apps-core` ×2
@@ -59996,7 +60014,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hints`
               - `map`
               - `media/player`
-              - `phone-window`
               - `shell/global-action-bar`
               - `ui/theme-engine`
               - `wish`
@@ -60011,24 +60028,29 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `forcedTouchMode`
               - `INSTALLED_WINDOW_QUERY`
+              - `MOBILE_VIEW_ATTRIBUTE`
+              - `MOBILE_VIEW_EVENT`
               - `MOUSE_QUERY`
               - `PHONE_QUERY`
               - `PHONE_WIDTH`
-              - `PHONE_WINDOW_NAME`
               - `resolveTouch`
               - `TOUCH_MODE_ATTRIBUTE`
               - `TOUCH_MODES`
               - `TOUCH_QUERY`
               - `touchRule`
           - Plugins:
-            - **`view-option`** — Touch mode in the action bar's view-options popover (developer-only): Auto / Phone-sized / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone: Phone-sized only in the windows narrower than a phone (a narrowed tab, the phone window), On in every window of this browser. While forced, a mouse press acts as a finger's.
+            - **`view-option`** — Mobile view and Touch mode in the action bar's view-options popover (developer-only). Mobile view: a switch drawing this tab as a phone's (the phone layout, and touch under Touch mode Auto) at any window width, every other tab unchanged — the browser extension's own Mobile view switch also sizes the window. Touch mode: Auto / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone, in every window of this browser. While forced, a mouse press acts as a finger's.
               - Web:
-                - Contributes: `ActionBar.ViewOption` → `TouchModeSetting`
+                - Contributes:
+                  - `ActionBar.ViewOption` → `MobileViewSwitch`
+                  - `ActionBar.ViewOption` → `TouchModeSetting`
                 - Uses:
                   - `primitives/css/control-panel.ControlPanel`
                   - `primitives/css/toggle-chip.SegmentedControl`
                   - `primitives/css/toggle-chip.SegmentedOption`
+                  - `primitives/dom/input-mode.setMobileView`
                   - `primitives/dom/input-mode.setTouchMode`
+                  - `primitives/dom/input-mode.useMobileView`
                   - `primitives/dom/input-mode.useTouchMode`
                   - `shell/action-bar.ActionBar`
                   - `ui/icons.Icon`
@@ -60271,6 +60293,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Contributes: `Core.Root` → `KeyboardInsetVar`
             - Uses:
+              - `primitives/dom/input-mode.readIsPhone`
               - `primitives/dom/render-mode.useBrowserValue`
               - `primitives/dom/web-storage.defineStore`
             - Exports (types):
@@ -60313,7 +60336,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Core: `@plugins/primitives/plugins/dom/plugins/viewport-insets/core/testing`
               - `VIEWPORT_INSET_VARS` — Every variable the insets publish, for the app.css agreement test.
           - Plugins:
-            - **`view-option`** — Simulated keyboard in the action bar's view-options popover (developer-only): while on, focusing a text field takes a phone keyboard's height off the bottom of the page, as the real one would — to check what stays above the keyboard on a laptop or in a headless test. Per browser, the phone window included.
+            - **`view-option`** — Simulated keyboard in the action bar's view-options popover (developer-only): while on, focusing a text field takes a phone keyboard's height off the bottom of the page, as the real one would — to check what stays above the keyboard on a laptop or in a headless test. Per browser; only in a tab drawn as a phone's (Mobile view).
               - Web:
                 - Contributes: `ActionBar.ViewOption` → `KeyboardSimulationSetting`
                 - Uses:
@@ -67956,9 +67979,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Lead`
           - `ActionBar.Activity`
           - `ActionBar.Glance`
-        - Slot contributors: 22 contributors — full list in [`plugins/shell/plugins/action-bar/REFERENCE.md`](../plugins/shell/plugins/action-bar/REFERENCE.md)
+        - Slot contributors: 21 contributors — full list in [`plugins/shell/plugins/action-bar/REFERENCE.md`](../plugins/shell/plugins/action-bar/REFERENCE.md)
           - `ActionBar.Item` ×10
-          - `ActionBar.ViewOption` ×9
+          - `ActionBar.ViewOption` ×8
           - `ActionBar.Activity` ← `build`
           - `ActionBar.Glance` ← `build`
           - `ActionBar.Lead` ← `shell.health-report`
@@ -67979,7 +68002,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fullscreen`
           - `hints/help-menu`
           - `music/background`
-          - `phone-window`
           - `primitives/dom/input-mode/view-option`
           - `primitives/dom/viewport-insets/view-option`
           - `screenshot`
@@ -73367,9 +73389,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `plugin-meta` ×16
           - `ui` ×13
           - `active-data` ×11
+          - `companions` ×9
           - `infra` ×9
           - `apps-core` ×8
-          - `companions` ×8
           - `auth` ×7
           - `config_v2` ×6
           - `shell` ×6
@@ -73392,7 +73414,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `media/player`
           - `music/background`
           - `network/live/live-state`
-          - `phone-window`
           - `runs/run-outcome`
           - `stats`
           - `tag-tree/picker`

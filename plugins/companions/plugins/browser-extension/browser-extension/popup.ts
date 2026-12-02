@@ -35,6 +35,8 @@ import {
   type ChromeTab,
 } from "./chrome-api";
 import { measureTab } from "./measure";
+import { readMobileView } from "./mobile-view";
+import type { MobileViewCommand } from "../core/mobile-view";
 import { reloadIfStale } from "./self-update";
 import {
   record,
@@ -170,6 +172,7 @@ const hostInfo: ExtensionHostInfo = {
     // Only where the loaded manifest grants what the recorder uses.
     record: hasApis("storage", "scripting", "tabCapture", "offscreen"),
     trace: true,
+    mobileView: hasApis("storage", "scripting"),
   },
 };
 
@@ -294,6 +297,20 @@ async function answer(call: BridgeCall, port: MessagePort): Promise<unknown> {
       return null;
     case "lastPopupTrace":
       return takePreviousTrace();
+    case "mobileView":
+      return readMobileView((await aboutTab()).id);
+    case "setMobileView": {
+      // The worker runs it: moving the tab between windows may close the
+      // popup mid-way.
+      const command: MobileViewCommand = {
+        type: "mobile-view.set",
+        tabId: (await aboutTab()).id,
+        on: call.params.on,
+      };
+      const reply = WorkerReplySchema.parse(await sendToExtension(command));
+      if (!reply.ok) throw new Error(reply.error);
+      return null;
+    }
   }
 }
 

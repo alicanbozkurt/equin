@@ -47,7 +47,7 @@
 /* `touch:` styles for a finger: the primary pointer is coarse and cannot hover
    (a phone, a tablet), unless Touch mode is forced — `data-touch-mode` on
    <html>, written by primitives/dom/input-mode (`on`: a laptop testing the
-   touch layout, or the phone window; `off`: a touch device drawn as for a
+   touch layout, or a tab in Mobile view; `off`: a touch device drawn as for a
    mouse). The same answer as `useIsTouch()`. Tailwind's own `hover:` is
    gated on `(hover: hover)`, so it never fires on a phone but still fires
    under a forced Touch mode: style the touch case with `touch:`, never by
@@ -65,12 +65,17 @@
     }
 }
 
-/* `phone:` styles for a window that is a phone's: the viewport is narrower
-   than 768px, where `md:` starts — `useIsPhone()`, input-mode core's PHONE_QUERY written out. For
-   frame-level choices only; a component sizing itself reads its own box (a
-   container query). */
+/* `phone:` styles for a page drawn as a phone's — `useIsPhone()`: a real
+   phone's window (narrower than 768px, where `md:` starts, on a device with
+   no mouse: input-mode core's PHONE_QUERY written out), or a tab whose Mobile
+   view is on (data-mobile-view="on" on <html>). A desktop window narrowed by
+   hand is not a phone's. For frame-level choices only; a component sizing
+   itself reads its own box (a container query). */
 @custom-variant phone {
-    @media (width < 768px) {
+    @media (width < 768px) and (not ((pointer: fine) and (hover: hover))) {
+        @slot;
+    }
+    &:where([data-mobile-view="on"] *) {
         @slot;
     }
 }

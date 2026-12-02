@@ -552,7 +552,7 @@ surface isn't viewport-capped, it fails loudly.
     - `ui/tokens/color-palette` ×10
     - `ui/tokens/type-scale` ×8
     - `ui/tokens/shape` ×3
-  - Imported by: 54 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 53 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×14
     - `fields` ×6
     - `page` ×6
@@ -568,7 +568,6 @@ surface isn't viewport-capped, it fails loudly.
     - `framework/cli/build/experimental-marks`
     - `fullscreen`
     - `music/background`
-    - `phone-window`
     - `reports/panel-overflow`
     - `shell/global-action-bar`
     - `tag-tree/picker`

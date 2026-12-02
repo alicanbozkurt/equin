@@ -32,7 +32,7 @@ attribute type carries.
   - Exports (types): `LineProps`
   - Exports (values): `Line`
 - Cross-plugin:
-  - Imported by: 154 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 155 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×50
     - `primitives` ×24
     - `conversations` ×20
@@ -43,9 +43,9 @@ attribute type carries.
     - `plugin-meta` ×4
     - `review` ×4
     - `build` ×3
+    - `companions` ×3
     - `shell` ×3
     - `apps-core` ×2
-    - `companions` ×2
     - `fields` ×2
     - `infra` ×2
     - `reorder` ×2

@@ -417,11 +417,11 @@ function FloatingBar({
 export function FloatingActionBarHost() {
   const { enabled } = useConfig(actionBarConfig);
   const pinned = useActionBarPinned();
-  // At a phone's width the bar's items are the phone action button's More
+  // On a phone (or in Mobile view) the bar's items are the phone action button's More
   // sheet, its health dot that button's badge (`../phone`), and the docked
   // strip is not drawn. A real phone draws no bar at all: nothing sits in the
   // top-right corner over the app's header. A device with a mouse (a laptop
-  // testing the phone layout: a narrowed tab, the phone window) keeps the
+  // testing the phone layout: a tab in Mobile view) keeps the
   // floating dot beside the phone button — Wish and the element picker are
   // how its user sends feedback on what they test — whatever the surface
   // mode, since the docked strip has stepped aside.

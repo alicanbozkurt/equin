@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_STYLESHEET_PATH } from "../../core/app-stylesheet";
 import {
+  MOBILE_VIEW_ATTRIBUTE,
   PHONE_QUERY,
   TOUCH_MODE_ATTRIBUTE,
   TOUCH_QUERY,
@@ -33,7 +34,9 @@ describe("app.css input-mode variants", () => {
     expect(body).toContain(`[${TOUCH_MODE_ATTRIBUTE}="on"]`);
   });
 
-  it("phone: is PHONE_QUERY", () => {
-    expect(variantBody("phone")).toContain(`@media ${PHONE_QUERY}`);
+  it("phone: is PHONE_QUERY, or Mobile view on", () => {
+    const body = variantBody("phone");
+    expect(body).toContain(`@media ${PHONE_QUERY}`);
+    expect(body).toContain(`[${MOBILE_VIEW_ATTRIBUTE}="on"]`);
   });
 });

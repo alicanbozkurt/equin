@@ -123,6 +123,30 @@ both ends) and `core/viewport.ts` (pure, tested); what the panel shows is
 - **`permissions.html`** asks for the microphone once (an offscreen document
   cannot prompt); Chrome keeps the grant for the extension's origin.
 
+## Mobile view
+
+`plugins/mobile-view` is the popup's switch for the tab's Mobile view
+(input-mode's per-tab phone layout; capability `mobileView`). The shell half
+is `browser-extension/mobile-view.ts`, run by the worker (moving the tab can
+close the popup):
+
+- **On**: the tab moves into a `popup` window of its own (`chrome.windows.create
+  ({ tabId, type: "popup" })` — the page is kept, no reload; a normal window
+  stops at ~500px wide), sized through `window-size.ts` (shared with the
+  recorder) so the page is the Phone device size, its height capped to the
+  screen; then the page's own Mobile view is turned on by a `MAIN`-world
+  script dispatching input-mode's `MOBILE_VIEW_EVENT`. Where the tab stood is
+  kept per tab in `chrome.storage.session`.
+- **Off**: the page is turned back, and the tab moves back to its window and
+  place (a new normal window when that one has closed).
+- **The page's state is the truth.** The phone window has no toolbar, so the
+  way out is the page's own view-options switch: a watcher script in the page
+  reports its `data-mobile-view` stamp turning `off`, and the worker moves
+  the tab back. The watcher goes with a navigation, so it is injected again on
+  each load of a moved tab.
+- The popup reads the state off the page's stamp (no stamp: not an equin
+  page, and the section is absent).
+
 ## Page actions
 
 `BrowserExtension.PageAction` is an action an app offers on the pages its
@@ -186,6 +210,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `BrowserExtension.PageAction`
   - Slot contributors:
     - `BrowserExtension.Section` ← `companions.browser-extension`
+    - `BrowserExtension.Section` ← `companions.browser-extension.mobile-view`
     - `BrowserExtension.Section` ← `companions.browser-extension.recorder`
     - `BrowserExtension.Section` ← `companions.browser-extension.wish`
     - `BrowserExtension.PageAction` ← `companions.browser-extension.equin-site`
@@ -218,6 +243,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `ui/logo.Logo`
   - Exports (types):
     - `ExtensionHost`
+    - `ExtensionMobileView`
     - `ExtensionRecorder`
   - Exports (values):
     - `BrowserExtension`
@@ -257,6 +283,8 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `ExtensionHostInfo`
     - `LastRecording`
     - `MicPermission`
+    - `MobileViewCommand`
+    - `MobileViewState`
     - `PageAction`
     - `PageActionGroup`
     - `PageActionHost`
@@ -285,6 +313,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `TabFit`
     - `TabMeasure`
     - `WindowBounds`
+    - `WindowRestore`
   - Exports (values):
     - `acceptBridgePort`
     - `ActiveTabSchema`
@@ -311,6 +340,9 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `groupPageActions`
     - `LastRecordingSchema`
     - `MicPermissionSchema`
+    - `MobileViewCommandSchema`
+    - `mobileViewRestoreKey`
+    - `MobileViewStateSchema`
     - `outputFor`
     - `PointerTrackSchema`
     - `POPUP_TRACE_MAX_EVENTS`
@@ -338,6 +370,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `stopCauseText`
     - `TabFitSchema`
     - `windowBoundsFor`
+    - `WindowRestoreSchema`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --destructive`
@@ -347,6 +380,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
   - Imported by:
     - `companions/browser-extension/accounts-row`
     - `companions/browser-extension/equin-site`
+    - `companions/browser-extension/mobile-view`
     - `companions/browser-extension/recorder`
     - `companions/browser-extension/wish`
 - Exemptions:
@@ -364,6 +398,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
 - Sub-plugins:
   - **`accounts-row`** — The browser extension's row in Settings → Accounts (Auth.Integration, service equin): not built / not connected / connected · up to date / update pending — read live from the served shell's digest…
   - **`equin-site`** — The equin site's page actions in the browser extension, over one address model (core: parseEquinAddress / formatEquinAddress) that reads any equin page as an instance (a worktree, main, equin.ai) ×…
+  - **`mobile-view`** — The browser extension's Mobile view switch (BrowserExtension.Section 'mobile-view'), shown on an equin page: on moves the tab into a phone-sized window of its own (the Phone device size, no reload)…
   - **`recorder`** — The browser extension's tab recorder, in the panel: the Record section (BrowserExtension.Section 'record', after Wish) — the 'Record this tab' row with the size dropdown (each preset named by the…
   - **`wish`** — The browser extension's Wish section (BrowserExtension.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline…
 

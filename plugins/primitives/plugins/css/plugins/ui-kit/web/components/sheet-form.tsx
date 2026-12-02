@@ -18,8 +18,8 @@ import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/v
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
 
 /**
- * How a floating surface draws on a phone (the window under 768px,
- * `useIsPhone`):
+ * How a floating surface draws on a phone (`useIsPhone`: a real phone's
+ * window, or a tab in Mobile view):
  *
  * - `sheet` (the default) — a bottom sheet: full width, risen from the bottom
  *   edge over a scrim, a grabber on top that a finger drags down to dismiss,

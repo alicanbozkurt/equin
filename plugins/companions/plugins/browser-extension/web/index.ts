@@ -11,6 +11,7 @@ export { BrowserExtension } from "./slots";
 export {
   useExtensionHost,
   type ExtensionHost,
+  type ExtensionMobileView,
   type ExtensionRecorder,
 } from "./host";
 

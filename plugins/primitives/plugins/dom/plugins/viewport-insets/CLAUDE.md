@@ -121,13 +121,13 @@ elements by it).
 A laptop and headless Chromium have no on-screen keyboard. The **Simulated
 keyboard** switch (developer view option, `plugins/view-option`;
 `setKeyboardSimulation` / `useKeyboardSimulation`) stands in for one: while
-it is on, the window is phone-sized (`PHONE_QUERY`) and a text field (input,
+it is on, the page is drawn as a phone's (input-mode's `readIsPhone`: a tab
+in Mobile view) and a text field (input,
 textarea, contenteditable) has focus, the inset is `SIMULATED_KEYBOARD_HEIGHT`
 (336px, an iPhone's). It follows `focusin` / `focusout`: a focused field
 removed from the page keeps it up until focus next moves, and a field inside a
 shadow root or an iframe does not raise it. Per browser (a
-page-wide `local` store, `s:viewport-insets.keyboard-simulation:`), so the
-phone window shares it. `e2e/keyboard-dock.ts` drives it.
+page-wide `local` store, `s:viewport-insets.keyboard-simulation:`). `e2e/keyboard-dock.ts` drives it.
 
 **Not verified on a real device** (only emulated): the real iOS / Android
 keyboard heights and events, iOS panning the visual viewport to the focused
@@ -152,6 +152,7 @@ the privacy page's stylesheets read the variables).
 - Web:
   - Contributes: `Core.Root` → `KeyboardInsetVar`
   - Uses:
+    - `primitives/dom/input-mode.readIsPhone`
     - `primitives/dom/render-mode.useBrowserValue`
     - `primitives/dom/web-storage.defineStore`
   - Exports (types):

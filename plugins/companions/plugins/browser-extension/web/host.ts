@@ -10,6 +10,7 @@ import {
   type BridgeCall,
   type BridgeResult,
   type ExtensionHostInfo,
+  type MobileViewState,
   type PopupTrace,
   type RecorderCommand,
   type RecorderOptions,
@@ -40,6 +41,16 @@ export interface ExtensionRecorder {
 }
 
 /**
+ * The tab's Mobile view (capability `mobileView`): `read` asks the page,
+ * `set` switches it — on moves the tab into a phone-sized window, off moves
+ * it back.
+ */
+export interface ExtensionMobileView {
+  read: () => Promise<MobileViewState>;
+  set: (on: boolean) => Promise<void>;
+}
+
+/**
  * The extension hosting this page, as the panel's sections read it:
  *
  * - `pending` — the page is framed by the extension's popup, which has not
@@ -67,6 +78,7 @@ export type ExtensionHost =
        *  when there is none); `null` itself on a shell from before it. */
       lastPopupTrace: (() => Promise<PopupTrace | null>) | null;
       recorder: ExtensionRecorder | null;
+      mobileView: ExtensionMobileView | null;
     };
 
 type ProbeState = ExtensionHost | { kind: "failed"; error: Error };
@@ -173,6 +185,14 @@ async function presentHost(
               done(call({ method: "recorderApplySize", params: { preset } })),
             requestMicrophone: () =>
               done(call({ method: "requestMicrophone", params: {} })),
+          }
+        : null,
+    mobileView:
+      caps.mobileView === true
+        ? {
+            read: () => call({ method: "mobileView", params: {} }),
+            set: (on) =>
+              done(call({ method: "setMobileView", params: { on } })),
           }
         : null,
   };

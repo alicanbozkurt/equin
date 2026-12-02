@@ -2038,6 +2038,10 @@
       "name": "@equin/plugin-companions-browser-extension-equin-site",
       "version": "0.0.1",
     },
+    "plugins/companions/plugins/browser-extension/plugins/mobile-view": {
+      "name": "@equin/plugin-companions-browser-extension-mobile-view",
+      "version": "0.0.1",
+    },
     "plugins/companions/plugins/browser-extension/plugins/recorder": {
       "name": "@equin/plugin-companions-browser-extension-recorder",
       "version": "0.0.1",
@@ -6194,10 +6198,6 @@
       "name": "@equin/plugin-page-video",
       "version": "0.0.1",
     },
-    "plugins/phone-window": {
-      "name": "@equin/plugin-phone-window",
-      "version": "0.0.1",
-    },
     "plugins/plugin-meta": {
       "name": "@equin/plugin-plugin-meta",
       "version": "0.0.1",
@@ -9777,6 +9777,8 @@
 
     "@equin/plugin-companions-browser-extension-equin-site": ["@equin/plugin-companions-browser-extension-equin-site@workspace:plugins/companions/plugins/browser-extension/plugins/equin-site"],
 
+    "@equin/plugin-companions-browser-extension-mobile-view": ["@equin/plugin-companions-browser-extension-mobile-view@workspace:plugins/companions/plugins/browser-extension/plugins/mobile-view"],
+
     "@equin/plugin-companions-browser-extension-recorder": ["@equin/plugin-companions-browser-extension-recorder@workspace:plugins/companions/plugins/browser-extension/plugins/recorder"],
 
     "@equin/plugin-companions-browser-extension-wish": ["@equin/plugin-companions-browser-extension-wish@workspace:plugins/companions/plugins/browser-extension/plugins/wish"],
@@ -11746,8 +11748,6 @@
     "@equin/plugin-page-url-paste": ["@equin/plugin-page-url-paste@workspace:plugins/page/plugins/url-paste"],
 
     "@equin/plugin-page-video": ["@equin/plugin-page-video@workspace:plugins/page/plugins/video"],
-
-    "@equin/plugin-phone-window": ["@equin/plugin-phone-window@workspace:plugins/phone-window"],
 
     "@equin/plugin-plugin-meta": ["@equin/plugin-plugin-meta@workspace:plugins/plugin-meta"],
 

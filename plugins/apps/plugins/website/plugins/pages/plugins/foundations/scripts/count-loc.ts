@@ -47,7 +47,6 @@ const LAYER_OF: Record<string, LayerKey | null> = {
   "plugins/companions/": "shell",
   "plugins/audience/": "shell",
   "plugins/fullscreen/": "shell",
-  "plugins/phone-window/": "shell",
   "plugins/screenshot/": "shell",
   "plugins/reorder/": "shell",
 

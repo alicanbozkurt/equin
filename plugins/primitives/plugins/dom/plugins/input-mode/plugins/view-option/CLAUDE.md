@@ -4,14 +4,18 @@
 
 ## Plugin reference
 
-- Description: Touch mode in the action bar's view-options popover (developer-only): Auto / Phone-sized / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone: Phone-sized only in the windows narrower than a phone (a narrowed tab, the phone window), On in every window of this browser. While forced, a mouse press acts as a finger's.
+- Description: Mobile view and Touch mode in the action bar's view-options popover (developer-only). Mobile view: a switch drawing this tab as a phone's (the phone layout, and touch under Touch mode Auto) at any window width, every other tab unchanged — the browser extension's own Mobile view switch also sizes the window. Touch mode: Auto / On / Off — forces touch behaviour on a laptop to test the touch layout without a phone, in every window of this browser. While forced, a mouse press acts as a finger's.
 - Web:
-  - Contributes: `ActionBar.ViewOption` → `TouchModeSetting`
+  - Contributes:
+    - `ActionBar.ViewOption` → `MobileViewSwitch`
+    - `ActionBar.ViewOption` → `TouchModeSetting`
   - Uses:
     - `primitives/css/control-panel.ControlPanel`
     - `primitives/css/toggle-chip.SegmentedControl`
     - `primitives/css/toggle-chip.SegmentedOption`
+    - `primitives/dom/input-mode.setMobileView`
     - `primitives/dom/input-mode.setTouchMode`
+    - `primitives/dom/input-mode.useMobileView`
     - `primitives/dom/input-mode.useTouchMode`
     - `shell/action-bar.ActionBar`
     - `ui/icons.Icon`

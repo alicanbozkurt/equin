@@ -287,7 +287,7 @@ to reconcile them; they never needed reconciling.
     - `ui/tokens/type-scale` ×38
     - `ui/tokens/color-palette` ×6
     - `ui/tokens/font-family` ×2
-  - Imported by: 468 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 469 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×125
     - `conversations` ×84
     - `primitives` ×51
@@ -301,7 +301,7 @@ to reconcile them; they never needed reconciling.
     - `stats` ×7
     - `auth` ×5
     - `build` ×5
-    - `companions` ×4
+    - `companions` ×5
     - `config_v2` ×4
     - `integrations` ×4
     - `review` ×4

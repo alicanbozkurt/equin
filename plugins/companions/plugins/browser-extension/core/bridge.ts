@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EXTENSION_ORIGIN } from "./extension-id";
+import { MobileViewStateSchema } from "./mobile-view";
 import {
   RecordPresetIdSchema,
   RecorderCommandSchema,
@@ -41,6 +42,9 @@ export const ExtensionCapabilitiesSchema = z.object({
   /** Hand over the previous popup's lifecycle trace (`lastPopupTrace`).
    *  Absent on a shell from before the trace. */
   trace: z.boolean().optional(),
+  /** Read and switch the tab's Mobile view, sizing its window
+   *  (`mobileView`, `setMobileView`). Absent on a shell from before it. */
+  mobileView: z.boolean().optional(),
 });
 export type ExtensionCapabilities = z.infer<typeof ExtensionCapabilitiesSchema>;
 
@@ -149,6 +153,13 @@ export const BridgeCallSchema = z.discriminatedUnion("method", [
   z.object({ method: z.literal("requestMicrophone"), params: NoParams }),
   // The previous popup's trace (capability `trace`), handed over once.
   z.object({ method: z.literal("lastPopupTrace"), params: NoParams }),
+  // The tab's Mobile view (capability `mobileView`): read it, and switch it
+  // (the window sized to a phone's, or put back).
+  z.object({ method: z.literal("mobileView"), params: NoParams }),
+  z.object({
+    method: z.literal("setMobileView"),
+    params: z.object({ on: z.boolean() }),
+  }),
 ]);
 export type BridgeCall = z.infer<typeof BridgeCallSchema>;
 export type BridgeMethod = BridgeCall["method"];
@@ -170,6 +181,8 @@ export const BRIDGE_RESULTS = {
   recorderApplySize: z.null(),
   requestMicrophone: z.null(),
   lastPopupTrace: PopupTraceSchema.nullable(),
+  mobileView: MobileViewStateSchema,
+  setMobileView: z.null(),
 } as const satisfies Record<BridgeMethod, z.ZodType>;
 export type BridgeResult<M extends BridgeMethod> = z.infer<
   (typeof BRIDGE_RESULTS)[M]

@@ -39,7 +39,7 @@ export default createRule({
     schema: [],
     messages: {
       input:
-        "A raw pointer / hover media query misses Touch mode (forced on to test a laptop, on in the phone window) and lets each feature define touch its own way. " +
+        "A raw pointer / hover media query misses Touch mode (forced on to test a laptop, on in Mobile view) and lets each feature define touch its own way. " +
         `Read \`useIsTouch()\` from ${HOME}, or style with the \`touch:\` variant.`,
       size:
         "A raw viewport-size media query picks its own phone breakpoint. " +

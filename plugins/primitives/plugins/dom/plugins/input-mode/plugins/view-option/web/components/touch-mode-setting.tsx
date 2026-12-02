@@ -16,13 +16,7 @@ const OPTIONS: readonly SegmentedOption<TouchMode>[] = [
   {
     id: "auto",
     icon: <Icon icon={symbol("devices")} />,
-    tooltip: "Auto — the device decides (touch in the phone window)",
-  },
-  {
-    id: "phone",
-    icon: <Icon icon={symbol("smartphone")} />,
-    tooltip:
-      "Phone-sized — a finger only in windows narrower than a phone (under 768px); wider ones keep the mouse",
+    tooltip: "Auto — the device decides (a finger in Mobile view)",
   },
   {
     id: "on",
@@ -38,9 +32,8 @@ const OPTIONS: readonly SegmentedOption<TouchMode>[] = [
 
 /**
  * Touch mode in the view-options popover (labelled "Touch": the popover's
- * fixed width leaves no room for a longer label beside the developer mark): Auto lets the device decide;
- * Phone-sized turns touch on only in a window narrowed to a phone's width (so
- * one laptop tab tries the phone layout while the others stay desktop); On
+ * fixed width leaves no room for a longer label beside the developer mark): Auto lets the device decide
+ * (a tab in Mobile view is touch); On
  * draws every window as for a finger (sizes, controls shown at rest). While
  * touch is forced, a mouse press acts as a finger's (long-press, hold to
  * drag, swipe); the mouse still hovers.

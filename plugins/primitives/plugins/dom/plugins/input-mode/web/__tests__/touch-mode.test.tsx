@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import {
+  InputModeAttributes,
   isFingerPointer,
-  TouchModeAttribute,
+  setMobileView,
   setTouchMode,
+  useIsPhone,
   useIsTouch,
   useTouchMode,
 } from "../internal/input-mode";
@@ -11,10 +13,12 @@ import {
 function Probe() {
   const touch = useIsTouch();
   const mode = useTouchMode();
+  const phone = useIsPhone();
   return (
     <>
-      <TouchModeAttribute />
+      <InputModeAttributes />
       <i data-testid="probe">{`${mode}:${String(touch)}`}</i>
+      <i data-testid="phone">{String(phone)}</i>
     </>
   );
 }
@@ -22,6 +26,7 @@ function Probe() {
 afterEach(() => {
   cleanup();
   setTouchMode("auto");
+  setMobileView(false);
 });
 
 describe("Touch mode", () => {
@@ -52,8 +57,46 @@ describe("Touch mode", () => {
     expect(isFingerPointer("pen")).toBe(false);
     setTouchMode("off");
     expect(isFingerPointer("mouse")).toBe(false);
-    // Phone-sized, in a window wider than a phone: the mouse stays a mouse.
-    setTouchMode("phone");
+    // Auto: a mouse only in Mobile view counts as a finger.
+    setTouchMode("auto");
     expect(isFingerPointer("mouse")).toBe(false);
+    setMobileView(true);
+    expect(isFingerPointer("mouse")).toBe(true);
+  });
+});
+
+describe("Mobile view", () => {
+  it("draws this tab as a phone's, touch under Auto, and stamps <html>", () => {
+    const { getByTestId } = render(<Probe />);
+    const root = document.documentElement;
+    expect(getByTestId("phone").textContent).toBe("false");
+    expect(root.getAttribute("data-mobile-view")).toBe("off");
+
+    act(() => setMobileView(true));
+    expect(getByTestId("phone").textContent).toBe("true");
+    expect(getByTestId("probe").textContent).toBe("auto:true");
+    expect(root.getAttribute("data-mobile-view")).toBe("on");
+    expect(root.getAttribute("data-touch-mode")).toBe("on");
+
+    // Touch mode Off keeps the mouse in Mobile view.
+    act(() => setTouchMode("off"));
+    expect(getByTestId("probe").textContent).toBe("off:false");
+    expect(getByTestId("phone").textContent).toBe("true");
+  });
+
+  it("follows the equin:mobile-view event (the browser extension's switch)", () => {
+    const { getByTestId } = render(<Probe />);
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("equin:mobile-view", { detail: "on" }),
+      );
+    });
+    expect(getByTestId("phone").textContent).toBe("true");
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("equin:mobile-view", { detail: "off" }),
+      );
+    });
+    expect(getByTestId("phone").textContent).toBe("false");
   });
 });

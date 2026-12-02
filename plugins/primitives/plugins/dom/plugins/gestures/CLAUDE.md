@@ -8,7 +8,7 @@ or a mouse while Touch mode forces touch in this window.
 
 ## A mouse acting as a finger
 
-Touch mode (On, Phone-sized in a phone-sized window, Auto in the phone window)
+Touch mode (On, or Auto in a tab in Mobile view)
 draws the app for a finger on a laptop. For that to be tried with the mouse,
 every gesture takes a mouse press there as a finger's: its main button held
 450ms long-presses (the `contextmenu` it makes says `pointerType: "touch"`,

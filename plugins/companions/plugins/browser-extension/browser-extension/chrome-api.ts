@@ -13,6 +13,8 @@ export interface ChromeTab {
   url?: string;
   title?: string;
   active: boolean;
+  /** The tab's position in its window's tab strip. */
+  index: number;
   lastAccessed?: number;
 }
 
@@ -66,7 +68,15 @@ export interface ChromeApi {
       lastFocusedWindow?: boolean;
       active?: boolean;
     }): Promise<ChromeTab[]>;
-    update(id: number, props: { url: string }): Promise<unknown>;
+    update(
+      id: number,
+      props: { url: string } | { active: true },
+    ): Promise<unknown>;
+    /** Move a tab to another window (its page is kept: no reload). */
+    move(
+      id: number,
+      props: { windowId: number; index: number },
+    ): Promise<unknown>;
     create(props: { url: string; active?: boolean }): Promise<ChromeTab>;
     getZoom(id: number): Promise<number>;
     onRemoved: ChromeEvent<(tabId: number) => void>;
@@ -76,6 +86,18 @@ export interface ChromeApi {
   };
   windows: {
     get(id: number): Promise<ChromeWindow>;
+    /** A new window; with `tabId`, that tab is moved into it (no reload).
+     *  A `popup` window has no tab strip nor toolbar, so Chrome lets it be
+     *  as narrow as a phone (a normal window stops at ~500px). */
+    create(props: {
+      tabId?: number;
+      type?: "normal" | "popup";
+      left?: number;
+      top?: number;
+      width?: number;
+      height?: number;
+      focused?: boolean;
+    }): Promise<ChromeWindow>;
     update(
       id: number,
       props: {
@@ -84,6 +106,7 @@ export interface ChromeApi {
         width?: number;
         height?: number;
         state?: ChromeWindow["state"];
+        focused?: boolean;
       },
     ): Promise<ChromeWindow>;
     onBoundsChanged: ChromeEvent<(window: ChromeWindow) => void>;
@@ -91,6 +114,9 @@ export interface ChromeApi {
   scripting?: {
     executeScript<A extends unknown[], R>(injection: {
       target: { tabId: number };
+      /** `MAIN`: the page's own world (its listeners see what the script
+       *  dispatches with its objects intact); default `ISOLATED`. */
+      world?: "ISOLATED" | "MAIN";
       func?: (...args: A) => R | Promise<R>;
       args?: A;
       files?: string[];
@@ -183,6 +209,14 @@ const raw = chrome as unknown as RawMessaging;
  *  popup), stamped with this build. */
 export function sendToExtension(message: { type: string }): Promise<unknown> {
   return raw.runtime.sendMessage({ ...message, [BUILD_KEY]: SHELL_BUILD });
+}
+
+/** `message` stamped with this build — for a script injected into a page
+ *  (serialized, so it cannot import {@link sendToExtension}) to send as is. */
+export function stamped<M extends { type: string }>(
+  message: M,
+): M & Record<string, string> {
+  return { ...message, [BUILD_KEY]: SHELL_BUILD };
 }
 
 /** A message to a tab's content script, stamped with this build. */

@@ -555,9 +555,9 @@ A page icon is NOT a saved symbol: it is an emoji (`plugins/emoji`,
     - `plugin-meta` ×16
     - `ui` ×13
     - `active-data` ×11
+    - `companions` ×9
     - `infra` ×9
     - `apps-core` ×8
-    - `companions` ×8
     - `auth` ×7
     - `config_v2` ×6
     - `shell` ×6
@@ -580,7 +580,6 @@ A page icon is NOT a saved symbol: it is an emoji (`plugins/emoji`,
     - `media/player`
     - `music/background`
     - `network/live/live-state`
-    - `phone-window`
     - `runs/run-outcome`
     - `stats`
     - `tag-tree/picker`
