@@ -1,38 +1,78 @@
 # sample-loader
 
-`sharedSampleLoader(ctx)` — the one `SampleLoader` every smplr instrument built
-against an `AudioContext` should be handed as its `loader` option.
+`sharedSampleLoader(ctx, source, lifetime)` — the `SampleLoader` every smplr
+instrument built against an `AudioContext` is handed as its `loader` option. It
+shares decoded samples across the instruments of one context, and holds what an
+instrument loaded until that instrument's `lifetime` signal aborts (its
+dispose).
 
-## Why
+## Why share
 
 The engine builds one voice manager per **track**, not per instrument. A
 two-hand piano score — the most common shape in this app — therefore creates two
 `SplendidGrandPiano` instances. Each smplr instrument that is not given a loader
-builds a private one and fetches and decodes the whole sample set for itself, so
-that score would pay for the grand piano twice.
-
-smplr's loader caches decoded `AudioBuffer`s by resolved sample URL, and an
-instrument uses an injected `loader` verbatim in place of the private one it
-would have built (`loader` sits in smplr's own `SMPLR_OPTION_KEYS`, so every
-instrument factory takes it even though it is not spelled out in that
-instrument's own config type). One loader per context is therefore all it takes
-to collapse N downloads and N decodes back into one.
+builds a private one and fetches and decodes its samples for itself, so that
+score would pay for the shared samples twice. An instrument uses an injected
+`loader` verbatim in place of the private one it would have built (`loader`
+sits in smplr's own `SMPLR_OPTION_KEYS`, so every instrument factory takes it
+even though it is not spelled out in that instrument's own config type).
 
 Only the **loader** is shared. Each instrument keeps its own **scheduler**,
 because silencing a track flushes its scheduler queue and a shared one would
 flush every other track's queued notes with it.
 
+## Our cache, not smplr's
+
+smplr's `SampleLoader` caches decoded buffers by URL in a plain `Map` that
+never evicts. One shared smplr loader per context therefore kept every sample
+the tab ever decoded: the Sonata app's `AudioContext` lives as long as its
+player (the player scope outlives song changes), so opening piano songs or
+transposing one grew the piano toward its whole 561 MB and never shrank.
+
+So the cache is ours (`createSampleCache`): one entry per sample file (keyed by
+base, formats and the name's path), refcounted by the loaders holding it. smplr
+is used only to fetch and decode one sample, through a fresh smplr loader each
+time, whose URL cache dies with it.
+
+- **Held for a lifetime.** `sharedSampleLoader` takes a required `AbortSignal`:
+  no instrument can get a loader without saying when it is done. Each
+  instrument wrapper aborts it in `dispose()` (and drops its smplr instance,
+  which holds the buffers too). A load made after the signal aborted answers but
+  holds nothing.
+- **Dropped when nobody holds it**, but never while a loader is on its way to
+  its first load. The engine re-voices a strip (a transposition, a note edit)
+  by disposing its voices and building new ones in the same task; the new
+  instrument gets its loader in that task (`sharedSampleLoader` is synchronous)
+  but loads only once the smplr chunk's import lands, which in Chrome can be a
+  later task. So a loader **claims** the cache from the moment it is handed out
+  until its first load or its lifetime's end, and nothing is dropped while a
+  claim is open: the samples the old and new ranges share are taken over rather
+  than dropped and decoded again. The sweep runs one macrotask after the last
+  holder or claim lets go.
+- **Joined while in flight.** An entry is written when its decode starts, so two
+  tracks created in one reconcile pass decode a shared sample once. The join is
+  per SAMPLE: each track loads only the samples under its own notes, so their
+  presets differ while their samples overlap.
+- **A failure is not remembered.** A sample whose fetch failed (smplr warns and
+  answers no buffer) or rejected leaves the cache at once, so the next load
+  retries it. A rejection is never swallowed; it reaches every joined caller,
+  and the engine renders it as a load error.
+
+A load that injects pre-decoded buffers is passed straight through, uncached.
+That exclusion is load-bearing: smplr's `Soundfont` decodes its samples itself
+and passes them in as `buffers`, under a preset whose `baseUrl` is empty and
+whose sample names are bare note names, so two different patches name the same
+samples identically; caching them would give one patch the other's sound.
+
 ## Keyed weakly on the context
 
 The engine builds a fresh `AudioContext` per mount, and React StrictMode builds
-two. A module-level singleton would be wrong in both directions: a decoded
-`AudioBuffer` belongs to the context that decoded it and cannot be played
-through another one, and a loader holding megabytes of samples would keep every
-context that ever existed alive. A `WeakMap<BaseAudioContext, …>` gives each
-context its own loader and lets the pair go together.
-
-What is cached is the **promise**, not the resolved loader, so callers racing to
-create the first loader for a context join one in-flight dynamic import.
+two. A decoded `AudioBuffer` belongs to the context that decoded it and cannot
+be played through another one, so caches are per context, in a
+`WeakMap<BaseAudioContext, …>`, and per sample source within it (a source's
+storage only reaches its own files). The cache is built synchronously; only
+smplr's decoder behind it is reached through the dynamic import, which keeps
+the chunk off the eager plugin-boot wave.
 
 ## Loading only what is played
 
@@ -47,46 +87,23 @@ So `createVoices` takes a `VoiceRange` (instruments contract: the pitches the
 voices sound, or `"any"` for a hand-played keyboard, and the velocity span) and
 the instruments hand smplr `notesToLoad(range)`: only the regions covering those
 pitches, in the velocity layers those velocities strike, are fetched and
-decoded. Choral Fantasy Op. 80: 2,676 MB → see the push for the measured after.
-
-## Joining loads that are already in flight
-
-The URL cache inside smplr's loader holds decoded buffers, written only once a
-fetch has settled — there is no in-flight entry to hit. The engine creates every
-track's channel in one reconcile pass, so two piano tracks call `load()` in the
-same tick and both miss the still-empty cache.
-
-Each track loads only the samples under its own notes, so their presets differ
-while their samples overlap. Joining identical PRESETS would miss every such
-pair and leave both instances holding their own decoded copy of the shared
-samples. So the join is per SAMPLE: a load is split into one single-sample load
-per sample name, each joined onto an identical one already in flight (keyed by
-base, formats and the name's path), and the results gathered back into one map.
-An entry is dropped once it settles — afterwards smplr's URL cache serves any
-repeat instantly, and a failed sample must be retryable rather than remembered.
-A rejection is never swallowed; it reaches every joined caller, and the engine
-already renders it as a load error.
-
-A load that injects pre-decoded buffers is passed straight through. That
-exclusion is load-bearing: smplr's `Soundfont` decodes its samples itself and
-passes them in as `buffers`, under a preset whose `baseUrl` is empty and whose
-sample names are bare note names, so two different patches name the same
-samples identically; joining them would give one patch the other's sound.
+decoded.
 
 ## Which instruments actually benefit
 
 - **Piano** (`SplendidGrandPiano`) — fully. It hands the loader a preset and
-  nothing else, so every sample goes through the URL cache.
+  nothing else, so every sample goes through the shared cache.
 - **Soundfont** — from `notesToLoad` only. It fetches its `<patch>-mp3.js` file
   and base64-decodes the notes itself, then passes the finished buffers to
-  smplr, so the loader never sees a URL to cache: a second track on the same
-  patch decodes its own notes again (each only the notes it plays).
+  smplr, so they never enter the cache: a second track on the same patch
+  decodes its own notes again (each only the notes it plays), and the buffers
+  are freed with their instrument.
 
 <!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->
 
 ## Plugin reference
 
-- Description: Sonata audio sample loader: one smplr SampleLoader per AudioContext and sample source, shared by every instrument instance built against it, so N copies of an instrument cost one download and one decode instead of N — joined per sample, since each copy loads only the samples covering its own notes (notesToLoad: a voice range as smplr's notesToLoad).
+- Description: Sonata audio sample loader: the SampleLoader every smplr instrument built against an AudioContext is given, over one refcounted cache of decoded samples per context and source — shared per sample by every instrument holding it, so N copies of an instrument cost one download and one decode, and dropped once no live instrument holds it (each holds through a lifetime signal aborted on dispose), so a tab keeps only what its current tracks play. notesToLoad: a voice range as smplr's notesToLoad.
 - Cross-plugin:
   - Imported by:
     - `apps/sonata/audio/piano`

@@ -11,31 +11,29 @@ import type {
   Storage,
 } from "smplr";
 import type { VoiceRange } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
+import { yieldMacrotask } from "@plugins/packages/plugins/macrotask-yield/core";
 
 /**
- * One shared `SampleLoader` per `AudioContext`.
+ * One sample cache per `AudioContext` and sample source.
  *
  * Keyed WEAKLY on the context on purpose. The audio engine builds a fresh
  * `AudioContext` per mount (and React StrictMode builds two), so a module-level
- * singleton would either hand a stale loader to a new context — decoded
+ * singleton would either hand a stale buffer to a new context — decoded
  * `AudioBuffer`s belong to the context that decoded them and cannot be played
  * through another one — or keep every context that ever existed alive through
- * the megabytes of samples cached inside its loader. A `WeakMap` gives each
- * context its own loader and lets the whole pair go when the context does.
+ * the samples cached for it. A `WeakMap` gives each context its own caches and
+ * lets them go with it.
  *
- * Within a context, one loader per sample SOURCE (its base path): a loader
- * fetches through the storage it was built with, and a source's storage only
- * reaches that source's files (`assetFetchOver`), so a piano and another
- * sampled instrument on one context each need their own.
+ * Within a context, one cache per sample SOURCE (its base path): samples are
+ * fetched through the storage the source was given, and a source's storage only
+ * reaches that source's files (`assetFetchOver`).
  *
- * The PROMISE is cached rather than the resolved loader, so callers racing to
- * create the first loader for a context all join the one in-flight dynamic
- * import instead of each starting their own.
+ * The cache itself is built synchronously; only smplr's decoder behind it is
+ * reached through the dynamic import (kept off the eager plugin-boot wave), so
+ * a loader can be handed out — and claim its place — in the very task its
+ * instrument is created in.
  */
-const loaders = new WeakMap<
-  BaseAudioContext,
-  Map<string, Promise<SampleLoader>>
->();
+const caches = new WeakMap<BaseAudioContext, Map<string, SampleCache>>();
 
 /** Where an instrument's samples come from: a base path and the fetch reaching it. */
 export interface SampleSource {
@@ -46,124 +44,231 @@ export interface SampleSource {
 }
 
 /**
- * The `SampleLoader` every smplr instrument built against `ctx` should be given
- * as its `loader` option.
+ * The `SampleLoader` a smplr instrument built against `ctx` is given as its
+ * `loader` option, holding what it loads until `lifetime` aborts.
  *
- * Why this exists: the engine builds one voice manager per TRACK, so a two-hand
- * piano score creates two `SplendidGrandPiano` instances. Left alone, each
- * builds its own private loader and fetches and decodes the entire sample set
- * for itself. smplr's loader caches decoded buffers by resolved sample URL, and
- * an instrument honours an injected one (`SmplrOptions.loader`, used verbatim in
- * place of the private one it would otherwise build), so one loader per context
- * collapses those N downloads and N decodes into one.
+ * Every loader of one context and source shares one cache of decoded samples:
+ * the engine builds one voice manager per TRACK, so a two-hand piano score
+ * creates two `SplendidGrandPiano` instances, and a sample both need is fetched
+ * and decoded once. A sample stays decoded exactly as long as some live loader
+ * holds it: aborting `lifetime` (the instrument's dispose) lets go of
+ * everything that loader loaded, and a sample nobody holds any more is dropped
+ * — so a tab holds the samples its current strips use, never every sample it
+ * ever played. The lifetime is a required argument so no instrument can take a
+ * loader without saying when it is done with it.
  */
 export function sharedSampleLoader(
   ctx: BaseAudioContext,
   source: SampleSource,
-): Promise<SampleLoader> {
-  let bySource = loaders.get(ctx);
+  lifetime: AbortSignal,
+): SampleLoader {
+  let bySource = caches.get(ctx);
   if (!bySource) {
     bySource = new Map();
-    loaders.set(ctx, bySource);
+    caches.set(ctx, bySource);
   }
-  const existing = bySource.get(source.base);
-  if (existing) return existing;
+  let cache = bySource.get(source.base);
+  if (!cache) {
+    // Renamed on destructure: smplr exports the factory and the interface it
+    // produces under one name, and this module names the interface already.
+    // Every instrument of one context is built by one host, under one
+    // transport, so one source's first storage serves all its callers.
+    const { storage } = source;
+    cache = createSampleCache(() =>
+      import("smplr").then(({ SampleLoader: createLoader }) =>
+        createLoader(ctx, { storage }),
+      ),
+    );
+    bySource.set(source.base, cache);
+  }
+  return cache.loader(lifetime);
+}
 
-  // Renamed on destructure: smplr exports the factory and the interface it
-  // produces under one name, and this module names the interface already.
-  // The storage is how the samples are fetched — over the host's transport
-  // (`InstrumentAssets`). Every instrument of one context is built by one host,
-  // under one transport, so one source's first storage serves all its callers.
-  const created = import("smplr").then(({ SampleLoader: createLoader }) =>
-    withSharedLoads(createLoader(ctx, { storage: source.storage })),
-  );
-  bySource.set(source.base, created);
-  return created;
+/** The decoded samples of one context and source, held per loader. */
+export interface SampleCache {
+  /** A loader whose loads are held until `lifetime` aborts. */
+  loader(lifetime: AbortSignal): SampleLoader;
+  /** How many samples are decoded or being decoded (for tests). */
+  readonly size: number;
+}
+
+interface Entry {
+  readonly buffer: Promise<AudioBuffer | undefined>;
+  /** How many live loaders hold this sample. */
+  holders: number;
 }
 
 /**
- * Wrap a loader so that a sample already being fetched and decoded is JOINED
- * rather than decoded a second time.
+ * Our own cache of decoded samples, in place of smplr's loader's URL cache.
  *
- * The URL cache inside smplr's loader is a plain `Map` of decoded buffers,
- * written only after a fetch settles — there is no in-flight entry to hit. The
- * engine creates every track's channel in one reconcile pass, so two piano
- * tracks call `load()` in the same tick and both miss the empty cache. Each
- * track loads only the samples covering ITS notes (`VoiceRange`), so their
- * presets differ while their samples overlap: joining whole presets would miss
- * every such pair, and both instances would keep their own decoded copy of the
- * shared samples for good. So the join is per SAMPLE: a load is split into one
- * single-sample load per sample name, each joined onto any identical one
- * already in flight, and the results gathered back into one map.
+ * smplr's `SampleLoader` keeps every buffer it ever decoded in a plain `Map`
+ * keyed by URL, with no way to evict. A Sonata tab's `AudioContext` lives as
+ * long as its player, so with one shared smplr loader every song opened and
+ * every transposition added samples that were never freed, up to the whole
+ * 561 MB piano. So smplr's loader is used only to fetch and decode ONE sample
+ * (a fresh one per sample, its URL cache dying with it), and the cache is this:
+ * one entry per sample file, refcounted by the loaders holding it.
  *
- * A load that injects pre-decoded `buffers` is passed straight through: smplr's
- * `Soundfont` decodes its samples itself and hands them in under a preset whose
- * `baseUrl` is empty and whose sample names are bare note names, so two
- * DIFFERENT soundfont patches name the same samples identically, and joining
- * them would give one patch the other's sound.
+ * - **Joined while in flight.** An entry is written when its decode starts, so
+ *   two piano tracks loading in the same reconcile tick decode a shared sample
+ *   once. The join is per SAMPLE, not per preset: each track loads only the
+ *   samples covering its own notes, so their presets differ while their
+ *   samples overlap.
+ * - **Dropped when nobody holds it** — but never while a loader is still on
+ *   its way to its first load. The engine re-voices a strip (a transposition,
+ *   a note edit) by disposing its voices and building new ones in the same
+ *   task; the new instrument gets its loader in that task, but only loads once
+ *   the smplr chunk's import lands, which in Chrome can be a later task. So a
+ *   loader CLAIMS the cache from the moment it is handed out until its first
+ *   load (or its lifetime's end), and no sample is dropped while any claim is
+ *   open: the samples the old and new ranges share are taken over instead of
+ *   being dropped and decoded again. The sweep itself runs one macrotask after
+ *   the last holder or claim lets go.
+ * - **A failure is not remembered.** A sample whose fetch failed (smplr warns
+ *   and answers no buffer) or rejected leaves the cache at once, so the next
+ *   load retries it; the rejection itself reaches every joined caller, whose
+ *   `loaded` the engine surfaces as a load error.
+ *
+ * A load that injects pre-decoded `buffers` is passed straight through to a
+ * fresh smplr loader and never cached: smplr's `Soundfont` decodes its samples
+ * itself and hands them in under a preset whose `baseUrl` is empty and whose
+ * sample names are bare note names, so two DIFFERENT soundfont patches name the
+ * same samples identically, and caching them would give one patch the other's
+ * sound. Those buffers live and die with their instrument.
  */
-export function withSharedLoads(loader: SampleLoader): SampleLoader {
-  const inFlight = new Map<string, Promise<AudioBuffer | undefined>>();
+export function createSampleCache(
+  smplrLoader: () => Promise<SampleLoader>,
+): SampleCache {
+  const entries = new Map<string, Entry>();
+  let sweepQueued = false;
+  /** Loaders handed out that have not loaded yet (nor ended). */
+  let claims = 0;
 
-  const loadOne = (
+  const forget = (key: string, entry: Entry) => {
+    if (entries.get(key) === entry) entries.delete(key);
+  };
+
+  const sweep = () => {
+    sweepQueued = false;
+    if (claims > 0) return; // re-queued when the last claim settles
+    for (const [key, entry] of entries) {
+      if (entry.holders === 0) entries.delete(key);
+    }
+  };
+  /** Drop, one macrotask from now, every sample nobody holds by then. */
+  const queueSweep = () => {
+    if (sweepQueued) return;
+    sweepQueued = true;
+    void yieldMacrotask().then(sweep);
+  };
+
+  const take = (
     preset: SmplrPreset,
     sample: string,
+    held: Set<Entry> | null,
   ): Promise<AudioBuffer | undefined> => {
     const key = sampleKey(preset, sample);
-    const joined = inFlight.get(key);
-    if (joined) return joined;
-    const one: SmplrPreset = {
-      samples: preset.samples,
-      groups: [{ regions: [{ sample }] }],
+    let entry = entries.get(key);
+    if (!entry) {
+      const one: SmplrPreset = {
+        samples: preset.samples,
+        groups: [{ regions: [{ sample }] }],
+      };
+      const created: Entry = {
+        buffer: smplrLoader()
+          .then((loader) => loader.load(one))
+          .then((buffers) => buffers.get(sample)),
+        holders: 0,
+      };
+      // Bookkeeping only: the buffer promise itself (rejection included) is
+      // what every caller awaits.
+      created.buffer.then(
+        (buffer) => {
+          if (!buffer) forget(key, created);
+        },
+        () => forget(key, created),
+      );
+      entries.set(key, created);
+      entry = created;
+    }
+    if (!held) queueSweep();
+    else if (!held.has(entry)) {
+      held.add(entry);
+      entry.holders++;
+    }
+    return entry.buffer;
+  };
+
+  const loader = (lifetime: AbortSignal): SampleLoader => {
+    const held = new Set<Entry>();
+    let claimed = !lifetime.aborted;
+    if (claimed) claims++;
+    const unclaim = () => {
+      if (!claimed) return;
+      claimed = false;
+      claims--;
+      queueSweep();
     };
-    const buffer = loader
-      .load(one)
-      .then((buffers) => buffers.get(sample))
-      // Dropped once settled, whichever way: on success smplr's URL cache
-      // serves any later load at once, and a failure must stay retryable
-      // rather than be remembered. The rejection itself reaches every joined
-      // caller, whose `loaded` the engine surfaces as a load error.
-      .finally(() => {
-        inFlight.delete(key);
-      });
-    inFlight.set(key, buffer);
-    return buffer;
-  };
+    const release = () => {
+      unclaim();
+      for (const entry of held) entry.holders--;
+      held.clear();
+      queueSweep();
+    };
+    lifetime.addEventListener("abort", release, { once: true });
 
-  const load = (
-    preset: SmplrPreset,
-    onProgressOrOptions?:
-      SampleLoaderLoadOptions | ((loaded: number, total: number) => void),
-  ): Promise<Map<string, AudioBuffer>> => {
-    // smplr still accepts a bare progress callback as the second argument
-    // (deprecated in favour of the options object).
-    const options =
-      typeof onProgressOrOptions === "function"
-        ? { onProgress: onProgressOrOptions }
-        : onProgressOrOptions;
-    if (options?.buffers) return loader.load(preset, options);
-
-    const names = sampleNames(preset);
-    let done = 0;
-    return Promise.all(
-      names.map(async (name) => {
-        const buffer = await loadOne(preset, name);
-        done++;
-        options?.onProgress?.(done, names.length);
-        return [name, buffer] as const;
-      }),
-    ).then((entries) => {
-      const buffers = new Map<string, AudioBuffer>();
-      // smplr's loader skips a sample whose fetch failed (it warns), so a
-      // missing buffer is left out here exactly as smplr itself would.
-      for (const [name, buffer] of entries) {
-        if (buffer) buffers.set(name, buffer);
+    const load = (
+      preset: SmplrPreset,
+      onProgressOrOptions?:
+        SampleLoaderLoadOptions | ((loaded: number, total: number) => void),
+    ): Promise<Map<string, AudioBuffer>> => {
+      // smplr still accepts a bare progress callback as the second argument
+      // (deprecated in favour of the options object).
+      const options =
+        typeof onProgressOrOptions === "function"
+          ? { onProgress: onProgressOrOptions }
+          : onProgressOrOptions;
+      if (options?.buffers) {
+        unclaim();
+        return smplrLoader().then((loader) => loader.load(preset, options));
       }
-      return buffers;
-    });
+
+      // A load after the lifetime ended still answers, but holds nothing:
+      // nobody would ever let go of it.
+      const holder = lifetime.aborted ? null : held;
+      const names = sampleNames(preset);
+      // Every sample is held as of this line, so the claim ends here.
+      const taken = names.map(
+        (name) => [name, take(preset, name, holder)] as const,
+      );
+      unclaim();
+      let done = 0;
+      return Promise.all(
+        taken.map(async ([name, pending]) => {
+          const buffer = await pending;
+          done++;
+          options?.onProgress?.(done, names.length);
+          return [name, buffer] as const;
+        }),
+      ).then((loaded) => {
+        const buffers = new Map<string, AudioBuffer>();
+        // smplr's loader skips a sample whose fetch failed (it warns), so a
+        // missing buffer is left out here exactly as smplr itself would.
+        for (const [name, buffer] of loaded) {
+          if (buffer) buffers.set(name, buffer);
+        }
+        return buffers;
+      });
+    };
+    return { load };
   };
 
-  return { load };
+  return {
+    loader,
+    get size() {
+      return entries.size;
+    },
+  };
 }
 
 /** The distinct sample names a preset's regions reference. */

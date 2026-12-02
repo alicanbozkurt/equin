@@ -95,12 +95,10 @@ export function createSoundfontVoices(
   // The same guard also covers the pre-load window (`sf` still null): a method
   // called before the smplr chunk resolves has no instance to act on yet.
   let disposed = false;
+  // Ends this instrument's hold on its decoded samples: the shared loader
+  // keeps a sample only while some live instrument holds it.
+  const lifetime = new AbortController();
 
-  // The shared loader is awaited ALONGSIDE the chunk rather than after it, so
-  // this factory still has exactly one point at which the outside world lands —
-  // and therefore still needs exactly one `disposed` re-check. (Both promises
-  // resolve from the same module anyway: `sharedSampleLoader` reaches `smplr`
-  // through the same dynamic import.)
   const loaded =
     samples.kind === "unavailable"
       ? Promise.reject(new Error(samples.message))
@@ -110,10 +108,11 @@ export function createSoundfontVoices(
     base: string,
     storage: { fetch: (url: string) => Promise<Response> },
   ): Promise<void> {
-    return Promise.all([
-      import("smplr"),
-      sharedSampleLoader(ctx, { base, storage }),
-    ]).then(([{ Soundfont }, loader]) => {
+    // Taken NOW, in the task this instrument is created in: from here until
+    // its first load the shared cache drops nothing, so a re-voiced strip
+    // takes over the samples its old voices shared with it.
+    const loader = sharedSampleLoader(ctx, { base, storage }, lifetime.signal);
+    return import("smplr").then(({ Soundfont }) => {
       // Disposed before the chunk landed (fast unmount / instrument-switch):
       // skip instantiation entirely — nothing to sound or tear down.
       if (disposed) return;
@@ -166,6 +165,9 @@ export function createSoundfontVoices(
       if (disposed) return;
       disposed = true;
       sf?.dispose();
+      // Let go of the instance (it holds its buffers) and of its samples.
+      sf = null;
+      lifetime.abort();
     },
   };
 }

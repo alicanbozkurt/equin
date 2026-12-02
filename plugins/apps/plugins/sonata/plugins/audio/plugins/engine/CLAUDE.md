@@ -62,8 +62,9 @@ That sharing is exactly what made a per-track fader impossible: a shared voice
 manager has a single output node, so two piano tracks had one place to put a
 level between them, not two. Per-track strips cost N instances of the same
 instrument, which is paid for by handing every smplr instrument a shared
-`SampleLoader` — it caches decoded buffers by resolved URL, so N instances of
-one instrument are still one download and one decode.
+`SampleLoader` (`sample-loader`) — it shares decoded samples per file while any
+live instrument holds them, so N instances of one instrument are still one
+download and one decode, and a disposed strip's samples are freed.
 
 **The strip set** is one sorted fingerprint (`channel-plan.ts`) of each
 audible track's instrument and **voice range** — its distinct pitches and its

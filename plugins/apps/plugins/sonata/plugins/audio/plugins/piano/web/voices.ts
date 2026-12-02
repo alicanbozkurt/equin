@@ -93,12 +93,10 @@ export function createVoices(
   // same guard also covers the pre-load window (`piano` still null): a method
   // called before the smplr chunk resolves has no instance to act on yet.
   let disposed = false;
+  // Ends this instrument's hold on its decoded samples: the shared loader
+  // keeps a sample only while some live instrument holds it.
+  const lifetime = new AbortController();
 
-  // The shared loader is awaited ALONGSIDE the chunk rather than after it, so
-  // this factory still has exactly one point at which the outside world lands —
-  // and therefore still needs exactly one `disposed` re-check. (Both promises
-  // resolve from the same module anyway: `sharedSampleLoader` reaches `smplr`
-  // through the same dynamic import.)
   const loaded =
     samples.kind === "unavailable"
       ? Promise.reject(new Error(samples.message))
@@ -108,10 +106,11 @@ export function createVoices(
     base: string,
     storage: { fetch: (url: string) => Promise<Response> },
   ): Promise<void> {
-    return Promise.all([
-      import("smplr"),
-      sharedSampleLoader(ctx, { base, storage }),
-    ]).then(([{ SplendidGrandPiano }, loader]) => {
+    // Taken NOW, in the task this instrument is created in: from here until
+    // its first load the shared cache drops nothing, so a re-voiced strip
+    // takes over the samples its old voices shared with it.
+    const loader = sharedSampleLoader(ctx, { base, storage }, lifetime.signal);
+    return import("smplr").then(({ SplendidGrandPiano }) => {
       // Disposed before the chunk landed (fast unmount / instrument-switch): skip
       // instantiation entirely — there is nothing to sound or tear down.
       if (disposed) return;
@@ -124,7 +123,7 @@ export function createVoices(
         // Fetched over the host's transport, never by URL from the page.
         storage,
         // Shared per AudioContext: a sample is fetched and decoded once
-        // however many piano tracks need it.
+        // however many piano tracks need it, and dropped once none holds it.
         loader,
         // Only the samples covering the range; nothing else is decoded.
         notesToLoad: notesToLoad(range),
@@ -164,6 +163,9 @@ export function createVoices(
       if (disposed) return;
       disposed = true;
       piano?.dispose();
+      // Let go of the instance (it holds its buffers) and of its samples.
+      piano = null;
+      lifetime.abort();
     },
   };
 }

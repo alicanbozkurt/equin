@@ -57,6 +57,7 @@ runtime-neutral `core`.
   - Imported by:
     - `apps/deploy/analytics/ip-country`
     - `apps/prototypes/files`
+    - `apps/sonata/audio/sample-loader`
     - `conversations/transcript-source`
     - `database/migrations`
     - `framework/tooling/boundaries`
