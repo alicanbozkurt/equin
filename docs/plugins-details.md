@@ -8642,6 +8642,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `labelOfBundle`
               - `listIdOf`
               - `MAIL_BUNDLE_IDS`
+              - `MAIL_BUNDLE_SET`
               - `MAIL_BUNDLES`
               - `MAIL_FACT_KINDS`
               - `MAIL_FACT_LINKS_MAX`

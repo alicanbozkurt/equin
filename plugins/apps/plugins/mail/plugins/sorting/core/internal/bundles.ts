@@ -24,6 +24,19 @@ export const MAIL_BUNDLE_IDS = [
 ] as const;
 export type MailBundleId = (typeof MAIL_BUNDLE_IDS)[number];
 
+/**
+ * The bundle set a sort or a sender memo was made under
+ * (`mail_message_sorts.sorted_under`, `mail_sender_memo.taught_under`): the
+ * built-in bundle ids, in order. Only a change to the set re-does past sorts
+ * (`resortStale`) and starts the memos over — the Updates a memo agreed on
+ * before Promotional existed is not a Promotional memo. A change to the
+ * prompt, the answer schema or the built-in rules never does: it applies to
+ * the mail sorted from then on, and every sort already made stays (the
+ * user's call, 2026-12-02: a prompt tweak had turned ~900 sorted threads
+ * back to "sorting…" while the model re-did them).
+ */
+export const MAIL_BUNDLE_SET: string = MAIL_BUNDLE_IDS.join(",");
+
 export type MailBundle = {
   id: MailBundleId;
   label: string;

@@ -16,7 +16,7 @@ import type {
   MessageContent,
   ThreadSummary,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
-import { sortFingerprint, sortingEnabled } from "../../server/internal/deriver";
+import { sortingEnabled } from "../../server/internal/deriver";
 import {
   accountAddress,
   anyQueued,
@@ -293,7 +293,6 @@ async function sortOneBatch(ctx: JobCtx, lane: ModelLane): Promise<boolean> {
     })),
     model,
     ask,
-    sortFingerprint(),
   );
   mailCache.derivedChanged(threads);
   return anyQueued(lane);

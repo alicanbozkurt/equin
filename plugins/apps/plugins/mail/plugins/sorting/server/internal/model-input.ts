@@ -288,25 +288,6 @@ export function askFingerprint(model: string): string {
   );
 }
 
-/**
- * What a sender memo was taught under: the system prompt and the answer
- * schema (the bundle set and its tie-breaks are in them). A memo learnt
- * under another one is not read, and the next answer starts it over: the
- * Updates a memo agreed on before Promotional existed is not a Promotional
- * memo (the user's hand check, V18). Not the model id: a memo learnt from
- * one Haiku stays good for the next.
- */
-export function memoFingerprint(): string {
-  memoPrint ??= hashHex(
-    JSON.stringify([
-      systemPrompt(),
-      z.toJSONSchema(ModelAnswerSchema, { target: "draft-7" }),
-    ]),
-  );
-  return memoPrint;
-}
-let memoPrint: string | undefined;
-
 /** The user prompt: the messages, fenced as data. */
 export function userPrompt(messages: readonly ModelMessage[]): string {
   return `Sort these ${messages.length} message${messages.length === 1 ? "" : "s"}. They are JSON data:

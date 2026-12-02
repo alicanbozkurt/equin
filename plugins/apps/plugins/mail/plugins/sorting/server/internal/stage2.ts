@@ -20,6 +20,7 @@ import type {
 import {
   factNeedsUntil,
   isSortable,
+  MAIL_BUNDLE_SET,
   MailFactTimeError,
   storedFactOf,
   type MailBundleId,
@@ -35,7 +36,6 @@ import {
   type MessageLink,
   type ModelMessage,
   type ModelSort,
-  memoFingerprint,
 } from "./model-input";
 import { _mailMessageSorts, _mailSenderMemo } from "./tables";
 import { scheduleNeedsUntil } from "./move";
@@ -294,12 +294,10 @@ export async function writeOutcomes(
   items: readonly { item: BatchItem; outcome: SortOutcome }[],
   model: string,
   ask: string,
-  /** `sortFingerprint` now: what the sorts it writes are made under. */
-  sortedUnder: string,
 ): Promise<string[]> {
   const now = new Date();
   const threads = new Set<string>();
-  const taughtUnder = memoFingerprint();
+  const taughtUnder = MAIL_BUNDLE_SET;
   await db.transaction(async (tx) => {
     for (const { item, outcome } of items) {
       const s = item.sort;
@@ -341,7 +339,7 @@ export async function writeOutcomes(
           links: outcome.links,
           needsUntil: outcome.needsUntil,
           sortedAt: now,
-          sortedUnder,
+          sortedUnder: MAIL_BUNDLE_SET,
           error: null,
           failure: null,
           failedAsk: null,
@@ -362,7 +360,7 @@ export async function writeOutcomes(
       const needs = outcome.needs;
       const hasFact = outcome.fact !== null;
       const m = _mailSenderMemo;
-      // A memo learnt under another prompt starts over from this sort.
+      // A memo learnt under another bundle set starts over from this sort.
       const current = sql`${m.taughtUnder} is not distinct from ${taughtUnder}`;
       await tx
         .insert(m)

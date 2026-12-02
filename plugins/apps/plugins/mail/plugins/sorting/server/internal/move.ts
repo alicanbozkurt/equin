@@ -17,6 +17,7 @@ import type {
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
   isSortable,
+  MAIL_BUNDLE_SET,
   mailSortCorrectionIdKind,
   mailThreadSort,
   senderKeyOf,
@@ -29,7 +30,7 @@ import {
   type MailSortUndo,
   type MailThreadSort,
 } from "../../core";
-import { sortFingerprint, sortingEnabled } from "./deriver";
+import { sortingEnabled } from "./deriver";
 import { notifySortsQueued } from "./hold";
 import {
   _mailMessageSorts,
@@ -213,7 +214,7 @@ const MOVE_DEPS: MoveDeps = {
   enabled: sortingEnabled,
   summary: summaryOf,
   apply: (ids, op) => mailCache.apply(ids, op),
-  under: sortFingerprint,
+  under: () => MAIL_BUNDLE_SET,
   changed: (ids) => mailCache.derivedChanged(ids),
   queued: () => notifySortsQueued("old"),
 };

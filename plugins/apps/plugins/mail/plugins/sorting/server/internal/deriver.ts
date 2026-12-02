@@ -2,7 +2,6 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
 import { db } from "@plugins/database/server";
 import { candidateClause } from "./candidate-clause";
-import { hashHex } from "@plugins/packages/plugins/string-hash/core";
 import { getConfig } from "@plugins/config_v2/server";
 import {
   _mailMailboxes,
@@ -17,6 +16,7 @@ import type {
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
   heldOnArrival,
+  MAIL_BUNDLE_SET,
   isSortable,
   MAIL_HOLD_MS,
   mailBundlesConfig,
@@ -30,7 +30,6 @@ import {
   type MailSenderRule,
 } from "../../core";
 import { MailSorting } from "./rules-slot";
-import { memoFingerprint } from "./model-input";
 import {
   _mailGivenSorts,
   _mailMessageSorts,
@@ -41,25 +40,6 @@ import { notifySortsQueued, scheduleHoldDeadline } from "./hold";
 import { givenSortsOf } from "./given";
 import { scheduleNeedsUntil } from "./move";
 import { userZone } from "./zone";
-
-/**
- * What a sort is made under (`mail_message_sorts.sorted_under`): the
- * memo's fingerprint (the system prompt and the answer schema, so the
- * bundle set) and the built-in rules. A sort made under another one is
- * re-done for the mail the cache holds (`resortStale`). Not the model id:
- * a new Haiku does not make every sort stale.
- */
-export function sortFingerprint(): string {
-  const rules = MailSorting.Rule.getContributions();
-  if (sortPrint === null || sortPrint.rules !== rules) {
-    sortPrint = {
-      rules,
-      print: hashHex(JSON.stringify([memoFingerprint(), rules])),
-    };
-  }
-  return sortPrint.print;
-}
-let sortPrint: { rules: unknown; print: string } | null = null;
 
 /** Sorting is on (Settings → Config → mail-sorting), read per use. */
 export function sortingEnabled(): boolean {
@@ -127,8 +107,8 @@ export async function sortNew(
         and(
           eq(_mailSenderMemo.accountId, accountId),
           inArray(_mailSenderMemo.senderKey, keys),
-          // A memo learnt under another prompt (another bundle set) is not read.
-          eq(_mailSenderMemo.taughtUnder, memoFingerprint()),
+          // A memo learnt under another bundle set is not read.
+          eq(_mailSenderMemo.taughtUnder, MAIL_BUNDLE_SET),
         ),
       ))
       memos.set(r.senderKey, r);
@@ -139,7 +119,7 @@ export async function sortNew(
     userZone(),
   );
   const rules = MailSorting.Rule.getContributions();
-  const under = sortFingerprint();
+  const under = MAIL_BUNDLE_SET;
   const now = new Date();
   const heldUntil = new Date(now.getTime() + MAIL_HOLD_MS);
   let held = false;

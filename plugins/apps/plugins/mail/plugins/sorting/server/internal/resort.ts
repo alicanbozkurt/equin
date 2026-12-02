@@ -7,7 +7,8 @@ import {
   loadSummary,
   mailCache,
 } from "@plugins/apps/plugins/mail/plugins/cache/server";
-import { sortFingerprint, sortingEnabled } from "./deriver";
+import { MAIL_BUNDLE_SET } from "../../core";
+import { sortingEnabled } from "./deriver";
 import { notifySortsQueued } from "./hold";
 import { queueForModel } from "./stage2";
 import { _mailMessageSorts } from "./tables";
@@ -31,12 +32,12 @@ export type ResortDeps = {
 const RESORT_CHUNK = 200;
 
 /**
- * Re-does every sort made under another `sortFingerprint` than today's —
- * the bundles it chose from, the prompt or the built-in rules changed since
- * (the user's hand check split Reading into Promotional, added Other and
- * Direct, and made needs-you stricter: a sort from before would fold the
- * Inbox by the old categories). Only the user's own choices are kept (a
- * user rule's sort, a move).
+ * Re-does every sort made under another bundle set than today's
+ * (`MAIL_BUNDLE_SET`: the user's hand check split Reading into Promotional
+ * and added Other and Direct — a sort from before would fold the Inbox by
+ * categories that are gone). A change to the prompt or the built-in rules
+ * never gets here: it applies to the mail sorted from then on. Only the
+ * user's own choices are kept (a user rule's sort, a move).
  *
  * Only mail the cache holds is sorted again — never a backfill: each stale
  * sort is dropped, and its cached thread goes through stage 1 and, for what
@@ -53,7 +54,7 @@ const RESORT_CHUNK = 200;
 export async function resortStale(
   deps: ResortDeps = {
     enabled: sortingEnabled,
-    under: sortFingerprint,
+    under: () => MAIL_BUNDLE_SET,
     requeue: queueForModel,
     changed: (ids) => mailCache.derivedChanged(ids),
     queued: () => notifySortsQueued("old"),

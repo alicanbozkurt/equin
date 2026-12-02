@@ -11,7 +11,7 @@ import { withHostServices } from "@plugins/framework/plugins/server-core/core/te
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { resortStale } from "./resort";
 
-// Sorts made under other bundles, prompt or rules are re-done for the mail
+// Sorts made under another bundle set are re-done for the mail
 // the cache holds — and only for it (no backfill); the user's own choices
 // stay.
 

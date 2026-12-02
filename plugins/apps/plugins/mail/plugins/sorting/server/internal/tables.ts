@@ -55,11 +55,11 @@ export const _mailMessageSorts = pgTable(
     senderKey: text("sender_key"),
     sortedAt: timestamp("sorted_at", { withTimezone: true }),
     /**
-     * `sortFingerprint` when it was sorted (by a rule, the memo or the
-     * model): the prompt, the answer schema and the built-in rules it was
-     * sorted under. A sort made under another one is re-done for the mail
-     * the cache holds (`resortStale`): the bundles it chose from may be gone
-     * or split since (Promotional, Other, Direct — the user's hand check).
+     * `MAIL_BUNDLE_SET` when it was sorted (by a rule, the memo or the
+     * model): the bundle set it chose from. A sort made under another one
+     * is re-done for the mail the cache holds (`resortStale`): its bundle
+     * may be gone or split since (Promotional, Other, Direct — the user's
+     * hand check). A prompt or rule change never makes a sort stale.
      * Null: sorted before this existed (stale), or not sorted yet.
      */
     sortedUnder: text("sorted_under"),
@@ -126,7 +126,7 @@ export const _mailSenderMemo = deriveUpdatedAt(
       agreeCount: integer("agree_count").notNull().default(0),
       everNeeds: boolean("ever_needs").notNull().default(false),
       everFact: boolean("ever_fact").notNull().default(false),
-      /** `memoFingerprint` it was learnt under (null: before it existed); read only while current. */
+      /** `MAIL_BUNDLE_SET` it was learnt under (null: before it existed); read only while current. */
       taughtUnder: text("taught_under"),
       updatedAt: derivedUpdatedAt(),
     },
