@@ -62,24 +62,28 @@ await withBrowser(async (h) => {
   const { page, captured } = await h.session();
 
   await boot(page, pathUrl(`/agents/c/${convId}`), {
-    marker: "[data-event-index]",
+    marker: "[data-event-key]",
     settleMs: 2500,
   });
 
   const rows = await page.$$eval(
-    "[data-event-index]",
+    "[data-event-key]",
     (nodes, sel) =>
       nodes.map((n) => {
         // The tool-name Badge is the first font-mono leaf in the card header;
         // non-tool rows simply have none.
         const badge = n.querySelector(".font-mono");
         return {
-          index: n.getAttribute("data-event-index"),
+          key: n.getAttribute("data-event-key"),
           badge: badge?.textContent?.trim() ?? null,
           // Non-tool fallbacks (unknown event kind, unknown attachment subtype)
           // have no tool badge, so carry their leading text for the transcript.
           text: (n.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 60),
-          buttons: n.querySelectorAll(sel).length,
+          // This row's own actions: a fold's wrapper carries its first
+          // member's key and holds its members' rows.
+          buttons: [...n.querySelectorAll(sel)].filter(
+            (b) => b.closest("[data-event-key]") === n,
+          ).length,
         };
       }),
     INVESTIGATE,
@@ -124,7 +128,7 @@ await withBrowser(async (h) => {
   r.ok(
     "no row renders the action twice",
     doubled.length === 0,
-    `doubled on: ${doubled.map((row) => row.badge ?? row.index).join(", ")}`,
+    `doubled on: ${doubled.map((row) => row.badge ?? row.key).join(", ")}`,
   );
 
   r.ok(

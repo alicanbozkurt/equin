@@ -19,6 +19,11 @@ import {
 import type { CDPSession, Page } from "playwright";
 import { z } from "zod";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
+import {
+  RENDER_PROFILER_GLOBAL,
+  type ProfilerReport,
+  type RenderProfilerWindow,
+} from "@plugins/debug/plugins/render-profiler/core";
 
 export const e2e = {
   kind: "tool",
@@ -33,6 +38,9 @@ export const e2e = {
 const convId = arg("conv", "");
 const seconds = numArg("seconds", 15);
 const cpu = flag("cpu");
+const renders = flag("renders");
+// An annotated alias: the imported const has a *widening* literal type.
+const PROFILER: typeof RENDER_PROFILER_GLOBAL = RENDER_PROFILER_GLOBAL;
 /** Native or JS functions whose callers to list (comma-separated), with --cpu. */
 const callersOf = arg("callers", "")
   .split(",")
@@ -77,7 +85,18 @@ const TraceEventSchema = z.looseObject({
   tdur: z.number().optional(),
   pid: z.number(),
   tid: z.number(),
-  args: z.looseObject({ name: z.string().optional() }).optional(),
+  args: z
+    .looseObject({
+      name: z.string().optional(),
+      // A Layout event's: how many layout objects were dirty, of how many.
+      beginData: z
+        .looseObject({
+          dirtyObjects: z.number().optional(),
+          totalObjects: z.number().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
 });
 type TraceEvent = z.infer<typeof TraceEventSchema>;
 
@@ -301,6 +320,19 @@ await withBrowser(async (h) => {
     await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
     await cdp.send("Profiler.start");
   }
+  if (renders) {
+    await page.waitForFunction(
+      (g: typeof RENDER_PROFILER_GLOBAL) =>
+        typeof (window as RenderProfilerWindow)[g] !== "undefined",
+      PROFILER,
+      { timeout: 60_000 },
+    );
+    await page.evaluate(
+      ({ g, ms }: { g: typeof RENDER_PROFILER_GLOBAL; ms: number }) =>
+        (window as RenderProfilerWindow)[g]!.start({ maxDurationMs: ms }),
+      { g: PROFILER, ms: seconds * 1000 + 10_000 },
+    );
+  }
   const landings: string[] = [];
   const events = await trace(cdp, async () => {
     // The reader's own scroll: a wheel up to the very top.
@@ -327,6 +359,51 @@ await withBrowser(async (h) => {
     }
   });
   const after = await state(page);
+  if (renders) {
+    const rep: ProfilerReport = await page.evaluate(
+      (g: typeof RENDER_PROFILER_GLOBAL) => {
+        const api = (window as RenderProfilerWindow)[g]!;
+        api.stop();
+        return api.getReport();
+      },
+      PROFILER,
+    );
+    // A build whose profiler predates `updates` / `updated` shows them as "?".
+    const updates: ProfilerReport["updates"] | undefined = rep.updates;
+    const updatedOf = (c: (typeof rep.commits)[number]) => {
+      const n: number | undefined = c.updated;
+      return n;
+    };
+    const big = rep.commits.filter((c) => c.rendered + c.mounted >= 200);
+    r.note(
+      `  commits ${rep.totalCommits}; component fibers rendered ${rep.commits.reduce((n, c) => n + c.rendered, 0)}, of them re-rendered in place ${updates === undefined ? "?" : rep.commits.reduce((n, c) => n + (updatedOf(c) ?? 0), 0)}; fibers mounted ${rep.commits.reduce((n, c) => n + c.mounted, 0)}`,
+    );
+    r.note(
+      `  re-rendered in place, by component: ${(updates ?? [])
+        .slice(0, 15)
+        .map((u) => `${u.name} ${u.count}`)
+        .join(", ")}`,
+    );
+    // A row already drawn must update in place, never be rebuilt.
+    r.note(
+      `  remounts: ${
+        rep.remounts
+          .slice(0, 8)
+          .map((m) => `${m.fromType}→${m.toType} ×${m.count} (${m.cause})`)
+          .join(", ") || "none"
+      }`,
+    );
+    r.note(
+      "  large commits — ms, rendered, of them re-rendered in place, mounted, tree size:",
+    );
+    for (const c of big)
+      r.note(
+        `    ${c.atMs.toFixed(0).padStart(6)}  ${String(c.rendered).padStart(6)}  ${String(updatedOf(c) ?? "?").padStart(6)}  ${String(c.mounted).padStart(6)}  ${String(c.treeSize).padStart(7)}  ${c.initiators
+          .slice(0, 3)
+          .map((i) => `${i.name} ${i.rendered}`)
+          .join(", ")}`,
+      );
+  }
   const s = split(events);
   const pages = Math.max(
     1,
@@ -348,6 +425,18 @@ await withBrowser(async (h) => {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 14)
       .map(([k, us]) => `${k} ${ms(us)}`)
+      .join(" · ")}`,
+  );
+  // Each long layout: whether it laid out what landed or the whole transcript.
+  const layouts = events.filter(
+    (e) => e.name === "Layout" && e.ph === "X" && (e.dur ?? 0) >= 5_000,
+  );
+  r.note(
+    `  layouts over 5 ms (duration, dirty / total layout objects): ${layouts
+      .map(
+        (e) =>
+          `${ms(e.dur ?? 0)} ${e.args?.beginData?.dirtyObjects ?? "?"}/${e.args?.beginData?.totalObjects ?? "?"}`,
+      )
       .join(" · ")}`,
   );
   r.note(

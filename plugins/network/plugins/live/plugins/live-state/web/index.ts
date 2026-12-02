@@ -17,6 +17,7 @@ export {
   useLiveRecoveries,
 } from "./use-resource";
 export { useQueryResource, assertRowCount } from "./use-query-resource";
+export { dateAwareReplaceEqualDeep } from "./internal/structural-sharing";
 export type {
   QueryResourceOptions,
   PagedResourceResult,

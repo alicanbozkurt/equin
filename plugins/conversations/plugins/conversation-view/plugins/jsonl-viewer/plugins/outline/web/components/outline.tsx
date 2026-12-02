@@ -23,7 +23,7 @@ const MAX_PREVIEW = 50;
  * Entries are keyed by content identity, never by position.
  *
  * The id used to be the index into the *unfiltered* resource array while the DOM
- * stamps `data-event-index` over the *filtered* one, so every entry pointed at
+ * stamped `data-event-index` over the *filtered* one, so every entry pointed at
  * the wrong row in any conversation where a `JsonlViewer.EventFilter` had hidden
  * something earlier — `ask-user-question` hides `user-text` events, which is
  * exactly the kind listed here. `eventKey(ev)` is stamped on the row itself

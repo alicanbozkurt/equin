@@ -14,5 +14,5 @@ import { defineDomScope } from "@plugins/primitives/plugins/scope/plugins/dom-sc
 export const paneScrollScope = defineDomScope<HTMLElement>({
   name: "jsonl.pane-scroll",
   what: "the transcript's scrolling viewport (published by <JsonlPane>)",
-  bounds: ["data-event-key", "data-event-index"],
+  bounds: ["data-event-key"],
 });

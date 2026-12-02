@@ -934,6 +934,7 @@ Pinned by `on-screen-pending.test.tsx`.
     - `assertRowCount`
     - `cachedQuery`
     - `combineResources`
+    - `dateAwareReplaceEqualDeep`
     - `describeUnansweredTrail`
     - `ensureNotificationsClient`
     - `foldResource`

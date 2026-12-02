@@ -1,5 +1,6 @@
 import {
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -35,6 +36,7 @@ import { useVisibleEvents } from "../use-visible-events";
 import { useContextRuns } from "../use-context-runs";
 import type { ContextFoldPhase } from "../context-runs";
 import { ContextFold } from "./context-fold";
+import type { ContextMember } from "./hosted-context";
 import { Arrival } from "@plugins/primitives/plugins/css/plugins/motion/web";
 import { JsonlViewer } from "../slots";
 import {
@@ -64,6 +66,71 @@ const FOLD_LABEL: Record<ContextFoldPhase, string> = {
   session: "Session context",
   update: "Context update",
 };
+
+/** Two member lists naming the same events under the same row ids. */
+function sameMembers(
+  a: readonly ContextMember[] | undefined,
+  b: readonly ContextMember[] | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((m, i) => m.event === b[i]!.event && m.id === b[i]!.id);
+}
+
+/**
+ * One drawn event's row. Its props are the event, its arrival and the context
+ * run it hosts — never a position — and it is memoized on them, so a page of
+ * older events landing above re-renders none of the rows already drawn: the
+ * landing costs the rows it brings, not the rows the reader has (every drawn
+ * row re-rendered on each landing, ~150 ms of script at 250 rows, 2026-12-02).
+ * The member lists are rebuilt each render, so they compare by content.
+ */
+const TranscriptEventItem = memo(
+  function TranscriptEventItem({
+    event,
+    arrived,
+    hosted,
+  }: {
+    event: JsonlEvent;
+    arrived: boolean;
+    hosted: readonly ContextMember[] | undefined;
+  }) {
+    return (
+      <Arrival arrived={arrived}>
+        <EventRow event={event} hosted={hosted} />
+      </Arrival>
+    );
+  },
+  (a, b) =>
+    a.event === b.event &&
+    a.arrived === b.arrived &&
+    sameMembers(a.hosted, b.hosted),
+);
+
+/** A context run's fold row, memoized as {@link TranscriptEventItem} is. */
+const TranscriptFoldItem = memo(
+  function TranscriptFoldItem({
+    phase,
+    arrived,
+    members,
+  }: {
+    phase: ContextFoldPhase;
+    arrived: boolean;
+    members: readonly ContextMember[];
+  }) {
+    return (
+      <Arrival arrived={arrived}>
+        <div data-event-key={eventKey(members[0]!.event)}>
+          <ContextFold label={FOLD_LABEL[phase]} members={members} />
+        </div>
+      </Arrival>
+    );
+  },
+  (a, b) =>
+    a.phase === b.phase &&
+    a.arrived === b.arrived &&
+    sameMembers(a.members, b.members),
+);
 
 function EventSections({
   events,
@@ -119,36 +186,33 @@ function EventSections({
     return result;
   }, [items, events]);
 
-  const membersOf = (indices: readonly number[]) =>
-    indices.map((index) => ({ event: events[index]!, index }));
+  const membersOf = (indices: readonly number[]): ContextMember[] =>
+    indices.map((index) => ({
+      event: events[index]!,
+      id: idOf(events[index]!, index),
+    }));
 
   const renderItem = (n: number) => {
     const item = items[n]!;
     if (item.kind === "fold") {
       const first = events[item.members[0]!]!;
       return (
-        <Arrival
+        <TranscriptFoldItem
           key={`fold:${idOf(first, item.members[0]!)}`}
+          phase={item.phase}
           arrived={arrived(first)}
-        >
-          <div data-event-key={eventKey(first)}>
-            <ContextFold
-              label={FOLD_LABEL[item.phase]}
-              members={membersOf(item.members)}
-            />
-          </div>
-        </Arrival>
+          members={membersOf(item.members)}
+        />
       );
     }
     const event = events[item.index]!;
     return (
-      <Arrival key={idOf(event, item.index)} arrived={arrived(event)}>
-        <EventRow
-          event={event}
-          index={item.index}
-          hosted={item.hosted && membersOf(item.hosted)}
-        />
-      </Arrival>
+      <TranscriptEventItem
+        key={idOf(event, item.index)}
+        event={event}
+        arrived={arrived(event)}
+        hosted={item.hosted && membersOf(item.hosted)}
+      />
     );
   };
 
@@ -172,9 +236,14 @@ function EventSections({
               key={opening.id}
               onScrolledPast={(past) => onOpeningScrolledPast(opening.id, past)}
               header={
-                <Arrival key={opening.id} arrived={false}>
-                  <EventRow event={opening.event} beforeWindow />
-                </Arrival>
+                // The same element its own row is drawn as, under the same
+                // key: when older events load that row, it takes this place.
+                <TranscriptEventItem
+                  key={opening.id}
+                  event={opening.event}
+                  arrived={false}
+                  hosted={undefined}
+                />
               }
             >
               {Array.from({ length: section.end }, (_, j) => renderItem(j))}

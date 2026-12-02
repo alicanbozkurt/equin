@@ -161,7 +161,7 @@ try {
   await withBrowser(async (h) => {
     const { page } = await h.session();
     await boot(page, pathUrl(`/agents/c/${conv.id}`), {
-      marker: "[data-event-index]",
+      marker: "[data-event-key]",
       settleMs: 2500,
     });
     const cards = page.getByText(
@@ -288,7 +288,7 @@ try {
   await withBrowser(async (h) => {
     const { page } = await h.session();
     await boot(page, pathUrl(`/agents/c/${conv.id}`), {
-      marker: "[data-event-index]",
+      marker: "[data-event-key]",
       settleMs: 2500,
     });
     const cards = page.getByText(

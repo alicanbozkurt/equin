@@ -157,8 +157,8 @@ surface can't carry the sentinel out of view.
 **`persist: { key, anchorAttr }`** (opt-in): `key` must identify the *surface
 instance* (compose `useSurfaceTabId()`) — two panes can show one conversation at
 different positions. `anchorAttr`'s value must be content identity: use
-`data-event-key`, never `data-event-index`, which indexes the *filtered* array and
-re-points whenever an `EventFilter` resolves. A saved anchor whose row is gone
+`data-event-key`, never a position (an index into the *filtered* array
+re-points whenever an `EventFilter` resolves or older rows load above). A saved anchor whose row is gone
 returns `missing`, distinct from `none`, so a key-scheme regression can't read as
 "first visit".
 

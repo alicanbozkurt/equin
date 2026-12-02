@@ -4,11 +4,11 @@ import type { JsonlEvent } from "@plugins/conversations/plugins/transcript-sourc
  * A transcript row's **content identity** — stable across filtering, chain
  * refreshes and re-renders, unlike its position in any particular array.
  *
- * Why this exists rather than reusing the array index: `data-event-index` is
- * stamped over `visibleEvents`, the array *after* every `JsonlViewer.EventFilter`
- * contribution has run, so index `n` names a different row the moment a filter
- * appears, disappears, or resolves late during boot. A chain refresh that
- * prepends an earlier session's lines shifts every index too. Anything that
+ * Why this exists rather than an array index: an index into `visibleEvents`
+ * (the array *after* every `JsonlViewer.EventFilter` contribution has run)
+ * names a different row the moment a filter appears, disappears, or resolves
+ * late during boot; older pages or a chain refresh landing above shift every
+ * index too — so rows carry no index at all. Anything that
  * remembers a row across time (scroll restoration, the table of contents) must
  * key on identity instead.
  *

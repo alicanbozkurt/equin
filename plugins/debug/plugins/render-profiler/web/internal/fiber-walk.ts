@@ -177,6 +177,11 @@ export interface CommitWalkResult {
   mounted: number;
   /** `mounted`, split by fiber display name. */
   mountedByName: Map<string, number>;
+  /**
+   * Component fibers that re-rendered in place this commit (rendered, not
+   * new), by display name — the work an update did over fibers already drawn.
+   */
+  updatedByName: Map<string, number>;
   /** Every fiber in the committed tree. */
   treeSize: number;
   /**
@@ -259,6 +264,7 @@ export function collectCommit(
   let rendered = 0;
   let mounted = 0;
   const mountedByName = new Map<string, number>();
+  const updatedByName = new Map<string, number>();
   let treeSize = 0;
 
   const start = root?.current;
@@ -271,6 +277,7 @@ export function collectCommit(
       rendered,
       mounted,
       mountedByName,
+      updatedByName,
       treeSize,
       currentSeen,
     };
@@ -330,6 +337,8 @@ export function collectCommit(
         const owner = initiators[childInitiator];
         if (owner) owner.rendered += 1;
         rendered += 1;
+        if (fiber.alternate !== null)
+          updatedByName.set(name, (updatedByName.get(name) ?? 0) + 1);
         childAncestorRendered = true;
       }
       // Extend the ancestor path for descendants with this component's name.
@@ -400,6 +409,7 @@ export function collectCommit(
     rendered,
     mounted,
     mountedByName,
+    updatedByName,
     treeSize,
     currentSeen,
   };

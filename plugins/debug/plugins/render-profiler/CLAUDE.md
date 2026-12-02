@@ -74,6 +74,10 @@ always-on cost is one empty-`Set` check per commit.
   a cheap commit (one hook, 3 fibers) is told apart from one that re-renders a
   whole list (one hook, 12 000 fibers). The report ranks initiators by it too
   ("by fibers rendered") — the count ranking alone hides the expensive ones.
+- **Re-rendered in place.** `CommitSample.updated` and
+  `ProfilerReport.updates` (by name) count component fibers that rendered and
+  were not new this commit (`alternate !== null`) — the work an update spent
+  on fibers already drawn, apart from what it mounted.
 - **Commit log.** `ProfilerReport.commits` keeps one `CommitSample` per commit
   (`atMs`, fibers rendered, per-initiator split), capped at 2 000
   (`commitLogTruncated`); `formatProfilerReport(r, { commits: true })` prints it.
@@ -141,6 +145,7 @@ React-internals coupling (fiber `flags` / `memoizedState` / `dependencies` /
   - Imported by:
     - `apps/places/places-map`
     - `apps/website/landing/screenshot`
+    - `conversations/conversation-view/jsonl-viewer`
     - `debug/live-state-churn/emit`
     - `debug/profiling/cold-start`
     - `reports/render-loop`

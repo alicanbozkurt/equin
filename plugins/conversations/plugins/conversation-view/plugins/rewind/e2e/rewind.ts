@@ -199,7 +199,7 @@ try {
   await withBrowser(async (h) => {
     const { page } = await h.session();
     await boot(page, pathUrl(`/agents/c/${conv.id}`), {
-      marker: "[data-event-index]",
+      marker: "[data-event-key]",
       settleMs: 2500,
     });
     const buttons = page.locator(`[aria-label="${REWIND}"]`);
@@ -209,7 +209,7 @@ try {
     );
     // The strip is revealed by hovering its row (opacity + pointer-events).
     const row = page
-      .locator("[data-event-index]", { has: page.getByText("BANANA") })
+      .locator("[data-event-key]", { has: page.getByText("BANANA") })
       .first();
     await row.hover();
     await row.locator(`[aria-label="${REWIND}"]`).click();

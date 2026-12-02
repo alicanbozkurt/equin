@@ -69,7 +69,7 @@ await withBrowser(async (h) => {
       // Not "is there an attachment row" — the flow is full of legitimate ones.
       // Specifically: did a row render the reminder's own wording?
       const reminderRows = [
-        ...(scroller?.querySelectorAll("[data-event-index]") ?? []),
+        ...(scroller?.querySelectorAll("[data-event-key]") ?? []),
       ].filter((row) =>
         (row.textContent ?? "").includes("total_tokens"),
       ).length;

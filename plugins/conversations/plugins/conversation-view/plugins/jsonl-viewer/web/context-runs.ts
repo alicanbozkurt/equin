@@ -9,8 +9,8 @@ export type ContextFoldPhase = "session" | "update";
 
 /**
  * One row of the rendered transcript. Indices point into the visible-event
- * array the items were built from, so every member keeps its own
- * `data-event-index`.
+ * array the items were built from: positions of THIS render, never a row's
+ * identity (older events loading above shift them all).
  */
 export type TranscriptItem =
   | {

@@ -33,7 +33,7 @@ export function ContextFold({
     >
       <Stack gap="2xs">
         {members.map((m) => (
-          <EventRow key={m.index} event={m.event} index={m.index} />
+          <EventRow key={m.id} event={m.event} />
         ))}
       </Stack>
     </CollapsibleCard>

@@ -63,6 +63,8 @@ export interface CommitSample {
   atMs: number;
   /** Component fibers that rendered this commit. */
   rendered: number;
+  /** Of `rendered`, those that re-rendered in place (not new this commit). */
+  updated: number;
   /** Fibers of every kind created this commit (a mounted subtree counts whole). */
   mounted: number;
   /** Fibers in the committed tree after this commit. */
@@ -114,6 +116,11 @@ export interface ProfilerReport {
    * fragments, host elements), ranked by count desc — what a mount was made of.
    */
   mounts: MountStat[];
+  /**
+   * Component fibers re-rendered in place over the session (not new), by
+   * display name, ranked by count desc — what updates spent on drawn fibers.
+   */
+  updates: MountStat[];
   /** Every commit in order (the first `COMMIT_LOG_CAP`; `commitLogTruncated` past it). */
   commits: CommitSample[];
   commitLogTruncated?: boolean;

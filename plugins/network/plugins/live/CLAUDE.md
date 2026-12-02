@@ -816,6 +816,12 @@ pages.refresh(); // re-measure
     `size`, never a row), only at the edges (`placeholders: { before, after
     }`). On screen again, it re-subscribes. `exhausted` is false while any
     placeholder exists.
+  - **Row identity** (`web/internal/row-identity.ts`): a row served before
+    under the same id comes back as the same object when deeply equal (shared
+    structurally when only part moved), whatever tuple it now arrives through
+    — a split or merge re-reads rows into new tuples, and memoized rows
+    downstream must not re-render for nothing (a transcript re-rendered every
+    drawn row per landing, 2026-12-02).
   - **Dedup** across pages: live beats stale; otherwise the most recently
     APPLIED (`appliedSeq`) wins — never "the later page".
   - **`truncated: { reason: "long-sort-key" }`** when the full last page has no
@@ -1675,6 +1681,7 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `ClientFields.Resolve` ×4
   - Uses:
     - `network/live/live-state.assertRowCount`
+    - `network/live/live-state.dateAwareReplaceEqualDeep`
     - `network/live/live-state.LoadWait`
     - `network/live/live-state.PagedResourceResult`
     - `network/live/live-state.ResourceDerivation`

@@ -12,10 +12,10 @@ import { RowMarkdownProvider } from "./row-markdown-context";
 import { HostedContextProvider, type ContextMember } from "./hosted-context";
 
 /**
- * `data-event-key` is content identity and is what anything remembering a row
- * across time must use. `data-event-index` remains only as a positional handle
- * for same-render lookups — it is the index into the *filtered* array, so it
- * names a different row whenever the EventFilter set changes.
+ * `data-event-key` is content identity: what anything finding or remembering a
+ * row uses. A row carries no position — older pages land ABOVE the rows drawn,
+ * so a position would change on every drawn row each landing and re-render
+ * them all (a ~265 ms landing at 250 rows, 2026-12-02).
  *
  * `hosted`: the context run folded into this row (its renderer declared
  * `hostsContext`), handed to the renderer through `useHostedContext()`.
@@ -28,32 +28,25 @@ import { HostedContextProvider, type ContextMember } from "./hosted-context";
  * wraps exactly as it will once the real row takes over. The rest of the row
  * stays live — a thought being written opens like any card.
  *
- * `beforeWindow`: a real event drawn ahead of the loaded window (the prompt of
- * the turn the window opens inside). It keeps its content identity but has no
- * position in the drawn events, so it carries no `data-event-index`.
  */
 export function EventRow({
   event,
   hosted,
-  ...at
+  standIn = false,
 }: {
   event: JsonlEvent;
   hosted?: readonly ContextMember[];
-} & ({ index: number } | { beforeWindow: true } | { standIn: true })) {
+  standIn?: boolean;
+}) {
   // Every loaded event is mounted (no windowing), so the reads of a row
   // scrolled away — its chips' stats, its previews — hold no page while it is
   // off screen (live-state's `OnScreenScope`).
   const box = useRef<HTMLDivElement>(null);
   const onScreen = useBoxOnScreen(box);
   const dispatch = <JsonlViewer.EventRenderer.Dispatch event={event} />;
-  const identity =
-    "index" in at
-      ? { "data-event-index": at.index, "data-event-key": eventKey(event) }
-      : "beforeWindow" in at
-        ? { "data-event-key": eventKey(event) }
-        : {};
+  const identity = standIn ? {} : { "data-event-key": eventKey(event) };
   return (
-    <EventActionProvider event={event} inert={"standIn" in at}>
+    <EventActionProvider event={event} inert={standIn}>
       <RowMarkdownProvider>
         <div ref={box} className={rowActionsAnchor} {...identity}>
           <OnScreenScope onScreen={onScreen}>

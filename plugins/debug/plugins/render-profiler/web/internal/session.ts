@@ -33,6 +33,8 @@ const stats = new Map<string, InitiatorStat>();
 const remounts = new Map<string, RemountStat>();
 // Fibers created over the session, by display name.
 const mounts = new Map<string, number>();
+// Component fibers re-rendered in place over the session, by display name.
+const updates = new Map<string, number>();
 // Previous commit's recorded position occupants; diffed against each commit's
 // positions to detect remounts. Swapped EVERY commit (not on the throttled
 // flush) or the diff goes stale and reports phantom remounts.
@@ -75,6 +77,7 @@ function emptyReport(): ProfilerReport {
     initiators: [],
     remounts: [],
     mounts: [],
+    updates: [],
     commits: [],
   };
 }
@@ -127,6 +130,9 @@ function computeReport(): ProfilerReport {
     commitsPerSec: totalCommits / secs,
     initiators,
     remounts: remountStats,
+    updates: Array.from(updates, ([name, count]) => ({ name, count })).sort(
+      (a, b) => b.count - a.count,
+    ),
     mounts: Array.from(mounts, ([name, count]) => ({ name, count })).sort(
       (a, b) => b.count - a.count,
     ),
@@ -171,6 +177,7 @@ function onCommit(root: FiberRoot): void {
     rendered,
     mounted,
     mountedByName,
+    updatedByName,
     treeSize,
     currentSeen,
   } = collectCommit(root, prevPositions, prevSeen);
@@ -191,6 +198,11 @@ function onCommit(root: FiberRoot): void {
   if (truncated) remountTruncated = true;
   for (const [name, n] of mountedByName)
     mounts.set(name, (mounts.get(name) ?? 0) + n);
+  let updated = 0;
+  for (const [name, n] of updatedByName) {
+    updates.set(name, (updates.get(name) ?? 0) + n);
+    updated += n;
+  }
 
   // Dedupe by signature WITHIN this commit: a repeated list row (e.g. 180
   // SortableItem fibers) shares one signature and must count as ONE commit for
@@ -226,6 +238,7 @@ function onCommit(root: FiberRoot): void {
     commitLog.push({
       atMs: now,
       rendered,
+      updated,
       mounted,
       treeSize,
       initiators: [...perCommit.values()]
@@ -301,6 +314,7 @@ export function startSession(opts?: ProfilerStartOptions): void {
   stats.clear();
   remounts.clear();
   mounts.clear();
+  updates.clear();
   prevPositions = new Map();
   prevSeen = new WeakSet();
   primed = false;

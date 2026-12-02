@@ -19,6 +19,7 @@ import {
   type LiveValueOrigin,
 } from "@plugins/network/plugins/live/core";
 import { withoutWindowFields } from "./window-fields";
+import { keepRowIdentity, newRowIdentity } from "./row-identity";
 import {
   frameStamp,
   objectStamp,
@@ -924,6 +925,10 @@ function usePages<Row, Q, P extends Record<string, string>>(
     [loadRows, limits.step],
   );
 
+  // Rows keep their identity across the tuples a split or merge re-reads
+  // them into (`./row-identity`).
+  const [identity] = useState(newRowIdentity<Row>);
+
   const { result, segments } = useMemo((): {
     result: LivePagesResult<Row>;
     segments: readonly (readonly Row[])[] | null;
@@ -953,7 +958,11 @@ function usePages<Row, Q, P extends Record<string, string>>(
         segments: null,
       };
     }
-    const served = a.entries.map((e) => withoutWindowFields(e.row as Row));
+    const served = keepRowIdentity(
+      identity,
+      a.entries.map((e) => e.id),
+      a.entries.map((e) => withoutWindowFields(e.row as Row)),
+    );
     // The predicted writes drawn over the served rows: a row they move out of
     // this question's filter left out (segments keep the served cut, read
     // only for a tree's ancestors).
@@ -1024,6 +1033,7 @@ function usePages<Row, Q, P extends Record<string, string>>(
     patches,
     source,
     byTuple,
+    identity,
   ]);
 
   // A last page that cannot be paged past, in the plan's own terms (the

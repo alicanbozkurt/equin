@@ -8,10 +8,10 @@ import {
 } from "react";
 import type { JsonlEvent } from "@plugins/conversations/plugins/transcript-source/core";
 
-/** One event of a folded context run, with its index in the visible events. */
+/** One event of a folded context run, with its stable row id. */
 export interface ContextMember {
   event: JsonlEvent;
-  index: number;
+  id: string;
 }
 
 interface HostedValue {
