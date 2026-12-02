@@ -27,8 +27,14 @@ export function startStage2(): void {
     void retryFailed({ calls: true });
   });
   watchClaudeForStatus();
-  watchConfig(mailSortingConfig, () => {
-    notifySortingStatus();
+  // The row reads only the switch of this config: re-read when it moved, not
+  // on the watcher's first call at boot (the row was never served another
+  // value) nor on another field's edit.
+  let enabled: boolean | undefined;
+  watchConfig(mailSortingConfig, (values) => {
+    if (enabled !== undefined && values.enabled !== enabled)
+      notifySortingStatus();
+    enabled = values.enabled;
     // At boot (and when the switch turns on): a message that failed under
     // another ask — this build changed the prompt or the schema — is tried
     // again; then what the last process left queued drains.

@@ -34,19 +34,33 @@ const readWaits = new Map<symbol, string>();
  */
 export function noteReadWait(on: string): () => void {
   const key = Symbol(on);
+  const before = shownReadWait();
   readWaits.set(key, on);
-  notifySortingStatus();
+  if (shownReadWait() !== before) notifySortingStatus();
   return () => {
+    const held = shownReadWait();
     readWaits.delete(key);
-    notifySortingStatus();
+    // Only when the row's text moves: a second lane waiting on the same
+    // quota, or one of two ending, leaves it as it was.
+    if (shownReadWait() !== held) notifySortingStatus();
   };
+}
+
+/** The wait the row shows: the longest-running one (null: none). */
+function shownReadWait(): string | null {
+  const [first = null] = readWaits.values();
+  return first;
 }
 
 /** What the "Mail sorting" health row shows. */
 async function status(): Promise<MailSortingStatus> {
   if (!sortingEnabled()) return { kind: "off" };
-  const [readWait = null] = readWaits.values();
-  return { kind: "on", ...(await sortingCounts()), claudeBlocked, readWait };
+  return {
+    kind: "on",
+    ...(await sortingCounts()),
+    claudeBlocked,
+    readWait: shownReadWait(),
+  };
 }
 
 export function blockReason(kind: string): string {

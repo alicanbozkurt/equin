@@ -163,23 +163,30 @@ export const mailSortingRetryFailedJob = defineJob({
   },
 });
 
-/** Start (or keep) the drain: one pending run at most. */
+/**
+ * Messages were just queued for the model: start (or keep) the drain — one
+ * pending run at most — and re-read the health row, whose waiting count moved.
+ */
 export async function kickModel(): Promise<void> {
   await mailSortingModelJob.enqueue({});
   notifySortingStatus();
 }
 
-/** Start (or keep) new mail's lane. */
+/** Messages were just queued in new mail's lane: start (or keep) it, and re-read the row. */
 export async function kickModelNew(): Promise<void> {
   await mailSortingModelNewJob.enqueue({});
   notifySortingStatus();
 }
 
-/** At boot (and when the switch turns on): what the last process left queued is sorted. */
+/**
+ * At boot (and when the switch turns on): what the last process left queued
+ * is sorted. Nothing was queued here, so the row is not re-read: a re-read
+ * at every boot read the same counts again (report-1796253420-rkr87a).
+ */
 export async function kickIfQueued(): Promise<void> {
   if (!sortingEnabled()) return;
-  if (await anyQueued("new")) await kickModelNew();
-  if (await anyQueued("old")) await kickModel();
+  if (await anyQueued("new")) await mailSortingModelNewJob.enqueue({});
+  if (await anyQueued("old")) await mailSortingModelJob.enqueue({});
 }
 
 /**
