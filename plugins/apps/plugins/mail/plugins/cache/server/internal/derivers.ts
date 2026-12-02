@@ -33,7 +33,11 @@ export type MailLearnedBy = "sync" | "read";
  *   `arrived`: the message ids the change sync sees for the first time
  *   (none the cache's stored summary of the thread held; empty for any other
  *   read) — a deriver may hold that new mail back from every window while it
- *   works on it (`MailDerivedRow.held`).
+ *   works on it (`MailDerivedRow.held`). Answers `{ othersMoved: true }`
+ *   when what it wrote moved the columns of threads OTHER than these
+ *   (unsubscribe's counts are per sender): the cache then re-reads every
+ *   open window, since its notify of the written threads reaches only the
+ *   windows that can hold them (`mailCache.touched`).
  * - `rows(accountId, summaries)` — the derived columns of these threads, by
  *   thread id. A thread it leaves out reads null in every column.
  */
@@ -52,7 +56,7 @@ export type MailRowDeriver = {
     accountId: string,
     summaries: readonly ThreadSummary[],
     ctx: { arrived: ReadonlySet<string> },
-  ) => Promise<void>;
+  ) => Promise<void | { othersMoved: boolean }>;
   rows: (
     accountId: string,
     summaries: readonly ThreadSummary[],

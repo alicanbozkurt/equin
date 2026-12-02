@@ -323,6 +323,19 @@ function isForeignKeyViolation(err: unknown): boolean {
   return false;
 }
 
+/**
+ * Whether `a` comes before `b` in a window's order: newest first, then the
+ * thread id in code-unit order (Postgres' `collate "C"` over ASCII ids).
+ */
+function precedes(
+  a: { at: Date; id: string },
+  b: { at: Date; id: string },
+): boolean {
+  const d = a.at.getTime() - b.at.getTime();
+  if (d !== 0) return d > 0;
+  return a.id < b.id;
+}
+
 /** A cut key `[at ISO text, thread id]`, decoded. */
 function cutOf(key: LiveCutKey): { at: Date; id: string } {
   const [at, id] = key;
@@ -1804,8 +1817,14 @@ export function createMailCache(deps: MailCacheDeps) {
     // Where new message ids first appear: each deriver hears them in the
     // same step (Mail v2 sorting's stage 1), before the caller answers or
     // notifies.
-    for (const d of derivers())
-      await d.summarized?.(accountId, found, { arrived });
+    let othersMoved = false;
+    for (const d of derivers()) {
+      const effect = await d.summarized?.(accountId, found, { arrived });
+      if (effect?.othersMoved === true) othersMoved = true;
+    }
+    // A deriver whose columns of OTHER threads moved with these summaries
+    // (unsubscribe's per-sender counts): any open window may show one.
+    if (othersMoved) deps.notifyThreads();
     summaryEvictions.trigger(accountId);
   }
 
@@ -3421,6 +3440,98 @@ export function createMailCache(deps: MailCacheDeps) {
     return { held: true, rows: await answer(a, qr, w, residual, false) };
   }
 
+  /**
+   * Which of these open windows a change to `ids` reached (`mail.threads`'
+   * `touched`): a changed thread that is now a member of the window's query
+   * inside its range — after its `after` cut, up to its `until`, and no
+   * further than `end` (the furthest last row its full answers reached; null:
+   * it reaches the range's end). The live layer already re-reads a window
+   * whose answers held a changed thread (it left, or changed in place) and
+   * asks about the rest only. Conservative where the
+   * cache cannot say from its members alone: a window it holds no query for,
+   * whose filter it cannot compile, or with a residual (a member in range is
+   * reached whether or not it passes) reads as reached. One members query for
+   * every window. Without it, every thread change — an enrichment, a sort, a
+   * triage op's confirmation — re-read every open window: 9 of 10 recomputes
+   * changed nothing (report-1796235840-dq2qk4).
+   */
+  async function touched(
+    ids: readonly string[],
+    windows: readonly { q: MailWindowQuery; end: MailThreadRow | null }[],
+  ): Promise<boolean[]> {
+    const reached = windows.map(() => true);
+    const held = await heldAccountRow(eligibleProviders());
+    if (held === null || ids.length === 0) return reached;
+    const { row, definition } = held;
+    const mailboxes = await cachedMailboxes(row.id);
+    if (mailboxes.length === 0) return reached;
+    const queryOf = windows.map((w): string | null | "nothing" => {
+      const split = splitWindowWhere(w.q);
+      if (split.kind === "mixed") return null;
+      const compiled = definition.compileQuery(split.provider as MailQuery, {
+        mailboxes,
+      });
+      if (compiled.kind === "refused") return null;
+      if (compiled.kind === "nothing") return "nothing";
+      return compiled.providerQuery;
+    });
+    const providerQueries = [
+      ...new Set(
+        queryOf.filter((x): x is string => x !== null && x !== "nothing"),
+      ),
+    ];
+    const m = _mailQueryMembers;
+    const q = _mailQueries;
+    const members =
+      providerQueries.length === 0
+        ? []
+        : await db
+            .select({
+              providerQuery: q.providerQuery,
+              threadId: m.threadId,
+              at: m.at,
+            })
+            .from(q)
+            .leftJoin(
+              m,
+              and(
+                eq(m.queryId, q.queryId),
+                sql`${m.threadId} = any(${sql.param([...ids])}::text[])`,
+              ),
+            )
+            .where(
+              and(
+                eq(q.accountId, row.id),
+                sql`${q.providerQuery} = any(${sql.param(providerQueries)}::text[])`,
+              ),
+            );
+    // A query the cache holds, with its changed members (none: `[]`).
+    const byQuery = new Map<string, { at: Date; id: string }[]>();
+    for (const r of members) {
+      const list = byQuery.get(r.providerQuery) ?? [];
+      byQuery.set(r.providerQuery, list);
+      if (r.threadId !== null && r.at !== null) {
+        list.push({ at: r.at, id: r.threadId });
+      }
+    }
+    return windows.map((w, i) => {
+      const pq = queryOf[i]!;
+      if (pq === "nothing") return false;
+      if (pq === null) return true;
+      const changed = byQuery.get(pq);
+      if (changed === undefined) return true;
+      const end = w.end === null ? null : { at: w.end.date, id: w.end.id };
+      const after = w.q.after ? cutOf(w.q.after) : null;
+      const until = w.q.until ? cutOf(w.q.until) : null;
+      return changed.some(
+        (k) =>
+          (after === null || precedes(after, k)) &&
+          (until === null || !precedes(until, k)) &&
+          (end === null || !precedes(end, k)),
+      );
+    });
+  }
+
   async function rows(ids: readonly string[]): Promise<MailThreadRow[]> {
     const a = await account();
     if (ids.length === 0) return [];
@@ -4008,6 +4119,7 @@ export function createMailCache(deps: MailCacheDeps) {
     window,
     held,
     rows,
+    touched,
     mailboxes,
     thread,
     threadContent,

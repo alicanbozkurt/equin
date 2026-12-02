@@ -253,6 +253,9 @@ export const mailThreadsServed = serveCollection(mailThreads, {
   changes: "notified",
   reads: mailCacheReads,
   window: (q, read) => mailCache.window(q, read),
+  // A thread's change re-reads only the windows it can reach: the one it was
+  // in (the live layer's own check) and any it now lies in.
+  touched: (ids, windows) => mailCache.touched(ids, windows),
   rows: (ids) => mailCache.rows(ids),
   keyText: { date: (d: Date) => d.toISOString() },
   // ONE watcher for every open mail view: the fallback tick runs while any

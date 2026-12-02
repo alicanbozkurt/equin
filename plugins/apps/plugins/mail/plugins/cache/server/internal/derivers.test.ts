@@ -155,8 +155,11 @@ function harness(
   held: ReadonlySet<string> = new Set(),
   candidates?: readonly string[],
   archived: readonly string[] = [],
+  othersMoved = false,
 ) {
   const f = createFakeMailProvider({ threads: mailbox(archived) });
+  /** Every `notifyThreads` call's ids (`undefined`: any thread). */
+  const notified: (readonly string[] | undefined)[] = [];
   const heard: ThreadSummary[] = [];
   const learned: string[] = [];
   // The test deriver: a thread whose message carries a List-Id is in "code"
@@ -168,6 +171,7 @@ function harness(
     summarized: async (_account, summaries, ctx) => {
       heard.push(...summaries);
       learned.push(...ctx.arrived);
+      return { othersMoved };
     },
     rows: async (_account, summaries) =>
       new Map<string, Partial<MailDerivedRow>>(
@@ -193,7 +197,9 @@ function harness(
     db: t.db,
     providers: () => ({ all: [f.definition], chosen: null }),
     refuse: (c, message) => mailThreads.refuse(c, message),
-    notifyThreads: () => {},
+    notifyThreads: (ids) => {
+      notified.push(ids);
+    },
     notifyMailboxes: () => {},
     notifyStatus: () => {},
     changeSignal: () => ({
@@ -210,7 +216,7 @@ function harness(
     derivers: () => [deriver],
   });
   open.push({ settle: () => cache.settled() });
-  return { f, cache, heard, learned };
+  return { f, cache, heard, learned, notified };
 }
 
 const win = (where: Filter, limit: number): MailWindowQuery => ({
@@ -219,6 +225,18 @@ const win = (where: Filter, limit: number): MailWindowQuery => ({
 });
 
 describe("mail cache: row derivers and the residual", () => {
+  test("a deriver whose write moved OTHER threads' columns re-reads every window; one that did not, none", async () => {
+    // Unsubscribe's counts are per sender: a thread's write moves the row of
+    // every thread of its sender, which no notify of the written ids reaches
+    // (`touched` narrows a thread's notify to the windows that can hold it).
+    const moved = harness(new Set(), undefined, [], true);
+    await moved.cache.window(win(inbox, 5));
+    expect(moved.notified).toContain(undefined);
+    const still = harness(new Set(), undefined, [], false);
+    await still.cache.window(win(inbox, 5));
+    expect(still.notified).not.toContain(undefined);
+  });
+
   test("every summary the cache reads reaches the deriver, list headers included", async () => {
     const h = harness();
     await h.cache.window(win(inbox, 5));

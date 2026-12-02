@@ -58,7 +58,8 @@ import {
   type LiveExternalPreloadWindows,
   type LivePreloadedTuple,
 } from "./preload-windows";
-import type { LiveCutKey } from "./row-key";
+import { LIVE_ROW_KEY, type LiveCutKey } from "./row-key";
+import { compareKeyParts } from "./key-order";
 
 // The ONE serving code path every host of the live API runs — the Bun server
 // (`network/live/server`), central (`network/live/central`) and any other
@@ -485,7 +486,46 @@ export type ServeExternalWindowOptions<
   preloadWindows?: LiveExternalPreloadWindows<Row, F, S>;
   all?: never;
 } & CountOption<Cn> &
-  KeyTextOption<Row, S>;
+  KeyTextOption<Row, S> &
+  TouchedOption<Row, S, C>;
+
+/**
+ * One held window a `notify({ ids })` asks the source about (`touched`): its
+ * query and how far down its range its answers have reached — `end`, the
+ * furthest last row of any full answer since it was held, or null when an
+ * answer was short of `q.limit` (it reaches the range's end). Asked only for
+ * a window that is not loading and none of whose answers since it was held
+ * holds a changed id — those re-read without asking. (Every answer, not the
+ * last: the one its readers were sent may be an earlier one — two loads in
+ * flight, or a read its subscribers were not sent.)
+ */
+export interface LiveTouchedWindow<Row, S extends string> {
+  q: LiveDecodedQuery<S>;
+  end: Row | null;
+}
+
+/**
+ * `touched(ids, windows)` — on a `"notified"` window collection, which held
+ * windows a change to `ids` can still reach, one boolean per window, in
+ * order: true when a changed row NOW belongs inside the window's range (it
+ * entered — after `q.after`, up to `q.until`, and no further than `end`).
+ * A window whose answers held a changed id (it left or changed in place), one
+ * still loading, and one never answered re-read without asking. Called after the change is visible to the source's reads,
+ * so `notify` only once the write landed. Absent: every window re-reads on
+ * any `notify({ ids })` — one changed row costs a re-read of every open
+ * window (report-1796235840-dq2qk4: 9 of 10 mail windows recomputed for
+ * nothing). A throw re-reads every window asked, then surfaces.
+ */
+type TouchedOption<Row, S extends string, C> = ServedFor<
+  C,
+  {
+    touched?: (
+      ids: readonly string[],
+      windows: readonly LiveTouchedWindow<Row, S>[],
+    ) => Answer<readonly boolean[]>;
+  },
+  { touched?: never }
+>;
 
 /** An external `all` collection's answers: every row, in the declared order. */
 export type ServeExternalAllOptions<
@@ -528,9 +568,11 @@ export interface ServedExternalResource<T, P extends ResourceParams> {
  * A change to tell a `"notified"` external collection of: nothing (every
  * subscribed tuple of every minted resource re-reads), or the ids of the rows
  * that changed — then a `:rows` tuple re-reads only when its id set holds one
- * of them, while every window, `all`, `:groups` and `:count` tuple still
- * re-reads (a changed row may enter or leave any of them; only the source
- * could say which). A re-read that changes nothing ships an empty delta.
+ * of them, a window only when its last answer holds one or the source's
+ * `touched` says one entered it (without `touched`: every window), while
+ * every `all`, `:groups` and `:count` tuple still re-reads (a changed row may
+ * enter or leave any of them). A re-read that changes nothing ships an empty
+ * delta.
  */
 export interface LiveCollectionChange {
   ids: readonly string[];
@@ -731,6 +773,12 @@ export interface AnyExternalCollectionOptions {
       q: LiveDecodedQuery<string>,
     ) => Answer<{ held: true; rows: readonly unknown[] } | { held: false }>;
   };
+  // A method: each window overload's `touched` takes its own row type, which
+  // the erased view must accept (method parameters are bivariant).
+  touched?(
+    ids: readonly string[],
+    windows: readonly LiveTouchedWindow<unknown, string>[],
+  ): Answer<readonly boolean[]>;
   whileSubscribed?: (notify: LiveCollectionNotify) => StopFn | Promise<StopFn>;
   throttleMs?: number;
 }
@@ -772,12 +820,41 @@ function checkCollectionChanges(
   return changes as LiveCollectionChanges;
 }
 
+/**
+ * How many ids a held window's answers may have named before it stops being
+ * narrowed (every notify re-reads it): a long-held page with mail flowing
+ * through it keeps memory bounded.
+ */
+const SEEN_MAX = 2000;
+
 /** One registered resource and, on a `"notified"` collection, the tuples subscribed to it now. */
 interface Registered {
   resource: ExternalResource<unknown, ResourceParams>;
   held: Map<string, ResourceParams>;
   /** A `:rows` tuple's ids — what a `notify({ ids })` narrows by. */
   idsOf?: (params: ResourceParams) => readonly string[];
+  /** A window's narrowing by its last answer and the source's `touched`. */
+  narrow?: WindowNarrowing;
+}
+
+/**
+ * How a window resource narrows a `notify({ ids })`: `ask` answers null when
+ * the tuple re-reads at once (loading, never answered, or its last answer
+ * holds a changed id), else the window to ask `touched` about. `hold` /
+ * `release` follow the tuple's subscription, so only held tuples keep a last
+ * answer.
+ */
+export interface WindowNarrowing {
+  hold(params: ResourceParams): void;
+  release(params: ResourceParams): void;
+  ask(
+    params: ResourceParams,
+    ids: ReadonlySet<string>,
+  ): LiveTouchedWindow<unknown, string> | null;
+  touched: (
+    ids: readonly string[],
+    windows: readonly LiveTouchedWindow<unknown, string>[],
+  ) => Answer<readonly boolean[]>;
 }
 
 /**
@@ -817,6 +894,7 @@ export function externalCollectionRegistrar(
   register: <T, P extends ResourceParams>(
     define: (common: ExternalCollectionCommon) => ExternalResource<T, P>,
     idsOf?: (params: ResourceParams) => readonly string[],
+    narrow?: WindowNarrowing,
   ) => ServedExternalResource<T, P>;
   seal: () => ServedExternalBase & {
     notify?: (change?: LiveCollectionChange) => void;
@@ -911,6 +989,7 @@ export function externalCollectionRegistrar(
   const register = <T, P extends ResourceParams>(
     define: (common: ExternalCollectionCommon) => ExternalResource<T, P>,
     idsOf?: (params: ResourceParams) => readonly string[],
+    narrow?: WindowNarrowing,
   ): ServedExternalResource<T, P> => {
     // The subscribe hooks tracking the resource's live tuples — only a
     // `"notified"` collection needs them.
@@ -922,10 +1001,14 @@ export function externalCollectionRegistrar(
               const k = tupleKey(params);
               if (held.has(k)) return;
               held.set(k, params);
+              narrow?.hold(params);
               return enter();
             },
             onLastUnsubscribe: (params: ResourceParams) => {
-              if (held.delete(tupleKey(params))) leave();
+              if (held.delete(tupleKey(params))) {
+                narrow?.release(params);
+                leave();
+              }
             },
           }
         : {}),
@@ -939,6 +1022,7 @@ export function externalCollectionRegistrar(
       >,
       held,
       ...(idsOf !== undefined ? { idsOf } : {}),
+      ...(narrow !== undefined && notified ? { narrow } : {}),
     });
     return {
       key: resource.key,
@@ -970,15 +1054,30 @@ export function externalCollectionRegistrar(
     const notify = (change?: LiveCollectionChange) => {
       const ids = change === undefined ? null : new Set(change.ids);
       for (const r of registered) {
+        const asks: {
+          params: ResourceParams;
+          window: LiveTouchedWindow<unknown, string>;
+        }[] = [];
         for (const params of r.held.values()) {
-          if (
-            ids !== null &&
-            r.idsOf !== undefined &&
-            !r.idsOf(params).some((id) => ids.has(id))
-          ) {
-            continue;
+          if (ids !== null) {
+            if (
+              r.idsOf !== undefined &&
+              !r.idsOf(params).some((id) => ids.has(id))
+            ) {
+              continue;
+            }
+            const window = r.narrow?.ask(params, ids) ?? null;
+            if (window !== null) {
+              asks.push({ params, window });
+              continue;
+            }
           }
           r.resource.notify(params);
+        }
+        if (asks.length > 0 && ids !== null) {
+          // A rejection surfaces as an unhandled one (reported), once every
+          // window asked has re-read.
+          void askTouched(r, [...ids], asks);
         }
       }
     };
@@ -987,6 +1086,43 @@ export function externalCollectionRegistrar(
   };
 
   return { register, seal };
+}
+
+/**
+ * The windows `touched` says a change reached, re-read; every window asked
+ * when it throws or answers the wrong count (then the error surfaces). A
+ * window released meanwhile is not re-read.
+ */
+async function askTouched(
+  r: Registered,
+  ids: readonly string[],
+  asks: readonly {
+    params: ResourceParams;
+    window: LiveTouchedWindow<unknown, string>;
+  }[],
+): Promise<void> {
+  const reread = (params: ResourceParams) => {
+    if (r.held.has(tupleKey(params))) r.resource.notify(params);
+  };
+  let answers: readonly boolean[];
+  try {
+    answers = await r.narrow!.touched(
+      ids,
+      asks.map((a) => a.window),
+    );
+  } catch (err) {
+    for (const a of asks) reread(a.params);
+    throw err;
+  }
+  if (answers.length !== asks.length) {
+    for (const a of asks) reread(a.params);
+    throw new Error(
+      `touched(ids, windows) answered ${answers.length} booleans for ${asks.length} windows.`,
+    );
+  }
+  asks.forEach((a, i) => {
+    if (answers[i] === true) reread(a.params);
+  });
 }
 
 /**
@@ -1043,11 +1179,26 @@ export function compileExternalCollection(
   // Each form takes exactly its answers (tsc); refused for a cast.
   const allowed: readonly string[] = {
     all: ["all"],
-    window: ["window", "groups", "count", "keyText", "preloadWindows"],
+    window: [
+      "window",
+      "groups",
+      "count",
+      "keyText",
+      "preloadWindows",
+      "touched",
+    ],
     lookup: [],
   }[form];
   const stray = (
-    ["window", "all", "groups", "count", "keyText", "preloadWindows"] as const
+    [
+      "window",
+      "all",
+      "groups",
+      "count",
+      "keyText",
+      "preloadWindows",
+      "touched",
+    ] as const
   )
     .filter((f) => opts[f] !== undefined && !allowed.includes(f))
     .map((f) => `\`${f}\``);
@@ -1204,10 +1355,7 @@ export function compileExternalCollection(
       const out = checkedRows(what, answer, q.limit);
       // The key: the order's parts, then the id unless the order names it.
       const named = q.orderBy.some(([c]) => c === collection.id);
-      const dirs: LiveKeyDirection[] = [
-        ...q.orderBy.map(([, d]) => d),
-        ...(named ? [] : (["asc"] as const)),
-      ];
+      const dirs = dirsOf(q);
       return mintRowKeys(
         out,
         (row): LiveCutKey => [
@@ -1223,6 +1371,13 @@ export function compileExternalCollection(
         (detail) => fail(`${what}: ${detail}`),
       );
     };
+    /** A window key's directions: the order's, then the id's unless the order names it. */
+    const dirsOf = (q: LiveDecodedQuery<string>): LiveKeyDirection[] => [
+      ...q.orderBy.map(([, d]) => d),
+      ...(q.orderBy.some(([c]) => c === collection.id)
+        ? []
+        : (["asc"] as const)),
+    ];
     /** One order field's `$key` part: its text, or NULL. */
     const partOf = (row: Record<string, unknown>, field: string) => {
       const value = row[field];
@@ -1243,25 +1398,123 @@ export function compileExternalCollection(
           `pass \`keyText.${field}\`: its exact text, whose code-point order is its order.`,
       );
     };
-    const window = reg.register((common) =>
-      rt.defineExternalResource(descriptor, {
-        // No mode: the window is keyed (its descriptor's `keyed`), sized and
-        // familied by its own codec, as the paged value's pages are.
-        membership: {
-          kind: "window",
-          limitOf: (params) => codec.decode(params).limit,
-          familyOf: (params) => codec.familyOf(params as LiveWindowParams),
-        },
-        loader: async (params: LiveWindowParams, _ctx, run) => {
-          const q = codec.decode(params);
-          return windowRows(
-            "window(q)",
-            q,
-            await windowAnswer!(q, sourceRead(run)),
-          );
-        },
-        ...common,
-      }),
+    // `touched`: each held window's last answer and loads in flight, so a
+    // `notify({ ids })` re-reads only the windows a changed row can reach.
+    const touched = opts.touched;
+    if (touched !== undefined && typeof touched !== "function") {
+      fail("`touched` must be a function `(ids, windows) => boolean[]`.");
+    }
+    /**
+     * Per held window tuple: loads in flight, every id any answer held since
+     * it was held (null: none yet; past `SEEN_MAX`, never narrowed), and the
+     * furthest end an answer reached (`"open"`: one was short of its limit,
+     * or its last row has no key to compare).
+     */
+    const answered = new Map<
+      string,
+      {
+        seen: Set<string> | null;
+        end: Record<string, unknown> | "open" | null;
+      }
+    >();
+    /**
+     * Loads in flight per tuple, held or not: a release and re-hold during a
+     * load must still see it loading (its answer may be what the re-held
+     * subscription is sent).
+     */
+    const inFlight = new Map<string, number>();
+    const record = (
+      a: NonNullable<ReturnType<typeof answered.get>>,
+      q: LiveDecodedQuery<string>,
+      out: readonly Record<string, unknown>[],
+    ) => {
+      if (a.seen === null) a.seen = new Set();
+      for (const row of out) a.seen.add(row[collection.id] as string);
+      const lastRow = out.at(-1);
+      const key = lastRow?.[LIVE_ROW_KEY];
+      if (out.length < q.limit || typeof key !== "string") {
+        a.end = "open";
+        return;
+      }
+      if (a.end === "open") return;
+      const prev = a.end?.[LIVE_ROW_KEY];
+      if (
+        a.end === null ||
+        typeof prev !== "string" ||
+        compareKeyParts(
+          JSON.parse(key) as LiveCutKey,
+          JSON.parse(prev) as LiveCutKey,
+          dirsOf(q),
+        ) > 0
+      ) {
+        a.end = lastRow!;
+      }
+    };
+    const narrow: WindowNarrowing | undefined =
+      touched === undefined
+        ? undefined
+        : {
+            hold: (params) => {
+              answered.set(tupleKey(params), { seen: null, end: null });
+            },
+            release: (params) => {
+              answered.delete(tupleKey(params));
+            },
+            ask: (params, ids) => {
+              const k = tupleKey(params);
+              const a = answered.get(k);
+              if (
+                a === undefined ||
+                (inFlight.get(k) ?? 0) > 0 ||
+                a.seen === null ||
+                a.seen.size > SEEN_MAX ||
+                a.end === null
+              ) {
+                return null;
+              }
+              for (const id of ids) if (a.seen.has(id)) return null;
+              return {
+                q: codec.decode(params as LiveWindowParams),
+                end: a.end === "open" ? null : a.end,
+              };
+            },
+            touched,
+          };
+    const window = reg.register(
+      (common) =>
+        rt.defineExternalResource(descriptor, {
+          // No mode: the window is keyed (its descriptor's `keyed`), sized and
+          // familied by its own codec, as the paged value's pages are.
+          membership: {
+            kind: "window",
+            limitOf: (params) => codec.decode(params).limit,
+            familyOf: (params) => codec.familyOf(params as LiveWindowParams),
+          },
+          loader: async (params: LiveWindowParams, _ctx, run) => {
+            const q = codec.decode(params);
+            // Counted for every load; recorded into the entry held when it
+            // lands (released: dropped; re-held meanwhile: the new one).
+            const k = tupleKey(params);
+            inFlight.set(k, (inFlight.get(k) ?? 0) + 1);
+            try {
+              const out = windowRows(
+                "window(q)",
+                q,
+                await windowAnswer!(q, sourceRead(run)),
+              );
+              const a = answered.get(k);
+              if (a !== undefined) record(a, q, out);
+              return out;
+            } finally {
+              const n = (inFlight.get(k) ?? 1) - 1;
+              if (n === 0) inFlight.delete(k);
+              else inFlight.set(k, n);
+            }
+          },
+          ...common,
+        }),
+      undefined,
+      narrow,
     );
     // `preloadWindows`: the same tuples a reader subscribes, answered from
     // `held(q)` and checked and keyed exactly as `window(q)`'s answer.

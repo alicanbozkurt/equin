@@ -79,6 +79,21 @@ demo mailbox beside Gmail: promo-film did, 2026-11-27, and every
   user). Gmail's `label:Parent` never includes them, so a yes is spelled as
   the sub-labels' ids in the `hasAny`.
 
+## Which open windows a change re-reads (`touched`)
+
+`mail.threads` is notified per thread (a sync step's changed threads, an
+enrichment, a sort, a triage op). A window re-reads only when the change can
+reach it: its last answer holds a changed thread (live's own check), or
+`mailCache.touched` finds a changed thread now a member of the window's
+query inside its range (after its cut, up to its `until`, no further than its
+last row while full) — one `mail_query_members` read per notify. A query the
+cache holds no row for, a filter it cannot compile, or a residual window with
+a member in range reads as reached. Before, every thread change re-read every
+open window (~10 with the Inbox scrolled): on main 2026-12-02 9 of 10
+recomputes changed nothing (report-1796235840-dq2qk4), and each re-read also
+triggered a sync step and a prefetch run (692 window loads, 169 sync steps,
+611 prefetch runs in 5 min, 18:15–18:20 UTC).
+
 ## How a window is answered (`server/internal/engine.ts`)
 
 - **Tables** (`server/internal/tables.ts`, all keyed by account, all left out

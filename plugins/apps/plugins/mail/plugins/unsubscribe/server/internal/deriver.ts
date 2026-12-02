@@ -73,7 +73,7 @@ function candidateOf(s: ThreadSummary): Candidate | null {
 async function recordOpens(
   accountId: string,
   summaries: readonly ThreadSummary[],
-): Promise<void> {
+): Promise<{ othersMoved: boolean } | void> {
   const rows = new Map<string, typeof _mailSenderOpens.$inferInsert>();
   for (const s of summaries)
     for (const m of s.messages) {
@@ -88,7 +88,9 @@ async function recordOpens(
       });
     }
   if (rows.size === 0) return;
-  await db
+  // Only a real change counts: a message new to the counts, or one whose
+  // unread or sender moved (a summary re-written as it was changes nothing).
+  const moved = await db
     .insert(_mailSenderOpens)
     .values([...rows.values()])
     .onConflictDoUpdate({
@@ -97,7 +99,12 @@ async function recordOpens(
         unread: sql`excluded.unread`,
         senderKey: sql`excluded.sender_key`,
       },
-    });
+      setWhere: sql`${_mailSenderOpens.unread} is distinct from excluded.unread or ${_mailSenderOpens.senderKey} is distinct from excluded.sender_key`,
+    })
+    .returning({ messageId: _mailSenderOpens.messageId });
+  // The counts are per SENDER: every thread of these senders shows them,
+  // not only the threads just written.
+  return { othersMoved: moved.length > 0 };
 }
 
 /** How a stored request reads on a row. */
@@ -186,7 +193,7 @@ export const unsubscribeDeriver = defineMailRowDeriver({
   reads: {
     tables: [_mailUnsubscribes, _mailSenderOpens],
     reason:
-      "the opens move only in the summary write the cache notifies; a request moves only through the unsubscribe routes and job, which notify the threads (mailCache.derivedChanged)",
+      "the opens move only in the summary write (recordOpens answers othersMoved when a sender's counts moved, so the cache re-reads every window); a request moves only through the unsubscribe routes and job, which notify the threads (mailCache.derivedChanged)",
   },
   summarized: recordOpens,
   rows: rowsOf,

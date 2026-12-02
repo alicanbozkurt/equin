@@ -160,6 +160,103 @@ describe("serveCollectionOn — a window collection", () => {
     );
   });
 
+  test("notify({ ids }) re-reads a window holding one, and asks `touched` about the rest", async () => {
+    const h = createHarness();
+    const c = windowCollection(key("touched"));
+    const src = source(initial);
+    const asked: { ids: readonly string[]; ends: (string | null)[] }[] = [];
+    let answer = false;
+    const served = serveCollectionOn(h.runtime, c, {
+      source: "external",
+      changes: "notified",
+      keyText,
+      window: (q) => src.window(q.limit),
+      rows: (ids) => src.byIds(ids),
+      touched: (ids, windows) => {
+        asked.push({ ids, ends: windows.map((w) => w.end?.id ?? null) });
+        return windows.map(() => answer);
+      },
+    });
+    const one = c.window.window.encode({ limit: 1 });
+    const three = c.window.window.encode({ limit: 3 });
+    await h.subscribe(c.key, one);
+    await h.subscribe(c.key, three);
+
+    // "c" is in `three`'s answer: it re-reads unasked; `one` ([a]) is asked,
+    // and told no — it does not re-read.
+    let at = src.loads.length;
+    served.notify({ ids: ["c"] });
+    await settle(h);
+    expect(src.loads.slice(at)).toEqual(["window:3"]);
+    expect(asked).toEqual([{ ids: ["c"], ends: ["a"] }]);
+
+    // Told yes, it re-reads.
+    answer = true;
+    at = src.loads.length;
+    served.notify({ ids: ["c"] });
+    await settle(h);
+    expect(src.loads.slice(at).sort()).toEqual(["window:1", "window:3"]);
+
+    // notify() (any row) re-reads every window, asking nothing.
+    const before = asked.length;
+    at = src.loads.length;
+    served.notify();
+    await settle(h);
+    expect(src.loads.slice(at).sort()).toEqual(["window:1", "window:3"]);
+    expect(asked.length).toBe(before);
+  });
+
+  test("a window re-reads for an id ANY of its answers held, not only the last", async () => {
+    // The answer its readers were sent may be an earlier one (two loads in
+    // flight, or a read they were not sent), so every answer counts.
+    const h = createHarness();
+    const c = windowCollection(key("touched-union"));
+    const src = source(initial);
+    let asks = 0;
+    const served = serveCollectionOn(h.runtime, c, {
+      source: "external",
+      changes: "notified",
+      keyText,
+      window: (q) => src.window(q.limit),
+      rows: (ids) => src.byIds(ids),
+      touched: (_ids, windows) => {
+        asks++;
+        return windows.map(() => false);
+      },
+    });
+    const one = c.window.window.encode({ limit: 1 });
+    await h.subscribe(c.key, one);
+    // "a" leaves: the window held it, so it re-reads (now [b]).
+    src.rows.delete("a");
+    served.notify({ ids: ["a"] });
+    await settle(h);
+    // "a" again: no longer in the last answer, but an earlier one held it.
+    const at = src.loads.length;
+    served.notify({ ids: ["a"] });
+    await settle(h);
+    expect(src.loads.slice(at)).toEqual(["window:1"]);
+    expect(asks).toBe(0);
+  });
+
+  test("without `touched`, notify({ ids }) re-reads every window", async () => {
+    const h = createHarness();
+    const c = windowCollection(key("untouched"));
+    const src = source(initial);
+    const served = serveCollectionOn(h.runtime, c, {
+      source: "external",
+      changes: "notified",
+      keyText,
+      window: (q) => src.window(q.limit),
+      rows: (ids) => src.byIds(ids),
+    });
+    await h.subscribe(c.key, c.window.window.encode({ limit: 1 }));
+    await h.subscribe(c.key, c.window.window.encode({ limit: 3 }));
+    const at = src.loads.length;
+    served.notify({ ids: ["c"] });
+    await settle(h);
+    expect(src.loads.slice(at).sort()).toEqual(["window:1", "window:3"]);
+  });
+
   test("groups and a declared count are served through their own answers, checked", async () => {
     const h = createHarness();
     const k = key("groups");

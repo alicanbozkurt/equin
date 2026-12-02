@@ -294,6 +294,56 @@ describe("mail cache: coverage and fill", () => {
   });
 });
 
+describe("mail cache: touched (which open windows a thread change reaches)", () => {
+  test("a window is reached only by a changed thread now in its range", async () => {
+    const h = harness({ threads: inboxThreads(10) });
+    const qa = win({});
+    const a = await h.cache.window(qa);
+    const qb = win({ after: keyOf(a.at(-1)!) });
+    const b = await h.cache.window(qb);
+    expect(ids(a)).toEqual(["t10", "t9", "t8"]);
+    expect(ids(b)).toEqual(["t7", "t6", "t5"]);
+    await settle(h);
+    const open = [
+      { q: qa, end: a.at(-1)! },
+      { q: qb, end: b.at(-1)! },
+    ];
+    // Below both full pages, or in no query: neither is reached.
+    expect(await h.cache.touched(["t3"], open)).toEqual([false, false]);
+    expect(await h.cache.touched(["nope"], open)).toEqual([false, false]);
+    // Inside the second page's range: only it.
+    expect(await h.cache.touched(["t6"], open)).toEqual([false, true]);
+    // New mail lands at the head: the first page is reached, not the second.
+    h.f.deliver("t11", {
+      id: "m11",
+      date: "2026-01-02T08:00:00Z",
+      from: ana,
+      subject: "new",
+    });
+    await h.cache.sync();
+    expect(await h.cache.touched(["t11"], open)).toEqual([true, false]);
+    // A page short of its limit (no end) reaches to the end of the range;
+    // with an end, a member past it is not reached.
+    const qc = win({ after: keyOf(b.at(-1)!), limit: 50 });
+    const c = await h.cache.window(qc);
+    expect(ids(c)).toEqual(["t4", "t3", "t2", "t1"]);
+    expect(await h.cache.touched(["t1"], [{ q: qc, end: null }])).toEqual([
+      true,
+    ]);
+    expect(await h.cache.touched(["t1"], [{ q: qc, end: c[0]! }])).toEqual([
+      false,
+    ]);
+    // A query the cache holds no row for: reached (it cannot say).
+    const starred = win({
+      where: clause("starred", "eq", true) as Filter,
+    });
+    expect(await h.cache.touched(["t1"], [{ q: starred, end: null }])).toEqual([
+      true,
+    ]);
+    await settle(h);
+  });
+});
+
 describe("mail cache: a window nobody is owed any more", () => {
   test("its fill stops at the next provider call, keeping every batch it committed", async () => {
     // task-1795724905-sk9a06: cold views the person had left kept filling

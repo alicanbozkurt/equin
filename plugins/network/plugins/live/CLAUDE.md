@@ -436,9 +436,20 @@ with no same-named column is bound in `columns: { name: (j) => j.base.col }`
     string ids, no duplicates, ≤ `q.limit`, strictly ascending `$key` order
     within `(after, until]`; `keyText.<field>` must give text whose code-point
     order is the field's order.
-  - `notify({ ids })` narrows only `:rows` tuples; every window/`all`/groups/
-    count tuple still re-reads (only the source knows membership). Re-reads are
-    diffed by key.
+  - `notify({ ids })` narrows `:rows` tuples by their id sets, and a window
+    by its last answer plus the source's **`touched(ids, windows)`**
+    (window form, `"notified"` only — tsc; served without a change signal it
+    is never called): a window still loading, never answered, or ANY of
+    whose answers since it was held named a changed id re-reads at once (any,
+    not the last: the answer its readers were sent may be an earlier one);
+    the rest are asked (one call per notify, each window with its `end` — the
+    furthest last row its full answers reached, null once one was short)
+    whether a changed row NOW lies in their range, and only those answering
+    true re-read. Past 2,000 ids seen, a window is no longer narrowed. Without `touched` every
+    window re-reads (Mail: 9 of 10 window recomputes per thread change were
+    no-ops, report-1796235840-dq2qk4). A throwing `touched` re-reads every
+    window asked, then surfaces. Every `all` / groups / count tuple still
+    re-reads. Re-reads are diffed by key.
   - `whileSubscribed` starts ONE watcher for the whole collection (refcounted
     over every tuple of every minted resource). Reference: `infra/jobs`.
   - Exposed fields read their defaults (`$columns: {}`); a source row carrying
