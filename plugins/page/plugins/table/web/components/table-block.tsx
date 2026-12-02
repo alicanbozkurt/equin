@@ -15,6 +15,7 @@ import {
   WideBlock,
   selectableText,
   useBlockActivate,
+  useCaretCueTarget,
   useInnerCaret,
   useSelectionControl,
   type BlockRendererProps,
@@ -252,6 +253,10 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
   // An open cell draws its own ring, a cell selection its own box; the table
   // itself looks the same whether or not you are in it (no block-level tint).
   useInnerCaret(active !== null || shown !== null);
+  // The block-level cue goes on the grid's host, which hugs the table: the
+  // `WideBlock` box around it is column-wide even when resized columns make
+  // the table narrower, and a cue there leaks past the table's edge.
+  const cue = useCaretCueTarget();
 
   const measure = useEventCallback((): TableGeometry | null => {
     const host = hostRef.current;
@@ -547,7 +552,13 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
           // are selected (no cell's editor is open then).
           tabIndex={-1}
           aria-label="Table"
-          className="relative outline-none"
+          className={cn(
+            "relative outline-none",
+            // A content-sized table fills the column (`w-full`); a resized one
+            // is exactly its columns wide, and so is its host.
+            widths !== null && "w-fit max-w-full",
+            cue,
+          )}
           onKeyDown={onGridKey}
           onCopy={onGridCopy}
           onCut={onGridCut}

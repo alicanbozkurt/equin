@@ -672,10 +672,15 @@ tint as `Row.selected`, distinct from the selection band `bg-primary/15`).
 `isFocused`.
 
 **A box whose extent is not the host's takes the cue** (`useCaretCueTarget`):
-`WideBlock` grows past the column-wide host, so the host's ring would cut through
-the widened table and its tint cover only part of it. A claiming box paints the
-same two conditions read off the host's named group (`group/caret-host`:
-`:focus-visible`, `aria-current`); the host paints nothing while claimed.
+a table grows past the column-wide host (`WideBlock`) or stops short of it
+(columns resized narrow), so the host's cue would cut through it or leak past
+it. The box that IS the content's extent claims it (the table's grid host —
+not `WideBlock`, which is never narrower than the column). A claiming box
+paints the same two conditions read off the host's named group
+(`group/caret-host`: `:focus-visible`, `aria-current`), both as RINGS: such a
+box draws its own surfaces, and a tint behind them flattens them (`--accent` is
+`--muted` by default — a tinted table showed every row as a header). The host
+paints nothing while claimed.
 
 **A field inside that holds the caret silences the cue** (`useInnerCaret(inside)`):
 a table's open cell draws its own ring, so the block is not tinted while you type
@@ -2521,6 +2526,7 @@ mint a dangling one.
     - `useBlockEditor`
     - `useBlockFeet`
     - `useBlockPlainText`
+    - `useCaretCueTarget`
     - `useCaretEscape`
     - `useEditorScope`
     - `useFormatToolbar`

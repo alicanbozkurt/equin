@@ -18,8 +18,8 @@
 //      Shift+→ grows the selection, typing over a selected cell replaces its
 //      text — and a drag that leaves the table for the line above becomes a
 //      block range, never a native selection running across the page;
-//   7. the caret cue is painted on the table's widened box, not on the
-//      column-wide host around it;
+//   7. the caret cue is a ring on the table's own box — hugging a table
+//      fitted narrower than the column, never a tint (which hid the header);
 //   8. a table WIDER than the column, block-selected, gets a selection band
 //      covering its whole widened box (not just the column under it), and a
 //      run of "above" + the table is two touching bands: the column-wide one
@@ -303,7 +303,15 @@ await withBrowser(async (h) => {
   );
   await page.keyboard.press("Escape");
 
-  // ---- 7: the caret cue surrounds the widened table ---------------------------
+  // ---- 7: the caret cue is a ring hugging the table, never a tint ----------
+  // Fit the first column to its content, so the table is narrower than the
+  // column (fixed widths) — the cue must still hug the table, not the column.
+  await table.hover();
+  await page
+    .locator('[title="Drag to resize · double-click to fit"]')
+    .first()
+    .dblclick();
+  await table.locator("colgroup").waitFor({ timeout: ELEMENT_TIMEOUT_MS });
   // Escape twice: the cell selected, then the table.
   await table.getByText("apple", { exact: true }).click();
   await page.waitForTimeout(200);
@@ -313,21 +321,51 @@ await withBrowser(async (h) => {
   const cue = await table.evaluate((t) => {
     const host = t.closest("[data-caret-host]");
     const wide = t.closest(".w-max");
-    const bg = (el: Element | null) =>
-      el ? getComputedStyle(el).backgroundColor : "missing";
+    const grid = t.closest('[aria-label="Table"]');
+    const style = (el: Element | null) => (el ? getComputedStyle(el) : null);
+    const width = (el: Element | null) =>
+      el ? Math.round(el.getBoundingClientRect().width) : -1;
     return {
       current: host?.getAttribute("aria-current") ?? null,
-      host: bg(host),
-      wide: bg(wide),
+      hostBg: style(host)?.backgroundColor ?? "missing",
+      wideBg: style(wide)?.backgroundColor ?? "missing",
+      gridBg: style(grid)?.backgroundColor ?? "missing",
+      gridRing: style(grid)?.boxShadow ?? "missing",
+      headerBg: style(t.querySelector("th"))?.backgroundColor ?? "missing",
+      bodyBg: style(t.querySelector("td"))?.backgroundColor ?? "missing",
+      table: width(t),
+      grid: width(grid),
+      wide: width(wide),
     };
   });
+  const clear = "rgba(0, 0, 0, 0)";
   r.eq("7a: the caret is on the table", cue.current, "true");
-  r.eq("7b: the column-wide host paints no tint", cue.host, "rgba(0, 0, 0, 0)");
+  r.eq("7b: the column-wide host paints no tint", cue.hostBg, clear);
+  r.eq("7c: the widened box paints no tint", cue.wideBg, clear);
+  r.eq("7d: the table's own box paints no tint", cue.gridBg, clear);
   r.ok(
-    `7c: the widened box carries the tint (got ${cue.wide})`,
-    cue.wide !== "rgba(0, 0, 0, 0)" && cue.wide !== "missing",
+    `7e: the header still reads apart from the body (header ${cue.headerBg}, body ${cue.bodyBg})`,
+    cue.headerBg !== cue.bodyBg,
+  );
+  r.ok(
+    `7f: the table's own box carries the ring (got ${cue.gridRing})`,
+    cue.gridRing !== "none" && cue.gridRing !== "missing",
+  );
+  r.ok(
+    `7g: a fitted table is narrower than the column (table ${cue.table}px, box ${cue.wide}px)`,
+    cue.table < cue.wide - 20,
+  );
+  r.ok(
+    `7h: the ringed box hugs the table (box ${cue.grid}px, table ${cue.table}px)`,
+    Math.abs(cue.grid - cue.table) <= 1,
   );
   await snap(page, out, "cue");
+  // Back to content-sized for phase 8 (the fit is one undo step).
+  await page.keyboard.press("Meta+z");
+  await table
+    .locator("colgroup")
+    .waitFor({ state: "detached", timeout: ELEMENT_TIMEOUT_MS });
+  await page.keyboard.press("Escape");
 
   // ---- 8: the selection band surrounds a widened table ------------------------
   const longCell = "a very long cell that keeps going ".repeat(4).trim();

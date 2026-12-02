@@ -51560,6 +51560,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useBlockEditor`
           - `useBlockFeet`
           - `useBlockPlainText`
+          - `useCaretCueTarget`
           - `useCaretEscape`
           - `useEditorScope`
           - `useFormatToolbar`
@@ -53249,8 +53250,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`table`** — Table block type: a GFM pipe table edited in place like Notion's — click a cell and type, Tab between cells, grips to move / duplicate / delete rows and columns, insert points, add bars and column resizing (widths are display-only data, never in the markdown). Table block type: registers its `data` schema (column alignment, header cells, body rows) at the server write boundary.
       - Web:
         - Contributes: `Editor.Block` "table" → `TableBlock`
-        - Uses: 28 symbols — full list in [`plugins/page/plugins/table/REFERENCE.md`](../plugins/page/plugins/table/REFERENCE.md)
-          - `page/editor` ×12
+        - Uses: 29 symbols — full list in [`plugins/page/plugins/table/REFERENCE.md`](../plugins/page/plugins/table/REFERENCE.md)
+          - `page/editor` ×13
           - `primitives/css/coords` ×4
           - `primitives/css/control-panel` ×2
           - `primitives/latest-ref` ×2

@@ -4,7 +4,6 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { wideBlockMax } from "../internal/page-column";
 import { useSurfaceWidth } from "../internal/surface-width";
 import { useReportRowOverhang } from "./row-overhang";
-import { useCaretCueTarget } from "./void-caret";
 
 /**
  * A block whose content may be wider than the reading column — a table with
@@ -22,11 +21,12 @@ import { useCaretCueTarget } from "./void-caret";
  * `relative` so an overlay pinned to the block (a hover button) pins to the
  * widened box, not to the column under it.
  *
- * In the editor it also takes the CARET CUE (`useCaretCueTarget`): the host
- * around a void block is column-wide, so its ring and tint would cut through
- * the widened content instead of surrounding it. And it reports how far it
- * overhangs the column to its row (`useReportRowOverhang`), so a block selection's band
- * surrounds the widened box rather than covering only the column under it.
+ * It reports how far it overhangs the column to its row
+ * (`useReportRowOverhang`), so a block selection's band surrounds the widened
+ * box rather than covering only the column under it. It does NOT take the
+ * caret cue: this box is never narrower than the column (`min-w-full`), so a
+ * cue here leaks past content that is — a table whose columns were resized
+ * narrow. The content's own box claims it (`useCaretCueTarget`).
  */
 export function WideBlock({
   children,
@@ -35,7 +35,6 @@ export function WideBlock({
   children: ReactNode;
   className?: string;
 }) {
-  const cue = useCaretCueTarget();
   const surfaceWidth = useSurfaceWidth();
   const column = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -45,7 +44,7 @@ export function WideBlock({
     <div ref={column} className="grid grid-cols-1 justify-items-center">
       <div
         ref={box}
-        className={cn("relative w-max min-w-full", cue, className)}
+        className={cn("relative w-max min-w-full", className)}
         style={{ maxWidth: wideBlockMax(surfaceWidth) }}
       >
         {children}

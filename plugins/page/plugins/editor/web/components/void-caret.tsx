@@ -303,18 +303,26 @@ const InnerCaretContext = createContext<HoldInnerCaret | null>(null);
  * read off the host through its named group — DOM focus from its
  * `:focus-visible`, the editor's caret from its `aria-current` — so the box
  * can never disagree with the host it stands in for.
+ *
+ * Both are RINGS here, never the host's `bg-accent` tint. A box that claims the
+ * cue draws its own surfaces (a table's header fill, its cell borders), and a
+ * fill behind them flattens them: `--accent` is `--muted` in the default
+ * palette, so a tinted table showed every row as a header. The ring keeps the
+ * box square — it hugs the box's own edges.
  */
 const CLAIMED_CUE =
-  "rounded-md group-focus-visible/caret-host:ring-3 group-focus-visible/caret-host:ring-ring/50 group-aria-[current=true]/caret-host:bg-accent";
+  "group-aria-[current=true]/caret-host:ring-1 group-aria-[current=true]/caret-host:ring-ring/50 group-focus-visible/caret-host:ring-3 group-focus-visible/caret-host:ring-ring/50";
 
 /**
  * Paint the caret cue on THIS box rather than on the host around the block.
  *
- * For a box whose visual extent is not the host's: a `WideBlock` grows past the
- * reading column (centered on it), so a cue on the column-wide host shows as a
- * ring cutting through the middle of the table, and a tint covering only part
- * of it. Returns the class to put on the box; `undefined` outside a caret host
- * (a read-only surface, a `caret: "renderer"` block), where there is no cue.
+ * For a box whose visual extent is not the host's: a table grows past the
+ * reading column (`WideBlock`, centered on it) or stops short of it (columns
+ * resized narrow), so a cue on the column-wide host shows as a ring cutting
+ * through the table, or one leaking past its edge. Put it on the box that IS
+ * the content's extent. Returns the class to put on the box; `undefined`
+ * outside a caret host (a read-only surface, a `caret: "renderer"` block), where
+ * there is no cue.
  */
 export function useCaretCueTarget(): string | undefined {
   const cue = useContext(CaretCueContext);
