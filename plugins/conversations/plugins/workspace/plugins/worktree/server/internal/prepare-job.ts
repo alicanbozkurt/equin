@@ -22,6 +22,7 @@ import {
   processStartStamp,
 } from "@plugins/packages/plugins/sleep-clock/core";
 import { checkoutProgress } from "./tables-checkout-progress";
+import { PREPARE_BACKPRESSURE_EXITS } from "./prepare-wait";
 
 // The checkout's transcript, at `logs/worktree-prepare.jsonl` of the backend
 // that supervises it (its only writer, tailing the child's output).
@@ -42,7 +43,9 @@ const prepareLog = defineLogSink({
  * a second request for the same checkout loses its claim while one runs, and
  * it is how the spawn finds the run it waits on (`latestSupervisedRun`).
  * `runAttempts` stays 1: the spawn owns the retry ladder (a re-request), and a
- * failed run dead-letters here — loud, beside the spawn's own report.
+ * failed run dead-letters here — loud, beside the spawn's own report — except
+ * a back-pressure exit (`PREPARE_BACKPRESSURE_EXITS`), which the spawn waits
+ * out and re-requests, and is loud about itself once its budget is spent.
  */
 export const worktreePrepareJob = defineSupervisedJob({
   name: "worktree.prepare",
@@ -67,6 +70,10 @@ export const worktreePrepareJob = defineSupervisedJob({
   // holding nothing. Its row is open meanwhile, so the spawn keeps waiting on
   // it (`prepareWorktree`) — a queued checkout is not a failed one.
   admission: "worktree-prepare",
+  // Back-pressure the spawn waits out and requests again (`prepareWorktree`),
+  // failing loudly itself once its budget is spent: a verdict here, so the
+  // run is not dead-lettered as a failed checkout beside the spawn's retry.
+  verdictExits: PREPARE_BACKPRESSURE_EXITS,
   // No signal: the child is bounded by git's own timeouts and install's, and
   // nothing else holds it.
   async run({ attemptId, path, conversationId }, { log }) {

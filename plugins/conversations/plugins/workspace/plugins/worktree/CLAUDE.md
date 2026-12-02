@@ -15,7 +15,11 @@ deploy. So `prepare` never makes it:
   `run` body, built-in ledger, `lock: attemptId`: the child runs `setupWorktree`
   (spare claim or cold add, the convergence of a cut-off one, the frozen
   install). `onEnded` on exit 0 enqueues the spare refill. A failed run
-  dead-letters (built-in-ledger policy). Transcript: the `worktree-prepare` log
+  dead-letters (built-in-ledger policy), except a back-pressure exit
+  (`PREPARE_BACKPRESSURE_EXITS`: 75, 79): the job's `verdictExits` are the
+  same list the spawn's waiter re-requests on, so a run the spawn retries is
+  never also dead-lettered (a run started by main's outgoing backend just
+  before a switch boots after the new schema and exits 79). Transcript: the `worktree-prepare` log
   channel. **Bounded host-wide**: `admission: "worktree-prepare"` (a host pool of
   4) — a child waits for a slot before it boots, so a launch storm queues its
   checkouts as idle processes instead of booting them all against the shared
@@ -56,7 +60,8 @@ deploy. So `prepare` never makes it:
   slot). Up to 3 requests, then a `NonRetryableError` carrying the last run's
   recorded error, which the spawn records (`conversation-spawn-failed`).
   A run that exited EX_TEMPFAIL (75: its database connection was refused
-  because the database was full) is back-pressure, not a failure: a durable
+  because the database was full) or 79 (its database was not set up for its
+  code) is back-pressure, not a failure: a durable
   pause (15 s doubling, capped at 2 min) and a re-request
   (`prepare:retry:<n>`) from its own budget of 8 (~12 min), never spending one
   of the 3 — a storm must not use up the launch, whose auto-start marker was

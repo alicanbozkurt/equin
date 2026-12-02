@@ -24,6 +24,7 @@ import {
   isNonRetryableError,
   NonRetryableError,
 } from "@plugins/infra/plugins/jobs/server";
+import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { LogChannel } from "@plugins/primitives/plugins/log-channels/server";
@@ -164,6 +165,19 @@ describe("applyFailurePolicy", () => {
         }),
       ),
     ).toBeInstanceOf(Error);
+  });
+
+  test("a dead-letter's subject is how the run ended, so two causes are two report rows", () => {
+    const failure = { errorMessage: "boom", retryable: null, cancelled: false };
+    const subjectOf = (terminal: RunTerminal) =>
+      crashFieldsOf(
+        thrown(() =>
+          applyFailurePolicy({ ...base, terminal, attempt: 3, failure }),
+        ),
+      ).scope;
+    expect(subjectOf(ended(1))).toBe("exit 1");
+    expect(subjectOf(ended(79))).toBe("exit 79");
+    expect(subjectOf(ended(143, "TERM"))).toBe("killed by TERM");
   });
 
   test("a retryable failure before the last attempt retries — and again on replay", () => {

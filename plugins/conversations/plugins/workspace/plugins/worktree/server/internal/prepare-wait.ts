@@ -30,6 +30,24 @@ import {
  */
 export const PREPARE_WAIT_MS = 30_000;
 
+/**
+ * The exits of a prepare run that are back-pressure, not a failed checkout:
+ * the child's database refused its connection because it was full
+ * (EX_TEMPFAIL), or was not set up for the child's code (a deploy in flight,
+ * or — when a backend main is leaving spawned it just before the switch —
+ * code main has moved past). The spawn waits each out and requests again
+ * (`prepareWorktree`), failing loudly on its own once
+ * {@link MAX_TEMPFAIL_REQUESTS} are spent. The same list is the job's
+ * `verdictExits`, so the job never dead-letters a run its one consumer
+ * re-requests — they read one fact (report-1796065404-z3pzmd: a run spawned by
+ * main's outgoing backend 1 s before the switch dead-lettered as "failed"
+ * while the spawn re-requested it and launched its agent 18 s later).
+ */
+export const PREPARE_BACKPRESSURE_EXITS: readonly number[] = [
+  SUPERVISED_EXIT_TEMPFAIL,
+  SUPERVISED_EXIT_SCHEMA_NOT_READY,
+];
+
 /** How many prepare runs one spawn requests before it gives up. */
 export const MAX_PREPARE_REQUESTS = 3;
 
@@ -221,8 +239,8 @@ export async function prepareWorktree(
     }
     if (
       ours &&
-      (run.exitCode === SUPERVISED_EXIT_TEMPFAIL ||
-        run.exitCode === SUPERVISED_EXIT_SCHEMA_NOT_READY)
+      run.exitCode !== null &&
+      PREPARE_BACKPRESSURE_EXITS.includes(run.exitCode)
     ) {
       // Back-pressure, not a failed checkout: the child could not get a
       // database connection, or its database was not set up for its code yet

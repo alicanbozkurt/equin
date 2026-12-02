@@ -11,6 +11,7 @@ import {
   SUPERVISED_EXIT_TEMPFAIL,
   type RunTerminal,
 } from "../../core";
+import { SubjectError } from "@plugins/packages/plugins/error-subject/core";
 import type { UnfinishedRun } from "./run/registry";
 import { _supervisedJobRuns, SUPERVISED_JOB_RUNS_INFLIGHT_UQ } from "./tables";
 import { readRunError, readTranscriptEnd } from "./run/tail";
@@ -441,9 +442,22 @@ export function applyFailurePolicy(args: {
         ? "its database was not set up for its code, and no serving backend set it up while it waited (schema not ready) — see the transcript"
         : (args.failure.errorMessage ??
           "killed or crashed before recording an error — see the transcript");
+  // One throw site for every job's failed run, so its frames are the same
+  // whatever the cause: the cause (how the run ended — exit status or signal)
+  // is the error's subject, so one job's exit 1 and its exit 79 land on two
+  // report rows, and a fix of one is not marked regressed by the other
+  // (report-1796065404-z3pzmd).
   throw new NonRetryableError(
     `[supervised-job] ${args.jobName}: run ${args.runId} ${ended} on attempt ` +
       `${args.attempt}/${args.runAttempts}` +
       `${args.failure.retryable === false ? " (not retryable)" : ""}: ${why}`,
+    {
+      cause: new SubjectError(why, {
+        subject:
+          terminal.signalCode !== null
+            ? `killed by ${terminal.signalCode}`
+            : `exit ${String(terminal.exitCode)}`,
+      }),
+    },
   );
 }
