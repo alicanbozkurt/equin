@@ -27,6 +27,7 @@ import {
   type MailSenderRule,
 } from "../../core";
 import { MailSorting } from "./rules-slot";
+import { memoFingerprint } from "./model-input";
 import { _mailMessageSorts, _mailSenderMemo, _mailSenderRules } from "./tables";
 import { notifySortsQueued, scheduleHoldDeadline } from "./hold";
 
@@ -95,6 +96,8 @@ export async function sortNew(
         and(
           eq(_mailSenderMemo.accountId, accountId),
           inArray(_mailSenderMemo.senderKey, keys),
+          // A memo learnt under another prompt (another bundle set) is not read.
+          eq(_mailSenderMemo.taughtUnder, memoFingerprint()),
         ),
       ))
       memos.set(r.senderKey, r);

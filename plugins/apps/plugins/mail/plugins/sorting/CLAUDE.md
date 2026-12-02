@@ -1,8 +1,9 @@
 # mail/sorting
 
-Mail v2 sorting: each received message is sorted ONCE into a bundle (Code,
-Going out, Reading, Purchases, Money, Account & security, Social, Updates —
-or a Gmail label acting as one) or as needing you. Design:
+Mail v2 sorting: each received message is sorted ONCE into a bundle (Direct,
+Code, Going out, Reading, Promotional, Purchases, Money, Account & security,
+Social, Updates, Other — or a Gmail label acting as one) and whether it
+needs you. Design:
 [`research/2026-12-01-apps-mail-v2-sorting-bundles.md`](../../../../../../research/2026-12-01-apps-mail-v2-sorting-bundles.md).
 Built so far: design tasks 1 (the sort store and stage 1), 3 (stage 2:
 the full read, the Haiku call, the facts, the health row), 4 (the 45 s
@@ -12,6 +13,31 @@ later tasks.
 **Behind a switch**: Settings → Config → `mail-sorting` › enabled (off).
 While off nothing is sorted and the thread fields are null and not offered
 by the list, so Mail is unchanged.
+
+## The bundles (`core/internal/bundles.ts`)
+
+`MAIL_BUNDLES` is the one list: the model's bundle list, the sorting
+check's choices and the thread list's Bundle field all read it, so a new
+bundle is one entry. Set by the user's hand check (V18, 2026-12-01):
+
+- **Direct** is "no bundle" (`folds: false`, `bundleFolds`): mail a real
+  person wrote to the user themselves (a contact form's relayed message
+  too). It is WHO wrote it; **needs you** is WHAT it asks — a person's mail
+  that only informs is Direct and needs nothing, a bill in Money needs you
+  and is still Money. Both stay their own Inbox row; Direct needing nothing
+  never folds either.
+- **Promotional** (marketing, sales, trips for sale, charities' and
+  organisations' promoting newsletters) is split from **Reading**
+  (newsletters read for their content). A venue's or organiser's offer is
+  still Going out.
+- **Updates** is no longer the catch-all: automated notices from a tool or
+  service the user uses, about their use of it, selling nothing.
+- **Other** is the catch-all: mail no bundle fits. It is the signal that
+  the bundles miss a kind of mail; its view is what the user reviews to
+  refine them.
+
+The prompt's tie-breaks keep their order (c3db4435d0); new bundles are
+inserted (direct after code, promotional after going-out, other last).
 
 ## The sort (`core/internal/sort.ts`, tables in `server/internal/tables.ts`)
 
@@ -44,7 +70,11 @@ sortable message with no sort yet, in order, the first that decides:
    candidate;
 3. the sender memo (`mail_sender_memo`, written by stage 2) once
    `MEMO_AGREE_MIN` (2) model sorts agreed — sorted if the sender is plain
-   (never needed you, never carried a fact), else a candidate;
+   (never needed you, never carried a fact), else a candidate. Only a memo
+   learnt under the current prompt and schema (`taught_under` =
+   `memoFingerprint`) is read, and the next answer starts an older one over:
+   an Updates memo from before Promotional existed is no answer to today's
+   question;
 4. otherwise `sorting`, no candidate. A likely person is never decided here.
 
 A **label** is not stage 1's: the bundle a label gives is derived at read
@@ -335,6 +365,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `ModelWhen`
     - `UpcomingKind`
   - Exports (values):
+    - `bundleFolds`
     - `factNeedsUntil`
     - `factWhen`
     - `heldOnArrival`

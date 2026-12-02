@@ -9,8 +9,9 @@ import {
 import { nullable } from "@plugins/fields/core";
 import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
 import { defineEntity } from "@plugins/infra/plugins/entities/server";
+import { parsedJson } from "@plugins/database/plugins/sql-column/server";
 import { MailFactSchema } from "@plugins/apps/plugins/mail/plugins/sorting/core";
-import { mailSortReviewsEntityRef } from "../../core";
+import { mailSortReviewsEntityRef, ResortStateSchema } from "../../core";
 
 // The sorting check's tables (Mail v2 design §5, §6). USER DATA like the
 // sorts: the user's answers cost their time, so they are kept in backups
@@ -41,6 +42,8 @@ export const _mailSortCheckDraws = pgTable("mail_sort_check_draws", {
   pickedAt: timestamp("picked_at", { withTimezone: true }),
   /** Why the draw stopped (Mail could not read the Inbox). */
   error: text("error"),
+  /** The latest re-sort of the sample (null: never re-sorted). */
+  resort: parsedJson("resort", ResortStateSchema.nullable()),
 });
 
 /** The pool: the Inbox's newest threads, and the message of each the sample may take. */

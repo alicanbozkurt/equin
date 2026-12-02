@@ -5,10 +5,17 @@ import { _mailMessageSorts } from "@plugins/apps/plugins/mail/plugins/sorting/se
 import {
   isSortable,
   type MailBundleId,
+  type MailFact,
+  type MailSortBy,
 } from "@plugins/apps/plugins/mail/plugins/sorting/core";
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { serverDateFormatter } from "@plugins/fields/plugins/date/plugins/format/server";
-import { factText, pickSample, type SortCheckStatus } from "../../core";
+import {
+  factText,
+  pickSample,
+  type ResortState,
+  type SortCheckStatus,
+} from "../../core";
 import {
   _mailSortCheckDraws,
   _mailSortCheckPool,
@@ -349,6 +356,7 @@ export async function checkStatus(): Promise<SortCheckStatus> {
       startedAt: d.startedAt.toISOString(),
       pickedAt: d.pickedAt.toISOString(),
       failed,
+      resort: d.resort,
     };
   const [read] = await db
     .select({ n: sql`count(*)::int`.mapWith(Number) })
@@ -384,6 +392,124 @@ export async function writeReview(answer: {
     .where(eq(_mailSortReviews.id, answer.id))
     .returning({ id: _mailSortReviews.id });
   return written.length > 0;
+}
+
+/** Every sampled message, for the re-sort. */
+export async function sampleReviews(accountId: string) {
+  return db
+    .select()
+    .from(_mailSortReviews)
+    .where(eq(_mailSortReviews.accountId, accountId));
+}
+
+/** One sampled message sorted again (the re-sort). */
+export type ResortedSample = {
+  id: string;
+  bundle: MailBundleId;
+  needs: boolean;
+  by: MailSortBy;
+  rule: string | null;
+  fact: MailFact | null;
+  /** Its answer no longer matches: unchecked again. */
+  reopen: boolean;
+  /** When it was checked as the re-sort read it (null: unchecked): the write holds only while unchanged. */
+  reviewedAt: Date | null;
+};
+
+/**
+ * Starts a re-sort of the sample of the account Mail serves: its state is
+ * `running` from here. Refused while one runs, or with no picked sample.
+ */
+export async function startResort(): Promise<DrawKey> {
+  const accountId = await mailAccountId();
+  if (accountId === null)
+    throw new SortCheckRefusal("no-account", "Mail has no account yet.");
+  const started = await db
+    .update(_mailSortCheckDraws)
+    .set({
+      resort: { state: "running", startedAt: new Date().toISOString() },
+    })
+    .where(
+      and(
+        eq(_mailSortCheckDraws.accountId, accountId),
+        isNotNull(_mailSortCheckDraws.pickedAt),
+        or(
+          isNull(_mailSortCheckDraws.resort),
+          sql`${_mailSortCheckDraws.resort}->>'state' <> 'running'`,
+        ),
+      ),
+    )
+    .returning({
+      accountId: _mailSortCheckDraws.accountId,
+      startedAt: _mailSortCheckDraws.startedAt,
+    });
+  const [k] = started;
+  if (k === undefined)
+    throw new SortCheckRefusal(
+      "exists",
+      "No sample to re-sort, or a re-sort is already running.",
+    );
+  return k;
+}
+
+/** The draws whose re-sort is running: at boot, a run a restart killed goes on. */
+export async function runningResorts(): Promise<DrawKey[]> {
+  return db
+    .select({
+      accountId: _mailSortCheckDraws.accountId,
+      startedAt: _mailSortCheckDraws.startedAt,
+    })
+    .from(_mailSortCheckDraws)
+    .where(sql`${_mailSortCheckDraws.resort}->>'state' = 'running'`);
+}
+
+/**
+ * Writes the re-sort into the sample: each message's sort replaced by its
+ * new one (its fact's text in `zone`), and a reopened one's answer cleared,
+ * so it is checked again from its new sort. One statement per message, each
+ * whole: a re-sort that dies half way is run again (a message already
+ * written is no longer moved). Only into draw `k`'s sample (a replaced
+ * sample shares message ids), and only while the message's check is as the
+ * re-sort read it: one the user checked meanwhile keeps the sort they saw.
+ */
+export async function writeResort(
+  k: DrawKey,
+  rows: readonly ResortedSample[],
+  zone: string,
+): Promise<void> {
+  const fmt = serverDateFormatter();
+  for (const r of rows)
+    await db
+      .update(_mailSortReviews)
+      .set({
+        sortBundle: r.bundle,
+        sortNeeds: r.needs,
+        sortBy: r.by,
+        sortRule: r.rule,
+        fact: r.fact,
+        factText: r.fact === null ? null : factText(r.fact, fmt, zone),
+        ...(r.reopen
+          ? { bundle: null, needs: null, factOk: null, reviewedAt: null }
+          : {}),
+      })
+      .where(
+        and(
+          eq(_mailSortReviews.id, r.id),
+          eq(_mailSortReviews.accountId, k.accountId),
+          eq(_mailSortReviews.drawnAt, k.startedAt),
+          r.reviewedAt === null
+            ? isNull(_mailSortReviews.reviewedAt)
+            : eq(_mailSortReviews.reviewedAt, r.reviewedAt),
+        ),
+      );
+}
+
+/** Records how draw `k`'s re-sort ended (a replaced draw's is dropped). */
+export async function endResort(
+  k: DrawKey,
+  resort: ResortState,
+): Promise<void> {
+  await db.update(_mailSortCheckDraws).set({ resort }).where(drawIs(k));
 }
 
 /** The checked messages, for the replay. */

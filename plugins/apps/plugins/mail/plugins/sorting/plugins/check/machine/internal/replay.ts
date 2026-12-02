@@ -27,12 +27,20 @@ import {
   callModel,
   userZone,
 } from "@plugins/apps/plugins/mail/plugins/sorting/machine";
-import { checkedReviews, mailAccountId } from "../../server";
+import {
+  checkedReviews,
+  mailAccountId,
+  sampleReviews,
+  writeResort,
+  type DrawKey,
+  type ResortedSample,
+} from "../../server";
 import {
   checkNumbers,
   type CheckedSort,
   type ReplayFrame,
   type ReplayResult,
+  type ResortState,
 } from "../../core";
 
 // The replay (design §5): every checked message sorted again with the
@@ -62,12 +70,132 @@ function canonical(v: unknown): string {
 }
 
 type Replayed = {
-  bundle: string;
+  bundle: MailBundleId;
   needs: boolean;
   fact: MailFact | null;
   /** What decided it now: a rule, or the model (the replay uses no memo). */
   by: "rule" | "model";
+  /** The built-in rule that chose the bundle (null: the model's). */
+  rule: string | null;
 };
+
+type SampleRow = Awaited<ReturnType<typeof sampleReviews>>[number];
+
+/**
+ * Sorts `rows` again with the current rules and prompt (stage 1 without the
+ * memo, then the drain's own model call), streaming the model calls'
+ * progress. A string: why nothing could be sorted (Mail cannot read).
+ */
+async function sortAgain(
+  accountId: string,
+  rows: readonly SampleRow[],
+  zone: string,
+  progress: (p: { done: number; of: number }) => void,
+  reading: (p: { done: number; of: number }) => void,
+): Promise<
+  { replayed: Map<string, Replayed>; skipped: number; calls: number } | string
+> {
+  const me = (await accountAddress(accountId)) ?? "";
+  const replayed = new Map<string, Replayed>();
+  const rules = new Map<string, string | null>();
+  const toModel: {
+    sort: QueuedSort;
+    content: MessageContent;
+    summary: ThreadSummary;
+  }[] = [];
+  let skipped = 0;
+  for (const [i, r] of rows.entries()) {
+    reading({ done: i, of: rows.length });
+    let read;
+    try {
+      read = await mailCache.threadContent(r.threadId);
+    } catch (err) {
+      if (!(err instanceof MailThreadUnavailableError)) throw err;
+      if (err.reason !== "gone")
+        return `Mail cannot read mail now: ${err.message}`;
+      skipped++;
+      continue;
+    }
+    const facts = read.summary.messages.find((m) => m.id === r.id);
+    const content = read.content.messages.find((m) => m.id === r.id);
+    if (facts === undefined || content === undefined) {
+      skipped++;
+      continue;
+    }
+    const s1 = await replayStage1(accountId, facts);
+    if (s1.state === "sorted" && s1.bundle !== null && s1.needs !== null) {
+      replayed.set(r.id, {
+        bundle: s1.bundle as MailBundleId,
+        needs: s1.needs,
+        fact: null,
+        by: "rule",
+        rule: s1.rule,
+      });
+      continue;
+    }
+    const byRule = s1.by === "rule" && s1.bundle !== null;
+    rules.set(r.id, byRule ? s1.rule : null);
+    toModel.push({
+      sort: {
+        accountId,
+        messageId: r.id,
+        threadId: r.threadId,
+        bundleDecided: byRule ? (s1.bundle as MailBundleId) : null,
+        senderKey: null,
+        by: s1.by,
+        attempts: 0,
+      },
+      content,
+      summary: read.summary,
+    });
+  }
+  reading({ done: rows.length, of: rows.length });
+  const batches: (typeof toModel)[] = [];
+  for (let i = 0; i < toModel.length; i += MODEL_BATCH_MAX)
+    batches.push(toModel.slice(i, i + MODEL_BATCH_MAX));
+  let done = 0;
+  let calls = 0;
+  progress({ done, of: batches.length });
+  for (let i = 0; i < batches.length; i += PARALLEL_CALLS) {
+    await Promise.all(
+      batches.slice(i, i + PARALLEL_CALLS).map(async (batch) => {
+        const items = batchItems(batch, { me, zone });
+        let answer;
+        try {
+          answer = await callModel(items, "mail-sorting-replay");
+        } catch (err) {
+          if (!(err instanceof ClaudeOutputError)) throw err;
+          skipped += batch.length;
+          return;
+        } finally {
+          calls++;
+        }
+        const bySort = new Map(answer.sorts.map((s) => [s.ref, s]));
+        for (const item of items) {
+          const o = outcomeOf(item, bySort.get(item.message.ref), zone);
+          if (!o.ok) skipped++;
+          else
+            replayed.set(item.sort.messageId, {
+              bundle: o.bundle,
+              needs: o.needs,
+              fact: o.fact,
+              by: item.sort.bundleDecided === null ? "model" : "rule",
+              rule: rules.get(item.sort.messageId) ?? null,
+            });
+        }
+        done++;
+        progress({ done, of: batches.length });
+      }),
+    ).catch((err: unknown) => {
+      if (err instanceof ClaudeCliError)
+        throw new Error(`the model call failed: ${err.message}`, {
+          cause: err,
+        });
+      throw err;
+    });
+  }
+  return { replayed, skipped, calls };
+}
 
 export function replayResponse(req: Request): Response {
   return ndjsonResponse(
@@ -84,103 +212,18 @@ export function replayResponse(req: Request): Response {
         return;
       }
       const zone = userZone();
-      const me = (await accountAddress(accountId)) ?? "";
-      const replayed = new Map<string, Replayed>();
-      const toModel: {
-        sort: QueuedSort;
-        content: MessageContent;
-        summary: ThreadSummary;
-      }[] = [];
-      let skipped = 0;
-      for (const r of reviews) {
-        let read;
-        try {
-          read = await mailCache.threadContent(r.threadId);
-        } catch (err) {
-          if (!(err instanceof MailThreadUnavailableError)) throw err;
-          if (err.reason !== "gone") {
-            send({ error: `Mail cannot read mail now: ${err.message}` });
-            return;
-          }
-          skipped++;
-          continue;
-        }
-        const facts = read.summary.messages.find((m) => m.id === r.id);
-        const content = read.content.messages.find((m) => m.id === r.id);
-        if (facts === undefined || content === undefined) {
-          skipped++;
-          continue;
-        }
-        const s1 = await replayStage1(accountId, facts);
-        if (s1.state === "sorted" && s1.bundle !== null && s1.needs !== null) {
-          replayed.set(r.id, {
-            bundle: s1.bundle,
-            needs: s1.needs,
-            fact: null,
-            by: "rule",
-          });
-          continue;
-        }
-        toModel.push({
-          sort: {
-            accountId,
-            messageId: r.id,
-            threadId: r.threadId,
-            bundleDecided:
-              s1.by === "rule" && s1.bundle !== null
-                ? (s1.bundle as MailBundleId)
-                : null,
-            senderKey: null,
-            by: s1.by,
-            attempts: 0,
-          },
-          content,
-          summary: read.summary,
-        });
+      const sorted = await sortAgain(
+        accountId,
+        reviews,
+        zone,
+        (progress) => send({ progress }),
+        (reading) => send({ reading }),
+      );
+      if (typeof sorted === "string") {
+        send({ error: sorted });
+        return;
       }
-      const batches: (typeof toModel)[] = [];
-      for (let i = 0; i < toModel.length; i += MODEL_BATCH_MAX)
-        batches.push(toModel.slice(i, i + MODEL_BATCH_MAX));
-      let done = 0;
-      let calls = 0;
-      send({ progress: { done, of: batches.length } });
-      for (let i = 0; i < batches.length; i += PARALLEL_CALLS) {
-        await Promise.all(
-          batches.slice(i, i + PARALLEL_CALLS).map(async (batch) => {
-            const items = batchItems(batch, { me, zone });
-            let answer;
-            try {
-              answer = await callModel(items, "mail-sorting-replay");
-            } catch (err) {
-              if (!(err instanceof ClaudeOutputError)) throw err;
-              skipped += batch.length;
-              return;
-            } finally {
-              calls++;
-            }
-            const bySort = new Map(answer.sorts.map((s) => [s.ref, s]));
-            for (const item of items) {
-              const o = outcomeOf(item, bySort.get(item.message.ref), zone);
-              if (!o.ok) skipped++;
-              else
-                replayed.set(item.sort.messageId, {
-                  bundle: o.bundle,
-                  needs: o.needs,
-                  fact: o.fact,
-                  by: item.sort.bundleDecided === null ? "model" : "rule",
-                });
-            }
-            done++;
-            send({ progress: { done, of: batches.length } });
-          }),
-        ).catch((err: unknown) => {
-          if (err instanceof ClaudeCliError)
-            throw new Error(`the model call failed: ${err.message}`, {
-              cause: err,
-            });
-          throw err;
-        });
-      }
+      const { replayed, skipped, calls } = sorted;
       // Both sides over the same messages: those the replay sorted.
       const before: CheckedSort[] = [];
       const after: CheckedSort[] = [];
@@ -236,4 +279,55 @@ export function replayResponse(req: Request): Response {
     },
     { signal: req.signal },
   );
+}
+
+/**
+ * The re-sort: every sampled message sorted again, and the moved ones
+ * written into the sample (`writeResort`) — a checked one unchecked again
+ * unless its new sort is the answer the user gave. Answers how it ended.
+ */
+export async function resortSample(k: DrawKey): Promise<ResortState> {
+  const { accountId } = k;
+  const at = () => new Date().toISOString();
+  const rows = (await sampleReviews(accountId)).filter(
+    (r) => r.drawnAt.getTime() === k.startedAt.getTime(),
+  );
+  const zone = userZone();
+  const again = await sortAgain(
+    accountId,
+    rows,
+    zone,
+    () => {},
+    () => {},
+  );
+  if (typeof again === "string")
+    return { state: "failed", at: at(), error: again };
+  const moved: ResortedSample[] = [];
+  for (const r of rows) {
+    const now = again.replayed.get(r.id);
+    if (now === undefined) continue;
+    const sameFact = canonical(now.fact) === canonical(r.fact);
+    if (now.bundle === r.sortBundle && now.needs === r.sortNeeds && sameFact)
+      continue;
+    const answerHolds =
+      r.bundle === now.bundle && r.needs === now.needs && sameFact;
+    moved.push({
+      id: r.id,
+      bundle: now.bundle,
+      needs: now.needs,
+      by: now.by,
+      rule: now.rule,
+      fact: now.fact,
+      reopen: r.reviewedAt !== null && !answerHolds,
+      reviewedAt: r.reviewedAt,
+    });
+  }
+  await writeResort(k, moved, zone);
+  return {
+    state: "done",
+    at: at(),
+    moved: moved.length,
+    reopened: moved.filter((m) => m.reopen).length,
+    skipped: again.skipped,
+  };
 }

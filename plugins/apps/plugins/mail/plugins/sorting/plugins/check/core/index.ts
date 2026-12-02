@@ -35,3 +35,8 @@ export {
   type ReplayFrame,
   type ReplayResult,
 } from "./internal/replay";
+export {
+  resortSortSample,
+  ResortStateSchema,
+  type ResortState,
+} from "./internal/resort";

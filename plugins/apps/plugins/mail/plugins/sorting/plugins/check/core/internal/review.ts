@@ -13,6 +13,7 @@ import {
   type LiveRowsCollection,
 } from "@plugins/network/plugins/live/core";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
+import { ResortStateSchema } from "./resort";
 import { externalIdField } from "@plugins/ids/core";
 import {
   MAIL_BUNDLE_IDS,
@@ -156,6 +157,8 @@ export const SortCheckStatusSchema = z.discriminatedUnion("kind", [
     pickedAt: z.iso.datetime(),
     /** Pool messages the model could not sort (left out of the sample). */
     failed: z.number().int(),
+    /** The latest re-sort (null: never re-sorted). */
+    resort: ResortStateSchema.nullable(),
   }),
 ]);
 export type SortCheckStatus = z.infer<typeof SortCheckStatusSchema>;

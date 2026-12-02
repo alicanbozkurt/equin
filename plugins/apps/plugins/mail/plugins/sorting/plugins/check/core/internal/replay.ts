@@ -41,6 +41,10 @@ export const ReplayResultSchema = z.object({
 export type ReplayResult = z.infer<typeof ReplayResultSchema>;
 
 export const ReplayFrameSchema = z.union([
+  /** Bodies read (from Mail's store, else Gmail at its quota's pace: a fork holds none). */
+  z.object({
+    reading: z.object({ done: z.number().int(), of: z.number().int() }),
+  }),
   z.object({
     progress: z.object({ done: z.number().int(), of: z.number().int() }),
   }),

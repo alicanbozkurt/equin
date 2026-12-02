@@ -3,6 +3,7 @@ export {
   labelOfBundle,
   MAIL_BUNDLE_IDS,
   MAIL_BUNDLES,
+  bundleFolds,
   type MailBundle,
   type MailBundleId,
 } from "./internal/bundles";

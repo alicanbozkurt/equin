@@ -14,6 +14,7 @@ export {
 } from "./internal/tables";
 export {
   checkedReviews,
+  endResort,
   failDraw,
   type DrawKey,
   listPool,
@@ -22,10 +23,15 @@ export {
   openDraw,
   pickIfSettled,
   recordRead,
+  runningResorts,
+  type ResortedSample,
+  sampleReviews,
   SortCheckRefusal,
   startDraw,
+  startResort,
   unqueuedPool,
   unreadPool,
+  writeResort,
 } from "./internal/draw";
 
 export default {

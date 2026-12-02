@@ -50,7 +50,14 @@ export const MAIL_BUILT_IN_RULES: readonly MailSortRule[] = [
     bundle: "social",
     relaysPeople: true,
   },
-  { id: "strava", match: { fromDomain: ["strava.com"] }, bundle: "social" },
+  // Strava's own notifications only: mail@engage.strava.com sends kudos
+  // and its marketing alike (a Black Friday sale sorted Social on the real
+  // account, 2026-12-01), so the model sorts that address.
+  {
+    id: "strava",
+    match: { fromAddress: ["no-reply@strava.com"] },
+    bundle: "social",
+  },
   { id: "chess", match: { fromDomain: ["chess.com"] }, bundle: "social" },
   { id: "meetup", match: { fromDomain: ["meetup.com"] }, bundle: "social" },
   // ── Money ──

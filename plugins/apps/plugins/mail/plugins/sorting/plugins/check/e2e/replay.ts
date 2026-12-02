@@ -48,7 +48,10 @@ if (!res.ok || res.body === null) {
   const handle = (line: string) => {
     if (line.trim() === "") return;
     const frame = ReplayFrameSchema.parse(JSON.parse(line));
-    if ("progress" in frame)
+    if ("reading" in frame) {
+      if (frame.reading.done % 20 === 0)
+        console.log(`bodies read: ${frame.reading.done}/${frame.reading.of}`);
+    } else if ("progress" in frame)
       console.log(`model calls: ${frame.progress.done}/${frame.progress.of}`);
     else if ("result" in frame) result = frame.result;
     else error = frame.error;

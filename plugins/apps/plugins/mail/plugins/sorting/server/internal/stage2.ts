@@ -34,6 +34,7 @@ import {
   type MessageLink,
   type ModelMessage,
   type ModelSort,
+  memoFingerprint,
 } from "./model-input";
 import { _mailMessageSorts, _mailSenderMemo } from "./tables";
 
@@ -279,6 +280,7 @@ export async function writeOutcomes(
 ): Promise<string[]> {
   const now = new Date();
   const threads = new Set<string>();
+  const taughtUnder = memoFingerprint();
   await db.transaction(async (tx) => {
     for (const { item, outcome } of items) {
       const s = item.sort;
@@ -333,6 +335,8 @@ export async function writeOutcomes(
       const needs = outcome.needs;
       const hasFact = outcome.fact !== null;
       const m = _mailSenderMemo;
+      // A memo learnt under another prompt starts over from this sort.
+      const current = sql`${m.taughtUnder} is not distinct from ${taughtUnder}`;
       await tx
         .insert(m)
         .values({
@@ -342,21 +346,26 @@ export async function writeOutcomes(
           agreeCount: byRule ? 0 : 1,
           everNeeds: needs,
           everFact: hasFact,
+          taughtUnder,
         })
         .onConflictDoUpdate({
           target: [m.accountId, m.senderKey],
           set: byRule
             ? {
-                everNeeds: sql`${m.everNeeds} or ${needs}`,
-                everFact: sql`${m.everFact} or ${hasFact}`,
+                bundle: sql`case when ${current} then ${m.bundle} else null end`,
+                agreeCount: sql`case when ${current} then ${m.agreeCount} else 0 end`,
+                everNeeds: sql`(${current} and ${m.everNeeds}) or ${needs}`,
+                everFact: sql`(${current} and ${m.everFact}) or ${hasFact}`,
+                taughtUnder,
               }
             : {
                 // Agreeing with the memo's bundle adds one; disagreeing
                 // starts over from this sort.
-                agreeCount: sql`case when ${m.bundle} = ${outcome.bundle} then ${m.agreeCount} + 1 else 1 end`,
+                agreeCount: sql`case when ${current} and ${m.bundle} = ${outcome.bundle} then ${m.agreeCount} + 1 else 1 end`,
                 bundle: outcome.bundle,
-                everNeeds: sql`${m.everNeeds} or ${needs}`,
-                everFact: sql`${m.everFact} or ${hasFact}`,
+                everNeeds: sql`(${current} and ${m.everNeeds}) or ${needs}`,
+                everFact: sql`(${current} and ${m.everFact}) or ${hasFact}`,
+                taughtUnder,
               },
         });
     }

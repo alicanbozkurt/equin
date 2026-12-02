@@ -114,6 +114,8 @@ export const _mailSenderMemo = deriveUpdatedAt(
       agreeCount: integer("agree_count").notNull().default(0),
       everNeeds: boolean("ever_needs").notNull().default(false),
       everFact: boolean("ever_fact").notNull().default(false),
+      /** `memoFingerprint` it was learnt under (null: before it existed); read only while current. */
+      taughtUnder: text("taught_under"),
       updatedAt: derivedUpdatedAt(),
     },
     (t) => [primaryKey({ columns: [t.accountId, t.senderKey] })],
@@ -126,6 +128,7 @@ export const _mailSenderMemo = deriveUpdatedAt(
       agreeCount: true,
       everNeeds: true,
       everFact: true,
+      taughtUnder: true,
     },
   },
 );

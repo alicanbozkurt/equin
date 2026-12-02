@@ -25,6 +25,15 @@ describe("checkNumbers", () => {
     expect(meets(n.needsRecall, "needsRecall")).toBe(false);
   });
 
+  test("a Direct sort is not hidden: it counts toward recall, not precision", () => {
+    const n = checkNumbers([
+      row({ needs: true, sortNeeds: false, sortBundle: "direct" }),
+      row({ needs: true, sortNeeds: false }), // hidden in a bundle
+    ]);
+    expect(n.needsRecall).toEqual({ n: 1, of: 2 });
+    expect(n.needsPrecision).toEqual({ n: 0, of: 0 });
+  });
+
   test("bundle accuracy, per bundle precision and recall", () => {
     const n = checkNumbers([
       row({ sortBundle: "code", bundle: "code" }),

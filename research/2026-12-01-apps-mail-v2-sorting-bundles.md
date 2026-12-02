@@ -17,12 +17,16 @@ Parking page ("Mail: every message processed once by an AI model").
 
 **The experience:**
 
-- **The Inbox shows only what needs you:** people, a code in use, bills and deadlines, your
-  bookings and deliveries, real security alerts.
+- **The Inbox shows only what needs you, and people's own mail:** a code in use, bills and
+  deadlines to act on, a person asking something, real security alerts — and every message a
+  person wrote to you (Direct: no bundle). Bookings and deliveries already confirmed live in
+  Upcoming, not the Inbox (the user's hand check, V18).
 - **Everything else sits in exactly one bundle.** Each bundle is shown as one row that opens in
   place, inside the date sections, at the time of its newest mail. The bundles are Code, Going
-  out, Reading, Purchases, Money, Account & security, Social and Updates. Every Gmail user label
-  is a bundle too, unless switched off.
+  out, Reading (newsletters), Promotional, Purchases, Money, Account & security, Social, Updates
+  (service notices) and Other (fits nothing: the signal to refine the bundles). Every Gmail user
+  label is a bundle too, unless switched off. (Split and extended after the hand check, V18:
+  `plugins/apps/plugins/mail/plugins/sorting/CLAUDE.md`, "The bundles".)
 - **Rows carry one plain grey fact**, and the reader shows one card.
 - **Upcoming** lists dated things.
 - **Unsubscribe** is a hover action.

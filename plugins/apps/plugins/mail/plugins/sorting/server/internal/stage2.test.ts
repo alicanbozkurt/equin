@@ -8,7 +8,7 @@ import {
 import type { TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
-import type { ModelSort } from "./model-input";
+import { memoFingerprint, type ModelSort } from "./model-input";
 import { releaseExpiredHolds } from "./hold";
 import {
   nextBatch,
@@ -242,6 +242,41 @@ test("a disagreeing sort starts the memo over; a rule's bundle teaches only need
     ).rows;
     // The rule's bundle is kept over the model's.
     expect(rule).toEqual({ bundle: "money", by: "rule" });
+  });
+});
+
+test("a memo learnt under another prompt starts over from the next answer", async () => {
+  await inDb(async () => {
+    await t.db.execute(
+      sql`insert into mail_sender_memo (account_id, sender_key, bundle, agree_count, ever_needs, ever_fact, taught_under)
+          values ('acc', 'list:promo.example.com', 'updates', 5, true, true, 'an-older-prompt')`,
+    );
+    await queued("f1", { sender: "list:promo.example.com", at: 5 });
+    const [s] = await nextBatch("old");
+    await writeOutcomes(
+      [
+        {
+          item: item(s!),
+          outcome: outcomeOf(item(s!), answer({ bundle: "updates" }), "UTC"),
+        },
+      ],
+      "m",
+      "ask-1",
+    );
+    const memos = await t.db.execute(
+      sql`select bundle, agree_count, ever_needs, ever_fact, taught_under from mail_sender_memo where sender_key = 'list:promo.example.com'`,
+    );
+    // The same bundle as the old memo, yet one agreement: the old ones were
+    // answers to another question.
+    expect(memos.rows).toEqual([
+      {
+        bundle: "updates",
+        agree_count: 1,
+        ever_needs: false,
+        ever_fact: false,
+        taught_under: memoFingerprint(),
+      },
+    ]);
   });
 });
 

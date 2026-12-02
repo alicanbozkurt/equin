@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
 import {
+  bundleFolds,
   MAIL_BUNDLE_IDS,
   MAIL_SORT_BY,
 } from "@plugins/apps/plugins/mail/plugins/sorting/core";
@@ -22,7 +23,10 @@ export type CheckedSort = {
 
 /** The targets the Inbox's bundles wait on (design §5). */
 export const CHECK_TARGETS = {
-  /** Of the mail that needs the user, at most 5% hidden in a bundle. */
+  /**
+   * Of the mail that needs the user, at most 5% hidden in a bundle: shown
+   * as needing them, or in a bundle that does not fold (Direct: its own row).
+   */
   needsRecall: 0.95,
   /** Of the mail shown as needing them, at least 85% really does. */
   needsPrecision: 0.85,
@@ -87,12 +91,11 @@ export function meets(r: Ratio, id: CheckTargetId): boolean | null {
   return s === null ? null : s >= CHECK_TARGETS[id];
 }
 
+/** Whether the sort leaves the message its own Inbox row (not hidden in a bundle). */
+const shown = (r: CheckedSort) => r.sortNeeds || !bundleFolds(r.sortBundle);
+
 export function checkNumbers(rows: readonly CheckedSort[]): CheckNumbers {
-  const needsRecall = ratio(
-    rows,
-    (r) => r.needs,
-    (r) => r.sortNeeds,
-  );
+  const needsRecall = ratio(rows, (r) => r.needs, shown);
   const needsPrecision = ratio(
     rows,
     (r) => r.sortNeeds,
@@ -130,11 +133,7 @@ export function checkNumbers(rows: readonly CheckedSort[]): CheckNumbers {
         () => true,
         (r) => r.sortBundle === r.bundle,
       ),
-      needsRecall: ratio(
-        of,
-        (r) => r.needs,
-        (r) => r.sortNeeds,
-      ),
+      needsRecall: ratio(of, (r) => r.needs, shown),
       needsWrong: of.filter((r) => r.sortNeeds && !r.needs).length,
       factExact: ratio(
         of,
@@ -176,7 +175,7 @@ export function numbersText(n: CheckNumbers): string {
     `facts exactly right:            ${pct(n.factExact)}${mark(n.factExact, "factExact")}`,
     "per bundle (precision / recall):",
     ...n.perBundle.map(
-      (b) => `  ${b.bundle.padEnd(10)} ${pct(b.precision)} / ${pct(b.recall)}`,
+      (b) => `  ${b.bundle.padEnd(12)} ${pct(b.precision)} / ${pct(b.recall)}`,
     ),
     "per decider (bundle accuracy / needs-you recall / wrongly needs you / facts):",
     ...n.perBy.map(

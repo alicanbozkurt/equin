@@ -24,6 +24,8 @@ import {
   drawSortSample,
   mailSortCheckStatus,
   mailSortSample,
+  resortSortSample,
+  type ResortState,
   type SortCheckStatus,
   type SortReviewRow,
 } from "../../core";
@@ -122,6 +124,32 @@ function DrawButton({
   );
 }
 
+/**
+ * Re-sort: the whole sample sorted again with the current rules and prompt
+ * (after a tuning), the moved messages written into it. A checked message
+ * whose new sort differs from its answer is unchecked again, so "Next
+ * unchecked" walks only what moved and what was never checked.
+ */
+function ResortButton({ resort }: { resort: ResortState | null }): ReactNode {
+  const start = useEndpointMutation(resortSortSample);
+  if (start.kind === "unavailable")
+    return <Text tone="faint">{start.message}</Text>;
+  if (resort?.state === "running")
+    return <Text tone="faint">Sorting the sample again…</Text>;
+  return (
+    <Button variant="outline" onClick={() => start.mutateAsync({})}>
+      Re-sort with the current rules
+    </Button>
+  );
+}
+
+/** How the latest re-sort ended, in a line (none while never run or running). */
+function resortLine(resort: ResortState | null): string | null {
+  if (resort === null || resort.state === "running") return null;
+  if (resort.state === "failed") return `The re-sort failed: ${resort.error}`;
+  return `Re-sorted: ${plural(resort.moved, "message")} sorted differently, ${plural(resort.reopened, "checked one")} to check again${resort.skipped > 0 ? `, ${resort.skipped} could not be sorted again` : ""}.`;
+}
+
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
 
@@ -156,26 +184,34 @@ function WithStatus({ status }: { status: SortCheckStatus }): ReactNode {
         </Cluster>
       </Stack>
     );
-  return <Sample failed={status.failed} />;
+  return <Sample failed={status.failed} resort={status.resort} />;
 }
 
-function Sample({ failed }: { failed: number }): ReactNode {
+function Sample({
+  failed,
+  resort,
+}: {
+  failed: number;
+  resort: ResortState | null;
+}): ReactNode {
   const sample = useLive(mailSortSample);
   return matchResource(sample, {
     loading: () => <Loading variant="rows" count={6} />,
     error: (e) => {
       throw e;
     },
-    ready: (rows) => <SampleRows rows={rows} failed={failed} />,
+    ready: (rows) => <SampleRows rows={rows} failed={failed} resort={resort} />,
   });
 }
 
 function SampleRows({
   rows,
   failed,
+  resort,
 }: {
   rows: SortReviewRow[];
   failed: number;
+  resort: ResortState | null;
 }): ReactNode {
   const openPane = useOpenPane();
   const selected = sortingCheckMessagePane.useRouteEntry()?.params.messageId;
@@ -193,6 +229,9 @@ function SampleRows({
             ? ` ${plural(failed, "message")} of the pool could not be sorted and is left out.`
             : ""}
         </Text>
+        {resortLine(resort) !== null && (
+          <Text tone="faint">{resortLine(resort)}</Text>
+        )}
         <Cluster gap="sm">
           {next !== undefined && (
             <Button
@@ -205,6 +244,7 @@ function SampleRows({
               {checked.length === 0 ? "Start checking" : "Next unchecked"}
             </Button>
           )}
+          <ResortButton resort={resort} />
           <DrawButton replace />
         </Cluster>
       </Stack>

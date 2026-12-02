@@ -230,21 +230,24 @@ export function systemPrompt(): string {
 ${bundles}
 When two bundles could fit, decide by what the message is mainly about, in this order:
 - code: anything from a code host, a package registry or an open-source project (releases and release notes included).
+- direct: a real person wrote this message themselves, to the person: a friend, family, a colleague, someone writing to them for the first time, a message relayed by a website's contact form, an email inviting them to a call that the sender wrote. Never a mass mailing, even one signed by a person's name, and never an automated message a tool sent on someone's behalf.
 - account: notices about the person's account with a service: sign-ins, verifying an address, security, terms, privacy, pricing and usage-limit changes, data breaches.
 - purchases: something they ordered, paid for or that is being delivered to them.
 - money: their bank, brokerage, insurance or health accounts.
-- going-out: dated things to attend in person (shows, classes, venues, parties, dance or sports sessions), including a venue's or organiser's newsletter that announces them. A work meeting or video call is not going out.
-- reading: articles, essays, news and stories to read, with nothing to attend or buy.
-- social: notifications and digests from social networks and community platforms.
-- updates: everything else, including promotions selling a product, product news, meeting and call invitations, and personal mail whose topic fits no bundle above.
+- going-out: dated things to attend in person (shows, classes, venues, parties, dance or sports sessions), including a venue's or organiser's newsletter or offer that announces them. A work meeting or video call is not going out, nor is a trip or holiday sold by a travel company.
+- promotional: marketing that wants the person to buy, book, donate, volunteer or sign up: sales, discounts, product launches, trips and holidays for sale, a brand's or charity's or organisation's newsletter whose aim is to promote, even when it tells a story or gives advice.
+- reading: newsletters and news worth reading for their own content (articles, analysis, essays, news digests), with nothing to attend and nothing sold.
+- social: notifications and digests from social networks and community platforms (not their marketing, which is promotional).
+- updates: automated notices from a tool or service the person uses, about their own use of it and selling nothing: meeting invitations and reminders sent by a calendar or booking tool, confirmations, reports, product changes.
+- other: none of the above fits. Prefer other to forcing a bundle whose description does not match.
 
-2. needs: true only when the person must read or act on it themselves:
-- a real person writing to them (not a mass mailing), expecting a reply or telling them something personal;
-- a one-time code or sign-in link they are using right now (sent within the last few minutes of its date);
-- a bill or payment that is due and NOT paid automatically, or a deadline they must meet;
-- their own bookings, reservations, tickets, appointments and deliveries in progress;
-- a genuine security alert about their own account (a new sign-in, a password change).
-Newsletters, promotions, offers, digests, notifications, receipts of things already paid, statements, and automated updates do NOT need them. When unsure whether a message from a person needs them, answer true: hiding a person is the worst mistake.
+2. needs: true only when the person must act on it themselves, soon:
+- a real person writing to them who asks them something or expects a reply or a decision;
+- a meeting or call a person booked with them or invited them to, new or changed;
+- a one-time code or sign-in link they are using right now (sent within the last few minutes of its date), or a password-reset link they asked for;
+- a bill or payment that is due and NOT paid automatically, a payment that failed, or a deadline they must meet (an action required to keep an account or its data);
+- a security alert about a sign-in or change they may not have made themselves.
+These do NOT need them: newsletters, promotions, offers, digests, notifications, statements, automated updates; receipts and confirmations of things already paid or booked (tickets, reservations, orders: their dates are kept elsewhere); deliveries in progress, unless they must do something (pay a fee, pick it up, be home); a confirmation of a change they just made (a password changed, an address verified); a person's message that only informs them or that they sent themselves.
 
 3. fact: at most one fact the message carries, or null. Kinds:
 - code: a one-time code (the code itself; expiresAt when it says how long it is valid, counted from the message's date);
@@ -284,6 +287,25 @@ export function askFingerprint(model: string): string {
     ]),
   );
 }
+
+/**
+ * What a sender memo was taught under: the system prompt and the answer
+ * schema (the bundle set and its tie-breaks are in them). A memo learnt
+ * under another one is not read, and the next answer starts it over: the
+ * Updates a memo agreed on before Promotional existed is not a Promotional
+ * memo (the user's hand check, V18). Not the model id: a memo learnt from
+ * one Haiku stays good for the next.
+ */
+export function memoFingerprint(): string {
+  memoPrint ??= hashHex(
+    JSON.stringify([
+      systemPrompt(),
+      z.toJSONSchema(ModelAnswerSchema, { target: "draft-7" }),
+    ]),
+  );
+  return memoPrint;
+}
+let memoPrint: string | undefined;
 
 /** The user prompt: the messages, fenced as data. */
 export function userPrompt(messages: readonly ModelMessage[]): string {

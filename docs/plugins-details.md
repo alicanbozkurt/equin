@@ -8512,6 +8512,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ModelWhen`
               - `UpcomingKind`
             - Exports (values):
+              - `bundleFolds`
               - `factNeedsUntil`
               - `factWhen`
               - `heldOnArrival`
@@ -8597,18 +8598,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/mail/cache._mailAccounts`
                   - `apps/mail/sorting._mailMessageSorts`
                   - `database.db`
+                  - `database/sql-column.parsedJson`
                   - `fields/date/format.serverDateFormatter`
                   - `infra/endpoints.implement`
                   - `infra/entities.defineEntity`
                   - `network/live.serveCollection`
                   - `network/live.serveValue`
                 - DB schema: `plugins/apps/plugins/mail/plugins/sorting/plugins/check/server/internal/tables.ts`
-                - Exports (types): `DrawKey`
+                - Exports (types):
+                  - `DrawKey`
+                  - `ResortedSample`
                 - Exports (values):
                   - `_mailSortCheckDraws`
                   - `_mailSortCheckPool`
                   - `_mailSortReviews`
                   - `checkedReviews`
+                  - `endResort`
                   - `failDraw`
                   - `listPool`
                   - `mailAccountId`
@@ -8616,10 +8621,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `openDraw`
                   - `pickIfSettled`
                   - `recordRead`
+                  - `runningResorts`
+                  - `sampleReviews`
                   - `SortCheckRefusal`
                   - `startDraw`
+                  - `startResort`
                   - `unqueuedPool`
                   - `unreadPool`
+                  - `writeResort`
                 - Resources:
                   - `mail-sorting-check.sample` (keyed)
                   - `mail-sorting-check.sample:rows` (keyed, point)
@@ -8632,12 +8641,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/mail/sorting.userZone`
                   - `infra/endpoints.implementMachine`
                   - `infra/endpoints.machineHandler`
-                - Register: `defineJob('mail-sorting-check.draw')`
+                - Register:
+                  - `defineJob('mail-sorting-check.draw')`
+                  - `defineJob('mail-sorting-check.resort')`
                 - Routes:
                   - `POST /api/mail/sorting-check/draw`
                   - `POST /api/mail/sorting-check/replay`
+                  - `POST /api/mail/sorting-check/resort`
               - Core:
                 - Uses:
+                  - `apps/mail/sorting.bundleFolds`
                   - `apps/mail/sorting.MAIL_BUNDLE_IDS`
                   - `apps/mail/sorting.MAIL_BUNDLES`
                   - `apps/mail/sorting.MAIL_SORT_BY`
@@ -8663,6 +8676,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `Ratio`
                   - `ReplayFrame`
                   - `ReplayResult`
+                  - `ResortState`
                   - `SampleStratum`
                   - `SortCheckStatus`
                   - `SortReviewRow`
@@ -8681,6 +8695,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ReplayFrameSchema`
                   - `ReplayResultSchema`
                   - `replaySortSample`
+                  - `resortSortSample`
+                  - `ResortStateSchema`
                   - `reviewSortSample`
                   - `SAMPLE_MAX`
                   - `SAMPLE_PER_BUNDLE`
@@ -28671,8 +28687,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`sql-column`** — Decoded columns: `parsedText` / `parsedJson` derive a column's type from a zod schema that really decodes it — on every read and every write — so a column can no longer declare a string-literal union, or a jsonb shape, that nothing verifies. `withWire` declares a column type's JSON wire form (a codec applied in JS by whatever projects the column onto the wire), carried on the built column's type so a row schema must match it.
       - Cross-plugin:
-        - Imported by: 43 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
-          - `apps` ×15
+        - Imported by: 44 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
+          - `apps` ×16
           - `fields` ×6
           - `infra` ×6
           - `conversations` ×3

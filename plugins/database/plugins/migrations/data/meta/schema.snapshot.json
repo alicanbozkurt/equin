@@ -1,6 +1,6 @@
 {
-  "id": "87f6ace1-33a8-4d35-8434-76438b435bd0",
-  "prevId": "661794a3-6b06-4109-9aa0-e726a5ad4298",
+  "id": "55682151-0008-445e-ad1b-69c383a612a3",
+  "prevId": "87f6ace1-33a8-4d35-8434-76438b435bd0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6216,6 +6216,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "resort": {
+          "name": "resort",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -6657,6 +6663,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "taught_under": {
+          "name": "taught_under",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",
