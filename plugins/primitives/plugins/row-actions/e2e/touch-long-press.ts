@@ -2,15 +2,23 @@
 // screen: nothing is drawn at rest (no ⋯, no checkbox); a long-press on a row
 // either opens its actions as a menu (a view without selection) or selects
 // it (a view with selection: tinted, no box, the bottom bar showing the
-// count — and, for the one row selected, the row's own actions).
+// count — and, for the one row selected, the row's own actions). The menu
+// opens while the finger still holds, and stays open once it lifts; on a
+// draggable row or card (Home's app cards), moving on from the held menu
+// closes it and drags (Android's launcher).
 //
 // Usage:
 //   ./equin run plugins/primitives/plugins/row-actions/e2e/touch-long-press.ts \
-//     [--routes /home,/sonata] [--out <dir>]
+//     [--routes /home,/sonata] [--draggable /home] [--out <dir>]
+//
+// `--draggable`: the routes whose first row or card is draggable (a
+// whole-item drag carries no DOM mark to find it by) — there, moving on from
+// the held menu must close it. Elsewhere the move is reported, not judged.
 //
 // The long-press is a real one: CDP touch events, held 700ms in place, so the
 // gestures primitive's timer (or the touch drag's pick-up, on a draggable
-// row) decides, exactly as on a phone.
+// row) decides, exactly as on a phone. The drag moves back to where it began
+// before it lifts, so nothing is reordered.
 
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,6 +51,12 @@ const routes: readonly string[] = (
   .split(",")
   .map((r) => r.trim())
   .filter(Boolean);
+const draggableRoutes = new Set(
+  (arg("draggable") ?? "/home")
+    .split(",")
+    .map((r) => r.trim())
+    .filter(Boolean),
+);
 const out = arg("out") ?? mkdtempSync(join(tmpdir(), "touch-long-press-"));
 mkdirSync(out, { recursive: true });
 
@@ -52,20 +66,48 @@ const r = report("touch long-press");
 const slug = (route: string): string =>
   route.replace(/^\/+|\/+$/g, "").replace(/[^a-z0-9]+/gi, "-") || "root";
 
-/** A finger held still at (x, y) for `ms`, then lifted. */
-async function hold(
+const touchAt = (x: number, y: number) => [
+  { x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 },
+];
+
+/** A finger put down at (x, y) and held still for `ms` — not lifted. */
+async function press(
   cdp: CDPSession,
   page: Page,
   x: number,
   y: number,
   ms: number,
 ): Promise<void> {
-  const point = [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 }];
   await cdp.send("Input.dispatchTouchEvent", {
     type: "touchStart",
-    touchPoints: point,
+    touchPoints: touchAt(x, y),
   });
   await page.waitForTimeout(ms);
+}
+
+/** The held finger moved to (x, y) in small steps, as a finger does. */
+async function moveTo(
+  cdp: CDPSession,
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  const steps = 8;
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: touchAt(
+        from.x + ((to.x - from.x) * i) / steps,
+        from.y + ((to.y - from.y) * i) / steps,
+      ),
+    });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(300);
+}
+
+/** The finger lifted. */
+async function lift(cdp: CDPSession, page: Page): Promise<void> {
   await cdp.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
@@ -184,12 +226,25 @@ await withBrowser(async (h) => {
       r.fail(`${route}: a row to press`, "no row-actions anchor on screen");
       continue;
     }
-    await hold(cdp, page, first.x, first.y, 700);
+    const draggable = draggableRoutes.has(route);
+    await press(cdp, page, first.x, first.y, 700);
+    const held = await look(page);
+    await snap(page, prefix, "long-press-held");
+    r.ok(
+      `${route}: a long-press on "${first.label}"${draggable ? " (draggable)" : ""} opens its menu or selects it while still pressing`,
+      held.menuOpen || held.barShown,
+      held.menuOpen
+        ? `menu, ${held.menuRows} entries`
+        : held.barShown
+          ? `selected (${held.tinted} tinted, ${held.checkboxes} boxes), bar: ${held.barText}`
+          : "nothing yet with the finger down",
+    );
+    await lift(cdp, page);
     const after = await look(page);
     await snap(page, prefix, "long-press");
     const opened = after.menuOpen || after.barShown;
     r.ok(
-      `${route}: a long-press on "${first.label}" opens its menu or selects it`,
+      `${route}: let go in place, the menu stays open (or the row selected)`,
       opened,
       after.menuOpen
         ? `menu, ${after.menuRows} entries`
@@ -229,6 +284,38 @@ await withBrowser(async (h) => {
     } else if (after.menuOpen) {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(300);
+      {
+        // Hold until the menu opens, then move on: on a draggable item the
+        // menu gives way to the drag. Back to where it began before lifting
+        // (no reorder).
+        const from = { x: first.x, y: first.y };
+        await press(cdp, page, from.x, from.y, 700);
+        const before = await look(page);
+        await moveTo(cdp, page, from, { x: from.x + 40, y: from.y + 50 });
+        const dragging = await look(page);
+        await snap(page, prefix, "held-then-moved");
+        const seen = `menu before the move: ${before.menuOpen}, after it: ${dragging.menuOpen}`;
+        if (draggable)
+          r.ok(
+            `${route}: moving on from the held menu closes it (a drag)`,
+            before.menuOpen && !dragging.menuOpen,
+            seen,
+          );
+        else r.note(`${route}: not draggable; held then moved — ${seen}`);
+        await moveTo(cdp, page, { x: from.x + 40, y: from.y + 50 }, from);
+        await lift(cdp, page);
+        const dropped = await look(page);
+        if (draggable)
+          r.ok(
+            `${route}: no menu after the drag`,
+            !dropped.menuOpen,
+            `menu after the drop: ${dropped.menuOpen}`,
+          );
+        if (dropped.menuOpen) {
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+        }
+      }
     }
   }
 });

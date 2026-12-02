@@ -33,9 +33,9 @@ const POINTER_OPTIONS: PointerSensorOptions = {
 /**
  * A finger drags after a 250ms hold, so a finger that moves at once scrolls
  * the list. dnd-kit calls `onActivation` from the activator — on the press's
- * `touchstart`, before the hold — so a press on something draggable never
- * opens the long-press menu: a hold there is a drag (it would win at 250ms
- * anyway, before the 450ms menu).
+ * `touchstart`, before the hold — so the long-press timer stands down on
+ * something draggable: its menu opens at the pick-up instead (gestures'
+ * `pickUpByTouch`), and closes if the hold moves on into a drag.
  */
 const TOUCH_OPTIONS: TouchSensorOptions = {
   activationConstraint: DRAG_ACTIVATION.touch,

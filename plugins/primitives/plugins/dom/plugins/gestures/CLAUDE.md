@@ -61,20 +61,36 @@ a finger that drifts past the slop (a scroll), and a press another gesture
 took: `claimPress(start)` marks the press's `touchstart` (or a finger-mouse's
 `pointerdown`), and the installer stands down when it reaches the window. The touch drag sensor
 claims every press on something draggable (dnd-kit runs its activation hook
-on the `touchstart`, before the hold): a hold there is a drag, never a menu,
-and Android's own menu is swallowed for the length of it. This relies on the
+on the `touchstart`, before the hold): the long-press timer stands down
+there, the hold's pick-up opens the menu instead (below), and Android's own
+menu is swallowed for the length of it. This relies on the
 browser dispatching a touch's `pointerdown` before its `touchstart`, as
 Chrome and Safari do.
 
-**A hold released in place.** A finger's hold that picked an item up
-(`pickUpByTouch`) and let go without drifting past the slop never dragged
-it: it is the item's long-press. Once the release has gone through (the
-drag sensor ended its drop), the installer dispatches the press's
-`contextmenu` at its target, and the release's click is eaten (a pick-up is
-no tap). So a draggable row or card still opens its menu by a long-press —
-hold, let go: the menu; hold, move: the drag — as an Android launcher's
-icon does. Without it every draggable item would have lost its menu on
-touch (the drag wins the hold at 250ms).
+**A draggable item's hold opens its menu at the pick-up.** As an Android
+launcher's icon does: the moment the drag sensor picks the item up
+(`pickUpByTouch`, 250ms), the installer dispatches the press's `contextmenu`
+with the finger still down, and the menu opens under it (with the ring's
+pulse and the pick-up's one tick). Then:
+
+- **Moving past the slop** — the hold is a drag: every popup that opened for
+  it closes and the drag goes on. ui-kit's popup roots (menu, popover,
+  dialog, bottom sheet) call `closeWhenHoldDrags(close)` as they open, so a
+  menu needs nothing of its own; a popup opened any other way is held to
+  nothing.
+- **Letting go in place** — the menu stays open; the release's click and its
+  `touchend` are eaten, as a claimed long-press's are.
+- **Nobody took it** — the hold is the drag's alone. Let go in place, the
+  `contextmenu` is dispatched again once the release has gone through (the
+  drag sensor ended its drop). A handler whose answer a drag must not leave
+  behind declines the held one (`isHeldPickUp(e)`) and answers that later
+  one: multi-select's `useTouchSelection`, in selection mode (where the hold
+  is the drag's), selects on the release in place, not at the pick-up.
+
+Whether a handler took it is read as the event reaches the document:
+past it, an active dnd-kit drag `preventDefault`s every `contextmenu` at the
+window, which would read as a menu opened. So a window listener cannot take
+a long-press (row-actions' listener is on the document).
 
 "Claimed" means a handler called `preventDefault` — including one that only
 blocks the browser's menu (Keyboard Party's stage, the browser app's remote
@@ -102,7 +118,7 @@ with nothing to wire:
   Nobody took the long-press: the ring fades, no tick.
 - **A drag picked up** — the touch drag sensor calls
   `pickUpByTouch(start, node)` with the press start it claimed: the tick,
-  the ring's pulse, and the item pops (scale 1 → 1.03 → 1, 220ms). A pop,
+  the ring's pulse, the item's menu (above), and the item pops (scale 1 → 1.03 → 1, 220ms). A pop,
   not a lift held for the drag: a list dragging a copy (rank-reorder's
   `DragOverlay`) leaves its source row in place, which must not look picked
   up, and dnd-kit measures nodes without undoing a `scale`.
@@ -184,7 +200,7 @@ wants it.
 
 ## Plugin reference
 
-- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimPress(start) stands it down on a press a touch drag takes). A finger is input-mode's isFingerPointer: a touch, or a mouse while Touch mode forces touch, so a laptop long-presses, holds-to-drag and swipes with its mouse. Hold feedback: a ring at the finger fills toward the moment a hold takes and pulses with a haptic tick (navigator.vibrate; none on iOS) when a menu opens or a drag picks up; pickUpByTouch(start, node) — the drag sensor's pick-up: the tick and a brief pop of the item. holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events (and by pointer events for a mouse acting as a finger) that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
+- Description: The touch gestures every app shares. Long-press is a contextmenu: one Core.Root installer turns a touch press held 450ms within an 8px slop into a `contextmenu` PointerEvent at the finger, so every onContextMenu handler opens its menu by touch with nothing to wire (Android's own long-press menu is deduplicated, a claimed press eats its release's click and holds off text selection until it lifts, text entry and pens keep the platform's long-press; claimPress(start) stands it down on a press a touch drag takes). A finger is input-mode's isFingerPointer: a touch, or a mouse while Touch mode forces touch, so a laptop long-presses, holds-to-drag and swipes with its mouse. Hold feedback: a ring at the finger fills toward the moment a hold takes and pulses with a haptic tick (navigator.vibrate; none on iOS) when a menu opens or a drag picks up; pickUpByTouch(start, node) — the drag sensor's pick-up: the tick, a brief pop of the item, and its long-press menu dispatched with the finger still down (isHeldPickUp(e) tells that contextmenu apart); moving past the slop closes every popup that opened for it (closeWhenHoldDrags(close), called by ui-kit's popup roots) and the drag goes on, letting go in place leaves the menu open. holdOwnerProps(owned) / isHoldOwned(target, draggable): an item whose hold is its own (a long-press that selects) marks itself, and the touch drag sensor stands down for a press on it — the innermost gesture wins. useSwipe(ref, { axis | edge, onMove, onSwipe, onCancel }) — a one-finger swipe by touch events (and by pointer events for a mouse acting as a finger) that holds the moves heading its way and locks onto its axis past the slop, letting a scroll across it go; `edge` makes it the edge swipe a stack goes Back with. Core: createSwipeTracker (pure swipe recognition: lock, commit past 30% or on a 0.4px/ms flick, reversed flick cancels), createPanZoom (tap / pan / two-finger pinch recognised from pointer events, lifted from the image viewer; the view math stays the caller's), and DRAG_ACTIVATION (mouse and pen 4px, touch 250ms hold) read by sortable-list's one drag-sensor set.
 - Web:
   - Contributes: `Core.Root` → `LongPressMenuRoot`
   - Uses:
@@ -196,7 +212,9 @@ wants it.
     - `UseSwipeOptions`
   - Exports (values):
     - `claimPress`
+    - `closeWhenHoldDrags`
     - `holdOwnerProps`
+    - `isHeldPickUp`
     - `isHoldOwned`
     - `pickUpByTouch`
     - `touchMayPan`

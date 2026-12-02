@@ -2,6 +2,7 @@ import { useContext, type MouseEvent } from "react";
 import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   holdOwnerProps,
+  isHeldPickUp,
   type HoldOwnerProps,
 } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
 import { MultiSelectContext } from "./multi-select-context";
@@ -56,7 +57,8 @@ function isTouchPress(e: MouseEvent): boolean {
  * of selection mode the item owns its hold (gestures' `holdOwnerProps`), so a
  * draggable item (manual order, a tree's reorder) does not start its 250ms
  * touch drag under the 450ms long-press. In selection mode a tap selects, the
- * hold is free, and the same hold picks the item up to reorder it.
+ * hold is free, and the same hold picks the item up to reorder it — a hold
+ * let go in place still selects (on the release, not at the pick-up).
  *
  * `id: null` — the item is not selectable (a list drawn without a selection):
  * `{}`, and no provider is needed. Otherwise one must be above.
@@ -78,6 +80,14 @@ export function useTouchSelection(id: string | null): TouchSelectionProps {
     "data-touch-selected": selected ? "" : undefined,
     onContextMenu: (e) => {
       if (e.defaultPrevented || !isTouchPress(e) || !inOwnDom(e)) return;
+      // A draggable row's hold in selection mode, the finger still down: it
+      // may yet become a drag, which must not leave the row selected. Not
+      // taken (and kept from the row's menu): the same hold let go in place
+      // brings its contextmenu again, and that one selects.
+      if (isHeldPickUp(e.nativeEvent)) {
+        e.stopPropagation();
+        return;
+      }
       // Claimed: the gestures primitive then eats the release's click.
       e.preventDefault();
       e.stopPropagation();

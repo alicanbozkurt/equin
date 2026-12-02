@@ -9,8 +9,8 @@ import {
 import {
   hapticTick,
   holdRing,
-  ringDragStart,
   wasPickedUp,
+  whenPickedUp,
   type HoldRing,
 } from "./hold-feedback";
 
@@ -57,6 +57,15 @@ import {
  * the drag sensor claimed the press — and pulses with a haptic tick when it
  * takes (a menu opened by ours or by the browser's own `contextmenu`, here;
  * a drag picked up, by `pickUpByTouch`).
+ *
+ * A draggable item's hold is both (Android's launcher): the moment it picks
+ * the item up, its `contextmenu` is dispatched with the finger still down,
+ * and the menu opens under it. Moving past the slop then closes that menu
+ * (every popup that opened for the hold, through {@link closeWhenHoldDrags})
+ * and the drag goes on; letting go in place leaves it open. A pick-up no
+ * handler took the menu of keeps the older reading: let go in place, its
+ * `contextmenu` is dispatched then (a selection-mode row selects on that
+ * release, not on the hold — {@link isHeldPickUp}).
  */
 
 /** The press being watched (one finger: a second one ends it). */
@@ -82,6 +91,11 @@ interface Press {
   drifted: boolean;
   /** The browser's own long-press menu opened and a handler took it. */
   menuTaken: boolean;
+  /** The pick-up's own menu: `held` — dispatched at the pick-up and taken
+   *  (the menu is open under the finger); `declined` — dispatched there and
+   *  nobody took it (let go in place, it is dispatched again); `none` — no
+   *  pick-up yet. */
+  pickUpMenu: "none" | "held" | "declined";
 }
 
 /** The events this installer dispatched, so its own listener lets them pass. */
@@ -89,6 +103,64 @@ const synthesized = new WeakSet<Event>();
 /** The press starts (`touchstart` / `pointerdown`) another gesture claimed
  *  ({@link claimPress}). */
 const claimed = new WeakSet<Event>();
+/** The `contextmenu`s dispatched at a drag's pick-up, the finger still down. */
+const heldPickUps = new WeakSet<Event>();
+
+/**
+ * Whether a `contextmenu` is a draggable item's held pick-up: dispatched the
+ * moment its hold picked the item up, the finger still down — a menu opens
+ * now and closes if the hold becomes a drag. A handler whose answer must not
+ * be undone by the drag (a selection-mode row selecting) declines it and
+ * answers the one dispatched when that hold is let go in place.
+ */
+export function isHeldPickUp(e: Event): boolean {
+  return heldPickUps.has(e);
+}
+
+/**
+ * The held pick-up's menu session: from the moment a draggable item's hold
+ * dispatches its menu (the finger still down) until that hold lets go or
+ * drags — what closes the popups that opened for it. Not installed state: a
+ * press's, begun and ended by the installer as the press goes, and read only
+ * at the moment a popup opens.
+ */
+class HeldMenu {
+  #closers: Set<() => void> | null = null;
+
+  /** A held pick-up dispatches its menu: popups opening now are its. */
+  begin(): void {
+    this.#closers = new Set();
+  }
+
+  /** The held menu is over; `close` — it became a drag, its popups close. */
+  end(close: boolean): void {
+    const closers = this.#closers;
+    this.#closers = null;
+    if (close && closers !== null) for (const fn of [...closers]) fn();
+  }
+
+  /** Hold `close` to the session, if one is on. Returns the release. */
+  hold(close: () => void): () => void {
+    const closers = this.#closers;
+    if (closers === null) return () => {};
+    closers.add(close);
+    return () => closers.delete(close);
+  }
+}
+
+const heldMenu = new HeldMenu();
+
+/**
+ * A popup that has just opened: if it opened for a draggable item's held
+ * pick-up (its long-press menu, the finger still on the item), `close` runs
+ * once that hold drifts past the slop — it became a drag, and the menu gives
+ * way to it, as Android's launcher's does. Returns the unsubscribe; nothing
+ * is held (a no-op) when no such hold is down. ui-kit's popup roots call it
+ * as they open, so every menu a long-press opens closes with nothing to wire.
+ */
+export function closeWhenHoldDrags(close: () => void): () => void {
+  return heldMenu.hold(close);
+}
 
 /** How long after a claimed release its click may still arrive (ms). */
 const CLICK_AFTER_RELEASE_MS = 600;
@@ -159,10 +231,14 @@ function fire(press: Press): void {
   dispatchMenu(press);
 }
 
-/** Dispatch the press's `contextmenu` at its target; `claimed` once a
- *  handler took it, `declined` otherwise. `tick: false` — the hold was fed
- *  back already (an item picked up ticked then). */
-function dispatchMenu(press: Press, { tick = true } = {}): void {
+/** Dispatch the press's `contextmenu` at its target: `claimed` once a
+ *  handler took it (returns true), `declined` otherwise. `tick: false` — the
+ *  hold was fed back already (an item picked up ticked then); `held` — a
+ *  drag's pick-up, the finger still down ({@link isHeldPickUp}). */
+function dispatchMenu(
+  press: Press,
+  { tick = true, held = false } = {},
+): boolean {
   const menu = new PointerEvent("contextmenu", {
     bubbles: true,
     cancelable: true,
@@ -177,17 +253,17 @@ function dispatchMenu(press: Press, { tick = true } = {}): void {
     isPrimary: true,
   });
   synthesized.add(menu);
+  if (held) heldPickUps.add(menu);
   // A target that left the document since the press began has no menu.
   if (!press.target.isConnected) {
     press.phase = "declined";
     press.ring.settle("let-go");
-    return;
+    return false;
   }
-  press.target.dispatchEvent(menu);
-  if (!menu.defaultPrevented) {
+  if (!tookMenu(press.target, menu)) {
     press.phase = "declined";
     press.ring.settle("let-go");
-    return;
+    return false;
   }
   press.phase = "claimed";
   if (tick) tookHold(press);
@@ -195,19 +271,32 @@ function dispatchMenu(press: Press, { tick = true } = {}): void {
   // nothing cancels the touch, so stop it beginning until the release.
   window.getSelection()?.removeAllRanges();
   press.release = holdSelection(press.target);
+  return true;
+}
+
+/**
+ * Dispatch `menu` at `target`; whether a handler took it. Read as it reaches
+ * the document, after every handler of the page (React's root listeners, and
+ * row-actions' document listener): an active dnd-kit drag `preventDefault`s
+ * every `contextmenu` at the window, which would read as a menu opened. A
+ * handler that stopped it before the document is read afterwards (the drag's
+ * window listener never saw it).
+ */
+function tookMenu(target: Element, menu: Event): boolean {
+  let atDocument: boolean | null = null;
+  const read = (e: Event): void => {
+    if (e === menu) atDocument = e.defaultPrevented;
+  };
+  document.addEventListener("contextmenu", read);
+  try {
+    target.dispatchEvent(menu);
+  } finally {
+    document.removeEventListener("contextmenu", read);
+  }
+  return atDocument ?? menu.defaultPrevented;
 }
 
 /** The hold took (a menu opened): the tick and the ring's pulse. */
-/** The press `start` began is a drag's (a drag sensor claimed it): no menu,
- *  and its ring fills on the drag's timing until the sensor picks up. */
-function takeForDrag(press: Press, start: Event): void {
-  stop(press, "taken");
-  press.drag = true;
-  press.dragStart = start;
-  press.ring.retime(DRAG_ACTIVATION.touch.delay);
-  ringDragStart(start, press.ring);
-}
-
 function tookHold(press: Press): void {
   hapticTick();
   press.ring.settle("took");
@@ -227,6 +316,39 @@ export function installLongPressMenu(): () => void {
    *  `touchend` is cancelled (see onTouchEnd). */
   let cancelTouchEnd = false;
 
+  /** The press's held menu is over (let go, or it became a drag). */
+  const endHeldMenu = (press: Press, closeIt: boolean): void => {
+    if (press.pickUpMenu !== "held") return;
+    heldMenu.end(closeIt);
+  };
+
+  /** The press `start` began is a drag's (a drag sensor claimed it): no menu
+   *  on the long-press timer, its ring fills on the drag's timing, and the
+   *  menu opens when the sensor picks the item up. */
+  const takeForDrag = (press: Press, start: Event): void => {
+    stop(press, "taken");
+    press.drag = true;
+    press.dragStart = start;
+    press.ring.retime(DRAG_ACTIVATION.touch.delay);
+    whenPickedUp(start, () => {
+      press.ring.settle("took");
+      if (current !== press || press.drifted || press.phase !== "taken") return;
+      // The item's menu, now, under the held finger (the pick-up ticked).
+      press.phase = "holding";
+      // Held from the dispatch on: a handler may open its popup in it.
+      heldMenu.begin();
+      if (dispatchMenu(press, { tick: false, held: true }))
+        press.pickUpMenu = "held";
+      else {
+        heldMenu.end(false);
+        // Nobody took it: still the drag's; let go in place, it is
+        // dispatched again (onEnd).
+        press.pickUpMenu = "declined";
+        press.phase = "taken";
+      }
+    });
+  };
+
   // A touch's claim is on its `touchstart`, a later event than the press's
   // `pointerdown`: read as it bubbles to the window. (A pointerdown's claim is
   // read once that event went by — see onDown — and again at the timer.)
@@ -235,8 +357,10 @@ export function installLongPressMenu(): () => void {
   };
 
   const onDown = (e: PointerEvent): void => {
-    // A new press: whatever click the last release owed has not come.
+    // A new press: whatever click the last release owed has not come, and a
+    // held menu whose release went unseen (lifted outside the window) is over.
     eatClick = null;
+    heldMenu.end(false);
     cancelTouchEnd = false;
     if (current) {
       // A second finger: a pinch or a two-finger scroll, never a long-press.
@@ -266,6 +390,7 @@ export function installLongPressMenu(): () => void {
       dragStart: null,
       drifted: false,
       menuTaken: false,
+      pickUpMenu: "none",
     };
     press.timer = setTimeout(() => fire(press), LONG_PRESS_MS);
     current = press;
@@ -280,15 +405,19 @@ export function installLongPressMenu(): () => void {
 
   const onMove = (e: PointerEvent): void => {
     if (current?.pointerId !== e.pointerId) return;
-    // A drag's hold drifting is the sensor's scroll too (same slop).
+    // A drag's hold drifting is the sensor's scroll too (same slop), and a
+    // held menu's finger moving on is its drag.
     const watched =
       current.phase === "holding" ||
-      (current.phase === "taken" && current.drag);
+      (current.phase === "taken" && current.drag) ||
+      (current.pickUpMenu === "held" && !current.drifted);
     if (!watched || !driftedPastSlop(current.start, e.clientX, e.clientY))
       return;
     current.drifted = true;
     current.ring.settle("let-go");
     if (current.phase === "holding") stop(current, "moved");
+    // The menu gives way to the drag.
+    endHeldMenu(current, true);
   };
 
   const onEnd = (e: PointerEvent): void => {
@@ -298,15 +427,18 @@ export function installLongPressMenu(): () => void {
     // icon, let go in place, its menu opens). Dispatched after the release
     // has gone through, so the drag sensor has ended its drag first; the
     // release's click is eaten either way (a pick-up is no tap).
+    // A hold whose menu opened at its pick-up already has it open: the
+    // release leaves it so (a cancelled one closes it — no drag, no menu).
     const pickedInPlace =
       e.type === "pointerup" &&
       current.drag &&
       !current.drifted &&
       current.dragStart !== null &&
       wasPickedUp(current.dragStart);
+    endHeldMenu(current, e.type === "pointercancel");
     if (current.phase === "claimed" || current.menuTaken || pickedInPlace)
       cancelTouchEnd = e.pointerType === "touch";
-    if (pickedInPlace) {
+    if (pickedInPlace && current.pickUpMenu !== "held") {
       const press = current;
       eatClick = {
         pointerId: e.pointerId,
@@ -399,6 +531,7 @@ export function installLongPressMenu(): () => void {
   return () => {
     clearTimeout(nativeCheck);
     clearTimeout(pendingMenu);
+    heldMenu.end(false);
     if (current) {
       stop(current, "taken");
       current.ring.settle("let-go");

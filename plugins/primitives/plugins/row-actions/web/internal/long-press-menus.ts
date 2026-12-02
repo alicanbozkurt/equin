@@ -1,9 +1,9 @@
 /**
  * The rows whose actions open by a long-press, on touch. Each folded cluster
- * joins its row (the `rowActionsAnchor` element). ONE window listener reads
+ * joins its row (the `rowActionsAnchor` element). ONE document listener reads
  * every `contextmenu` (a finger's long-press — gestures turns a held finger
  * into one — or a right-click) once it has gone through every handler in the
- * page: React's root listener runs before the window's, so a row's own menu
+ * page: React's root listener runs before the document's, so a row's own menu
  * or selection mode (multi-select's `useTouchSelection`, which takes the
  * long-press with `preventDefault`) always comes first, and the row's actions
  * open only for a long-press nobody else took.
@@ -14,7 +14,10 @@
  * draws its buttons into the leader's menu (`guests`). A long-press never
  * reaches one cluster of a row and leaves another unreachable.
  *
- * One listener for every row, not one per row: a list mounts hundreds.
+ * One listener for every row, not one per row: a list mounts hundreds. On
+ * the document, not the window: gestures reads whether a long-press was taken
+ * as it reaches the document — past it, an active touch drag (dnd-kit's
+ * window listener) cancels every `contextmenu`, taken or not.
  */
 
 /** The anchor's group class as a selector (`/` escaped), for finding the row a
@@ -81,7 +84,7 @@ export function joinRowMenu(
   anchor: Element,
   member: RowMenuMember,
 ): () => void {
-  if (rows.size === 0) window.addEventListener("contextmenu", onContextMenu);
+  if (rows.size === 0) document.addEventListener("contextmenu", onContextMenu);
   let row = rows.get(anchor);
   if (row === undefined) {
     row = { members: [], guests: null, listeners: new Set() };
@@ -98,7 +101,7 @@ export function joinRowMenu(
     if (joined.members.length === 0 && rows.get(anchor) === joined)
       rows.delete(anchor);
     if (rows.size === 0)
-      window.removeEventListener("contextmenu", onContextMenu);
+      document.removeEventListener("contextmenu", onContextMenu);
     notify(joined);
   };
 }

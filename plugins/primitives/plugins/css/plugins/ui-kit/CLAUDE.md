@@ -496,8 +496,9 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
 - Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
 - Web:
   - Contributes: `Core.Root` → `InputModalityTracker`
-  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/overlay/popup-open` ×4
+    - `primitives/dom/gestures` ×2
     - `primitives/latest-ref` ×2
     - `primitives/link-gesture` ×2
     - `primitives/select-scope` ×2
@@ -509,7 +510,6 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `primitives/dom/after-layout.afterLayout`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/element-size.useResizeObserver`
-    - `primitives/dom/gestures.useSwipe`
     - `primitives/dom/input-mode.useIsPhone`
     - `primitives/kept-state.useTransient`
     - `primitives/overlay/overlay-boundary.OverlayBoundary`

@@ -9,7 +9,12 @@ import {
 } from "vitest";
 import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { LONG_PRESS_MS } from "../../core";
-import { claimPress, installLongPressMenu } from "../internal/long-press-menu";
+import {
+  claimPress,
+  closeWhenHoldDrags,
+  installLongPressMenu,
+  isHeldPickUp,
+} from "../internal/long-press-menu";
 import { HOLD_RING_SHOW_MS, pickUpByTouch } from "../internal/hold-feedback";
 
 let uninstall: () => void;
@@ -218,34 +223,102 @@ describe("a touch long-press", () => {
       return start;
     }
 
-    it("opens the item's menu once let go in place, eating its click", () => {
-      pickUp();
-      vi.advanceTimersByTime(LONG_PRESS_MS);
-      expect(menus).toHaveLength(0);
-      target.dispatchEvent(pointer("pointerup"));
+    function release(x = 10): { end: TouchEvent; clicks: () => number } {
+      target.dispatchEvent(pointer("pointerup", { x, y: x }));
       const end = new TouchEvent("touchend", {
         bubbles: true,
         cancelable: true,
       });
       target.dispatchEvent(end);
-      expect(end.defaultPrevented).toBe(true);
       const clicks = vi.fn();
       target.addEventListener("click", clicks);
       target.dispatchEvent(
         new MouseEvent("click", { bubbles: true, cancelable: true }),
       );
-      expect(clicks).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(0);
+      return { end, clicks: () => clicks.mock.calls.length };
+    }
+
+    it("opens the item's menu at the pick-up, the finger still down", () => {
+      pickUp();
       expect(menus).toHaveLength(1);
       expect(menus[0]!.pointerType).toBe("touch");
+      expect(isHeldPickUp(menus[0]!)).toBe(true);
     });
 
-    it("opens nothing once it moved (a drag)", () => {
+    it("let go in place: the menu stays open, its click is eaten, no second menu", () => {
+      const close = vi.fn();
+      target.addEventListener("contextmenu", () => closeWhenHoldDrags(close));
+      pickUp();
+      const { end, clicks } = release();
+      vi.advanceTimersByTime(10);
+      expect(menus).toHaveLength(1);
+      expect(close).not.toHaveBeenCalled();
+      expect(end.defaultPrevented).toBe(true);
+      expect(clicks()).toBe(0);
+      // Nothing is held any more: a later move closes nothing.
+      target.dispatchEvent(pointer("pointermove", { x: 60, y: 60 }));
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it("moved past the slop: the popups opened for it close, the drag goes on", () => {
+      const close = vi.fn();
+      target.addEventListener("contextmenu", () => closeWhenHoldDrags(close));
+      pickUp();
+      target.dispatchEvent(pointer("pointermove", { x: 14, y: 10 }));
+      expect(close).not.toHaveBeenCalled();
+      target.dispatchEvent(pointer("pointermove", { x: 60, y: 60 }));
+      expect(close).toHaveBeenCalledTimes(1);
+      target.dispatchEvent(pointer("pointermove", { x: 90, y: 90 }));
+      release(90);
+      vi.advanceTimersByTime(10);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(menus).toHaveLength(1);
+    });
+
+    it("holds nothing for a popup opened without a held pick-up", () => {
+      const close = vi.fn();
+      const unsubscribe = closeWhenHoldDrags(close);
+      pickUp();
+      target.dispatchEvent(pointer("pointermove", { x: 60, y: 60 }));
+      expect(close).not.toHaveBeenCalled();
+      unsubscribe();
+    });
+
+    it("reads a menu cancelled by a drag's window listener as not taken", () => {
+      take = false;
+      const dragCancels = (e: Event): void => e.preventDefault();
+      window.addEventListener("contextmenu", dragCancels);
+      onTestFinished(() =>
+        window.removeEventListener("contextmenu", dragCancels),
+      );
+      pickUp();
+      expect(menus).toHaveLength(1);
+      // Not taken at the pick-up: dispatched again once let go in place.
+      window.removeEventListener("contextmenu", dragCancels);
+      release();
+      vi.advanceTimersByTime(0);
+      expect(menus).toHaveLength(2);
+      expect(isHeldPickUp(menus[1]!)).toBe(false);
+    });
+
+    it("a held pick-up a handler declines opens on the release in place", () => {
+      take = false;
+      pickUp();
+      expect(menus).toHaveLength(1);
+      take = true;
+      const { clicks } = release();
+      expect(clicks()).toBe(0);
+      vi.advanceTimersByTime(0);
+      expect(menus).toHaveLength(2);
+    });
+
+    it("opens nothing more once it moved (a drag)", () => {
+      take = false;
       pickUp();
       target.dispatchEvent(pointer("pointermove", { x: 60, y: 60 }));
       target.dispatchEvent(pointer("pointerup", { x: 60, y: 60 }));
       vi.advanceTimersByTime(10);
-      expect(menus).toHaveLength(0);
+      expect(menus).toHaveLength(1);
     });
 
     it("opens nothing for a press let go before the pick-up (a tap)", () => {

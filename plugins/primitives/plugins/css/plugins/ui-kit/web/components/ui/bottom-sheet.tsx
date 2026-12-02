@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { useHoldDragDismiss } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/hold-drag-dismiss";
 import { MenuSurfaceProvider } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/theme/menu-surface";
 import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/portal-forward";
 import { usePopupOpenMirror } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-open-mirror";
@@ -63,6 +64,8 @@ export function BottomSheet({
     onOpenChange,
   });
   const actionsRef = React.useRef<DialogPrimitive.Root.Actions | null>(null);
+  // A long-press menu gives way when its hold becomes a drag.
+  useHoldDragDismiss(isOpen, () => closeVia(actionsRef));
   const sheetHost = React.useMemo(
     () => ({ open: isOpen, close: () => closeVia(actionsRef) }),
     [isOpen],

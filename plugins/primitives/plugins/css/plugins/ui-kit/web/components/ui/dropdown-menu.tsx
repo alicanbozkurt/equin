@@ -6,6 +6,7 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils
 import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/portal-forward";
 import { usePopupOpenMirror } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-open-mirror";
 import { useFrameFocusDismiss } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/frame-focus-dismiss";
+import { useHoldDragDismiss } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/hold-drag-dismiss";
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/overlay-panel";
 import {
   SHEET_POSITIONER,
@@ -54,6 +55,8 @@ function DropdownMenu({
   });
   // A click inside an iframe never reaches base-ui's outside-press listener.
   const actionsRef = useFrameFocusDismiss<MenuPrimitive.Root.Actions>(isOpen);
+  // A long-press menu gives way when its hold becomes a drag.
+  useHoldDragDismiss(isOpen, () => closeVia(actionsRef));
   // What a sheet-form content's grabber closes (see `sheet-form.tsx`).
   const sheetHost = React.useMemo(
     () => ({ open: isOpen, close: () => closeVia(actionsRef) }),

@@ -50,17 +50,19 @@ card. Its row's long-press opens it as the row's menu (a sheet on a phone),
 the same `FoldedActions` popover a narrow desktop row folds into:
 
 - **The long-press is a `contextmenu`** (gestures turns a held finger into
-  one; a right-click too). One window listener (`long-press-menus.ts`) reads
-  every `contextmenu` once it went through every handler — React's root
-  listener runs before the window's — and opens the cluster of the innermost
+  one; a right-click too). One document listener (`long-press-menus.ts`)
+  reads every `contextmenu` once it went through every handler — React's
+  root listener runs before the document's — and opens the cluster of the innermost
   `rowActionsAnchor` row under it, unless a handler took it
   (`preventDefault`). So a row's own menu and selection mode
   (multi-select's `useTouchSelection`) always come first: in a list with
   selection the long-press selects, and the row's actions are the selection
   bar's (below). Text entry keeps the browser's long-press.
-- **A draggable row** (manual order): its hold picks it up at 250ms, before
-  the 450ms long-press; let go in place and the menu opens (gestures, "A hold
-  released in place"), as an Android launcher's icon does.
+- **A draggable row or card** (manual order, Home's app cards): its hold
+  picks it up at 250ms, before the 450ms long-press, and the menu opens then,
+  the finger still down; moving on closes it and drags, letting go leaves it
+  open (gestures, "A draggable item's hold opens its menu at the pick-up"),
+  as an Android launcher's icon does.
 - **A visually hidden trigger** ("Actions", `sr-only!`) holds the popover's
   anchor and is the keyboard's and a screen reader's way in. A cluster with no
   `rowActionsAnchor` row above it has no long-press to open by and keeps a

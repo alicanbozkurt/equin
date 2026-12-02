@@ -5,6 +5,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/portal-forward";
 import { usePopupOpenMirror } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-open-mirror";
 import { useFrameFocusDismiss } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/frame-focus-dismiss";
+import { useHoldDragDismiss } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/hold-drag-dismiss";
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/overlay-panel";
 import type {
   PopoverWidth,
@@ -106,6 +107,9 @@ function Popover({
   if (isOpen && anchorAtRest && !drawn) setDrawn(true);
   // A click inside an iframe never reaches base-ui's outside-press listener.
   const actionsRef = useFrameFocusDismiss<PopoverPrimitive.Root.Actions>(drawn);
+  // A long-press menu gives way when its hold becomes a drag — held from the
+  // request on, not from the draw (which may wait for its anchor to rest).
+  useHoldDragDismiss(isOpen, () => closeVia(actionsRef));
   // Latched on first open (the render-phase "adjust state on prop change"
   // pattern): a popover never opened mounts nothing, one opened once keeps its
   // content — so whatever the user typed in it survives closing it.

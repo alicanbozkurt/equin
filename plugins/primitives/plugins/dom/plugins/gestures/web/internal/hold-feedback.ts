@@ -11,7 +11,8 @@ import { prefersReducedMotion } from "@plugins/primitives/plugins/css/plugins/mo
  * - **When it takes** — the ring pulses out and a haptic tick plays where the
  *   device has one ({@link hapticTick}).
  * - **A drag picked up** — the item pops where it was pressed
- *   ({@link pickUpByTouch}).
+ *   ({@link pickUpByTouch}), and its menu opens under the held finger (the
+ *   long-press installer, told by {@link whenPickedUp}).
  * - **Let go before it takes, or nothing took it** — the ring fades.
  *
  * Only a finger's press is fed back (the long-press installer watches touch
@@ -130,12 +131,14 @@ export function holdRing(
   };
 }
 
-/** The ring of each press a drag claimed, by the event that started it. */
-const ringOfStart = new WeakMap<Event, HoldRing>();
+/** What the long-press installer does when the press a drag claimed picks
+ *  its item up, by the event that started that press. */
+const onPickUpOf = new WeakMap<Event, () => void>();
 
-/** The long-press installer: the press `start` began is a drag's, ringed so. */
-export function ringDragStart(start: Event, ring: HoldRing): void {
-  ringOfStart.set(start, ring);
+/** The long-press installer: `start` began a drag's press; `pickedUp` runs
+ *  when its hold picks the item up (the ring's pulse, the held menu). */
+export function whenPickedUp(start: Event, pickedUp: () => void): void {
+  onPickUpOf.set(start, pickedUp);
 }
 
 /** The press starts whose hold picked an item up ({@link pickUpByTouch}). */
@@ -149,7 +152,8 @@ export function wasPickedUp(start: Event): boolean {
 
 /**
  * A finger's hold picked `node` up for a drag: the tick, the ring of the
- * press `start` began pulses out, and the item pops (a brief scale up and
+ * press `start` began pulses out, the item pops, and its long-press menu
+ * opens while the finger still holds it (the long-press installer) (a brief scale up and
  * back) where it was pressed. Called by the touch drag sensor
  * (`sortable-list`'s `useDragSensors`) when its hold activates, with the
  * press's start event — the one it claimed.
@@ -162,10 +166,11 @@ export function wasPickedUp(start: Event): boolean {
 export function pickUpByTouch(start: Event, node: HTMLElement | null): void {
   pickedUp.add(start);
   hapticTick();
-  ringOfStart.get(start)?.settle("took");
-  if (node === null || prefersReducedMotion()) return;
-  node.animate([{ scale: "1" }, { scale: "1.03" }, { scale: "1" }], {
-    duration: 220,
-    easing: "ease-out",
-  });
+  if (node !== null && !prefersReducedMotion())
+    node.animate([{ scale: "1" }, { scale: "1.03" }, { scale: "1" }], {
+      duration: 220,
+      easing: "ease-out",
+    });
+  // Last: the installer opens the item's menu now, under the held finger.
+  onPickUpOf.get(start)?.();
 }
