@@ -14,8 +14,11 @@ passes every gate: it watches React's commits for `RENDER_LOOP.ATTRIBUTE_MS`
 before filing, and the report carries `reactCommitsPerSec` and `initiators`
 (the component whose own state / store / context changed, and which hooks).
 Only components re-rendering at `ATTRIBUTE_MIN_COMMITS_PER_SEC` or more are
-named (the app's background commits are not a loop's cause); an empty
-`initiators` means no React re-render drives the writes — an imperative loop. Compositions without the profiler file without attribution.
+named (the app's background commits are not a loop's cause). An empty
+`initiators` with React quiet (`reactCommitsPerSec` under that floor) means no
+React re-render drives the writes — an imperative loop; with React committing
+at the loop's rate it means the commits each started elsewhere (a store feeding
+many components, none at the floor alone), and the message says that instead. Compositions without the profiler file without attribution.
 
 ## What counts as the user acting
 
@@ -84,6 +87,20 @@ its paragraph at the typist's pace in a tab nobody touches (6–13/s,
 web-storage store's cross-tab listener calls `markRemoteInput()` (`activity` core) when it
 hands another tab's write to a reader in this page, and the detector counts it
 as activity, like input. A write nothing here reads marks nothing.
+
+## Paged loads
+
+A list asked for more rows (`loadMore()`, a reader scrolling to its edge or
+jumping to a row not loaded yet) answers with pages that land for as long as
+the request takes — a transcript at the top of a long turn loads it back to
+its prompt, 2–4 pages a second for several seconds after the last scroll, every
+landing mounting rows and re-rendering what numbers them. Read as idle, that
+filed five "loops" at once on one conversation (2026-12-01: a 267/s cascade,
+the stats strip, a row's actions, the anchor host, the overflow panel). The
+live paged reads call `markLoadMore()` (`activity` core) themselves, and the
+detector counts it as activity, like input. What a landing COSTS is not this
+detector's question: a slow landing is a long task, measured where long tasks
+are.
 
 ## Attributing a loop to a culprit
 

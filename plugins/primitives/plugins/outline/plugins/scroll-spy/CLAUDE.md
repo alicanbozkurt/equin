@@ -71,6 +71,15 @@ and that id is skipped, then picked up on a later enrollment pass.
 Re-enrollment runs when the content of `ids` changes, when `resolve`'s identity
 changes, and — the one that matters — when the DOM gains the elements.
 
+**An id names its element by identity.** A pass resolves only the ids that
+arrived, or whose element left the document (or now carries another id); an id
+already enrolled to an element still in place is not resolved again — so a list
+growing by a page pays for that page, not for every row it holds. A new
+`resolve` starts the enrollment over. Pass content identity, never a position:
+the conversation's stats strip once passed each row's index, so every older page
+landing above the rows renamed all of them and re-resolved every row — a
+`querySelector` per row per page, O(rows²) while a long turn loaded (2026-12-01).
+
 **"Resolved nothing yet" is never terminal.** A host normally knows its sections
 before the surface renders them: the Pages editor mounts its rows a commit after
 its data resolves, and the conversation publishes its scroll element from a

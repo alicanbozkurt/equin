@@ -84,6 +84,12 @@ const POSITIONS = {
  * or filtered away); that id is simply skipped and picked up on a later
  * enrollment pass.
  *
+ * An id names its element by IDENTITY: once resolved, it is not resolved again
+ * while that element stays in the document (a pass resolves only the ids that
+ * arrived, or whose element was replaced). So a list growing by a page costs
+ * that page's resolves, not one per row it holds. A positional id ("row 3")
+ * names a different row whenever rows land above it — pass content identity.
+ *
  * A host may report its sections BEFORE the surface renders them — every
  * consumer does — so "resolved nothing yet" is never terminal: a self-disarming
  * `MutationObserver` re-enrolls when the elements appear.
@@ -105,6 +111,11 @@ export function useActiveInView(
   // own (a caller may well have one; a generic primitive cannot assume it). A
   // WeakMap keeps a torn-out element collectable.
   const idOfRef = useRef<WeakMap<Element, string>>(new WeakMap());
+  // Each id's enrolled element. An id whose element is still in the document
+  // is not resolved again: a pass resolves only the ids that arrived, or whose
+  // element was replaced — so a list growing by a page costs that page's
+  // resolves, never one per row it already held.
+  const enrolledRef = useRef<Map<string, Element>>(new Map());
   const onScreenRef = useRef<Set<string>>(new Set());
   // Which position the live watcher was BUILT for, so a later render can tell
   // that it is answering the wrong question. See the retirement below.
@@ -123,6 +134,7 @@ export function useActiveInView(
       watcherRootRef.current = null;
       builtForRef.current = null;
       idOfRef.current = new WeakMap();
+      enrolledRef.current = new Map();
       onScreenRef.current = new Set();
     };
   }, []);
@@ -131,7 +143,15 @@ export function useActiveInView(
   // `.map()`), so key the enrollment pass on its CONTENT instead.
   const idsKey = ids.join(" ");
 
+  // The resolver enrollment was made with: a new one may answer an id with
+  // another element (a different scroller published), so it starts over.
+  const enrolledWithRef = useRef(resolve);
+
   useEffect(() => {
+    if (enrolledWithRef.current !== resolve) {
+      enrolledWithRef.current = resolve;
+      enrolledRef.current = new Map();
+    }
     /**
      * One enrollment pass. Returns whether it is done: watching, with every id's
      * element enrolled — nothing left to retry.
@@ -140,12 +160,14 @@ export function useActiveInView(
       const currentIds = idsRef.current;
       const onScreen = onScreenRef.current;
       const idOf = idOfRef.current;
+      const enrolled = enrolledRef.current;
 
       // An id that left the document can otherwise outlive its element here (a
       // torn-out node does not always report leaving the screen) and pin the
       // answer to a section that no longer exists.
       const known = new Set(currentIds);
       for (const id of onScreen) if (!known.has(id)) onScreen.delete(id);
+      for (const id of enrolled.keys()) if (!known.has(id)) enrolled.delete(id);
 
       let watcher = watcherRef.current;
       // A position is not a setting the watcher can be told about later: the
@@ -161,6 +183,8 @@ export function useActiveInView(
         // the scroller may be nowhere near the reading line, and would
         // otherwise win the first pick after it.
         onScreen.clear();
+        // Nor does enrollment: the new watcher observes every element anew.
+        enrolled.clear();
       }
 
       if (!watcher) {
@@ -204,11 +228,16 @@ export function useActiveInView(
 
       let complete = true;
       for (const id of currentIds) {
+        // Still in the document AND still carrying this id: an element React
+        // reused for another id was re-enrolled under that one.
+        const held = enrolled.get(id);
+        if (held?.isConnected === true && idOf.get(held) === id) continue;
         const el = resolveLatest(id);
         if (!el) {
           complete = false;
           continue;
         }
+        enrolled.set(id, el);
         idOf.set(el, id);
         // Cheap for an element already watched — the watcher owns that rule.
         // Its WeakSet is per-watcher, so a freshly built one re-observes every

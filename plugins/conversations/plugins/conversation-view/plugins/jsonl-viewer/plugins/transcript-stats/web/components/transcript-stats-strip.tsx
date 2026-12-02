@@ -10,6 +10,7 @@ import {
 import { TranscriptStats } from "../slots";
 import { TranscriptReadProvider } from "../read-context";
 import { StatBadge } from "./stat-badge";
+import { resolveRowId, rowIds } from "./row-ids";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
@@ -23,23 +24,29 @@ export function TranscriptStatsStrip() {
   // This strip is a sibling of the transcript scroller inside the pane frame,
   // not inside it, so the scroller has to be published rather than walked to.
   const scroller = paneScrollScope.useRoot();
-  // The DOM numbers rows over the FILTERED transcript, so the anchor comes back
-  // in those terms and has to be translated before it can slice the raw one.
+  // The rows on screen are named by content identity (`data-event-key`), never
+  // by position: older pages land ABOVE the rows already drawn, so a position
+  // names a different row after every landing and the reading position would
+  // re-resolve every row each time (a querySelector per row per page — the
+  // O(rows²) a long transcript paid while loading its history). A key stays
+  // the same row, so a landing enrolls only the rows it brought.
   const visible = useVisibleEvents(events);
   // The candidates ARE the rows currently in the transcript, so a torn-out row
   // cannot pin the anchor past the end — no staleness guard needed downstream.
-  const ids = useMemo(() => visible.map((_, i) => String(i)), [visible]);
+  const ids = useMemo(() => rowIds(visible), [visible]);
+  const positionOf = useMemo(
+    () => new Map(ids.map((id, i) => [id, i] as const)),
+    [ids],
+  );
   const resolve = useCallback(
     // Not-attached-yet is one commit, not "no rows": the strip re-enrols when
     // the transcript appears. A null from the query is a genuinely absent row.
     (id: string) =>
-      scroller.attached
-        ? scroller.root.querySelector(`[data-event-index="${CSS.escape(id)}"]`)
-        : null,
+      scroller.attached ? resolveRowId(scroller.root, id) : null,
     [scroller],
   );
   const anchorId = useActiveInView(ids, resolve, { position: "furthest-read" });
-  const anchor = anchorId === null ? null : Number(anchorId);
+  const anchor = anchorId === null ? null : (positionOf.get(anchorId) ?? null);
 
   const read = useMemo(() => {
     if (anchor === null) return { events, firstSeq, atEnd: true };

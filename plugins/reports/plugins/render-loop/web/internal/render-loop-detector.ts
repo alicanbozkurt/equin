@@ -10,8 +10,9 @@
  * filed when ALL gates hold:
  *   1. Sustained — one signature stays above its class threshold for SUSTAINED_MS.
  *   2. Idle — no pointer/keyboard/scroll input within IDLE_MS, no playback
- *      timeline held (`activity` core `holdPlayback`) and no other tab's input delivered
- *      here (`activity` core `markRemoteInput`) within it.
+ *      timeline held (`activity` core `holdPlayback`), no other tab's input delivered
+ *      here (`activity` core `markRemoteInput`) and no list asked for more rows
+ *      (`activity` core `markLoadMore`) within it.
  *   3. Visible — `document.visibilityState === "visible"`.
  *   4. Wasted-work — no-op/oscillating attribute writes (4a) or an identical
  *      childList rebuild whose tag+marker multisets match (4b).
@@ -69,6 +70,7 @@ import {
   type RenderProfilerWindow,
 } from "@plugins/debug/plugins/render-profiler/core";
 import {
+  lastLoadMoreAt,
   lastRemoteInputAt,
   playbackHeld,
 } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
@@ -150,7 +152,7 @@ export interface Attribution {
  * re-rendered meanwhile (the next page, after the visitor left the looping
  * one) is no cause of this loop and is never named for it.
  */
-interface ScopedAttribution {
+export interface ScopedAttribution {
   reactCommitsPerSec: number;
   initiators: RenderLoopInitiator[];
   /** The loop's node left the page before the window closed: nothing to name. */
@@ -229,12 +231,18 @@ function anchorOf(record: MutationRecord, target: Element): Element {
 }
 
 /** The report message's tail naming what drives the loop, when attributed. */
-function attributionSuffix(a: ScopedAttribution | null): string {
+export function attributionSuffix(a: ScopedAttribution | null): string {
   if (a === null) return "";
   if (a.gone) return " — its node left the page before attribution";
   const top = a.initiators[0];
+  // No one component above the node re-rendered at the loop's rate. Only a
+  // quiet React says the writes are imperative: React committing as fast as
+  // the loop, each commit started somewhere else (a store feeding many
+  // components, each below the floor), is a re-render all the same.
   if (top === undefined)
-    return " — no React re-render above it (imperative DOM writes)";
+    return a.reactCommitsPerSec >= RENDER_LOOP.ATTRIBUTE_MIN_COMMITS_PER_SEC
+      ? ` — React committed ${a.reactCommitsPerSec}/s, no one component above it at ${RENDER_LOOP.ATTRIBUTE_MIN_COMMITS_PER_SEC}/s or more`
+      : " — no React re-render above it (imperative DOM writes)";
   const hooks = top.hooks.length > 0 ? ` (${top.hooks.join(", ")})` : "";
   return ` — re-rendered by ${top.component}${hooks}`;
 }
@@ -272,10 +280,14 @@ export function installRenderLoopDetector(): () => void {
 
   // A running playback timeline is activity like input (`activity` core `holdPlayback`):
   // idleness is measured from the last moment one was held. Another tab's
-  // input delivered here (`activity` core `markRemoteInput`) counts the same.
+  // input delivered here (`activity` core `markRemoteInput`) counts the same,
+  // and so does a list asked for more rows (`markLoadMore`): the pages landing
+  // are the reader's request being answered.
   function msIdle(now: number): number {
     if (playbackHeld()) lastInteractionAt = now;
-    return now - Math.max(lastInteractionAt, lastRemoteInputAt());
+    return (
+      now - Math.max(lastInteractionAt, lastRemoteInputAt(), lastLoadMoreAt())
+    );
   }
 
   /**

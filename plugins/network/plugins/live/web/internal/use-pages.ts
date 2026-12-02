@@ -7,6 +7,7 @@ import {
   type ResourceError,
   type ResourceTupleResult,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
+import { markLoadMore } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
 import { clientLog } from "@plugins/primitives/plugins/log-channels/web";
 import {
   LIVE_ROW_KEY,
@@ -903,9 +904,13 @@ function usePages<Row, Q, P extends Record<string, string>>(
         return prev;
       }
       const next = loadMorePages(plan.state, observe, limits);
-      return next === plan.state
-        ? prev
-        : { ...prev, current: { ...plan, state: next } };
+      if (next === plan.state) return prev;
+      // The reader asked for more rows and a page is on its way: what lands
+      // answers the reader, not a loop. Only a page that will load is marked —
+      // a call that adds nothing silences nothing. Idempotent, so safe in an
+      // updater React may run twice.
+      markLoadMore();
+      return { ...prev, current: { ...plan, state: next } };
     });
   }, [readCurrent, observeIn, limits, capped]);
 

@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import type { RenderLoopInitiator } from "../../core";
 import {
+  attributionSuffix,
   scopeAttribution,
   type Attribution,
 } from "../internal/render-loop-detector";
@@ -61,5 +62,32 @@ describe("scopeAttribution", () => {
       node,
     );
     expect(scoped).toMatchObject({ gone: true, initiators: [] });
+  });
+});
+
+// report-1796148662-f4imwo and four more said "no React re-render above it
+// (imperative DOM writes)" while React committed 16.1/s: a transcript's pages
+// landing, each commit started by the window's store, none at 3/s alone.
+describe("attributionSuffix", () => {
+  it("calls writes imperative only while React is quiet", () => {
+    expect(
+      attributionSuffix({
+        reactCommitsPerSec: 0.4,
+        initiators: [],
+        gone: false,
+      }),
+    ).toBe(" — no React re-render above it (imperative DOM writes)");
+  });
+
+  it("says React committed when it did, with no one component at the floor", () => {
+    expect(
+      attributionSuffix({
+        reactCommitsPerSec: 16.1,
+        initiators: [],
+        gone: false,
+      }),
+    ).toBe(
+      " — React committed 16.1/s, no one component above it at 3/s or more",
+    );
   });
 });

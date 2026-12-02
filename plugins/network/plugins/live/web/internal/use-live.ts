@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
+import { markLoadMore } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
 import { canonicalParams } from "@plugins/network/plugins/live/plugins/canonical-params/core";
 import {
   useResource,
@@ -1841,6 +1842,8 @@ function useCollection<Row, F, S extends string>(
   const loadMore = useCallback(() => {
     const next = Math.min(limit + step, maxLimit);
     if (base === null || next === limit) return;
+    // The reader asked for more rows: the rows landing answer it, not a loop.
+    markLoadMore();
     setGrown({ base, from: limit, limit: next });
   }, [base, limit, step, maxLimit, setGrown]);
   const list = useMemo((): LiveListResult<unknown> => {

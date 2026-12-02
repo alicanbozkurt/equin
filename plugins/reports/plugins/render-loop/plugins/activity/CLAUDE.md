@@ -9,6 +9,9 @@ marks it without depending on the detector.
   the parent's *Playback*).
 - `markRemoteInput()` / `lastRemoteInputAt()` — another tab's write was just
   handed to a reader in this page (see the parent's *Remote input*).
+- `markLoadMore()` / `lastLoadMoreAt()` — a paged read was just asked for more
+  rows (`loadMore()`); marked by network/live's paged reads themselves (see the
+  parent's *Paged loads*).
 
 Mark only real activity: each mark silences the detector for IDLE_MS.
 
@@ -16,16 +19,19 @@ Mark only real activity: each mark silences the detector for IDLE_MS.
 
 ## Plugin reference
 
-- Description: Page activity the render-loop detector's idle gate counts besides this tab's own input: holdPlayback() while a playback timeline runs (a player rendering on its clock), and markRemoteInput() where another tab's write is handed to a reader in this page (a draft typed there, redrawn here). A leaf library, so any primitive can mark activity without depending on the detector.
+- Description: Page activity the render-loop detector's idle gate counts besides this tab's own input: holdPlayback() while a playback timeline runs (a player rendering on its clock), and markRemoteInput() where another tab's write is handed to a reader in this page (a draft typed there, redrawn here), and markLoadMore() where a paged read is asked for more rows (the pages landing answer the reader). A leaf library, so any primitive can mark activity without depending on the detector.
 - Cross-plugin:
   - Imported by:
     - `apps/sonata/session`
+    - `network/live`
     - `primitives/dom/web-storage`
     - `reports/render-loop`
 - Core:
   - Exports (values):
     - `holdPlayback`
+    - `lastLoadMoreAt`
     - `lastRemoteInputAt`
+    - `markLoadMore`
     - `markRemoteInput`
     - `playbackHeld`
 
