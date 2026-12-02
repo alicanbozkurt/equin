@@ -548,6 +548,70 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     await settle(h);
   });
 
+  test("a label-only change is laid over the cached summary with no re-read; a stale summary, or a new message, is re-read", async () => {
+    const h = harness({ threads: inboxThreads(4) });
+    const inboxView = win({ where: inbox, limit: 10 });
+    expect(ids(await h.cache.window(inboxView))).toEqual([
+      "t4",
+      "t3",
+      "t2",
+      "t1",
+    ]);
+    await settle(h);
+    // Made elsewhere: t2 archived, t3 starred, t4 archived — t4's summary
+    // stale, so it is re-read; t1 gets a new message.
+    await h.f.provider.archive(
+      h.f.targets([threadIdKind.key("t2"), threadIdKind.key("t4")]),
+    );
+    await h.f.provider.setFlags(h.f.targets([threadIdKind.key("t3")]), {
+      starred: true,
+    });
+    h.f.deliver("t1", {
+      id: "m1b",
+      date: "2026-01-05T08:00:00Z",
+      from: ana,
+      subject: "again",
+    });
+    await t.db.execute(
+      sql`update mail_threads set stale = true where thread_id = 't4'`,
+    );
+    h.resetCalls();
+    h.notifiedIds.splice(0);
+    await h.cache.sync();
+    // One summary read, of t1 and t4 together; t2 and t3 from history alone.
+    expect(h.count("getThreads")).toBe(1);
+    expect(h.ids("getThreads")).toBe(2);
+    expect(h.notifiedIds.flat().sort()).toEqual(["t1", "t2", "t3", "t4"]);
+    const rows = await h.cache.rows(["t2", "t3"]);
+    expect(rows.map((r) => [r.id, r.mailboxes, r.starred])).toEqual([
+      ["t2", [], false],
+      ["t3", [roleMailboxId("inbox")], true],
+    ]);
+    // The Inbox, kept locally, re-checked on the relabels: no re-list.
+    h.resetCalls();
+    expect(ids(await h.cache.window(inboxView))).toEqual(["t1", "t3"]);
+    expect(h.count("listMessages")).toBe(0);
+    await settle(h);
+  });
+
+  test("an answer with more to come re-reads its relabels: its labels may be older than what is stored", async () => {
+    const h = harness({ threads: inboxThreads(3), changesPageMax: 1 });
+    await h.cache.window(win({ where: inbox, limit: 10 }));
+    await settle(h);
+    await h.f.provider.archive(
+      h.f.targets([threadIdKind.key("t1"), threadIdKind.key("t2")]),
+    );
+    h.resetCalls();
+    await h.cache.sync();
+    // Two answers: the first (more to come) re-read, the last relabelled.
+    expect(h.count("changesSince")).toBe(2);
+    expect(h.ids("getThreads")).toBe(1);
+    expect(ids(await h.cache.window(win({ where: inbox, limit: 10 })))).toEqual(
+      ["t3"],
+    );
+    await settle(h);
+  });
+
   test("a step failing after it applied changes still notifies them, and keeps the cursor so the next step re-reads the page", async () => {
     const h = harness({ threads: inboxThreads(3) });
     await h.cache.window(win({ limit: 10 }));
@@ -975,8 +1039,10 @@ describe("mail cache: triage (apply)", () => {
     h.resetCalls();
     await h.cache.applyAtProvider(h.ops[0]!);
     expect(h.count("archive")).toBe(1);
-    // The provider's change agrees with the prediction: the next step keeps it.
+    // The provider's change agrees with the prediction: the next step keeps
+    // it — the echo of the cache's own write applied with no re-read.
     await h.cache.sync();
+    expect(h.count("getThreads")).toBe(0);
     expect(ids(await h.cache.window(inboxView))).toEqual(["t3", "t1"]);
     await settle(h);
   });

@@ -8148,6 +8148,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailCallOptions`
               - `MailChanges`
               - `MailFlags`
+              - `MailMessageRelabel`
               - `MailProvider`
               - `MailProviderCapabilities`
               - `MailProviderDefinition`
@@ -8157,6 +8158,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailQueryColumn`
               - `MailQueryRefusal`
               - `MailQueryRefusalReason`
+              - `MailThreadRelabel`
               - `MailWriteTarget`
               - `MessageBody`
               - `MessageContent`

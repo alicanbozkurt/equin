@@ -21,6 +21,7 @@ import {
   type MailboxId,
   type MailCallOptions,
   type MailChanges,
+  type MailThreadRelabel,
   type MailProvider,
   type MailProviderDefinition,
   type MailPush,
@@ -186,7 +187,12 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
   let historyFloor = 0;
   let nextId = 1;
   const mint = (p: string) => `${p}${nextId++}`;
-  const log: { at: number; thread: ThreadId | null }[] = [];
+  /** The change log; `relabel`: the messages a label / flag write moved (nothing else of the thread changed). */
+  const log: {
+    at: number;
+    thread: ThreadId | null;
+    relabel?: readonly MessageId[];
+  }[] = [];
   const threads = new Map<ThreadId, FakeThread>();
   const mailboxes = new Map<MailboxId, Omit<Mailbox, "counts" | "color">>();
   const colors = new Map<MailboxId, MailboxColor>();
@@ -216,13 +222,13 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
   }
   for (const m of opts.mailboxes ?? []) mailboxes.set(m.id, m);
 
-  function touch(thread: ThreadId | null) {
+  function touch(thread: ThreadId | null, relabel?: readonly MessageId[]) {
     clock++;
     if (thread) {
       const t = threads.get(thread);
       if (t) t.version = clock;
     }
-    log.push({ at: clock, thread });
+    log.push({ at: clock, thread, ...(relabel ? { relabel } : {}) });
   }
 
   function toMessage(input: FakeMessageInput): FakeMessage {
@@ -374,29 +380,25 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
     return run();
   }
 
-  function eachThread(ids: readonly ThreadId[], fn: (t: FakeThread) => void) {
-    for (const id of ids) {
-      const t = threads.get(id);
-      if (!t) throw new Error(`fake mail: no thread ${id}`);
-      fn(t);
-      touch(id);
-    }
-  }
-
-  /** Each target's listed messages (a write acts on those only), its thread touched once. */
+  /**
+   * Each target's listed messages (a write acts on those only, and moves
+   * only their mailboxes and flags), its thread touched once as a relabel.
+   */
   function eachMessage(
     targets: readonly MailWriteTarget[],
     fn: (m: FakeThread["messages"][number]) => void,
   ) {
-    eachThread(
-      targets.map((t) => t.thread),
-      (t) => {
-        const want = new Set<string>(
-          targets.find((x) => x.thread === t.id)!.messages,
-        );
-        t.messages.filter((m) => want.has(m.id)).forEach(fn);
-      },
-    );
+    for (const target of targets) {
+      const t = threads.get(target.thread);
+      if (!t) throw new Error(`fake mail: no thread ${target.thread}`);
+      const want = new Set<string>(target.messages);
+      const moved = t.messages.filter((m) => want.has(m.id));
+      moved.forEach(fn);
+      touch(
+        t.id,
+        moved.map((m) => m.id),
+      );
+    }
   }
 
   const findRfc = (rfc: string) => {
@@ -537,20 +539,51 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
         if (!Number.isInteger(since) || since < historyFloor)
           return { kind: "reset" };
         const after = log.filter((e) => e.at > since);
-        const changed: ThreadId[] = [];
+        // Per thread in the page: re-read, or relabeled (every change a
+        // label / flag write) with the messages it moved and its version.
+        const changed = new Map<
+          ThreadId,
+          { reread: boolean; at: number; messages: Set<MessageId> }
+        >();
         let upTo = clock;
         for (const e of after) {
-          if (e.thread && !changed.includes(e.thread)) {
-            if (changed.length >= changesPageMax) {
+          if (!e.thread) continue;
+          let c = changed.get(e.thread);
+          if (!c) {
+            if (changed.size >= changesPageMax) {
               upTo = e.at - 1;
               break;
             }
-            changed.push(e.thread);
+            c = { reread: false, at: e.at, messages: new Set() };
+            changed.set(e.thread, c);
           }
+          c.at = e.at;
+          if (e.relabel) for (const m of e.relabel) c.messages.add(m);
+          else c.reread = true;
+        }
+        const relabeled: MailThreadRelabel[] = [];
+        for (const [id, c] of changed) {
+          const t = threads.get(id);
+          if (c.reread || !t) continue;
+          relabeled.push({
+            thread: id,
+            version: threadVersion(String(c.at)),
+            messages: t.messages
+              .filter((m) => c.messages.has(m.id))
+              .map((m) => ({
+                id: m.id,
+                mailboxes: [...m.mailboxes].sort(),
+                unread: m.unread,
+                starred: m.starred,
+              })),
+          });
         }
         return {
           kind: "changes",
-          threads: changed,
+          threads: [...changed]
+            .filter(([id, c]) => c.reread || !threads.has(id))
+            .map(([id]) => id),
+          relabeled,
           mailboxes: after.some((e) => e.at <= upTo) ? "changed" : "unchanged",
           next: changeCursor(String(upTo)),
           more: upTo < clock,

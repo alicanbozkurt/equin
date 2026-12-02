@@ -822,6 +822,9 @@ export function createLocalMail({ db }: { db: Db }) {
       return {
         kind: "changes",
         threads,
+        // Every change re-read: the mailbox is this host's Postgres, so a
+        // re-read costs no quota.
+        relabeled: [],
         mailboxes: page.some((r) => r.mailboxesChanged)
           ? "changed"
           : "unchanged",

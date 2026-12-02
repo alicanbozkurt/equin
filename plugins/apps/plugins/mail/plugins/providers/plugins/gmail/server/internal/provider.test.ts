@@ -11,6 +11,7 @@ import {
   providerQuery,
   roleMailboxId,
   messageId,
+  threadVersion,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { threadOfGmail } from "./thread-id";
 import { HISTORY_PAGES_PER_CALL, createGmailMailProvider } from "./provider";
@@ -669,8 +670,16 @@ describe("Gmail provider: changes", () => {
     id,
     messages: [{ id: `m${id}`, threadId: thread }],
     labelsAdded: [
-      { message: { id: `m${id}`, threadId: thread }, labelIds: ["STARRED"] },
+      {
+        message: { id: `m${id}`, threadId: thread, labelIds: ["STARRED"] },
+        labelIds: ["STARRED"],
+      },
     ],
+  });
+  const added = (id: string, thread: string) => ({
+    id,
+    messages: [{ id: `m${id}`, threadId: thread }],
+    messagesAdded: [{ message: { id: `m${id}`, threadId: thread } }],
   });
 
   test("pages until done; the next cursor is the mailbox's", async () => {
@@ -679,7 +688,7 @@ describe("Gmail provider: changes", () => {
       return r.query.get("pageToken") === null
         ? json(200, {
             history: [
-              rec("11", "0000000000000001"),
+              added("11", "0000000000000001"),
               rec("12", "0000000000000002"),
             ],
             nextPageToken: "n",
@@ -692,12 +701,157 @@ describe("Gmail provider: changes", () => {
     });
     expect(await g.provider.changesSince(changeCursor("10"))).toEqual({
       kind: "changes",
-      threads: [
-        threadOfGmail("0000000000000001"),
-        threadOfGmail("0000000000000002"),
+      // A message added: re-read, whatever else moved on the thread.
+      threads: [threadOfGmail("0000000000000001")],
+      relabeled: [
+        {
+          thread: threadOfGmail("0000000000000002"),
+          version: threadVersion("12"),
+          messages: [
+            {
+              id: messageId("m12"),
+              mailboxes: [],
+              unread: false,
+              starred: true,
+            },
+          ],
+        },
       ],
       mailboxes: "changed",
       next: changeCursor("20"),
+      more: false,
+    });
+  });
+
+  test("a label-only change is a relabel: each message's labels as its last record gives them", async () => {
+    const t = "00000000000000aa";
+    const g = gmail((r) =>
+      r.path === `${ME}/history`
+        ? json(200, {
+            history: [
+              {
+                id: "31",
+                messages: [{ id: "ma", threadId: t }],
+                labelsRemoved: [
+                  {
+                    message: { id: "ma", threadId: t, labelIds: ["UNREAD"] },
+                    labelIds: ["INBOX"],
+                  },
+                ],
+              },
+              {
+                id: "32",
+                messages: [{ id: "ma", threadId: t }],
+                labelsRemoved: [
+                  // Google omits an empty list: no label left.
+                  { message: { id: "ma", threadId: t }, labelIds: ["UNREAD"] },
+                ],
+              },
+              {
+                id: "33",
+                messages: [{ id: "mb", threadId: t }],
+                labelsAdded: [
+                  {
+                    message: {
+                      id: "mb",
+                      threadId: t,
+                      labelIds: ["INBOX", "Label_7", "UNREAD"],
+                    },
+                    labelIds: ["Label_7"],
+                  },
+                ],
+              },
+            ],
+            historyId: "40",
+          })
+        : undefined,
+    );
+    expect(await g.provider.changesSince(changeCursor("30"))).toEqual({
+      kind: "changes",
+      threads: [],
+      relabeled: [
+        {
+          thread: threadOfGmail(t),
+          version: threadVersion("33"),
+          messages: [
+            {
+              id: messageId("ma"),
+              mailboxes: [],
+              unread: false,
+              starred: false,
+            },
+            {
+              id: messageId("mb"),
+              mailboxes: [nativeMailboxId("Label_7"), roleMailboxId("inbox")],
+              unread: true,
+              starred: false,
+            },
+          ],
+        },
+      ],
+      mailboxes: "changed",
+      next: changeCursor("40"),
+      more: false,
+    });
+  });
+
+  test("a draft label moving is a re-read; a record naming messages with no typed change is nothing", async () => {
+    const g = gmail((r) =>
+      r.path === `${ME}/history`
+        ? json(200, {
+            history: [
+              {
+                id: "51",
+                messages: [{ id: "md", threadId: "00000000000000d1" }],
+                labelsRemoved: [
+                  {
+                    message: {
+                      id: "md",
+                      threadId: "00000000000000d1",
+                      labelIds: ["SENT"],
+                    },
+                    labelIds: ["DRAFT"],
+                  },
+                ],
+              },
+              // 333 of 500 records on the real account (2026-12-02): no
+              // typed change, nothing a summary holds moved.
+              {
+                id: "52",
+                messages: [{ id: "mu", threadId: "00000000000000e1" }],
+              },
+            ],
+            historyId: "60",
+          })
+        : undefined,
+    );
+    expect(await g.provider.changesSince(changeCursor("50"))).toEqual({
+      kind: "changes",
+      threads: [threadOfGmail("00000000000000d1")],
+      relabeled: [],
+      mailboxes: "changed",
+      next: changeCursor("60"),
+      more: false,
+    });
+    const quiet = gmail((r) =>
+      r.path === `${ME}/history`
+        ? json(200, {
+            history: [
+              {
+                id: "52",
+                messages: [{ id: "mu", threadId: "00000000000000e1" }],
+              },
+            ],
+            historyId: "60",
+          })
+        : undefined,
+    );
+    expect(await quiet.provider.changesSince(changeCursor("50"))).toEqual({
+      kind: "changes",
+      threads: [],
+      relabeled: [],
+      mailboxes: "unchanged",
+      next: changeCursor("60"),
       more: false,
     });
   });

@@ -66,6 +66,8 @@ export {
   type ConnectedMailAccount,
   type MailCallOptions,
   type MailChanges,
+  type MailMessageRelabel,
+  type MailThreadRelabel,
   type MailFlags,
   type MailWriteTarget,
   type MailProvider,

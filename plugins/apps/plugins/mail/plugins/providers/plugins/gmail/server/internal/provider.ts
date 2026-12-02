@@ -29,7 +29,6 @@ import {
   type MailProvider,
   type MailWriteTarget,
   type OutgoingMessage,
-  type ThreadId,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { mimePartBytes } from "@plugins/packages/plugins/mime/core";
 import { gmailThreadOf, threadOfGmail } from "./thread-id";
@@ -50,6 +49,7 @@ import {
   mailboxesOfGmailLabels,
 } from "./labels";
 import { SUMMARY_HEADERS, summaryOfThread } from "./summary";
+import { HistoryChanges } from "./history";
 
 /** Where the next `changesSince` starts after a capped read: past the last record, never the same cursor (a caller would loop). */
 function resumeAfter(lastRecord: string | null): string {
@@ -586,9 +586,17 @@ export function createGmailMailProvider(
       neutral(
         `history.list since ${cursor}`,
         async (): Promise<MailChanges> => {
-          const changed = new Set<ThreadId>();
+          const changes = new HistoryChanges();
           let pageToken: string | undefined;
           let lastRecord: string | null = null;
+          const answer = (next: string, more: boolean): MailChanges => ({
+            kind: "changes",
+            threads: changes.threads(),
+            relabeled: changes.relabeled(),
+            mailboxes: changes.any ? "changed" : "unchanged",
+            next: changeCursor(next),
+            more,
+          });
           for (let page = 0; page < HISTORY_PAGES_PER_CALL; page++) {
             const r = await client.listHistory(
               { startHistoryId: cursor, maxResults: 500, pageToken },
@@ -597,37 +605,14 @@ export function createGmailMailProvider(
             if (r.kind === "expired") return { kind: "reset" };
             for (const rec of r.history) {
               lastRecord = rec.id;
-              for (const m of rec.messages ?? [])
-                changed.add(threadOfGmail(m.threadId));
-              for (const list of [
-                rec.messagesAdded,
-                rec.messagesDeleted,
-                rec.labelsAdded,
-                rec.labelsRemoved,
-              ])
-                for (const c of list ?? [])
-                  changed.add(threadOfGmail(c.message.threadId));
+              changes.add(rec);
             }
-            if (r.nextPageToken === null) {
-              return {
-                kind: "changes",
-                threads: [...changed],
-                mailboxes: changed.size > 0 ? "changed" : "unchanged",
-                next: changeCursor(r.historyId),
-                more: false,
-              };
-            }
+            if (r.nextPageToken === null) return answer(r.historyId, false);
             pageToken = r.nextPageToken;
           }
           // More pages wait: resume after the last record read (history.list
           // returns the records after its start id).
-          return {
-            kind: "changes",
-            threads: [...changed],
-            mailboxes: changed.size > 0 ? "changed" : "unchanged",
-            next: changeCursor(resumeAfter(lastRecord)),
-            more: true,
-          };
+          return answer(resumeAfter(lastRecord), true);
         },
       ),
 

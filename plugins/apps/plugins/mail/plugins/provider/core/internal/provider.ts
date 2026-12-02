@@ -6,6 +6,7 @@ import type {
   MessageId,
   ProviderQuery,
   ThreadId,
+  ThreadVersion,
 } from "./ids";
 import type { Mailbox, MailboxColor } from "./mailbox";
 import type {
@@ -89,12 +90,41 @@ export type ConnectedMailAccount =
   | { kind: "not-connected"; message: string }
   | { kind: "unreachable"; message: string };
 
+/**
+ * A thread whose only changes since the cursor are its messages' mailboxes
+ * and flags (an archive, a read, a label, a trash — most often the echo of
+ * the caller's own write), with each changed message's facts as they now
+ * stand: applied over a cached summary holding those messages, no re-read.
+ * A message added, deleted or made / unmade a draft is never one: its
+ * thread is in `threads` instead.
+ */
+export type MailThreadRelabel = {
+  thread: ThreadId;
+  /** The thread's version once these changes are applied (the summary's `version`). */
+  version: ThreadVersion;
+  messages: MailMessageRelabel[];
+};
+
+/** One message's mailboxes and flags as they now stand. */
+export type MailMessageRelabel = {
+  id: MessageId;
+  mailboxes: MailboxId[];
+  unread: boolean;
+  starred: boolean;
+};
+
 /** What changed since a cursor, or the cursor is too old to say (resync). */
 export type MailChanges =
   | {
       kind: "changes";
       /** Threads to re-read (added to, changed, or maybe gone: `getThreads` says which). */
       threads: ThreadId[];
+      /**
+       * Threads whose messages only moved mailboxes or flags, with the facts
+       * they moved to — none of them in `threads`. A caller without a
+       * current cached summary holding every named message re-reads it.
+       */
+      relabeled: MailThreadRelabel[];
       /** Whether mailbox counts may have moved. */
       mailboxes: "changed" | "unchanged";
       next: ChangeCursor;

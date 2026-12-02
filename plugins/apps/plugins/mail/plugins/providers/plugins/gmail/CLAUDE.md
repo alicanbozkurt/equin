@@ -21,6 +21,18 @@ Registered as `MailProviders.Provider` (id `gmail`). Only this plugin imports
   - `changesSince` reads `history.list` (up to `HISTORY_PAGES_PER_CALL` × 500
     records, then `more`, resuming after the last record).
   - A 404 is `reset`.
+  - Only the typed arrays count (`history.ts`, `HistoryChanges`): a
+    message added or deleted, or a `DRAFT` label moved, re-reads its thread;
+    a label added or removed is a **relabel** — the message's labels as the
+    last record naming it gives them (`message.labelIds`, omitted when
+    empty), no `threads.get`. A record naming messages in `messages` alone
+    is nothing a summary holds (Google's advice: read the typed fields).
+    Measured on the real account (2026-12-02,
+    `integrations/gmail/api/scripts/history-labels-probe.ts`, 500 records):
+    207 of 207 label entries carried `labelIds`, the last record's equalled
+    the message's labels read after (8 of 8), and 333 records were untyped,
+    naming 152 threads each re-read before (191 of their 195 messages had a
+    typed change elsewhere in the page; none of 30 sampled was a draft).
   - Label definitions are not in history (`mailboxDefinitions: "relist"`).
 - **Summary.**
   - `threads.get` metadata with From / To / Subject / Content-Type and the

@@ -146,6 +146,11 @@ that account. Two pacers over one account would each spend the whole budget.
   - It prints each step's wall time and quota units, with results as counts
     only.
   - It needs Gmail access granted in Settings.
+- `scripts/history-labels-probe.ts` (`--since <history id> [--check 8]`):
+  one `history.list` page, then whether every label entry carries the
+  message's `labelIds`, how many records name messages with no typed change,
+  and whether the last record's labels equal the message's labels now
+  (`messages.get` minimal) — what the Mail provider's relabels rely on.
 - `scripts/batch-shape-probe.ts` (`--shapes 50x1,25x1,10x5`) sends one Inbox
   page's `threads.get` metadata as raw batches of each shape (size × in
   flight), with no retry, a fresh minute apart, and prints how many parts

@@ -54,6 +54,7 @@ import {
   type MailProvider,
   type MailProviderDefinition,
   type MailQuery,
+  type MailThreadRelabel,
   type MailWriteTarget,
   type ThreadContent,
   type ThreadId,
@@ -469,6 +470,39 @@ function isStale(r: { stale: boolean; summary: StoredSummary }): boolean {
 /** The summary's message ids, oldest first: what an enrichment (and a body) is current for. */
 function messageIdsOf(s: ThreadSummary): string[] {
   return s.messages.map((m) => m.id as string);
+}
+
+/**
+ * A cached summary with a relabel laid over it: each named message's
+ * mailboxes and flags as the provider now has them, the thread's unions
+ * (mailboxes, unread, starred) re-derived, its version the provider's.
+ * Nothing else moves with a label: no message is added, removed or made a
+ * draft (the provider reports those as re-reads).
+ */
+export function relabelSummary(
+  s: ThreadSummary,
+  r: MailThreadRelabel,
+): ThreadSummary {
+  const by = new Map(r.messages.map((m) => [m.id as string, m]));
+  const messages = s.messages.map((m) => {
+    const next = by.get(m.id);
+    return next === undefined
+      ? m
+      : {
+          ...m,
+          mailboxes: next.mailboxes,
+          unread: next.unread,
+          starred: next.starred,
+        };
+  });
+  return {
+    ...s,
+    version: r.version,
+    messages,
+    mailboxes: [...new Set(messages.flatMap((m) => m.mailboxes))].sort(),
+    unread: messages.some((m) => m.unread),
+    starred: messages.some((m) => m.starred),
+  };
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
@@ -1872,9 +1906,20 @@ export function createMailCache(deps: MailCacheDeps) {
           fetchedAt: now,
         },
       });
-    // Where new message ids first appear: each deriver hears them in the
-    // same step (Mail v2 sorting's stage 1), before the caller answers or
-    // notifies.
+    await summarized(accountId, found, arrived);
+    summaryEvictions.trigger(accountId);
+  }
+
+  /**
+   * Every deriver hears the summaries just written, in the same step: where
+   * new message ids first appear (`arrived`: Mail v2 sorting's stage 1),
+   * before the caller answers or notifies.
+   */
+  async function summarized(
+    accountId: string,
+    found: ThreadSummary[],
+    arrived: ReadonlySet<string>,
+  ) {
     let othersMoved = false;
     for (const d of derivers()) {
       const effect = await d.summarized?.(accountId, found, { arrived });
@@ -1883,7 +1928,6 @@ export function createMailCache(deps: MailCacheDeps) {
     // A deriver whose columns of OTHER threads moved with these summaries
     // (unsubscribe's per-sender counts): any open window may show one.
     if (othersMoved) deps.notifyThreads();
-    summaryEvictions.trigger(accountId);
   }
 
   async function deleteThreads(accountId: string, ids: readonly string[]) {
@@ -2537,6 +2581,9 @@ export function createMailCache(deps: MailCacheDeps) {
     const moved = new Set<string>();
     try {
       for (;;) {
+        // Before the read: a summary stored after it may hold more than the
+        // history does (relabelCached).
+        const readAt = new Date();
         const changes = await a.provider.changesSince(cursor, bg);
         if (changes.kind === "reset") {
           const next = await a.provider.currentCursor(bg);
@@ -2560,13 +2607,24 @@ export function createMailCache(deps: MailCacheDeps) {
           await relistMailboxes(a, bg);
           return true;
         }
-        const ids = changes.threads;
+        const ids = [
+          ...changes.threads,
+          ...changes.relabeled.map((r) => r.thread),
+        ];
+        // An answer with more to come is behind the mailbox by up to its page
+        // budget: its labels may be older than a summary already stored (a
+        // fill's, a landed triage op's), and a deriver acts on what it sees
+        // (pins end on leaving the Inbox). Its relabels are re-read instead:
+        // rare (Gmail: past 5,000 records).
+        const relabeled = changes.more ? [] : changes.relabeled;
         if (ids.length > 0) {
           await applyThreadChanges(
             { ...a, cursor: changes.next },
-            ids,
+            changes.more ? ids : changes.threads,
+            relabeled,
             cursor,
             hold,
+            readAt,
           );
           for (const id of ids) moved.add(id);
         } else {
@@ -2602,15 +2660,30 @@ export function createMailCache(deps: MailCacheDeps) {
   }
 
   /**
-   * Re-reads the changed threads (the changes from `from` to `a.cursor`) and
-   * re-checks every locally maintained query on them, per message.
+   * Applies the changes from `from` to `a.cursor` — a relabel over its
+   * cached summary, every other changed thread re-read — and re-checks every
+   * locally maintained query on them, per message.
    */
   async function applyThreadChanges(
     a: Account,
-    ids: readonly ThreadId[],
+    changed: readonly ThreadId[],
+    relabeled: readonly MailThreadRelabel[],
     from: ChangeCursor,
     hold: SummaryHold,
+    readAt: Date,
   ) {
+    // A relabel costs no provider call: before, each was a full summary
+    // re-read (Gmail: 40 units), paced at background's share (~940 units a
+    // minute). On main (2026-12-02 22:36 UTC) a step re-read 135 threads the
+    // user had archived or read in Mail — the echoes of its own writes, 1
+    // with new mail — for ~6 min, starved prefetch, enrichment and the
+    // sorting model's reads all that time, and started over on each of 6
+    // restarts (a page's cursor is saved at its end).
+    const relabelledNow = await relabelCached(a, relabeled, hold, readAt);
+    const ids = [
+      ...changed,
+      ...relabeled.map((r) => r.thread).filter((id) => !relabelledNow.has(id)),
+    ];
     const cachedRows = await db
       .select({ threadId: _mailThreads.threadId })
       .from(_mailThreads)
@@ -2653,6 +2726,7 @@ export function createMailCache(deps: MailCacheDeps) {
     // The one place mail is learned as it ARRIVES (the change sync): a
     // deriver may treat it as new (Mail sorting holds it while it sorts).
     const summaries = await fetchSummaries(a, toRead, bg, hold, "sync");
+    for (const [id, s] of relabelledNow) summaries.set(id, s);
     // Each query re-checked under its own lock (a fill or re-list of it may
     // be moving its floor), its row read again inside. Only a query verified
     // exactly at `from` stays verified, at `a.cursor`: one that missed an
@@ -2724,6 +2798,74 @@ export function createMailCache(deps: MailCacheDeps) {
         ]);
       });
     }
+  }
+
+  /**
+   * Lays each relabel over its cached summary, in one transaction with the
+   * rows locked (a triage op's prediction, written the same way, waits or is
+   * waited on — never overwritten by a summary read before it), the ops
+   * still pending laid over after. Only a summary current, holding every
+   * named message and stored before the history was read (`readAt`: one a
+   * fill or open stored since may be newer than the history's labels) is
+   * relabelled: any other is left to the caller to re-read (answered: the
+   * ones relabelled). Rows are locked in id order, so two lockers of
+   * overlapping sets never deadlock.
+   */
+  async function relabelCached(
+    a: Account,
+    relabeled: readonly MailThreadRelabel[],
+    hold: SummaryHold,
+    readAt: Date,
+  ): Promise<Map<string, ThreadSummary>> {
+    const out = new Map<string, ThreadSummary>();
+    if (relabeled.length === 0) return out;
+    const byThread = new Map(relabeled.map((r) => [r.thread as string, r]));
+    await hold.add(relabeled.map((r) => r.thread));
+    await db.transaction(async (tx) => {
+      const rows = await tx
+        .select({
+          threadId: _mailThreads.threadId,
+          summary: _mailThreads.summary,
+          stale: _mailThreads.stale,
+          fetchedAt: _mailThreads.fetchedAt,
+        })
+        .from(_mailThreads)
+        .where(
+          and(
+            eq(_mailThreads.accountId, a.id),
+            inArray(_mailThreads.threadId, [...byThread.keys()]),
+          ),
+        )
+        .orderBy(asc(_mailThreads.threadId))
+        .for("update");
+      const now = new Date();
+      for (const row of rows) {
+        if (isStale(row) || row.fetchedAt.getTime() > readAt.getTime())
+          continue;
+        const r = byThread.get(row.threadId)!;
+        const s = loadSummary(row.summary);
+        const held = new Set(s.messages.map((m) => m.id as string));
+        if (!r.messages.every((m) => held.has(m.id))) continue;
+        const next = withPending(relabelSummary(s, r));
+        await tx
+          .update(_mailThreads)
+          .set({
+            version: next.version,
+            summary: storeSummary(next),
+            fetchedAt: now,
+          })
+          .where(
+            and(
+              eq(_mailThreads.accountId, a.id),
+              eq(_mailThreads.threadId, row.threadId),
+            ),
+          );
+        out.set(row.threadId, next);
+      }
+    });
+    // Nothing arrived: a relabel names only messages the summary held.
+    if (out.size > 0) await summarized(a.id, [...out.values()], new Set());
+    return out;
   }
 
   // ── background ──────────────────────────────────────────────────────────

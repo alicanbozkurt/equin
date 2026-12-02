@@ -129,8 +129,15 @@ triggered a sync step and a prefetch run (692 window loads, 169 sync steps,
 - **Freshness.** Summaries are current at the account's change cursor. A
   background **catch-up** (the sync step below: after each read, and on the
   change signal) reads
-  `changesSince`, re-reads the changed threads (bounded: past 200 cached ones
-  they are marked stale, past 50 new ones the local queries re-list) and
+  `changesSince`, lays each **relabel** (a thread whose messages only moved
+  mailboxes or flags, with their facts as they now stand) over its cached
+  summary with no provider call (`relabelCached`: rows locked in id order,
+  the pending ops laid over after, only a current summary holding every
+  named message and stored before the history was read — else re-read; an
+  answer with `more` to come re-reads its relabels, its labels possibly
+  older than a summary stored since), re-reads the other changed threads (bounded: past 200
+  cached ones they are marked stale, past 50 new ones the local queries
+  re-list) and
   re-checks every **locally maintained** query per message
   (`localMatchAt`: columns `mailboxes`, `unread`, `starred` only — `date` is
   provider-evaluated, Gmail's clock is not `internalDate`). A reset marks every
@@ -234,7 +241,11 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
   threads it already moved are notified whatever fails after. Cost: a step
   where nothing moved is one `history.list` (2 units); one where mail moved
   adds the changed threads' summaries (`threads.get` metadata, 40 units
-  each) and, Gmail reporting counts moved on every change, the mailbox
+  each) — a label-only change (an archive, a read, a label: most often the
+  echo of Mail's own triage) none: on main 2026-12-02 a step re-read 135
+  threads the user had triaged in Mail (5,400 units, ~6 min at background's
+  share, starving prefetch, enrichment and the sorting model's reads, and
+  started over on each of 6 restarts) — and, Gmail reporting counts moved on every change, the mailbox
   relist (`labels.list` + one `labels.get` per label: ~44 units on a
   43-label account).
 - **`mail.account-status`** (`core`), read from the account row alone —

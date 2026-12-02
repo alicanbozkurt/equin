@@ -165,15 +165,33 @@ describe("fake mail provider", () => {
     const cursor = await f.provider.currentCursor();
     await f.provider.archive(f.targets([threadIdKind.key("t1")]));
     const changes = await f.provider.changesSince(cursor);
+    // A label write is a relabel: the messages it moved, as they now stand.
     expect(changes).toMatchObject({
       kind: "changes",
-      threads: [threadIdKind.key("t1")],
+      threads: [],
+      relabeled: [
+        {
+          thread: threadIdKind.key("t1"),
+          messages: s.summary.messages.map((m) => ({
+            id: m.id,
+            mailboxes: [],
+            unread: m.unread,
+          })),
+        },
+      ],
       more: false,
     });
     const [after] = await f.provider.getThreads([threadIdKind.key("t1")]);
     if (!after || after.kind !== "found") throw new Error("t1 not found");
     expect(after.summary.mailboxes).not.toContain(INBOX);
     expect(after.summary.version).not.toBe(s.summary.version);
+    f.deliver("t1", { date: "2026-01-03", from: ana, subject: "again" });
+    const later = await f.provider.changesSince(cursor);
+    // A message added: the thread is re-read, whatever else moved.
+    expect(later).toMatchObject({
+      threads: [threadIdKind.key("t1")],
+      relabeled: [],
+    });
     f.expireHistory();
     expect(await f.provider.changesSince(cursor)).toEqual({ kind: "reset" });
   });
