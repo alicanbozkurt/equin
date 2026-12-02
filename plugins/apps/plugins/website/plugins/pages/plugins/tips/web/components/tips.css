@@ -22,20 +22,36 @@
   gap: 0.75rem;
   padding: 0.875rem 0;
   margin-bottom: 0.5rem;
-  transition:
-    background 0.2s,
-    box-shadow 0.2s;
 }
 
 /* Only once stuck does the bar take the page's colour, full bleed, so at rest
- * the heading's glow runs under it. */
-.website-tips-bar.is-stuck {
+ * the heading's glow runs under it.
+ *
+ * The colour is a layer of its own that is always painted and only fades
+ * (opacity), never resized: full bleed is a 100vmax shadow spread clipped to
+ * the bar's height, and transitioning that on the bar itself let the clip drop
+ * at once on un-sticking while the spread shrank over 0.2 s — for that time a
+ * 100vmax veil of the page's colour covered the whole page (a black flash on
+ * every return to the top). A shadow adds no scrollable overflow, which a
+ * 100vmax-wide box would. Behind the bar's controls: the bar is sticky with a
+ * z-index, so its own stacking context holds the -1. */
+.website-tips-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: color-mix(in srgb, var(--background), transparent 8%);
   backdrop-filter: blur(14px);
   box-shadow:
     0 1px 0 var(--border),
     0 0 0 100vmax color-mix(in srgb, var(--background), transparent 8%);
   clip-path: inset(0 -100vmax);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.website-tips-bar.is-stuck::before {
+  opacity: 1;
 }
 
 .website-tips-search {

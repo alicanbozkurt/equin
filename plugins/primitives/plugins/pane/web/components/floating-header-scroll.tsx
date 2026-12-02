@@ -64,7 +64,14 @@ export function FloatingHeaderScroll({
       ref={barRef}
       mask={atTop ? false : glass ? "glass" : true}
       className={cn(
-        "transition-colors",
+        // The mask fades in as content goes under the bar, but is gone the
+        // frame the scroll is back at its top: a fast flick lands there and the
+        // overscroll bounce pulls the page down at once, and a mask still
+        // fading out (0.15 s, after the marker's delivery) cut the page's
+        // picture off under a dark bar for the length of the bounce. A
+        // transition plays from the state it ENDS in, so it is on only while
+        // masked.
+        !atTop && "transition-colors",
         // the bar masks with the background of the theme it wears, which the
         // boundary around it re-themes but (painting nothing) does not publish
         theme !== undefined && "[--chrome-mask:var(--background)]",

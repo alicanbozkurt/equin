@@ -394,7 +394,8 @@ export function PaneChrome({
   const reserveEnd = useReservesFloatingBar();
   const { surfaceControl, back, lead } = usePaneLead(pane, presentation);
   // `atTop` is only ever true for a floating header resting over the top of the
-  // body — nothing below it to separate, so the rule goes.
+  // body — nothing below it to separate, so the rule goes. It goes at once and
+  // only comes back with a fade (`FloatingHeaderScroll`'s mask, the same way).
   const header = (atTop: boolean) => (
     <Bar
       tier="pane"
@@ -405,7 +406,7 @@ export function PaneChrome({
       className={cn(
         hoverRevealGroup,
         layoutCtx?.dragHandleProps && "cursor-grab active:cursor-grabbing",
-        floatingHeader && "transition-colors",
+        floatingHeader && !atTop && "transition-colors",
         atTop && "border-transparent",
       )}
       onDoubleClick={onHeaderDoubleClick}
