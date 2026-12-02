@@ -46,7 +46,7 @@ import {
   MAIL_THREADS_SOURCE,
   MAIL_UPCOMING_VIEW,
 } from "../../core";
-import { BundleActions, BundleSummary, BundleTime } from "./bundle-row";
+import { BundleActions, BundleGlyph, BundleRow } from "./bundle-row";
 import type { DataViewFoldGroup } from "@plugins/primitives/plugins/data-view/core";
 import {
   threadIdKind,
@@ -351,11 +351,12 @@ export function ThreadsSource({
     () =>
       sorting
         ? {
-            renderSummary: (group: DataViewFoldGroup<unknown>) => (
-              <BundleSummary group={group} />
-            ),
-            renderTrailing: (group: DataViewFoldGroup<unknown>) => (
-              <BundleTime group={group} now={now} />
+            renderRow: (
+              group: DataViewFoldGroup<unknown>,
+              { open }: { open: boolean },
+            ) => <BundleRow group={group} open={open} now={now} />,
+            renderLeading: (group: DataViewFoldGroup<unknown>) => (
+              <BundleGlyph group={group} />
             ),
             renderActions: (group: DataViewFoldGroup<unknown>) => (
               <BundleActions

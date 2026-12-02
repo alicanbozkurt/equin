@@ -24,21 +24,33 @@ export function avatarColor(key: string): string {
 
 /** Up to two initials of a name ("Maya Chen" → "MC"), else the address's first letter. */
 export function initials(name: string | null, address: string): string {
-  const words = (name ?? "")
-    .trim()
-    .split(/\s+/)
-    .filter((w) => w !== "");
+  const words = nameWords(name);
   if (words.length === 0) return (address[0] ?? "?").toUpperCase();
   return words
     .slice(0, 2)
-    .map((w) => [...w][0]!.toUpperCase())
+    .map((w) => w.match(LETTER)![0].toUpperCase())
     .join("");
+}
+
+/** A letter or a digit, in any script. */
+const LETTER = /[\p{L}\p{N}]/u;
+
+/**
+ * A display name's words that say something: a word with no letter or digit
+ * (an emoji a sender decorates its name with — "🔗 HyperTextes" — or a lone
+ * dash) is left out, so a row never names a person by a glyph.
+ */
+function nameWords(name: string | null): string[] {
+  return (name ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter((w) => LETTER.test(w));
 }
 
 /** A person as a row names them: their first name, else their address's local part. */
 export function shortName(p: { name: string | null; address: string }): string {
-  const first = (p.name ?? "").trim().split(/\s+/)[0];
-  if (first !== undefined && first !== "") return first;
+  const first = nameWords(p.name)[0];
+  if (first !== undefined) return first;
   return p.address.split("@")[0] ?? p.address;
 }
 

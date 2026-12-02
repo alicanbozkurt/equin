@@ -1110,9 +1110,12 @@ fold line.
   `openAsView(group)` — the "Open <value> as a view" row at the end of an open
   fold row while its count is a lower bound (absent: not offered);
   `renderActions(group)` — the fold row's own hover cluster (Mail's bundle
-  Done all), `null` for a group with nothing to offer; `renderTrailing(group)`
-  — its end, in place of the newest member's trailing fields (a surface
-  drawing its rows by `renderRow` has none: Mail's time).
+  Done all), `null` for a group with nothing to offer; `renderRow(group,
+  { open })` — the whole body in the surface's own row layout, for a surface
+  drawing its rows by `renderRow`, so the fold row lines up with them (Mail's
+  bundle row, on the thread row's grid; beside `renderSummary` it throws);
+  `renderLeading(group)` — its glyph in the rows' leading form (an avatar's
+  box), drawn where the rows draw theirs.
 - **A closed fold row holds its members' pages**: it carries its first
   member's `data-row-key` and every other member's in `data-held-row-keys`
   (`HELD_ROW_KEYS_ATTR`, `heldRowKeysProps`, core), which the viewport

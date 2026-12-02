@@ -28,6 +28,13 @@ describe("thread row presentation", () => {
     expect(shortName({ name: null, address: "maya@x.com" })).toBe("maya");
   });
 
+  it("never names a person by a glyph their display name starts with", () => {
+    const linked = { name: "🔗 HyperTextes", address: "h@kessel.media" };
+    expect(shortName(linked)).toBe("HyperTextes");
+    expect(initials(linked.name, linked.address)).toBe("H");
+    expect(shortName({ name: "🔗", address: "h@kessel.media" })).toBe("h");
+  });
+
   it("gives one name one colour", () => {
     expect(avatarColor("Maya Chen")).toBe(avatarColor("Maya Chen"));
   });

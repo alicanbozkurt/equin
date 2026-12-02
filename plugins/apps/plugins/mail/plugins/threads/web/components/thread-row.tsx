@@ -134,7 +134,7 @@ export function ThreadRow({
   // span would draw the snippet's ellipsis in the subject's colour). The
   // snippet's cell has no width of its own (`Fill`: basis 0), so a subject
   // too long for the line is the one cut, and the snippet then shows nothing.
-  const subject = (
+  const subjectLine = (
     <Line className={fillClasses("x")}>
       <Text
         variant="label"
@@ -152,6 +152,13 @@ export function ThreadRow({
           </Text>
         </Fill>
       ) : null}
+    </Line>
+  );
+  const subject = (
+    <Line>
+      <RowIsland presses="row" className={fillClasses("x")}>
+        {subjectLine}
+      </RowIsland>
     </Line>
   );
   // The files: the row's Files field, drawn here from the read the DataView
@@ -202,40 +209,71 @@ export function ThreadRow({
         />
       </RowIsland>
     ) : null;
-  // ONE grid, the prototype's `.row`: one line on a wide list (who in 164px,
-  // the subject, the marks, the time in 76px); below 640px (the reader open
-  // beside it) the same cells restack — who and the time, the subject under
-  // them, the marks under that. A container query moves the cells; each is
-  // in the DOM once.
   return (
-    <Stack
-      gap="none"
-      className="@container/thread w-full"
+    <MailRowGrid
+      who={whoLine}
+      subject={subject}
+      marks={marks}
+      time={
+        <>
+          {pin}
+          {time}
+        </>
+      }
       data-unread={unread || undefined}
-    >
+    />
+  );
+}
+
+/**
+ * ONE grid, the prototype's `.row`, shared by a thread's row and a bundle's
+ * (`bundle-row.tsx`), so the two line up by construction: one line on a wide
+ * list (who in 164px, the subject, the marks, the time in 76px); below 640px
+ * (the reader open beside it) the same cells restack — who and the time, the
+ * subject under them, the marks under that. A container query moves the
+ * cells; each is in the DOM once.
+ */
+export function MailRowGrid({
+  who,
+  subject,
+  marks,
+  marksWideOnly = false,
+  time,
+  ...rest
+}: {
+  who: ReactNode;
+  subject: ReactNode;
+  marks: ReactNode;
+  /** The marks are drawn on one line only: stacked, their cell is left out. */
+  marksWideOnly?: boolean;
+  time: ReactNode;
+  "data-unread"?: true;
+}): ReactNode {
+  return (
+    <Stack gap="none" className="@container/thread w-full" {...rest}>
       {/* eslint-disable-next-line layout/no-adhoc-layout -- the prototype's reflowing row grid: the same cells on one line or stacked by the list's width (a container query), which no flow primitive places */}
       <div className="grid grid-cols-[10.25rem_minmax(0,1fr)_auto_4.75rem] items-center gap-x-md @max-[640px]/thread:grid-cols-[minmax(0,1fr)_auto] @max-[640px]/thread:gap-y-px">
         {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
         <Line className="gap-xs @max-[640px]/thread:col-start-1 @max-[640px]/thread:row-start-1">
-          {whoLine}
+          {who}
         </Line>
         {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
         <div className="min-w-0 @max-[640px]/thread:col-span-2 @max-[640px]/thread:row-start-2">
-          <Line>
-            <RowIsland presses="row" className={fillClasses("x")}>
-              {subject}
-            </RowIsland>
-          </Line>
+          {subject}
         </div>
-        {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
-        <div className="@max-[640px]/thread:col-span-2 @max-[640px]/thread:row-start-3 @max-[640px]/thread:empty:hidden @max-[640px]/thread:pt-xs">
+        <div
+          // eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above
+          className={cn(
+            "@max-[640px]/thread:col-span-2 @max-[640px]/thread:row-start-3 @max-[640px]/thread:empty:hidden @max-[640px]/thread:pt-xs",
+            marksWideOnly && "@max-[640px]/thread:hidden",
+          )}
+        >
           {marks}
         </div>
         {/* The time ends the row (`.row` last track), right-aligned. */}
         {/* eslint-disable-next-line layout/no-adhoc-layout -- a cell of the reflowing row grid above */}
         <Line className="gap-xs @max-[640px]/thread:col-start-2 @max-[640px]/thread:row-start-1">
           <Fill />
-          {pin}
           {time}
         </Line>
       </div>

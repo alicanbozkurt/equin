@@ -6,13 +6,21 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  cn,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
+import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
+import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { DataViewIdentityGlyph } from "@plugins/primitives/plugins/data-view/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
-import type { DataViewFoldGroup } from "@plugins/primitives/plugins/data-view/core";
+import {
+  formatSectionCount,
+  type DataViewFoldGroup,
+} from "@plugins/primitives/plugins/data-view/core";
 import type { MailThreadRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import {
   labelIsBundled,
@@ -29,6 +37,7 @@ import { bundleViewId, labelViewId } from "../../core";
 import { useDoneAll, useMailActions } from "../internal/actions";
 import { doneAllTarget } from "../internal/done-all";
 import type { MailboxesState } from "../internal/mailboxes";
+import { MailRowGrid } from "./thread-row";
 
 const doneAllIcon = symbol("done-all");
 const moreIcon = symbol("more-horiz");
@@ -36,6 +45,7 @@ const readIcon = symbol("drafts");
 const openIcon = symbol("filter-list");
 const checkIcon = symbol("check");
 const unfoldIcon = symbol("unfold-more");
+const chevronIcon = symbol("chevron-right");
 
 /** The fold group as the Mail list hands it: its members are threads. */
 type BundleGroup = DataViewFoldGroup<unknown>;
@@ -44,53 +54,93 @@ const threadsOf = (group: BundleGroup): MailThreadRow[] =>
   group.rows as MailThreadRow[];
 
 /**
- * What a bundle row says after its name (the prototype's `bundleRow`): how
- * many of its loaded conversations are unread, then who wrote them — first
- * names, at most four.
+ * A bundle's row (DataView's `foldBy.renderRow`): the thread row's own grid
+ * (`MailRowGrid`), so it lines up with the mail around it — its name and
+ * count where a sender is, how many of its loaded conversations are unread
+ * and who wrote them (first names, at most four) where a subject is, a faint
+ * chevron among the marks, its newest mail's time where a time is.
  */
-export function BundleSummary({ group }: { group: BundleGroup }): ReactNode {
+export function BundleRow({
+  group,
+  open,
+  now,
+}: {
+  group: BundleGroup;
+  open: boolean;
+  now: Date;
+}): ReactNode {
+  const fmt = useDateFormatter();
   const threads = threadsOf(group);
   const unread = threads.filter((t) => t.unread).length;
-  const who = [
+  const names = [
     ...new Set(
       threads.flatMap((t) =>
         t.participants.length === 0 ? [] : [shortName(t.participants[0]!)],
       ),
     ),
-  ];
-  const names = who.slice(0, 4).join(", ");
+  ]
+    .slice(0, 4)
+    .join(", ");
+  const newest = threads[0];
   return (
-    <>
-      {unread > 0 ? (
-        <Text
-          variant="caption"
-          className="font-semibold text-foreground"
-          title={`${unread} unread`}
-        >
-          {`${unread} new`}
-        </Text>
-      ) : null}
-      {unread > 0 && names !== "" ? " · " : null}
-      {names}
-    </>
+    <MailRowGrid
+      who={
+        <>
+          <Text variant="label" className="font-medium text-muted-foreground">
+            {group.label}
+          </Text>
+          <Text
+            variant="caption"
+            tone="faint"
+            className={cn("tabular-nums", rigidClass())}
+            aria-label={`${formatSectionCount(group.count)} conversations`}
+          >
+            {formatSectionCount(group.count)}
+          </Text>
+        </>
+      }
+      subject={
+        <Line>
+          <Text variant="label" tone="faint">
+            {unread > 0 ? (
+              <span className="font-medium text-foreground">{`${unread} new`}</span>
+            ) : null}
+            {unread > 0 && names !== "" ? " · " : null}
+            {names}
+          </Text>
+        </Line>
+      }
+      // Stacked (the reader open beside the list) it would be a line of its
+      // own: the row's lift says it is open there.
+      marksWideOnly
+      marks={
+        <Icon
+          icon={chevronIcon}
+          aria-hidden
+          className={cn(
+            "size-3.5 text-faint-foreground transition-transform motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
+        />
+      }
+      time={
+        newest === undefined ? null : (
+          <Text variant="caption" tone="faint" className="tabular-nums">
+            {listTime(newest.date, now, fmt)}
+          </Text>
+        )
+      }
+    />
   );
 }
 
-/** The bundle row's time: its newest mail's (where the row sits). */
-export function BundleTime({
-  group,
-  now,
-}: {
-  group: BundleGroup;
-  now: Date;
-}): ReactNode {
-  const fmt = useDateFormatter();
-  const newest = threadsOf(group)[0];
-  if (newest === undefined) return null;
+/** A bundle's glyph in an avatar's box (DataView's `foldBy.renderLeading`):
+ *  its icon, in its colour, where a thread row has its sender's initials. */
+export function BundleGlyph({ group }: { group: BundleGroup }): ReactNode {
   return (
-    <Text variant="caption" tone="faint" className="tabular-nums">
-      {listTime(newest.date, now, fmt)}
-    </Text>
+    <Center axis="both" aria-hidden className={cn("size-6", rigidClass())}>
+      <DataViewIdentityGlyph identity={group.identity} />
+    </Center>
   );
 }
 

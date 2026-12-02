@@ -140,6 +140,17 @@ import type { ListDetailControls, ListViewOptions } from "../../core";
 import { slotWidthVar, useSlotWidths, type SlotRef } from "./use-slot-widths";
 import { stepOrder, useStepKeys } from "./use-step-keys";
 import { FoldRow } from "./fold-row";
+import { foldLiftClass, foldLiftStyle } from "./fold-lift";
+
+/** An entry's place in its section's card (`frame: "section"`). */
+interface SectionPiece {
+  first: boolean;
+  last: boolean;
+  /** An open fold row: lifted out of the card. */
+  open: boolean;
+  afterOpen: boolean;
+  beforeOpen: boolean;
+}
 
 /**
  * Wraps one list row with its sortable drag wiring: the whole row is the drag
@@ -894,6 +905,20 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       reveal,
       rowKey: (row) => rowKeyOf(row, 0),
     });
+  // Whether a fold row is open: by the view's expand map — or while a member
+  // is the selected row, which must be on screen to be seen, unless the user
+  // collapsed it under that selection: a press always toggles it.
+  const foldOpen = (entry: DataViewRowEntry<unknown>): boolean => {
+    const foldGroup = entry.foldGroup;
+    if (!foldGroup) return false;
+    const expandKey = foldGroupExpandKey(foldGroup.fieldId, foldGroup.valueKey);
+    return (
+      props.expanded?.[expandKey] === true ||
+      revealsSelection(reveal, expandKey, entry.children ?? [], (row) =>
+        rowKeyOf(row, 0),
+      )
+    );
+  };
   const renderEntry = (
     entry: DataViewRowEntry<unknown>,
     group: string | null,
@@ -905,14 +930,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
         foldGroup.fieldId,
         foldGroup.valueKey,
       );
-      // Open by the view's expand map — or while a member is the selected
-      // row, which must be on screen to be seen, unless the user collapsed
-      // it under that selection: a press always toggles it.
-      const open =
-        props.expanded?.[expandKey] === true ||
-        revealsSelection(reveal, expandKey, entry.children ?? [], (row) =>
-          rowKeyOf(row, 0),
-        );
+      const open = foldOpen(entry);
       return (
         <FoldRow
           key={entry.key}
@@ -931,6 +949,17 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
               : null
           }
           size={rowSize}
+          // Its glyph where the rows draw theirs: in the `lead` cell when
+          // their glyph shares it with a selection box, else the `icon`.
+          leadForm={
+            config.selectable &&
+            config.renderLeading != null &&
+            !config.disclosure
+              ? "lead"
+              : "icon"
+          }
+          leadAlign={config.leadAlign}
+          framed={frame === "section"}
           renderMember={(member) => renderEntry(member, group, true)}
         />
       );
@@ -994,44 +1023,61 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
         : rowSize === "sm"
           ? 28
           : 32;
-  // `frame: "section"`: the section's rows in one raised card, clipped to its
-  // radius (a row's hover and selection fill keep its corners), a hairline
-  // above every row but the section's first — on the entry's own box, so a
-  // windowed section (rows positioned one by one) draws the same.
-  const sectionFrame = (rows: ReactNode): ReactNode =>
-    frame === "section" ? (
-      <Surface
-        level="raised"
-        className={cn(
-          clipClasses({ axis: "both", fill: false }),
-          // The card's hairline is the theme's (`sectionCardBorder`).
-          "border-section-card-border",
-        )}
-      >
-        {rows}
-      </Surface>
-    ) : (
-      rows
-    );
+  // `frame: "section"`: the section's rows read as one raised card, each
+  // entry a piece of it (painted on the entry's own box, so a windowed
+  // section — rows positioned one by one — draws the same): the first rounds
+  // the card's top, the last its bottom, a hairline above every piece but the
+  // first. An open fold row lifts out of the card (`fold-lift.ts`) and the
+  // pieces either side of it round the corners it leaves. Each piece clips
+  // to its corners (a row's hover and selection fill keep them).
   const framedEntry = (
     entry: DataViewRowEntry<unknown>,
     group: string | null,
-    firstKey: string,
-  ): ReactNode =>
-    frame === "section" ? (
-      // Always the same wrapper — only its hairline follows the first row —
-      // so a row becoming the first (new mail on top) never remounts.
-      <div
+    place: SectionPiece,
+  ): ReactNode => {
+    if (frame !== "section") return renderEntry(entry, group);
+    const lifted = place.open;
+    const roundTop = place.first || place.afterOpen || lifted;
+    const roundBottom = place.last || place.beforeOpen || lifted;
+    // Always the same wrapper — only its paint follows its place — so a row
+    // becoming the first (new mail on top) or a neighbour opening never
+    // remounts it.
+    return (
+      <Surface
         key={entry.key}
-        className={
-          entry.key === firstKey ? undefined : "border-t border-border/60"
-        }
+        level="raised"
+        style={foldLiftStyle(lifted)}
+        className={cn(
+          clipClasses({ axis: "both", fill: false }),
+          // The card's edge is the theme's (`sectionCardBorder`).
+          "border-section-card-border",
+          foldLiftClass(lifted),
+          !roundTop && "rounded-t-none border-t-border/60",
+          !roundBottom && "rounded-b-none border-b-0",
+        )}
       >
         {renderEntry(entry, group)}
-      </div>
-    ) : (
-      renderEntry(entry, group)
+      </Surface>
     );
+  };
+  // Each entry's place in its section's card, for `framedEntry`.
+  const sectionPieces = (
+    entries: readonly DataViewRowEntry<unknown>[],
+  ): Map<string, SectionPiece> => {
+    const opens = entries.map(foldOpen);
+    return new Map(
+      entries.map((entry, i) => [
+        entry.key,
+        {
+          first: i === 0,
+          last: i === entries.length - 1,
+          open: opens[i]!,
+          afterOpen: opens[i - 1] === true,
+          beforeOpen: opens[i + 1] === true,
+        },
+      ]),
+    );
+  };
   // Whether the surface windows: on every row it holds, across its sections.
   const surfaceWindowed = windowsSurface(sections, VIRTUALIZE_THRESHOLD);
   // One section's body: its rows — windowed past the threshold, else a plain
@@ -1046,6 +1092,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   ): ReactNode => {
     const { entries, key: group } = section;
     const windowed = surfaceWindowed;
+    const pieces = sectionPieces(entries);
     return (
       <DropBackground
         dnd={dnd}
@@ -1083,31 +1130,29 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
             section.paging === undefined ? (
               <EmptySectionBand group={group} />
             ) : null
+          ) : windowed ? (
+            <VirtualRows<DataViewRowEntry<unknown>>
+              items={entries}
+              estimateSize={estimateSize}
+              getKey={(entry) => entry.key}
+              keepMounted={activeId ? [activeId] : undefined}
+              raisedKey={activeId ?? undefined}
+              // A j / k step onto a row the window has not mounted.
+              revealKey={stepRevealKey ?? detailRevealKey}
+              query={foldQuery}
+              listedElsewhere={listed}
+            >
+              {(entry) => framedEntry(entry, group, pieces.get(entry.key)!)}
+            </VirtualRows>
           ) : (
-            sectionFrame(
-              windowed ? (
-                <VirtualRows<DataViewRowEntry<unknown>>
-                  items={entries}
-                  estimateSize={estimateSize}
-                  getKey={(entry) => entry.key}
-                  keepMounted={activeId ? [activeId] : undefined}
-                  raisedKey={activeId ?? undefined}
-                  // A j / k step onto a row the window has not mounted.
-                  revealKey={stepRevealKey ?? detailRevealKey}
-                  query={foldQuery}
-                  listedElsewhere={listed}
-                >
-                  {(entry) => framedEntry(entry, group, entries[0]!.key)}
-                </VirtualRows>
-              ) : (
-                <PlainRows
-                  entries={entries}
-                  query={foldQuery}
-                  listedElsewhere={listed}
-                  render={(entry) => framedEntry(entry, group, entries[0]!.key)}
-                />
-              ),
-            )
+            <PlainRows
+              entries={entries}
+              query={foldQuery}
+              listedElsewhere={listed}
+              render={(entry) =>
+                framedEntry(entry, group, pieces.get(entry.key)!)
+              }
+            />
           )}
         </SectionBody>
       </DropBackground>

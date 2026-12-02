@@ -200,17 +200,30 @@ disclosure.
 
 The list declares `foldsBy`: an entry carrying `foldGroup` (a fold by a
 field, data-view CLAUDE.md "Fold by a field") is drawn by `FoldRow`
-(`web/components/fold-row.tsx`) — an ordinary `Row`, told apart by the
-value's glyph (`DataViewIdentityGlyph`) in the glyph place, its quieter label,
-its count (`n+` while the read can grow), the surface's
-`foldBy.renderSummary`, the first member's trailing fields (the list's aligned
-slots) and a chevron. A press toggles `foldGroupExpandKey(…)` in the view's
-expand map; open, its members are drawn beneath it, indented and folding
-with `FoldMotion` like attached rows (no rank, no drag), ending in "Open
-<value> as a view" when `foldBy.openAsView` is given and the count is a lower
-bound. `foldBy.renderActions(group)` is its hover cluster (`Row`'s `actions`;
-a press on one never toggles the row). A fold row is no row to select, step
-to (j / k), rank or drop on.
+(`web/components/fold-row.tsx`) — an ordinary `Row`, its glyph where the
+rows draw theirs (`Row`'s `lead` when their glyph shares it with a selection
+box, else its `icon`; `foldBy.renderLeading`, else the value's
+`DataViewIdentityGlyph`), then its quieter label, its count (`n+` while the
+read can grow), the surface's `foldBy.renderSummary`, the first member's
+trailing fields (the list's aligned slots) and a chevron — or, for a surface
+drawing its rows itself, `foldBy.renderRow(group, { open })`, its body in the
+rows' own layout, so the fold row lines up with them. A press toggles
+`foldGroupExpandKey(…)` in the view's expand map; open, its members are drawn
+beneath it, indented, a hairline above each, folding with `FoldMotion` (no
+rank, no drag), ending in "Open <value> as a view" when `foldBy.openAsView`
+is given and the count is a lower bound. `foldBy.renderActions(group)` is its
+hover cluster (`Row`'s `actions`; a press on one never toggles the row). A
+fold row is no row to select, step to (j / k), rank or drop on.
+
+**Open, the group lifts** (the bundles of prototype proto-1790119804-gjtv,
+`web/components/fold-lift.ts`): it stands out of the list as a card of its
+own — a step wider on each side, a step of room above and below, rounded all
+round, `shadow-md` — margin, corners and shadow moving together over 180 ms
+(`ease`; none under reduced motion). Under `frame: "section"` the section's
+card is painted piece by piece (each entry its own `Surface`: the first
+rounds the top, the last the bottom, a hairline between two), so the open
+group leaves the card and the pieces either side round the corners it
+leaves; elsewhere the group is its own card, ghosted while closed.
 
 ## Grouping
 
@@ -320,10 +333,11 @@ conditional hook.
   `frame?: "fold"` — the same card ghosted at rest: a closed entry is a bare
   row (no fill, border, shadow or spacing), opening raises the row and its
   detail into one card — the row is the detail's heading. The decisions panel.
-  `frame?: "section"` — each SECTION is one raised card (a group's rows, or
-  the whole list ungrouped), its rows flush inside it with a hairline between
-  two (on each entry's own box, so a windowed section draws the same). Mail's
-  day groups.
+  `frame?: "section"` — each SECTION reads as one raised card (a group's
+  rows, or the whole list ungrouped), its rows flush inside it with a
+  hairline between two — painted on each entry's own box (a piece of the
+  card), so a windowed section draws the same and an open fold row can lift
+  out of it (see "Fold rows"). Mail's day groups.
 - `lines?` — rows per item, `1 | 2` (default: 2 when `line2` holds a field — see above).
 - `columnCaptions?` — a caption row over the list (title label, each trailing
   label over its slot). Default off; also the view type's `configSchema`
@@ -390,26 +404,12 @@ conditional hook.
     - `defineListStepper`
     - `useListStepper`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/color-palette --background`
-    - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --card`
-    - `ui/tokens/color-palette --faint-foreground`
-    - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/color-palette --input`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --primary`
-    - `ui/tokens/data-view --list-slot-gap`
-    - `ui/tokens/data-view --list-time-ink`
-    - `ui/tokens/data-view --section-card-border`
-    - `ui/tokens/density --chrome-pad-x`
-    - `ui/tokens/density --section-body-pad-top`
-    - `ui/tokens/density --space-sm`
-    - `ui/tokens/density --space-xl`
-    - `ui/tokens/density --space-xs`
+  - Uses tokens: 21 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×8
+    - `ui/tokens/density` ×6
+    - `ui/tokens/data-view` ×3
+    - `ui/tokens/shape` ×2
     - `ui/tokens/shadow --shadow-md`
-    - `ui/tokens/shape --radius`
-    - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-medium`
   - Imported by:
     - `apps/mail/threads`

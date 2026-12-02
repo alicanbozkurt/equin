@@ -1442,12 +1442,23 @@ export interface DataViewFoldByConfig<TRow> {
    */
   renderActions?: (group: DataViewFoldGroup<TRow>) => ReactNode;
   /**
-   * What the fold row draws at its end, in place of its newest member's
-   * trailing fields — for a surface whose rows draw themselves
-   * (`renderRow`: Mail's time of the bundle's newest mail), so there are
-   * none to borrow. Absent: the member's trailing fields.
+   * The fold row's body in the surface's own row layout — for a surface whose
+   * rows draw themselves (`viewOptions.list.renderRow`), so the fold row
+   * lines up with them: the same columns, one line, its time where theirs
+   * is (Mail's bundle row). Drawn in place of the label, count, summary,
+   * trailing fields and chevron; `open` says whether the row is open.
+   * Beside `renderSummary` it throws (the summary would never be drawn).
    */
-  renderTrailing?: (group: DataViewFoldGroup<TRow>) => ReactNode;
+  renderRow?: (
+    group: DataViewFoldGroup<TRow>,
+    state: { open: boolean },
+  ) => ReactNode;
+  /**
+   * The fold row's glyph in the rows' leading form (the list's
+   * `renderLeading`: Mail's bundle icon in the avatar's box), drawn where a
+   * row's leading glyph is. Absent: the value's identity glyph.
+   */
+  renderLeading?: (group: DataViewFoldGroup<TRow>) => ReactNode;
 }
 
 /**

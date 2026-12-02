@@ -40,8 +40,12 @@ overlay start), as the prototype's `.pane` does.
   wins over a built-in one; mail needing you keeps its own row under it. The
   Bundle field's options (`sort-fields.tsx`) name each value (a built-in's
   name and glyph, a label's name and colour). The bundle row
-  (`components/bundle-row.tsx`, `foldBy`): name, "N new" and who wrote,
-  its newest mail's time; hover — ⋯ (Show as a bundle for a label, Mark all
+  (`components/bundle-row.tsx`, `foldBy.renderRow` / `renderLeading`) is
+  drawn on the thread row's own grid (`MailRowGrid`, `thread-row.tsx`), so
+  it lines up with the mail around it: its icon in the avatar's box, its
+  name and count where a sender is, "N new" and who wrote where a subject
+  is, a faint chevron among the marks, its newest mail's time where a time
+  is; open, it lifts out of its day's card (DataView's fold lift); hover — ⋯ (Show as a bundle for a label, Mark all
   as read, Open as a view / Open label) and **Done all** (✓✓): Done on
   the row's members as loaded — exactly what its count counts, open or
   closed — with Undo (see Triage, Done all). Mark all as read acts on the
@@ -171,8 +175,8 @@ overlay start), as the prototype's `.pane` does.
     - `Pane.Register` "mail-threads"
     - `ThreadItemActions` "triage" → `RowTriage`
     - `MailSources` "Mail" → `ThreadsSource`
-  - Uses: 78 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×13
+  - Uses: 79 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×14
     - `primitives/css/ui-kit` ×9
     - `network/live/live-state` ×5
     - `primitives/pane` ×4

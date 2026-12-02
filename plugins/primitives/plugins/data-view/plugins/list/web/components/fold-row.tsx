@@ -6,6 +6,9 @@ import {
   Inset,
   Stack,
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
+import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
+import { clipClasses } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { FoldMotion } from "@plugins/primitives/plugins/collapsible/web";
@@ -22,6 +25,7 @@ import {
   formatSectionCount,
   heldRowKeysProps,
 } from "@plugins/primitives/plugins/data-view/core";
+import { foldLiftClass, foldLiftStyle } from "./fold-lift";
 
 const chevronIcon = symbol("chevron-right");
 // The value as a view of its own: the view, filtered to it.
@@ -30,13 +34,21 @@ const openViewIcon = symbol("filter-list");
 /**
  * A fold row (`fold.by`): one value of the fold's field standing for its
  * loaded rows — an ordinary list row, told apart by its value's glyph in the
- * glyph place, its quieter label and its count (`n+` while the read can
+ * place the rows' leading glyph is (`foldBy.renderLeading`, else the value's
+ * identity glyph), its quieter label and its count (`n+` while the read can
  * grow), then the surface's summary (`foldBy.renderSummary`), the newest
- * member's trailing fields (`trailing`, drawn by the list so they sit in the
- * aligned slots — or the surface's `foldBy.renderTrailing`) and a chevron. A press opens it in place onto its members,
- * indented beneath it like attached rows; open while the read can grow, it
- * ends in "Open <value> as a view" when the surface says where that goes.
- * The surface's `foldBy.renderActions` are its hover cluster.
+ * member's trailing fields (drawn by the list so they sit in the aligned
+ * slots) and a chevron. A surface whose rows draw themselves draws the fold
+ * row's body too (`foldBy.renderRow`), in its own row layout, so it lines up
+ * with them. A press opens it in place onto its members: the group lifts off
+ * the list as a card of its own (`fold-lift.ts`), its members beneath the
+ * row, a hairline between each. Open while the read can grow, it ends in
+ * "Open <value> as a view" when the surface says where that goes. The
+ * surface's `foldBy.renderActions` are its hover cluster.
+ *
+ * `framed`: the list draws the card (`frame: "section"`, each entry a piece
+ * of its section's card, the open group lifted out of it); else the group
+ * draws its own, ghosted while closed.
  */
 export function FoldRow({
   entry,
@@ -46,6 +58,9 @@ export function FoldRow({
   foldBy,
   trailing,
   size,
+  leadForm,
+  leadAlign,
+  framed,
   renderMember,
 }: {
   entry: DataViewRowEntry<unknown>;
@@ -55,13 +70,36 @@ export function FoldRow({
   foldBy: DataViewFoldByConfig<unknown> | undefined;
   trailing: ReactNode;
   size: "sm" | "md";
+  /** Where the rows draw their leading glyph: `Row`'s `lead` cell (a list
+   *  with selection boxes over its glyphs) or its `icon`. */
+  leadForm: "lead" | "icon";
+  leadAlign: "center" | "start" | undefined;
+  framed: boolean;
   renderMember: (member: DataViewRowEntry<unknown>) => ReactNode;
 }): ReactNode {
-  const summary = foldBy?.renderSummary?.(group);
+  if (foldBy?.renderRow !== undefined && foldBy.renderSummary !== undefined) {
+    throw new Error(
+      "data-view fold row: `foldBy.renderRow` draws the whole row — `renderSummary` would never be drawn",
+    );
+  }
   const openAsView = foldBy?.openAsView;
   const actions = foldBy?.renderActions?.(group) ?? null;
   const members = entry.children ?? [];
-  return (
+  const glyph = foldBy?.renderLeading?.(group) ?? (
+    <DataViewIdentityGlyph identity={group.identity} />
+  );
+  const body =
+    foldBy?.renderRow !== undefined ? (
+      foldBy.renderRow(group, { open })
+    ) : (
+      <DefaultFoldBody
+        group={group}
+        open={open}
+        summary={foldBy?.renderSummary?.(group)}
+        trailing={trailing}
+      />
+    );
+  const stack = (
     <Stack gap="none" {...dataPart("dv.fold-row-group")}>
       <Row
         data-fold-row={group.valueKey}
@@ -77,62 +115,105 @@ export function FoldRow({
         size={size}
         onClick={onToggle}
         aria-expanded={open}
-        icon={<DataViewIdentityGlyph identity={group.identity} />}
+        {...(leadForm === "lead"
+          ? { lead: <Center as="span">{glyph}</Center>, leadAlign }
+          : { icon: glyph })}
         {...(actions === null ? {} : { actions })}
       >
-        <Text
-          variant="label"
-          className="font-medium text-muted-foreground"
-          data-list-body=""
-        >
-          {group.label}
-        </Text>
-        <Text
-          variant="caption"
-          className={cn("tabular-nums text-faint-foreground", rigidClass())}
-          aria-label={`${formatSectionCount(group.count)} rows`}
-        >
-          {formatSectionCount(group.count)}
-        </Text>
-        {summary != null ? (
-          <Text variant="caption" className="text-faint-foreground">
-            {summary}
-          </Text>
-        ) : null}
-        <Fill />
-        {foldBy?.renderTrailing !== undefined
-          ? foldBy.renderTrailing(group)
-          : trailing}
-        <Icon
-          icon={chevronIcon}
-          aria-hidden
-          className={cn(
-            "text-faint-foreground transition-transform",
-            open && "rotate-90",
-            rigidClass(),
-          )}
-        />
+        {body}
       </Row>
       <FoldMotion open={open}>
-        <Inset l="lg">
-          <Stack gap="none">
-            {members.map(renderMember)}
-            {openAsView && group.count.kind === "atLeast" ? (
-              <Row
-                size={size}
-                onClick={() => openAsView(group)}
-                icon={<Icon icon={openViewIcon} aria-hidden />}
-                {...dataPart("dv.fold-row-open")}
-              >
-                <Text variant="caption" className="text-muted-foreground">
-                  {`Open ${group.label} as a view`}
-                </Text>
-              </Row>
-            ) : null}
-          </Stack>
-        </Inset>
+        <Stack gap="none">
+          {members.map((member) => (
+            // A hairline above each member, edge to edge of the card.
+            <div key={member.key} className="border-t border-border/60">
+              <Inset l="lg">{renderMember(member)}</Inset>
+            </div>
+          ))}
+          {openAsView && group.count.kind === "atLeast" ? (
+            <div className="border-t border-border/60">
+              <Inset l="lg">
+                <Row
+                  size={size}
+                  onClick={() => openAsView(group)}
+                  icon={<Icon icon={openViewIcon} aria-hidden />}
+                  {...dataPart("dv.fold-row-open")}
+                >
+                  <Text variant="caption" className="text-muted-foreground">
+                    {`Open ${group.label} as a view`}
+                  </Text>
+                </Row>
+              </Inset>
+            </div>
+          ) : null}
+        </Stack>
       </FoldMotion>
     </Stack>
+  );
+  if (framed) return stack;
+  // Unframed: the group is its own card — ghosted at rest (a bare row among
+  // rows), lifted while open.
+  return (
+    <Surface
+      level="raised"
+      style={foldLiftStyle(open)}
+      className={cn(
+        clipClasses({ axis: "both", fill: false }),
+        foldLiftClass(open),
+        !open && "border-transparent bg-transparent shadow-none",
+      )}
+    >
+      {stack}
+    </Surface>
+  );
+}
+
+/** The fold row's own body (no `foldBy.renderRow`): label, count, summary,
+ *  the newest member's trailing fields and a chevron. */
+function DefaultFoldBody({
+  group,
+  open,
+  summary,
+  trailing,
+}: {
+  group: DataViewFoldGroup<unknown>;
+  open: boolean;
+  summary: ReactNode;
+  trailing: ReactNode;
+}): ReactNode {
+  return (
+    <>
+      <Text
+        variant="label"
+        className="font-medium text-muted-foreground"
+        data-list-body=""
+      >
+        {group.label}
+      </Text>
+      <Text
+        variant="caption"
+        className={cn("tabular-nums text-faint-foreground", rigidClass())}
+        aria-label={`${formatSectionCount(group.count)} rows`}
+      >
+        {formatSectionCount(group.count)}
+      </Text>
+      {summary != null ? (
+        <Text variant="caption" className="text-faint-foreground">
+          {summary}
+        </Text>
+      ) : null}
+      <Fill />
+      {trailing}
+      <Icon
+        icon={chevronIcon}
+        aria-hidden
+        className={cn(
+          "text-faint-foreground transition-transform motion-reduce:transition-none",
+          open && "rotate-90",
+          rigidClass(),
+        )}
+      />
+    </>
   );
 }
 

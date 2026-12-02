@@ -8855,8 +8855,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-threads"
               - `ThreadItemActions` "triage" → `RowTriage`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 78 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
-              - `primitives/data-view` ×13
+            - Uses: 79 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+              - `primitives/data-view` ×14
               - `primitives/css/ui-kit` ×9
               - `network/live/live-state` ×5
               - `primitives/pane` ×4
@@ -59130,26 +59130,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `defineListStepper`
               - `useListStepper`
           - Cross-plugin:
-            - Uses tokens:
-              - `ui/tokens/color-palette --background`
-              - `ui/tokens/color-palette --border`
-              - `ui/tokens/color-palette --card`
-              - `ui/tokens/color-palette --faint-foreground`
-              - `ui/tokens/color-palette --foreground`
-              - `ui/tokens/color-palette --input`
-              - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --primary`
-              - `ui/tokens/data-view --list-slot-gap`
-              - `ui/tokens/data-view --list-time-ink`
-              - `ui/tokens/data-view --section-card-border`
-              - `ui/tokens/density --chrome-pad-x`
-              - `ui/tokens/density --section-body-pad-top`
-              - `ui/tokens/density --space-sm`
-              - `ui/tokens/density --space-xl`
-              - `ui/tokens/density --space-xs`
+            - Uses tokens: 21 vars — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+              - `ui/tokens/color-palette` ×8
+              - `ui/tokens/density` ×6
+              - `ui/tokens/data-view` ×3
+              - `ui/tokens/shape` ×2
               - `ui/tokens/shadow --shadow-md`
-              - `ui/tokens/shape --radius`
-              - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-weight-medium`
             - Imported by:
               - `apps/mail/threads`
