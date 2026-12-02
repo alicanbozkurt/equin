@@ -19782,12 +19782,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withOverrideLegend`
       - `withValueAtMergePath`
   - Cross-plugin:
-    - Imported by: 171 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+    - Imported by: 172 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×49
       - `debug` ×18
       - `conversations` ×15
+      - `tasks` ×13
       - `backup` ×12
-      - `tasks` ×12
       - `ui` ×11
       - `config_v2` ×9
       - `infra` ×7
@@ -20156,6 +20156,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks`
           - `tasks/decisions/ask`
           - `tasks/orchestration/mandate`
+          - `tasks/orchestration/mandate/change-notice`
           - `tasks/orchestration/watch`
           - `tasks/outcome-report`
           - `tasks/supervisor-roles`
@@ -21239,6 +21240,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/runtime-sdk`
           - `page/annotations/agent-access`
           - `tasks`
+          - `tasks/orchestration/mandate/change-notice`
       - Exemptions:
         - Exempts itself from: `endpoints/no-raw-web-fetch` — `shared/client.ts` (sanctioned)
       - Machine:
@@ -26965,13 +26967,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/entity-extensions.defineExtensionShape`
           - `network/live.liveCollection`
           - `packages/list-bound.wholeList`
+          - `packages/list-bound.wholeRecord`
         - Exports (types):
           - `ConversationSystemPrompt`
+          - `HeldSection`
           - `SystemPromptSectionRecord`
         - Exports (values):
           - `conversationSystemPrompt`
           - `conversationSystemPromptShape`
           - `estimateTokens`
+          - `HeldSectionSchema`
           - `PREPROMPT_SECTION_ID`
           - `SystemPromptSectionRecordSchema`
       - Cross-plugin:
@@ -26987,27 +26992,37 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types): `SystemPromptSection`
         - Exports (values): `SystemPrompt`
       - Plugins:
-        - **`composer`** — Composes what equin appends to an agent's system prompt at a spawn: composeSystemPromptAppend (the preprompt, then every SystemPrompt.Section in id order inside <equin-context id>, a throwing section reported and replaced by a notice), which the launch and resume paths call right before the agent process starts; refreshSections (the sections a change picks — every one that follows the mandate, or one owner's own — rendered again: what each says now, or that one the process carried no longer applies), which a change notice sends a running agent. Records each part's size per conversation (conversations_ext_system_prompt), read by the context card through the lookup-only conversations.system-prompt collection. Apart from the section contribution so a contributor's closure does not carry the conversations table.
+        - **`composer`** — Composes what equin appends to an agent's system prompt at a spawn: composeSystemPromptAppend (the preprompt, then every SystemPrompt.Section in id order inside <equin-context id>, a throwing section reported and replaced by a notice), which the launch and resume paths call right before the agent process starts; refreshSections (the sections a change picks — every one that follows the mandate, or one owner's own — rendered again: what each says now, or that one the process carried no longer applies), which a change notice sends a running agent — every picked one, or only those whose version differs from the one the agent follows. Records each part's size per conversation (conversations_ext_system_prompt), read by the context card through the lookup-only conversations.system-prompt collection, and which version of each section the agent follows (its system prompt's, or the latest change notice's still in its context: a notice outlives a respawn and is folded by a compaction — forgetNotices); a spawn under a notice carrying another version than its new system prompt emits conversations.system-prompt.notice-stale, so the current one is sent as a notice again. Apart from the section contribution so a contributor's closure does not carry the conversations table.
           - Server:
             - Contributes: `resource.declare` "conversations.system-prompt:rows"
             - Uses:
               - `conversations/system-prompt.SystemPrompt`
               - `conversations/system-prompt.SystemPromptSection`
               - `infra/entity-extensions.defineExtension`
+              - `infra/events.defineTriggerEvent`
               - `network/live.serveCollection`
               - `tasks/tasks-core._conversations`
             - DB schema: `plugins/conversations/plugins/system-prompt/plugins/composer/server/internal/tables.ts`
             - Entity extension of: `tasks/tasks-core` (table `conversations_ext_system_prompt`)
-            - Exports (types): `SectionRefresh`
+            - Exports (types):
+              - `SectionDelivery`
+              - `SectionRefresh`
+              - `SystemPromptNoticeStalePayload`
             - Exports (values):
               - `_conversationSystemPromptTable`
+              - `_systemPromptNoticeStaleTriggers`
               - `composeSystemPromptAppend`
+              - `forgetNotices`
               - `refreshSections`
+              - `systemPromptNoticeStale`
+            - Register: `defineTriggerEvent('conversations.system-prompt.notice-stale')`
             - Resources: `conversations.system-prompt:rows` (keyed, point)
           - Cross-plugin:
             - Imported by:
               - `conversations`
               - `tasks/orchestration/mandate/change-notice`
+          - Exemptions:
+            - Exempts itself from: `ids:pk-declared` — `server/internal/tables.ts` (debt)
     - **`task-categories`** — The task categories a conversation's own task is filed under (Conversations, System), registered from a portable barrel so every host labels them — the browser host included, which does not boot the conversations server barrel that files them.
       - Server:
         - Contributes:
@@ -36865,11 +36880,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withNotifyBatch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 138 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 139 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
           - `apps` ×18
           - `debug` ×16
-          - `tasks` ×15
+          - `tasks` ×16
           - `conversations` ×14
           - `database` ×10
           - `network` ×5
@@ -41500,8 +41515,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TriggerRowSchema`
           - `TriggersPayloadSchema`
       - Cross-plugin:
-        - Imported by: 48 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
-          - `conversations` ×14
+        - Imported by: 49 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
+          - `conversations` ×15
           - `tasks` ×12
           - `apps` ×9
           - `infra` ×5
@@ -49829,7 +49844,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withForegroundPriority`
     - **`string-hash`** — Portable string hashes in plain JS (no node:crypto, no Bun.hash), so every host — the Bun server, central and a browser page — computes the same value: hash53 (cyrb53, a 53-bit number, optionally seeded), hashHex (two seeded cyrb53s, ~106 bits as hex), hash64 (a 64-bit bigint), fnv1a32 (32-bit FNV-1a, for seeding), sha256Hex (a synchronous SHA-256, identical to node:crypto's hex digest), createSha256 (the same SHA-256, incremental over strings and bytes) and sha1Hex (SHA-1 for values already stored as one).
       - Cross-plugin:
-        - Imported by: 59 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
+        - Imported by: 60 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
           - `apps` ×18
           - `database` ×6
           - `network` ×5
@@ -49841,9 +49856,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui` ×3
           - `companions` ×2
           - `config_v2` ×2
+          - `conversations` ×2
           - `page` ×2
           - `plugin-meta` ×2
-          - `conversations/prompt-snippets`
           - `map`
           - `primitives/dom/web-storage`
       - Core:
@@ -69989,15 +70004,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/supervisor-run`
               - `tasks/task-mandate/manage-grant`
           - Plugins:
-            - **`change-notice`** — A running agent follows a change of its task's mandate without a restart: on tasks.mandateChanged each live agent on those tasks reconnects the equin MCP server (its tools are the new mandate's at once), then is sent every system-prompt section that follows the mandate (Mandate, Supervisor prompt, Task tree…), rendered again — and those that no longer apply named — as an event turn (a side chat opened beside the agent running the task keeps its own mandate and is only told nothing changed for it; on conversation.runHandedOver, a side chat that takes over running its task once that agent closed gets the same refresh) — its system prompt is fixed for the life of its process. The notice is typed now, the way a user message is (a working agent reads it at its next step), and says it is information only, not a request to act; an agent this backend does not run gets none. The delivery is sendSectionNotice, which the owner of any other state a section renders (e.g. the supervisor roles list) calls with its own lead and its own section.
+            - **`change-notice`** — A running agent follows a change of its task's mandate without a restart: on tasks.mandateChanged each live agent on those tasks reconnects the equin MCP server (its tools are the new mandate's at once), then is sent every system-prompt section that follows the mandate (Mandate, Supervisor prompt, Task tree…), rendered again — and those that no longer apply named — as an event turn (a side chat opened beside the agent running the task keeps its own mandate and is only told nothing changed for it; on conversation.runHandedOver, a side chat that takes over running its task once that agent closed gets the same refresh) — its system prompt is fixed for the life of its process. The notice is typed now, the way a user message is (a working agent reads it at its next step), and says it is information only, not a request to act; an agent this backend does not run gets none. The delivery is sendSectionNotice, which the owner of any other state a section renders (e.g. the supervisor roles list) calls with its own lead and its own section. Every notice records the version of each prompt-written section it carried (composer's held), so the agent gets each version once: a settled edit (10 s quiet) of any config holding a prompt field sends each running agent the prompt-written sections whose current version it does not follow; a restart under an earlier notice carrying another version than its new system prompt (conversations.system-prompt.notice-stale) sends the current one again, since that notice would keep replacing it; and a compaction, which folds the notices away, sends what the system prompt carries in an older version.
               - Server:
                 - Contributes:
+                  - `trigger` "change-notice.respawn"
                   - `trigger` "mandate-change-notice.on-change"
                   - `trigger` "mandate-change-notice.on-run-handed-over"
+                  - `conversations.compaction-context` "system-prompt-notices (whole)"
                 - Uses:
+                  - `config_v2.getAllDescriptors`
+                  - `config_v2.watchConfig`
                   - `conversations.Runtime`
                   - `conversations.submitTurn`
+                  - `conversations/compaction-context.CompactionContext`
+                  - `conversations/system-prompt/composer.forgetNotices`
                   - `conversations/system-prompt/composer.refreshSections`
+                  - `conversations/system-prompt/composer.systemPromptNoticeStale`
+                  - `infra/events.eventField`
                   - `infra/events.Trigger`
                   - `infra/jobs.defineJob`
                   - `tasks/orchestration/mandate.conversationMandate`
@@ -70011,6 +70034,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Register:
                   - `defineJob('mandate-change-notice.on-change')`
                   - `defineJob('mandate-change-notice.on-run-handed-over')`
+                  - `defineJob('change-notice.prompt-edit')`
+                  - `defineJob('change-notice.respawn')`
+                  - `defineJob('change-notice.after-compaction')`
               - Cross-plugin:
                 - Imported by: `tasks/supervisor-roles`
             - **`definitions`** — The named-mandate registry's web presence: eagerly registers the boot-preloaded mandate.definitions live value (every named mandate's id, label and the mandates it is a kind of) so boot-snapshot hydrates it before first paint. The named-mandate registry: MandateDefinitions.Definition (what one named mandate grants) and MandateDefinitions.Source (a runtime family of them — one per automation), read at every resolution through mandateDefinitionEntries, mandateIsKindOf (is a stored mandate id a kind of a base mandate — its lineage, declared by defineMandate extends), and the mandate.definitions value (every named mandate's id, label, the mandates it is a kind of and whether a person may state it — an owned mandate is stated only by its owner's writes, and a re-file to the root states its `refiledAs` instead).

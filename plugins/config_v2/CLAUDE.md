@@ -806,12 +806,12 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `withOverrideLegend`
     - `withValueAtMergePath`
 - Cross-plugin:
-  - Imported by: 171 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 172 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×49
     - `debug` ×18
     - `conversations` ×15
+    - `tasks` ×13
     - `backup` ×12
-    - `tasks` ×12
     - `ui` ×11
     - `config_v2` ×9
     - `infra` ×7

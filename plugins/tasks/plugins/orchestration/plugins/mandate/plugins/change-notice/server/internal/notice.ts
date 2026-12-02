@@ -15,7 +15,7 @@ export function noticeText(
   const lines = [
     lead,
     "",
-    "The parts of your system prompt this changes are now out of date — each `<equin-context>` below replaces the one of the same id:",
+    "The parts of your system prompt this changes are now out of date — each `<equin-context>` below replaces the one of the same id, until a newer version of it reaches you:",
     "",
   ];
   if (current.length === 0)
@@ -40,6 +40,22 @@ export function noticeText(
  * never that it should do anything now. */
 export const MANDATE_CHANGE_LEAD =
   "Your task's mandate was just changed by the user. This is for your information only — it is NOT a request to act: do not start, change or stop any work because of it, and do not use any newly granted capability unless the user explicitly asks you to. Your equin MCP tools were refreshed to match.";
+
+/** The lead of the notice a settled edit of a prompt the agent's system
+ * prompt is written from (Settings → Config) sends. */
+export const PROMPT_EDIT_LEAD =
+  "The user just edited instructions your system prompt is written from. This is for your information only — it is NOT a request to act: do not start, change or stop any work because of it. Follow the new version from here.";
+
+/** The lead of the notice a spawn sends when the conversation still holds an
+ * earlier notice of a section its new system prompt carries in another
+ * version (that notice would otherwise keep replacing it). */
+export const RESPAWN_LEAD =
+  "Your process was just restarted with a current system prompt, and an earlier notice in this conversation still carries an older version of some of its parts. This is for your information only — it is NOT a request to act.";
+
+/** The lead of the notice a compaction sends when the notices it folded away
+ * had carried a newer version of a section than the system prompt has. */
+export const COMPACTION_LEAD =
+  "Your context was just compacted, and the notices that had updated parts of your system prompt were folded into the summary. This is for your information only — it is NOT a request to act.";
 
 /** The lead of the notice a conversation gets when it takes over running its
  * task (the conversation it was opened beside closed): it now works under its

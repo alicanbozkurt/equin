@@ -2,7 +2,10 @@ import { z } from "zod";
 import { liveCollection } from "@plugins/network/plugins/live/core";
 import { defineExtensionShape } from "@plugins/infra/plugins/entity-extensions/core";
 import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
-import { wholeList } from "@plugins/packages/plugins/list-bound/core";
+import {
+  wholeList,
+  wholeRecord,
+} from "@plugins/packages/plugins/list-bound/core";
 
 /** The id the conversation's preprompt is recorded under (it is not contributed). */
 export const PREPROMPT_SECTION_ID = "preprompt";
@@ -18,9 +21,27 @@ export type SystemPromptSectionRecord = z.infer<
   typeof SystemPromptSectionRecordSchema
 >;
 
+/**
+ * Which version of one section the agent holds — each a hash of the section's
+ * wrapped text, or `absent` (it rendered nothing), or `unknown` (delivered
+ * before versions were recorded). The agent follows the section's latest
+ * notice still in its context when there is one (a notice says it replaces
+ * the system prompt's section of the same id), else its system prompt's.
+ */
+export const HeldSectionSchema = z.object({
+  /** What its last spawn put in the system prompt. */
+  spawned: z.string(),
+  /** What the latest change notice still in its context carries; `null`
+   * when none does (none since its creation, or a compaction folded them). */
+  noticed: z.string().nullable(),
+});
+export type HeldSection = z.infer<typeof HeldSectionSchema>;
+
 // The `conversations_ext_system_prompt` row: what equin appended to the
 // agent's system prompt at its LAST spawn (launch or resume), section by
-// section — written by the composer as it composes, read by the context card.
+// section — written by the composer as it composes, read by the context card —
+// and which version of each section the agent holds now (`held`, server-only:
+// what a change notice compares against, so each version is sent once).
 export const conversationSystemPromptShape = defineExtensionShape({
   key: "conversationId",
   fields: {
@@ -30,7 +51,14 @@ export const conversationSystemPromptShape = defineExtensionShape({
           "one per contributed system-prompt section plus the preprompt: a handful",
       }),
     }),
+    held: jsonField({
+      schema: wholeRecord(HeldSectionSchema, {
+        reason: "one per contributed system-prompt section: a handful",
+      }),
+      default: {},
+    }),
   },
+  serverOnly: ["held"],
   wireTimestamps: ["updatedAt"],
 });
 export type ConversationSystemPrompt = z.infer<

@@ -51,6 +51,7 @@ export const onMandateChangedJob = defineJob({
         sendSectionNotice(c, {
           lead: MANDATE_CHANGE_LEAD,
           pick: (s) => s.followsMandate,
+          onlyChanged: false,
           reconnectMcp: true,
         }),
       ),
@@ -94,6 +95,7 @@ export const onRunHandedOverJob = defineJob({
         await sendSectionNotice(c, {
           lead: runHandedOverLead(mandateLabel(mandate.mandateId)),
           pick: (s) => s.followsMandate,
+          onlyChanged: false,
           reconnectMcp: true,
         });
       }),

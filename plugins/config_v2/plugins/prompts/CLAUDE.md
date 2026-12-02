@@ -86,6 +86,7 @@ fillPrompt(descriptor, values, key, vars); // pure: tests (descriptor.defaults),
     - `tasks`
     - `tasks/decisions/ask`
     - `tasks/orchestration/mandate`
+    - `tasks/orchestration/mandate/change-notice`
     - `tasks/orchestration/watch`
     - `tasks/outcome-report`
     - `tasks/supervisor-roles`

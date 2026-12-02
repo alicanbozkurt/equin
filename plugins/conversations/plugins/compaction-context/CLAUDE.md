@@ -114,6 +114,7 @@ recorded as received, so the write gate never sent them again.
     - `conversations/runtime-sdk`
     - `page/annotations/agent-access`
     - `tasks`
+    - `tasks/orchestration/mandate/change-notice`
 - Exemptions:
   - Exempts itself from: `endpoints/no-raw-web-fetch` — `shared/client.ts` (sanctioned)
 - Machine:

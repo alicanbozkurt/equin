@@ -40,6 +40,7 @@ export const onListingChangedJob = defineJob({
         sendSectionNotice(c, {
           lead: LEAD,
           pick: (s) => s.id === SUPERVISOR_ROLES_SECTION_ID,
+          onlyChanged: true,
           reconnectMcp: false,
         }),
       ),

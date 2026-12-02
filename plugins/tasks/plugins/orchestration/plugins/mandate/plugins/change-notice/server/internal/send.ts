@@ -11,6 +11,13 @@ export interface SectionNotice {
   /** The system-prompt sections the change touches. */
   pick: (section: SystemPromptSection) => boolean;
   /**
+   * Send only the picked sections whose current version the agent does not
+   * already follow (composer's `held`) — a prompt edit, a listing change.
+   * `false` restates every picked one (a mandate change: the agent is told
+   * its whole mandate again).
+   */
+  onlyChanged: boolean;
+  /**
    * Whether the change also moves the agent's equin MCP tools (a mandate
    * change): the server is reconnected first, and the notice is sent even
    * when no picked section has anything to say — the tools changed.
@@ -37,15 +44,33 @@ export async function sendSectionNotice(
     const outcome = await runtime.reconnectMcp(id, MCP_SERVER_NAME);
     if (outcome === "not-running") return;
   } else if (!(await runtime.isRunning(id))) return;
-  const sections = await refreshSections(id, notice.pick);
-  if (sections.length === 0 && !notice.reconnectMcp) return;
-  const text = noticeText(notice.lead, sections);
+  await typeSections(id, notice);
+}
+
+/**
+ * Types the sections `notice.pick` selects into the conversation as an event
+ * turn, without asking whether its agent runs: for an agent coming up (a
+ * spawn) the turn is held and typed once it is up. Records each section as
+ * held at the version sent once the turn is in.
+ */
+export async function typeSections(
+  id: string,
+  notice: Pick<SectionNotice, "lead" | "pick" | "onlyChanged"> & {
+    reconnectMcp?: boolean;
+  },
+): Promise<void> {
+  const delivery = await refreshSections(id, notice.pick, {
+    onlyChanged: notice.onlyChanged,
+  });
+  if (delivery.sections.length === 0 && notice.reconnectMcp !== true) return;
+  const text = noticeText(notice.lead, delivery.sections);
   const out = await submitTurn(id, { kind: "event", text, typedText: text });
   if (out.kind === "not-found")
     throw new Error(`section notice: conversation ${id} not found`);
-  // Stopped since `isRunning` (it closed as its turn ended): as for an agent
-  // not running, nobody to tell — a resume's spawn renders the sections anew.
+  // Stopped (it closed as its turn ended): nobody to tell — a resume's spawn
+  // renders the sections anew. Nothing was handed over.
   if (out.kind === "stopped") return;
+  await delivery.markDelivered();
 }
 
 /** Types `text` into a live agent this backend runs, as an event turn; one it

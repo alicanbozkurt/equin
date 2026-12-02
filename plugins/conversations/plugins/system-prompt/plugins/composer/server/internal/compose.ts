@@ -14,7 +14,36 @@ import {
   SystemPrompt,
   type SystemPromptSection,
 } from "@plugins/conversations/plugins/system-prompt/server";
-import { conversationSystemPromptExt } from "./tables";
+import {
+  heldAfterCompaction,
+  heldAfterNotice,
+  heldAtSpawn,
+  owedSections,
+  type RenderedSection,
+  type SectionRefresh,
+} from "./held";
+import { conversationSystemPromptExt, systemPromptNoticeStale } from "./tables";
+
+export type { SectionRefresh } from "./held";
+
+/** A rendered body as the system prompt carries it: wrapped, `null` blank. */
+function wrapped(
+  section: SystemPromptSection,
+  text: string | null,
+): RenderedSection {
+  return {
+    section: {
+      id: section.id,
+      label: section.label,
+      prompted: section.render !== undefined,
+      followsMandate: section.followsMandate,
+    },
+    wrapped:
+      text === null || text.trim() === ""
+        ? null
+        : wrapContextSection(section.id, section.label, text),
+  };
+}
 
 // The context card's read: a primary-key seek of the conversation's last
 // composition, sent to its own conversation's readers alone.
@@ -94,7 +123,10 @@ export async function composeSystemPromptAppend(
   conversationId: string,
   preprompt: string | undefined,
 ): Promise<string | undefined> {
-  const rendered = await renderSections(sectionsInOrder(), conversationId);
+  const [rendered, previous] = await Promise.all([
+    renderSections(sectionsInOrder(), conversationId),
+    conversationSystemPromptExt.get(conversationId),
+  ]);
 
   const parts: { record: SystemPromptSectionRecord; text: string }[] = [];
   if (preprompt) {
@@ -108,58 +140,90 @@ export async function composeSystemPromptAppend(
       text,
     });
   }
-  for (const { section, text } of rendered) {
-    if (text === null || text.trim() === "") continue;
-    const wrapped = wrapContextSection(section.id, section.label, text);
+  const sections = rendered.map(({ section, text }) => wrapped(section, text));
+  for (const { section, wrapped: text } of sections) {
+    if (text === null) continue;
     parts.push({
-      record: { id: section.id, label: section.label, chars: wrapped.length },
-      text: wrapped,
+      record: { id: section.id, label: section.label, chars: text.length },
+      text,
     });
   }
+  const { held, stale } = heldAtSpawn(sections, previous);
 
   await conversationSystemPromptExt.upsert(conversationId, {
     sections: parts.map((p) => p.record),
+    held,
   });
+  // The agent would follow an older notice over this system prompt: have the
+  // current version sent as a notice too (typed once the agent is up).
+  if (stale) await systemPromptNoticeStale.emit({ conversationId });
   return parts.length === 0 ? undefined : parts.map((p) => p.text).join("\n\n");
 }
 
-/** One section, as a change notice re-sends it to a running agent. */
-export type SectionRefresh =
-  /** What it says now, wrapped as in the system prompt (`<equin-context>`). */
-  | { kind: "current"; id: string; label: string; text: string }
-  /** It was in the agent's system prompt and now renders nothing: drop it. */
-  | { kind: "withdrawn"; id: string; label: string };
+/**
+ * What a change notice hands a running agent, and how to record that it did —
+ * each section's version is recorded only once the notice carrying it was
+ * typed, so a notice that failed leaves it owed.
+ */
+export interface SectionDelivery {
+  sections: SectionRefresh[];
+  /** Record every section in {@link sections} as held at the version sent. */
+  markDelivered(): Promise<void>;
+}
 
 /**
  * What the sections `pick` selects say now, for a running agent whose system
  * prompt was fixed at its spawn — rendered again in id order: what each says
- * now, or that one the agent's system prompt carried (its last spawn's
- * record) no longer applies. A section empty both then and now is left out.
- * The mandate change notice picks every section that `followsMandate`; the
- * owner of another change picks its own section. Renders exactly as a spawn
- * would (a throwing section is reported and replaced by its notice); the
- * record is left alone — it says what the process was started with.
+ * now, or that one the agent follows no longer applies. A section empty both
+ * for the agent and now is left out; with `onlyChanged`, so is one the agent
+ * already follows at its current version (its latest notice's, else its
+ * system prompt's — `held`).
+ *
+ * The mandate change notice picks every section that `followsMandate`, all of
+ * them (`onlyChanged: false`: the mandate moved, so each is restated); a
+ * prompt edit, a spawn under an older notice and a compaction pick by what
+ * changed. Renders exactly as a spawn would (a throwing section is reported
+ * and replaced by its notice).
  */
 export async function refreshSections(
   conversationId: string,
   pick: (section: SystemPromptSection) => boolean,
-): Promise<SectionRefresh[]> {
+  opts: { onlyChanged: boolean },
+): Promise<SectionDelivery> {
   const [rendered, record] = await Promise.all([
     renderSections(sectionsInOrder().filter(pick), conversationId),
     conversationSystemPromptExt.get(conversationId),
   ]);
-  const carried = new Set(record?.sections.map((s) => s.id) ?? []);
-  const out: SectionRefresh[] = [];
-  for (const { section, text } of rendered) {
-    const { id, label } = section;
-    if (text !== null && text.trim() !== "")
-      out.push({
-        kind: "current",
-        id,
-        label,
-        text: wrapContextSection(id, label, text),
+  const { sections, sent } = owedSections(
+    rendered.map(({ section, text }) => wrapped(section, text)),
+    record?.held ?? {},
+    new Set(record?.sections.map((s) => s.id) ?? []),
+    opts,
+  );
+  return {
+    sections,
+    markDelivered: async () => {
+      if (Object.keys(sent).length === 0) return;
+      const row = await conversationSystemPromptExt.get(conversationId);
+      await conversationSystemPromptExt.upsert(conversationId, {
+        sections: row?.sections ?? [],
+        held: heldAfterNotice(row?.held ?? {}, sent),
       });
-    else if (carried.has(id)) out.push({ kind: "withdrawn", id, label });
-  }
-  return out;
+    },
+  };
+}
+
+/**
+ * The agent's context was compacted: the notices it had been typed are folded
+ * into the summary, so it follows its system prompt again. Records that; a
+ * section whose system-prompt version is not the current one is then owed a
+ * notice, which `refreshSections` with `onlyChanged` finds.
+ */
+export async function forgetNotices(conversationId: string): Promise<void> {
+  const row = await conversationSystemPromptExt.get(conversationId);
+  if (row === undefined) return;
+  await conversationSystemPromptExt.upsert(conversationId, {
+    sections: row.sections,
+    held: heldAfterCompaction(row.held),
+  });
 }
