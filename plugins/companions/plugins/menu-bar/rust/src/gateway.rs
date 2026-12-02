@@ -6,8 +6,9 @@
 //! keeps from before the rename.
 //!
 //! **The port** is this account's, chosen once by `./equin start` and written
-//! to `~/.equin/state/gateway-port/port.json` (`{"port": <u16>, "legacy":
-//! <u16|null>}`) only once a gateway listens there. The helper's job names the
+//! to `~/.equin/state/gateway-port/port.json` (`{"port": <u16>}`; a file from
+//! before 2026-12-02 also has a `legacy` key, ignored) only once a gateway
+//! listens there. The helper's job names the
 //! file in `EQUIN_GATEWAY_PORT_FILE` (TS owns the layout:
 //! `menu-bar/login-services`), and every probe / show reads it again — it is
 //! one small file, and the port moves under a running tray when an install
@@ -36,20 +37,17 @@ const PORT_FILE_ENV: &str = "EQUIN_GATEWAY_PORT_FILE";
 /// (`menu-bar/login-services`).
 const LABEL_ENV: &str = "EQUIN_GATEWAY_LABEL";
 
-/// The port file's shape (`gateway-port`'s zod schema).
+/// The port file's shape (`gateway-port`'s zod schema). Other keys (an old
+/// file's `legacy`) are ignored.
 #[derive(Deserialize)]
 struct PortFile {
     port: u16,
-    /// The port the gateway still answers on for a while after a move (read,
-    /// not used: the helper always talks to the current one).
-    #[allow(dead_code)]
-    legacy: Option<u16>,
 }
 
 /// The port file's text → its port. Anything else is an error naming the file.
 fn parse_port_file(path: &Path, text: &str) -> Result<u16, String> {
     let file: PortFile = serde_json::from_str(text)
-        .map_err(|e| format!("the gateway's port file {} is not {{\"port\", \"legacy\"}}: {e}", path.display()))?;
+        .map_err(|e| format!("the gateway's port file {} is not {{\"port\"}}: {e}", path.display()))?;
     if file.port == 0 {
         return Err(format!("the gateway's port file {} names port 0", path.display()));
     }
@@ -223,7 +221,9 @@ mod tests {
         assert_eq!(moved, Port::Known(8700));
         assert_eq!(moved.listening(), 8700);
         assert_eq!(moved.known(), Some(8700));
-        assert_eq!(port_from(Some(&scratch("fresh", Some(r#"{"port": 8701, "legacy": null}"#)))), Ok(Port::Known(8701)));
+        assert_eq!(port_from(Some(&scratch("fresh", Some(r#"{"port": 8701}"#)))), Ok(Port::Known(8701)));
+        // A file from before 2026-12-02 still names the port it moved off.
+        assert_eq!(port_from(Some(&scratch("old", Some(r#"{"port": 8701, "legacy": null}"#)))), Ok(Port::Known(8701)));
     }
 
     #[test]

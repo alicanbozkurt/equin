@@ -142,7 +142,6 @@ export async function compareGatewayLaunch(): Promise<GatewayLaunchComparison> {
       repoRoot,
       logLevel,
       port: portRecord.kind === "set" ? portRecord.record.port : installedPort,
-      legacyPort: portRecord.kind === "set" ? portRecord.record.legacy : null,
     }),
   );
   // A definition naming another data root's pidfile is not the gateway this

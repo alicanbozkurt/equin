@@ -44047,7 +44047,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `GATEWAY_PORT_FILENAME`
               - `gatewayOriginFor`
               - `GatewayPortRecordSchema`
-              - `legacyListenOf`
               - `pagePort`
               - `parseGatewayPortRecord`
               - `renderGatewayPortRecord`

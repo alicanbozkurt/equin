@@ -41,7 +41,7 @@ export const releasePreviewDaemon = defineDaemon({
 });
 
 // Never collide with a dev gateway (this account's 8700–8709, or the legacy
-// 9000 a moved install still answers on) or the baked release port (9100).
+// 9000 an install not yet moved still runs on) or the baked release port (9100).
 const PREVIEW_PORT_FLOOR = 9101;
 // Per-instance embedded-PG port floor. PG binds no TCP listener, but the port
 // still names its Unix socket file and defaults to the dev cluster's 5433, so

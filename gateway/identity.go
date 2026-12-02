@@ -12,15 +12,12 @@ const productName = "equin"
 // gatewayIdentity is GET /gateway/identity: whose gateway answers on this
 // port. `./equin start` reads it to tell its own gateway (same product, uid
 // and data root) from another account's equin or an unrelated server on the
-// port, and the health read reads legacyListen (null when there is no
-// -legacy-listen) to say whether the old port is still held. Owner-only,
-// like every /gateway/* route.
+// port. Owner-only, like every /gateway/* route.
 type gatewayIdentity struct {
-	Product      string              `json:"product"`
-	UID          int                 `json:"uid"`
-	DataDir      string              `json:"dataDir"`
-	Port         int                 `json:"port"`
-	LegacyListen *legacyListenStatus `json:"legacyListen"`
+	Product string `json:"product"`
+	UID     int    `json:"uid"`
+	DataDir string `json:"dataDir"`
+	Port    int    `json:"port"`
 }
 
 func (p *Proxy) serveIdentity(w http.ResponseWriter, r *http.Request) {

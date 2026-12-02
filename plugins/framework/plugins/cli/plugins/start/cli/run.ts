@@ -909,7 +909,6 @@ function prepareGateway(
   return prepareMainGateway({
     logLevel: opts.logLevel,
     port: port.record.port,
-    legacyPort: port.record.legacy,
     app,
     log,
   });
@@ -923,7 +922,7 @@ function prepareGateway(
  * - else the recorded one — kept for good, since bookmarks and OAuth redirect
  *   URIs name it;
  * - else, an install still on 9000 (its job's `-listen`) moves to the first
- *   free port of the range, 9000 kept answering for a while;
+ *   free port of the range;
  * - else (a fresh install) the first free port of the range.
  *
  * Nothing is written here: the record is written once the gateway answers.
@@ -939,13 +938,8 @@ async function planPort(
       ? null
       : listenPortOf(installed.argv.slice(1));
   const from = read.kind === "set" ? read.record.port : installedPort;
-  // Moved off 9000 at some point (now or before): 9000 keeps answering.
-  const legacy =
-    read.kind === "set"
-      ? read.record.legacy
-      : installedPort === LEGACY_GATEWAY_PORT
-        ? LEGACY_GATEWAY_PORT
-        : null;
+  const movesOffLegacy =
+    read.kind === "unset" && installedPort === LEGACY_GATEWAY_PORT;
   if (opts.port !== undefined) {
     const port = Number(opts.port);
     if (!isGatewayPort(port)) {
@@ -962,7 +956,7 @@ async function planPort(
       }
     }
     return {
-      record: { port, legacy },
+      record: { port },
       from,
       said: port === from ? null : `equin moves to port ${port}.`,
     };
@@ -970,12 +964,11 @@ async function planPort(
   if (read.kind === "set") return { record: read.record, from, said: null };
   const choice = await chooseGatewayPort();
   return {
-    record: { port: choice.port, legacy },
+    record: { port: choice.port },
     from,
-    said:
-      legacy === null
-        ? describeChoice(choice)
-        : `equin moves off port ${LEGACY_GATEWAY_PORT}, which other programs often use: ${describeChoice(choice)} Old addresses on ${LEGACY_GATEWAY_PORT} keep working for a while and open the new one.`,
+    said: movesOffLegacy
+      ? `equin moves off port ${LEGACY_GATEWAY_PORT}, which other programs often use: ${describeChoice(choice)} Open equin on the new port.`
+      : describeChoice(choice),
   };
 }
 

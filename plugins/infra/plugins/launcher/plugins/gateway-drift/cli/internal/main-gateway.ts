@@ -46,12 +46,11 @@ export interface PreparedGateway {
 export async function prepareMainGateway(opts: {
   logLevel: string;
   /**
-   * The port the gateway listens on and the one it moved off, if any — decided
+   * The port the gateway listens on — decided
    * by the caller (`start` reads or chooses it, the follow moves an install
    * off 9000), never here: only a caller knows whether it may choose.
    */
   port: number;
-  legacyPort: number | null;
   app: MacosAppHost;
   log: (line: string) => void;
 }): Promise<PreparedGateway> {
@@ -84,7 +83,6 @@ export async function prepareMainGateway(opts: {
         repoRoot,
         logLevel: opts.logLevel,
         port: opts.port,
-        legacyPort: opts.legacyPort,
       }),
     },
   };

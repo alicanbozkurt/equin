@@ -9,7 +9,7 @@ redirect URI, bookmark and the menu-bar helper depend on. Design:
   account, so separate macOS accounts run equin side by side. 9000 (the old
   port) clashed with PHP-FPM, MinIO, Portainer, ClickHouse and SonarQube.
 - **Recorded** in `~/.equin/state/gateway-port/port.json`,
-  `{"port": 8700, "legacy": 9000 | null}` (`GatewayPortRecordSchema`), **only
+  `{"port": 8700}` (`GatewayPortRecordSchema`), **only
   once a gateway answers on the port**: `./equin start`
   (`writeGatewayPortRecord` after `awaitGatewayReady`), or main's follow
   moving an install off 9000 (`gateway-drift`'s switch helper). Choosing
@@ -34,15 +34,15 @@ port as a required argument.
 | Shell (`install.sh`, an agent's shell) | `./equin url` | this checkout's address on this account's port: main's from the main checkout, the worktree's own app from a worktree (`checkoutNamespace`: the main composition's namespace `./equin build` serves it at, whether built yet or not; a `--composition` build is at `<composition>.<checkout>`) |
 | `./equin start` | `probeGateway(port)` | `GET /gateway/identity`: nothing, this account's gateway, another account's equin, or something else |
 
-## The legacy port
+## The legacy port (history)
 
-An account that moved off 9000 records `legacy: 9000`. Its gateway gets
-`-legacy-listen loopback:9000` and keeps answering there: API, WebSocket,
-`/gateway/*` and MCP are served as on the main port (running agent sessions,
-open tabs, worktree builds on old branches), and a top-level document
-navigation is redirected (`308`) to the same address on the new port
-(bookmarks). `gateway/CLAUDE.md` § The port has the rule and its exemptions. The flag is dropped by a later commit, so the
-push is what triggers the one restart it costs, never a clock.
+From 2026-11-17 to 2026-12-02 an account that moved off 9000 recorded
+`legacy: 9000`, and its gateway kept answering there (`-legacy-listen`,
+redirecting page loads to the new port) so running agent sessions, open tabs
+and worktree builds on old branches followed the move. That listener is gone:
+a record still naming `legacy` parses and loses the key at its next write,
+and main's follow restarts a gateway whose job still has the flag (a changed
+listen set). An install that moves off 9000 now moves in one step.
 
 ## Enforcement
 
@@ -71,7 +71,6 @@ The menu-bar helper's `LEGACY_PORT` is its one declared exemption.
     - `GATEWAY_PORT_FILENAME`
     - `gatewayOriginFor`
     - `GatewayPortRecordSchema`
-    - `legacyListenOf`
     - `pagePort`
     - `parseGatewayPortRecord`
     - `renderGatewayPortRecord`

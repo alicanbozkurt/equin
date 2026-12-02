@@ -299,17 +299,15 @@ func (kc *keeperClient) sendListeners(ls []net.Listener) error {
 }
 
 // inheritedListeners opens the listening sockets the keeper handed this
-// generation, each tagged main or legacy by its address: -listen's addresses
-// are required (a different -listen is a different socket, which only a
-// restart of the keeper binds); -legacy-listen's are optional (its bind is
-// best effort, so a keeper may hold none — then this generation serves
-// without them, and says so); a socket matching neither flag is an error —
-// this generation's argv and the keeper's sockets disagree.
-func (kc *keeperClient) inheritedListeners(plan listenPlan) (mainLs, legacyLs []net.Listener, err error) {
-	isMain, isLegacy := addrSet(plan.main), addrSet(plan.legacy)
+// generation: -listen's addresses are required (a different -listen is a
+// different socket, which only a restart of the keeper binds); a socket
+// -listen does not name is an error — this generation's argv and the keeper's
+// sockets disagree.
+func (kc *keeperClient) inheritedListeners(plan listenPlan) (mainLs []net.Listener, err error) {
+	isMain := addrSet(plan.main)
 	have := map[string]bool{}
 	closeAll := func() {
-		for _, l := range append(mainLs, legacyLs...) {
+		for _, l := range mainLs {
 			_ = l.Close()
 		}
 	}
@@ -319,24 +317,20 @@ func (kc *keeperClient) inheritedListeners(plan listenPlan) (mainLs, legacyLs []
 		f := kc.initFd(li.Fd)
 		if f == nil {
 			closeAll()
-			return nil, nil, fmt.Errorf("the keeper's init names listener %s with no descriptor", li.Addr)
+			return nil, fmt.Errorf("the keeper's init names listener %s with no descriptor", li.Addr)
 		}
 		l, err := net.FileListener(f)
 		_ = f.Close()
 		if err != nil {
 			closeAll()
-			return nil, nil, fmt.Errorf("inherited listener %s: %w", li.Addr, err)
+			return nil, fmt.Errorf("inherited listener %s: %w", li.Addr, err)
 		}
-		switch {
-		case isMain[a]:
-			mainLs = append(mainLs, l)
-		case isLegacy[a]:
-			legacyLs = append(legacyLs, l)
-		default:
+		if !isMain[a] {
 			_ = l.Close()
 			closeAll()
-			return nil, nil, fmt.Errorf("the keeper holds listener %s, which neither -listen %q nor -legacy-listen %q names — changing them needs a restart of the keeper", li.Addr, plan.mainSpec, plan.legacySpec)
+			return nil, fmt.Errorf("the keeper holds listener %s, which -listen %q does not name — changing it needs a restart of the keeper", li.Addr, plan.mainSpec)
 		}
+		mainLs = append(mainLs, l)
 	}
 	for _, w := range plan.main {
 		if have[normalAddr(w.addr)] {
@@ -346,9 +340,9 @@ func (kc *keeperClient) inheritedListeners(plan listenPlan) (mainLs, legacyLs []
 			continue // the keeper's host has no IPv6 loopback (listenAll)
 		}
 		closeAll()
-		return nil, nil, fmt.Errorf("-listen %s is not the address the keeper holds (%v) — changing it needs a restart of the keeper", w.addr, keys(have))
+		return nil, fmt.Errorf("-listen %s is not the address the keeper holds (%v) — changing it needs a restart of the keeper", w.addr, keys(have))
 	}
-	return mainLs, legacyLs, nil
+	return mainLs, nil
 }
 
 // addrSet is the normalized addresses of a listen flag's expansion.

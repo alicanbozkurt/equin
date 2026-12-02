@@ -27,7 +27,7 @@ namespaces and URLs, never an app.
   gateway service) and loads the panel once the port answers.
 - **The gateway's port** (`rust/src/gateway.rs`, `gateway::port()`): this
   account's, read from the port file `~/.equin/state/gateway-port/port.json`
-  (`{"port": <u16>, "legacy": <u16|null>}`, written by `./equin start` once a
+  (`{"port": <u16>}`, written by `./equin start` once a
   gateway listens there) that the tray's job names in
   `EQUIN_GATEWAY_PORT_FILE` (`login-services/index.ts`; TS owns the layout).
   Read again at every probe and show — it moves under a running tray when an

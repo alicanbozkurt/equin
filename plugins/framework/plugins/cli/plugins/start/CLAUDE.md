@@ -145,8 +145,7 @@ The account's gateway port (`launcher/gateway-port`): kept once recorded; on
 the first start (or an install still on the old port 9000) the first free one
 of 8700–8709, probed on both loopbacks, said in plain words ("equin chose port
 8701: 8700 (php-fpm, pid 412) is taken"). It is recorded only once the gateway
-answers on it. A move off 9000 keeps 9000 answering (`-legacy-listen`, which
-redirects page loads). `--port <n>` moves it by hand (a restart). A recorded
+answers on it. `--port <n>` moves it by hand (a restart). A recorded
 port held by anything else — another account's equin included, told apart by
 `GET /gateway/identity` — is a loud refusal naming the holder, never a silent
 move: bookmarks and OAuth redirect URIs name the port.

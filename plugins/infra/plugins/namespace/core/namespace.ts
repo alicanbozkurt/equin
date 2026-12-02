@@ -386,8 +386,7 @@ export const GATEWAY_PORT_RANGE = { first: 8700, last: 8709 } as const;
 
 /**
  * The port every install listened on before the per-account port: an install
- * that has not moved yet still runs there, and a moved one keeps answering on
- * it for a while (the gateway's `-legacy-listen`).
+ * that has not moved yet still runs there.
  */
 export const LEGACY_GATEWAY_PORT = 9000;
 

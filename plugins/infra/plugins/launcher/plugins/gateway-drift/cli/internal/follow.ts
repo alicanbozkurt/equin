@@ -195,38 +195,26 @@ async function followLocked(
 
   // The port: the account's, once recorded. An install still on 9000 with
   // none recorded is moved — the first free one of 8700…8709, recorded only
-  // once the gateway answers there (by the switch helper), 9000 kept as the
-  // legacy listener so bookmarks, open tabs and running agents follow.
+  // once the gateway answers there (by the switch helper).
   const installedPort = listenPortOf(before.installed.argv.slice(1));
   const portRead = readGatewayPortRecordSync();
   let portMove: GatewayPortRecord | null = null;
   let port: number;
-  let legacyPort: number | null;
   if (portRead.kind === "set") {
     port = portRead.record.port;
-    legacyPort = portRead.record.legacy;
   } else if (installedPort === LEGACY_GATEWAY_PORT) {
     const choice = await chooseGatewayPort();
     log(
       `gateway: moving off port ${LEGACY_GATEWAY_PORT} — ${describeChoice(choice)}`,
     );
     port = choice.port;
-    legacyPort = LEGACY_GATEWAY_PORT;
-    portMove = { port, legacy: LEGACY_GATEWAY_PORT };
+    portMove = { port };
   } else {
     // No record, and a job on another port: a move that wrote its job but
     // never recorded its port — the helper died, or the machine went down,
     // before the new gateway answered. The job's own ports are the move's.
     port = installedPort;
-    const installedLegacy = flagValue(
-      before.installed.argv.slice(1),
-      "-legacy-listen",
-    );
-    legacyPort = installedLegacy === undefined ? null : LEGACY_GATEWAY_PORT;
-    portMove = {
-      port,
-      legacy: installedLegacy === undefined ? null : LEGACY_GATEWAY_PORT,
-    };
+    portMove = { port };
     // Already answering there (a login started the written job): record it
     // now, which is all the move had left to do.
     if ((await probeGateway(port)).kind === "ours") {
@@ -239,7 +227,6 @@ async function followLocked(
   const prepared = await prepareMainGateway({
     logLevel: before.logLevel,
     port,
-    legacyPort,
     app,
     log,
   });
@@ -326,7 +313,9 @@ async function followLocked(
       definition,
       newPort: launch.port,
       oldPort: listenPortOf(installedFlags),
-      record: portMove,
+      // A restart rewrites the record too: one written before 2026-12-02
+      // still names the legacy port this restart stops listening on.
+      record: portMove ?? (portRead.kind === "set" ? portRead.record : null),
       runPid: process.pid,
       stdioLog: spec.stdioLog,
     };
@@ -401,9 +390,11 @@ async function followLocked(
 }
 
 /**
- * The listen addresses a launch names (`-listen`, `-legacy-listen`), as one
- * comparable string: what the keeper holds, which a handover cannot change.
- * A launch without `-listen` is from before it was required — its default.
+ * The listen addresses a launch names, as one comparable string: what the
+ * keeper holds, which a handover cannot change. A launch without `-listen` is
+ * from before it was required — its default. A launch from before 2026-12-02
+ * may name `-legacy-listen` too (the port an install moved off, served during
+ * the move): its keeper holds those sockets, so dropping it is a restart.
  */
 function listenSetOf(flags: readonly string[]): string {
   return `${flagValue(flags, "-listen") ?? `loopback:${LEGACY_GATEWAY_PORT}`} ${flagValue(flags, "-legacy-listen") ?? "-"}`;
@@ -585,9 +576,7 @@ export async function completeGatewaySwitch(
     // It answers on its port: only now is the port this account's.
     if (plan.record !== null) {
       await writeGatewayPortRecord(plan.record);
-      log(
-        `gateway: this account's port is now ${plan.record.port}${plan.record.legacy === null ? "" : ` (${plan.record.legacy} keeps answering and redirects pages to it)`}`,
-      );
+      log(`gateway: this account's port is ${plan.record.port}`);
     }
     await recordAttempt(plan.key, "restarted");
     const ready = await heldOrBuilt(plan.to);

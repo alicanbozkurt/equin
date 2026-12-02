@@ -2,7 +2,6 @@ export {
   GATEWAY_PORT_FILENAME,
   GatewayPortRecordSchema,
   gatewayOriginFor,
-  legacyListenOf,
   parseGatewayPortRecord,
   renderGatewayPortRecord,
 } from "./internal/port-file";

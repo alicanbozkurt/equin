@@ -39,36 +39,17 @@ the starter carried. A backend dials the gateway it runs under, never a port a
 file or a constant names; absent (a gateway older than this), a backend reads
 the old fixed port, the only one such a gateway listened on.
 
-**`-legacy-listen <addr>`** (same grammar as `-listen`, e.g. `loopback:9000`;
-empty = none) is the port an install moved off, served while it migrates
-(design: [`research/2026-11-17-global-gateway-port-v2.md`](../research/2026-11-17-global-gateway-port-v2.md) § 4;
-`listen.go`). Running agents (`EQUIN_PARENT_URL`), unrebased worktree builds
-and open tabs still hold the old origin, so it serves EXACTLY as the main port
-does — API, WebSockets, `/gateway/*`, MCP — on its own `http.Server` over the
-same handler, shut down and drained with the main one (`serverSet`). One
-exception, `legacyRedirect`: a **top-level document navigation**
-(`Sec-Fetch-Mode: navigate` AND `Sec-Fetch-Dest: document`) is answered
-`308 Permanent Redirect` to the same host name, path and query on the main
-port, so bookmarks and typed URLs move. Exempt (served, not redirected):
-`?embed=1` (the tray panel, the extension's frame); a `Sec-Fetch-Site` other
-than `none` / `same-origin`, absent included (OAuth popups, foreign frames,
-tools); any `/gateway`, `/api` or `/ws` path.
-
-- **Its bind is best effort.** Another account's gateway may hold that port,
-  so a failed bind (`EADDRINUSE`, …) is a warning in `gateway.log`, never
-  fatal; the legacy sockets are bound all-or-none (`listenAll`). The keeper
-  holds them with the main ones. A generation tags each inherited socket by
-  its address (`inheritedListeners`): `-listen`'s are required, as before;
-  `-legacy-listen`'s optional (a keeper may hold none — the generation serves
-  without them, and a handover whose argv names one succeeds either way); a
-  socket neither flag names is an error.
-- **Removing it** is a follow-up commit deleting the flag; the reload that
-  push triggers drops the port.
+From 2026-11-17 to 2026-12-02 an install that moved off the old fixed port
+also served it (`-legacy-listen`, redirecting page loads to the main port;
+design: [`research/2026-11-17-global-gateway-port-v2.md`](../research/2026-11-17-global-gateway-port-v2.md) § 4).
+The flag is gone: a keeper still holding such a socket is restarted by main's
+follow (a changed listen set), since a generation refuses a socket `-listen`
+does not name (`inheritedListeners`).
 
 **`GET /gateway/identity`** — whose gateway this is:
-`{"product":"equin","uid":<uid>,"dataDir":"<data root>","port":<main port>,"legacyListen":{"addr":"<-legacy-listen>","held":<bool>}|null}`.
+`{"product":"equin","uid":<uid>,"dataDir":"<data root>","port":<main port>}`.
 `./equin start` tells its own gateway from another account's (or a foreign
-server on the port) by it; the health read shows `legacyListen.held`.
+server on the port) by it.
 Owner-only, like every `/gateway/*` route.
 
 ## Key Design Decisions
@@ -277,8 +258,8 @@ Flat single-package layout:
 ```
 gateway/
 ├── main.go        # Flags, wiring, signal handling, sockets-dir setup, service bring-up; keeper vs generation dispatch
-├── listen.go      # -listen / -legacy-listen parsed; the legacy port's best-effort bind and its navigation 308; the server set
-├── identity.go    # GET /gateway/identity: product, uid, data root, port, legacy listener
+├── listen.go      # -listen parsed; the server set
+├── identity.go    # GET /gateway/identity: product, uid, data root, port
 ├── datalock.go    # One gateway per data root: the -lock-file flock held for the process's life (the keeper's, under one)
 ├── keeper.go      # The keeper: holds the listening sockets, starts the gateway generations and their long-lived children, runs a handover
 ├── keeper_proto.go # The keeper ⇄ generation control socket: framed JSON + SCM_RIGHTS descriptors
@@ -480,9 +461,8 @@ ready.
 
 **What still restarts the service:** a change to the keeper itself (its code
 reaches a machine only when its service restarts — a reboot, `start --force`), a
-`-listen` or `-legacy-listen` change that binds a new socket (a generation
-refuses sockets that are not the ones `-listen` names; a legacy port the keeper
-does not hold is served only after a restart), and on the box anything but the gateway binary (Postgres, PgBouncer, the
+`-listen` change that binds a new socket, or drops one (a generation refuses
+sockets that are not the ones `-listen` names), and on the box anything but the gateway binary (Postgres, PgBouncer, the
 gateway's flags — `release-swap.ts`). The protocol is versioned
 (`keeperProtocol`): a generation refuses a keeper speaking another one, which
 fails its handover and leaves the old one serving.
@@ -578,8 +558,8 @@ convergence run calls `followMainGateway` (`plugins/infra/plugins/launcher/plugi
   NEXT start of the service runs), then `POST /gateway/handover` with the job's
   binary, argv, environment and cwd: the keeper replaces the gateway process,
   every backend keeps running. A gateway from before the keeper answers `404`,
-  and a changed listen set (`-listen`, `-legacy-listen` — the keeper holds the
-  sockets) cannot be handed over; only then is the service restarted —
+  and a changed listen set (`-listen`, or a job from before 2026-12-02 dropping
+  `-legacy-listen` — the keeper holds the sockets) cannot be handed over; only then is the service restarted —
   `reloadService` (unload, wait out the old process, load) and
   `awaitGatewayReady` on the new port — by the **switch helper**
   (`gateway-drift/bin/switch.ts`), never by the run itself: the run is a child

@@ -13,15 +13,13 @@ export const DEV_GATEWAY_LOG_LEVEL = "info";
  *
  * Everything but the binary, which is MAIN's `gateway-binary` build (whichever
  * checkout asks): `repoRoot` is main's checkout, `logLevel` `start`'s flag,
- * `port` this account's gateway port and `legacyPort` the one it moved off
- * (both `launcher/gateway-port` — read by the caller, which alone knows whether
+ * `port` this account's gateway port (`launcher/gateway-port` — read by the caller, which alone knows whether
  * it may choose one).
  */
 export function devGatewayLaunchOptions(opts: {
   repoRoot: string;
   logLevel: string;
   port: number;
-  legacyPort: number | null;
 }): Omit<GatewayLaunchOptions, "executable"> {
   return {
     cwd: opts.repoRoot,
@@ -31,7 +29,6 @@ export function devGatewayLaunchOptions(opts: {
     // The dev gateway is what deploys main: it runs main's convergence in
     // main's checkout on every advance of refs/heads/main.
     mainCheckout: opts.repoRoot,
-    legacyPort: opts.legacyPort,
   };
 }
 

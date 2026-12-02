@@ -49,8 +49,8 @@ main — and when it is not, make it so. Two halves over one comparison
    default), never at a constant. Then, outside the rollback's reach, the
    attempt is recorded and `holdGatewayBuild` moves the hold to the new build.
    **A restart instead of a handover** — the listen set changes (`-listen`,
-   `-legacy-listen`: the keeper holds the sockets, and a generation refuses
-   one it does not hold), or a gateway from before the keeper (`404`) — is
+   or a job from before 2026-12-02 that still names `-legacy-listen`: the
+   keeper holds the sockets, and a generation refuses one it does not hold), or a gateway from before the keeper (`404`) — is
    handed to the **switch helper** (`bin/switch.ts`, `completeGatewaySwitch`):
    this run is main's deploy run, a child the keeper spawned, and unloading the
    service stops the keeper, which signals every child's process group
@@ -64,9 +64,9 @@ main — and when it is not, make it so. Two halves over one comparison
    Its log: `state/gateway-follow/switch.log`. The follow returns `switching`.
 7. **The port.** The account's recorded port (`launcher/gateway-port`). An
    install with none whose job still listens on `9000` is moved: the first
-   free port of 8700–8709 (`chooseGatewayPort`, nothing written), with
-   `-legacy-listen` on `9000` so bookmarks, open tabs and running agents
-   follow. The health row says "still on port 9000" until then.
+   free port of 8700–8709 (`chooseGatewayPort`, nothing written). The health
+   row says "still on port 9000" until then. A restart also rewrites the
+   record, dropping the `legacy` key a record from before 2026-12-02 has.
 8. Any failure → `restorePrevious`: reinstall the held build, restore the
    definition, and (once the swap had unloaded the old one) reload and await
    it. A failed handover unloaded nothing: the old gateway kept serving. A refusal or a failure files a `gateway-restart-failed` report through

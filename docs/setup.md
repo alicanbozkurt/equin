@@ -99,8 +99,8 @@ Postgres needs no install. `bun install` brings the server (`embedded-postgres` 
 The app is then at `http://equin.localhost:<port>` — `start` prints it, and
 `./equin url` prints it again. The port is this account's: 8700 by default,
 the first free one of 8700–8709, chosen once by the first `start` and kept
-(`./equin start --port <n>` moves it by hand); installs from before 2026-11
-also answer on 9000 for a while, redirecting navigations to the new port.
+(`./equin start --port <n>` moves it by hand); an install from before
+2026-11 still on 9000 moves to it at main's next deploy.
 `start` is a one-time,
 system-level step. On macOS it registers the gateway with launchd
 (`~/Library/LaunchAgents/<gateway-label>.plist`), so it comes back on
