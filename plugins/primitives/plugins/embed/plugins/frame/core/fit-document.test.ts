@@ -16,6 +16,16 @@ describe("fitDocument", () => {
     expect(doc.endsWith("<html><body>x</body>")).toBe(true);
   });
 
+  test("the root's sizing comes first, in a layer the markup cannot outrank", () => {
+    const doc = fitDocument(
+      "<!doctype html><style>html,body{height:100%!important}</style>",
+      "n",
+    );
+    const ours = doc.indexOf("@layer equin-fit-root");
+    expect(ours).toBeGreaterThan(0);
+    expect(ours).toBeLessThan(doc.indexOf("height:100%"));
+  });
+
   test("no doctype: prepended", () => {
     expect(fitDocument("<p>x</p>", "n").startsWith("<meta")).toBe(true);
   });

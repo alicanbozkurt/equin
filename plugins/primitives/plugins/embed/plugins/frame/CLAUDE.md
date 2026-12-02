@@ -39,8 +39,13 @@ handlers and `javascript:` URLs stay blocked, so `fit` never takes the
 this one (a second policy only narrows: its `default-src` would block the
 reporter). A message counts only from the frame's own window, its height
 clamped (`reportedHeight`, `FIT_MAX_HEIGHT`). The height is the root's, so
-the document must not size its root by the viewport (`height:100%`, `100vh`
-would report the viewport back — the mail frame forces `height:auto`). A
+`fitDocument` sizes `html` and `body` by their content (`FIT_ROOT_STYLE`:
+`height:auto`, no min / max) in a cascade layer declared first — an
+`!important` in a layer beats every unlayered `!important`, inline styles
+included, so the markup's own `html, body { height: 100% !important }`
+cannot report the viewport back (0: the frame stayed 0 tall and a Mail
+newsletter drew nothing, task-1796213258-ktvzo6). A caller's policy must
+admit inline styles for it. A
 frame that navigates away from its srcdoc (a link or refresh the caller let
 through) is given its document back: no other page runs with its sandbox.
 

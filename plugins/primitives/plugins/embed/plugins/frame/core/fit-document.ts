@@ -33,13 +33,31 @@ function reporter(): string {
 }
 
 /**
- * `html` framed to fit: the script policy and the reporter placed right after
- * the doctype (keeping standards mode) — the parser opens an implicit
- * `<head>` for them, so they apply before anything the markup carries.
+ * The root sized by its content, never by the frame's viewport: the frame is
+ * sized to what the root reports, so a root at `height:100%` or
+ * `min-height:100vh` reports the viewport back — 0 at first, so the frame
+ * stays 0 tall and the document is never seen (a newsletter's
+ * `html, body { height: 100% !important }`, Mail thread 1a21c0611f46c4cc,
+ * task-1796213258-ktvzo6), or growing by its own padding every frame.
+ *
+ * In a cascade layer, declared before anything of the markup's: an
+ * `!important` declaration in a layer beats every unlayered `!important` one
+ * whatever its specificity or order, and an earlier layer beats a later one.
+ * A plain `!important` rule here lost to the markup's own, which came later.
+ */
+const FIT_ROOT_STYLE =
+  "@layer equin-fit-root{html,body{height:auto!important;min-height:0!important;max-height:none!important}}";
+
+/**
+ * `html` framed to fit: the script policy, the root's sizing
+ * ({@link FIT_ROOT_STYLE}) and the reporter placed right after the doctype
+ * (keeping standards mode) — the parser opens an implicit `<head>` for them,
+ * so they apply before anything the markup carries.
  */
 export function fitDocument(html: string, nonce: string): string {
   const head =
     `<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-${nonce}'">` +
+    `<style>${FIT_ROOT_STYLE}</style>` +
     `<script nonce="${nonce}">${reporter()}</script>`;
   const doctype = DOCTYPE.exec(html);
   return doctype

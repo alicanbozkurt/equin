@@ -176,8 +176,8 @@ export type InlineFrameScheme = "light" | "dark";
  * message among others). Its height comes from a reporter script admitted by
  * a per-document nonce (`fitDocument`): the markup's own scripts stay
  * blocked, so `fit` never takes the `scripts` allowance (tsc). The caller's
- * box gives the width; its height is the document's root, so the document
- * must not size its root by the viewport (`height:100%`, `100vh`). A frame
+ * box gives the width; its height is the document's root, which `fitDocument`
+ * sizes by its content whatever the markup's own rules say. A frame
  * that navigates away from its document is given it back (re-mounted): no
  * page but the caller's runs with the reporter's script allowance.
  */

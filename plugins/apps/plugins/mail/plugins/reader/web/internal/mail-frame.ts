@@ -35,12 +35,9 @@ export function mailFramePolicy(origin: string | null): string {
 }
 
 /** The page every body is drawn on: the sender's own styles win over these. */
-// The root is sized by its content, never the frame's viewport: the frame is
-// sized to what the root reports (`InlineFrame fit`), so a body declaring
-// `height:100%` or `min-height:100vh` would report the viewport back (0 at
-// first, or growing by its own padding every frame). Author `!important`
-// wins over the mail's own non-important rules and inline styles.
-const BASE_STYLE = `html,body{height:auto!important;min-height:0!important}html{color-scheme:light}body{margin:0;padding:16px 18px;background:#fff;color:#1f2328;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}blockquote{margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex}`;
+// The root's height is the fitted frame's own (`InlineFrame fit` sizes it by
+// its content, in a layer the mail cannot outrank).
+const BASE_STYLE = `html{color-scheme:light}body{margin:0;padding:16px 18px;background:#fff;color:#1f2328;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}blockquote{margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex}`;
 
 const DOCTYPE = /^\s*<!doctype[^>]*>/i;
 
