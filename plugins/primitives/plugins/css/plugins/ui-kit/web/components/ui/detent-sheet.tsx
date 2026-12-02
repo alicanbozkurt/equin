@@ -64,7 +64,8 @@ export interface DetentSheetProps {
  *   `full` the body drags it too (and does not scroll — the sheet is what
  *   moves). Released, it settles at the height nearest to where the release
  *   was carried by its speed (`settleIndex`): a flick skips one. At `full`
- *   the body scrolls, and the grabber and header bring it down.
+ *   the body scrolls, and a drag down on it lowers the sheet once what is
+ *   under the finger is scrolled to its top (`useSwipe`'s `afterScroll`).
  * - **Tap the grabber**: peek → half → full → half.
  * - **`onDismiss`**: thrown below its peek, it closes; without, it stops
  *   there.
@@ -169,7 +170,10 @@ export function DetentSheet({
     },
   };
   useSwipe(stripRef, drag);
-  useSwipe(bodyRef, { ...drag, enabled: detent !== "full" });
+  // At full the body is a list that scrolls: a finger heading where it can
+  // still scroll scrolls it, and the sheet takes it where it cannot (down at
+  // the list's top) — a maps app's sheet.
+  useSwipe(bodyRef, { ...drag, afterScroll: detent === "full" });
 
   const stepUp: Record<SheetDetent, SheetDetent> = {
     peek: "half",

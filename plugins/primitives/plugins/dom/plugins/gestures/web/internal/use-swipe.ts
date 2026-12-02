@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { isFingerPointer } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { wasPickedUp } from "./hold-feedback";
 import {
   createSwipeTracker,
   swipeAxisOf,
@@ -28,6 +29,18 @@ interface SwipeBaseOptions {
   measure?: () => Element | null;
   /** Off: no listeners at all. Default on. */
   enabled?: boolean;
+  /**
+   * The swipe runs over content that scrolls along its axis (a sheet's
+   * list): a finger heading the way the content under it can still scroll is
+   * the scroll's, and the swipe takes the finger only where that content is
+   * already at its end — a list at its top drags its sheet down, a list
+   * scrolled down scrolls back up. Decided on the finger's first move along
+   * the axis, for the whole touch (a browser lets no move be cancelled once
+   * it has scrolled, so a scroll that reaches the top does not hand over
+   * mid-touch). Read at each move. Default off: the swipe's axis never
+   * scrolls inside the element.
+   */
+  afterScroll?: boolean;
   /** The finger moved the swipe to `offset` px along its axis — draw it. */
   onMove?(offset: number): void;
 }
@@ -88,6 +101,39 @@ export function touchMayPan(
 }
 
 /**
+ * Whether content between `start` and `within` (both included) can still
+ * scroll for a finger moving `toward` along `axis` (+1: down / right, which
+ * brings in what is above / to the left). Only boxes that scroll by a finger
+ * count (`overflow` auto or scroll); a hidden overflow is not a scroller.
+ */
+function scrollChainCanScroll(
+  start: EventTarget | null,
+  axis: "x" | "y",
+  toward: 1 | -1,
+  within: Element,
+): boolean {
+  for (
+    let node = start instanceof Element ? start : null;
+    node !== null;
+    node = node.parentElement
+  ) {
+    const style = getComputedStyle(node);
+    const overflow = axis === "y" ? style.overflowY : style.overflowX;
+    if (overflow === "auto" || overflow === "scroll") {
+      const pos = axis === "y" ? node.scrollTop : node.scrollLeft;
+      const max =
+        axis === "y"
+          ? node.scrollHeight - node.clientHeight
+          : node.scrollWidth - node.clientWidth;
+      // Half a pixel: a fractional scroll position at an end is that end.
+      if (toward > 0 ? pos > 0.5 : pos < max - 0.5) return true;
+    }
+    if (node === within) break;
+  }
+  return false;
+}
+
+/**
  * Eats the click a swiping mouse's release makes (a finger's swipe makes
  * none): the next click, if it comes in the release's own task.
  */
@@ -142,6 +188,39 @@ export function useSwipe(
     /** The mouse acting as a finger whose press is being read, if any. */
     let mouse: number | null = null;
     let swiping = false;
+    /** The event that began the press, where it landed, and its first point. */
+    let startEvent: Event | null = null;
+    let origin: SwipePoint | null = null;
+    /** Whether `afterScroll` has settled whose this finger is. */
+    let decided = false;
+
+    const begin = (e: Event, p: SwipePoint) => {
+      startEvent = e;
+      origin = p;
+      decided = false;
+    };
+
+    /**
+     * Whether the finger, now at `p`, is no longer the swipe's: an item's
+     * hold picked it up (sortable-list's touch drag — the drag has it), or,
+     * with `afterScroll`, its first move along the axis heads where the
+     * content under it can still scroll.
+     */
+    const yields = (p: SwipePoint): boolean => {
+      if (startEvent !== null && wasPickedUp(startEvent)) return true;
+      if (decided || !latest.current.afterScroll || origin === null)
+        return false;
+      const along = swipeAxis === "y" ? p.y - origin.y : p.x - origin.x;
+      const across = swipeAxis === "y" ? p.x - origin.x : p.y - origin.y;
+      if (along === 0 || Math.abs(along) <= Math.abs(across)) return false;
+      decided = true;
+      return scrollChainCanScroll(
+        startEvent?.target ?? null,
+        swipeAxis,
+        along > 0 ? 1 : -1,
+        el,
+      );
+    };
 
     /** The finger lifted at `point`, or (null) the touch was taken away — a
      *  cancelled touch or a second finger never commits. */
@@ -178,6 +257,7 @@ export function useSwipe(
       }
       taken.add(e);
       id = t.identifier;
+      begin(e, sample(t, e.timeStamp));
     };
 
     const own = (list: TouchList): Touch | null => {
@@ -189,7 +269,13 @@ export function useSwipe(
       if (id === null) return;
       const t = own(e.changedTouches);
       if (!t) return;
-      const move = tracker.move(sample(t, e.timeStamp));
+      const p = sample(t, e.timeStamp);
+      if (yields(p)) {
+        // Not ours after all: the browser scrolls, or the drag moves.
+        finish(null);
+        return;
+      }
+      const move = tracker.move(p);
       if (move.kind === "rejected") {
         id = null;
         return;
@@ -240,6 +326,7 @@ export function useSwipe(
       }
       taken.add(e);
       mouse = e.pointerId;
+      begin(e, mouseSample(e));
       window.addEventListener("pointermove", onMouseMove, true);
       window.addEventListener("pointerup", onMouseEnd, true);
       window.addEventListener("pointercancel", onMouseEnd, true);
@@ -247,7 +334,12 @@ export function useSwipe(
 
     const onMouseMove = (e: PointerEvent) => {
       if (e.pointerId !== mouse) return;
-      const move = tracker.move(mouseSample(e));
+      const p = mouseSample(e);
+      if (yields(p)) {
+        finish(null);
+        return;
+      }
+      const move = tracker.move(p);
       if (move.kind === "rejected") {
         endMouse();
         return;

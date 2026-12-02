@@ -152,3 +152,74 @@ describe("useSwipe by a mouse", () => {
     expect(clicks).not.toHaveBeenCalled();
   });
 });
+
+// A swipe over a list (a sheet's body): the list scrolls where it can, and the
+// swipe takes the finger where the list is at its end that way.
+
+function ListSwipe({ onMove }: { onMove: (offset: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useSwipe(ref, { axis: "y", afterScroll: true, onMove, onRelease: () => {} });
+  return (
+    <div ref={ref} data-testid="list" style={{ overflowY: "auto" }}>
+      <p data-testid="row">row</p>
+    </div>
+  );
+}
+
+function vertical(target: Element, type: string, y: number, t: number) {
+  const e = new Event(type, { bubbles: true, cancelable: true });
+  const point = { identifier: 1, clientX: 100, clientY: y };
+  Object.defineProperties(e, {
+    touches: { value: type === "touchend" ? [] : [point] },
+    changedTouches: { value: [point] },
+    timeStamp: { value: t },
+  });
+  target.dispatchEvent(e);
+  return e;
+}
+
+function scrolled(list: HTMLElement, top: number) {
+  Object.defineProperties(list, {
+    scrollTop: { value: top, configurable: true },
+    scrollHeight: { value: 2000, configurable: true },
+    clientHeight: { value: 800, configurable: true },
+  });
+}
+
+describe("useSwipe with afterScroll", () => {
+  it("at the list's top, a drag down is the swipe's", () => {
+    const onMove = vi.fn();
+    const { getByTestId } = render(<ListSwipe onMove={onMove} />);
+    scrolled(getByTestId("list"), 0);
+    const row = getByTestId("row");
+    vertical(row, "touchstart", 300, 0);
+    const first = vertical(row, "touchmove", 304, 20);
+    vertical(row, "touchmove", 400, 60);
+    expect(first.defaultPrevented).toBe(true);
+    expect(onMove).toHaveBeenLastCalledWith(100);
+  });
+
+  it("scrolled down, a drag down scrolls the list back up", () => {
+    const onMove = vi.fn();
+    const { getByTestId } = render(<ListSwipe onMove={onMove} />);
+    scrolled(getByTestId("list"), 300);
+    const row = getByTestId("row");
+    vertical(row, "touchstart", 300, 0);
+    const first = vertical(row, "touchmove", 304, 20);
+    vertical(row, "touchmove", 400, 60);
+    expect(first.defaultPrevented).toBe(false);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("at the list's top, a drag up scrolls the list", () => {
+    const onMove = vi.fn();
+    const { getByTestId } = render(<ListSwipe onMove={onMove} />);
+    scrolled(getByTestId("list"), 0);
+    const row = getByTestId("row");
+    vertical(row, "touchstart", 300, 0);
+    const first = vertical(row, "touchmove", 296, 20);
+    vertical(row, "touchmove", 200, 60);
+    expect(first.defaultPrevented).toBe(false);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+});

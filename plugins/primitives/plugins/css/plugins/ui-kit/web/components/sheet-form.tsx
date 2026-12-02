@@ -9,7 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
-import { useSwipe } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
+import {
+  useSwipe,
+  type UseSwipeOptions,
+} from "@plugins/primitives/plugins/dom/plugins/gestures/web";
 import { useClaimBack } from "@plugins/primitives/plugins/pane/plugins/back-claim/web";
 import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
@@ -151,7 +154,8 @@ function settle(sheet: HTMLElement | null): void {
  *
  * The whole strip drags the sheet down (`useSwipe`, measured against the
  * sheet: it closes past 30% of the sheet's height or on a flick); the body
- * below keeps its own vertical scroll. Released short, the sheet springs
+ * below keeps its own vertical scroll, and drags the sheet down too where
+ * what is under the finger is scrolled to its top (`afterScroll`). Released short, the sheet springs
  * back; past the threshold it closes from where the finger let go
  * (`sheet-exit` starts from the resting `--sheet-drag`) — and springs back
  * if its root refuses the close (a held popover). A touch gesture: a mouse
@@ -181,7 +185,16 @@ export function SheetTop({
   useLayoutEffect(() => {
     if (open) clearDrag(sheetOf(ref.current));
   }, [open]);
-  useSwipe(ref, {
+  // The panel below the strip drags it too, once what is under the finger
+  // is scrolled to its top (a list scrolled down scrolls back up first).
+  const panelRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    panelRef.current =
+      ref.current?.closest<HTMLElement>("[data-overlay-panel]") ?? null;
+    if (panelRef.current === null)
+      throw new Error("SheetTop: a sheet's top strip outside an OverlayPanel");
+  }, []);
+  const drag: UseSwipeOptions = {
     axis: "y",
     measure: () => sheetOf(ref.current),
     onMove(offset) {
@@ -205,7 +218,9 @@ export function SheetTop({
       });
     },
     onCancel: () => settle(sheetOf(ref.current)),
-  });
+  };
+  useSwipe(ref, drag);
+  useSwipe(panelRef, { ...drag, afterScroll: true });
   return (
     <div
       ref={ref}

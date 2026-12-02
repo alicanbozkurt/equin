@@ -173,6 +173,20 @@ A release commits past 30% of the element's extent or on a 0.4px/ms flick in
 the direction travelled; a flick back cancels however far it went; a
 `touchcancel` or a second finger cancels.
 
+**Over a list that scrolls** (a sheet's body), `afterScroll: true`: the
+finger's first move along the axis decides whose it is — heading where the
+content under it (from the touch's target up to the swiped element, each box
+whose `overflow` is auto or scroll) can still scroll, it is the scroll's and
+the swipe lets go; where that content is already at its end, it is the
+swipe's. So a list at its top drags its sheet down, and a list scrolled down
+scrolls back up first. The choice holds for the whole touch: once the browser
+has scrolled, it lets no move be cancelled, so a scroll that reaches the top
+does not hand over mid-touch (lift and drag again).
+
+**A drag's pick-up wins.** Once sortable-list's touch drag picks an item up
+under the press (`pickUpByTouch`), a swipe still waiting on that press lets
+it go: the finger moves the item, never the sheet around it as well.
+
 A surface with several resting places (a sheet's detents) passes
 `onRelease({ offset, velocity })` instead of `onSwipe`: the release is handed
 over whole (where the finger let go, px; its speed over the last 100ms,

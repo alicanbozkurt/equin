@@ -403,7 +403,9 @@ follows. `web/components/sheet-form.tsx` is the one definition:
   surface's header — and a finger dragging it down moves the sheet
   (`--sheet-drag`, `sheet-motion`) and closes it past 30% of its height or on
   a flick (`gestures`' `useSwipe`); short, it springs back, and so does a
-  close the root refuses. The body keeps its own scroll. Each root (Popover,
+  close the root refuses. The body keeps its own scroll, and drags the
+  sheet down too where what is under the finger is scrolled to its top
+  (`useSwipe`'s `afterScroll`), as a native sheet does. Each root (Popover,
   DropdownMenu, DropdownMenuSub, Select, Dialog, BottomSheet) provides the
   `SheetHost` its strip closes through its `actionsRef`; a strip with none
   throws.
@@ -423,7 +425,8 @@ follows. `web/components/sheet-form.tsx` is the one definition:
   `top` px) — that a finger drags between (`useSwipe`'s `onRelease` and
   `settleIndex`: a flick skips one). The grabber (a button: tap steps peek →
   half → full → half) and the `header` drag it always; below `full` the body
-  drags it and does not scroll, at `full` it scrolls. `onDismiss` lets a drag
+  drags it and does not scroll, at `full` it scrolls — and a drag down on
+  it lowers the sheet once the list under the finger is at its top. `onDismiss` lets a drag
   below the peek close it; `onCoverChange` reports the height it rests at —
   never during a drag — for a view behind it to keep clear of (a map's
   padding). The detent is the caller's (a selection raises it). A maps app's
@@ -509,10 +512,10 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
 - Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
 - Web:
   - Contributes: `Core.Root` → `InputModalityTracker`
-  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/overlay/popup-open` ×4
+    - `primitives/dom/gestures` ×3
     - `primitives/dom/element-size` ×2
-    - `primitives/dom/gestures` ×2
     - `primitives/latest-ref` ×2
     - `primitives/link-gesture` ×2
     - `primitives/select-scope` ×2
