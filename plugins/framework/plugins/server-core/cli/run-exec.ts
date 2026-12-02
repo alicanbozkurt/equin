@@ -1,6 +1,8 @@
 import type { WebListEntry } from "@plugins/framework/plugins/list-catalog/core";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import { declareRuntimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
+import { setEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import { gatewayPortSync } from "@plugins/infra/plugins/launcher/plugins/gateway-port/data-dirs";
 import { settleDeclaredDataDirMoves } from "@plugins/infra/plugins/paths/core";
 import { recordMemoryCheckpoint } from "../core/profiler";
 import { bootPluginGraph, runShutdownHooks } from "../core/boot-stages";
@@ -152,6 +154,12 @@ export async function runExec(
   } = {},
 ): Promise<never> {
   declareRuntimeNamespace(namespace);
+  // The gateway this process runs under (`servedGatewayPort`, which server
+  // code reads to reach central or a namespace URL): a child a backend spawned
+  // inherits the gateway's own; an exec command run from a shell (an agent's
+  // carries none) is given this account's, from its port record — as
+  // `./equin run` gives a script.
+  setEnv("GATEWAY_PORT", String(gatewayPortSync()));
   if (opts.admission !== undefined) declareExecAdmission(opts.admission);
   // The same crash listeners `serve` installs (`../core/process-crash-listeners.ts`): a
   // throw or rejection that escapes `body`'s await chain (a detached promise, a

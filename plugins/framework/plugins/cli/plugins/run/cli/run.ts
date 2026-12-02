@@ -27,6 +27,7 @@ import {
 } from "@plugins/packages/plugins/spawn-priority/core";
 import { pacedHeapEnv } from "@plugins/packages/plugins/heap-pacing/core";
 import {
+  envEntries,
   envName,
   readEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
@@ -34,6 +35,7 @@ import {
   getWorktreeRoot,
   spawnPassthrough,
 } from "@plugins/infra/plugins/spawn/core";
+import { gatewayPortSync } from "@plugins/infra/plugins/launcher/plugins/gateway-port/data-dirs";
 import { readScriptPeaks, recordScriptPeak } from "./internal/script-peaks";
 import { scriptWeight } from "./internal/script-weight";
 
@@ -217,6 +219,13 @@ const run: CliAction<[string, string[]], object> = async (script, args) => {
         // heap is far below the pacing size and runs as before.
         env: pacedHeapEnv({
           ...process.env,
+            // The gateway the script dials (`servedGatewayPort`, read by any
+            // server code it imports — auth central's token route, a
+            // namespace URL): this account's, from its port record, as a
+            // gateway hands its own port to every child it starts. An agent's
+            // shell carries no gateway port, and left unset the script would
+            // have no way to know it.
+            ...envEntries({ GATEWAY_PORT: String(gatewayPortSync()) }),
             ...(scratch ? { NODE_PATH: join(root, "node_modules") } : {}),
             ...(share === null ? {} : share.env()),
         }),

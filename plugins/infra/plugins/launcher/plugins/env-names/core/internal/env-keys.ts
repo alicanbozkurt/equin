@@ -175,7 +175,7 @@ export const RUNTIME_WITHHELD_ENV = {
   LISTEN:
     "a launcher input; the launcher reads it and passes the gateway -listen",
   GATEWAY_PORT:
-    "the port of the gateway that started this process (launcher/gateway-port servedGatewayPort): the gateway sets it from its own -listen for every child it spawns (gateway/env.go), so a backend always dials the gateway it runs under; never inherited from a starter",
+    "the port of the gateway this process runs under (launcher/gateway-port servedGatewayPort, which throws when it is unset): the gateway sets it from its own -listen for every child it spawns (gateway/env.go), so a backend always dials the gateway it runs under, and, from the account's port record, `./equin run` for the script it runs (cli/run) and `runExec` for an exec-mode command (server-core/cli); never inherited from a starter",
   GATEWAY_PORT_FILE:
     "where this account's gateway port is recorded (launcher/gateway-port), written into the menu-bar helper's own job by its login-service declaration so the helper reads the port at every show; never inherited from a starter",
   APP_COMPONENT:

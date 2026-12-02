@@ -27,7 +27,7 @@ port as a required argument.
 
 | Process | Reader | Source |
 |---|---|---|
-| A process a gateway started (backend, central, deploy run) | `servedGatewayPort()` (core) | `EQUIN_GATEWAY_PORT`, which the gateway sets from its own `-listen` (gateway/env.go) — so a backend always dials the gateway it runs under, a deployed box included. Unset only under a gateway older than the variable, which always listened on 9000. |
+| A process a gateway started (backend, central, deploy run), a `./equin run` script, an exec-mode command (`runExec`) | `servedGatewayPort()` (core) | `EQUIN_GATEWAY_PORT`, which the gateway sets from its own `-listen` (gateway/env.go) — so a backend always dials the gateway it runs under, a deployed box included — and `./equin run` (for its script) and `runExec` (for itself) from `gatewayPortSync()`. **Unset throws**, naming the readers below: it once answered 9000, and a script on an account moved to 8700 reported auth central "unreachable". A test passes the port it means. |
 | CLI, scripts, checks | `gatewayPortSync()` / `gatewayOriginSync()` (data-dirs) | the env above if set, else the port file, else 9000 (an install that has not moved yet) |
 | A page | `usePagePort()` (web), `pagePort(location)` (core) | the page's own `location.port` |
 | The menu-bar helper (Rust) | `gateway::port()` | the file named by `EQUIN_GATEWAY_PORT_FILE`, which the tray's job carries (`menu-bar/login-services`) |
@@ -76,9 +76,9 @@ The menu-bar helper's `LEGACY_PORT` is its one declared exemption.
     - `renderGatewayPortRecord`
     - `servedGatewayPort`
 - Cross-plugin:
-  - Imported by: 42 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 44 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `framework` ×9
     - `debug` ×7
-    - `framework` ×7
     - `apps` ×6
     - `infra` ×5
     - `conversations` ×3

@@ -1,4 +1,8 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  setEnv,
+  unsetEnv,
+} from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import {
   HooktheoryApiError,
   HooktheoryNotSignedInError,
@@ -105,8 +109,15 @@ const SIGNED_IN = {
   identity: { accountId: "primary", displayName: "someone" },
 };
 
+// The gateway the token bridge is asked through (`servedGatewayPort`): a test
+// process runs under none, so it names one — the stubbed fetch answers any.
+beforeEach(() => {
+  setEnv("GATEWAY_PORT", "8709");
+});
+
 afterEach(() => {
   globalThis.fetch = realFetch;
+  unsetEnv("GATEWAY_PORT");
 });
 
 describe("getTheorytabSection", () => {
