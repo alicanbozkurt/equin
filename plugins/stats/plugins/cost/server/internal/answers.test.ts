@@ -32,8 +32,7 @@ import {
   recordPriceVersion,
 } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server";
 import { priceVersionIdKind } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/core";
-import { installSpendHoursView } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
-import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
+import { spendHoursLayer } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
 import {
   dailyAnswer,
   distributionAnswer,
@@ -78,9 +77,10 @@ const use = (
 });
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "stats_cost_answers_test" });
-  await installSpendHoursView(t.db);
-  await installDbTriggers(t.db, [costRollupTriggers]);
+  t = await createMigratedTestDb({
+    prefix: "stats_cost_answers_test",
+    derived: { ...spendHoursLayer, triggers: [costRollupTriggers] },
+  });
   await writeAtomically(t.db, [
     usageLedgerUpsert(t.db, [
       // A repo conversation over two days, two models.
@@ -165,7 +165,13 @@ describe("Stats → Cost over the priced ledger", () => {
       dailyAnswer(t.db, "all"),
       topSessionsAnswer(t.db, "all"),
     ]);
-    await t.db.execute(sql`TRUNCATE claude_spend_days, claude_spend_sources`);
+    // Emptied behind the triggers' back (a TRUNCATE would give the tables
+    // new files: a schema change the pooled member pays a rebuild for).
+    await t.db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+      await tx.execute(sql`DELETE FROM claude_spend_days`);
+      await tx.execute(sql`DELETE FROM claude_spend_sources`);
+    });
     expect((await dailyAnswer(t.db, "all")).days).toEqual([]);
     await reconcileCostRollups(t.db);
     expect(

@@ -37,7 +37,7 @@ import { registerPluginJobs } from "@plugins/infra/plugins/jobs/server/testing";
 import { JobQueue } from "@plugins/infra/plugins/jobs/server";
 import { settleJobQueue } from "@plugins/infra/plugins/jobs/plugins/in-process/server";
 import { createInProcessQueue } from "@plugins/infra/plugins/jobs/plugins/in-process/server/testing";
-import { installTaskDerivedSchema } from "@plugins/tasks/plugins/tasks-core/server/testing";
+import { taskDerivedLayer } from "@plugins/tasks/plugins/tasks-core/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
 import {
   asNamespace,
@@ -97,8 +97,10 @@ function throwawayDriver(database: Db): DatabaseDriverImpl {
 }
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "spawn_dead_letter_test" });
-  await installTaskDerivedSchema(t.db);
+  t = await createMigratedTestDb({
+    prefix: "spawn_dead_letter_test",
+    derived: taskDerivedLayer,
+  });
   await registerPluginJobs(["conversations"]);
 });
 

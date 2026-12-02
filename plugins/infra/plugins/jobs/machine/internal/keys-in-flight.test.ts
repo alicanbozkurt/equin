@@ -16,7 +16,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
-import { installQueueSchema } from "../../server/internal/queue-schema";
+import { queueSchemaLayer } from "../../server/testing/queue-schema-layer";
 import { defineJob } from "../../server/internal/registry";
 import { _jobWaits } from "../../server/internal/tables";
 import { dyingRunIds, markRunDying } from "./dying-runs";
@@ -25,8 +25,10 @@ import { keysInFlightOn } from "./graphile-queue";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "keys_in_flight_test" });
-  await installQueueSchema(t.connectionString);
+  t = await createMigratedTestDb({
+    prefix: "keys_in_flight_test",
+    layers: [queueSchemaLayer],
+  });
 });
 
 afterAll(async () => {

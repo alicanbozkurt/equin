@@ -57,7 +57,7 @@ import {
   taskRows,
 } from "../../core";
 import type { TaskNode } from "../../core/task-graph";
-import { installTaskDerivedSchema } from "../testing/install-derived-schema";
+import { taskDerivedLayer } from "../testing/derived-layer";
 import { conversationsActiveServeOptions } from "./conversation-rows";
 import { attemptRowsServeOptions } from "./attempt-rows";
 import {
@@ -205,9 +205,11 @@ async function seed(db: NodePgDatabase, n: number): Promise<void> {
 }
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "all_parity" });
   // The rollups and the views, as a backend installs them.
-  await installTaskDerivedSchema(t.db);
+  t = await createMigratedTestDb({
+    prefix: "all_parity",
+    derived: taskDerivedLayer,
+  });
   await seed(t.db, 40);
   // A cycle through three tasks, and a chain hanging off it.
   const [a, b, c, d] = taskIds;
@@ -555,13 +557,19 @@ describe("the drift scan's whole-set read agrees with the per-key rows", () => {
       expect(await driftKeys(r)).toEqual([first!]);
       deleted.set(r.table, first!);
     }
-    // And one whole table emptied (a TRUNCATE fires no trigger).
+    // And one whole table emptied behind its triggers' back, as a TRUNCATE
+    // would (no row trigger fires) — a DELETE with triggers off, since a
+    // TRUNCATE gives the table a new file: a schema change that makes the
+    // pooled member's next lease rebuild every migration.
     const emptied = touched[0]!;
     const before = [
       ...(await keysOf(emptied)),
       deleted.get(emptied.table)!,
     ].sort();
-    await t.db.execute(sql.raw(`TRUNCATE "public"."${emptied.table}"`));
+    await t.db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+      await tx.execute(sql.raw(`DELETE FROM "public"."${emptied.table}"`));
+    });
     expect(await driftKeys(emptied)).toEqual(before);
 
     // The heal re-aggregates through the per-key shape; the scan then agrees.

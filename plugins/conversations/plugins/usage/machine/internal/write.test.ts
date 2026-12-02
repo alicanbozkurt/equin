@@ -17,7 +17,6 @@ import { asc, eq } from "drizzle-orm";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { registeredDerivedUpdatedAt } from "@plugins/database/plugins/derived-updated-at/server";
-import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import {
   _attempts,
   _conversations,
@@ -38,15 +37,14 @@ setDefaultTimeout(120_000);
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "usage_write_test" });
   const spec = registeredDerivedUpdatedAt().filter(
     (s) => s.table === "conversations_ext_usage",
   );
   expect(spec).toHaveLength(1);
-  await installDbTriggers(
-    t.db,
-    spec.map((s) => s.triggerSet),
-  );
+  t = await createMigratedTestDb({
+    prefix: "usage_write_test",
+    derived: { updatedAtSpecs: spec },
+  });
   await t.db.insert(_tasks).values({
     id: "task-w",
     clusterId: "task-w",

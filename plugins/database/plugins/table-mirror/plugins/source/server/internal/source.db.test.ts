@@ -81,7 +81,11 @@ let t: TestDb;
 let db: NodePgDatabase;
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "tm_source" });
+  t = await createMigratedTestDb({
+    prefix: "tm_source",
+    changesSchema:
+      "the mirror's own tables, triggers and installs are what this tests",
+  });
   db = t.db;
   await db.execute(
     sql.raw(`

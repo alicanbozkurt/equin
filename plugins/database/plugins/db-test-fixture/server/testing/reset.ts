@@ -17,6 +17,10 @@ const FIRST_NORMAL_OID = 16384;
 
 const qident = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 
+// A kept table's name: unqualified (in `public`, on the search path) or
+// `schema.table` (a queue schema's ledger).
+const qtable = (name: string): string => name.split(".").map(qident).join(".");
+
 /**
  * End every other session on the member — a killed run's, or one a finished
  * suite left open — waiting for each to exit, so its temp tables, LISTENs,
@@ -88,7 +92,7 @@ export async function fingerprint(
     // record and is reset, rather than failing every lease of its baseline.
     ...(await presentTables(member, keptTables)).map(({ t, present }) =>
       present
-        ? part(`kept:${t}`, `${qident(t)} t`, "t::text")
+        ? part(`kept:${t}`, `${qtable(t)} t`, "t::text")
         : `SELECT '${`kept:${t}`.replaceAll("'", "''")}' AS k, 'missing' AS v`,
     ),
   ];
@@ -107,8 +111,8 @@ async function presentTables(
 ): Promise<{ t: string; present: boolean }[]> {
   if (tables.length === 0) return [];
   const rows = await queryRows(member, {
-    sql: `SELECT t, to_regclass(quote_ident(t)) IS NOT NULL AS present FROM unnest($1::text[]) AS t`,
-    params: [[...tables]],
+    sql: `SELECT t, to_regclass(q) IS NOT NULL AS present FROM unnest($1::text[], $2::text[]) AS k(t, q)`,
+    params: [[...tables], tables.map(qtable)],
     row: z.object({ t: z.string(), present: z.boolean() }),
   });
   return rows;
@@ -137,15 +141,19 @@ export async function clearRows(
   keptTables: readonly string[],
   sequences: Record<string, [string, boolean]>,
 ): Promise<void> {
-  const tables = await queryRows(member, {
-    sql: `SELECT format('%I.%I', n.nspname, c.relname) AS name, c.relname::text AS bare
-          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE c.relkind = 'r' AND n.${SYSTEM_SCHEMA_SQL}`,
-    row: z.object({ name: z.string(), bare: z.string() }),
-  });
-  const candidates = tables
-    .filter((t) => !keptTables.includes(t.bare) && !keptTables.includes(t.name))
-    .map((t) => t.name);
+  // Kept tables are resolved as the fingerprint resolves them (`qtable`), so
+  // the two always agree on which tables are kept.
+  const candidates = (
+    await queryRows(member, {
+      sql: `SELECT format('%I.%I', n.nspname, c.relname) AS name
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relkind = 'r' AND n.${SYSTEM_SCHEMA_SQL}
+              AND c.oid NOT IN (SELECT to_regclass(q)::oid FROM unnest($1::text[]) AS q
+                                WHERE to_regclass(q) IS NOT NULL)`,
+      params: [keptTables.map(qtable)],
+      row: z.object({ name: z.string() }),
+    })
+  ).map((t) => t.name);
   if (candidates.length > 0) {
     const filled = await queryRows(member, {
       sql: candidates

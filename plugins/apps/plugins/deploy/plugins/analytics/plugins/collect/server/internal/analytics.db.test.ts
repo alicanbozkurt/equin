@@ -181,7 +181,11 @@ beforeAll(async () => {
   );
   countries = createIpCountryLookup(() => snapshotPath);
 
-  t = await createMigratedTestDb({ prefix: "analytics_test" });
+  t = await createMigratedTestDb({
+    prefix: "analytics_test",
+    changesSchema:
+      "installs a table-mirror source on the analytics tables to test the mirror over them",
+  });
 
   // Visitor A, visit 1: HN → / → /harness, opens Improve, reads /harness a minute.
   await hit(

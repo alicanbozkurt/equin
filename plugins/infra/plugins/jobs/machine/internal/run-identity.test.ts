@@ -25,7 +25,7 @@ import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import { executeOne } from "@plugins/database/plugins/sql-rows/core";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { reconcileDeadJobs } from "./dead-job-gc";
-import { installQueueSchema } from "../../server/internal/queue-schema";
+import { queueSchemaLayer } from "../../server/testing/queue-schema-layer";
 import { defineJob } from "../../server/internal/registry";
 import {
   ownedWorkflowRunIds,
@@ -131,8 +131,10 @@ describe("against a real queue", () => {
   let t: TestDb;
 
   beforeAll(async () => {
-    t = await createMigratedTestDb({ prefix: "run_identity_test" });
-    await installQueueSchema(t.connectionString);
+    t = await createMigratedTestDb({
+      prefix: "run_identity_test",
+      layers: [queueSchemaLayer],
+    });
     // Registered as a plugin would: `enqueue` refuses a job no plugin registered.
     for (const job of [singletonJob, noneJob, keyedJob]) await job.register();
   });

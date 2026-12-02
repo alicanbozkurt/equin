@@ -21,6 +21,8 @@ import {
   TEST_POOL_SUFFIX,
   type TestPoolRecord,
 } from "../../core/internal/pool-name";
+import type { SourceSet } from "@plugins/packages/plugins/source-digest/core";
+import { sourceDigest } from "@plugins/packages/plugins/source-digest/server";
 import { tryLeaseTestPoolDb, type TestPoolLease } from "../internal/lease";
 import {
   calledSequences,
@@ -47,6 +49,13 @@ import {
 // The lease is a session-held advisory lock (../internal/lease.ts): a killed
 // run releases it with its connection, and the next lease resets the member.
 
+/** The leased member a baseline (or a layer of one) is built on. */
+export interface TestDbTarget {
+  readonly db: NodePgDatabase;
+  /** libpq connection string to the member, for an installer that opens its own connection. */
+  readonly connectionString: string;
+}
+
 /**
  * A state every leased database starts from, built once per member and kept
  * across leases while no suite changes its schema.
@@ -54,9 +63,61 @@ import {
 export interface TestDbBaseline {
   /** Names what `build` leaves, as a function of its inputs (e.g. the migration list's hashes). */
   readonly key: string;
-  build(db: NodePgDatabase): Promise<void>;
-  /** Tables whose rows `build` writes (unqualified names in `public`): kept across leases, checked unchanged. */
+  build(target: TestDbTarget): Promise<void>;
+  /** Tables whose rows `build` writes (unqualified names in `public`, or `schema.table`): kept across leases, checked unchanged. */
   readonly keptTables: readonly string[];
+}
+
+/**
+ * DDL a suite needs on top of a baseline (a queue schema, the change feed's
+ * triggers, …), declared so it becomes part of the baseline: a member built
+ * with it is reused with only its rows cleared, where installing it in the
+ * suite changed the member's schema and made its next lease rebuild the
+ * whole baseline (every migration).
+ */
+export interface TestDbLayer {
+  /** What the layer is (`[A-Za-z0-9_.:-]`), as the key names it. */
+  readonly id: string;
+  /**
+   * The data `build` installs from (DDL text, declarations, a library
+   * version), as a digest — never read from the database.
+   */
+  readonly digest: string;
+  /**
+   * The code `build` runs, folded into the key as its source digest
+   * (`packages/source-digest`): the module that holds the install includes
+   * itself (`set.include(import.meta)`), so a checkout whose installer
+   * differs never reuses a member another checkout built. `{ none }` only
+   * when `build` runs nothing `digest` does not already name.
+   */
+  readonly code: SourceSet | { readonly none: string };
+  build(target: TestDbTarget): Promise<void>;
+  /** Tables whose rows `build` writes, kept across leases like the baseline's. */
+  readonly keptTables?: readonly string[];
+}
+
+/** `base` with `layer` built on top of it, keyed by both (and the layer's code). */
+export async function extendBaseline(
+  base: TestDbBaseline,
+  layer: TestDbLayer,
+): Promise<TestDbBaseline> {
+  if (!/^[A-Za-z0-9_.:-]+$/.test(layer.id) || layer.digest.length === 0) {
+    throw new Error(
+      `extendBaseline: layer id "${layer.id}" must be [A-Za-z0-9_.:-]+ with a non-empty digest`,
+    );
+  }
+  const code =
+    "none" in layer.code
+      ? ""
+      : `.${(await sourceDigest([layer.code])).slice(0, 12)}`;
+  return {
+    key: `${base.key}+${layer.id}@${layer.digest}${code}`,
+    async build(target) {
+      await base.build(target);
+      await layer.build(target);
+    },
+    keptTables: [...base.keptTables, ...(layer.keptTables ?? [])],
+  };
 }
 
 export interface TestDb {
@@ -77,6 +138,14 @@ export interface CreateTestDbOptions {
   prefix?: string;
   /** The state to start from; none means template1's (an empty `public`). */
   baseline?: TestDbBaseline;
+  /**
+   * Why this suite changes its baseline's schema, when that is what it
+   * tests (an installer, a migration). Without it, `drop()` throws when the
+   * schema differs from the baseline's: the member's next lease would
+   * rebuild the whole baseline (every migration, 13–40 MB of WAL), so DDL a
+   * suite merely needs belongs in the baseline (`extendBaseline`).
+   */
+  changesSchema?: string;
 }
 
 /** Lease an isolated database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`. */
@@ -100,10 +169,15 @@ export async function createTestDb(
   let pool: Pool | null = null;
   let connectionString: string;
   try {
-    await prepareMember(lease.name, baseline, `${prefix} pid ${process.pid}`);
     connectionString = buildConnectionString(
       (await loadDatabaseConfig()).connection,
       lease.name,
+    );
+    await prepareMember(
+      lease.name,
+      connectionString,
+      baseline,
+      `${prefix} pid ${process.pid}`,
     );
     pool = await openShortLivedClient(lease.name);
   } catch (err) {
@@ -121,6 +195,7 @@ export async function createTestDb(
     db: drizzle(open),
     connectionString,
     async drop() {
+      let changed: string | null = null;
       try {
         await open.end();
         // What `DROP DATABASE … WITH (FORCE)` did: no client the suite left
@@ -128,11 +203,35 @@ export async function createTestDb(
         const member = await openShortLivedClient(lease.name);
         try {
           await endOtherSessions(member);
+          if (baseline !== null) {
+            changed = await schemaChangeOf(member, lease.name, baseline);
+            // A changed member no longer holds its baseline: recorded so, the
+            // next lease of the baseline prefers a member that still does,
+            // and rebuilds this one only when none is free.
+            if (changed !== null) {
+              await writeRecord(
+                member,
+                lease.name,
+                holdsNothing(`${prefix} pid ${process.pid}`),
+              );
+            }
+          }
         } finally {
           await member.end();
         }
       } finally {
         await lease.release();
+      }
+      if (changed !== null && options.changesSchema === undefined) {
+        // No flaw to design away: a suite's connection must run any SQL the
+        // code under test runs, so the fixture cannot refuse DDL up front.
+        // What it can do is name the suite, once, at the cost it causes.
+        throw new Error(
+          `createTestDb: suite "${prefix}" changed the schema of its baseline (${changed}). ` +
+            `The member's next lease rebuilds the whole baseline — every migration, 13–40 MB of WAL. ` +
+            `Declare the DDL the suite needs as part of its baseline (createMigratedTestDb's \`derived\` / \`layers\`, ` +
+            `or extendBaseline), or, when the DDL is what the suite tests, pass changesSchema: "<why>".`,
+        );
       }
     },
   };
@@ -190,9 +289,29 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
   }
 }
 
+/**
+ * How the member's schema differs from the baseline it was leased with, or
+ * null when it does not: its fingerprint against the record the lease wrote.
+ */
+async function schemaChangeOf(
+  member: Pool,
+  name: string,
+  baseline: TestDbBaseline,
+): Promise<string | null> {
+  const record = await readRecord(name);
+  if (record === null || record.key !== baseline.key) {
+    return `the member no longer records baseline ${baseline.key}`;
+  }
+  const now = await fingerprint(member, baseline.keptTables);
+  return now === record.fingerprint
+    ? null
+    : `baseline ${baseline.key}: its catalogs, settings or kept tables moved`;
+}
+
 /** Reset the leased member for this suite and record what it now holds. */
 async function prepareMember(
   name: string,
+  connectionString: string,
   baseline: TestDbBaseline | null,
   leasedBy: string,
 ): Promise<void> {
@@ -219,14 +338,7 @@ async function prepareMember(
       // the member — on 2026-12-01 it refused a push for two tests the change
       // never touched (task-1796169730-4y3ob6). A fingerprint is an md5, so
       // "" matches no member's: the next lease resets it, baseline or none.
-      await writeRecord(member, name, {
-        v: 1,
-        key: null,
-        fingerprint: "",
-        sequences: {},
-        leasedAt: Date.now(),
-        leasedBy,
-      });
+      await writeRecord(member, name, holdsNothing(leasedBy));
       await resetToTemplate(member, name);
       const left = await leftAfterReset(member);
       if (left.length > 0) {
@@ -246,7 +358,9 @@ async function prepareMember(
         await ensureDatabase(name);
         member = await openShortLivedClient(name);
       }
-      if (baseline) await baseline.build(drizzle(member));
+      if (baseline) {
+        await baseline.build({ db: drizzle(member), connectionString });
+      }
       next = {
         v: 1,
         key: baseline?.key ?? null,
@@ -264,6 +378,21 @@ async function prepareMember(
   } finally {
     await member?.end();
   }
+}
+
+/**
+ * The record of a member that holds no baseline: no key, and a fingerprint
+ * (an md5 elsewhere) no member has, so its next lease resets it.
+ */
+function holdsNothing(leasedBy: string): TestPoolRecord {
+  return {
+    v: 1,
+    key: null,
+    fingerprint: "",
+    sequences: {},
+    leasedAt: Date.now(),
+    leasedBy,
+  };
 }
 
 async function readRecord(name: string): Promise<TestPoolRecord | null> {

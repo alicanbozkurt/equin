@@ -23,7 +23,7 @@ import {
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
-import { installTaskDerivedSchema } from "@plugins/tasks/plugins/tasks-core/server/testing";
+import { taskDerivedLayer } from "@plugins/tasks/plugins/tasks-core/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
 import {
   transcriptUuidOfTurn,
@@ -125,8 +125,10 @@ const fakeRuntime = partialFake<ConversationRuntime>("ConversationRuntime", {
 });
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "turns_stop_typed_test" });
-  await installTaskDerivedSchema(t.db);
+  t = await createMigratedTestDb({
+    prefix: "turns_stop_typed_test",
+    derived: taskDerivedLayer,
+  });
   await Runtime.define(fakeRuntime).register();
 });
 

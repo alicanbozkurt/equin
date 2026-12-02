@@ -10,10 +10,9 @@
  * Run: `./equin test plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing`
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
-import { compileCreateView } from "@plugins/database/plugins/derived-views/core";
 import { writeAtomically } from "@plugins/database/server";
 import {
   usageLedgerUpsert,
@@ -35,16 +34,10 @@ import { claudeSpendHoursView } from "./views";
 let t: TestDb;
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "claude_pricing_test" });
-  await t.db.execute(
-    sql.raw(
-      compileCreateView({
-        name: "claude_spend_hours_v",
-        view: claudeSpendHoursView,
-        dependsOn: [],
-      }),
-    ),
-  );
+  t = await createMigratedTestDb({
+    prefix: "claude_pricing_test",
+    derived: { views: [{ view: claudeSpendHoursView }] },
+  });
 });
 
 afterAll(async () => {

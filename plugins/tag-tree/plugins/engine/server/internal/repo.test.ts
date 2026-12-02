@@ -19,7 +19,11 @@ import {
 } from "bun:test";
 import { asc, sql } from "drizzle-orm";
 import { pgTable, text } from "drizzle-orm/pg-core";
-import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { createHash } from "node:crypto";
+import {
+  type TestDb,
+  type TestDbLayer,
+} from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { defineIdKind } from "@plugins/ids/core";
 import { textField } from "@plugins/fields/plugins/text/plugins/config/core";
@@ -101,10 +105,12 @@ const served: ServedTagTree = serveTagTree(testTree, {
 let t: TestDb;
 let database: TagTreeDb;
 
-beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "tag_tree" });
-  await t.db.execute(sql`
-    CREATE TABLE tag_tree_test_tags (
+// The suite's own tables, as a layer of its database's baseline (keyed by
+// their DDL), so the pooled member keeps them across runs: created in the
+// suite, they changed its schema and its next lease replayed every
+// migration.
+const TEST_TABLES_DDL = [
+  `CREATE TABLE tag_tree_test_tags (
       id text PRIMARY KEY NOT NULL,
       name text NOT NULL,
       parent_id text,
@@ -115,10 +121,26 @@ beforeAll(async () => {
       note text DEFAULT '' NOT NULL,
       created_at timestamp with time zone DEFAULT now() NOT NULL,
       updated_at timestamp with time zone DEFAULT now() NOT NULL
-    )`);
-  await t.db.execute(
-    sql`CREATE TABLE tag_tree_test_items (id text PRIMARY KEY, tag_id text)`,
-  );
+    )`,
+  `CREATE TABLE tag_tree_test_items (id text PRIMARY KEY, tag_id text)`,
+];
+const testTables: TestDbLayer = {
+  id: "tag-tree.test-tables",
+  digest: createHash("sha256")
+    .update(TEST_TABLES_DDL.join(";\n"))
+    .digest("hex")
+    .slice(0, 16),
+  code: { none: "build runs only the DDL text the digest hashes" },
+  async build({ db }) {
+    for (const ddl of TEST_TABLES_DDL) await db.execute(sql.raw(ddl));
+  },
+};
+
+beforeAll(async () => {
+  t = await createMigratedTestDb({
+    prefix: "tag_tree",
+    layers: [testTables],
+  });
   database = t.db as unknown as TagTreeDb;
 });
 

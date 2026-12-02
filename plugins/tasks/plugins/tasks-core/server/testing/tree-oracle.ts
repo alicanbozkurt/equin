@@ -3,7 +3,10 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
-import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
+import {
+  createMigratedTestDb,
+  mergeDerived,
+} from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { snapshotWatermark } from "@plugins/database/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
@@ -32,12 +35,9 @@ import type {
   LookupCollectionSpecs,
 } from "@plugins/network/plugins/live/server";
 import { compileWindowQuery } from "@plugins/network/plugins/live/plugins/query-resource/server/testing";
-import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import type { Rollup } from "@plugins/database/plugins/derived-tables/core";
-import { installRollups } from "@plugins/database/plugins/derived-tables/server/testing";
 import { attemptConvAgg, attemptPushAgg } from "../internal/rollup-spec";
-import { tasksCoreDerivedUpdatedAt } from "../internal/tables";
-import { installTaskDerivedSchema } from "./install-derived-schema";
+import { taskDerivedLayer, taskUpdatedAtLayer } from "./derived-layer";
 
 // The TREE ORACLE harness (P8 v3, steps 18–22; v2 *Verification*: "real
 // triggers; at quiescence every client view equals a fresh FULL"). One
@@ -189,7 +189,7 @@ export interface TreeOracleOptions {
   /**
    * Rollups an owner downstream of tasks-core declares over the tree tables
    * (agents' `task_latest_conversation`), installed beside this plugin's own
-   * through the boot rollup path (`installRollups`) and feed-exempt like
+   * by the boot schema layer, and feed-exempt like
    * them: their sources carry the routes.
    */
   rollups?: readonly Rollup[];
@@ -223,30 +223,26 @@ async function until(cond: () => boolean, what: () => string): Promise<void> {
 export async function createTreeOracle(
   options: TreeOracleOptions,
 ): Promise<TreeOracle> {
-  const testDb: TestDb = await createMigratedTestDb({ prefix: options.prefix });
+  const extraRollups = options.rollups ?? [];
+  const testDb: TestDb = await createMigratedTestDb({
+    prefix: options.prefix,
+    // This plugin's derived layer, the owner's rollups beside it (one boot
+    // installs every declared rollup, so the per-table trigger signatures
+    // cover them all), and the derived `updated_at` triggers, as a backend
+    // installs them at boot: a write a row field does not read can still
+    // move `updatedAt` (a task's description), and the oracle must cost it
+    // as production does.
+    derived: mergeDerived(
+      taskDerivedLayer,
+      { derivedTables: extraRollups },
+      taskUpdatedAtLayer,
+    ),
+    changesSchema:
+      "start() installs the change feed's triggers from the routes registered after the lease (task-1796191297-492o5k)",
+  });
   const client = new Client({ connectionString: testDb.connectionString });
   await client.connect();
   const db = drizzle(client);
-  await installTaskDerivedSchema(testDb.db);
-  // Re-installed together with this plugin's own, as one boot installs every
-  // declared rollup: the per-table trigger signatures then cover them all.
-  const extraRollups = options.rollups ?? [];
-  if (extraRollups.length > 0) {
-    await installRollups(testDb.db, [
-      attemptConvAgg,
-      attemptPushAgg,
-      ...extraRollups,
-    ]);
-  }
-  // The derived `updated_at` triggers too, as a backend installs them at
-  // boot: a write a row field does not read can still move `updatedAt` (a
-  // task's description), and the oracle must cost it as production does.
-  await installDbTriggers(
-    testDb.db,
-    Object.values(tasksCoreDerivedUpdatedAt)
-      .filter((spec) => spec !== undefined)
-      .map((spec) => spec.triggerSet),
-  );
 
   const persisted = new Set(options.persisted);
   const registered = new Map<string, Registered>();

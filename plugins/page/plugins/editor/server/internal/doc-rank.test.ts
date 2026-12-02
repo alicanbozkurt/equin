@@ -34,7 +34,6 @@ import { Client, Pool, type QueryConfig } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
-import { installRollups } from "@plugins/database/plugins/derived-tables/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
 import { TrashEntrySchema } from "@plugins/infra/plugins/trash/core";
@@ -124,10 +123,12 @@ let countingPool: Pool;
 let countingDb: NodePgDatabase;
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "page_doc_rank_test" });
   // `loadPages` reads each page's `editedAt` off the content rollup, which a
-  // backend installs at boot (`installRollups` is the boot rollup install) — the same path.
-  await installRollups(t.db, PAGE_ROLLUPS);
+  // backend installs at boot — the boot schema layer installs it here too.
+  t = await createMigratedTestDb({
+    prefix: "page_doc_rank_test",
+    derived: { derivedTables: PAGE_ROLLUPS },
+  });
   countingPool = new Pool({
     connectionString: t.connectionString,
     max: 1,
@@ -653,8 +654,12 @@ describe("writer oracle: every structural writer keeps I-DR", () => {
             break;
           }
           case 9: {
-            // Restore a trash entry, whole.
-            const entries = await t.db.select().from(_trashEntries);
+            // Restore a trash entry, whole. Ordered: the pick is seeded, and
+            // a heap's row order differs between a fresh and a reused database.
+            const entries = await t.db
+              .select()
+              .from(_trashEntries)
+              .orderBy(_trashEntries.id);
             if (entries.length === 0) break;
             await untrashBlocks(TrashEntrySchema.parse(pick(entries)), t.db);
             tally("ok");

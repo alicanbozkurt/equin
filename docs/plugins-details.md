@@ -28068,15 +28068,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Test helpers:
         - Server: `@plugins/database/plugins/db-test-fixture/server/testing`
           - `createTestDb` — Lease an isolated database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`.
-          - Types: `CreateTestDbOptions`, `TestDb`, `TestDbBaseline`
+          - `extendBaseline` — `base` with `layer` built on top of it, keyed by both (and the layer's code).
+          - Types: `CreateTestDbOptions`, `TestDb`, `TestDbBaseline`, `TestDbLayer`, `TestDbTarget`
         - Core: `@plugins/database/plugins/db-test-fixture/core/testing`
           - `mintTestDbName` — `<prefix>_<pid>_<base36 mintedAt>__testdb`.
       - Plugins:
         - **`migrated`** — createMigratedTestDb: a leased test database holding every migration (the real schema), reused across suites with only its rows cleared while its schema is untouched.
           - Test helpers:
             - Server: `@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing`
-              - `createMigratedTestDb` — `createTestDb` holding the full real schema, exactly what production's migrations create.
-              - `migratedBaseline` — Every migration this host's `MigrationSource` lists, as a test-database baseline: applied in one transaction, with no derived layer.
+              - `createMigratedTestDb` — `createTestDb` holding the full real schema, exactly what production's migrations create — plus the derived layer and the layers the suite declares.
+              - `mergeDerived` — Several suites' derived needs as one layer (each list concatenated).
+              - `migratedBaseline` — Every migration this host's `MigrationSource` lists, as a test-database baseline.
+              - Types: `DerivedLayer`, `MigratedTestDbOptions`
         - **`sweep`** — Reclaims throwaway test databases left behind when a test process is killed before its afterAll can drop them — the backstop half of createTestDb's lifetime, since a hook cannot run in a process that died. Every drop files a test-database-leaked report, so a destructive sweep is never silent.
           - Server:
             - Contributes: `report-kind` "test-database-leaked"
@@ -28772,7 +28775,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Non-standard folders: `data/`
       - Test helpers:
         - Server: `@plugins/database/plugins/migrations/server/testing`
+          - `applyTestSchemaLayer` — The boot schema layer — `migrations` then the derived layer `inputs` declares (rollup tables, every trigger set, views), in one committed transaction — on a test database, exactly as a serving host's boot runs it, with no contract deferred (no older code is connected) and nothing settled in this process (`migrationsReady` is the boot's).
           - `runMigrations`
+          - `schemaLayerCode` — The code a test database's migrated baseline is built by — the migration runner and the boot schema layer, with every installer they call (trigger sets, rollup tables, views) — as a source set. `migratedBaseline` folds its digest into the key, so a checkout whose runner or installers differ never reuses a member another checkout built.
+          - `schemaLayerStamp` — The stamp of the schema layer `migrations` + `inputs` install.
       - Plugins:
         - **`bundled-source`** (excluded) — The migration history bundled as text: provides the MigrationSource host service from the committed data/*.sql inlined at build time, for a host without the repo on disk (a browser worker host). Never booted by the desktop, which reads the files off disk (migrations#machine).
           - Server:
@@ -40655,7 +40661,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `tasks/supervisor-roles/spend`
               - Test helpers:
                 - Server: `@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing`
-                  - `installSpendHoursView` — Create the priced view (`claude_spend_hours_v`) on a throwaway test database, from `createMigratedTestDb` — a derived view is rebuilt by the boot layer, which a test database never runs.
+                  - `spendHoursLayer` — The priced view (`claude_spend_hours_v`) as a test database's derived layer: `createMigratedTestDb({ derived: spendHoursLayer })`.
               - Plugins:
                 - **`price-table`** — The Claude price table as a file and a fetch, and what keeps the dated price history current: our merge-only copy of LiteLLM's model_prices_and_context_window.json (parseLiteLlmTable — the Anthropic-relevant slice; mergePriceTable — never drops a key) persisted in the host's cost-usage data dir (loadPriceTable / savePriceTable, the vendored litellm-fallback.json floor), the daily claude-cli.pricing.refresh job on main (fetch, merge, save, record a new price version when a rate moved, file cost-unpriced-model for every model the priced view leaves unpriced) and the boot warm-up recording the held table as the first version. Not portable (file persistence); the price history itself (versions, rates, the priced view) is its portable parent's.
                   - Server:
@@ -43645,6 +43651,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Test helpers:
         - Server: `@plugins/infra/plugins/jobs/server/testing`
           - `installQueueSchema` — Install (or bring up to date) graphile-worker's own schema on the database `connectionString` names, plus this plugin's superseded-row trigger on graphile's job table.
+          - `queueSchemaLayer` — The job queue's schema as a test-database layer: graphile-worker's migrations plus this plugin's superseded-row trigger, installed by `installQueueSchema` itself.
           - `registerPluginJobs` — Register the jobs `pluginPaths` register, for a headless suite whose code enqueues them (`job.enqueue` refuses a job no register phase registered) — read from each plugin's own `register` list, as a booted host's register phase reads it, never a hand-picked `someJob.register()`.
       - Plugins:
         - **`attempt-audit`** — Job attempt audit: registers a handler on the jobs plugin's attempt seam and files every failed job attempt as a job-attempt-failed report (error) — retried or not — then restates that occurrence once its run settles: recovered on attempt N, or gave up and why (last attempt failed, worker died, cancelled, superseded). The report stays open for investigation either way; job_attempt_reports links each unsettled attempt to its report occurrence, durably across restarts.
@@ -73144,8 +73151,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Server: `@plugins/tasks/plugins/tasks-core/server/testing`
           - `canonical` — JSON with sorted keys, so a row compares by content whatever its key order.
           - `createTreeOracle`
-          - `installTaskDerivedSchema`
           - `runStatusBatchOn`
+          - `taskDerivedLayer`
+          - `taskUpdatedAtLayer`
           - `TREE_IDS` — The tree workload's ids, for suites interleaving their own statements.
           - `treeSeed` — The seed: five tasks, three edges, two attempts, two conversations, a push.
           - `treeSteps` — The scripted tree writes, in order: every kind of write the app makes to the tree — an insert, a rename, a status flip, an edge added and removed, a drag reorder, an attempt, a conversation and a push landing, a poller write, an attempt moved between tasks, cascade deletes of an attempt and a task, a drop.

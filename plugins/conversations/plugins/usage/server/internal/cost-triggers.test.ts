@@ -20,7 +20,6 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
-import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import { writeAtomically } from "@plugins/database/server";
 import {
   _attempts,
@@ -40,7 +39,7 @@ import {
   recordPriceVersion,
 } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server";
 import { priceVersionIdKind } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/core";
-import { installSpendHoursView } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
+import { spendHoursLayer } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
 import { reconcileUsageCosts, usageCostTriggers } from "./cost-triggers";
 import { _conversationUsageExt, conversationUsage } from "./tables";
 
@@ -58,9 +57,10 @@ const flat = (rate: number) => ({
 });
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "usage_cost_triggers_test" });
-  await installSpendHoursView(t.db);
-  await installDbTriggers(t.db, [usageCostTriggers]);
+  t = await createMigratedTestDb({
+    prefix: "usage_cost_triggers_test",
+    derived: { ...spendHoursLayer, triggers: [usageCostTriggers] },
+  });
   await t.db.insert(_tasks).values({
     id: "task-c",
     clusterId: "task-c",

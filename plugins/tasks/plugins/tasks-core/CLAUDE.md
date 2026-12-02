@@ -888,8 +888,9 @@ serves them.
   - Server: `@plugins/tasks/plugins/tasks-core/server/testing`
     - `canonical` — JSON with sorted keys, so a row compares by content whatever its key order.
     - `createTreeOracle`
-    - `installTaskDerivedSchema`
     - `runStatusBatchOn`
+    - `taskDerivedLayer`
+    - `taskUpdatedAtLayer`
     - `TREE_IDS` — The tree workload's ids, for suites interleaving their own statements.
     - `treeSeed` — The seed: five tasks, three edges, two attempts, two conversations, a push.
     - `treeSteps` — The scripted tree writes, in order: every kind of write the app makes to the tree — an insert, a rename, a status flip, an edge added and removed, a drag reorder, an attempt, a conversation and a push landing, a poller write, an attempt moved between tasks, cascade deletes of an attempt and a task, a drop.

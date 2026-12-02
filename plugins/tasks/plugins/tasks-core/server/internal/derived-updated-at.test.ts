@@ -17,7 +17,6 @@ import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { _conversations, _tasks, tasksCoreDerivedUpdatedAt } from "./tables";
 import { taskClusterTriggers } from "./cluster-triggers";
-import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 
 type ConvStatus = "starting" | "working" | "waiting" | "gone" | "done";
 
@@ -76,18 +75,17 @@ async function setConv(
 }
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "tasks_derived_updated_at" });
-  const results = await installDbTriggers(t.db, [
-    spec(tasksCoreDerivedUpdatedAt.tasks, "tasks").triggerSet,
-    spec(tasksCoreDerivedUpdatedAt.attempts, "attempts").triggerSet,
-    spec(tasksCoreDerivedUpdatedAt.conversations, "conversations").triggerSet,
-  ]);
-  expect(results.map((r) => r.id).sort()).toEqual([
-    "updated-at.attempts",
-    "updated-at.conversations",
-    "updated-at.tasks",
-  ]);
-  await installDbTriggers(t.db, [taskClusterTriggers]);
+  t = await createMigratedTestDb({
+    prefix: "tasks_derived_updated_at",
+    derived: {
+      updatedAtSpecs: [
+        spec(tasksCoreDerivedUpdatedAt.tasks, "tasks"),
+        spec(tasksCoreDerivedUpdatedAt.attempts, "attempts"),
+        spec(tasksCoreDerivedUpdatedAt.conversations, "conversations"),
+      ],
+      triggers: [taskClusterTriggers],
+    },
+  });
 });
 
 afterAll(async () => {

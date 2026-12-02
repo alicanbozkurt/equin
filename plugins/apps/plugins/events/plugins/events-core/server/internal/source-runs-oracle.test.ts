@@ -129,7 +129,11 @@ async function insertSource(id: string): Promise<void> {
 }
 
 beforeAll(async () => {
-  testDb = await createMigratedTestDb({ prefix: "events_runs_oracle" });
+  testDb = await createMigratedTestDb({
+    prefix: "events_runs_oracle",
+    changesSchema:
+      "installs the change feed's triggers from the routes it registers after the lease (task-1796191297-492o5k)",
+  });
   // The collection's resources, compiled from the REAL declaration with the
   // options `resources.ts` serves it with, against this database — registered
   // on the suite's runtime `routeChange` feeds, every loader run recorded.

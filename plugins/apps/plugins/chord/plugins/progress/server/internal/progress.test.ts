@@ -58,7 +58,9 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await t.db.execute(sql`TRUNCATE chord_rounds CASCADE`);
+  // A DELETE, never a TRUNCATE: that gives the tables new files, a schema
+  // change the pooled member pays a whole rebuild for. Answers cascade.
+  await t.db.execute(sql`DELETE FROM chord_rounds`);
 });
 
 type Given = { token: ChordToken; answer: Answer; answerMs?: number };

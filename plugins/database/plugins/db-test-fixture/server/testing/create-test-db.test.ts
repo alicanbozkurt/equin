@@ -10,13 +10,17 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import { parseTestPoolDbName } from "../../core/internal/pool-name";
-import { createTestDb, type TestDbBaseline } from "./create-test-db";
+import {
+  createTestDb,
+  extendBaseline,
+  type TestDbBaseline,
+} from "./create-test-db";
 
 // Unique per run, so no other suite's member holds this baseline.
 const KEY = `pool-test:${process.pid}:${Date.now()}`;
 const BASELINE: TestDbBaseline = {
   key: KEY,
-  async build(db) {
+  async build({ db }) {
     await db.execute(sql`CREATE TABLE ledger (id int PRIMARY KEY)`);
     await db.execute(sql`INSERT INTO ledger VALUES (1), (2)`);
     await db.execute(
@@ -82,7 +86,11 @@ describe("createTestDb's pool", () => {
   });
 
   test("a lease that changed the schema or kept rows is rebuilt from template", async () => {
-    const a = await createTestDb({ prefix: "pool_test", baseline: BASELINE });
+    const a = await createTestDb({
+      prefix: "pool_test",
+      baseline: BASELINE,
+      changesSchema: "the reset of a changed schema is what this tests",
+    });
     await a.db.execute(sql`CREATE SCHEMA extra`);
     await a.db.execute(sql`CREATE TABLE extra.t (x int)`);
     await a.db.execute(sql`ALTER TABLE items ADD COLUMN more int`);
@@ -137,7 +145,11 @@ describe("createTestDb's pool", () => {
     // Its own key, so the member is ours alone for the three leases.
     const key = `${KEY}:dies`;
     const good: TestDbBaseline = { ...BASELINE, key };
-    const a = await createTestDb({ prefix: "pool_test", baseline: good });
+    const a = await createTestDb({
+      prefix: "pool_test",
+      baseline: good,
+      changesSchema: "makes the next lease rebuild",
+    });
     // A schema change, so the next lease resets the member and builds again.
     await a.db.execute(sql`CREATE TABLE stray (x int)`);
     await a.drop();
@@ -170,12 +182,64 @@ describe("createTestDb's pool", () => {
   });
 
   test("a lease that dropped a kept table is rebuilt, not failed", async () => {
-    const a = await createTestDb({ prefix: "pool_test", baseline: BASELINE });
+    const a = await createTestDb({
+      prefix: "pool_test",
+      baseline: BASELINE,
+      changesSchema: "a dropped kept table is what this tests",
+    });
     await a.db.execute(sql`DROP TABLE ledger`);
     await a.drop();
     const b = await createTestDb({ prefix: "pool_test", baseline: BASELINE });
     try {
       expect(await ids(b.db, "ledger")).toEqual([1, 2]);
+    } finally {
+      await b.drop();
+    }
+  });
+
+  test("a suite that changes its baseline's schema unannounced fails at drop", async () => {
+    const a = await createTestDb({ prefix: "pool_test", baseline: BASELINE });
+    await a.db.execute(sql`CREATE VIEW items_v AS SELECT * FROM items`);
+    const err = await a.drop().then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toMatch(
+      /changed the schema of its baseline/,
+    );
+    // The lease was given back all the same, and the next one starts clean.
+    const b = await createTestDb({ prefix: "pool_test", baseline: BASELINE });
+    try {
+      expect(await relations(b.db)).not.toContain("items_v");
+    } finally {
+      await b.drop();
+    }
+  });
+
+  test("a layer is part of the baseline: its member is reused in place", async () => {
+    let builds = 0;
+    const layered = await extendBaseline(BASELINE, {
+      id: "pool-test.view",
+      digest: "v1",
+      code: { none: "runs only the view DDL below" },
+      async build({ db, connectionString }) {
+        builds++;
+        expect(connectionString).toContain("__testpool");
+        await db.execute(sql`CREATE VIEW items_v AS SELECT * FROM items`);
+      },
+    });
+    expect(layered.key).toBe(`${KEY}+pool-test.view@v1`);
+    const a = await createTestDb({ prefix: "pool_test", baseline: layered });
+    await a.db.execute(sql`INSERT INTO items (note) VALUES ('x')`);
+    const files = await relfilenodes(a.db);
+    await a.drop();
+    const b = await createTestDb({ prefix: "pool_test", baseline: layered });
+    try {
+      expect(b.name).toBe(a.name);
+      expect(builds).toBe(1);
+      expect(await relfilenodes(b.db)).toBe(files);
+      expect(await ids(b.db, "items_v")).toEqual([]);
     } finally {
       await b.drop();
     }

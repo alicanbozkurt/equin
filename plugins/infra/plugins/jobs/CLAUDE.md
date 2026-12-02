@@ -1190,6 +1190,7 @@ connection and every statement on it gives up after 60 s with no reply, and the
 - Test helpers:
   - Server: `@plugins/infra/plugins/jobs/server/testing`
     - `installQueueSchema` — Install (or bring up to date) graphile-worker's own schema on the database `connectionString` names, plus this plugin's superseded-row trigger on graphile's job table.
+    - `queueSchemaLayer` — The job queue's schema as a test-database layer: graphile-worker's migrations plus this plugin's superseded-row trigger, installed by `installQueueSchema` itself.
     - `registerPluginJobs` — Register the jobs `pluginPaths` register, for a headless suite whose code enqueues them (`job.enqueue` refuses a job no register phase registered) — read from each plugin's own `register` list, as a booted host's register phase reads it, never a hand-picked `someJob.register()`.
 - Sub-plugins:
   - **`attempt-audit`** — Job attempt audit: registers a handler on the jobs plugin's attempt seam and files every failed job attempt as a job-attempt-failed report (error) — retried or not — then restates that occurrence…

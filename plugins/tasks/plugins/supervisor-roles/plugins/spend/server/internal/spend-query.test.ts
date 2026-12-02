@@ -18,7 +18,7 @@ import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { UNKNOWN_ACCOUNT } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/core";
 import { recordPriceVersion } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server";
-import { installSpendHoursView } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
+import { spendHoursLayer } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
 import type { SpendNode } from "../../core";
 import { readSpendBreakdown } from "./spend-query";
 
@@ -72,8 +72,10 @@ async function spend(
 }
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "supervisors_spend_test" });
-  await installSpendHoursView(t.db);
+  t = await createMigratedTestDb({
+    prefix: "supervisors_spend_test",
+    derived: spendHoursLayer,
+  });
   // A role with two sessions; the second has a worker.
   await t.db.execute(
     sql`INSERT INTO supervisor_roles (id, name) VALUES ('srole-h', 'Harness')`,

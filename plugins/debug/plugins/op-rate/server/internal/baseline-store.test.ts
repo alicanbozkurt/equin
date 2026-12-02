@@ -45,9 +45,15 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await t.db.execute(
-    sql`TRUNCATE op_rate_day_buckets, op_rate_day_hours, op_rate_windows`,
-  );
+  // DELETEs, never a TRUNCATE: that gives the tables new files, a schema
+  // change the pooled member pays a whole rebuild for.
+  for (const table of [
+    "op_rate_day_buckets",
+    "op_rate_day_hours",
+    "op_rate_windows",
+  ]) {
+    await t.db.execute(sql.raw(`DELETE FROM ${table}`));
+  }
 });
 
 describe("recordWindow → readHistory", () => {

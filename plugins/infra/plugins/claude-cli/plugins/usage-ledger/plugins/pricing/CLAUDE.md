@@ -101,7 +101,7 @@ column, Stats → Cost) are re-aggregated by their triggers on
     - `tasks/supervisor-roles/spend`
 - Test helpers:
   - Server: `@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing`
-    - `installSpendHoursView` — Create the priced view (`claude_spend_hours_v`) on a throwaway test database, from `createMigratedTestDb` — a derived view is rebuilt by the boot layer, which a test database never runs.
+    - `spendHoursLayer` — The priced view (`claude_spend_hours_v`) as a test database's derived layer: `createMigratedTestDb({ derived: spendHoursLayer })`.
 - Sub-plugins:
   - **`price-table`** [exempt] — The Claude price table as a file and a fetch, and what keeps the dated price history current: our merge-only copy of LiteLLM's model_prices_and_context_window.json (parseLiteLlmTable — the…
 

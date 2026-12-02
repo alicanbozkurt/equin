@@ -123,7 +123,11 @@ const FOREIGN_NS = "foreign-ns";
 const COMPOSITIONS = ["comp-a", "comp-b"] as const;
 
 beforeAll(async () => {
-  testDb = await createMigratedTestDb({ prefix: "release_latest_oracle" });
+  testDb = await createMigratedTestDb({
+    prefix: "release_latest_oracle",
+    changesSchema:
+      "installs the change feed's triggers from the routes it registers after the lease (task-1796191297-492o5k)",
+  });
   // The collection's resources, compiled from the REAL declaration with the
   // options `release-runs-resource.ts` serves it with (its base predicate over
   // a fixed namespace: a test process declares none) — registered on the

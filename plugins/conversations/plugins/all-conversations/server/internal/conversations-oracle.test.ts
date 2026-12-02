@@ -157,7 +157,11 @@ const tupleKey = (key: string, params: ResourceParams) =>
   `${key} ${JSON.stringify(params)}`;
 
 beforeAll(async () => {
-  testDb = await createMigratedTestDb({ prefix: "conv_lists_oracle" });
+  testDb = await createMigratedTestDb({
+    prefix: "conv_lists_oracle",
+    changesSchema:
+      "installs the change feed's triggers from the routes it registers after the lease (task-1796191297-492o5k)",
+  });
   const db = testDb.db as unknown as QueryDb;
   // Both collections, compiled from the REAL declarations with the options
   // `collection.ts` serves them with, against this database — registered on

@@ -1,1 +1,1 @@
-export { installSpendHoursView } from "./install-view";
+export { spendHoursLayer } from "./spend-hours-layer";

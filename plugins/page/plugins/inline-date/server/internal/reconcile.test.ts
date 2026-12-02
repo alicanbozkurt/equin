@@ -26,7 +26,7 @@ import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import {
-  installQueueSchema,
+  queueSchemaLayer,
   registerPluginJobs,
 } from "@plugins/infra/plugins/jobs/server/testing";
 import { TrashEntrySchema } from "@plugins/infra/plugins/trash/core";
@@ -60,8 +60,10 @@ const REMINDER_ID = "11111111-2222-4333-8444-555555555555";
 const FIRE_AT = "2030-06-17T09:00:00.000Z";
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "reminders_test" });
-  await installQueueSchema(t.connectionString);
+  t = await createMigratedTestDb({
+    prefix: "reminders_test",
+    layers: [queueSchemaLayer],
+  });
   // The reconcile enqueues the fire job its plugin registers.
   await registerPluginJobs(["page/plugins/inline-date"]);
   collectContributions([

@@ -37,7 +37,7 @@ import {
   mintReachPlan,
   type ReachPlan,
 } from "@plugins/network/plugins/live/plugins/resource-runtime/plugins/routing/core";
-import { installTaskDerivedSchema, TREE_IDS, treeSeed } from "../testing";
+import { taskDerivedLayer, TREE_IDS, treeSeed } from "../testing";
 import { rollupSourcesOf } from "@plugins/database/plugins/derived-tables/server/testing";
 import { TASK_ROLLUPS } from "./task-rollups";
 
@@ -109,8 +109,12 @@ async function write(statement: string): Promise<Record<string, number>> {
 }
 
 beforeAll(async () => {
-  testDb = await createMigratedTestDb({ prefix: "tc_view_reads" });
-  await installTaskDerivedSchema(testDb.db);
+  testDb = await createMigratedTestDb({
+    prefix: "tc_view_reads",
+    derived: taskDerivedLayer,
+    changesSchema:
+      "creates an unrelated table and installs the change feed's triggers after the lease (task-1796191297-492o5k)",
+  });
   await testDb.db.execute(
     sql`CREATE TABLE lf_unrelated (id text PRIMARY KEY, n integer NOT NULL)`,
   );

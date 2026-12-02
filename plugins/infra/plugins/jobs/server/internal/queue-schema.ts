@@ -1,4 +1,7 @@
-import { runMigrations as runGraphileMigrations } from "graphile-worker";
+import {
+  runMigrations as runGraphileMigrations,
+  WorkerPreset,
+} from "graphile-worker";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import {
@@ -179,4 +182,24 @@ export async function withQueueSchemaAssert<T>(
       throw new QueueSchemaMissingError({ cause: err });
     throw err;
   }
+}
+
+// graphile-worker's version, read from its public preset: each plugin it ships
+// carries the library's version (`dist/version.js`, which the package's
+// `exports` map keeps out of reach). A release bundles the library inline, so
+// this read touches no file. It names the queue schema graphile's migrations
+// install (here beside `installQueueSchema`, the one server module allowed
+// graphile-worker): the stamp part (`queue-stamp-part.ts`) and the test-database layer
+// (`server/testing`'s `queueSchemaLayer`) both read it here.
+export function graphileWorkerVersion(): string {
+  const versions = new Set(
+    (WorkerPreset.plugins ?? []).map((plugin) => plugin.version),
+  );
+  const [version, ...others] = [...versions];
+  if (version === undefined || others.length > 0) {
+    throw new Error(
+      `[jobs] cannot read graphile-worker's version from WorkerPreset.plugins (found ${JSON.stringify([...versions])}): the queue schema's stamp part needs exactly one`,
+    );
+  }
+  return version;
 }

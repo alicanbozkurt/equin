@@ -1,1 +1,6 @@
-export { createMigratedTestDb, migratedBaseline } from "./migrated";
+export {
+  createMigratedTestDb,
+  mergeDerived,
+  migratedBaseline,
+} from "./migrated";
+export type { DerivedLayer, MigratedTestDbOptions } from "./migrated";

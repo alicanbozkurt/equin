@@ -877,7 +877,10 @@ only agreement that matters.
   - Non-standard folders: `data/`
 - Test helpers:
   - Server: `@plugins/database/plugins/migrations/server/testing`
+    - `applyTestSchemaLayer` — The boot schema layer — `migrations` then the derived layer `inputs` declares (rollup tables, every trigger set, views), in one committed transaction — on a test database, exactly as a serving host's boot runs it, with no contract deferred (no older code is connected) and nothing settled in this process (`migrationsReady` is the boot's).
     - `runMigrations`
+    - `schemaLayerCode` — The code a test database's migrated baseline is built by — the migration runner and the boot schema layer, with every installer they call (trigger sets, rollup tables, views) — as a source set. `migratedBaseline` folds its digest into the key, so a checkout whose runner or installers differ never reuses a member another checkout built.
+    - `schemaLayerStamp` — The stamp of the schema layer `migrations` + `inputs` install.
 - Sub-plugins:
   - **`bundled-source`** (excluded) — The migration history bundled as text: provides the MigrationSource host service from the committed data/*.sql inlined at build time, for a host without the repo on disk (a browser worker host).…
   - **`phases`** — The phased-migration file grammar (expand / claimed data migrations / contract, snapshot lineage headers): parse and render, shared by the generator (cli/migrations), the runner (migrations/server)…

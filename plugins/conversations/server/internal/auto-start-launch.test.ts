@@ -12,7 +12,7 @@ import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
  * checks out a worktree or starts an agent. Every statement the code under
  * test runs goes through the transaction handed to it, so pointing that
  * transaction at the throwaway is enough; the view + rollup DDL the launch reads
- * is installed by tasks-core's `installTaskDerivedSchema`.
+ * is installed by tasks-core's `taskDerivedLayer`.
  *
  * `prepareConversation` is not exercised: it is the read-only half (runtime
  * registry, worktree root, attachment and preprompt lookups against the real
@@ -35,12 +35,12 @@ import { Pool } from "pg";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
-  installQueueSchema,
+  queueSchemaLayer,
   registerPluginJobs,
 } from "@plugins/infra/plugins/jobs/server/testing";
 import type { DbExecutor } from "@plugins/tasks/plugins/tasks-core/server";
 import {
-  installTaskDerivedSchema,
+  taskDerivedLayer,
   runStatusBatchOn,
 } from "@plugins/tasks/plugins/tasks-core/server/testing";
 import {
@@ -71,9 +71,11 @@ beforeAll(async () => {
   // register phase does.
   installWorkspaceImpl(worktreeWorkspace);
   await registerPluginJobs(["conversations", "database/plugins/fork"]);
-  t = await createMigratedTestDb({ prefix: "autolaunch_test" });
-  await installQueueSchema(t.connectionString);
-  await installTaskDerivedSchema(t.db);
+  t = await createMigratedTestDb({
+    prefix: "autolaunch_test",
+    derived: taskDerivedLayer,
+    layers: [queueSchemaLayer],
+  });
   racePool = new Pool({ connectionString: t.connectionString, max: 4 });
   raceDb = drizzle(racePool);
 });

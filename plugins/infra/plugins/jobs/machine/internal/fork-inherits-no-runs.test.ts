@@ -27,7 +27,7 @@ import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import { mintTestDbName } from "@plugins/database/plugins/db-test-fixture/core/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { executeOne } from "@plugins/database/plugins/sql-rows/core";
-import { installQueueSchema } from "../../server/internal/queue-schema";
+import { queueSchemaLayer } from "../../server/testing/queue-schema-layer";
 import { defineJob } from "../../server/internal/registry";
 import { _jobSteps, _jobWaits } from "../../server/internal/tables";
 import { jobsForkExclusions } from "./fork-exclusion";
@@ -69,8 +69,10 @@ const target = mintTestDbName("fork_runs_dst", process.pid, Date.now());
 let targetPool: Awaited<ReturnType<typeof openShortLivedClient>> | undefined;
 
 beforeAll(async () => {
-  source = await createMigratedTestDb({ prefix: "fork_runs_src" });
-  await installQueueSchema(source.connectionString);
+  source = await createMigratedTestDb({
+    prefix: "fork_runs_src",
+    layers: [queueSchemaLayer],
+  });
   // The suspended run: a performed step, its pending wait, its waker queued.
   await source.db.transaction((tx) => racer.enqueue({ key: "conv-1" }, { tx }));
   await source.db.insert(_jobSteps).values({

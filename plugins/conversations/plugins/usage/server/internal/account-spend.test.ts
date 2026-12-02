@@ -18,7 +18,7 @@ import { writeAtomically } from "@plugins/database/server";
 import { usageLedgerUpsert } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/server";
 import type { SpendSource } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/core";
 import { recordPriceVersion } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server";
-import { installSpendHoursView } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
+import { spendHoursLayer } from "@plugins/infra/plugins/claude-cli/plugins/usage-ledger/plugins/pricing/server/testing";
 import { accountSpendDays } from "./served";
 import { _claudeAccountSpendCarryover } from "./tables";
 
@@ -50,8 +50,10 @@ const use = (
 });
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "usage_account_spend_test" });
-  await installSpendHoursView(t.db);
+  t = await createMigratedTestDb({
+    prefix: "usage_account_spend_test",
+    derived: spendHoursLayer,
+  });
   await writeAtomically(t.db, [
     usageLedgerUpsert(t.db, [
       use("max", "2026-11-03T09:00:00Z", "conv:conv-a", 1),

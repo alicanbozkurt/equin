@@ -19,7 +19,7 @@ import { z } from "zod";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
-import { installQueueSchema } from "../../server/internal/queue-schema";
+import { queueSchemaLayer } from "../../server/testing/queue-schema-layer";
 import { defineJob } from "../../server/internal/registry";
 import { _jobPlannedStops } from "../../server/internal/tables";
 import { stampPlannedStop } from "./planned-stop";
@@ -53,8 +53,10 @@ describe("planned stop vs a worker that died", () => {
   const crashedJob = jobFor(CRASHED);
 
   beforeAll(async () => {
-    t = await createMigratedTestDb({ prefix: "planned_stop_test" });
-    await installQueueSchema(t.connectionString);
+    t = await createMigratedTestDb({
+      prefix: "planned_stop_test",
+      layers: [queueSchemaLayer],
+    });
     for (const job of [plannedJob, crashedJob]) await job.register();
   });
 

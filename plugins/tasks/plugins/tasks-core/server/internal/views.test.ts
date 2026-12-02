@@ -39,8 +39,6 @@ import { sql } from "drizzle-orm";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
-import { compileCreateView } from "@plugins/database/plugins/derived-views/core";
-import { installRollups } from "@plugins/database/plugins/derived-tables/server/testing";
 import { attemptConvAgg, attemptPushAgg } from "./rollup-spec";
 import { finishedRunTriggers } from "./finished-run-triggers";
 import { eq } from "drizzle-orm";
@@ -54,45 +52,24 @@ let t: TestDb;
 setDefaultTimeout(120_000);
 
 beforeAll(async () => {
-  t = await createMigratedTestDb({ prefix: "tv_test" });
-  // The real migration chain — the real base tables, FKs and cascades.
-
-  // The migration chain still contains the historical CREATE VIEW statements
-  // from before plain views became derived code, so drop whatever it left
-  // behind before installing the current definitions (CASCADE: tasks_v reads
-  // attempts_v). Mirrors rebuildDerivedViews' drop-in-reverse-dependency-order.
-  for (const name of [
-    "tasks_v",
-    "task_blocking_v",
-    "conversations_v",
-    "attempts_v",
-  ]) {
-    await t.db.execute(
-      sql.raw(`DROP VIEW IF EXISTS "public"."${name}" CASCADE`),
-    );
-  }
-
-  // attempts_v LEFT JOINs the two trigger-maintained rollups; without them the
-  // view compiles but every attempt reads as 'pending'.
-  await installRollups(t.db, [attemptConvAgg, attemptPushAgg]);
-
-  // A finished run (a `nothing-to-land` delivery) lasts until an agent works
-  // on its attempt again.
-  for (const f of finishedRunTriggers.functions)
-    await t.db.execute(sql.raw(f.ddl));
-  for (const tr of finishedRunTriggers.triggers)
-    await t.db.execute(sql.raw(tr.ddl));
-
-  // Dependency order: attempts_v → task_blocking_v → tasks_v.
-  for (const [name, view] of [
-    ["attempts_v", attempts],
-    ["task_blocking_v", taskBlocking],
-    ["tasks_v", tasks],
-  ] as const) {
-    await t.db.execute(
-      sql.raw(compileCreateView({ name, view, dependsOn: [] })),
-    );
-  }
+  // The real migration chain — the real base tables, FKs and cascades — and
+  // the derived layer these views need, installed by the boot schema layer:
+  // attempts_v LEFT JOINs the two trigger-maintained rollups (without them
+  // every attempt reads as 'pending'), and a finished run (a
+  // `nothing-to-land` delivery) lasts until an agent works on its attempt
+  // again.
+  t = await createMigratedTestDb({
+    prefix: "tv_test",
+    derived: {
+      derivedTables: [attemptConvAgg, attemptPushAgg],
+      triggers: [finishedRunTriggers],
+      views: [
+        { view: attempts },
+        { view: taskBlocking, dependsOn: ["attempts_v"] },
+        { view: tasks, dependsOn: ["task_blocking_v"] },
+      ],
+    },
+  });
 });
 
 afterAll(async () => {
