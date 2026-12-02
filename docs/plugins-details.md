@@ -16773,12 +16773,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `PhoneActions.Action`
           - `PhoneActions.Badge`
+          - `PhoneActions.Entries`
         - Slot contributors:
           - `PhoneActions.Action` ← `apps-core.app-launcher`
           - `PhoneActions.Action` ← `apps.keyboard-party.shell`
           - `PhoneActions.Action` ← `shell.global-action-bar`
           - `PhoneActions.Action` ← `wish`
           - `PhoneActions.Badge` ← `shell.global-action-bar`
+          - `PhoneActions.Entries` ← `shell.global-action-bar`
         - Contributes:
           - `Apps.Overlay` "Overlay" → `PhoneActionButton`
           - `ThemeEngine.FixedTheme` "Phone action button"
@@ -16811,10 +16813,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PhoneActionOpenState`
           - `PhoneActionSheetProps`
           - `PhoneBadgeContribution`
+          - `PhoneEntriesContribution`
           - `PhoneTab`
         - Exports (values):
           - `PhoneActions`
+          - `PhoneMenuEntry`
           - `PhoneTabBar`
+          - `usePhoneMenuOpen`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --background`
@@ -47379,7 +47384,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SECTION_KINDS`
       - Cross-plugin:
         - Imported by: `apps/isle/world-view`
-    - **`background`** — The background music service: apps offer music as BackgroundMusic.Source contributions (an app, a kind, useTitle, and usePlayer — run from the page root, so the music outlives the app's views; a root host of every scope of which one runs, so a page holding the service only for a scope — the website's live demo — plays it too); the service plays one at a time per page and one page at a time in the browser (a BroadcastChannel claim, the playing page's state mirrored to the others' buttons and driven from them, a per-page Web Lock telling when it is gone). An app view reports itself on screen with useMusicSource(id, { shown }): when the last view leaves, its music pauses unless Keep playing across apps (config, on by default) is on — never across a closed desktop window (useSurfaceShowsAppsSideBySide: leaving there is closing the app); music an app plays itself (useForegroundMusic) pauses background music nobody sees. Music an app played in its view can outlive the view (useMusicSource(id).adopt(), a Sonata song whose page went away): kept across apps (and not left by closing its desktop window), it becomes what the service plays; a source carrying only such music lists itself while it has some (useAvailable) and may keep its own volume (ownVolume: no device slider, no gain). The global action bar's music button (a note, moving bars while playing) opens the panel: now playing with its app, play / pause, the device's volume and stop; every app's music; and the across-apps switch. Registers the background music config (Keep playing across apps) for Settings → Config.
+    - **`background`** — The background music service: apps offer music as BackgroundMusic.Source contributions (an app, a kind, useTitle, and usePlayer — run from the page root, so the music outlives the app's views; a root host of every scope of which one runs, so a page holding the service only for a scope — the website's live demo — plays it too); the service plays one at a time per page and one page at a time in the browser (a BroadcastChannel claim, the playing page's state mirrored to the others' buttons and driven from them, a per-page Web Lock telling when it is gone). An app view reports itself on screen with useMusicSource(id, { shown }): when the last view leaves, its music pauses unless Keep playing across apps (config, on by default) is on — never across a closed desktop window (useSurfaceShowsAppsSideBySide: leaving there is closing the app); music an app plays itself (useForegroundMusic) pauses background music nobody sees. Music an app played in its view can outlive the view (useMusicSource(id).adopt(), a Sonata song whose page went away): kept across apps (and not left by closing its desktop window), it becomes what the service plays; a source carrying only such music lists itself while it has some (useAvailable) and may keep its own volume (ownVolume: no device slider, no gain). The global action bar's music button (a note, moving bars while playing; on a phone its own entry in the ⋯ menu while music plays, in More otherwise) opens the panel: now playing with its app, play / pause, the device's volume and stop; every app's music; and the across-apps switch. Registers the background music config (Keep playing across apps) for Settings → Config.
       - Web:
         - Slots: `BackgroundMusic.Source`
         - Slot contributors:
@@ -65470,8 +65475,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 323 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×323
+    - Contributes: 324 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×324
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -65495,8 +65500,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 322 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×322
+    - Contributes: 323 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×323
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
@@ -67591,6 +67596,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types):
           - `ActionBarContribution`
           - `ActionBarLeadProps`
+          - `ActionBarPromotion`
         - Exports (values): `ActionBar`
       - Cross-plugin:
         - Imported by:
@@ -67645,15 +67651,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ConfigV2.WebRegister` "config"
           - `PhoneActions.Action` "More" → `PhoneBarSheet`
           - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
-        - Uses: 31 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
+          - `PhoneActions.Entries` → `PhonePromotedEntries`
+        - Uses: 35 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
+          - `apps-core/phone-actions` ×3
           - `apps-core/tabs` ×3
+          - `shell/action-bar` ×3
           - `audience/developer-mark` ×2
           - `config_v2` ×2
           - `primitives/css/ui-kit` ×2
           - `primitives/dom/input-mode` ×2
           - `primitives/overlay/floating-action` ×2
           - `apps-core/chrome-theme.chromeThemeScope`
-          - `apps-core/phone-actions.PhoneActions`
           - `apps-core.Apps`
           - `hints.useHintAnchor`
           - `primitives/action-presentation/action-form.RowsOnlyItem`
@@ -67669,7 +67677,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/kept-state.KeepScope`
           - `primitives/loading.Loading`
           - `primitives/slot-render.SlotItemLayout`
-          - `shell/action-bar.ActionBar`
         - Exports (values): `useActionBarPinned`
       - Server:
         - Contributes: `ConfigV2.Register` "config"

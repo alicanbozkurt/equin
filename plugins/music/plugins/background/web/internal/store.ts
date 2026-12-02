@@ -3,6 +3,7 @@ import { z } from "zod";
 import { webLocks } from "@plugins/primitives/plugins/dom/plugins/web-locks/core";
 import {
   INITIAL_MUSIC_STATE,
+  nowPlaying,
   startedPlaying,
   step,
   type MusicEvent,
@@ -231,6 +232,16 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+/**
+ * Whether music plays (here or in another browser tab), as a store: what
+ * promotes the music button to a phone's ⋯ menu (`ActionBar.Item`
+ * `phone.promoted`).
+ */
+export const musicPlaying = {
+  subscribe,
+  isPromoted: (): boolean => nowPlaying(snap.state)?.playing ?? false,
+};
 
 export function useMusicSnapshot(): MusicSnapshot {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);

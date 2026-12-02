@@ -96,6 +96,18 @@ export interface PhoneBadgeContribution {
   component: ComponentType;
 }
 
+/** Entries that come and go in the menu; see `PhoneActions.Entries`. */
+export interface PhoneEntriesContribution {
+  /**
+   * Renders the entries this contribution offers right now, each one a
+   * `PhoneMenuEntry`, and nothing while it offers none. Mounted for as long
+   * as the button is drawn, open or not, so it may run the hooks that decide
+   * — and an entry's own state (a popover it opened) outlives the menu
+   * closing.
+   */
+  component: ComponentType;
+}
+
 /**
  * The phone action button's sub-actions, fanned out from it in this slot's
  * order (`config/apps-core/phone-actions/action.jsonc`): each is a labelled
@@ -112,4 +124,11 @@ export const PhoneActions = {
   Badge: defineRenderSlot<PhoneBadgeContribution>({
     docLabel: () => "Badge",
   }),
+  /**
+   * Entries the menu shows only while they are offered — what is under way
+   * right now (music playing), drawn by its owner as itself rather than as a
+   * bubble opening a sheet. Fanned out after the actions, nearest first in
+   * this slot's order, each a `PhoneMenuEntry`; a tap on one closes the menu.
+   */
+  Entries: defineRenderSlot<PhoneEntriesContribution>(),
 };

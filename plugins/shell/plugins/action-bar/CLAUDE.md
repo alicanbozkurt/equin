@@ -33,6 +33,7 @@ inherit whichever the host chose, so every item in a host shares one height.
   - Exports (types):
     - `ActionBarContribution`
     - `ActionBarLeadProps`
+    - `ActionBarPromotion`
   - Exports (values): `ActionBar`
 - Cross-plugin:
   - Imported by:

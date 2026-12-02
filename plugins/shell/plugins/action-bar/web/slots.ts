@@ -16,11 +16,32 @@ export interface ActionBarContribution {
   component: ComponentType;
   audience?: Audience;
   /**
-   * `"own-action"`: on a phone this action is not listed with the bar's
-   * others (the phone action button's More sheet), because it is one of that
-   * button's own actions already (Wish). Omitted: listed there.
+   * Where a phone draws this action. Omitted: a row of the phone action
+   * button's More sheet, with the bar's others.
+   *
+   * - `"own-action"`: not listed at all, because it is one of that button's
+   *   own actions already (Wish).
+   * - `{ promoted }`: while it reads true, the action is its own
+   *   entry in the ⋯ menu (beside Apps and Wish, its row form) and not a
+   *   row of More — something under way the user wants at hand (music
+   *   playing); false, it goes back to More. Say only whether it is under
+   *   way: the host moves it only where nothing it opened is torn down (the
+   *   ⋯ menu lets it go while open or as it next opens; More keeps a row it
+   *   opened with until it closes).
    */
-  phone?: "own-action";
+  phone?: "own-action" | { promoted: ActionBarPromotion };
+}
+
+/**
+ * Whether an action is under way (`ActionBarContribution.phone.promoted`), as
+ * an external store: `isPromoted()` read now, `subscribe` told on every
+ * change. A store, not a hook, so the host reads every item's through one
+ * fixed `useSyncExternalStore` (a hook carried as a value is a call the React
+ * Compiler cannot compile).
+ */
+export interface ActionBarPromotion {
+  subscribe: (listener: () => void) => () => void;
+  isPromoted: () => boolean;
 }
 
 /** What the bar's leading mark is drawn with. */

@@ -36,6 +36,7 @@ import type {
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { PhoneActions, type PhoneActionContribution } from "../slots";
+import { PhoneMenuContext } from "./phone-menu-entry";
 import {
   FAB_SIZE,
   restingPoint,
@@ -573,6 +574,16 @@ function Fab({
           ? renderAsContribution(PhoneActions.Action, bubble.action, button)
           : button;
       })}
+      <FanEntries
+        after={bubbles.length}
+        open={open}
+        close={closeMenu}
+        vp={vp}
+        cx={cx}
+        cy={cy}
+        onRight={onRight}
+        goDown={goDown}
+      />
       {held && (
         // A tap on a `held` button says how to open it, on its inner side.
         <Text
@@ -706,6 +717,70 @@ function Fab({
         )}
       </Center>
     </ViewportOverlay>
+  );
+}
+
+/**
+ * The live entries (`PhoneActions.Entries`), fanned out after the actions:
+ * one column from the next bubble step on (in slot order, top to bottom),
+ * moving in and out as one. Mounted while the menu is closed too (inert, unseen), so what an
+ * entry opened (its popover) outlives the menu closing.
+ */
+function FanEntries({
+  after,
+  open,
+  close,
+  vp,
+  cx,
+  cy,
+  onRight,
+  goDown,
+}: {
+  /** How many bubbles come before them. */
+  after: number;
+  open: boolean;
+  close: () => void;
+  vp: Viewport;
+  /** The button's centre. */
+  cx: number;
+  cy: number;
+  onRight: boolean;
+  goDown: boolean;
+}) {
+  const menu = useMemo(() => ({ open, close }), [open, close]);
+  const reach = FAB_SIZE / 2 + FIRST_GAP + BUBBLE_STEP * after;
+  const dy = (goDown ? 1 : -1) * (reach + BUBBLE / 2);
+  return (
+    <Stack
+      direction="col"
+      gap="sm"
+      align={onRight ? "end" : "start"}
+      inert={!open}
+      className={cn(
+        placedClasses(),
+        "transition-[transform,opacity] duration-[280ms,200ms] ease-[cubic-bezier(.2,.9,.3,1.25)]",
+        open ? "pointer-events-auto opacity-100" : "opacity-0",
+      )}
+      style={{
+        ...placedStyle(
+          onRight
+            ? { end: vp.w - cx - BUBBLE / 2 }
+            : { start: cx - BUBBLE / 2 },
+          goDown ? { start: cy + reach } : { end: vp.h - cy + reach },
+        ),
+        // Shrinks toward the button: its corner nearest the ⋯.
+        transformOrigin: `${onRight ? "right" : "left"} ${goDown ? "top" : "bottom"}`,
+        ...(open
+          ? { transitionDelay: `${after * STAGGER_MS}ms` }
+          : { transform: `translateY(${-dy}px) scale(.4)` }),
+      }}
+    >
+      <PhoneMenuContext.Provider value={menu}>
+        <PhoneActions.Entries.Render>
+          {(entries) => <entries.component />}
+        </PhoneActions.Entries.Render>
+      </PhoneMenuContext.Provider>
+    </Stack>
   );
 }
 

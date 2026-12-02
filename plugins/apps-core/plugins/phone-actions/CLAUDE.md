@@ -66,6 +66,16 @@ nothing sits in the top-right corner over an app's header.
   `perTabSet` action has no outside `open` (tsc refuses it): one outside
   opener cannot pick among tab sets. Where the embed draws the button itself
   (the standalone website's demo), its Apps is the one Apps.
+- **Live entries** — `PhoneActions.Entries`: a contribution renders the
+  entries it offers right now, each a `PhoneMenuEntry` (the thing itself on
+  the menu's card; a tap closes the menu), fanned out after the actions as
+  one column. Mounted while the menu is closed too (inert), so a popover an
+  entry opened outlives the menu. The action bar uses it for an item that is
+  under way: `ActionBar.Item` `phone: { promoted }` (a `{ subscribe,
+  isPromoted }` store) — while it reads true the item is its own entry here (its row form) and not a row
+  of More (the music button while music plays). It joins at once and leaves
+  only while the menu is open or as it next opens, and More keeps a row it
+  opened with until it closes, so nothing it opened is torn down by the move.
 - **App-scoped actions** — `PhoneActions.Action` `app` (an `AppRef`): offered
   only while that app is the focused one of the tab set drawing the button
   (Keyboard Party's Party settings).
@@ -123,12 +133,14 @@ nothing sits in the top-right corner over an app's header.
   - Slots:
     - `PhoneActions.Action`
     - `PhoneActions.Badge`
+    - `PhoneActions.Entries`
   - Slot contributors:
     - `PhoneActions.Action` ← `apps-core.app-launcher`
     - `PhoneActions.Action` ← `apps.keyboard-party.shell`
     - `PhoneActions.Action` ← `shell.global-action-bar`
     - `PhoneActions.Action` ← `wish`
     - `PhoneActions.Badge` ← `shell.global-action-bar`
+    - `PhoneActions.Entries` ← `shell.global-action-bar`
   - Contributes:
     - `Apps.Overlay` "Overlay" → `PhoneActionButton`
     - `ThemeEngine.FixedTheme` "Phone action button"
@@ -161,10 +173,13 @@ nothing sits in the top-right corner over an app's header.
     - `PhoneActionOpenState`
     - `PhoneActionSheetProps`
     - `PhoneBadgeContribution`
+    - `PhoneEntriesContribution`
     - `PhoneTab`
   - Exports (values):
     - `PhoneActions`
+    - `PhoneMenuEntry`
     - `PhoneTabBar`
+    - `usePhoneMenuOpen`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --background`

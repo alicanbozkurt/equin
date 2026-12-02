@@ -128,6 +128,14 @@ button, so its probes run all the time; the sheet heads its list with the
 `button` form, so while the sheet is open a second set of health probes runs
 — the one exception to "one set per page", bounded by the sheet being open.
 
+An item declaring `phone: { promoted }` (a `{ subscribe, isPromoted }` store —
+the music button: music playing) leaves More for the ⋯ menu while it reads
+true: `PhonePromotedEntries` (a `PhoneActions.Entries`) draws it there in its
+row form. The entry joins at once and leaves only while the menu is open or
+as it next opens; More leaves out a row promoted when it opened (and still
+promoted), and keeps any other until it closes — so a popover the item opened
+is never torn down by the move. e2e: `e2e/music-promotion.ts`.
+
 The floating host draws there only on a device with a mouse (`useHasMouse`:
 a laptop testing the phone layout — a narrowed tab, the phone window, Touch
 mode On), whatever the surface mode: its user keeps the dot, Wish and the
@@ -157,15 +165,17 @@ tab bar, which an embed does not paint.
     - `ConfigV2.WebRegister` "config"
     - `PhoneActions.Action` "More" → `PhoneBarSheet`
     - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `PhoneActions.Entries` → `PhonePromotedEntries`
+  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps-core/phone-actions` ×3
     - `apps-core/tabs` ×3
+    - `shell/action-bar` ×3
     - `audience/developer-mark` ×2
     - `config_v2` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/dom/input-mode` ×2
     - `primitives/overlay/floating-action` ×2
     - `apps-core/chrome-theme.chromeThemeScope`
-    - `apps-core/phone-actions.PhoneActions`
     - `apps-core.Apps`
     - `hints.useHintAnchor`
     - `primitives/action-presentation/action-form.RowsOnlyItem`
@@ -181,7 +191,6 @@ tab bar, which an embed does not paint.
     - `primitives/kept-state.KeepScope`
     - `primitives/loading.Loading`
     - `primitives/slot-render.SlotItemLayout`
-    - `shell/action-bar.ActionBar`
   - Exports (values): `useActionBarPinned`
 - Server:
   - Contributes: `ConfigV2.Register` "config"

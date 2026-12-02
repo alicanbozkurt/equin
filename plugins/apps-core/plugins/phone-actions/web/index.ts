@@ -11,7 +11,12 @@ export type {
   PhoneActionOpenState,
   PhoneActionSheetProps,
   PhoneBadgeContribution,
+  PhoneEntriesContribution,
 } from "./slots";
+export {
+  PhoneMenuEntry,
+  usePhoneMenuOpen,
+} from "./components/phone-menu-entry";
 export { PhoneTabBar, type PhoneTab } from "./components/phone-tab-bar";
 
 export default {

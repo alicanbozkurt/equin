@@ -18,8 +18,12 @@ const musicIcon = symbol("music-note");
  */
 export function MusicButton() {
   const [open, setOpen] = useState(false);
+  // Only an open panel says so: a second button mounting closed (on a phone,
+  // the ⋯ menu's entry joining while the panel is open from More's row as
+  // the music starts) must not cool the one that is open.
   useEffect(() => {
-    setWarm(open);
+    if (!open) return;
+    setWarm(true);
     return () => setWarm(false);
   }, [open]);
   const { state, labels } = useMusicSnapshot();

@@ -13,7 +13,11 @@ import { actionBarConfig } from "../shared/config";
 import { ViewOptionsButton } from "./components/view-options-button";
 import { PhoneActions } from "@plugins/apps-core/plugins/phone-actions/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
-import { PhoneBarBadge, PhoneBarSheet } from "./components/phone-bar";
+import {
+  PhoneBarBadge,
+  PhoneBarSheet,
+  PhonePromotedEntries,
+} from "./components/phone-bar";
 import { actionBarAnchor } from "../core";
 
 export { useActionBarPinned } from "./internal/use-action-bar-pinned";
@@ -44,5 +48,7 @@ export default {
       anchors: [actionBarAnchor],
     }),
     PhoneActions.Badge({ id: "health", component: PhoneBarBadge }),
+    // An item under way (music playing) leaves More for the ⋯ menu itself.
+    PhoneActions.Entries({ id: "promoted", component: PhonePromotedEntries }),
   ],
 } satisfies PluginDefinition;

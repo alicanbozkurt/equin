@@ -20,6 +20,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps-core.overlay","plugin":"apps-core","key":"overlay","meta":{"kind":"slot","reorderable":false},"inMain":true},
   {"id":"apps-core.phone-actions.action","plugin":"apps-core.phone-actions","key":"action","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps-core.phone-actions.badge","plugin":"apps-core.phone-actions","key":"badge","meta":{"kind":"render","reorderable":true},"inMain":true},
+  {"id":"apps-core.phone-actions.entries","plugin":"apps-core.phone-actions","key":"entries","meta":{"kind":"render","reorderable":true},"inMain":true},
   {"id":"apps-core.rail-framing","plugin":"apps-core","key":"rail-framing","meta":{"kind":"slot","reorderable":false},"inMain":true},
   {"id":"apps-core.surface","plugin":"apps-core","key":"surface","meta":{"kind":"slot","reorderable":false},"inMain":true},
   {"id":"apps-core.surface.placement","plugin":"apps-core.surface","key":"placement","meta":{"kind":"render","reorderable":true},"inMain":true},
