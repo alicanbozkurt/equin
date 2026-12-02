@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RECENT_RUNS_MAX } from "@plugins/infra/plugins/background/plugins/catalog/core";
+import { getRuntimeProfile } from "@plugins/infra/plugins/runtime-profiler/core";
 import type { FileWatcher } from "./engine";
 import {
   defineFileWatcherIn,
@@ -170,6 +171,46 @@ describe("defineFileWatcherIn", () => {
     expect(s.recentRuns[0]?.outcome).toBe("succeeded");
     expect(s.lastSuccessAt).not.toBeNull();
     expect(seen.some((p) => p.endsWith("a.txt"))).toBe(true);
+  });
+
+  test("a dispatch's span names its instance; the delivery probe's count is a sample count", async () => {
+    // A follow: kqueue (darwin) or inotify times every write, so the probe
+    // samples the first batch whatever the platform (FSEvents skips a write
+    // it reports at the writer's close).
+    const w = defineFileWatcherIn(
+      {
+        name: "t.variant",
+        description: "d",
+        debounceMs: 0,
+        writesWhileOpen: true,
+      },
+      runtime(),
+    );
+    w.register();
+    const file = join(dir, "a.log");
+    writeFileSync(file, "");
+    open.push(
+      await w.start({
+        files: [file],
+        label: "the-instance",
+        onChange: () => {},
+      }),
+    );
+    appendFileSync(file, "x\n");
+    const bg = () => getRuntimeProfile().aggregates.bg;
+    // The span closes after the run the registry counts: wait for the span.
+    await until(() => bg().some((a) => a.label === "watch:t.variant"));
+    const dispatch = bg().find((a) => a.label === "watch:t.variant");
+    expect(dispatch?.byVariant?.[0]?.variant).toBe("the-instance");
+    // The probe samples the batch beside the dispatch (one lstat).
+    const delivery = () =>
+      bg().find(
+        (a) =>
+          a.label.startsWith("watch-delivery:") &&
+          a.byVariant?.some((v) => v.variant === "t.variant") === true,
+      );
+    await until(() => delivery() !== undefined);
+    expect(delivery()?.sampled).toBe(true);
   });
 
   test("handler runs are recorded, and the ring is capped", async () => {

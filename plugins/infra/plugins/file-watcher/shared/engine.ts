@@ -179,6 +179,12 @@ interface WatchOptionsBase {
    */
   name?: string;
   /**
+   * Which instance this is (its label, or what it watches): each dispatch's
+   * span carries it as its variant, so a report on `watch:<name>` names the
+   * folder or file behind a busy declaration.
+   */
+  variant?: string;
+  /**
    * How late the OS reported a write: the instance samples its batches as the
    * native watch delivers them — before the debounce, so a declared hold is
    * not in it — at most one every few seconds (see `delivery-lag.ts`), and
@@ -291,7 +297,13 @@ export function watcherBackend(
 export async function createFileWatcher(
   opts: FileWatcherOptions,
 ): Promise<FileWatcher> {
-  const { onChange, onLost, debounceMs = 100, ceilingMs = 1000 } = opts;
+  const {
+    onChange,
+    onLost,
+    debounceMs = 100,
+    ceilingMs = 1000,
+    variant,
+  } = opts;
   const name =
     opts.name ??
     basename(
@@ -314,7 +326,10 @@ export async function createFileWatcher(
   // first change lands would otherwise be charged with it).
   const changes = createCoalescer<parcel.Event>({
     name: `watch:${name}`,
-    rootEntry: `watch:${name}`,
+    rootEntry:
+      variant === undefined
+        ? `watch:${name}`
+        : { label: `watch:${name}`, variant },
     run: (events) => onChange(events),
   });
   const losses =
@@ -322,7 +337,10 @@ export async function createFileWatcher(
       ? null
       : createKeyedCoalescer<string, unknown>({
           name: `watch:${name}:lost`,
-          rootEntry: `watch:${name}:lost`,
+          rootEntry:
+            variant === undefined
+              ? `watch:${name}:lost`
+              : { label: `watch:${name}:lost`, variant },
           run: (dir, errors) => onLost(dir, errors.at(-1)),
         });
 

@@ -24,6 +24,9 @@ export type OpRateSpan = (typeof OP_RATE_SPANS)[number];
 //   • no `baseline` — judged against the per-kind warm-up threshold, while this
 //     backend has less than a day of history (and every report filed before
 //     baselines existed).
+/** How many of an op's busiest instances an op-rate report names. */
+export const OP_RATE_TOP_VARIANTS = 5;
+
 export const OpRatePayloadSchema = z.object({
   kind: z.string(),
   label: z.string(),
@@ -35,6 +38,16 @@ export const OpRatePayloadSchema = z.object({
       over: z.enum(OP_RATE_SPANS),
       usualCalls: z.number().int(),
     })
+    .optional(),
+  /**
+   * The op's busiest instances in the window that tripped (its spans'
+   * `variant`: a watcher's folder, a loader's params), busiest first —
+   * absent when its spans name none. Calls are raw for the 5-minute window,
+   * even on an hour trip.
+   */
+  topVariants: z
+    .array(z.object({ variant: z.string(), calls: z.number().int() }))
+    .max(OP_RATE_TOP_VARIANTS)
     .optional(),
 });
 export type OpRatePayload = z.infer<typeof OpRatePayloadSchema>;

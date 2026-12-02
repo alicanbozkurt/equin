@@ -84,6 +84,9 @@ interface Slot<E> {
   idleWaiters: (() => void)[];
 }
 
+/** A coalesced run's root entry: its label, or its label and instance. */
+export type RootEntry = string | { label: string; variant: string };
+
 /**
  * Run `reaction(key, items)` at most once at a time per key. Every trigger
  * that lands while a run is in flight folds into ONE pending run (its items
@@ -125,20 +128,33 @@ export function createKeyedCoalescer<K, E = never>(opts: {
    *
    * A run is then always async: even a sync `run` settles on a later
    * microtask, never inline.
+   *
+   * `{ label, variant }` names the instance too (the span's variant: a
+   * watcher's folder), so a report on the label can say which one ran.
    */
-  rootEntry?: string;
+  rootEntry?: RootEntry;
 }): KeyedCoalescer<K, E> {
   const slots = new Map<K, Slot<E>>();
   const joinLayer = `coalesce:${opts.name}`;
   const { rootEntry } = opts;
-  const react: (key: K, items: E[]) => unknown =
+  const root =
     rootEntry === undefined
+      ? undefined
+      : typeof rootEntry === "string"
+        ? { label: rootEntry, variant: undefined }
+        : rootEntry;
+  const react: (key: K, items: E[]) => unknown =
+    root === undefined
       ? opts.run
       : (key, items) =>
           runInRootContext(() =>
-            runTracked(rootEntry, async () => {
-              await opts.run(key, items);
-            }),
+            runTracked(
+              root.label,
+              async () => {
+                await opts.run(key, items);
+              },
+              { variant: root.variant },
+            ),
           );
 
   /**
@@ -291,7 +307,7 @@ export function createCoalescer<E = never>(opts: {
   name: string;
   run: (items: E[]) => Promise<unknown> | void;
   /** See {@link createKeyedCoalescer}'s `rootEntry`. */
-  rootEntry?: string;
+  rootEntry?: RootEntry;
 }): Coalescer<E> {
   const keyed = createKeyedCoalescer<null, E>({
     name: opts.name,

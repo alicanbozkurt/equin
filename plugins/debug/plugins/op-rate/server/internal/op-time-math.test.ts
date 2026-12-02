@@ -3,6 +3,7 @@ import {
   windowDelta,
   computeRollup,
   gateTrips,
+  topVariantCalls,
   type GateBaseline,
 } from "./op-time-math";
 
@@ -190,6 +191,68 @@ describe("gateTrips", () => {
         summedMsDelta: 70_000,
         waitsDelta: 3,
       },
+    ]);
+  });
+});
+
+describe("topVariantCalls", () => {
+  const r = (count: number, overcount = 0) => ({ count, overcount });
+
+  test("a variant held all window reads its count's growth, busiest first", () => {
+    const prev = new Map([
+      ["/private/tmp", r(100)],
+      ["/", r(10)],
+      ["/quiet", r(4)],
+    ]);
+    expect(
+      topVariantCalls(prev, [
+        { variant: "/private/tmp", ...r(250) },
+        { variant: "/", ...r(12) },
+        { variant: "/quiet", ...r(4) },
+        { variant: "/new", ...r(7) },
+      ]),
+    ).toEqual([
+      { variant: "/private/tmp", calls: 150 },
+      { variant: "/new", calls: 7 },
+      { variant: "/", calls: 2 },
+    ]);
+  });
+
+  test("an entrant reads only what it surely did, never its inherited count", () => {
+    // A full table of params near 50; X called 400 times this window, three
+    // newcomers called once each enter at the minimum + 1.
+    const prev = new Map([["X", r(60)]]);
+    const out = topVariantCalls(prev, [
+      { variant: "X", ...r(460) },
+      { variant: "n1", ...r(51, 50) },
+      { variant: "n2", ...r(52, 51) },
+      // Evicted since the last tick and taken back: inherited 70.
+      { variant: "back", ...r(71, 70) },
+    ]);
+    expect(out).toEqual([
+      { variant: "X", calls: 400 },
+      { variant: "n1", calls: 1 },
+      { variant: "n2", calls: 1 },
+      { variant: "back", calls: 1 },
+    ]);
+    expect(
+      topVariantCalls(new Map([["back", r(90, 10)]]), [
+        { variant: "back", ...r(71, 70) },
+      ]),
+    ).toEqual([{ variant: "back", calls: 1 }]);
+  });
+
+  test("keeps the five busiest", () => {
+    const now = Array.from({ length: 8 }, (_, i) => ({
+      variant: `/d${i}`,
+      ...r(i + 1),
+    }));
+    expect(topVariantCalls(undefined, now).map((v) => v.variant)).toEqual([
+      "/d7",
+      "/d6",
+      "/d5",
+      "/d4",
+      "/d3",
     ]);
   });
 });

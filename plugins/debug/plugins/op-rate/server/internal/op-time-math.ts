@@ -3,6 +3,8 @@
 // (op-time-math.test.ts). The job owns the module-level baseline maps and the
 // report emission; this file owns only the number-crunching.
 
+import { OP_RATE_TOP_VARIANTS } from "../../core";
+
 // Reset-safe window delta of a cumulative counter (call count OR totalMs). The
 // runtime profiler accumulates both cumulatively since boot; we diff successive
 // ticks. Byte-for-byte the same rule the op-rate count diff uses:
@@ -134,4 +136,43 @@ export function gateTrips(
     });
   }
   return trips;
+}
+
+/** One instance's calls in a window (`Aggregate.byVariant`, diffed). */
+export interface VariantCalls {
+  variant: string;
+  calls: number;
+}
+
+/**
+ * An op's busiest instances this window, from the recorder's Space-Saving
+ * table (`now`) and its reading at the previous tick (`prev`). A variant held
+ * all window (in `prev`, same `overcount`) reads its count's growth — exact.
+ * One that entered the table since (new, or evicted and taken back) inherited
+ * the count of the variant it replaced: it reads `count − overcount`, what it
+ * was surely called, so an entrant never outranks a variant really busier.
+ * Busiest first, at most {@link OP_RATE_TOP_VARIANTS}, none not called.
+ */
+export function topVariantCalls(
+  prev: ReadonlyMap<string, VariantReading> | undefined,
+  now: readonly ({ variant: string } & VariantReading)[],
+): VariantCalls[] {
+  const out: VariantCalls[] = [];
+  for (const v of now) {
+    const before = prev?.get(v.variant);
+    const calls =
+      before !== undefined &&
+      before.overcount === v.overcount &&
+      v.count >= before.count
+        ? v.count - before.count
+        : v.count - v.overcount;
+    if (calls > 0) out.push({ variant: v.variant, calls });
+  }
+  return out.sort((a, b) => b.calls - a.calls).slice(0, OP_RATE_TOP_VARIANTS);
+}
+
+/** One variant's cumulative reading in the recorder's table. */
+export interface VariantReading {
+  count: number;
+  overcount: number;
 }

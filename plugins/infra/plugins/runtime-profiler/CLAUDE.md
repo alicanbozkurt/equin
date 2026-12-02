@@ -569,6 +569,13 @@ Both recording calls take an optional last argument, `SpanDetail`:
   aggregate / one slow-op row, and consumers break a row down by variant themselves.
   Capped at 200 chars. Never put per-call values in a **label**. That is what `variant`
   is for.
+  Each aggregate counts its records per variant (`byVariant`: the label's 32 busiest,
+  Space-Saving, so a busy variant is held and its count never under-reads; `overcount`
+  bounds the over-read), which an op-rate report diffs to name the instances behind a
+  busy label. `runTracked(label, fn, { variant })` sets it on a `bg` entry.
+- A latency leaf recorded with `sampled: "<why>"` (a throttled probe: at most one record
+  per interval however often the measured thing happens) marks its aggregate `sampled`:
+  its count is a sample count, never judged as a call rate.
 - `measures` are numbers from the closed `SPAN_MEASURES` set: `subscribers` / `frameChars`
   (on `push deliver:<key>`), `ids` (a scoped refill loader, a `route`), `sinceChangeMs`
   (a `route`). Closed like `SPAN_KINDS`, so every surface can label each one. Each
@@ -812,6 +819,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `SpanMeasures`
     - `SpanRef`
     - `Track`
+    - `VariantCount`
     - `WaitBand`
     - `WaitBreakdown`
     - `WaitDetail`

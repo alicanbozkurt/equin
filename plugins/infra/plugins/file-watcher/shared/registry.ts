@@ -272,6 +272,16 @@ const WATCH_BEFORE_START_LAYER = "watch-before-start";
  */
 const WATCH_ARM_LAYER = "watch-arm";
 
+/**
+ * Why `watch-delivery:<backend>`'s count is no call rate: the probe takes at
+ * most one sample per instance every few seconds (`delivery-lag.ts`), so its
+ * count is how many instances heard something, not how much they heard — a
+ * busy watch shows as its own `watch:<name>` dispatches (variant: the
+ * instance).
+ */
+const DELIVERY_SAMPLED =
+  "the delivery-lag probe: at most one sample per watch instance every few seconds";
+
 function noteDelivery(state: DeclState, sample: DeliveryLagSample): void {
   state.lastDelivery = sample;
   const backend = backendOf(state.spec);
@@ -294,9 +304,10 @@ function noteDelivery(state: DeclState, sample: DeliveryLagSample): void {
     sample.arrivedAt - sample.writtenAt,
     { variant: state.spec.name },
     before === undefined
-      ? { latency: true }
+      ? { latency: true, sampled: DELIVERY_SAMPLED }
       : {
           latency: true,
+          sampled: DELIVERY_SAMPLED,
           ...(before.beforeStartMs > 0
             ? { waits: { [WATCH_BEFORE_START_LAYER]: before.beforeStartMs } }
             : {}),
@@ -372,6 +383,8 @@ export function defineFileWatcherIn(
       const { onChange, onLost } = opts;
       const common = {
         name: spec.name,
+        variant:
+          opts.label ?? ("files" in opts ? opts.files : opts.dirs).join(", "),
         debounceMs: spec.debounceMs,
         ceilingMs: spec.ceilingMs,
         onDeliveryLag: (sample: DeliveryLagSample) =>

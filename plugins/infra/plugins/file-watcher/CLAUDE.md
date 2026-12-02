@@ -28,7 +28,10 @@ await w.stop();
 - `start()` throws when the declaration was never mounted in `register: [...]`
   (it would watch without being listed), and when `mainOnly` is set off main.
 - `label` names the instance in the catalog (a conversation id, a worktree).
-  Omit it for a watcher with one instance.
+  Omit it for a watcher with one instance. It is also the `variant` of each
+  dispatch's `bg watch:<name>` span (its paths when unlabelled), so an
+  op-rate report on a busy declaration names the folder behind it (the hub's
+  `file-watcher.dir-entries` / `file-watcher.dirs` are labelled by root).
 - Each declaration is one catalog entry (the `background-arm` child): open
   instances and their dirs, the backend (FSEvents / kqueue / inotify), the last
   change batch, and every `onChange` / `onLost` dispatch as a run. A
@@ -170,7 +173,13 @@ files are only appended or rewritten (transcripts, logs) gets no FSEvents
 samples: fewer samples, never wrong ones. kqueue, inotify and
 `fs.watch` report each write and never set the mark.
 
-- `recordSpan("bg", "watch-delivery:<backend>", arrivedAt − writtenAt, { variant: watcher }, { latency: true, waits?, queue? })`:
+- `recordSpan("bg", "watch-delivery:<backend>", arrivedAt − writtenAt, { variant: watcher }, { latency: true, sampled, waits?, queue? })`:
+  `sampled` because the probe takes at most one sample per instance every
+  5 s: the label's count is how many instances heard something, not how much
+  they heard, so op-rate never judges it as a call rate (on 2026-12-01 it
+  filed report-1796145600-qxwozm for 380–445 samples a window: the agents'
+  own transcript, event and run-log follows, each sample one `lstat`). A
+  busy watch shows as its `watch:<name>` dispatches instead. Its own part:
   slow-ops holds its judged part (`lagMs`) to the live-update bar — one row and
   one report per backend (`watch-delivery:fs-events`), every watcher it
   delayed a variant. A latency leaf: its report reads "Nms of latency", never

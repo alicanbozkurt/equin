@@ -321,6 +321,21 @@ export interface ParentBreakdown {
   maxMs: number;
 }
 
+/**
+ * How many of a label's records carried one `SpanDetail.variant` — which
+ * instance ran (a watcher's folder, a loader's params). Kept for the label's
+ * {@link VARIANT_COUNT_CAP} busiest variants (Space-Saving: a variant that
+ * enters a full table takes the place of the least-counted one, inheriting
+ * its count), so a variant counted more than `count / cap` times is always
+ * held and its count never under-reads; `overcount` is how much of `count`
+ * it may owe to the variants it replaced.
+ */
+export interface VariantCount {
+  variant: string;
+  count: number;
+  overcount: number;
+}
+
 export interface SlowSpan {
   /** This span RUN's identity — see `nextSpanId`. Names the exact instance that tripped. */
   id: number;
@@ -453,6 +468,14 @@ export type LeafSpanOptions =
        */
       latency: true;
       /**
+       * Why this leaf's count is a SAMPLE count, not a call count: the
+       * caller records at most one leaf per interval however often the
+       * measured thing happens (a watch's delivery-lag probe: one per
+       * instance every few seconds). Marks the label's aggregate `sampled`,
+       * so its count is never judged as a call rate.
+       */
+      sampled?: string;
+      /**
        * The part of the window right after `waits` spent queued for the leaf's
        * LANE — its enclosing root entry's kind (a delivery waiting for an
        * earlier `flush` pass, or an earlier level of this one). Not the leaf's
@@ -529,6 +552,18 @@ export interface Aggregate {
   maxAgeMs: number;
   /** Attribution by immediate parent, sorted by count desc. */
   byParent: ParentBreakdown[];
+  /**
+   * Records by `SpanDetail.variant`, busiest first — absent when no record of
+   * the label carried one. Bounded: see {@link VariantCount}.
+   */
+  byVariant?: VariantCount[];
+  /**
+   * Set when the label's records are SAMPLES of a throttled probe
+   * (`recordSpan(…, { latency: true, sampled: … })`): its `count` says how
+   * often the probe sampled, not how often anything ran, so it is never
+   * judged as a call rate (debug/op-rate).
+   */
+  sampled?: true;
   /** Summed per-record wait unions by layer across all records of this label, if any waited. */
   waits?: WaitBreakdown;
   /** Largest value of each measure any record of this label carried, if any did. */
@@ -568,6 +603,8 @@ export function waitSplit(agg: Aggregate): {
 
 const MAX_LABEL_LEN = 500;
 const MAX_VARIANT_LEN = 200;
+/** Variants counted per label (see {@link VariantCount}). */
+export const VARIANT_COUNT_CAP = 32;
 /** How many of each kind's slowest recent spans the recorder keeps (and `getRuntimeProfile` lists). */
 export const SLOWEST_CAP = 50;
 
@@ -1199,17 +1236,18 @@ export function runTracked<T>(
   fn: () => T | Promise<T>,
   opts?: RunTrackedOptions,
 ): Promise<T> {
-  if (opts?.outlivesBootHook !== undefined) {
+  const { outlivesBootHook, variant, ...entryOpts } = opts ?? {};
+  const detail = variant === undefined ? undefined : { variant };
+  if (outlivesBootHook !== undefined) {
     // A declared service: its own run, and everything it starts, is not the
     // boot hook's work — run it outside the hook's scope.
-    const { outlivesBootHook: _reason, ...entryOpts } = opts;
     return bootHookScopeRuntime.run(undefined, () =>
-      recordEntrySpan("bg", label, fn, undefined, undefined, entryOpts),
+      recordEntrySpan("bg", label, fn, detail, undefined, entryOpts),
     );
   }
   const scope = bootHookScopeRuntime.current();
   if (scope === undefined || scope.returned)
-    return recordEntrySpan("bg", label, fn, undefined, undefined, opts);
+    return recordEntrySpan("bg", label, fn, detail, undefined, entryOpts);
   // Started by a boot hook still running: counted until it settles, so the
   // hook's return can name what it left running (`runBootHook`). Counted
   // inside the body — a handler branched off the returned promise would mark
@@ -1227,14 +1265,20 @@ export function runTracked<T>(
         scope.running.delete(id);
       }
     },
+    detail,
     undefined,
-    undefined,
-    opts,
+    entryOpts,
   );
 }
 
 /** {@link runTracked}'s options: an entry's, plus the boot-hook declaration. */
 export interface RunTrackedOptions extends EntrySpanOptions {
+  /**
+   * Which instance of the work ran (a watcher's folder): the span's
+   * `SpanDetail.variant`, counted per label (`Aggregate.byVariant`) so a
+   * report on the label can name the instance behind it.
+   */
+  variant?: string;
   /**
    * Why this work may run past the boot hook (`onReadyBlocking` / `onReady` /
    * `onAllReady`) that starts it — for a long-lived service the backend needs
@@ -1636,6 +1680,9 @@ interface AggregateInternal {
    */
   recentBuckets: { at: number; max: number }[];
   byParent: Map<string, ParentBreakdown>;
+  /** Space-Saving variant counts, lazily created on the first variant. */
+  byVariant?: Map<string, { count: number; overcount: number }>;
+  sampled?: true;
   /** Summed per-record wait unions by layer, lazily created on first wait. */
   waits?: WaitBreakdown;
   /** Per-measure max across records, lazily created on the first measure. */
@@ -2266,6 +2313,31 @@ function profilingDisabled(): boolean {
   return readEnv("PROFILING") === "0";
 }
 
+// Space-Saving (Metwally et al.): a full table hands the least-counted
+// variant's slot to the new one, which inherits that count as its possible
+// overcount. O(cap) only when the table is full and the variant is new.
+function countVariant(agg: AggregateInternal, variant: string): void {
+  const table = (agg.byVariant ??= new Map());
+  const held = table.get(variant);
+  if (held) {
+    held.count += 1;
+    return;
+  }
+  if (table.size < VARIANT_COUNT_CAP) {
+    table.set(variant, { count: 1, overcount: 0 });
+    return;
+  }
+  let minKey = "";
+  let min = Infinity;
+  for (const [key, c] of table)
+    if (c.count < min) {
+      min = c.count;
+      minKey = key;
+    }
+  table.delete(minKey);
+  table.set(variant, { count: min + 1, overcount: min });
+}
+
 // Core write path: update aggregates + slowest ring, attributing to `parent`.
 // `spanId`/`parentId` identify this span RUN and its enclosing entry run (see
 // `nextSpanId`) — the per-instance edge, carried alongside the per-label
@@ -2379,6 +2451,8 @@ function record(
       });
     }
   }
+
+  if (detail?.variant !== undefined) countVariant(agg, detail.variant);
 
   // Sum the entry's per-layer wait into the aggregate so a label's wait split
   // is durable across all its records, not just the latest. Each incoming
@@ -2739,6 +2813,12 @@ export function recordSpan(
     cur,
     opts?.latency,
   );
+  if (opts?.latency && opts.sampled !== undefined) {
+    const agg = aggregates[kind].get(
+      label.length > MAX_LABEL_LEN ? label.slice(0, MAX_LABEL_LEN) : label,
+    );
+    if (agg) agg.sampled = true;
+  }
   // The queue is the lane's slowness: net of what the lane already filed
   // inside it (an earlier pass's slow op, or that pass itself), what remains
   // is handed on as the lane's queue wait, the leaf its caller.
@@ -3748,6 +3828,14 @@ export function getRuntimeProfile(): {
           byParent: Array.from(agg.byParent.values()).sort(
             (a, b) => b.count - a.count,
           ),
+          ...(agg.byVariant && {
+            byVariant: Array.from(agg.byVariant, ([variant, c]) => ({
+              variant,
+              count: c.count,
+              overcount: c.overcount,
+            })).sort((a, b) => b.count - a.count),
+          }),
+          ...(agg.sampled && { sampled: true as const }),
           waits: agg.waits ? { ...agg.waits } : undefined,
           measuresMax: agg.measuresMax ? { ...agg.measuresMax } : undefined,
         };

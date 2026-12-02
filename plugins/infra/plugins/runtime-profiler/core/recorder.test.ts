@@ -37,9 +37,11 @@ import {
   recordEntrySpan,
   recordReadTables,
   recordSpan,
+  VARIANT_COUNT_CAP,
   registerGateGauge,
   resetRuntimeProfile,
   runInBackgroundLane,
+  runTracked,
   runWithoutProfiling,
   type Aggregate,
   type EntryCost,
@@ -337,6 +339,57 @@ describe("run-time cap — own time never exceeds what the thread ran", () => {
     const span = seen.find((s) => s.label === "uncapped")!;
     expect(span.selfMs).toBe(1000);
     expect(span.unattributedMs).toBeUndefined();
+  });
+});
+
+describe("variants and samples", () => {
+  test("a label counts its records per variant, busiest first", async () => {
+    for (let i = 0; i < 3; i++)
+      recordSpan("bg", "watch:dirs", 1, { variant: "/private/tmp" });
+    recordSpan("bg", "watch:dirs", 1, { variant: "/" });
+    recordSpan("bg", "watch:dirs", 1);
+    await runTracked("watch:entries", () => undefined, { variant: "/a" });
+    expect(agg("bg", "watch:dirs").byVariant).toEqual([
+      { variant: "/private/tmp", count: 3, overcount: 0 },
+      { variant: "/", count: 1, overcount: 0 },
+    ]);
+    expect(agg("bg", "watch:entries").byVariant).toEqual([
+      { variant: "/a", count: 1, overcount: 0 },
+    ]);
+    recordSpan("bg", "pass", 1);
+    expect(agg("bg", "pass").byVariant).toBeUndefined();
+  });
+
+  test("a full variant table keeps a busy variant that arrives late", () => {
+    // The table fills with variants called once each; the busy one arrives
+    // after and must still be held, its count never under-read.
+    for (let i = 0; i < VARIANT_COUNT_CAP; i++)
+      recordSpan("bg", "watch:many", 1, { variant: `/quiet/${i}` });
+    for (let i = 0; i < 10; i++)
+      recordSpan("bg", "watch:many", 1, { variant: "/busy" });
+    const rows = agg("bg", "watch:many").byVariant ?? [];
+    expect(rows).toHaveLength(VARIANT_COUNT_CAP);
+    expect(rows[0]!.variant).toBe("/busy");
+    expect(rows[0]!.count).toBeGreaterThanOrEqual(10);
+    expect(rows[0]!.count - rows[0]!.overcount).toBeLessThanOrEqual(10);
+  });
+
+  test("a sampled latency leaf marks its label sampled; others are not", () => {
+    recordSpan(
+      "bg",
+      "watch-delivery:kqueue",
+      3,
+      { variant: "w" },
+      {
+        latency: true,
+        sampled: "one per instance every 5 s",
+      },
+    );
+    recordSpan("bg", "watch-delivery:fs-events", 3, undefined, {
+      latency: true,
+    });
+    expect(agg("bg", "watch-delivery:kqueue").sampled).toBe(true);
+    expect(agg("bg", "watch-delivery:fs-events").sampled).toBeUndefined();
   });
 });
 

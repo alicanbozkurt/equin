@@ -30530,6 +30530,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `OP_RATE_REGIMES`
           - `OP_RATE_SPANS`
+          - `OP_RATE_TOP_VARIANTS`
           - `opRateConfig`
           - `OpRatePayloadSchema`
           - `OpTimePayloadSchema`
@@ -45280,6 +45281,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SpanMeasures`
           - `SpanRef`
           - `Track`
+          - `VariantCount`
           - `WaitBand`
           - `WaitBreakdown`
           - `WaitDetail`

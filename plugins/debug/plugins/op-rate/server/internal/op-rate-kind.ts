@@ -70,6 +70,14 @@ function renderDescription(row: ReportRow, d: OpRatePayload): string {
   );
   if (base) lines.push(`**Usual calls in such a ${per}:** ${base.usualCalls}`);
   lines.push(`**Threshold:** ${d.threshold}`);
+  if (d.topVariants !== undefined && d.topVariants.length > 0) {
+    lines.push("");
+    lines.push(
+      "**Busiest instances in the window that tripped** (the spans' variant — which folder, file or params ran):",
+    );
+    for (const v of d.topVariants)
+      lines.push(`- \`${v.variant}\` — ${v.calls} calls`);
+  }
   lines.push("");
   lines.push(
     "Inspect the live call counts in the **Debug → Reports** / runtime " +

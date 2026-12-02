@@ -19,6 +19,9 @@ import { opRateConfig, type OpRateRegime, type OpRateSpan } from "../../core";
 import {
   windowDelta,
   computeRollup,
+  topVariantCalls,
+  type VariantCalls,
+  type VariantReading,
   gateTrips,
   type GateBaseline,
   type LabelDelta,
@@ -63,6 +66,9 @@ const TOP_N = 20;
 // tick's counts close — and whether they all started at 0 — is `planTick`'s,
 // from the profile's epoch and this process's previous tick (`lastTick`).
 const lastCount = new Map<string, number>();
+// Each op's per-instance counts at the previous tick (`Aggregate.byVariant`),
+// same key: an op-rate report names the instances its calls came from.
+const lastVariants = new Map<string, ReadonlyMap<string, VariantReading>>();
 let lastTick: TickState | undefined;
 
 // The aggregate-time twin of `lastCount`: each op's cumulative OWN time
@@ -175,6 +181,12 @@ export const opRateMonitorJob = defineJob({
         ? lastCount
         : new Map<string, number>();
     const nextCount = new Map<string, number>();
+    const prevVariants =
+      plan.kind === "window" && !plan.fromZero
+        ? lastVariants
+        : new Map<string, ReadonlyMap<string, VariantReading>>();
+    const nextVariants = new Map<string, ReadonlyMap<string, VariantReading>>();
+    const windowVariants = new Map<string, VariantCalls[]>();
     const nextSelfMs = new Map<string, number>();
     const nextWallMs = new Map<string, number>();
     const nextUnattributedMs = new Map<string, number>();
@@ -206,8 +218,25 @@ export const opRateMonitorJob = defineJob({
         // --- op-rate: this window's calls (judged after the loop) ---
         const prevCount = prevCounts.get(key) ?? 0;
         nextCount.set(key, agg.count);
+        if (agg.byVariant) {
+          nextVariants.set(
+            key,
+            new Map(
+              agg.byVariant.map((v) => [
+                v.variant,
+                { count: v.count, overcount: v.overcount },
+              ]),
+            ),
+          );
+          windowVariants.set(
+            key,
+            topVariantCalls(prevVariants.get(key), agg.byVariant),
+          );
+        }
         let countDelta: number | null = null;
-        if (plan.kind === "window") {
+        // A sampled label's count is how often a throttled probe sampled
+        // (`Aggregate.sampled`), not a call count: never judged as a rate.
+        if (plan.kind === "window" && agg.sampled !== true) {
           countDelta = agg.count - prevCount;
           if (countDelta < 0)
             throw new Error(
@@ -292,11 +321,19 @@ export const opRateMonitorJob = defineJob({
 
     for (const h of top) {
       if (h.type === "op-rate") {
-        const message = h.baseline
+        const counted = h.baseline
           ? h.baseline.over === "hour"
             ? `${h.kind} ${h.label} — ${h.delta} calls so far this hour, usually ≤${h.baseline.usualCalls} in an hour (threshold ${h.threshold})`
             : `${h.kind} ${h.label} — ${h.delta} calls/window, usually ≤${h.baseline.usualCalls} in a ${h.baseline.over} window (threshold ${h.threshold})`
           : `${h.kind} ${h.label} — ${h.delta} calls/window (warm-up threshold ${h.threshold})`;
+        const topVariants = windowVariants.get(`${h.kind}:${h.label}`) ?? [];
+        const message =
+          topVariants.length === 0
+            ? counted
+            : `${counted}; busiest: ${topVariants
+                .slice(0, 3)
+                .map((v) => `${v.variant} ×${v.calls}`)
+                .join(", ")}`;
         const file = () =>
           recordReport({
             kind: "op-rate",
@@ -308,6 +345,7 @@ export const opRateMonitorJob = defineJob({
               windowMs: h.windowMs,
               threshold: h.threshold,
               ...(h.baseline && { baseline: h.baseline }),
+              ...(topVariants.length > 0 && { topVariants }),
             },
             message,
           });
@@ -430,6 +468,7 @@ export const opRateMonitorJob = defineJob({
       );
     lastTick = { epoch: sinceMs, atMs: nowMs };
     replaceMap(lastCount, nextCount);
+    replaceMap(lastVariants, nextVariants);
     replaceMap(lastSelfMs, nextSelfMs);
     replaceMap(lastWallMs, nextWallMs);
     replaceMap(lastUnattributedMs, nextUnattributedMs);

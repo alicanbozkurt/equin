@@ -81,6 +81,23 @@ The delta/rollup arithmetic is extracted into the pure, unit-tested
 `server/internal/op-time-math.ts` (`windowDelta`, `computeRollup`, `gateTrips`); the job owns
 only the module-level baseline maps and report emission.
 
+### Which instance, and what is no call
+
+- **A report names the busiest instances.** The recorder counts each label's
+  records per `SpanDetail.variant` (`Aggregate.byVariant`, the 32 busiest per
+  label — Space-Saving, so a busy variant is never lost to a full table); the
+  monitor diffs them per tick and an op-rate report carries the window's five
+  busiest (`topVariants`, three in the message): a watcher's folder, a
+  loader's params. Added after report-1795708200-s5gx10 came back with only a
+  count — the folder (a children watch of `/private/tmp`, where every
+  `spawnCaptured` makes and removes an `sg-spawn-*` dir, ~500 events a
+  minute) was found by hand in Background activity.
+- **A sampled label is not judged.** A latency leaf recorded with `sampled`
+  (a throttled probe: the watch delivery-lag probe, one sample per instance
+  every 5 s) marks its aggregate `sampled`; its count says how many probes
+  ran, not how often anything was called, so op-rate skips it
+  (report-1796145600-qxwozm). What it samples is counted on its own label.
+
 ### op-rate judges each op against its own history
 
 A call count says nothing on its own: `push conversations.partial-message` at
@@ -298,6 +315,7 @@ live-state-churn's accumulator + scheduled job.)
   - Exports (values):
     - `OP_RATE_REGIMES`
     - `OP_RATE_SPANS`
+    - `OP_RATE_TOP_VARIANTS`
     - `opRateConfig`
     - `OpRatePayloadSchema`
     - `OpTimePayloadSchema`

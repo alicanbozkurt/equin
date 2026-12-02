@@ -64,6 +64,7 @@ export type {
   DescribedWaitEnd,
   Aggregate,
   ParentBreakdown,
+  VariantCount,
   WaitBreakdown,
   EntryContext,
   EntryCost,
