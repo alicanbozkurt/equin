@@ -157,6 +157,19 @@ export interface PageOverlayPanelProps {
   drill: ((back: ReactNode) => ReactNode) | null;
   /** Back from a drilled card to the list. */
   onBack: () => void;
+  /**
+   * `card` (default): the side panel's spot and width beside the map.
+   * `sheet`: a phone's sheet under the map — the sheet's whole width (a
+   * place's card is the sheet's own then, never drilled in here).
+   */
+  form?: "card" | "sheet";
+}
+
+/** The panel's width props in its form. */
+function widthProps(form: "card" | "sheet" | undefined) {
+  return form === "sheet"
+    ? { className: "w-full" }
+    : { style: { width: PANEL_WIDTH } };
 }
 
 /**
@@ -170,15 +183,20 @@ export interface PageOverlayPanelProps {
  * "← <page> · k of N".
  */
 export function PageOverlayPanel(props: PageOverlayPanelProps): ReactNode {
-  const { overlay, onClose } = props;
+  const { overlay, onClose, form } = props;
   return matchResource(overlay, {
     ready: (data) => <ReadPanel {...props} overlay={data} />,
     loading: () => (
-      <SourceFrame onClose={onClose} body={<Loading variant="block" />} />
+      <SourceFrame
+        onClose={onClose}
+        form={form}
+        body={<Loading variant="block" />}
+      />
     ),
     error: (error) => (
       <SourceFrame
         onClose={onClose}
+        form={form}
         body={
           <ResourceErrorInline
             error={error}
@@ -197,15 +215,17 @@ export function PageOverlayPanel(props: PageOverlayPanelProps): ReactNode {
 /** The panel with only "From a page" and × over a body: the page not read, or gone. */
 function SourceFrame({
   onClose,
+  form,
   body,
 }: {
   onClose: () => void;
+  form: PageOverlayPanelProps["form"];
   body: ReactNode;
 }): ReactNode {
   return (
     <Column
       fill
-      style={{ width: PANEL_WIDTH }}
+      {...widthProps(form)}
       header={
         // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a Band only once the overlay panel column owns its inset — today it hand-pads, so a Band here would sit on a different edge than its content
         <Stack gap="xs" className="border-b px-sm pt-sm pb-xs">
@@ -225,6 +245,7 @@ function ReadPanel(
     return (
       <SourceFrame
         onClose={onClose}
+        form={props.form}
         body={
           // The panel's strips pad px-sm by hand until its Column owns the
           // inset (task-1794239361-kagy27): the message opens the same edge.
@@ -290,7 +311,7 @@ function PanelList(
   return (
     <Column
       fill
-      style={{ width: PANEL_WIDTH }}
+      {...widthProps(props.form)}
       header={
         // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a Band only once the overlay panel column owns its inset — today it hand-pads, so a Band here would sit on a different edge than its content
         <Stack gap="xs" className="border-b px-sm pt-sm pb-xs">

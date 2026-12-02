@@ -612,14 +612,17 @@ function PlacesSurface({
     setDetail(null);
   }, []);
   // What the surface's own right-hand chrome covers (the side panel stands a
-  // gutter in from it): the thread, and a floating card beside it.
-  const rightReach = floatingCard
-    ? ask.shown
-      ? CARD_BESIDE_THREAD_REACH
-      : CARD_REACH
-    : ask.shown
-      ? THREAD_REACH
-      : null;
+  // gutter in from it): the thread, and a floating card beside it. None on a
+  // phone: the thread and the card are the sheet's.
+  const rightReach = phone
+    ? null
+    : floatingCard
+      ? ask.shown
+        ? CARD_BESIDE_THREAD_REACH
+        : CARD_REACH
+      : ask.shown
+        ? THREAD_REACH
+        : null;
   // Where the map's uncovered area ends on the right: past the panel (the
   // hidden panel's pill is too small to count), the floating card, the
   // thread, or nothing.
@@ -1067,6 +1070,28 @@ function PlacesSurface({
       />
     ) : null;
 
+  // The Ask thread: docked on the right, or on a phone the sheet's.
+  const askThread = (form: "card" | "sheet"): ReactNode =>
+    ask.conversationId === null ? null : (
+      <AskThreadCard
+        form={form}
+        conversationId={ask.conversationId}
+        tags={tags}
+        camera={camera}
+        savedByGoogleId={savedByGoogleId}
+        googleHover={googleHover}
+        onSave={saveCard}
+        onOpenPick={openPick}
+        expanded={expandedIds}
+        onToggleExpanded={toggleExpanded}
+        onHide={ask.hide}
+        onEnded={() => {
+          ask.release();
+          setDetail(null);
+        }}
+      />
+    );
+
   return (
     <div ref={containerRef} className="relative h-full">
       {/* The probe: an invisible box inset exactly as the chrome covers the
@@ -1169,19 +1194,55 @@ function PlacesSurface({
                 <PlacesPhoneChrome
                   places={places}
                   tags={tags}
-                  panel={{
-                    places,
-                    tags,
-                    camera,
-                    layout: panelLayout,
-                    onLayoutChange: setPanelLayout,
-                    scope: panelScope,
-                    onScopeChange: setPanelScope,
-                    selectedId: selected?.id ?? null,
-                    onSelect: openPlace,
-                    hover: placeHover,
-                    onFit: () => setFitRequest((n) => n + 1),
-                  }}
+                  list={
+                    overlayRead !== null
+                      ? {
+                          label: "Places from a page",
+                          node: (
+                            <PageOverlayPanel
+                              form="sheet"
+                              overlay={overlayRead}
+                              tags={tags}
+                              hover={pageRowHover}
+                              selectedBlockId={selectedPageBlock}
+                              onSelect={openPageItem}
+                              onSave={savePageItem}
+                              onSaveAll={saveAllPageItems}
+                              onFit={() => setFitRequest((n) => n + 1)}
+                              onClose={onClosePage}
+                              // The card is the sheet's own (below).
+                              drill={null}
+                              onBack={closeCards}
+                            />
+                          ),
+                        }
+                      : {
+                          label: "Places in view",
+                          node: (
+                            <PlacesPanel
+                              form="sheet"
+                              places={places}
+                              tags={tags}
+                              camera={camera}
+                              layout={panelLayout}
+                              onLayoutChange={setPanelLayout}
+                              scope={panelScope}
+                              onScopeChange={setPanelScope}
+                              selectedId={selected?.id ?? null}
+                              onSelect={openPlace}
+                              hover={placeHover}
+                              onFit={() => setFitRequest((n) => n + 1)}
+                              drill={null}
+                              onBack={closeCards}
+                            />
+                          ),
+                        }
+                  }
+                  thread={
+                    ask.conversationId !== null && ask.shown
+                      ? { node: askThread("sheet"), onHide: ask.hide }
+                      : null
+                  }
                   card={
                     floatingCardNode === null
                       ? null
@@ -1199,43 +1260,43 @@ function PlacesSurface({
               ),
             }
           : floatingCard
-          ? {}
-          : {
-              asideEnd:
-                overlayRead !== null ? (
-                  <PageOverlayPanel
-                    overlay={overlayRead}
-                    tags={tags}
-                    hover={pageRowHover}
-                    selectedBlockId={selectedPageBlock}
-                    onSelect={openPageItem}
-                    onSave={savePageItem}
-                    onSaveAll={saveAllPageItems}
-                    onFit={() => setFitRequest((n) => n + 1)}
-                    // Back to the plain map — `;page` cleared on this same
-                    // pane: the layer goes, the camera stays where it rests.
-                    onClose={onClosePage}
+            ? {}
+            : {
+                asideEnd:
+                  overlayRead !== null ? (
+                    <PageOverlayPanel
+                      overlay={overlayRead}
+                      tags={tags}
+                      hover={pageRowHover}
+                      selectedBlockId={selectedPageBlock}
+                      onSelect={openPageItem}
+                      onSave={savePageItem}
+                      onSaveAll={saveAllPageItems}
+                      onFit={() => setFitRequest((n) => n + 1)}
+                      // Back to the plain map — `;page` cleared on this same
+                      // pane: the layer goes, the camera stays where it rests.
+                      onClose={onClosePage}
                       drill={cardOpen ? drilledCard : null}
-                    onBack={closeCards}
-                  />
-                ) : (
-                <PlacesPanel
-                  places={places}
-                  tags={tags}
-                    camera={camera}
-                  layout={panelLayout}
-                  onLayoutChange={setPanelLayout}
-                  scope={panelScope}
-                  onScopeChange={setPanelScope}
-                  selectedId={selected?.id ?? null}
-                  onSelect={openPlace}
-                    hover={placeHover}
-                  onFit={() => setFitRequest((n) => n + 1)}
+                      onBack={closeCards}
+                    />
+                  ) : (
+                    <PlacesPanel
+                      places={places}
+                      tags={tags}
+                      camera={camera}
+                      layout={panelLayout}
+                      onLayoutChange={setPanelLayout}
+                      scope={panelScope}
+                      onScopeChange={setPanelScope}
+                      selectedId={selected?.id ?? null}
+                      onSelect={openPlace}
+                      hover={placeHover}
+                      onFit={() => setFitRequest((n) => n + 1)}
                       drill={cardOpen ? drilledCard : null}
-                  onBack={closeCards}
-                />
-                ),
-            })}
+                      onBack={closeCards}
+                    />
+                  ),
+              })}
         rowHover={savedRowHover}
         viewOptions={viewOptions}
         onRowActivate={(p) => {
@@ -1278,7 +1339,7 @@ function PlacesSurface({
         ) : null}
       </Presence>
       <Presence>
-        {ask.conversationId !== null && ask.shown ? (
+        {ask.conversationId !== null && ask.shown && !phone ? (
           <Pin
             key="thread"
             ref={threadRef}
@@ -1289,22 +1350,7 @@ function PlacesSurface({
             layer="float"
             style={{ top: BELOW_TOOLBAR }}
           >
-            <AskThreadCard
-              conversationId={ask.conversationId}
-              tags={tags}
-              camera={camera}
-              savedByGoogleId={savedByGoogleId}
-              googleHover={googleHover}
-              onSave={saveCard}
-              onOpenPick={openPick}
-              expanded={expandedIds}
-              onToggleExpanded={toggleExpanded}
-              onHide={ask.hide}
-              onEnded={() => {
-                ask.release();
-                setDetail(null);
-              }}
-            />
+            {askThread("card")}
           </Pin>
         ) : null}
       </Presence>

@@ -107,8 +107,13 @@ One surface at a time over the full-bleed map (desktop unchanged):
   dropping or moving a pin by pick mode (the map gets no `onHold` then).
 - **Locate me** (every device): the map's `locate` button, above Fit.
 
-Not yet on a phone: the page overlay's panel (the plain list shows), the Ask
-thread's docked card (380px).
+- **What the sheet shows**, the first of: a selected place's card; the Ask
+  thread while it is shown (`AskThreadCard form="sheet"`, raised to half —
+  thrown down it hides, the run goes on and the pill stays; a pick's card
+  opened from it comes back to it on close); else its list — the page laid
+  over the map (`PageOverlayPanel form="sheet"`: × back to the plain map,
+  Save all in its footer; a page place's card is the sheet's own, never
+  drilled in) or the places in view.
 
 ## A page laid over the map (`/places;page=<pageId>`)
 

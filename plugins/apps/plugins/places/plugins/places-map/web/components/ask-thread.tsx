@@ -70,6 +70,12 @@ export interface AskThreadCardProps {
   onHide: () => void;
   /** The run was ended (Close). */
   onEnded: () => void;
+  /**
+   * `card` (default): docked on the right of the map, its own overlay card.
+   * `sheet`: on a phone, the content of the map's one sheet — the sheet is
+   * its surface and the screen's width its width.
+   */
+  form?: "card" | "sheet";
 }
 
 /**
@@ -90,6 +96,38 @@ export function AskThreadCard(props: AskThreadCardProps) {
     results.status === "ready"
       ? (results.data.at(-1)?.toolUseId ?? null)
       : null;
+  const thread = (
+    <AgentThread
+      conversationId={conversationId}
+      results={RESULTS}
+      title={
+        <Line className="gap-2xs text-primary-text">
+          <Icon icon={sonnetIcon} className="size-4" />
+          <Text variant="label" tone="strong">
+            Sonnet
+          </Text>
+        </Line>
+      }
+      resultWords={(n) => `${n} pick${n === 1 ? "" : "s"}`}
+      headerAction={
+        <>
+          <IconButton icon={hideIcon} label="Hide" onClick={onHide} />
+          <EndThreadButton conversationId={conversationId} onEnded={onEnded} />
+        </>
+      }
+      placeholder="Reply to Sonnet — e.g. cheaper, open late"
+      renderResult={(result) => (
+        <Picks
+          {...props}
+          toolUseId={result.toolUseId}
+          payload={result.payload}
+          current={result.toolUseId === currentId}
+        />
+      )}
+    />
+  );
+  // The sheet is the surface: the thread fills its body.
+  if (props.form === "sheet") return thread;
   return (
     <Surface
       level="overlay"
@@ -99,37 +137,7 @@ export function AskThreadCard(props: AskThreadCardProps) {
       )}
       style={{ width: ASK_THREAD_WIDTH }}
     >
-      <AgentThread
-        conversationId={conversationId}
-        results={RESULTS}
-        title={
-          <Line className="gap-2xs text-primary-text">
-            <Icon icon={sonnetIcon} className="size-4" />
-            <Text variant="label" tone="strong">
-              Sonnet
-            </Text>
-          </Line>
-        }
-        resultWords={(n) => `${n} pick${n === 1 ? "" : "s"}`}
-        headerAction={
-          <>
-            <IconButton icon={hideIcon} label="Hide" onClick={onHide} />
-            <EndThreadButton
-              conversationId={conversationId}
-              onEnded={onEnded}
-            />
-          </>
-        }
-        placeholder="Reply to Sonnet — e.g. cheaper, open late"
-        renderResult={(result) => (
-          <Picks
-            {...props}
-            toolUseId={result.toolUseId}
-            payload={result.payload}
-            current={result.toolUseId === currentId}
-          />
-        )}
-      />
+      {thread}
     </Surface>
   );
 }

@@ -111,6 +111,12 @@ start matching across lines.
   and Lexical parks it at the *start*, so `applyMarkdownToEditor` captures it as
   raw-source offsets and restores it. With none worth carrying (a restore into
   an untouched editor) it lands at the END — where a draft is continued.
+- **An unfocused editor keeps no caret.** A value applied while the focus is
+  elsewhere leaves the state's selection null: a caret left there is written
+  to the DOM by the next untagged update, and a DOM selection inside a
+  contenteditable focuses it (stealing the focus, scrolling every ancestor —
+  a phone's keyboard rises). An insert into a caret-less editor appends at
+  the end.
 - **`useInsertMarkdown` is the only insert**, for the toolbar affordances and
   the `insertRef` handle alike. Never hand-roll `selection.insertText`: it
   leaves a literal `\n` inside a text node, which has no caret rect the browser

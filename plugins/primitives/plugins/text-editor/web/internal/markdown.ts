@@ -87,9 +87,10 @@ export function applyMarkdownToEditor(
   // caret is carried across the rebuild as raw-source offsets — the same
   // coordinate system `value` itself is in, and therefore the only one that
   // survives a re-serialization.
+  // Focused: the editable itself, or a control inside it (a chip's own).
+  const rootElement = editor.getRootElement();
   const focused =
-    editor.getRootElement() !== null &&
-    editor.getRootElement() === document.activeElement;
+    rootElement !== null && rootElement.contains(document.activeElement);
   editor.update(
     () => {
       const carried = $captureCaret(extensions);
@@ -105,7 +106,18 @@ export function applyMarkdownToEditor(
       if (root.getChildrenSize() === 0) {
         root.append($createParagraphNode());
       }
-      if (carried) {
+      if (!focused) {
+        // An unfocused editor keeps NO caret. One left in its state is
+        // written to the DOM by the next update that is not tagged to skip
+        // it (any reconcile), and a DOM selection inside a contenteditable
+        // focuses it: the editor pulled the focus out of wherever the user
+        // was, and the browser scrolled every ancestor to show it (on a
+        // phone, a composer in a lowered sheet scrolled the app's main box
+        // and raised the keyboard). An insert into a caret-less editor
+        // appends at the end (`$insertTokenizedText`), where a draft is
+        // continued.
+        $setSelection(null);
+      } else if (carried) {
         const len = markdown.length;
         $selectMarkdownRange(
           Math.min(carried.start, len),
@@ -113,10 +125,8 @@ export function applyMarkdownToEditor(
           extensions,
         );
       } else {
-        // Nothing to carry — this is a restore into an editor the user has not
-        // put a caret in. The end of the restored text is where a draft is
-        // continued, and it is what makes an insert land where the user is
-        // reading rather than at the top.
+        // Focused, nothing to carry (an empty document): the end of the
+        // restored text is where a draft is continued.
         $getRoot().selectEnd();
       }
     },
@@ -126,8 +136,8 @@ export function applyMarkdownToEditor(
     // used to fall inside it and never reach onChange).
     //
     // An unfocused editor must not pull the browser's selection out of whatever
-    // the user IS focused on: the editor-state caret above still points at the
-    // end (so an insert appends there), but the DOM is left alone.
+    // the user IS focused on: no caret in its state (above), and none written
+    // to the DOM by this update either.
     focused
       ? { discrete: true }
       : { discrete: true, tag: SKIP_DOM_SELECTION_TAG },

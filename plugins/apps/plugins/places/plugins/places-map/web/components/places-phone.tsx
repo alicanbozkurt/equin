@@ -28,10 +28,20 @@ import {
   sidebarState,
   toggleTag,
 } from "../../core";
-import { PlacesPanel, type PlacesPanelProps } from "./places-panel";
 import { TagSidebar } from "./tag-sidebar";
 
 const tagsIcon = symbol("label");
+
+/** What the one sheet shows, and how it rests and goes. */
+interface SheetContent {
+  /** Which surface: a change raises or lowers the sheet. */
+  key: string;
+  label: string;
+  peek: number;
+  node: ReactNode;
+  /** Thrown below its peek: gone. Absent (the list): it stops at its peek. */
+  onDismiss?: () => void;
+}
 
 /** What the phone's chrome covers of the map, in px from each edge. */
 export interface PhoneCover {
@@ -56,42 +66,66 @@ const CARD_PEEK = 200;
  *   top-level tags — each a view onto the sidebar's filter state
  *   (`toggleTag`), so a chip and the filter sheet's tree agree.
  * - **One sheet** standing on the bottom edge (`DetentSheet`: peek / half /
- *   full): the places in view, or — once a place is selected — its card,
- *   raised to half so its pin shows above it (the map pans a covered
- *   selection into what the sheet leaves). Thrown down, a card closes back to
- *   the list.
+ *   full), showing one thing at a time, the first of: a selected place's
+ *   card, raised to half so its pin shows above it (the map pans a covered
+ *   selection into what the sheet leaves); the Ask thread while it is shown,
+ *   raised to half; else the list — the places in view, or the page laid
+ *   over the map. Thrown down, a card closes (back to the thread or the
+ *   list) and the thread hides (back to the list; the run goes on).
  * - `onCover` reports what the chips and the sheet cover, for the map's
  *   padding (the fit, the selection's pan, "in view").
  */
 export function PlacesPhoneChrome({
   places,
   tags,
-  panel,
+  list,
+  thread,
   card,
   onCloseCard,
   onCover,
 }: {
   places: readonly Place[];
   tags: readonly PlaceTag[];
-  /** The list's props (the side panel's, drawn as the sheet's list). */
-  panel: Omit<PlacesPanelProps, "form" | "drill" | "onBack">;
-  /** The open place's card in its sheet frame, keyed by what it shows — or null: the list. */
+  /** The sheet's list in its sheet form (`form="sheet"`), and the sheet's name while it shows. */
+  list: { label: string; node: ReactNode };
+  /** The Ask thread in its sheet form while it is shown, and how it hides — or null. */
+  thread: { node: ReactNode; onHide: () => void } | null;
+  /** The open place's card in its sheet frame, keyed by what it shows — or null. */
   card: { key: string; node: ReactNode } | null;
   onCloseCard: () => void;
   onCover: (cover: PhoneCover) => void;
 }): ReactNode {
   const [filterOpen, setFilterOpen] = useState(false);
-  // The sheet rests at its peek over the list; a card opening raises it to
-  // half (its pin above it), and closing lowers it back.
+  // What the sheet shows: the card, else the thread, else the list.
+  const shown: SheetContent =
+    card !== null
+      ? {
+          key: `card:${card.key}`,
+          label: "Place",
+          peek: CARD_PEEK,
+          node: card.node,
+          onDismiss: onCloseCard,
+        }
+      : thread !== null
+        ? {
+            key: "thread",
+            label: "Ask Sonnet",
+            peek: LIST_PEEK,
+            node: thread.node,
+            onDismiss: thread.onHide,
+          }
+        : { key: "list", label: list.label, peek: LIST_PEEK, node: list.node };
+  // The sheet rests at its peek over the list; a card or the thread coming
+  // in raises it to half (a card's pin above it), and the list coming back
+  // lowers it.
   const [detent, setDetent] = useState<SheetDetent>(
-    card === null ? "peek" : "half",
+    shown.key === "list" ? "peek" : "half",
   );
-  const cardKey = card?.key ?? null;
-  const [seenCard, setSeenCard] = useState(cardKey);
-  if (seenCard !== cardKey) {
-    setSeenCard(cardKey);
-    if (cardKey === null) setDetent("peek");
-    else if (seenCard === null || detent === "peek") setDetent("half");
+  const [seenKey, setSeenKey] = useState(shown.key);
+  if (seenKey !== shown.key) {
+    setSeenKey(shown.key);
+    if (shown.key === "list") setDetent("peek");
+    else if (seenKey === "list" || detent === "peek") setDetent("half");
   }
 
   // Where the chips end (the map's top padding) and where they start (the
@@ -137,26 +171,19 @@ export function PlacesPhoneChrome({
       </div>
       {chips === null ? null : (
         <DetentSheet
-          label={card === null ? "Places in view" : "Place"}
+          label={shown.label}
           detent={detent}
           onDetentChange={setDetent}
-          peek={card === null ? LIST_PEEK : CARD_PEEK}
+          peek={shown.peek}
           top={chips.top}
-          {...(card === null ? {} : { onDismiss: onCloseCard })}
+          {...(shown.onDismiss === undefined
+            ? {}
+            : { onDismiss: shown.onDismiss })}
           onCoverChange={(px) => {
             if (detent !== "full") setSheetCover(px);
           }}
         >
-          {card === null ? (
-            <PlacesPanel
-              {...panel}
-              form="sheet"
-              drill={null}
-              onBack={onCloseCard}
-            />
-          ) : (
-            card.node
-          )}
+          {shown.node}
         </DetentSheet>
       )}
       <BottomSheet title="Tags" open={filterOpen} onOpenChange={setFilterOpen}>
