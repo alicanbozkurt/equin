@@ -54,6 +54,18 @@ nothing sits in the top-right corner over an app's header.
   its ring) at the ⋯'s corner, drawn only while it has something to say.
   An item that is already a phone action of its own says so
   (`ActionBar.Item` `phone: "own-action"`: Wish).
+- **An embed's own Apps beside the page's** — an action marked `perTabSet`
+  (Apps: it switches the apps of the tab set it is drawn in) is also offered
+  by an embedded tab set that does not draw the button (the demo under
+  equin's own frame on main's `/about/demo`): the embed publishes it on the
+  drawing button (`internal/owner.ts`'s offers), labelled with the embed's
+  `AppEmbed` `label` — "Demo Apps" right after "Apps" — and draws its sheet
+  in its own tree, so the grid lists and switches the embed's apps. The
+  drawing button steps away while such a sheet is open. Offered only while
+  the embed's box has a size (a keep-alive tab behind another has none). A
+  `perTabSet` action has no outside `open` (tsc refuses it): one outside
+  opener cannot pick among tab sets. Where the embed draws the button itself
+  (the standalone website's demo), its Apps is the one Apps.
 - **App-scoped actions** — `PhoneActions.Action` `app` (an `AppRef`): offered
   only while that app is the focused one of the tab set drawing the button
   (Keyboard Party's Party settings).
@@ -120,12 +132,13 @@ nothing sits in the top-right corner over an app's header.
   - Contributes:
     - `Apps.Overlay` "Overlay" → `PhoneActionButton`
     - `ThemeEngine.FixedTheme` "Phone action button"
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/slot-render` ×4
     - `primitives/dom/viewport-insets` ×3
     - `primitives/css/coords` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
+    - `primitives/dom/element-size` ×2
     - `apps-core/chrome-theme.chromeTheme`
     - `apps-core/tabs.useTabs`
     - `apps-core.Apps`
@@ -138,7 +151,6 @@ nothing sits in the top-right corner over an app's header.
     - `primitives/css/text.Text`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/viewport-overlay.ViewportOverlay`
-    - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/embed.isChromelessDocument`

@@ -98,6 +98,7 @@ async function mountEmbedded(onLeave: (url: string) => void) {
               at: { app: "pages", route: "/" },
               onLeave,
               fillsPage: false,
+              label: "Test",
             }}
           >
             {children}

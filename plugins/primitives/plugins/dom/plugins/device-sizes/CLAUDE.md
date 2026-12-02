@@ -7,6 +7,7 @@
 - Description: The device screens equin is designed and checked at (DEVICE_SIZES: Phone 390×844, Phone landscape, Tablet, Laptop, Desktop, Wide — each a real device's screen in CSS pixels) and deviceSize(name). One list read by the prototype canvas, Compare and the action bar's phone window.
 - Cross-plugin:
   - Imported by:
+    - `apps-core/phone-actions`
     - `apps/prototypes/canvas`
     - `apps/prototypes/compare`
     - `apps/prototypes/files`

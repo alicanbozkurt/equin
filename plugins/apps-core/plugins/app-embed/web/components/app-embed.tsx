@@ -81,6 +81,9 @@ function useRefuseLeave(): AppEmbedLeave {
  *   floating chrome inside the tab state, resolved against the embed's box —
  *   the floating launcher, so an app that draws no brand of its own is not a
  *   dead end in a box with no rail or tab bar.
+ * - **Its name, `label`** ("Demo"): chrome the page draws for its own apps
+ *   and offers the embed's beside them names them by it (the phone ⋯ menu's
+ *   "Demo Apps").
  *
  * - **The keyboard, when it is the page.** An embed inside a bigger page does
  *   not take the keyboard when it mounts — the user moves into it by pointing
@@ -116,6 +119,7 @@ function useRefuseLeave(): AppEmbedLeave {
  * it opens on the composition's home app.
  */
 export function AppEmbed({
+  label,
   onLeave: onLeaveProp,
   fills,
   onTitleChange,
@@ -123,6 +127,12 @@ export function AppEmbed({
   place,
   ...at
 }: AppEmbedAt & {
+  /**
+   * What the user calls the embed's apps beside the page's own ("Demo"):
+   * where the page's chrome also offers the embed's (the phone ⋯ menu under
+   * equin's own frame), it names them so — "Demo Apps" beside "Apps".
+   */
+  label: string;
   onLeave?: AppEmbedLeave;
   /**
    * The embed is all the page shows — it takes the keyboard when it mounts:
@@ -168,6 +178,7 @@ export function AppEmbed({
   const embedded = useMemo<EmbeddedTabSet>(
     () => ({
       at: embeddedAt,
+      label,
       location,
       onLeave,
       fillsPage,
@@ -175,7 +186,15 @@ export function AppEmbed({
         ? { onLocationChange, browserTabUrl }
         : {}),
     }),
-    [embeddedAt, location, onLeave, fillsPage, onLocationChange, browserTabUrl],
+    [
+      embeddedAt,
+      label,
+      location,
+      onLeave,
+      fillsPage,
+      onLocationChange,
+      browserTabUrl,
+    ],
   );
   return (
     <TabsProvider embedded={embedded}>

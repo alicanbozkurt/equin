@@ -114,6 +114,7 @@ async function mountEmbedded() {
               at: { app: "story", route: "/" },
               onLeave: (url) => left.push(url),
               fillsPage: false,
+              label: "Test",
             }}
           >
             {children}

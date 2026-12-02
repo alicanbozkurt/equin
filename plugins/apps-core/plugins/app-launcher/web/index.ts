@@ -33,6 +33,9 @@ export default {
       label: "Apps",
       icon: symbol("apps"),
       component: AppsSheet,
+      // It switches the apps of the tab set it is drawn in: an embed under
+      // the page's button (the demo) offers its own ("Demo Apps").
+      perTabSet: true,
       // "Switch apps" points at the ⋯ on a phone, where no launcher is drawn.
       anchors: [appLauncherAnchor],
     }),

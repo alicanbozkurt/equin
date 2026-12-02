@@ -129,7 +129,7 @@ function mount(seed: string, late: boolean) {
       plugins={plugins}
       composition={{ id: "embed-echo", home: "one" }}
     >
-      <AppEmbed place={h.binding} />
+      <AppEmbed label="Test" place={h.binding} />
     </PluginProvider>,
   );
   return h;

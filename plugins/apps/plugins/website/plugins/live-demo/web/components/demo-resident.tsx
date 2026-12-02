@@ -177,6 +177,7 @@ function ResidentDemo({
           {/* Moving between the frame and the page remounts the embed (a
               new box), which reopens at its binding's place. */}
           <AppEmbed
+            label="Demo"
             place={target.place ?? framed}
             fills={page ? "viewport" : undefined}
             onTitleChange={claimTitle}

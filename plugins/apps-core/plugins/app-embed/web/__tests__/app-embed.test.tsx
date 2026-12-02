@@ -148,6 +148,7 @@ function mount({
   window.history.replaceState(null, "", "/host/page");
   const embed = (
     <AppEmbed
+      label="Test"
       app="emb"
       route="/c/one"
       onLeave={onLeave}
@@ -304,7 +305,7 @@ describe("<AppEmbed>", () => {
       component: () => (
         <>
           <PlaceProbe />
-          <AppEmbed fills="page" />
+          <AppEmbed label="Test" fills="page" />
         </>
       ),
     });
@@ -364,7 +365,7 @@ describe("<AppEmbed>", () => {
           plugins={[slotsPlugin, appsPlugin, otherPlugin]}
           composition={{ id: "app-embed-test", home: "emb" }}
         >
-          <AppEmbed fills="page" onTitleChange={onTitleChange} />
+          <AppEmbed label="Test" fills="page" onTitleChange={onTitleChange} />
         </PluginProvider>,
       );
       expect(onTitleChange.mock.calls.at(-1)).toEqual(["Embedded"]);

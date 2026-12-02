@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { afterOpen } from "@plugins/primitives/plugins/link-gesture/core";
-import { useActiveApp, useListedApps } from "@plugins/apps-core/web";
-import { useActivateApp } from "@plugins/apps-core/plugins/tabs/web";
+import { useListedApps } from "@plugins/apps-core/web";
+import { useActivateApp, useTabs } from "@plugins/apps-core/plugins/tabs/web";
 import type { PhoneActionSheetProps } from "@plugins/apps-core/plugins/phone-actions/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
@@ -41,8 +41,9 @@ const GRID_VIEW_OPTIONS: { icons: IconsViewOptions<AppRow> } = {
 /**
  * The phone action button's Apps sheet (`PhoneActions.Action` "apps"): every
  * listed app, in the rail's order, as the icons DataView — the same rows,
- * fields and tiles as the launcher's grid and Home's gallery — the current
- * app marked. A tile switches app exactly as the rail does and closes the
+ * fields and tiles as the launcher's grid and Home's gallery — the focused
+ * app of the tab set the sheet is drawn for marked (an embed's own, for its
+ * "Demo Apps"; never the page-wide active app). A tile switches app exactly as the rail does and closes the
  * sheet.
  */
 export function AppsSheet({ close }: PhoneActionSheetProps) {
@@ -56,7 +57,8 @@ export function AppsSheet({ close }: PhoneActionSheetProps) {
       }),
     [listed],
   );
-  const active = useActiveApp();
+  const { tabs, focusedTabId } = useTabs();
+  const activeId = tabs.find((t) => t.tabId === focusedTabId)?.appId;
   const activate = useActivateApp();
   return (
     <Stack gap="md">
@@ -74,7 +76,7 @@ export function AppsSheet({ close }: PhoneActionSheetProps) {
         viewOptions={GRID_VIEW_OPTIONS}
         toolbar={GRID_TOOLBAR}
         storageKey={PHONE_APPS_VIEW}
-        selectedRowId={active?.id}
+        selectedRowId={activeId}
         rowActivation={(row) => afterOpen(activate(row.entry), close)}
         emptyState="No apps."
       />

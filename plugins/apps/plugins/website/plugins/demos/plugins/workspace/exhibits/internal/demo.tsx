@@ -7,7 +7,11 @@ export default function AgentManagerDemoExhibit() {
   return (
     <div className="h-[720px] w-full">
       <DemoScope scenario={workspaceDemo}>
-        <AppEmbed app={workspaceDemo.app} route={workspaceDemo.route} />
+        <AppEmbed
+          label="Demo"
+          app={workspaceDemo.app}
+          route={workspaceDemo.route}
+        />
       </DemoScope>
     </div>
   );

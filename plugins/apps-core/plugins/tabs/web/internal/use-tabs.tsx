@@ -111,6 +111,11 @@ export interface TabsApi {
    * draw on the page (the phone action button) ranks its candidates by.
    */
   depth: number;
+  /**
+   * What the user calls this set's apps beside the page's own: an embedded
+   * set's {@link EmbeddedTabSet.label} ("Demo"); `undefined` for the page's.
+   */
+  label: string | undefined;
   tabs: Tab[];
   /**
    * The focused tab — `undefined` exactly when `tabs` is empty, which only a
@@ -772,6 +777,12 @@ export interface EmbeddedTabSet {
    * user moving into it — it waits for a pointer-down or a focus change.
    */
   fillsPage: boolean;
+  /**
+   * What the user calls this set's apps beside the page's own ("Demo"):
+   * chrome drawn for the page that also offers this set's (the phone ⋯
+   * menu's "Demo Apps" beside "Apps") names it so.
+   */
+  label: string;
 }
 
 /** What a host holds as an embedded set's location, read now (see {@link EmbeddedTabSet.location}). */
@@ -918,6 +929,7 @@ export function TabsProvider({
   const [page] = useState(() => embedded === undefined);
   const enclosing = useContext(TabsContext);
   const depth = enclosing === null ? 0 : enclosing.depth + 1;
+  const label = embedded?.label;
   const reactId = useId();
   const id = page ? PAGE_TAB_SET_ID : `embed:${reactId}`;
   const apps = Apps.App.useContributions();
@@ -1845,6 +1857,7 @@ export function TabsProvider({
       id,
       contained: !page,
       depth,
+      label,
       tabs,
       focusedTabId,
       titles,
@@ -1865,6 +1878,7 @@ export function TabsProvider({
       id,
       page,
       depth,
+      label,
       tabs,
       focusedTabId,
       titles,

@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import type { IconRef } from "@plugins/ui/plugins/icons/core";
 
 /**
  * Which tab set draws the page's one phone action button.
@@ -61,3 +62,90 @@ export function usePhoneButtonOwner(id: string | null, depth: number): boolean {
   const current = useSyncExternalStore(subscribe, ownerOf, () => null);
   return id !== null && current === id;
 }
+
+/**
+ * A bubble a tab set that does NOT draw the button offers on the one that
+ * does: an embed's own `perTabSet` action (its Apps), labelled with the
+ * embed's name ("Demo Apps"). The offering tab set draws its sheet in its own
+ * tree — so the grid switches ITS apps — and the drawing button only places
+ * the bubble, after its own action of the same id.
+ */
+export interface NestedOffer {
+  /** Unique on the page: the offering tab set's id and the action's. */
+  key: string;
+  /** The id of the action it is the embed's own of: placed after it. */
+  actionId: string;
+  label: string;
+  icon: IconRef;
+  /** Open the offer's sheet (drawn by the offering tab set). */
+  open: () => void;
+}
+
+const offers = new Map<string, readonly NestedOffer[]>();
+const NO_OFFERS: readonly NestedOffer[] = [];
+/** The tab sets with a phone sheet open (the drawing one's own, or an offered
+ *  one): one at a time — a sheet opening closes the others. */
+const openSheets = new Set<string>();
+/** Each offered list's identity, so a replaced list is a changed snapshot. */
+const listIds = new WeakMap<readonly NestedOffer[], string>();
+
+/** The offered lists' identities as a string: a list replaced (even by an
+ *  equal one) is a new snapshot, so no reader keeps a stale offer. */
+function offersKey(): string {
+  return [...offers.values()].map((list) => listIds.get(list)).join(",");
+}
+
+/**
+ * Offer tab set `id`'s bubbles on the button while mounted (memoize
+ * `list`: a new one replaces the offer).
+ */
+export function useOfferNested(id: string, list: readonly NestedOffer[]): void {
+  useEffect(() => {
+    if (list.length === 0) return;
+    listIds.set(list, crypto.randomUUID());
+    offers.set(id, list);
+    changed();
+    return () => {
+      offers.delete(id);
+      changed();
+    };
+  }, [id, list]);
+}
+
+/** Every bubble the other tab sets offer, in the order they offered. */
+export function useNestedOffers(): readonly NestedOffer[] {
+  const key = useSyncExternalStore(subscribe, offersKey, () => "");
+  // Read again when the key moves: the lists behind it are the ones it spells.
+  return useMemo(
+    () => (key === "" ? NO_OFFERS : [...offers.values()].flat()),
+    [key],
+  );
+}
+
+/** Say whether tab set `id` has a phone sheet open, while mounted. */
+export function useSheetOpen(id: string, open: boolean): void {
+  useEffect(() => {
+    if (!open) return;
+    openSheets.add(id);
+    changed();
+    return () => {
+      openSheets.delete(id);
+      changed();
+    };
+  }, [id, open]);
+}
+
+/** Whether a tab set other than `id` has a phone sheet open. */
+export function useOtherSheetOpen(id: string): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => [...openSheets].some((open) => open !== id),
+    () => false,
+  );
+}
+
+/**
+ * The drawing button's element, where an offered sheet hands focus back when
+ * it closes (the offering tab set draws the sheet, not the button).
+ */
+export const drawnButton: { current: HTMLElement | null } = { current: null };

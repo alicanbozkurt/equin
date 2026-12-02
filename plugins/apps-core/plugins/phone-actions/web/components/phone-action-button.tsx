@@ -33,7 +33,7 @@ import type {
   Contribution,
   SealContributions,
 } from "@plugins/framework/plugins/web-sdk/core";
-import { symbol } from "@plugins/ui/plugins/icons/core";
+import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { PhoneActions, type PhoneActionContribution } from "../slots";
 import {
@@ -45,7 +45,16 @@ import {
   type Viewport,
 } from "../internal/place";
 import { useTuckOnScroll } from "../internal/use-tuck-on-scroll";
-import { usePhoneButtonOwner } from "../internal/owner";
+import {
+  drawnButton,
+  useNestedOffers,
+  useOfferNested,
+  useOtherSheetOpen,
+  useSheetOpen,
+  usePhoneButtonOwner,
+  type NestedOffer,
+} from "../internal/owner";
+import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useDock, type DockPoint } from "../internal/dock";
 import { phoneActionsThemeScope } from "../internal/theme";
 import {
@@ -96,6 +105,17 @@ type Action = SealContributions<PhoneActionContribution>;
 
 const NO_ACTIONS: readonly Action[] = [];
 
+/** A bubble of the menu: one of the drawing tab set's own actions, or one
+ *  another tab set offers (`NestedOffer`). */
+interface Bubble {
+  key: string;
+  label: string;
+  icon: IconRef;
+  pick: () => void;
+  /** The drawing tab set's own action, rendered as its contribution. */
+  action?: Action;
+}
+
 /**
  * The phone action button, mounted at `Apps.Overlay` — by the page's layout
  * and by every `AppEmbed`: drawn only on a phone, never in a chromeless
@@ -106,14 +126,25 @@ const NO_ACTIONS: readonly Action[] = [];
  */
 export function PhoneActionButton() {
   const isPhone = useIsPhone();
-  const { id, depth } = useTabs();
+  const { id, depth, label } = useTabs();
   const candidate = isPhone && !isChromelessDocument();
   const owns = usePhoneButtonOwner(candidate ? id : null, depth);
-  if (!owns) return null;
-  return <PhoneActionHost />;
+  if (owns) return <PhoneActionHost />;
+  // An embed under the tab set drawing the button offers its own
+  // `perTabSet` actions there, named by the embed ("Demo Apps").
+  if (candidate && label !== undefined)
+    return <NestedPhoneActions tabSetId={id} label={label} />;
+  return null;
 }
 
-function PhoneActionHost() {
+/**
+ * The actions this tab set offers: the slot's, in its order, less those
+ * scoped to an app that is not its focused one.
+ */
+function useTabSetActions(): {
+  actions: readonly Action[];
+  focusedAppId: string | undefined;
+} {
   const order = useSlotOrder(PhoneActions.Action);
   const all: readonly Action[] = foldResource(order, {
     // Actions are offers: while their order is unknown there are none yet.
@@ -126,19 +157,30 @@ function PhoneActionHost() {
     },
     ready: (list) => list,
   });
-  // The focused app of the tab set drawing the button: its own actions join
-  // the shared ones, and it says how the button behaves (`phoneButton`).
+  // The focused app of the tab set: its own actions join the shared ones.
   const { tabs, focusedTabId } = useTabs();
   const focusedAppId = tabs.find((t) => t.tabId === focusedTabId)?.appId;
-  const entries = Apps.App.useContributions();
-  const mode: PhoneButtonMode | undefined = entries.find(
-    (e) => e.app.id === focusedAppId,
-  )?.phoneButton;
-  // Memoized: the outside open states are subscribed per list (below).
+  // Memoized: the outside open states are subscribed per list.
   const actions = useMemo(
     () => all.filter((a) => a.app === undefined || a.app.id === focusedAppId),
     [all, focusedAppId],
   );
+  return { actions, focusedAppId };
+}
+
+function PhoneActionHost() {
+  const { actions, focusedAppId } = useTabSetActions();
+  const { id: tabSetId } = useTabs();
+  // The focused app of the tab set drawing the button says how the button
+  // behaves (`phoneButton`).
+  const entries = Apps.App.useContributions();
+  const mode: PhoneButtonMode | undefined = entries.find(
+    (e) => e.app.id === focusedAppId,
+  )?.phoneButton;
+  // What embeds under this tab set offer (their Apps): placed after this
+  // set's own action of the same id, else at the end.
+  const offers = useNestedOffers();
+  const nestedOpen = useOtherSheetOpen(tabSetId);
   const vp = useViewport();
   const dock = useDock();
   // The sheet the user opened from a bubble. An action whose open state lives
@@ -182,6 +224,7 @@ function PhoneActionHost() {
   const [fabEl, setFabEl] = useState<HTMLElement | null>(null);
   const setFab = useCallback((el: HTMLElement | null) => {
     fabRef.current = el;
+    drawnButton.current = el;
     setFabEl(el);
   }, []);
   // While the on-screen keyboard is up the user is typing: the button steps
@@ -198,7 +241,28 @@ function PhoneActionHost() {
     else if (pickedId === action.id) setPickedId(null);
     action.open?.setOpen(open);
   };
-  const away = openSheet !== null || typing;
+  // One sheet at a time: this one open (an outside open, Wish) closes an
+  // embed's offered one.
+  useSheetOpen(tabSetId, openSheet !== null);
+  const away = openSheet !== null || nestedOpen || typing;
+  const bubbles: Bubble[] = [];
+  const placed = new Set<string>();
+  for (const action of actions) {
+    bubbles.push({
+      key: action.id,
+      label: action.label,
+      icon: action.icon,
+      pick: () => setSheetOpen(action, true),
+      action,
+    });
+    for (const offer of offers)
+      if (offer.actionId === action.id) {
+        bubbles.push(offerBubble(offer));
+        placed.add(offer.key);
+      }
+  }
+  for (const offer of offers)
+    if (!placed.has(offer.key)) bubbles.push(offerBubble(offer));
   if (vp === null || actions.length === 0 || mode === "hidden") return null;
   return (
     <Theme name={phoneActionsThemeScope} surface="none">
@@ -207,9 +271,8 @@ function PhoneActionHost() {
         vp={vp}
         dock={dock}
         held={mode === "held"}
-        actions={actions}
+        bubbles={bubbles}
         away={away}
-        onPick={(action) => setSheetOpen(action, true)}
       />
       {/* The anchors sit on the button only while it is shown (away, it keeps
           its box at scale 0, which the anchor registry would count as drawn).
@@ -246,6 +309,89 @@ function PhoneActionHost() {
         </BottomSheet>
       ))}
     </Theme>
+  );
+}
+
+function offerBubble(offer: NestedOffer): Bubble {
+  return {
+    key: offer.key,
+    label: offer.label,
+    icon: offer.icon,
+    pick: offer.open,
+  };
+}
+
+/**
+ * An embedded tab set under the one drawing the button (the demo on main's
+ * `/about/demo`): it offers its `perTabSet` actions on that button, each
+ * labelled `<label> <action>` ("Demo Apps"), and draws their sheets here, in
+ * its own tree — so the Apps grid lists and switches the embed's apps. Offered
+ * only while the embed has a box (a keep-alive tab behind another has none).
+ */
+function NestedPhoneActions({
+  tabSetId,
+  label,
+}: {
+  tabSetId: string;
+  label: string;
+}) {
+  const { actions: all } = useTabSetActions();
+  const actions = useMemo(() => all.filter((a) => a.perTabSet === true), [all]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  // The embed's box (`data-app-embed`, its frame): a zero box is not shown.
+  const [markerRef, shown] = useElementSize(
+    (s) => s.width > 0 && s.height > 0,
+    (el: HTMLSpanElement) => el.closest("[data-app-embed]"),
+  );
+  const offers = useMemo(
+    (): readonly NestedOffer[] =>
+      shown
+        ? actions.map((a) => ({
+            key: `${tabSetId}:${a.id}`,
+            actionId: a.id,
+            label: `${label} ${a.label}`,
+            icon: a.icon,
+            open: () => setOpenId(a.id),
+          }))
+        : [],
+    [shown, actions, tabSetId, label],
+  );
+  useOfferNested(tabSetId, offers);
+  // The sheet closes for good — never to pop up again by itself later — once
+  // the embed is not shown (a keep-alive tab behind another), its action is
+  // no longer offered (its app lost focus), or another sheet opens.
+  const otherOpen = useOtherSheetOpen(tabSetId);
+  const openSheet = actions.find((a) => a.id === openId);
+  if (openId !== null && (!shown || openSheet === undefined || otherOpen))
+    setOpenId(null);
+  useSheetOpen(
+    tabSetId,
+    openId !== null && shown && openSheet !== undefined && !otherOpen,
+  );
+  return (
+    <>
+      <span ref={markerRef} hidden />
+      <Theme name={phoneActionsThemeScope} surface="none">
+        {actions.map((action) => (
+          <BottomSheet
+            key={action.id}
+            title={`${label} ${action.label}`}
+            open={openSheet?.id === action.id}
+            onOpenChange={(open) => {
+              if (!open) setOpenId(null);
+            }}
+            finalFocus={drawnButton}
+            padding="lg"
+          >
+            {renderIsolated(
+              PhoneActions.Action,
+              action as unknown as Contribution,
+              { close: () => setOpenId(null) },
+            )}
+          </BottomSheet>
+        ))}
+      </Theme>
+    </>
   );
 }
 
@@ -286,9 +432,8 @@ function Fab({
   vp,
   dock,
   held,
-  actions,
+  bubbles,
   away,
-  onPick,
 }: {
   ref: (el: HTMLElement | null) => void;
   vp: Viewport;
@@ -296,9 +441,8 @@ function Fab({
   dock: DockPoint | null;
   /** Opens only after a {@link HOLD_MS} press (the focused app asked). */
   held: boolean;
-  actions: readonly Action[];
+  bubbles: readonly Bubble[];
   away: boolean;
-  onPick: (action: Action) => void;
 }) {
   const [place, setPlace] = useFabPlace();
   const [open, setOpen] = useState(false);
@@ -362,7 +506,7 @@ function Fab({
         )}
         onClick={closeMenu}
       />
-      {actions.map((action, i) => {
+      {bubbles.map((bubble, i) => {
         // Fanned toward the open side: down from a button in the top half,
         // up from one in the bottom half.
         const dy =
@@ -371,7 +515,7 @@ function Fab({
         const x = onRight
           ? { end: vp.w - cx - BUBBLE / 2 }
           : { start: cx - BUBBLE / 2 };
-        const bubble = (
+        const disc = (
           <Center
             key="bubble"
             as="span"
@@ -380,7 +524,7 @@ function Fab({
               "size-[46px] rounded-full bg-popover text-popover-foreground shadow-[0_6px_18px_#0008]",
             )}
           >
-            <Icon icon={action.icon} className="size-5" />
+            <Icon icon={bubble.icon} className="size-5" />
           </Center>
         );
         const label = (
@@ -392,19 +536,17 @@ function Fab({
               "rounded-md bg-popover whitespace-nowrap text-popover-foreground shadow-[0_6px_18px_#0008]",
             )}
           >
-            {action.label}
+            {bubble.label}
           </Text>
         );
-        return renderAsContribution(
-          PhoneActions.Action,
-          action,
+        const button = (
           <Stack
-            key={action.id}
+            key={bubble.key}
             as="button"
             direction="row"
             gap="sm"
             align="center"
-            aria-label={action.label}
+            aria-label={bubble.label}
             tabIndex={open ? 0 : -1}
             className={cn(
               placedClasses(),
@@ -419,14 +561,17 @@ function Fab({
             }}
             onClick={() => {
               setOpen(false);
-              onPick(action);
+              bubble.pick();
             }}
           >
             {/* The label on the inner side: after the bubble on the left
                 edge, before it on the right. */}
-            {onRight ? [label, bubble] : [bubble, label]}
-          </Stack>,
+            {onRight ? [label, disc] : [disc, label]}
+          </Stack>
         );
+        return bubble.action
+          ? renderAsContribution(PhoneActions.Action, bubble.action, button)
+          : button;
       })}
       {held && (
         // A tap on a `held` button says how to open it, on its inner side.

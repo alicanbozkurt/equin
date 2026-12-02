@@ -16791,12 +16791,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Apps.Overlay` "Overlay" → `PhoneActionButton`
           - `ThemeEngine.FixedTheme` "Phone action button"
-        - Uses: 31 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
+        - Uses: 32 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
           - `primitives/slot-render` ×4
           - `primitives/dom/viewport-insets` ×3
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
+          - `primitives/dom/element-size` ×2
           - `apps-core/chrome-theme.chromeTheme`
           - `apps-core/tabs.useTabs`
           - `apps-core.Apps`
@@ -16809,7 +16810,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text.Text`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/viewport-overlay.ViewportOverlay`
-          - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/input-mode.useIsPhone`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`
@@ -37961,14 +37961,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 221 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 222 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×70
               - `primitives` ×32
               - `conversations` ×26
               - `page` ×26
               - `debug` ×11
               - `tasks` ×9
-              - `apps-core` ×6
+              - `apps-core` ×7
               - `framework` ×4
               - `active-data` ×3
               - `companions` ×3
@@ -59395,6 +59395,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`device-sizes`** — The device screens equin is designed and checked at (DEVICE_SIZES: Phone 390×844, Phone landscape, Tablet, Laptop, Desktop, Wide — each a real device's screen in CSS pixels) and deviceSize(name). One list read by the prototype canvas, Compare and the action bar's phone window.
           - Cross-plugin:
             - Imported by:
+              - `apps-core/phone-actions`
               - `apps/prototypes/canvas`
               - `apps/prototypes/compare`
               - `apps/prototypes/files`

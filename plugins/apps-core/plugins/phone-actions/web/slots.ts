@@ -33,7 +33,7 @@ export interface PhoneActionOpenState {
   present: () => () => void;
 }
 
-export interface PhoneActionContribution {
+interface PhoneActionFields {
   id: string;
   /** The bubble's label, and the sheet's accessible title. */
   label: string;
@@ -58,12 +58,32 @@ export interface PhoneActionContribution {
    * for an element a phone never shows.
    */
   anchors?: readonly HintTarget[];
-  /**
-   * Where the sheet's open state lives, when something besides the bubble
-   * opens it. Omitted: the button keeps it (only the bubble opens the sheet).
-   */
-  open?: PhoneActionOpenState;
 }
+
+export type PhoneActionContribution = PhoneActionFields &
+  (
+    | {
+        perTabSet?: false;
+        /**
+         * Where the sheet's open state lives, when something besides the
+         * bubble opens it. Omitted: the button keeps it (only the bubble
+         * opens the sheet).
+         */
+        open?: PhoneActionOpenState;
+      }
+    | {
+        /**
+         * The action acts on the tab set it is drawn in (Apps switches that
+         * set's apps). An embedded tab set (an `AppEmbed`, the demo) under
+         * the one drawing the button offers its own beside it, named by the
+         * embed's `label` ("Demo Apps" after "Apps"), its sheet drawn in the
+         * embed. Its sheet opens from its bubble only: the open state an
+         * outside opener would reach has one sheet, not one per tab set.
+         */
+        perTabSet: true;
+        open?: never;
+      }
+  );
 
 /** A mark drawn at the button's corner; see `PhoneActions.Badge`. */
 export interface PhoneBadgeContribution {
