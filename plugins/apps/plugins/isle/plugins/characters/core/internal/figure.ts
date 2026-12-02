@@ -451,6 +451,13 @@ function frontFigure(
   const depth = (quarter ? DEPTH * QUARTER_DEPTH : DEPTH) * dirSign;
   // the arms swing less wide than the legs step: at the legs' share the elbows stuck out
   const armAcross = across * 0.7;
+  // turned a quarter, the shoulder line turns with the body: one shoulder is nearer the viewer
+  // (lower on screen, its arm over the torso), the other behind (higher, its arm under the torso).
+  // Heading right and toward the viewer the near one is on the left; heading away, on the right.
+  // With both arms drawn alike on a square-on body, the arm swinging back read as reaching
+  // across the belly: they flapped in and out together.
+  const nearArm = quarter ? (back ? 1 : 0) : null;
+  const SHOULDER_DROP = 0.8;
   const kneeShown = quarter ? QUARTER_KNEE : KNEE_SHOWN;
   const turned = quarter ? QUARTER_WIDTH : 1;
   const hipW = 2.9 * w * turned;
@@ -495,7 +502,10 @@ function frontFigure(
   ];
   const shAt = (i: number): Point => [
     (i ? 1 : -1) * shW,
-    sh[1] - (i ? 1 : -1) * tilt * shW * 0.8 + 1,
+    sh[1] -
+      (i ? 1 : -1) * tilt * shW * 0.8 +
+      1 +
+      (nearArm === null ? 0 : i === nearArm ? SHOULDER_DROP : -SHOULDER_DROP),
   ];
   // both legs (and the seat of the trousers) are ONE shape under one outline: no ring at the hips, knees or ankles
   const legSegs = (i: number) => {
@@ -579,37 +589,45 @@ function frontFigure(
     const s0 = shAt(i);
     const side = i ? 1 : -1;
     const z = Math.sin(ar.a) * U * dirSign; // + toward viewer
-    // an arm swings along the heading too: across the screen in a three-quarter view
+    const zy = quarter ? 0.3 * QUARTER_DEPTH : 0.3;
+    // square-on, an elbow goes out as the arm swings (all the swing shows of itself there);
+    // turned a quarter, the swing shows across the screen instead
+    const out = quarter ? 0.3 : 0.6 + Math.abs(ar.a) * 0.4;
+    const el = quarter ? ar.el * 0.8 : ar.el;
     const e: Point = [
-      s0[0] +
-        side * (0.6 + Math.abs(ar.a) * 0.4) +
-        Math.sin(ar.a) * U * armAcross,
-      s0[1] + Math.cos(ar.a) * U * 0.95 + z * 0.3,
+      s0[0] + side * out + Math.sin(ar.a) * U * armAcross,
+      s0[1] + Math.cos(ar.a) * U * 0.95 + z * zy,
     ];
-    const fz = Math.sin(ar.a + ar.el) * F * dirSign;
+    const fz = Math.sin(ar.a + el) * F * dirSign;
     const hd: Point = [
-      e[0] - side * 0.3 * (1 + ar.el) + Math.sin(ar.a + ar.el) * F * armAcross,
-      e[1] + Math.cos(ar.a + ar.el) * F * 0.95 + fz * 0.3,
+      e[0] -
+        (quarter ? 0 : side * 0.3 * (1 + ar.el)) +
+        Math.sin(ar.a + el) * F * armAcross,
+      e[1] + Math.cos(ar.a + el) * F * 0.95 + fz * zy,
     ];
+    // the arm behind the body is a little darker, as the far arm is in the side view
+    const far = nearArm !== null && i !== nearArm;
+    const sk = far ? mix(skin, -0.12) : skin;
+    const tp = far ? mix(L.top, -0.12) : L.top;
     const bare = L.sleeve === "short" || L.sleeve === "rolled";
     const m = L.sleeve === "short" ? 0.5 : 0.88;
     const rt: Point = [s0[0] - side * 0.35, s0[1] + 0.8]; // the arm's root sits inside the shoulder: a rounded deltoid
     const end: Point = [rt[0] + (e[0] - rt[0]) * m, rt[1] + (e[1] - rt[1]) * m];
     const segs: Seg[] = [
-      { p: ell(hd[0], hd[1] + 1, 1.4, 1.75), c: skin },
+      { p: ell(hd[0], hd[1] + 1, 1.4, 1.75), c: sk },
       {
         p: capsule(e[0], e[1], hd[0], hd[1], 1.8 * w, 1.3 * w),
-        c: bare ? skin : L.top,
+        c: bare ? sk : tp,
       },
       {
         p: capsule(rt[0], rt[1], e[0], e[1], 2.2 * w, 1.8 * w),
-        c: bare ? skin : L.top,
+        c: bare ? sk : tp,
       },
     ];
     if (bare)
       segs.push({
         p: capsule(rt[0], rt[1], end[0], end[1], 2.3 * w, 2.15 * w),
-        c: L.top,
+        c: tp,
       });
     limb(g, segs, {
       off: 0.7,
@@ -637,8 +655,11 @@ function frontFigure(
     [s0[0] - 0.2, s0[1] + 4],
   ];
   const torsoP = smooth(bodyFB);
-  // seen from behind, the arms hang in front of the body: painted first, under the legs and the back
-  const arms = back ? [drawArmFB(0, torsoP), drawArmFB(1, torsoP)][1]! : null;
+  // seen from behind, the arms hang in front of the body: painted first, under the legs and the
+  // back; turned a quarter, only the arm of the far shoulder is
+  const hands: Point[] = [];
+  const under = nearArm === null ? (back ? [0, 1] : []) : [1 - nearArm];
+  for (const i of under) hands[i] = drawArmFB(i, torsoP);
   drawLegsFB();
   if (L.skirt) {
     const hem = hipY + 13 * h;
@@ -753,7 +774,11 @@ function frontFigure(
       L.shawl,
       { off: 1 },
     );
-  const h1 = arms ?? [drawArmFB(0, torsoP), drawArmFB(1, torsoP)][1]!;
+  for (const i of [0, 1])
+    if (!under.includes(i)) hands[i] = drawArmFB(i, torsoP);
+  // what is carried hangs from the right hand; turned a quarter, from the hand that shows
+  const h1 = hands[nearArm ?? 1];
+  if (!h1) throw new Error("characters: a gait has two arms");
   limb(
     g,
     [

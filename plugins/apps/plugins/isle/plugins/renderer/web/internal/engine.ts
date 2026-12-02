@@ -2724,7 +2724,9 @@ export class IsleEngine {
       hero.x += mx;
       hero.y += my;
       hero.phase += groundDistance(mx, my);
-      turn(Math.atan2(my, mx));
+      // walking, it faces where it goes at once: eased, it kept the old view for a few frames
+      // of the new heading and slid (the turn's cross-fade is the smoothing)
+      hero.facing = Math.atan2(my, mx);
     } else {
       // pushing into a wall: turn to it, stand
       turn(Math.atan2(uy, ux));
@@ -3928,11 +3930,8 @@ export class IsleEngine {
         hero.y += (ey / L) * step;
         hero.phase += sp * dt;
       }
-      if (L > 0.5) {
-        let d = Math.atan2(ey, ex) - hero.facing;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        hero.facing += d * Math.min(1, dt * 14);
-      }
+      // (at once, as in keyWalk)
+      if (L > 0.5) hero.facing = Math.atan2(ey, ex);
       hero.walking = true;
       hero.speed = sp;
       if (!hero.path.length) {
@@ -4201,7 +4200,8 @@ export class IsleEngine {
     v.x += (ex / L) * step;
     v.y += (ey / L) * step;
     v.phase += groundDistance((ex / L) * step, (ey / L) * step);
-    this.turnTo(v, ex, ey, dt * 8);
+    // at once, as the hero does: walking, a view must be the heading's
+    this.turnTo(v, ex, ey, 1);
   }
 
   private turnTo(v: Walker, dx: number, dy: number, k: number): void {
