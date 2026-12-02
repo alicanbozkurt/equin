@@ -20,6 +20,7 @@ import {
   type VirtualItem,
 } from "@tanstack/react-virtual";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { useRowFold } from "@plugins/primitives/plugins/virtual-rows/plugins/row-fold/web";
@@ -296,14 +297,17 @@ export function useVirtualRows<T>({
   );
 
   // Resolve the scroll container and the region's offset within it once mounted
-  // (refs are attached by layout-effect time). A layout effect runs before
+  // (refs are attached by layout-effect time) and the page's stylesheet applies
+  // (before it, no ancestor scrolls yet: a tab loaded in the background mounts
+  // first, and the container would be the document). A layout effect runs before
   // paint, so the windowed rows appear without a blank frame. Everything the
   // window needs is measured here, in one layout read, and set in one batch:
   // the next commit draws the final window (the margin's items too — the
   // resize observer's first measure, below, then changes nothing).
+  const styled = usePageStylesApplied();
   useLayoutEffect(() => {
     const sizer = measureRef.current;
-    if (!sizer) return;
+    if (!sizer || !styled) return;
     const parent = findScrollParent(sizer);
     setScroller({
       el: parent,
@@ -316,9 +320,9 @@ export function useVirtualRows<T>({
         parent.scrollTop,
     );
     setMarginItems(items);
-    // Mount only: later changes are the resize observer's (below).
+    // Mount only (once styled): later changes are the resize observer's (below).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the items the mount measured the margin for; every later items change is re-measured by the observer
-  }, []);
+  }, [styled]);
 
   // The region's offset moves whenever content ABOVE it changes height — with
   // the rows (a paged list's far pages swapped for a placeholder before it,

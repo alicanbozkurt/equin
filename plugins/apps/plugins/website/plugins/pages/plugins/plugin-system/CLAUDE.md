@@ -58,11 +58,10 @@ exactly as the prototype's script owned its page. Never let React re-render it.
 
 - `internal/scroll.ts` — the scroll skeleton: the page's measures (`--screen`,
   `--ps-head`), scroll → p, the cards' lit state, the chapter strip. Everything
-  scrolls inside the PANE: reads go through the pane's scroll container,
-  never `window`. That container is never trusted from one look at mount (a
-  tab reloaded in the background mounts before its styles apply, when no
-  ancestor scrolls yet): it is looked up again on resize, and the ancestor a
-  scroll event comes from is adopted (`e2e/late-styles-scroll.ts`).
+  scrolls inside the PANE: reads go through the pane's scroll container
+  (`findScrollParent`), never `window`. The skeleton mounts once the page's
+  stylesheet applies (`dom/page-styles`): a tab reloaded in the background
+  mounts before it, when no ancestor scrolls yet (`e2e/late-styles-scroll.ts`).
 - `internal/world.ts` — the city, generated once from a fixed seed: the
   terraced ground, the towers (a few shapes, Mail as the first app, the Agent
   manager in the middle), the sub-systems of the foundation, the standalone
@@ -121,6 +120,7 @@ Analytics: each chapter card records `section_reach` as `plugin-system/<key>`
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/in-view.createInViewWatcher`
+    - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/pane.defineRoute`
     - `primitives/pane.Pane`

@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { observeSectionReach } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/web";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { WebsiteHero } from "@plugins/apps/plugins/website/plugins/shell/web";
 import { AnimationHost } from "@plugins/reports/plugins/render-loop/web";
@@ -28,10 +29,13 @@ import "./plugin-system-zoom.css";
 export function PluginSystemZoom() {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<PluginSystemScroll | null>(null);
+  // the pane's scroll container is decided by the page's styles: mount once they apply (a tab loaded in the
+  // background mounts first, when no ancestor scrolls yet)
+  const styled = usePageStylesApplied();
 
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || !styled) return;
     const scroll = mountPluginSystemScroll(root);
     scrollRef.current = scroll;
     const cards = [...root.querySelectorAll<HTMLElement>(".psys-card")];
@@ -43,15 +47,16 @@ export function PluginSystemZoom() {
       for (const stop of reach) stop();
       scroll.dispose();
     };
-  }, []);
+  }, [styled]);
 
   // the pane's viewport is the page's "screen", and the page's height moves the cards: refit on either
   useResizeObserver(
     () =>
-      rootRef.current
+      rootRef.current && styled
         ? [findScrollParent(rootRef.current), rootRef.current]
         : null,
     () => scrollRef.current?.resize(),
+    { deps: [styled] },
   );
 
   return (

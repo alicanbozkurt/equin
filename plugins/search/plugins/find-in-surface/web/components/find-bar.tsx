@@ -28,6 +28,7 @@ import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import {
   focusElement,
@@ -193,6 +194,9 @@ export function FindBar({ label }: FindBarProps) {
   const focusNext = useRef(false);
   const rootRef = useLatestRef(root);
   const paintKey = useMemo(() => Symbol("find-bar"), []);
+  // The bar is kept open across a reload, so its reads can run at mount: the scroller is decided by the
+  // page's styles, and none is known before they apply.
+  const styled = usePageStylesApplied();
   const claimant = useMemo<FindClaimant>(
     () => ({ root: () => rootRef.current, bar: () => barRef.current }),
     [rootRef],
@@ -214,7 +218,7 @@ export function FindBar({ label }: FindBarProps) {
   // Read the matches, and read them again whenever the region's DOM changes
   // (an edit, a line woken into its editor, a toggle opened).
   useEffect(() => {
-    if (!root || !state.open) {
+    if (!root || !state.open || !styled) {
       setFound(NOTHING);
       return;
     }
@@ -247,14 +251,14 @@ export function FindBar({ label }: FindBarProps) {
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [root, state.open, state.query, options, setFound]);
+  }, [root, state.open, state.query, options, setFound, styled]);
 
   // Paint, bring the current match into view when the reader moved to it, and
   // place the marks.
   useLayoutEffect(() => {
     const active = found.ranges[found.active] ?? null;
     paintMatches(paintKey, { matches: found.ranges, active });
-    if (!root || found.ranges.length === 0) {
+    if (!root || !styled || found.ranges.length === 0) {
       setTicks(null);
       return;
     }
@@ -278,7 +282,7 @@ export function FindBar({ label }: FindBarProps) {
         active: i === found.active,
       })),
     });
-  }, [found, root, paintKey, setTicks]);
+  }, [found, root, paintKey, setTicks, styled]);
   useEffect(() => () => clearMatches(paintKey), [paintKey]);
 
   useEffect(() => {

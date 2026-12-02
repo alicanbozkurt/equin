@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { pageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { findScrollParent } from "./internal/find-scroll-parent";
 import { findViewAnchor } from "./internal/view-anchor";
 import { bottomPinOf } from "./internal/bottom-pin";
@@ -103,6 +104,8 @@ export class KeepAnchorAcross extends Component<
     const { anchorAttr, weakAttr } = this.props;
     const container = this.host;
     if (container === null || !container.isConnected) return null;
+    // before the stylesheet applies nothing has a box: no reader position to keep
+    if (!pageStylesApplied()) return null;
     const scroller = findScrollParent(container);
     const repin = bottomPinOf(scroller);
     if (repin !== undefined) return { kind: "bottom", repin };

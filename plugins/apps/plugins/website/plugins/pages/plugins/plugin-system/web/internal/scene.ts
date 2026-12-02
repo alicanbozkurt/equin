@@ -44,8 +44,8 @@ export interface ScenePalette {
 export interface SceneOptions {
   /** The stage: an empty box the scene fills (a canvas, and the labels over it). */
   stage: HTMLElement;
-  /** The pane's scroll container, as it is now: pointer and click count only over it. */
-  scroller(): HTMLElement;
+  /** The pane's scroll container: pointer and click are read from it. */
+  scroller: HTMLElement;
   palette: ScenePalette;
   /** How far below the scroller's top the header and the chapter strip reach: the pointer is not read there. */
   coveredTop(): number;
@@ -147,7 +147,7 @@ const BUILD_AT = spanOf("standalone")[0] - BUILD_LIGHT;
 const BUILD_END = pointOf("personal-os") - BUILD_LIGHT;
 
 export function mountScene(opts: SceneOptions): Scene {
-  const { stage, palette } = opts;
+  const { stage, scroller, palette } = opts;
   const world = buildWorld();
   const { blocks, towers, systems, builds, studs } = world;
   const AM = world.agent;
@@ -545,7 +545,7 @@ export function mountScene(opts: SceneOptions): Scene {
     const r = stage.getBoundingClientRect();
     const top = Math.max(
       r.top,
-      opts.scroller().getBoundingClientRect().top + opts.coveredTop(),
+      scroller.getBoundingClientRect().top + opts.coveredTop(),
     );
     mouse =
       e.pointerType === "touch" ||
@@ -562,9 +562,7 @@ export function mountScene(opts: SceneOptions): Scene {
   let ring: Ring | null = null;
   const onClick = (e: MouseEvent) => {
     if (calm) return;
-    if (!(e.target instanceof Element) || !opts.scroller().contains(e.target))
-      return;
-    if (e.target.closest("a, button")) return;
+    if (e.target instanceof Element && e.target.closest("a, button")) return;
     const r = stage.getBoundingClientRect();
     const n = pickBlock(e.clientX - r.left, e.clientY - r.top);
     if (n < 0) return;
@@ -577,10 +575,9 @@ export function mountScene(opts: SceneOptions): Scene {
       set: hovKey ? hovTest : (o) => o === b,
     };
   };
-  // read on the document, so they never depend on which element the scroll container turned out to be
-  document.addEventListener("pointermove", onMove, { passive: true });
-  document.documentElement.addEventListener("pointerleave", onLeave);
-  document.addEventListener("click", onClick);
+  scroller.addEventListener("pointermove", onMove, { passive: true });
+  scroller.addEventListener("pointerleave", onLeave);
+  scroller.addEventListener("click", onClick);
 
   const QC = [0, 0, 0, 0, 0, 0, 0, 0];
   // the nearest brick whose silhouette holds the point: the last one in draw order
@@ -1157,9 +1154,9 @@ export function mountScene(opts: SceneOptions): Scene {
       document.removeEventListener("visibilitychange", setRunning);
       running = false;
       cancelAnimationFrame(raf);
-      document.removeEventListener("pointermove", onMove);
-      document.documentElement.removeEventListener("pointerleave", onLeave);
-      document.removeEventListener("click", onClick);
+      scroller.removeEventListener("pointermove", onMove);
+      scroller.removeEventListener("pointerleave", onLeave);
+      scroller.removeEventListener("click", onClick);
       stage.style.cursor = "";
       gl.dispose();
       canvas.remove();

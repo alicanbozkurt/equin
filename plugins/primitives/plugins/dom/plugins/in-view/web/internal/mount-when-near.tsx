@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { createInViewWatcher } from "./in-view";
 
 export type MountWhenNearProps = {
@@ -53,8 +54,11 @@ export function MountWhenNear({
 }: MountWhenNearProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
+  // the scroller is decided by the page's styles: none is known before they apply
+  const styled = usePageStylesApplied();
 
   useEffect(() => {
+    if (!styled) return;
     if (near) return;
     const box = boxRef.current;
     if (box === null) return;
@@ -74,7 +78,7 @@ export function MountWhenNear({
     );
     watcher.observe(box);
     return () => watcher.disconnect();
-  }, [near, rootMargin, scrollRoot]);
+  }, [near, rootMargin, scrollRoot, styled]);
 
   return <div ref={boxRef}>{near ? children : fallback}</div>;
 }

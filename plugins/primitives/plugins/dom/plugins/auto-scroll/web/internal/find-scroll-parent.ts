@@ -1,3 +1,5 @@
+import { pageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
+
 const SCROLLABLE_OVERFLOW = new Set(["auto", "scroll", "overlay"]);
 
 export interface FindScrollParentOptions {
@@ -30,11 +32,23 @@ export interface FindScrollParentOptions {
  * hosting a scroll consumer.
  *
  * Falls back to the document scroller, so a caller is never left with nothing.
+ *
+ * Throws {@link ScrollParentUnknownError} while the page's stylesheet has not
+ * applied yet (`dom/page-styles`): no `overflow` rule applies then, so the walk
+ * would answer the document — a valid-looking scroller that never scrolls (the
+ * website's plugin-system page froze in a tab reloaded in the background,
+ * 2026-12-01). A caller that may run then (at mount, in a layout effect, in a
+ * snapshot) waits: `usePageStylesApplied()` in its effect's deps, or
+ * `whenPageStylesApplied`. One reading on a user's input never meets it — the
+ * page shows nothing to act on until the stylesheet applies.
  */
 export function findScrollParent(
   el: HTMLElement | null,
   opts?: FindScrollParentOptions,
 ): HTMLElement {
+  // No flaw: computed styles have no answer before the stylesheet applies, and a sync read cannot wait;
+  // callers that may run then wait on page-styles (see above).
+  if (!pageStylesApplied()) throw new ScrollParentUnknownError();
   const axis = opts?.axis ?? "y";
   let node = el?.parentElement ?? null;
   while (node) {
@@ -56,4 +70,14 @@ function overflows(node: HTMLElement, axis: "y" | "x"): boolean {
   return axis === "y"
     ? node.scrollHeight > node.clientHeight
     : node.scrollWidth > node.clientWidth;
+}
+
+/** {@link findScrollParent} was asked before the page's stylesheet applied. */
+export class ScrollParentUnknownError extends Error {
+  constructor() {
+    super(
+      "findScrollParent: the page's stylesheet has not applied yet, so no ancestor scrolls yet and the answer would be the document. Wait for it: usePageStylesApplied() in the effect's deps, or whenPageStylesApplied (primitives/dom/page-styles).",
+    );
+    this.name = "ScrollParentUnknownError";
+  }
 }

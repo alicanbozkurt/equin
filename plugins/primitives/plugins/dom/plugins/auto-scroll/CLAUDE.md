@@ -27,7 +27,11 @@ that wants it. Today that is six roles:
   under `KeepScrollScope` (every `PaneScroll` opens one per pane instance)
 - **scroll carried to a clone** — `cloneWithScroll` (a stand-in drawn while
   React removes the original, e.g. a miller column fading out)
-- **scroll-container discovery** — `findScrollParent`
+- **scroll-container discovery** — `findScrollParent`. It throws
+  `ScrollParentUnknownError` while the page's stylesheet has not applied
+  (`dom/page-styles`): no ancestor scrolls yet and the answer would be the
+  document. A caller that may run then (mount, layout effect, snapshot) waits
+  with `usePageStylesApplied()` in its deps or `whenPageStylesApplied`.
 - **the browser's fragment hold released when the reader acts** — `BrowserHoldRelease`
   (mounted once at `Core.Root`; see below)
 
@@ -307,7 +311,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
 
 ## Plugin reference
 
-- Description: The scroll-owning primitive: the one sanctioned home for driving a scroll container. Stick-to-bottom streaming (useStickyScroll + JumpToBottomButton; content stamped FOLLOW_MOTION_ATTR is followed frame by frame while it animates), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), scroll kept across a wholesale DOM swap (KeepScrollAcross, or restoreScrollOffset from a caller's own snapshot), the reader's anchor kept on screen across a commit that resizes content above it (KeepAnchorAcross), an element kept at its screen position across a re-layout (keepInPlace), a deep copy that keeps its scroll offsets (cloneWithScroll, for a stand-in drawn while content leaves, or — visibleOnly — a picture of only what shows), an inner scroller's offset kept across a page reload (useScrollAcrossReload, or useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — put back as async content arrives until reached or the reader takes over) and across an unloaded subtree's revival (ScrollRevival: an in-app tab mounted again), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep: kept by whatever keeps its offset, transient, a follower, or unkept — and two live scrollers keeping under one key throw), the shared findScrollParent discovery, and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (WebKit re-reveals a #id / text-fragment target after every layout until the DOCUMENT is scrolled, which an inner scroller never is: an animated page pulled the reader back on every frame).
+- Description: The scroll-owning primitive: the one sanctioned home for driving a scroll container. Stick-to-bottom streaming (useStickyScroll + JumpToBottomButton; content stamped FOLLOW_MOTION_ATTR is followed frame by frame while it animates), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), scroll kept across a wholesale DOM swap (KeepScrollAcross, or restoreScrollOffset from a caller's own snapshot), the reader's anchor kept on screen across a commit that resizes content above it (KeepAnchorAcross), an element kept at its screen position across a re-layout (keepInPlace), a deep copy that keeps its scroll offsets (cloneWithScroll, for a stand-in drawn while content leaves, or — visibleOnly — a picture of only what shows), an inner scroller's offset kept across a page reload (useScrollAcrossReload, or useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — put back as async content arrives until reached or the reader takes over) and across an unloaded subtree's revival (ScrollRevival: an in-app tab mounted again), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep: kept by whatever keeps its offset, transient, a follower, or unkept — and two live scrollers keeping under one key throw), the shared findScrollParent discovery (throwing while the page's stylesheet has not applied — the answer would be the document; wait on dom/page-styles), and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (WebKit re-reveals a #id / text-fragment target after every layout until the DOCUMENT is scrolled, which an inner scroller never is: an animated page pulled the reader back on every frame).
 - Web:
   - Contributes: `Core.Root` → `BrowserHoldRelease`
   - Uses:
@@ -316,6 +320,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/in-view.useInView`
+    - `primitives/dom/page-styles.pageStylesApplied`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/dom/web-storage.useStore`
     - `primitives/latest-ref.useEventCallback`
@@ -355,6 +360,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `scrollChildIntoView`
     - `SCROLLER_ATTR`
     - `scrollerKeep`
+    - `ScrollParentUnknownError`
     - `ScrollRevival`
     - `scrollToBottom`
     - `scrollToTop`

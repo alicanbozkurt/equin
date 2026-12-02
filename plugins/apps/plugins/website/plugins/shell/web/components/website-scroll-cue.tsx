@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { revealElement } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
 import "./website-scroll-cue.css";
 
@@ -33,18 +34,20 @@ export function WebsiteScrollCue({
   className?: string;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
+  // the pane's scroll container is decided by the page's styles: none is known before they apply
+  const styled = usePageStylesApplied();
 
   // gone at the first scroll, back when the pane returns to its top
   useEffect(() => {
     const cue = ref.current;
-    if (!cue) return;
+    if (!cue || !styled) return;
     const scroller = findScrollParent(cue);
     const onScroll = () =>
       cue.toggleAttribute("data-gone", scroller.scrollTop > 8);
     onScroll();
     scroller.addEventListener("scroll", onScroll, { passive: true });
     return () => scroller.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [styled]);
 
   return (
     <button

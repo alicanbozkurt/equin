@@ -33,6 +33,8 @@ import {
 } from "./vite-builder";
 import type { ArtifactEdges } from "./store";
 import { DIST_LINK_FILE } from "./link";
+// On `<html>` while the global stylesheet is still downloading; the page reads it through dom/page-styles.
+import { STYLESHEET_PENDING_CLASS } from "@plugins/primitives/plugins/dom/plugins/page-styles/core";
 
 /**
  * The dist's record of the edges of every artifact it composed, by address
@@ -189,8 +191,6 @@ export function computePreloadClosure(opts: {
 
 /** The global stylesheet `<link>`'s id, read by the reveal script beside it. */
 const STYLESHEET_ID = "global-stylesheet";
-/** On `<html>` while the global stylesheet is still downloading. */
-const STYLESHEET_PENDING_CLASS = "global-stylesheet-pending";
 
 /**
  * The global stylesheet's head markup. It does NOT block render: the page's

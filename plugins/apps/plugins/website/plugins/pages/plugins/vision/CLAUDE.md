@@ -47,7 +47,10 @@ ladder.
 - `internal/ladder-scroll.ts` — the scroll skeleton: the page's measures
   (`--screen`, `--vs-head`, `--h`), scroll → p, the cards' lit state, the
   layer strip. Everything scrolls inside the PANE: reads go through the pane's
-  scroll container (`findScrollParent`), never `window`.
+  scroll container (`findScrollParent`), never `window`. It mounts once the
+  page's stylesheet applies (`dom/page-styles`): a tab reloaded in the
+  background mounts before it, when no ancestor scrolls yet
+  (`e2e/late-styles-scroll.ts`).
 - `internal/zoom.ts` — the engine: mounts every frame (a disc behind, a
   drawing in front), places them by the camera for p, fades them, and runs
   the frames' own animations on ONE rAF loop, only while the stage is on
@@ -129,6 +132,7 @@ renders below the zoom.
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/in-view.createInViewWatcher`
+    - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/pane.defineRoute`
     - `primitives/pane.Pane`

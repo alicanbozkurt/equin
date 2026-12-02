@@ -15555,24 +15555,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `Website.LearnEntry` "Foundations" → `FoundationsNavItem`
                   - `ThemeEngine.SubTheme` "iceberg sea header"
                   - `ThemeEngine.SubTheme` "iceberg sky header"
-                - Uses:
-                  - `apps/deploy/analytics/collect.observeSectionReach`
-                  - `apps/deploy/analytics/collect.track`
-                  - `apps/website/shell.Website`
-                  - `apps/website/shell.WebsiteChrome`
-                  - `apps/website/shell.WebsiteHeader`
-                  - `apps/website/shell.WebsiteLearnLink`
-                  - `apps/website/shell.websitePagePart`
-                  - `apps/website/shell.WebsiteScrollCue`
-                  - `primitives/dom/auto-scroll.findScrollParent`
-                  - `primitives/dom/auto-scroll.keepInPlace`
-                  - `primitives/dom/auto-scroll.scrollChildIntoView`
+                - Uses: 21 symbols — full list in [`plugins/apps/plugins/website/plugins/pages/plugins/foundations/REFERENCE.md`](../plugins/apps/plugins/website/plugins/pages/plugins/foundations/REFERENCE.md)
+                  - `apps/website/shell` ×6
+                  - `primitives/dom/auto-scroll` ×3
+                  - `primitives/pane` ×3
+                  - `apps/deploy/analytics/collect` ×2
+                  - `primitives/dom/in-view` ×2
                   - `primitives/dom/element-size.useResizeObserver`
-                  - `primitives/dom/in-view.createInViewWatcher`
-                  - `primitives/dom/in-view.InViewWatcher`
-                  - `primitives/pane.defineRoute`
-                  - `primitives/pane.Pane`
-                  - `primitives/pane.useOpenPane`
+                  - `primitives/dom/page-styles.usePageStylesApplied`
                   - `primitives/shortcuts.useSurfaceShortcuts`
                   - `reports/render-loop.InlineAnimationHost`
                   - `ui/theme-engine.ThemeEngine`
@@ -15638,6 +15628,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/dom/auto-scroll.findScrollParent`
                   - `primitives/dom/element-size.useResizeObserver`
                   - `primitives/dom/in-view.createInViewWatcher`
+                  - `primitives/dom/page-styles.usePageStylesApplied`
                   - `primitives/dom/scroll-reveal.revealElement`
                   - `primitives/pane.defineRoute`
                   - `primitives/pane.Pane`
@@ -15903,6 +15894,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/dom/auto-scroll.findScrollParent`
                   - `primitives/dom/element-size.useResizeObserver`
                   - `primitives/dom/in-view.createInViewWatcher`
+                  - `primitives/dom/page-styles.usePageStylesApplied`
                   - `primitives/dom/scroll-reveal.revealElement`
                   - `primitives/pane.defineRoute`
                   - `primitives/pane.Pane`
@@ -16049,7 +16041,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ThemeEngine.Theme` "equin"
               - `ThemeEngine.SubTheme` "equin document"
               - `ThemeEngine.SubTheme` "equin page heading"
-            - Uses: 38 symbols — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
+            - Uses: 39 symbols — full list in [`plugins/apps/plugins/website/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/website/plugins/shell/REFERENCE.md)
               - `primitives/pane` ×7
               - `primitives/action-presentation/action-form` ×3
               - `primitives/css/spacing` ×3
@@ -16067,6 +16059,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/row.Row`
               - `primitives/css/theme-boundary.Theme`
               - `primitives/dom/auto-scroll.findScrollParent`
+              - `primitives/dom/page-styles.usePageStylesApplied`
               - `primitives/dom/scroll-reveal.revealElement`
               - `primitives/icon-button.IconButton`
               - `primitives/lazy-component.lazyComponent`
@@ -38570,7 +38563,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - Types: `FixtureCheckout`
         - **`web-artifacts`** — Per-plugin web build artifacts: content-addressed vite lib-mode builds composed via an import map
           - Core:
-            - Uses: 58 symbols — full list in [`plugins/framework/plugins/tooling/plugins/web-artifacts/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/web-artifacts/REFERENCE.md)
+            - Uses: 59 symbols — full list in [`plugins/framework/plugins/tooling/plugins/web-artifacts/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/web-artifacts/REFERENCE.md)
               - `packages/timed-fs` ×8
               - `framework/import-map-names` ×6
               - `framework/list-catalog` ×4
@@ -38593,6 +38586,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packages/coalesce.createCoalescer`
               - `packages/process-alive.isOrphanedTemp`
               - `packages/semaphore.createSemaphore`
+              - `primitives/dom/page-styles.STYLESHEET_PENDING_CLASS`
             - Exports (types):
               - `ArtifactBuilder`
               - `ArtifactBuildRequest`
@@ -57889,7 +57883,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 158 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 159 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
@@ -57939,6 +57933,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/surface.Surface`
           - `primitives/css/yield.yieldClass`
           - `primitives/dom/in-view.createInViewWatcher`
+          - `primitives/dom/page-styles.usePageStylesApplied`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/icon-button.IconButton`
@@ -59228,7 +59223,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `AudioContextError`
               - `openAudioContext`
-        - **`auto-scroll`** — The scroll-owning primitive: the one sanctioned home for driving a scroll container. Stick-to-bottom streaming (useStickyScroll + JumpToBottomButton; content stamped FOLLOW_MOTION_ATTR is followed frame by frame while it animates), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), scroll kept across a wholesale DOM swap (KeepScrollAcross, or restoreScrollOffset from a caller's own snapshot), the reader's anchor kept on screen across a commit that resizes content above it (KeepAnchorAcross), an element kept at its screen position across a re-layout (keepInPlace), a deep copy that keeps its scroll offsets (cloneWithScroll, for a stand-in drawn while content leaves, or — visibleOnly — a picture of only what shows), an inner scroller's offset kept across a page reload (useScrollAcrossReload, or useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — put back as async content arrives until reached or the reader takes over) and across an unloaded subtree's revival (ScrollRevival: an in-app tab mounted again), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep: kept by whatever keeps its offset, transient, a follower, or unkept — and two live scrollers keeping under one key throw), the shared findScrollParent discovery, and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (WebKit re-reveals a #id / text-fragment target after every layout until the DOCUMENT is scrolled, which an inner scroller never is: an animated page pulled the reader back on every frame).
+        - **`auto-scroll`** — The scroll-owning primitive: the one sanctioned home for driving a scroll container. Stick-to-bottom streaming (useStickyScroll + JumpToBottomButton; content stamped FOLLOW_MOTION_ATTR is followed frame by frame while it animates), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), scroll kept across a wholesale DOM swap (KeepScrollAcross, or restoreScrollOffset from a caller's own snapshot), the reader's anchor kept on screen across a commit that resizes content above it (KeepAnchorAcross), an element kept at its screen position across a re-layout (keepInPlace), a deep copy that keeps its scroll offsets (cloneWithScroll, for a stand-in drawn while content leaves, or — visibleOnly — a picture of only what shows), an inner scroller's offset kept across a page reload (useScrollAcrossReload, or useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — put back as async content arrives until reached or the reader takes over) and across an unloaded subtree's revival (ScrollRevival: an in-app tab mounted again), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep: kept by whatever keeps its offset, transient, a follower, or unkept — and two live scrollers keeping under one key throw), the shared findScrollParent discovery (throwing while the page's stylesheet has not applied — the answer would be the document; wait on dom/page-styles), and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (WebKit re-reveals a #id / text-fragment target after every layout until the DOCUMENT is scrolled, which an inner scroller never is: an animated page pulled the reader back on every frame).
           - Web:
             - Contributes: `Core.Root` → `BrowserHoldRelease`
             - Uses:
@@ -59237,6 +59232,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/box-presence.generatesBox`
               - `primitives/dom/element-size.useResizeObserver`
               - `primitives/dom/in-view.useInView`
+              - `primitives/dom/page-styles.pageStylesApplied`
               - `primitives/dom/web-storage.defineStore`
               - `primitives/dom/web-storage.useStore`
               - `primitives/latest-ref.useEventCallback`
@@ -59276,6 +59272,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `scrollChildIntoView`
               - `SCROLLER_ATTR`
               - `scrollerKeep`
+              - `ScrollParentUnknownError`
               - `ScrollRevival`
               - `scrollToBottom`
               - `scrollToTop`
@@ -59517,7 +59514,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `touchActionAllows`
         - **`in-view`** — The one sanctioned home for new IntersectionObserver: createInViewWatcher(onChange, options) is the DOM layer, owning the WeakSet enrollment rule so a re-enrollment pass costs nothing, and useInView(target, onChange, {deps}) is the React layer — observes one element, hands the most recent entry of each batch to a stabilised callback, and rebuilds the observer only when deps change (the rebuild is what re-delivers against a still-intersecting element). <MountWhenNear fallback scrollRoot?> mounts a heavy section only once its box nears the visible part of its scroller, then keeps it (a dashboard pays for what is on screen, not for every section below the fold). useNear(boxRef, {rootMargin?, scrollRoot?}) is the non-latching read: whether the box is near the visible part of its scroller now, following it both ways (false in a hidden subtree) — for what a list row holds only while it can be seen, such as its live reads.
           - Web:
-            - Uses: `primitives/latest-ref.useEventCallback`
+            - Uses:
+              - `primitives/dom/page-styles.usePageStylesApplied`
+              - `primitives/latest-ref.useEventCallback`
             - Exports (types):
               - `InViewOptions`
               - `InViewRoot`
@@ -59689,6 +59688,27 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --primary-foreground`
               - `ui/tokens/color-palette --primary-text`
               - `ui/tokens/shadow --shadow-md`
+        - **`page-styles`** — Whether the page's stylesheet applies yet. A composed page hides its content (display: none) behind STYLESHEET_PENDING_CLASS on <html> until its global stylesheet loads — a cold load, or a tab reloaded in the background for an update — and a computed style or layout read before then is not the page's (findScrollParent would answer the document). pageStylesApplied() reads it now, whenPageStylesApplied(fn) runs fn once it holds, usePageStylesApplied() re-renders once when it starts to: an effect that reads styles or layout at mount puts it in its deps and waits.
+          - Cross-plugin:
+            - Imported by:
+              - `apps/website/pages/foundations`
+              - `apps/website/pages/plugin-system`
+              - `apps/website/pages/vision`
+              - `apps/website/shell`
+              - `framework/tooling/web-artifacts`
+              - `primitives/data-view`
+              - `primitives/dom/auto-scroll`
+              - `primitives/dom/in-view`
+              - `primitives/outline/scroll-spy`
+              - `primitives/virtual-rows`
+              - `search/find-in-surface`
+          - Web:
+            - Exports (values):
+              - `pageStylesApplied`
+              - `usePageStylesApplied`
+              - `whenPageStylesApplied`
+          - Core:
+            - Exports (values): `STYLESHEET_PENDING_CLASS`
         - **`reload-readiness`** — Whether the tab may reload now, for the reload policy: holdReload(label) / useReloadHold(active, { label }) — a running process a reload would stop (playback, an upload in flight, a write not yet acked, a drag), taken inside the primitive that runs it; useReloadReadiness() → { holds, engaged, hidden } (engaged: a popup open, focus in an editable, a pressed pointer, or input in the last 10 s); quietReload() — flushKept, wait until no hold is left, flushKept again, reload. A page-wide gesture watcher (Core.Root) feeds engagement and visibility, and holds every drag (a pressed pointer that moved, a native drag) and every playing <video>/<audio> itself, so no library or feature can start one without its hold.
           - Web:
             - Contributes: `Core.Root` → `GestureWatcherRoot`
@@ -62004,6 +62024,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/auto-scroll.findScrollParent`
               - `primitives/dom/in-view.createInViewWatcher`
               - `primitives/dom/in-view.InViewWatcher`
+              - `primitives/dom/page-styles.usePageStylesApplied`
               - `primitives/latest-ref.useEventCallback`
               - `primitives/latest-ref.useLatestRef`
             - Exports (types): `ReadingPosition`
@@ -65098,6 +65119,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/ui-kit.cn`
           - `primitives/dom/auto-scroll.findScrollParent`
           - `primitives/dom/element-size.useResizeObserver`
+          - `primitives/dom/page-styles.usePageStylesApplied`
           - `primitives/latest-ref.useLatestRef`
           - `primitives/virtual-rows/row-fold.useRowFold`
         - Exports (types):
@@ -67364,7 +67386,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `search/quick-find`
     - **`find-in-surface`** — Ctrl+F inside one surface: <FindScope> around a <FindRoot> (the searched region, as drawn — no box of its own) and a <FindBar label> (pinned top-right in a non-scrolling overlay). Every match painted with the CSS Custom Highlight API (the DOM is never touched), the current one distinct and scrolled into view, a mark per match on the scroller's edge; match case / whole word; a line break in the query matches a line break on screen (Shift+Enter types one). Enter or ↓ on the last line: next; ↑ on the first line: previous; ⌘G / ⇧⌘G; Esc closes. The key goes to the region holding focus, else the one last pressed in, else the only visible one — none, and the browser's own find opens.
       - Web:
-        - Uses: 23 symbols — full list in [`plugins/search/plugins/find-in-surface/REFERENCE.md`](../plugins/search/plugins/find-in-surface/REFERENCE.md)
+        - Uses: 24 symbols — full list in [`plugins/search/plugins/find-in-surface/REFERENCE.md`](../plugins/search/plugins/find-in-surface/REFERENCE.md)
           - `primitives/css/ui-kit` ×4
           - `primitives/kept-state` ×3
           - `primitives/dom/scroll-reveal` ×2
@@ -67377,6 +67399,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text.Text`
           - `primitives/dom/auto-scroll.findScrollParent`
           - `primitives/dom/box-presence.generatesBox`
+          - `primitives/dom/page-styles.usePageStylesApplied`
           - `primitives/icon-button.IconButton`
           - `primitives/latest-ref.useLatestRef`
           - `primitives/scope/dom-scope.defineDomScope`

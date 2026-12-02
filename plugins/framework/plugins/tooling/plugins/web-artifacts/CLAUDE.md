@@ -652,7 +652,7 @@ Key invariants:
 
 - Description: Per-plugin web build artifacts: content-addressed vite lib-mode builds composed via an import map
 - Core:
-  - Uses: 58 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 59 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `packages/timed-fs` ×8
     - `framework/import-map-names` ×6
     - `framework/list-catalog` ×4
@@ -675,6 +675,7 @@ Key invariants:
     - `packages/coalesce.createCoalescer`
     - `packages/process-alive.isOrphanedTemp`
     - `packages/semaphore.createSemaphore`
+    - `primitives/dom/page-styles.STYLESHEET_PENDING_CLASS`
   - Exports (types):
     - `ArtifactBuilder`
     - `ArtifactBuildRequest`

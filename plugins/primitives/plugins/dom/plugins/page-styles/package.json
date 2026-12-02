@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-primitives-dom-page-styles",
+  "description": "Whether the page's stylesheet applies yet: the composed page hides its content behind a class until the global stylesheet loads, and anything read from computed styles or layout before then is not the page's.",
+  "private": true,
+  "version": "0.0.1"
+}

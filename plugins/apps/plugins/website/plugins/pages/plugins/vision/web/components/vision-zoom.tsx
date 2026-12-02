@@ -1,6 +1,7 @@
 import { memo, useId, useLayoutEffect, useRef } from "react";
 import { observeSectionReach } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/web";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { WebsiteScrollCue } from "@plugins/apps/plugins/website/plugins/shell/web";
 import { AnimationHost } from "@plugins/reports/plugins/render-loop/web";
@@ -32,12 +33,15 @@ import "./vision-zoom.css";
 export function VisionZoom() {
   const rootRef = useRef<HTMLDivElement>(null);
   const ladderRef = useRef<LadderScroll | null>(null);
+  // the pane's scroll container is decided by the page's styles: mount once they apply (a tab loaded in the
+  // background mounts first, when no ancestor scrolls yet)
+  const styled = usePageStylesApplied();
   // a page-unique prefix for the drawing's ids (gradients, clip paths, timeline parts)
   const prefix = `v${useId().replace(/[^\w-]/g, "")}`;
 
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || !styled) return;
     const ladder = mountLadderScroll(root, LADDER, prefix);
     ladderRef.current = ladder;
     const cards = [...root.querySelectorAll<HTMLElement>(".vs-card")];
@@ -49,15 +53,16 @@ export function VisionZoom() {
       for (const stop of reach) stop();
       ladder.dispose();
     };
-  }, [prefix]);
+  }, [prefix, styled]);
 
   // the pane's viewport is the zoom's "screen", and the page's height moves the cards: refit on either
   useResizeObserver(
     () =>
-      rootRef.current
+      rootRef.current && styled
         ? [findScrollParent(rootRef.current), rootRef.current]
         : null,
     () => ladderRef.current?.resize(),
+    { deps: [styled] },
   );
 
   return (

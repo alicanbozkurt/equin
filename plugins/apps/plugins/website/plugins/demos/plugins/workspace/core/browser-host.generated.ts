@@ -712,6 +712,7 @@ export const browserHost = {
     "primitives.dom.media-element",
     "primitives.dom.movable",
     "primitives.dom.overscroll-hint",
+    "primitives.dom.page-styles",
     "primitives.dom.reload-readiness",
     "primitives.dom.render-mode",
     "primitives.dom.scroll-reveal",

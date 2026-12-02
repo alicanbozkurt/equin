@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import {
   createInViewWatcher,
   type InViewWatcher,
@@ -142,12 +143,15 @@ export function useActiveInView(
   // The identity of `ids` churns every render at most call sites (an inline
   // `.map()`), so key the enrollment pass on its CONTENT instead.
   const idsKey = ids.join(" ");
+  // the watcher's root is decided by the page's styles: none is known before they apply
+  const styled = usePageStylesApplied();
 
   // The resolver enrollment was made with: a new one may answer an id with
   // another element (a different scroller published), so it starts over.
   const enrolledWithRef = useRef(resolve);
 
   useEffect(() => {
+    if (!styled) return;
     if (enrolledWithRef.current !== resolve) {
       enrolledWithRef.current = resolve;
       enrolledRef.current = new Map();
@@ -278,7 +282,7 @@ export function useActiveInView(
       subtree: true,
     });
     return () => pending.disconnect();
-  }, [idsKey, idsRef, resolveLatest, resolve, position]);
+  }, [idsKey, idsRef, resolveLatest, resolve, position, styled]);
 
   return active;
 }

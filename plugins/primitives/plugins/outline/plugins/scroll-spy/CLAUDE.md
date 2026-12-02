@@ -107,6 +107,7 @@ does that today, and the fix is a signal from the caller, not a per-render sweep
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/in-view.createInViewWatcher`
     - `primitives/dom/in-view.InViewWatcher`
+    - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/latest-ref.useEventCallback`
     - `primitives/latest-ref.useLatestRef`
   - Exports (types): `ReadingPosition`

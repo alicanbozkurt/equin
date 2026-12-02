@@ -117,7 +117,7 @@ hover.
     - `ThemeEngine.Theme` "equin"
     - `ThemeEngine.SubTheme` "equin document"
     - `ThemeEngine.SubTheme` "equin page heading"
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×7
     - `primitives/action-presentation/action-form` ×3
     - `primitives/css/spacing` ×3
@@ -135,6 +135,7 @@ hover.
     - `primitives/css/row.Row`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/dom/auto-scroll.findScrollParent`
+    - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/icon-button.IconButton`
     - `primitives/lazy-component.lazyComponent`

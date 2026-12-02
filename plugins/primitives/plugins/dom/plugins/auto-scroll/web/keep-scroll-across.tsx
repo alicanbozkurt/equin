@@ -1,4 +1,5 @@
 import { Component, type ReactNode, type RefObject } from "react";
+import { pageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { findScrollParent } from "./internal/find-scroll-parent";
 
 export interface KeepScrollAcrossProps {
@@ -38,6 +39,8 @@ export class KeepScrollAcross extends Component<
     if (Object.is(prev.swapKey, this.props.swapKey)) return null;
     const anchor = this.props.anchorRef.current;
     if (!(anchor instanceof HTMLElement)) return null;
+    // before the stylesheet applies nothing scrolls: no offset to keep
+    if (!pageStylesApplied()) return null;
     const scroller = findScrollParent(anchor);
     return { scroller, top: scroller.scrollTop };
   }

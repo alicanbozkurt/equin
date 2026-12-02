@@ -82,6 +82,7 @@
     - `primitives/css/ui-kit.cn`
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/element-size.useResizeObserver`
+    - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/virtual-rows/row-fold.useRowFold`
   - Exports (types):

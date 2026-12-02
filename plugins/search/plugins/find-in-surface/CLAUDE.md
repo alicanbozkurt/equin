@@ -74,7 +74,7 @@ state (`search.find-bar`): a reload gives them back.
 
 - Description: Ctrl+F inside one surface: <FindScope> around a <FindRoot> (the searched region, as drawn — no box of its own) and a <FindBar label> (pinned top-right in a non-scrolling overlay). Every match painted with the CSS Custom Highlight API (the DOM is never touched), the current one distinct and scrolled into view, a mark per match on the scroller's edge; match case / whole word; a line break in the query matches a line break on screen (Shift+Enter types one). Enter or ↓ on the last line: next; ↑ on the first line: previous; ⌘G / ⇧⌘G; Esc closes. The key goes to the region holding focus, else the one last pressed in, else the only visible one — none, and the browser's own find opens.
 - Web:
-  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×4
     - `primitives/kept-state` ×3
     - `primitives/dom/scroll-reveal` ×2
@@ -87,6 +87,7 @@ state (`search.find-bar`): a reload gives them back.
     - `primitives/css/text.Text`
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/box-presence.generatesBox`
+    - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/icon-button.IconButton`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/scope/dom-scope.defineDomScope`

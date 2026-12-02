@@ -103,24 +103,14 @@ variables.
     - `Website.LearnEntry` "Foundations" → `FoundationsNavItem`
     - `ThemeEngine.SubTheme` "iceberg sea header"
     - `ThemeEngine.SubTheme` "iceberg sky header"
-  - Uses:
-    - `apps/deploy/analytics/collect.observeSectionReach`
-    - `apps/deploy/analytics/collect.track`
-    - `apps/website/shell.Website`
-    - `apps/website/shell.WebsiteChrome`
-    - `apps/website/shell.WebsiteHeader`
-    - `apps/website/shell.WebsiteLearnLink`
-    - `apps/website/shell.websitePagePart`
-    - `apps/website/shell.WebsiteScrollCue`
-    - `primitives/dom/auto-scroll.findScrollParent`
-    - `primitives/dom/auto-scroll.keepInPlace`
-    - `primitives/dom/auto-scroll.scrollChildIntoView`
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps/website/shell` ×6
+    - `primitives/dom/auto-scroll` ×3
+    - `primitives/pane` ×3
+    - `apps/deploy/analytics/collect` ×2
+    - `primitives/dom/in-view` ×2
     - `primitives/dom/element-size.useResizeObserver`
-    - `primitives/dom/in-view.createInViewWatcher`
-    - `primitives/dom/in-view.InViewWatcher`
-    - `primitives/pane.defineRoute`
-    - `primitives/pane.Pane`
-    - `primitives/pane.useOpenPane`
+    - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/shortcuts.useSurfaceShortcuts`
     - `reports/render-loop.InlineAnimationHost`
     - `ui/theme-engine.ThemeEngine`

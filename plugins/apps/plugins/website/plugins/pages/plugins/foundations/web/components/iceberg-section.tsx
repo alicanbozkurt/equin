@@ -8,6 +8,7 @@ import {
   type Ref,
 } from "react";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
 import {
@@ -62,12 +63,15 @@ export function IcebergSection({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<IcebergScene | null>(null);
+  // the pane's scroll container is decided by the page's styles: mount once they apply (a tab loaded in the
+  // background mounts first, when no ancestor scrolls yet)
+  const styled = usePageStylesApplied();
   // a scene-unique prefix for the berg's SVG gradient ids
   const idPrefix = useId().replace(/[^\w-]/g, "");
 
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || !styled) return;
     const runtime = createCardRuntime(root, CARDS);
     const scene = mountIcebergScene({
       root,
@@ -88,12 +92,14 @@ export function IcebergSection({
       scene.dispose();
       runtime.dispose();
     };
-  }, [idPrefix, onHeaderOver]);
+  }, [idPrefix, onHeaderOver, styled]);
 
   // the pane's viewport is the scene's "screen": refit when it changes size
   useResizeObserver(
-    () => (rootRef.current ? findScrollParent(rootRef.current) : null),
+    () =>
+      rootRef.current && styled ? findScrollParent(rootRef.current) : null,
     () => sceneRef.current?.onResize(),
+    { deps: [styled] },
   );
 
   const shortcuts = useMemo(

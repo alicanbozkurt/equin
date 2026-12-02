@@ -21,6 +21,7 @@ import {
   type DataViewReserve,
 } from "../../core";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import {
   DataViewControlsProvider,
   type DataViewControlsContextValue,
@@ -117,10 +118,12 @@ export function BandSurface(props: {
   const [asideColumn, setAsideColumn] = useState<HTMLElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<string | null>(null);
   const scrollerOf = (el: HTMLElement): HTMLElement => findScrollParent(el);
+  // the scroller is decided by the page's styles: none is known before they apply
+  const styled = usePageStylesApplied();
   useResizeObserver(
-    () => (asideColumn === null ? null : scrollerOf(asideColumn)),
+    () => (asideColumn === null || !styled ? null : scrollerOf(asideColumn)),
     () => {
-      if (asideColumn === null) return;
+      if (asideColumn === null || !styled) return;
       const scroller = scrollerOf(asideColumn);
       const next =
         scroller === document.scrollingElement
@@ -128,7 +131,7 @@ export function BandSurface(props: {
           : `${scroller.clientHeight}px`;
       setViewportHeight((prev) => (prev === next ? prev : next));
     },
-    { deps: [asideColumn] },
+    { deps: [asideColumn, styled] },
   );
   const [asideEndRef, asideEndWidth] = useElementSize((s) => s.width);
   const hasAside = aside !== undefined;

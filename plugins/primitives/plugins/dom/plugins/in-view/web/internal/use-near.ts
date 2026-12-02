@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 
+import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { createInViewWatcher } from "./in-view";
 
 export type UseNearOptions = {
@@ -33,7 +34,10 @@ export function useNear(
   { rootMargin = "50% 0px", scrollRoot }: UseNearOptions = {},
 ): boolean {
   const [near, setNear] = useState(false);
+  // the scroller is decided by the page's styles: none is known before they apply
+  const styled = usePageStylesApplied();
   useEffect(() => {
+    if (!styled) return;
     const el = box.current;
     if (el === null) return;
     const found = scrollRoot?.(el) ?? null;
@@ -52,6 +56,6 @@ export function useNear(
     );
     watcher.observe(el);
     return () => watcher.disconnect();
-  }, [box, rootMargin, scrollRoot]);
+  }, [box, rootMargin, scrollRoot, styled]);
   return near;
 }
