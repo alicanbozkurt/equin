@@ -14,6 +14,7 @@ import {
 } from "@plugins/database/core";
 import { queryRows } from "@plugins/database/plugins/sql-rows/core";
 import {
+  leaseOrder,
   parseTestPoolDbName,
   parseTestPoolRecord,
   testPoolDbName,
@@ -138,8 +139,11 @@ export async function createTestDb(
 }
 
 /**
- * A free member, preferring one that already holds `key`, then one with no
- * baseline, then any; a new one (the smallest free index) when all are leased.
+ * A free member in `leaseOrder` (holding `key`, then holding nothing, then
+ * another baseline idle for an hour); a new one (the smallest free index)
+ * when none of those is free. Never a member of another baseline in use: that
+ * wiped it, and its next lease replayed every migration (see
+ * `TEST_POOL_FOREIGN_TAKEOVER_IDLE_MS`).
  */
 async function leaseMember(key: string | null): Promise<TestPoolLease> {
   const rows = await queryRows(await getAdminPool(), {
@@ -148,18 +152,12 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
     params: [TEST_POOL_SUFFIX],
     row: z.object({ name: z.string(), comment: z.string().nullable() }),
   });
-  const rank = (comment: string | null): number => {
-    const record = parseTestPoolRecord(comment);
-    if (record?.key === key) return 0;
-    return record === null || record.key === null ? 1 : 2;
-  };
-  const members = rows
-    .map((r) => ({
-      name: r.name,
-      index: parseTestPoolDbName(r.name)!,
-      rank: rank(r.comment),
-    }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index);
+  const all = rows.map((r) => ({
+    name: r.name,
+    index: parseTestPoolDbName(r.name)!,
+    record: parseTestPoolRecord(r.comment),
+  }));
+  const members = leaseOrder(all, key, Date.now());
   for (const m of members) {
     const lease = await tryLeaseTestPoolDb(m.name);
     if (lease === null) continue;
@@ -168,7 +166,8 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
     if (await databaseExists(m.name)) return lease;
     await lease.release();
   }
-  const taken = new Set(members.map((m) => m.index));
+  // Every existing index is taken: leased, or kept for its own baseline.
+  const taken = new Set(all.map((m) => m.index));
   for (let index = 0; ; index++) {
     if (taken.has(index)) continue;
     const name = testPoolDbName(index);
@@ -176,6 +175,13 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
     if (lease === null) continue; // another process is creating it
     try {
       await ensureDatabase(name);
+      // Another process may have grown this index and released it since the
+      // listing: the same rule as for a listed member applies.
+      const record = await readRecord(name);
+      if (leaseOrder([{ name, index, record }], key, Date.now()).length === 0) {
+        await lease.release();
+        continue;
+      }
     } catch (err) {
       await lease.release();
       throw err;

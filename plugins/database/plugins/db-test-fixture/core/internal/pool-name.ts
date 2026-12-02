@@ -55,6 +55,61 @@ export function parseTestPoolDbName(name: string): number | null {
 export const TEST_POOL_IDLE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 /**
+ * How long a member must sit unleased before a lease for ANOTHER baseline may
+ * take it over (wiping its schema). Below it the pool grows instead: the
+ * member's baseline is still in use.
+ *
+ * WHY. Taking any free member made the pool thrash between baselines: a suite
+ * with no baseline dropped a migrated member's ~1,400 relations, and the next
+ * migrated suite replayed all ~530 migrations into it — 13–40 MB of WAL each
+ * (40 MB right after a checkpoint, full-page images). In a 68-file mixed run
+ * (2026-12-02) that was 6 of its 12 full rebuilds, and the pool's rebuilds
+ * were ~85 % of the cluster's WAL in a sampled window (~2,100 rebuilds/day,
+ * ~180 GB of WAL/day in all). One hour still lets a checkout's old migration set
+ * hand its members to the current one once nobody runs it.
+ */
+export const TEST_POOL_FOREIGN_TAKEOVER_IDLE_MS = 60 * 60 * 1000; // 1 hour
+
+/** A pool member as a lease sees it: its index and what its record says. */
+export interface TestPoolCandidate {
+  readonly name: string;
+  readonly index: number;
+  readonly record: TestPoolRecord | null;
+}
+
+/**
+ * The members a lease for baseline `key` (`null`: none) may try, in order:
+ * those already holding `key` (only rows to clear, when the last suite left
+ * the schema alone), then those holding nothing (created, never built, or a
+ * reset that died), then those holding another baseline nobody leased for
+ * `TEST_POOL_FOREIGN_TAKEOVER_IDLE_MS`. A member of another baseline leased
+ * more recently is never offered: the lease grows the pool instead, so two
+ * baselines in use at once each keep their own members.
+ */
+export function leaseOrder(
+  members: readonly TestPoolCandidate[],
+  key: string | null,
+  now: number,
+): TestPoolCandidate[] {
+  const rank = (record: TestPoolRecord | null): number | null => {
+    if (record !== null && record.key === key) return 0;
+    if (record === null || record.key === null) {
+      // A member holding no baseline (template1's state, or a reset that
+      // never finished) is an empty start for any lease.
+      return key === null ? 0 : 1;
+    }
+    return now - record.leasedAt >= TEST_POOL_FOREIGN_TAKEOVER_IDLE_MS
+      ? 2
+      : null;
+  };
+  return members
+    .map((m) => ({ m, r: rank(m.record) }))
+    .filter((x): x is { m: TestPoolCandidate; r: number } => x.r !== null)
+    .sort((a, b) => a.r - b.r || a.m.index - b.m.index)
+    .map((x) => x.m);
+}
+
+/**
  * What a member is, stored as its database comment (`COMMENT ON DATABASE`,
  * shared catalog `pg_shdescription`): outside the member's own catalogs, so a
  * suite introspecting its schema never sees it.

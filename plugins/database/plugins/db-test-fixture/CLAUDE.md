@@ -32,8 +32,16 @@ the machine's file events while fseventsd was saturated, Nov 30).
 
 - **Lease**: a session-held advisory lock on `postgres` (`server/internal/lease.ts`,
   connection `test-db-lease`). A killed run releases it with its connection.
-  Prefers a free member already holding the wanted baseline; grows the pool
-  (smallest free index) when all are leased.
+  Tries free members in `leaseOrder` (`core/internal/pool-name.ts`): those
+  already holding the wanted baseline, then those holding none, then those
+  holding another baseline nobody leased for an hour
+  (`TEST_POOL_FOREIGN_TAKEOVER_IDLE_MS`). Otherwise it grows the pool (smallest
+  free index). Never a member of a baseline still in use: wiping one makes
+  its next lease replay every migration (13–40 MB of WAL), so two baselines
+  (or two checkouts' migration sets) keep a member set each.
+- **Rebuilds are the pool's WAL cost.** A suite that changes a migrated
+  member's schema (installs views, triggers, rollups) makes the next lease
+  of it replay all migrations.
 - **Reset on lease** (`server/testing/reset.ts`), after ending every other
   session on the member:
   - same baseline key and the schema fingerprint unchanged → rows only:
