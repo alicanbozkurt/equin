@@ -183,6 +183,30 @@ describe("data-view list: fold by a field", () => {
     expect(changes).toEqual([[{ id: news, expanded: false }]]);
   });
 
+  it("a click on another row closes the open fold row", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { changes } = renderList({ expanded: { [code]: true } });
+    fireEvent.click(document.querySelector('[data-row-key="b"]')!);
+    expect(changes).toEqual([[{ id: code, expanded: false }]]);
+  });
+
+  it("a click inside the open group closes nothing", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { changes } = renderList({ expanded: { [code]: true } });
+    fireEvent.click(document.querySelector('[data-row-key="c"]')!);
+    expect(changes).toEqual([]);
+  });
+
+  it("a click on empty space of the list closes the open fold row", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { changes } = renderList({ expanded: { [code]: true } });
+    const root = document
+      .querySelector('[data-fold-row="code"]')!
+      .closest("[data-fold-group]")!.parentElement!;
+    fireEvent.click(root);
+    expect(changes).toEqual([[{ id: code, expanded: false }]]);
+  });
+
   it("open, it draws its members beneath it, in the view's order", () => {
     renderList({ expanded: { [foldGroupExpandKey("bundle", "code")]: true } });
     expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);

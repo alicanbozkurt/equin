@@ -22,10 +22,12 @@ import {
 } from "@plugins/primitives/plugins/data-view/web";
 import {
   dataPart,
+  foldGroupExpandKey,
   formatSectionCount,
   heldRowKeysProps,
 } from "@plugins/primitives/plugins/data-view/core";
 import { foldLiftClass, foldLiftStyle } from "./fold-lift";
+import { FOLD_GROUP_ATTR } from "./use-fold-dismiss";
 
 const chevronIcon = symbol("chevron-right");
 // The value as a view of its own: the view, filtered to it.
@@ -100,7 +102,13 @@ export function FoldRow({
       />
     );
   const stack = (
-    <Stack gap="none" {...dataPart("dv.fold-row-group")}>
+    <Stack
+      gap="none"
+      {...{
+        [FOLD_GROUP_ATTR]: foldGroupExpandKey(group.fieldId, group.valueKey),
+      }}
+      {...dataPart("dv.fold-row-group")}
+    >
       <Row
         data-fold-row={group.valueKey}
         // Closed, the fold row is where its first member is drawn: it carries

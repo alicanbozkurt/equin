@@ -210,7 +210,11 @@ drawing its rows itself, `foldBy.renderRow(group, { open })`, its body in the
 rows' own layout, so the fold row lines up with them. A press toggles
 `foldGroupExpandKey(…)` in the view's expand map — one open at a time:
 opening one closes every other open fold row in the same write (one held
-open by the selection too, through the selection's reveal); open, its members are drawn
+open by the selection too, through the selection's reveal); and a click away
+closes it — on another row of the list, or on empty space of the list's
+scroller, anywhere but inside the open group; a control outside the list
+(the toolbar) and anything outside the scroller (a reader pane) leave it
+open (`use-fold-dismiss.ts`, the group's box marked `data-fold-group`); open, its members are drawn
 beneath it, indented, a hairline above each, folding with `FoldMotion` (no
 rank, no drag), ending in "Open <value> as a view" when `foldBy.openAsView`
 is given and the count is a lower bound. `foldBy.renderActions(group)` is its
@@ -368,7 +372,7 @@ conditional hook.
 - Description: List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
 - Web:
   - Contributes: `DataViewSlots.View` "List" → `ListView`
-  - Uses: 105 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 106 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×55
     - `primitives/rank-reorder` ×9
     - `primitives/multi-select` ×7
@@ -391,6 +395,7 @@ conditional hook.
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
+    - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/element-size.useResizeObserverSet`
     - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/icon-button.IconButton`

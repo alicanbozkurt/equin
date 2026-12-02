@@ -140,6 +140,7 @@ import type { ListDetailControls, ListViewOptions } from "../../core";
 import { slotWidthVar, useSlotWidths, type SlotRef } from "./use-slot-widths";
 import { stepOrder, useStepKeys } from "./use-step-keys";
 import { FoldRow } from "./fold-row";
+import { useFoldDismiss } from "./use-fold-dismiss";
 import { foldLiftClass, foldLiftStyle } from "./fold-lift";
 
 /** An entry's place in its section's card (`frame: "section"`). */
@@ -616,6 +617,28 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       setExpanded(changes);
     },
   );
+  // The list's root: j / k reveal the row stepped to under it
+  // (`stepKeys`), and a click away from an open fold row is judged by it.
+  const listRoot = useRef<HTMLElement | null>(null);
+  // Every fold row drawn open (by the map or the selection): a click away
+  // from them closes them (`useFoldDismiss`).
+  const openFoldKeys = sections.flatMap((section) =>
+    section.entries.flatMap((entry) =>
+      entry.foldGroup && foldOpen(entry)
+        ? [
+            foldGroupExpandKey(
+              entry.foldGroup.fieldId,
+              entry.foldGroup.valueKey,
+            ),
+          ]
+        : [],
+    ),
+  );
+  useFoldDismiss({
+    root: listRoot,
+    openKeys: openFoldKeys,
+    close: (keys) => setExpanded(keys.map((id) => ({ id, expanded: false }))),
+  });
   // The rows as painted, per section: a `"between"` drop's gap is spelled by
   // the row above it, so the gap between two rows is one target and one line.
   const sequence = useMemo<RowDndSequence<unknown>>(
@@ -634,9 +657,6 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     }
     setExpanded(changes);
   });
-  // j / k step the selection through the rows as drawn (`stepKeys`),
-  // revealing the row stepped to under the list's root.
-  const listRoot = useRef<HTMLElement | null>(null);
   // A detail's "next" (`ListDetailControls.openNext`): close this row's
   // detail, open the next drawn row's (exclusive: every other one closed in
   // the same write), and reveal it — a windowed section through its

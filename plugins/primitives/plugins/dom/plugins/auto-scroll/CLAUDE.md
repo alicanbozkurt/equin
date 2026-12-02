@@ -372,8 +372,8 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
   - Uses tokens:
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --spacing`
-  - Imported by: 31 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives` ×11
+  - Imported by: 32 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×12
     - `apps` ×9
     - `conversations` ×5
     - `apps-core/tab-surface`
