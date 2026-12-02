@@ -1,4 +1,5 @@
 import { revealElement, type RevealOptions } from "./use-reveal-on-active";
+import { revealTextareaSelection } from "./textarea-selection";
 
 export interface FocusElementOptions {
   /**
@@ -41,5 +42,9 @@ export function focusElement(
   // Focus can be refused (a disabled control, an element the layout hides):
   // there is then nothing the user is going to, so nothing to reveal.
   if (document.activeElement !== el) return;
-  revealElement(el, opts.reveal === true ? undefined : opts.reveal);
+  const reveal = opts.reveal === true ? undefined : opts.reveal;
+  // Where the user is going in a textarea is its caret: revealing the whole box
+  // scrolls a tall one to its edge with the caret already on screen.
+  if (el instanceof HTMLTextAreaElement) revealTextareaSelection(el, reveal);
+  else revealElement(el, reveal);
 }

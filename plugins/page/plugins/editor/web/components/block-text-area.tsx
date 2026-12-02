@@ -387,10 +387,11 @@ export function useBlockPlainText(opts: BlockPlainTextOptions): BlockPlainText {
     pendingSelectionRef.current = null;
     const ta = ref.current;
     if (!ta) return;
-    // Undo/redo REVEALS the block it acted on, the same promise `commitRow`'s
-    // own thunks keep with `focusBlock`.
-    focusElement(ta, { reveal: true });
+    // Undo/redo REVEALS what it acted on, the same promise `commitRow`'s own
+    // thunks keep with `focusBlock` — the restored selection, set first so the
+    // reveal scrolls only when it is off screen (not to a tall block's edge).
     ta.setSelectionRange(sel.start, sel.end);
+    focusElement(ta, { reveal: true });
     selectionRef.current = sel;
   });
 
