@@ -46,6 +46,29 @@ import { moduleLoadFailureOf } from "./module-load-failure";
 // performance timeline pauses (`primitives/perfs/page-clock`), and their
 // offset grows by the time asleep.
 //
+// WebKit tells the page nothing when a navigation starts. iOS never fires
+// `beforeunload` (every iOS browser is WebKit), and desktop WebKit skips it
+// for a navigation to another site. Yet WebKit, like Firefox, rejects every
+// import in flight ~5 ms after the navigation starts, the page still visible,
+// before any `pagehide` — and, for a navigation within the site, refuses every
+// request the page makes after it ("Load failed", in ~1 ms). Measured in
+// Playwright WebKit (2026-12-02): link, reload and location.href within the
+// site all refuse a fetch of the page's own host; a navigation to another
+// site lets the page load on (an import asked again loads). equin.ai/, iOS
+// Chrome at 21:10:33 UTC: the page left 0.9 s into its load, its import of
+// isle's buildings failed and was reported as our crash
+// (report-1796245894-6h7bxa, and the bare imports' report-1794609421-fk1a49).
+//
+// So a fetch failure the page saw no loss of reach for is not judged on its
+// sentence: the page asks its own host whether it answers (`askPageHost`).
+// No answer → the page cannot reach its host right now, which is a loss of
+// reach like any other: the load waits for the next sign
+// the page could fetch again (`whenReachMayReturn`), and a page that leaves
+// never settles it. An answer → the browser's sentence still says nothing
+// (WebKit names no module and words a cancel and a failure alike), so the
+// load is asked again, once; a second failure with the host answering is
+// the module's, and throws.
+//
 // A worker (the demo's in-browser server is a SharedWorker serving every tab)
 // has no visibility of its own, but it does go offline and to sleep with the
 // device: its `offline` events and its two clocks say so, as a page's do, so
@@ -167,6 +190,58 @@ export function isCancelledByNavigation(err: unknown): boolean {
 // starts before any load took a mark is still seen.
 if (onPage()) watch();
 
+/** Whether the page's own host answers HTTP right now (any status counts). */
+export type HostReachAnswer = "answered" | "no-answer";
+
+/**
+ * Asks the page's own host whether it answers: a HEAD of its root, never
+ * cached, never followed — any HTTP answer, whatever its status, is an answer
+ * (a redirect resolves as one). Only a fetch that got no answer at all (the
+ * browser refused it, or the network did) is `no-answer`. The plugin runtime
+ * asks it itself, before any plugin or transport has loaded: a boot-time load
+ * fails exactly when nothing else could ask. Off a page, nothing is asked.
+ */
+export async function askPageHost(): Promise<HostReachAnswer | null> {
+  if (!onPage()) return null;
+  try {
+    await fetch(new URL("/", window.location.origin), {
+      method: "HEAD",
+      cache: "no-store",
+      redirect: "manual",
+    });
+    return "answered";
+  } catch (err) {
+    // fetch's one rejection for a request that got no answer.
+    if (err instanceof TypeError) return "no-answer";
+    throw err;
+  }
+}
+
+/**
+ * Resolves at the next sign the page could fetch again, after its host gave
+ * no answer while it looked visible and online: back online, shown again
+ * (`visibilitychange`, `pageshow`), or the visitor pointing at it. Never a
+ * timer, and never at once — `whenPageCanFetch` would resolve now and spin a
+ * load the browser keeps refusing. A page that is leaving never resolves it.
+ */
+function whenReachMayReturn(): Promise<void> {
+  return new Promise((resolve) => {
+    const signs: [EventTarget, string][] = [
+      [window, "online"],
+      [window, "pageshow"],
+      [window, "pointerdown"],
+      [document, "visibilitychange"],
+    ];
+    const done = () => {
+      for (const [target, type] of signs)
+        target.removeEventListener(type, done, { capture: true });
+      void whenPageCanFetch().then(resolve);
+    };
+    for (const [target, type] of signs)
+      target.addEventListener(type, done, { capture: true });
+  });
+}
+
 /** How many loads this realm asked again after losing its reach. */
 export function pageReachRetries(): number {
   return reachRetries;
@@ -232,27 +307,46 @@ export function whenPageCanFetch(): Promise<void> {
 
 /**
  * `load()`, asked again each time it failed to FETCH after the page lost its
- * reach — once the page is visible and online again. A failure while the page
- * kept its reach, or one that is not a fetch failure (a link or evaluation
- * error), is thrown. Each new attempt needs a new loss of reach to be retried,
- * so this never loops on its own.
+ * reach — once the page is visible and online again — or while its host gave
+ * no answer (`askPageHost`) — at the next sign it could fetch again. A
+ * fetch failure while the host answers is asked again once, then thrown; one
+ * that is not a fetch failure (a link or evaluation error) is thrown at once.
+ * Each further attempt needs a new loss of reach, so this never loops on its
+ * own.
  */
 export async function loadAcrossReachLoss<T>(
   load: () => Promise<T>,
 ): Promise<T> {
+  // Asked again once already because the host answered (see the header).
+  let askedWithHostUp = false;
   for (;;) {
     const mark = markPageReach();
     try {
       return await load();
     } catch (err) {
       if (moduleLoadFailureOf(err) !== "fetch") throw err;
-      if (!pageReachLostSince(mark)) throw err;
-      console.warn(
-        "[plugin] a load failed while the page was hidden, offline, asleep or leaving — loading it again once the page is back",
-        err,
-      );
-      reachRetries++;
-      await whenPageCanFetch();
+      if (pageReachLostSince(mark)) {
+        console.warn(
+          "[plugin] a load failed while the page was hidden, offline, asleep or leaving — loading it again once the page is back",
+          err,
+        );
+        reachRetries++;
+        await whenPageCanFetch();
+        continue;
+      }
+      const answer = await askPageHost();
+      if (answer === null) throw err;
+      if (answer === "no-answer" || pageReachLostSince(mark)) {
+        console.warn(
+          "[plugin] a load failed while the page could not reach its host (a navigation under way, or the network) — loading it again at the next sign the page can fetch",
+          err,
+        );
+        reachRetries++;
+        await whenReachMayReturn();
+        continue;
+      }
+      if (askedWithHostUp) throw err;
+      askedWithHostUp = true;
     }
   }
 }

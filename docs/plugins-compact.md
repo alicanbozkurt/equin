@@ -142,7 +142,7 @@ Slim, always-loaded index of every plugin. Shows only `name — description`; lo
         - **`test-layout`** [test helpers] [exempt] [1 sub-plugin] — The canonical bun:test ⇄ vitest split as data (core), enforced as the test-layout:runner-split check.
         - **`web-artifacts`** [exempt] [4 sub-plugins] — Per-plugin web build artifacts: content-addressed vite lib-mode builds composed via an import map
     - **`web-core`** [exempt]
-    - **`web-sdk`** [test helpers] — Web plugin runtime: slots, contributions, loader
+    - **`web-sdk`** [test helpers] [exempt] — Web plugin runtime: slots, contributions, loader
 
 - **`fullscreen`** — Browser fullscreen switch in the action bar's view-options popover, and the same switch as a toolbar button (FullscreenButton) for an app header that carries its own.
 

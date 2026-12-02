@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { loadPlugins } from "@plugins/framework/plugins/web-sdk/core";
 
 // A chunk the browser dropped while the page was hidden / offline / asleep / leaving is
 // loaded again once the page is back (web-sdk's page-reach); one that failed
-// while the page kept its reach fails at once, as before.
+// while the page kept its reach asks whether the page's host answers (a HEAD
+// of its root) — it does here — and is asked again once before it fails.
 
 let visibility: DocumentVisibilityState = "visible";
 vi.spyOn(document, "visibilityState", "get").mockImplementation(
@@ -17,19 +18,33 @@ function setVisibility(next: DocumentVisibilityState): void {
 
 const lost = () => new TypeError("Failed to fetch dynamically imported module");
 
+const realFetch = globalThis.fetch;
+let hostAsked = 0;
+let fetchSpy: ReturnType<typeof vi.spyOn> | null = null;
+beforeEach(() => {
+  hostAsked = 0;
+  fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    if (init?.method !== "HEAD") return realFetch(input, init);
+    hostAsked++;
+    return Promise.resolve(new Response(null, { status: 200 }));
+  });
+});
+
 afterEach(() => {
   setVisibility("visible");
+  fetchSpy?.mockRestore();
 });
 
 describe("loadPlugins across a loss of reach", () => {
-  test("a failure while the page stayed visible and online fails at once", async () => {
+  test("a failure while the page stayed visible and online, its host answering, fails once asked again", async () => {
     const loader = vi.fn(() => Promise.reject(lost()));
     const { plugins, errors } = await loadPlugins([
       { pluginPath: "a", id: "a", loader },
     ]);
     expect(plugins).toHaveLength(0);
     expect(errors).toHaveLength(1);
-    expect(loader).toHaveBeenCalledTimes(1);
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(hostAsked).toBe(2);
   });
 
   test("a failure after the tab was hidden is loaded again once it is visible", async () => {
@@ -97,7 +112,9 @@ describe("loadPlugins across a loss of reach", () => {
     const { errors } = await result;
     expect(errors).toHaveLength(1);
     expect(errors[0]!.failure).toBe("fetch");
-    expect(loader).toHaveBeenCalledTimes(2);
+    // Hidden → asked again once visible; failing then with the host
+    // answering → asked once more; failing again → the failure.
+    expect(loader).toHaveBeenCalledTimes(3);
   });
 
   // The network explains only a fetch failure. A graph that arrived and does

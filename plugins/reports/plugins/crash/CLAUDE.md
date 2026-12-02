@@ -68,6 +68,19 @@ points at the page again or it is shown from the back/forward cache). A stopgap
 for the ~190 bare import sites (task-1796017489-x1ctl3);
 report-1794609421-fk1a49.
 
+WebKit does the same with no event to read: iOS never fires `beforeunload`
+(every iOS browser is WebKit), nor does desktop WebKit for a navigation to
+another site. Imports in flight reject with "Importing a module script
+failed." ~5 ms after the navigation starts, and for a navigation within the
+site every request the page makes after it is refused ("Load failed", ~1 ms —
+measured in Playwright WebKit). So an import whose module the browser never
+got (web-sdk's `moduleLoadFailureOf` → `fetch`) goes through the host probe
+above, like a fetch with no answer: no answer → not filed. equin.ai/, iOS
+Chrome, 2026-12-02 21:10 UTC: the visitor navigated 0.9 s into the load, the
+reports were queued and sent by the pagehide flush (report-1794609421-fk1a49
+regressed). The plugin loader asks the same question itself (web-sdk's
+`loadAcrossReachLoss`, `askPageHost`).
+
 ## A browser extension's error says so
 
 A browser extension's page-world script throws into the page's window error

@@ -670,6 +670,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `apps/sonata/transpose` (0 debt)
     - `conversations/compaction-context` (0 debt)
     - `conversations/stop-gate` (0 debt)
+    - `framework/web-sdk` (0 debt)
     - `infra/endpoints` (0 debt)
     - `infra/health` (0 debt)
     - `infra/health/backend-held` (0 debt)

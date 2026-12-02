@@ -80,6 +80,35 @@ describe("fileUnlessOffline", () => {
     ).toEqual({ filed: false, asked: true });
   });
 
+  // WebKit rejects an import a navigation cancelled with this sentence, with
+  // no beforeunload on iOS, then refuses the host probe too (measured in
+  // Playwright WebKit; equin.ai/, iOS Chrome, report-1794609421-fk1a49).
+  test("an import the browser never got is judged by the host's answer", async () => {
+    for (const message of [
+      "Importing a module script failed.",
+      "error loading dynamically imported module: https://x/a.js",
+      "Failed to fetch dynamically imported module: https://x/a.js",
+    ]) {
+      expect(await filed(new TypeError(message), NO_ANSWER)).toEqual({
+        filed: false,
+        asked: true,
+      });
+      expect(await filed(new TypeError(message), ANSWERED)).toEqual({
+        filed: true,
+        asked: true,
+      });
+    }
+  });
+
+  test("an import that does not link is filed without asking the host", async () => {
+    expect(
+      await filed(
+        new SyntaxError("Importing binding name 'b' is not found."),
+        "unasked",
+      ),
+    ).toEqual({ filed: true, asked: false });
+  });
+
   test("every other rejection is filed without asking the host", async () => {
     expect(await filed(new TypeError("x is undefined"), "unasked")).toEqual({
       filed: true,

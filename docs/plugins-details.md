@@ -39195,6 +39195,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `markDeferredPluginsLoaded`
           - `markPageReach`
           - `MissingCompanionError`
+          - `moduleLoadFailureOf`
           - `pageReachLostSince`
           - `pageReachRetries`
           - `partitionWebEntries`
@@ -39248,6 +39249,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reorder/node-types`
           - `review/plugin-changes`
           - `wish`
+      - Exemptions:
+        - Exempts itself from: `endpoints/no-raw-web-fetch` — `core/page-reach.ts` (sanctioned)
       - Test helpers:
         - Core: `@plugins/framework/plugins/web-sdk/core/testing`
           - `resetDeferredLoadStateForTests` — TEST-ONLY: reset the module-global deferred-load state to its initial values (empty loaded/failed sets, not-yet-settled) and notify subscribers.
@@ -41577,6 +41580,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/sonata/transpose` (0 debt)
           - `conversations/compaction-context` (0 debt)
           - `conversations/stop-gate` (0 debt)
+          - `framework/web-sdk` (0 debt)
           - `infra/endpoints` (0 debt)
           - `infra/health` (0 debt)
           - `infra/health/backend-held` (0 debt)

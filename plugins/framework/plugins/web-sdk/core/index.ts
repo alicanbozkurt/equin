@@ -49,6 +49,7 @@ export type {
   DocMeta,
 } from "./types";
 export { loadPlugins } from "./loader";
+export { moduleLoadFailureOf } from "./module-load-failure";
 export type { PluginEntry, PluginLoadError } from "./loader";
 export {
   createWorkerRelaunch,

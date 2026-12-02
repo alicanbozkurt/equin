@@ -98,6 +98,15 @@ beforeEach(() => {
     () => {},
   );
   pluginLoadReportSink.register((r) => reports.push(r));
+  // A failed load asks whether the page's host answers (web-sdk's page-reach:
+  // a HEAD of its root) before it is a failure; jsdom has no host, so it
+  // answers here.
+  const realFetch = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+    init?.method === "HEAD"
+      ? Promise.resolve(new Response(null, { status: 200 }))
+      : realFetch(input, init),
+  );
   // The loader logs each failure; that is the product's own loud path, and
   // noise here.
   vi.spyOn(console, "error").mockImplementation(() => {});

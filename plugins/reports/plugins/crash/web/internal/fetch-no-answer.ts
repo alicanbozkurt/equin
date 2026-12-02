@@ -1,6 +1,7 @@
 import { EndpointNetworkError } from "@plugins/infra/plugins/endpoints/core";
 import type { HostReach } from "@plugins/infra/plugins/health/web";
 import { FetchRequestError } from "@plugins/primitives/plugins/networking/plugins/request-guard/core";
+import { moduleLoadFailureOf } from "@plugins/framework/plugins/web-sdk/core";
 
 // A request that got no HTTP answer at all, thrown where nothing caught it.
 //
@@ -23,6 +24,17 @@ import { FetchRequestError } from "@plugins/primitives/plugins/networking/plugin
 // A backstop only: a caller to whom a lost send is harmless (the telemetry
 // beacons) catches its own loss (`isLostInTransit`, infra/endpoints) and never
 // reaches here. Never add one more kind of loss to this file: fix the caller.
+//
+// One kind is here because its callers cannot be fixed one by one yet: an
+// `import()` whose module the browser never got (`moduleLoadFailureOf` →
+// `fetch`). WebKit rejects every import in flight as a navigation starts, with
+// no `beforeunload` on iOS (or for a navigation to another site), and then
+// refuses every request the page makes — the host probe included, so the
+// page leaving reads as no answer (measured in Playwright WebKit; equin.ai/,
+// iOS Chrome, 2026-12-02: report-1794609421-fk1a49). The plugin loader asks
+// the same question itself (web-sdk's `loadAcrossReachLoss`). Compensates for:
+// `import()` has 190+ bare call sites in page code, so no single caller can
+// ask it (task-1796017489-x1ctl3: route every page import through one loader).
 
 /**
  * The messages browsers give a fetch that got no answer. A closed, browser-owned
@@ -37,11 +49,13 @@ const NO_ANSWER_MESSAGES: readonly RegExp[] = [
 ];
 
 /**
- * Whether `err` is a fetch that got no HTTP answer at all. A page fetch's
- * rejection names its request (`FetchRequestError`, the request guard's): the
- * browser's own words are its `browserMessage`.
+ * Whether `err` is a fetch that got no HTTP answer at all — or an import whose
+ * module the browser never got (see above). A page fetch's rejection names its
+ * request (`FetchRequestError`, the request guard's): the browser's own words
+ * are its `browserMessage`.
  */
 export function isFetchNoAnswer(err: unknown): err is TypeError {
+  if (moduleLoadFailureOf(err) === "fetch") return true;
   if (err instanceof EndpointNetworkError) return true;
   if (!(err instanceof TypeError)) return false;
   const words =
@@ -69,6 +83,6 @@ export async function fileUnlessOffline(
     return;
   }
   console.warn(
-    `[reports] not filed — a request got no answer while this page's host did not answer either (the visitor's network): ${err.message}`,
+    `[reports] not filed — a request got no answer while this page's host did not answer either (the visitor's network, or the page navigating away): ${err.message}`,
   );
 }
