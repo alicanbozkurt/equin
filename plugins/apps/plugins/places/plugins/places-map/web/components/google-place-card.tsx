@@ -1,4 +1,5 @@
 import { useState, type ReactNode, type Ref } from "react";
+import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
@@ -106,6 +107,33 @@ export function GooglePlaceCard({
   // The card and its photos panel are one element, so its width glides
   // in every frame (drilled into the side panel, the panel widens with it).
   const showPhotos = photosOpen && rich !== null;
+  const hero = (
+    <PlaceHero
+      photos={
+        details.status === "loading"
+          ? "loading"
+          : rich !== null
+            ? rich.photos
+            : []
+      }
+      visual={{
+        colors: [visual.mainColor],
+        mainColor: visual.mainColor,
+        icon: visual.icon,
+      }}
+      onShowAll={() => setPhotosOpen(true)}
+    >
+      {frame.kind === "floating" ? (
+        <IconButton
+          icon={closeIcon}
+          label="Close"
+          onClick={onClose}
+          variant="floating"
+          className="rounded-full"
+        />
+      ) : null}
+    </PlaceHero>
+  );
   return (
     <Column
       ref={ref}
@@ -129,63 +157,52 @@ export function GooglePlaceCard({
         ) : (
           <>
             <ScrollTopOnMount />
-            <PlaceHero
-              photos={
-                details.status === "loading"
-                  ? "loading"
-                  : rich !== null
-                    ? rich.photos
-                    : []
-              }
-              visual={{
-                colors: [visual.mainColor],
-                mainColor: visual.mainColor,
-                icon: visual.icon,
-              }}
-              onShowAll={() => setPhotosOpen(true)}
-            >
-              {frame.kind !== "panel" ? (
-                <IconButton
-                  icon={closeIcon}
-                  label="Close"
-                  onClick={onClose}
-                  variant="floating"
-                  className="rounded-full"
-                />
-              ) : null}
-            </PlaceHero>
+            {/* In a sheet the name comes first — what its peek shows. */}
+            {frame.kind === "sheet" ? null : hero}
             <Stack gap="lg" className="p-md">
-              <Stack gap="2xs">
-                <Text variant="title" tone="strong">
-                  {hit.name}
-                </Text>
-                {hit.line === undefined ? null : (
-                  <Text variant="caption" tone="muted">
-                    {hit.line}
-                  </Text>
-                )}
-                <RatingLine details={facts ?? result} />
-                {closed ? (
-                  <Cluster>
-                    <Badge
-                      variant={
-                        result.businessStatus === "CLOSED_PERMANENTLY"
-                          ? "failed"
-                          : "attention"
-                      }
-                      shape="pill"
-                    >
-                      {result.businessStatus === "CLOSED_PERMANENTLY"
-                        ? "Permanently closed"
-                        : "Temporarily closed"}
-                    </Badge>
-                  </Cluster>
-                ) : details.status === "loading" ? (
-                  <Loading variant="text" label="Asking Google…" />
-                ) : (
-                  <OpenNowLine details={facts ?? result} />
-                )}
+              <Stack direction="row" align="start" gap="sm">
+                <Fill>
+                  <Stack gap="2xs">
+                    <Text variant="title" tone="strong">
+                      {hit.name}
+                    </Text>
+                    {hit.line === undefined ? null : (
+                      <Text variant="caption" tone="muted">
+                        {hit.line}
+                      </Text>
+                    )}
+                    <RatingLine details={facts ?? result} />
+                    {closed ? (
+                      <Cluster>
+                        <Badge
+                          variant={
+                            result.businessStatus === "CLOSED_PERMANENTLY"
+                              ? "failed"
+                              : "attention"
+                          }
+                          shape="pill"
+                        >
+                          {result.businessStatus === "CLOSED_PERMANENTLY"
+                            ? "Permanently closed"
+                            : "Temporarily closed"}
+                        </Badge>
+                      </Cluster>
+                    ) : details.status === "loading" ? (
+                      <Loading variant="text" label="Asking Google…" />
+                    ) : (
+                      <OpenNowLine details={facts ?? result} />
+                    )}
+                  </Stack>
+                </Fill>
+                {frame.kind === "sheet" ? (
+                  <IconButton
+                    icon={closeIcon}
+                    label="Close"
+                    onClick={onClose}
+                  />
+                ) : null}
               </Stack>
+              {frame.kind === "sheet" ? hero : null}
               {pick === null ? null : <PickNote pick={pick} />}
               {pageNote === null ? null : (
                 <PageNote pageTitle={pageNote.pageTitle} onSave={onSave} />

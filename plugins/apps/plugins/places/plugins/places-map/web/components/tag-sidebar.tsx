@@ -48,16 +48,29 @@ import { AppShellBrand } from "@plugins/primitives/plugins/app-shell/web";
 import { placeSearchText } from "../internal/fields";
 import { TagFilterBox } from "./tag-filter-box";
 
-export interface TagSidebarProps {
+export type TagSidebarProps = {
   /** Every saved place (the faceted counts run over them). */
   places: readonly Place[];
   /** The whole tag tree. */
   tags: readonly PlaceTag[];
-  /** Unfolded: the presets, the tag filter, the tree. Folded: the header alone,
-   *  the active preset's name (a dropdown of every preset) as its title. */
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
+} & (
+  | {
+      /** The floating aside beside the map, folding to its header. */
+      form?: "card";
+      /** Unfolded: the presets, the tag filter, the tree. Folded: the header
+       *  alone, the active preset's name (a dropdown of every preset) as its
+       *  title. */
+      open: boolean;
+      onOpenChange: (open: boolean) => void;
+    }
+  | {
+      /** A phone's Tags sheet: the whole width, never folded, no app mark
+       *  (the phone's action button switches apps). */
+      form: "sheet";
+      open?: never;
+      onOpenChange?: never;
+    }
+);
 
 /**
  * The Places surface's `aside`: the presets, the tag tree, and the tag half
@@ -83,12 +96,12 @@ export interface TagSidebarProps {
  * it and a click drops it). The tree is the shared tag picker
  * (`TagPickerPanel`), so it is also where tags are made and edited.
  */
-export function TagSidebar({
-  places,
-  tags,
-  open,
-  onOpenChange,
-}: TagSidebarProps) {
+export function TagSidebar(props: TagSidebarProps) {
+  const { places, tags } = props;
+  const form = props.form ?? "card";
+  // A sheet is never folded.
+  const open = props.form === "sheet" ? true : props.open;
+  const onOpenChange = props.form === "sheet" ? undefined : props.onOpenChange;
   const {
     filter: controller,
     fields,
@@ -192,12 +205,20 @@ export function TagSidebar({
         // The column owns the inset: the header, the presets and the whole tag
         // picker below land on one `sm` rail, none of them padding itself.
         inset="sm"
-        className="w-72"
+        className={form === "sheet" ? "w-full" : "w-72"}
         header={
           <Stack gap="sm">
             {/* The launcher is a button of its own, so it sits beside the
                 fold trigger rather than inside it — and folded, so does the
                 preset dropdown that takes the title's place. */}
+            {form === "sheet" ? (
+              <Line className="gap-sm">
+                <Fill>
+                  <Text variant="heading">Tags</Text>
+                </Fill>
+                {count}
+              </Line>
+            ) : (
             <Line className="gap-2xs">
               <AppShellBrand form="icon" />
               {open ? (
@@ -232,6 +253,7 @@ export function TagSidebar({
                 </>
               )}
             </Line>
+            )}
             <CollapsibleContent>
               <Stack gap="sm">
                 <DataViewViewList newLabel="New preset" onNew={saveAsPreset} />

@@ -1,0 +1,230 @@
+import * as React from "react";
+import { useSwipe } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
+import { settleIndex } from "@plugins/primitives/plugins/dom/plugins/gestures/core";
+import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
+import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import { SURFACE_LEVELS } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/theme/surface";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
+
+/**
+ * The heights a {@link DetentSheet} rests at: `peek` (its header, the view
+ * behind it nearly whole), `half` (the view and the sheet shared) and `full`
+ * (the sheet up to its `top`, the view a strip above it).
+ */
+export type SheetDetent = "peek" | "half" | "full";
+
+const DETENTS: readonly SheetDetent[] = ["full", "half", "peek"];
+
+/** A sheet thrown down past its peek: gone (when it may be) — else back to peek. */
+type Rest = SheetDetent | "dismissed";
+
+/** The settle: the same curve a sheet's own entry draws. */
+const SETTLE = "translate 320ms cubic-bezier(0.2, 0.8, 0.2, 1)";
+
+export interface DetentSheetProps {
+  /** Where it rests now — the caller's: a selection can raise it to `half`. */
+  detent: SheetDetent;
+  /** A drag (or a tap on the grabber) settled it elsewhere. */
+  onDetentChange: (detent: SheetDetent) => void;
+  /** How much of the sheet `peek` shows (px): its header's height, usually. */
+  peek: number;
+  /** Where `full` stops (px from the containing box's top): under the chrome above it. */
+  top: number;
+  /** How much of the containing box `half` shows, as a fraction of it. Default 0.5. */
+  half?: number;
+  /**
+   * The sheet may be thrown away: a drag down past its peek closes it
+   * (a place's details, not the list it was opened from). Absent: it stops
+   * at its peek.
+   */
+  onDismiss?: () => void;
+  /**
+   * How tall the sheet stands at rest (px from the containing box's bottom),
+   * each time it settles or its box resizes — never during a drag: what a
+   * view behind it keeps its content clear of (a map's padding).
+   */
+  onCoverChange?: (px: number) => void;
+  /** The sheet's accessible name. */
+  label: string;
+  /** Pinned under the grabber, dragging the sheet like the grabber does. */
+  header?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * A sheet standing on the bottom edge of its containing box (the nearest
+ * positioned ancestor), resting at one of three heights — peek, half, full —
+ * that a finger drags it between, as a maps app's results sheet. Not a
+ * dialog: the view behind it stays live and reachable above it, and it
+ * never takes the focus.
+ *
+ * - **Drag**: the grabber and the `header` drag it at every height; below
+ *   `full` the body drags it too (and does not scroll — the sheet is what
+ *   moves). Released, it settles at the height nearest to where the release
+ *   was carried by its speed (`settleIndex`): a flick skips one. At `full`
+ *   the body scrolls, and the grabber and header bring it down.
+ * - **Tap the grabber**: peek → half → full → half.
+ * - **`onDismiss`**: thrown below its peek, it closes; without, it stops
+ *   there.
+ * - **`onCoverChange`**: the height it rests at, for the view behind.
+ *
+ * A mouse drags it only while Touch mode forces touch (the swipe's rule);
+ * otherwise the grabber's tap is how a mouse moves it.
+ */
+export function DetentSheet({
+  detent,
+  onDetentChange,
+  peek,
+  top,
+  half = 0.5,
+  onDismiss,
+  onCoverChange,
+  label,
+  header,
+  className,
+  children,
+}: DetentSheetProps) {
+  const sheetRef = React.useRef<HTMLDivElement>(null);
+  const stripRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const [measureRef, height] = useElementSize((s) => s.height);
+  const setRefs = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      sheetRef.current = node;
+      measureRef(node);
+    },
+    [measureRef],
+  );
+
+  // How much of the sheet each rest shows (its own height is `full`'s).
+  const shown = (d: SheetDetent): number =>
+    d === "full"
+      ? height
+      : d === "half"
+        ? Math.min(height, Math.round((height + top) * half))
+        : Math.min(height, peek);
+  const restY = (d: SheetDetent) => height - shown(d);
+  const y = height === 0 ? null : restY(detent);
+
+  // Reported at rest only: the drag below writes the element, never state.
+  const cover = height === 0 ? null : shown(detent);
+  const latestCover = useLatestRef(onCoverChange);
+  React.useEffect(() => {
+    if (cover !== null) latestCover.current?.(cover);
+  }, [cover, latestCover]);
+
+  // Lowered from full, the sheet shows its start again: below full its body
+  // does not scroll (a touch moves the sheet), so a peek left scrolled to the
+  // middle of a card could never show the card's name.
+  const wasFull = React.useRef(detent === "full");
+  React.useEffect(() => {
+    const leftFull = wasFull.current && detent !== "full";
+    wasFull.current = detent === "full";
+    const body = bodyRef.current;
+    if (!leftFull || body === null) return;
+    for (const el of [body, ...body.querySelectorAll<HTMLElement>("*")]) {
+      if (el.scrollTop === 0) continue;
+      // eslint-disable-next-line scroll-safety/no-adhoc-scroll-write -- auto-scroll's scrollToTop is the sanctioned spelling, but auto-scroll imports ui-kit (a cycle); this resets the sheet's own scrollers once, on leaving full
+      el.scrollTo({ top: 0 });
+    }
+  }, [detent]);
+
+  const settleTo = (rest: Rest) => {
+    const sheet = sheetRef.current;
+    if (sheet === null) return;
+    sheet.style.transition = SETTLE;
+    sheet.style.removeProperty("--sheet-offset");
+    if (rest === "dismissed") {
+      onDismiss?.();
+      return;
+    }
+    if (rest !== detent) onDetentChange(rest);
+  };
+
+  const drag = {
+    axis: "y" as const,
+    onMove(offset: number) {
+      const sheet = sheetRef.current;
+      if (sheet === null || y === null) return;
+      sheet.style.transition = "none";
+      // Never above full; below the peek only when it may go.
+      const floor = onDismiss === undefined ? restY("peek") : height;
+      const at = Math.min(floor, Math.max(0, y + offset));
+      sheet.style.setProperty("--sheet-offset", `${at - y}px`);
+    },
+    onRelease({ offset, velocity }: { offset: number; velocity: number }) {
+      if (y === null) return;
+      const rests: Rest[] = [...DETENTS];
+      const ys = DETENTS.map(restY);
+      if (onDismiss !== undefined) {
+        rests.push("dismissed");
+        ys.push(height);
+      }
+      settleTo(rests[settleIndex(ys, y + offset, velocity)]!);
+    },
+    onCancel() {
+      settleTo(detent);
+    },
+  };
+  useSwipe(stripRef, drag);
+  useSwipe(bodyRef, { ...drag, enabled: detent !== "full" });
+
+  const stepUp: Record<SheetDetent, SheetDetent> = {
+    peek: "half",
+    half: "full",
+    full: "half",
+  };
+
+  return (
+    <section
+      ref={setRefs}
+      aria-label={label}
+      // What a page reader (the phone audit) knows a raisable sheet by: what
+      // stands below the screen inside it, a finger brings in.
+      data-detent-sheet=""
+      data-detent={detent}
+      className={cn(
+        SURFACE_LEVELS.overlay,
+        VIEWPORT_INSETS_CLASS,
+        // The whole width, the top corners rounded, the bottom edge running
+        // under the home bar (a transparent border the fill paints through).
+        // Live inside a click-through layer (a map surface's chrome).
+        "pointer-events-auto absolute inset-x-0 bottom-0 z-nav flex flex-col rounded-t-3xl rounded-b-none border-b-[length:var(--dock-bottom)] border-b-transparent",
+        // Not drawn before it knows its height (it would stand at full).
+        y === null && "invisible",
+        className,
+      )}
+      style={{
+        top,
+        translate: `0 calc(${y ?? 0}px + var(--sheet-offset, 0px))`,
+        transition: SETTLE,
+      }}
+    >
+      <div ref={stripRef} className="touch-none">
+        <button
+          type="button"
+          aria-label={detent === "full" ? "Lower the sheet" : "Raise the sheet"}
+          onClick={() => settleTo(stepUp[detent])}
+          // 20px of drawn strip, its hit area grown to a finger's 44px
+          // around it (a header's own controls, later in the tree, win
+          // where they overlap).
+          className="relative grid h-5 w-full place-items-center outline-none after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:focus-ring"
+        >
+          <span className="h-[5px] w-[38px] rounded-full bg-border" />
+        </button>
+        {header}
+      </div>
+      <div
+        ref={bodyRef}
+        className={cn(
+          "min-h-0 flex-1 overscroll-contain",
+          detent === "full" ? "overflow-y-auto" : "touch-none overflow-hidden",
+        )}
+      >
+        {children}
+      </div>
+    </section>
+  );
+}

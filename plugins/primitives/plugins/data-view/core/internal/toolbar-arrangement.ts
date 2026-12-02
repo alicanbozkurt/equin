@@ -73,6 +73,13 @@ export interface ToolbarParts {
    * can ignore it (it is `"0px"` there).
    */
   asideInset: string;
+  /**
+   * Drawn on a phone (`useIsPhone`): only ever `true` for an arrangement
+   * that declares {@link ToolbarArrangement.phone} `"own"` — every other is
+   * folded by the host there and never sees a phone. The search is then
+   * `bare` (the arrangement's own pill is its field).
+   */
+  phone: boolean;
 }
 
 /**
@@ -120,6 +127,15 @@ export interface ToolbarArrangement {
    * custom arrangement cannot forget to make room for the bar.
    */
   topBar?: false;
+  /**
+   * `"own"`: the arrangement draws its own phone form, rather than the
+   * host's compact fold (which every other arrangement gets on a phone). For
+   * a surface whose search is its first verb on a phone too (a map's
+   * "Search or add places" pill): the arrangement is handed `phone: true`
+   * and the search in its `bare` form, and the controls behind
+   * `foldedControls`.
+   */
+  phone?: "own";
 }
 
 /**

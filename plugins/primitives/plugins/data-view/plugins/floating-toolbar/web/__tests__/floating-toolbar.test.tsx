@@ -31,6 +31,7 @@ describe("floatingToolbar", () => {
         actions={<span data-testid="actions" />}
         creators={<span data-testid="creators" />}
         asideInset="240px"
+        phone={false}
       />,
     );
 

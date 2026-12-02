@@ -173,6 +173,13 @@ A release commits past 30% of the element's extent or on a 0.4px/ms flick in
 the direction travelled; a flick back cancels however far it went; a
 `touchcancel` or a second finger cancels.
 
+A surface with several resting places (a sheet's detents) passes
+`onRelease({ offset, velocity })` instead of `onSwipe`: the release is handed
+over whole (where the finger let go, px; its speed over the last 100ms,
+px/ms), and the surface settles itself — `settleIndex(rests, at, velocity)`
+(core, pure) picks the rest nearest to where the release, carried on for
+220ms, would land. The two are exclusive (tsc).
+
 One touch is one swipe: the innermost `useSwipe` whose start takes a touch
 has it, and every swipe around it stands down (an app embedded in a pane runs
 its own Back, never both). And a swipe never takes a touch that starts on
@@ -242,6 +249,7 @@ wants it.
     - `SwipeMove`
     - `SwipeOptions`
     - `SwipePoint`
+    - `SwipeRelease`
     - `SwipeTracker`
   - Exports (values):
     - `createPanZoom`
@@ -252,6 +260,8 @@ wants it.
     - `nativeMenuAction`
     - `PAN_THRESHOLD`
     - `PRESS_SLOP`
+    - `SETTLE_PROJECTION_MS`
+    - `settleIndex`
     - `SWIPE_COMMIT_FRACTION`
     - `SWIPE_COMMIT_VELOCITY`
     - `swipeAxisOf`

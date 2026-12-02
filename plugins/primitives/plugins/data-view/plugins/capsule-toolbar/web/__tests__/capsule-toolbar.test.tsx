@@ -30,6 +30,7 @@ describe("capsuleToolbar", () => {
         actions={<span data-testid="actions" />}
         creators={<span data-testid="creators" />}
         asideInset="0px"
+        phone={false}
       />,
     );
 

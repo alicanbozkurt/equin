@@ -1,4 +1,3 @@
-import { BottomSheet } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   useCallback,
@@ -108,6 +107,7 @@ import {
 } from "./page-overlay-panel";
 import { PinPickBar, dropName, type PinPick } from "./pin-pick-bar";
 import { TagSidebar } from "./tag-sidebar";
+import { PlacesPhoneChrome, type PhoneCover } from "./places-phone";
 
 /**
  * The Places surface id. Config-backed like every DataView: its views are the
@@ -574,10 +574,15 @@ function PlacesSurface({
   // The place card or the detail card: one at a time, in the same spot —
   // drilled into the side panel while it is shown, else floating.
   const cardOpen = showCard || showDetail;
-  // On a phone the card is a bottom sheet over the map, the map live behind
-  // it — never a 340px column, and never drilled into the side panel.
+  // On a phone the card is the phone sheet's content (`PlacesPhoneChrome`),
+  // the map live above it — never a 340px column, and never drilled into the
+  // side panel.
   const phone = useIsPhone();
-  const sheetCard = cardOpen && phone;
+  // What the phone's chips and sheet cover of the map (the probe's insets).
+  const [phoneCover, setPhoneCover] = useState<PhoneCover>({
+    top: 0,
+    bottom: 0,
+  });
   const floatingCard = cardOpen && !panelOpen && !phone;
   const closeCards = useCallback(() => {
     setSelectedId(null);
@@ -614,7 +619,9 @@ function PlacesSurface({
   // an earlier answer) is no click away from the pick it shows.
   const clickAwayPanels = useMemo(() => [cardRef, threadRef], []);
   const { claim } = useClickAway({
-    active: cardOpen,
+    // On a phone the card is the sheet's: a tap on the map selects another
+    // pin or pans; the card goes by its Close or thrown down.
+    active: cardOpen && !phone,
     region: containerRef,
     panels: clickAwayPanels,
     onDismiss: closeCards,
@@ -1001,11 +1008,16 @@ function PlacesSurface({
         ref={probeRef}
         decorative
         aria-hidden
-        style={{
-          top: BELOW_TOOLBAR,
-          left: PAST_SIDEBAR,
-          right: pastRight,
-        }}
+        style={
+          phone
+            ? {
+                top: phoneCover.top,
+                bottom: phoneCover.bottom,
+                left: 0,
+                right: 0,
+              }
+            : { top: BELOW_TOOLBAR, left: PAST_SIDEBAR, right: pastRight }
+        }
       />
       <DataView<Place>
         storageKey={PRESETS_VIEW}
@@ -1070,15 +1082,55 @@ function PlacesSurface({
         toolbar={floatingToolbar}
         backdrop="map"
         reserve={rightReach === null ? undefined : { right: rightReach }}
+        // On a phone the tag tree is the chips' Filter sheet (below).
         aside={
-          <TagSidebar
-            places={places}
-            tags={tags}
-            open={sidebarOpen}
-            onOpenChange={setSidebarOpen}
-          />
+          phone ? undefined : (
+            <TagSidebar
+              places={places}
+              tags={tags}
+              open={sidebarOpen}
+              onOpenChange={setSidebarOpen}
+            />
+          )
         }
-        {...(floatingCard
+        {...(phone
+          ? {
+              // Drawn bare over the map on a phone (data-view's rule): the
+              // chips, the filter sheet and the one sheet of places / card.
+              asideEnd: (
+                <PlacesPhoneChrome
+                  places={places}
+                  tags={tags}
+                  panel={{
+                    places,
+                    tags,
+                    camera,
+                    layout: panelLayout,
+                    onLayoutChange: setPanelLayout,
+                    scope: panelScope,
+                    onScopeChange: setPanelScope,
+                    selectedId: selected?.id ?? null,
+                    onSelect: openPlace,
+                    hover: placeHover,
+                    onFit: () => setFitRequest((n) => n + 1),
+                  }}
+                  card={
+                    floatingCardNode === null
+                      ? null
+                      : {
+                          key:
+                            showCard && selected !== undefined
+                              ? `place:${selected.id}`
+                              : `google:${detail?.hit.placeId ?? ""}`,
+                          node: floatingCardNode,
+                        }
+                  }
+                  onCloseCard={closeCards}
+                  onCover={setPhoneCover}
+                />
+              ),
+            }
+          : floatingCard
           ? {}
           : {
               asideEnd:
@@ -1095,7 +1147,7 @@ function PlacesSurface({
                     // Back to the plain map — `;page` cleared on this same
                     // pane: the layer goes, the camera stays where it rests.
                     onClose={onClosePage}
-                    drill={cardOpen && !phone ? drilledCard : null}
+                      drill={cardOpen ? drilledCard : null}
                     onBack={closeCards}
                   />
                 ) : (
@@ -1111,7 +1163,7 @@ function PlacesSurface({
                   onSelect={openPlace}
                     hover={placeHover}
                   onFit={() => setFitRequest((n) => n + 1)}
-                    drill={cardOpen && !phone ? drilledCard : null}
+                      drill={cardOpen ? drilledCard : null}
                   onBack={closeCards}
                 />
                 ),
@@ -1156,22 +1208,6 @@ function PlacesSurface({
           </Pin>
         ) : null}
       </Presence>
-      {/* Mounted with its card: the card's node is gone the moment it
-          closes, so a sheet sliding out after it would slide out empty (and
-          shrink to its grabber on the way). */}
-      {phone && floatingCardNode !== null ? (
-        <BottomSheet
-          title="Place"
-          open={sheetCard}
-          onOpenChange={(open) => {
-            if (!open) closeCards();
-          }}
-          modal={false}
-          padding="none"
-        >
-          {floatingCardNode}
-        </BottomSheet>
-      ) : null}
       <Presence>
         {ask.conversationId !== null && ask.shown ? (
           <Pin

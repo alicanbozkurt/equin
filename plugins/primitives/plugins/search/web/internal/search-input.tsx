@@ -113,7 +113,8 @@ export function SearchInput({
           className={cn("size-5", rigidClass())}
           aria-hidden
         />
-        <Fill>
+        {/* As tall as the host cell: the whole cell is the field to a tap. */}
+        <Fill className="h-full">
           <Input
             className={cn(
               "h-full rounded-none border-0 bg-transparent px-none text-body text-foreground shadow-none placeholder:text-faint-foreground focus-visible:ring-0 dark:bg-transparent",
@@ -143,7 +144,8 @@ export function SearchInput({
             <Icon icon={closeIcon} className="size-4" />
           </button>
         ) : (
-          <Kbd className={rigidClass()}>/</Kbd>
+          // A key a finger has no keyboard for: not drawn on touch.
+          <Kbd className={cn(rigidClass(), "touch:hidden")}>/</Kbd>
         )}
       </Line>
     );

@@ -21,7 +21,7 @@ size for the hint anchors.
 | `small-target` | a control's hit area is under 44 px on either axis. Measured by hit-testing outward from its centre, so a pseudo-element extension counts and a neighbour drawn over it does not. Inline links in running text are exempt. |
 | `hover-only` | a rendered, enabled control is drawn invisible at rest (`opacity` ≈ 0 up its ancestors, or `visibility: hidden`). With no hover nothing reveals it. |
 | `overflow` | an element runs past the screen's left or right edge, with no horizontal scroller around it and no clip inside the screen (only the outermost of a subtree). An absolutely placed element past a clip (map tiles, a carousel's next slide) is placed there on purpose and not counted. |
-| `off-screen` | a visible control lies past a screen edge and no scroll container (nor the document) can bring it in. |
+| `off-screen` | a visible control lies past a screen edge and no scroll container (nor the document) can bring it in — nor a sheet a finger raises (below the screen inside a `DetentSheet` under its full height). |
 | `hint-anchor` | a hint anchor (`useHintAnchor`; the engine marks each element with `data-hint-anchor`) is on screen on a laptop and has no on-screen element on the phone. Counted per anchor id, so a family (one anchor per conversation row) is one finding. |
 
 Skipped: disabled, `inert` or `aria-hidden` subtrees, elements with no box,

@@ -1447,6 +1447,20 @@ For a surface whose view IS its canvas (a map; reference `floating-toolbar`, Pla
   (`max-w-(--dv-measure)`). In-flow bands only (thrown beside an overlay,
   hosted or sections toolbar).
 
+- **On a phone** (`useIsPhone`) an overlay surface whose arrangement owns
+  its phone form (`phone: "own"`, below — the surface opted into a phone
+  layout) has no room beside the view for a floating card: its `aside` and `asideEnd` are drawn **bare** —
+  each over the whole surface in a click-through `Layer`, inside the controls
+  context, before the band (so the search across the top stays over them) —
+  and the surface gives each its phone form itself (Places: the chips, a
+  `DetentSheet` of results or a card, the tag tree in a `BottomSheet` its
+  Filter chip opens). Content opts back into pointer events
+  (`OverlayInteractive`; a `DetentSheet` does). `asideInset` is `0px` there.
+- **`ToolbarArrangement.phone: "own"`** — an arrangement that draws its own
+  phone form instead of the host's compact fold: it gets `ToolbarParts.phone`
+  `true` and the search in its `bare` form (its own pill is the field). The
+  floating toolbar does: one search pill across the top.
+
 All rules are checked in ONE place: `web/internal/surface-chrome-rules.ts`
 (`assertSurfaceChrome`):
 

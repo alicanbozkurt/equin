@@ -44,7 +44,7 @@ describe("an edge swipe from the left", () => {
     const s = createSwipeTracker({ edge: "left" });
     s.start(at(10, 300, 0), BOX);
     for (let i = 1; i <= 10; i++) s.move(at(10 + i * 14, 300, i * 100));
-    expect(s.end(at(150, 300, 1100))).toEqual({
+    expect(s.end(at(150, 300, 1100))).toMatchObject({
       kind: "commit",
       direction: "right",
     });
@@ -54,7 +54,7 @@ describe("an edge swipe from the left", () => {
     const s = createSwipeTracker({ edge: "left" });
     s.start(at(10, 300, 0), BOX);
     for (let i = 1; i <= 5; i++) s.move(at(10 + i * 10, 300, i * 100));
-    expect(s.end(at(60, 300, 600))).toEqual({ kind: "cancel" });
+    expect(s.end(at(60, 300, 600))).toMatchObject({ kind: "cancel" });
   });
 
   it("commits a short fast flick", () => {
@@ -62,7 +62,7 @@ describe("an edge swipe from the left", () => {
     s.start(at(10, 300, 0), BOX);
     s.move(at(30, 300, 20));
     s.move(at(60, 300, 40));
-    expect(s.end(at(80, 300, 60))).toEqual({
+    expect(s.end(at(80, 300, 60))).toMatchObject({
       kind: "commit",
       direction: "right",
     });
@@ -74,7 +74,7 @@ describe("an edge swipe from the left", () => {
     for (let i = 1; i <= 10; i++) s.move(at(10 + i * 25, 300, i * 50));
     s.move(at(230, 300, 520));
     s.move(at(200, 300, 540));
-    expect(s.end(at(170, 300, 560))).toEqual({ kind: "cancel" });
+    expect(s.end(at(170, 300, 560))).toMatchObject({ kind: "cancel" });
   });
 });
 
@@ -88,7 +88,7 @@ describe("a free swipe", () => {
     s.start(at(300, 300, 0), BOX);
     s.move(at(250, 300, 20));
     s.move(at(200, 300, 40));
-    expect(s.end(at(170, 300, 60))).toEqual({
+    expect(s.end(at(170, 300, 60))).toMatchObject({
       kind: "commit",
       direction: "left",
     });
@@ -101,7 +101,7 @@ describe("a free swipe", () => {
       kind: "swiping",
       offset: 300,
     });
-    expect(s.end(at(202, 400, 600))).toEqual({
+    expect(s.end(at(202, 400, 600))).toMatchObject({
       kind: "commit",
       direction: "down",
     });
@@ -130,5 +130,18 @@ describe("touchActionAllows", () => {
     expect(touchActionAllows("pan-left pinch-zoom", "y")).toBe(false);
     expect(touchActionAllows("pan-x pan-down", "y")).toBe(true);
     expect(touchActionAllows("pan-x pan-y", "x")).toBe(true);
+  });
+});
+
+describe("the release", () => {
+  it("reports where the finger let go and how fast it went", () => {
+    const s = createSwipeTracker({ axis: "y" });
+    s.start(at(100, 300, 0), BOX);
+    s.move(at(100, 320, 20));
+    s.move(at(100, 340, 40));
+    const end = s.end(at(100, 360, 60));
+    if (end.kind === "none") throw new Error("a swipe");
+    expect(end.offset).toBe(60);
+    expect(end.velocity).toBeCloseTo(1, 5);
   });
 });

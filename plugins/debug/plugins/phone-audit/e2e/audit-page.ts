@@ -170,6 +170,12 @@ export function auditPage(opts: {
       ? root.scrollWidth > vw + 1
       : root.scrollHeight > vh + 1;
   };
+  // Below the screen inside a sheet standing on the bottom edge under its
+  // full height (ui-kit's `DetentSheet`, `data-detent-sheet`): a finger
+  // raising the sheet brings it in, as a scroller would.
+  const raisedIntoView = (el: Element, r: DOMRect, vh: number): boolean =>
+    r.top > vh - 1 &&
+    el.closest('[data-detent-sheet]:not([data-detent="full"])') !== null;
   /** Whether a scroll container (or the document) can bring `el` in along `axis`. */
   const reachableByScroll = (el: Element, axis: "x" | "y"): boolean => {
     for (let cur = el.parentElement; cur; cur = cur.parentElement) {
@@ -322,7 +328,7 @@ export function auditPage(opts: {
     const outY = r.top < -1 || r.bottom > vh + 1;
     if (
       (outX && !reachableByScroll(el, "x")) ||
-      (outY && !reachableByScroll(el, "y"))
+      (outY && !reachableByScroll(el, "y") && !raisedIntoView(el, r, vh))
     ) {
       findings.push({
         kind: "off-screen",

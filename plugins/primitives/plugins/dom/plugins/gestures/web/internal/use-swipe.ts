@@ -8,9 +8,10 @@ import {
   type SwipeDirection,
   type SwipeEdge,
   type SwipePoint,
+  type SwipeRelease,
 } from "../../core";
 
-export interface UseSwipeOptions {
+interface SwipeBaseOptions {
   /** The axis the swipe runs along; omit for an edge swipe (the edge says). */
   axis?: "x" | "y";
   /** An edge swipe: only a touch starting at this edge of the element, and
@@ -29,11 +30,31 @@ export interface UseSwipeOptions {
   enabled?: boolean;
   /** The finger moved the swipe to `offset` px along its axis — draw it. */
   onMove?(offset: number): void;
-  /** Released far or fast enough: do the thing. */
-  onSwipe(direction: SwipeDirection): void;
-  /** Released short and slow, or a second finger joined: spring back. */
-  onCancel?(): void;
 }
+
+/**
+ * What a release means is decided by the swipe (past 30% or a flick: do the
+ * thing, else spring back) — or, for a surface with several resting places
+ * (a sheet's detents), handed over whole: `onRelease` gets where the finger
+ * let go and how fast, and the surface settles itself (`settleIndex`).
+ */
+export type UseSwipeOptions = SwipeBaseOptions &
+  (
+    | {
+        /** Released far or fast enough: do the thing. */
+        onSwipe(direction: SwipeDirection): void;
+        /** Released short and slow, or a second finger joined: spring back. */
+        onCancel?(): void;
+        onRelease?: never;
+      }
+    | {
+        /** Let go: where, and how fast. */
+        onRelease(release: SwipeRelease): void;
+        /** A second finger joined, or the touch was taken away: spring back. */
+        onCancel?(): void;
+        onSwipe?: never;
+      }
+  );
 
 /**
  * The `touchstart`s (and a finger-mouse's `pointerdown`s) a swipe took. One touch is one swipe: listeners run from
@@ -130,9 +151,12 @@ export function useSwipe(
       endMouse();
       swiping = false;
       const end = tracker.end(point);
-      if (point !== null && end.kind === "commit")
-        latest.current.onSwipe(end.direction);
-      else if (was) latest.current.onCancel?.();
+      const options = latest.current;
+      if (point !== null && end.kind !== "none" && options.onRelease)
+        options.onRelease({ offset: end.offset, velocity: end.velocity });
+      else if (point !== null && end.kind === "commit" && options.onSwipe)
+        options.onSwipe(end.direction);
+      else if (was) options.onCancel?.();
     };
 
     const onStart = (e: TouchEvent) => {

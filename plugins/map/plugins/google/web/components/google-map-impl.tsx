@@ -465,7 +465,8 @@ function FitCamera({
 }
 
 /**
- * The map's Fit button, beside Google's own camera controls (bottom right):
+ * The map's Fit button, beside Google's own camera controls (bottom right,
+ * lifted over a sheet covering the bottom edge — `fitPadding.bottom`):
  * flies to frame every overlay showing now, in the area the chrome leaves
  * uncovered — zooming out, gliding and zooming back in, never a jump. A
  * second click restarts the flight from wherever it is. Disabled while there
@@ -505,17 +506,28 @@ function FitControl({
           light tiles, whatever the app's scheme). The inset keeps the button
           off the map's edge, as Google's own controls sit. */}
       <MapChrome>
-        <Inset pad="sm">
-          <Surface level="overlay">
-            <IconButton
-              icon={fitIcon}
-              label="Fit to the map's places"
-              tooltipSide="left"
-              disabled={map === null || overlays.length === 0}
-              onClick={fit}
-            />
-          </Surface>
-        </Inset>
+        {/* Lifted over what covers the map's bottom edge (a sheet of results
+            standing on it: `fitPadding.bottom`), so the button stays in the
+            part of the map the user sees — and follows the sheet as it
+            settles. */}
+        <div
+          style={{
+            translate: `0 ${-fitPadding.bottom}px`,
+            transition: "translate 320ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+          }}
+        >
+          <Inset pad="sm">
+            <Surface level="overlay">
+              <IconButton
+                icon={fitIcon}
+                label="Fit to the map's places"
+                tooltipSide="left"
+                disabled={map === null || overlays.length === 0}
+                onClick={fit}
+              />
+            </Surface>
+          </Inset>
+        </div>
       </MapChrome>
     </MapControl>
   );

@@ -57,6 +57,8 @@ export function SearchWithSuggestions({
       {/* The anchor box: the field's own focus and typing open the panel. */}
       <div
         ref={setAnchor}
+        // As tall as the field's cell: a `bare` field fills it.
+        className="h-full"
         onFocus={() => onOpenChange(true)}
         onInput={() => onOpenChange(true)}
         onKeyDown={(e) => {

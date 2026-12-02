@@ -22,6 +22,7 @@ import {
 } from "../../core";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   DataViewControlsProvider,
   type DataViewControlsContextValue,
@@ -56,10 +57,24 @@ const GUTTER = "md";
  * - **Overlay + asideEnd** (`DataViewProps.asideEnd`): a floating card on the
  *   right, below the band, a gutter from the bottom and from `reserve.right`,
  *   inside the controls context like the aside. Overlay only (throws else).
+ * - **Overlay on a phone** (`useIsPhone`), under an arrangement that owns its
+ *   phone form (`ToolbarArrangement.phone: "own"`): there is no room beside the view
+ *   for a floating card, so the `aside` and the `asideEnd` are drawn BARE —
+ *   each over the whole surface in a click-through layer, inside the controls
+ *   context — and the surface gives each its phone form itself (a
+ *   `DetentSheet` of results over a map, a sheet its own trigger opens). Their
+ *   content opts back into pointer events (`OverlayInteractive`, or a sheet,
+ *   which does). The band starts at the surface's left edge.
  */
 export function BandSurface(props: {
   /** Whether the toolbar arrangement floats its band over the view. */
   overlay: boolean;
+  /**
+   * Whether the arrangement draws its own phone form (`phone: "own"`): a
+   * surface that opted into one, whose side panels are then drawn bare on a
+   * phone (below). Every other surface keeps its floating cards.
+   */
+  ownsPhoneForm?: boolean;
   /** The surface's side panel, or `undefined`. */
   aside: ReactNode;
   /** The surface's right-hand panel (`DataViewProps.asideEnd`). Overlay only. */
@@ -87,6 +102,7 @@ export function BandSurface(props: {
 }): ReactNode {
   const {
     overlay,
+    ownsPhoneForm = false,
     aside,
     asideEnd,
     reserve,
@@ -136,6 +152,11 @@ export function BandSurface(props: {
   const [asideEndRef, asideEndWidth] = useElementSize((s) => s.width);
   const hasAside = aside !== undefined;
   const hasAsideEnd = asideEnd !== undefined;
+  // A phone has no room beside the view: an overlay surface's side panels
+  // are drawn bare, and give themselves their phone form.
+  // Only for an arrangement that owns its phone form: the surface opted into
+  // a phone layout, so its side panels give themselves theirs.
+  const bare = useIsPhone() && overlay && ownsPhoneForm;
   if (hasAsideEnd && !overlay) {
     throw new Error(
       "BandSurface: `asideEnd` floats over the view, beside an overlay band " +
@@ -146,7 +167,7 @@ export function BandSurface(props: {
   // measured width. Beside an in-flow band the aside has a column of its own,
   // so the band and the body start past it already.
   const asideInset =
-    overlay && hasAside
+    overlay && hasAside && !bare
       ? `calc(${spaceLength(GUTTER)} + ${asideWidth}px)`
       : "0px";
   const bandNode = (
@@ -163,9 +184,10 @@ export function BandSurface(props: {
     // What the surface's right edge holds before a floating view card: the
     // consumer's reserved room, then the asideEnd's card and its gutter.
     const reserveRight = reserve?.right ?? "0px";
-    const rightInset = hasAsideEnd
-      ? `calc(${reserveRight} + ${gutter} + ${asideEndWidth}px)`
-      : reserveRight;
+    const rightInset =
+      hasAsideEnd && !bare
+        ? `calc(${reserveRight} + ${gutter} + ${asideEndWidth}px)`
+        : reserveRight;
     const view = backdrop ? (
       <>
         {/* The backdrop: the same box a full-bleed view gets, at a position
@@ -221,8 +243,22 @@ export function BandSurface(props: {
             </div>
           </Scroll>
         )}
+        {/* Before the band: the search across the top stays over a sheet
+            pulled up to it. */}
+        {bare && asideNode ? (
+          <Layer layer="nav" decorative>
+            {asideNode}
+          </Layer>
+        ) : null}
+        {bare && hasAsideEnd ? (
+          <Layer layer="nav" decorative>
+            <DataViewControlsProvider {...controls}>
+              {asideEnd}
+            </DataViewControlsProvider>
+          </Layer>
+        ) : null}
         {bandNode}
-        {asideNode ? (
+        {asideNode && !bare ? (
           // The pin spans the surface's height (less the gutters) but is
           // click-through: the card inside hugs its aside's own height, capped
           // at the pin's, so an aside that folds to its header (the Places tag
@@ -251,7 +287,7 @@ export function BandSurface(props: {
             </Stack>
           </Pin>
         ) : null}
-        {hasAsideEnd ? (
+        {hasAsideEnd && !bare ? (
           // The aside's mirror on the right, but below the band (the tools
           // card holds the top-right corner): a click-through column from
           // the band's foot to a gutter above the bottom, a gutter in from

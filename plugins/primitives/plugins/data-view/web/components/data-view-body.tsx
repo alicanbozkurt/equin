@@ -2222,6 +2222,7 @@ function DataViewBodyInner<TRow>(
           // provider wraps the band and the aside, never the body.
           <BandSurface
             overlay={arrangement?.overlay === true}
+            ownsPhoneForm={arrangement?.phone === "own"}
             aside={chrome.aside}
             measure={chrome.measure}
             asideEnd={chrome.asideEnd}

@@ -5,6 +5,7 @@ import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Rigid } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import {
   SectionLabel,
   Text,
@@ -172,6 +173,24 @@ export function PlaceCard({
   // in every frame (drilled into the side panel, the panel widens with it).
   const showPhotos = photosOpen && rich !== null;
 
+  const hero = (
+    <PlaceHero
+      photos={richPending ? "loading" : rich !== null ? rich.photos : []}
+      visual={visual}
+      onShowAll={() => setPhotosOpen(true)}
+    >
+      {frame.kind === "floating" ? (
+        <IconButton
+          icon={closeIcon}
+          label="Close"
+          onClick={onClose}
+          variant="floating"
+          className="rounded-full"
+        />
+      ) : null}
+    </PlaceHero>
+  );
+
   return (
     <Column
       ref={ref}
@@ -195,23 +214,9 @@ export function PlaceCard({
         ) : (
           <>
             <ScrollTopOnMount />
-            <PlaceHero
-              photos={
-                richPending ? "loading" : rich !== null ? rich.photos : []
-              }
-              visual={visual}
-              onShowAll={() => setPhotosOpen(true)}
-            >
-              {frame.kind !== "panel" ? (
-                <IconButton
-                  icon={closeIcon}
-                  label="Close"
-                  onClick={onClose}
-                  variant="floating"
-                  className="rounded-full"
-                />
-              ) : null}
-            </PlaceHero>
+            {/* In a sheet the name comes first — what its peek shows — and
+                the photos under it; elsewhere the hero leads. */}
+            {frame.kind === "sheet" ? null : hero}
             <Stack direction="row" align="start" gap="md" className="px-md">
               <HeroDrop visual={visual} />
               <Fill>
@@ -258,7 +263,17 @@ export function PlaceCard({
                   <LostLine lostAt={place.googleLostAt} />
                 </Stack>
               </Fill>
+              {frame.kind === "sheet" ? (
+                <Rigid className="pt-sm">
+                  <IconButton
+                    icon={closeIcon}
+                    label="Close"
+                    onClick={onClose}
+                  />
+                </Rigid>
+              ) : null}
             </Stack>
+            {frame.kind === "sheet" ? hero : null}
             <Stack gap="lg" className="p-md">
               <DetailsNotice details={details} />
               {rich !== null ? (

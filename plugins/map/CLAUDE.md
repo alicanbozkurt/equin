@@ -111,6 +111,8 @@ Plain data, no React:
   an "in view" count tests pins against (`boundsContain`). A change of
   `fitPadding` re-reports at once, though the camera did not move (a side
   panel toggling changes `visible`, not the camera).
+- The renderer's **Fit** button is lifted by `fitPadding.bottom`, so it stays
+  in the uncovered area over a sheet standing on the map's bottom edge.
 - `fitRequest` (optional number) — a caller's own Fit: each time it changes
   (never its value at mount) the renderer frames the overlays exactly as its
   Fit control does (a flight, `frame: false` overlays left out).

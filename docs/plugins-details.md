@@ -9944,14 +9944,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
               - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
               - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-            - Uses: 152 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
+            - Uses: 156 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
               - `primitives/data-view` ×15
               - `apps/places/places-core` ×8
               - `conversations/agent-thread` ×8
               - `map` ×8
+              - `primitives/css/ui-kit` ×8
               - `network/live/live-state` ×7
               - `primitives/collapsible` ×6
-              - `primitives/css/ui-kit` ×6
               - `network/live` ×5
               - `primitives/kept-state` ×5
               - `primitives/overlay/image-viewer` ×4
@@ -9970,6 +9970,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/layer` ×2
               - `primitives/css/rigid` ×2
               - `primitives/css/text` ×2
+              - `primitives/latest-ref` ×2
               - `primitives/relative-time` ×2
               - `apps-core/tabs.useAppLinkProps`
               - `apps/places/place-details.usePlaceDetails`
@@ -9989,6 +9990,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/grid.Grid`
               - `primitives/css/inline.Inline`
               - `primitives/css/line.Line`
+              - `primitives/css/overlay.OverlayInteractive`
               - `primitives/css/pin.Pin`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/scroll.Scroll`
@@ -10005,7 +10007,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/scroll-reveal.revealElement`
               - `primitives/dom/web-storage.defineStore`
               - `primitives/icon-button.IconButton`
-              - `primitives/latest-ref.useEventCallback`
               - `primitives/loading.Loading`
               - `primitives/overlay/imperative-dialog/confirm.useConfirmDialog`
               - `primitives/overlay/tooltip.Kbd`
@@ -10042,8 +10043,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `toggleTag`
               - `withoutSidebarRules`
           - Cross-plugin:
-            - Uses tokens: 31 vars — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
-              - `ui/tokens/color-palette` ×12
+            - Uses tokens: 32 vars — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
+              - `ui/tokens/color-palette` ×13
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/density` ×6
               - `ui/tokens/shape` ×3
@@ -56167,9 +56168,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 205 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+            - Imported by: 206 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
               - `apps` ×60
-              - `primitives` ×34
+              - `primitives` ×35
               - `conversations` ×28
               - `debug` ×18
               - `tasks` ×12
@@ -56371,9 +56372,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 152 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+            - Imported by: 153 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
               - `apps` ×49
-              - `primitives` ×23
+              - `primitives` ×24
               - `conversations` ×20
               - `debug` ×10
               - `tasks` ×9
@@ -56521,6 +56522,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/browser/webview`
               - `apps/chord/trainer`
               - `apps/mail/reader`
+              - `apps/places/places-map`
               - `apps/prototypes/thumbnails`
               - `apps/sonata/mini-player`
               - `apps/sonata/rich/readout-keyboard`
@@ -56531,6 +56533,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `page/embed`
               - `page/read-only-view`
               - `primitives/data-view`
+              - `primitives/data-view/floating-toolbar`
               - `primitives/pane`
         - **`pin`** — Point-anchored absolute positioning primitive: <Pin to offset> places a child at a corner/edge-center/center of a relative parent. Sibling of Overlay.
           - Web:
@@ -56902,10 +56905,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 491 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 492 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×79
-              - `primitives` ×58
+              - `primitives` ×59
               - `debug` ×39
               - `ui` ×32
               - `page` ×26
@@ -57076,9 +57079,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/overlay --overlay-enter-duration`
               - `ui/tokens/overlay --overlay-enter-easing`
               - `ui/tokens/shadow --shadow`
-            - Imported by: 45 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface/REFERENCE.md)
+            - Imported by: 46 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface/REFERENCE.md)
               - `apps` ×16
-              - `primitives` ×9
+              - `primitives` ×10
               - `page` ×4
               - `infra` ×3
               - `companions` ×2
@@ -57411,11 +57414,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `build/serve-composition`
               - `review`
               - `shell/notifications`
-        - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
+        - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 27 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses: 28 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `primitives/overlay/popup-open` ×4
+              - `primitives/dom/element-size` ×2
               - `primitives/dom/gestures` ×2
               - `primitives/latest-ref` ×2
               - `primitives/link-gesture` ×2
@@ -57427,7 +57431,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/rail.useRailGuard`
               - `primitives/dom/after-layout.afterLayout`
               - `primitives/dom/box-presence.generatesBox`
-              - `primitives/dom/element-size.useResizeObserver`
               - `primitives/dom/input-mode.useIsPhone`
               - `primitives/kept-state.useTransient`
               - `primitives/overlay/overlay-boundary.OverlayBoundary`
@@ -57437,6 +57440,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ButtonIconSize`
               - `ControlSize`
               - `DensityControlled`
+              - `DetentSheetProps`
               - `MenuRowAction`
               - `OverlayPanelProps`
               - `PhoneForm`
@@ -57446,6 +57450,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PopoverWidth`
               - `PortalForwardedAttrs`
               - `PortalForwardScopeValue`
+              - `SheetDetent`
               - `SidebarToggleGlyph`
               - `SidebarToggleIcons`
               - `SurfaceLevel`
@@ -57463,6 +57468,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `cn`
               - `controlsGapClassFor`
               - `ControlSizeProvider`
+              - `DetentSheet`
               - `Dialog`
               - `DialogClose`
               - `DialogContent`
@@ -58626,10 +58632,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by: `primitives/data-view/custom-columns`
         - **`floating-toolbar`** — Floating toolbar arrangement for the data-view primitive: the band floats over the view (a full-bleed map under it) — the view tabs as a floating card top-left, past the surface's aside, and search, controls, actions and create as a floating card top-right.
           - Web:
-            - Uses: `primitives/data-view.PillsToolbar`
+            - Uses:
+              - `primitives/css/fill.Fill`
+              - `primitives/css/line.Line`
+              - `primitives/css/overlay.OverlayInteractive`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/surface.Surface`
+              - `primitives/data-view.PillsToolbar`
             - Exports (values): `floatingToolbar`
           - Cross-plugin:
-            - Uses tokens: `ui/tokens/density --space-md`
+            - Uses tokens:
+              - `ui/tokens/density --space-2xs`
+              - `ui/tokens/density --space-md`
+              - `ui/tokens/shape --spacing`
             - Imported by: `apps/places/places-map`
         - **`gallery`** — Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
           - Web:
@@ -59545,6 +59560,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SwipeMove`
               - `SwipeOptions`
               - `SwipePoint`
+              - `SwipeRelease`
               - `SwipeTracker`
             - Exports (values):
               - `createPanZoom`
@@ -59555,6 +59571,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `nativeMenuAction`
               - `PAN_THRESHOLD`
               - `PRESS_SLOP`
+              - `SETTLE_PROJECTION_MS`
+              - `settleIndex`
               - `SWIPE_COMMIT_FRACTION`
               - `SWIPE_COMMIT_VELOCITY`
               - `swipeAxisOf`
@@ -74970,10 +74988,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 436 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 437 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
               - `apps` ×86
-              - `primitives` ×66
+              - `primitives` ×67
               - `page` ×36
               - `debug` ×28
               - `ui` ×25

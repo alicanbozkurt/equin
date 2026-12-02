@@ -19,8 +19,10 @@ export {
   type SwipeMove,
   type SwipeOptions,
   type SwipePoint,
+  type SwipeRelease,
   type SwipeTracker,
 } from "./swipe";
+export { SETTLE_PROJECTION_MS, settleIndex } from "./settle";
 export {
   createPanZoom,
   PAN_THRESHOLD,

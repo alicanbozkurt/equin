@@ -132,6 +132,11 @@ export {
   SheetDescription,
 } from "./components/ui/sheet";
 export { BottomSheet } from "./components/ui/bottom-sheet";
+export {
+  DetentSheet,
+  type DetentSheetProps,
+  type SheetDetent,
+} from "./components/ui/detent-sheet";
 export type { PhoneForm } from "./components/sheet-form";
 export { useCloseFloatingStack } from "./components/sheet-form";
 export {
@@ -179,7 +184,7 @@ export { useLongPressOpen } from "./components/ui/use-long-press-open";
 
 export default {
   description:
-    'Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page\'s input modality (pointer / keyboard) the focus-ring utilities read.',
+    'Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page\'s input modality (pointer / keyboard) the focus-ring utilities read.',
   contributions: [
     Core.Root({ component: InputModalityTracker, scope: "page" }),
   ],

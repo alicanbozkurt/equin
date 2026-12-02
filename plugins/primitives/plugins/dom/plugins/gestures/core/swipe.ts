@@ -47,14 +47,28 @@ export type SwipeMove =
    *  an edge swipe's is never back past where it started). */
   | { readonly kind: "swiping"; readonly offset: number };
 
+/**
+ * Where a released swipe let go: its `offset` (px along the axis, signed as
+ * the moves' were) and its `velocity` at release (px/ms along the axis,
+ * signed the same way, measured over the last 100ms) — what a surface that
+ * settles between several resting places (a sheet's detents) projects.
+ */
+export interface SwipeRelease {
+  readonly offset: number;
+  readonly velocity: number;
+}
+
 /** How a released swipe ended. */
 export type SwipeEnd =
   /** It never became a swipe (a tap, a scroll, a rejected start). */
   | { readonly kind: "none" }
   /** Far or fast enough: do the thing. */
-  | { readonly kind: "commit"; readonly direction: SwipeDirection }
+  | ({
+      readonly kind: "commit";
+      readonly direction: SwipeDirection;
+    } & SwipeRelease)
   /** It moved, but let go short and slow: spring back. */
-  | { readonly kind: "cancel" };
+  | ({ readonly kind: "cancel" } & SwipeRelease);
 
 /** Fraction of the box's extent past which a release commits. */
 export const SWIPE_COMMIT_FRACTION = 0.3;
@@ -196,10 +210,17 @@ export function createSwipeTracker(options: SwipeOptions) {
       const reversed =
         Math.sign(velocity) === -dir &&
         Math.abs(velocity) >= SWIPE_COMMIT_VELOCITY;
-      if (dir === 0 || reversed || !(far || flick)) return { kind: "cancel" };
+      // An edge swipe's speed counts only inward, as its offset does.
+      const release: SwipeRelease = {
+        offset,
+        velocity:
+          sign === null ? velocity : sign * Math.max(0, sign * velocity),
+      };
+      if (dir === 0 || reversed || !(far || flick))
+        return { kind: "cancel", ...release };
       const direction: SwipeDirection =
         axis === "x" ? (dir > 0 ? "right" : "left") : dir > 0 ? "down" : "up";
-      return { kind: "commit", direction };
+      return { kind: "commit", direction, ...release };
     },
   };
 }

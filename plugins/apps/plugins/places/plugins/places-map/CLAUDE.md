@@ -70,6 +70,36 @@ Then `PlacesSurface` renders, inside a `relative h-full` box:
   click away. The map does not re-frame for the new position (the renderer
   holds framing after a pick).
 
+## On a phone (`web/components/places-phone.tsx`)
+
+Prototype `proto-1794626842-tzd1kt` at `browse=sheet&filter=chips&names=zoom&save=quick`.
+One surface at a time over the full-bleed map (desktop unchanged):
+
+- **The search pill** across the top: the floating toolbar's phone form
+  (`floatingToolbar`, `phone: "own"` — data-view), the Filter / Sort / View
+  controls behind its one trigger.
+- **The chips** under it (`FilterChips`): Tags (a count while tags are
+  picked) opens the tag sidebar as a sheet (`TagSidebar form="sheet"`: the
+  presets, the tag box, the tree), then Want to go, Been and every top-level
+  tag in tree order — each a view onto the sidebar's filter state
+  (`toggleTag`), so a chip and the tree agree.
+- **One sheet** (`DetentSheet`, ui-kit: peek / half / full) standing on the
+  bottom edge: the places in view (`PlacesPanel form="sheet"`, never hidden,
+  no Hide) or — once a place is selected — its card (`CardFrame` `sheet`:
+  the name, kind and rating first, its photos under them, Close beside the
+  name), raised to half. Thrown below its peek, a card closes back to the
+  list. A tap on the map does not close it (no click-away on a phone).
+- **The map's padding** is what the chips and the sheet cover
+  (`onCover` → the probe's top / bottom), so the selection's pan keeps the
+  selected pin above the sheet, "In view" is what shows, and the map's Fit
+  button rides above the sheet (`map/google`).
+- Drawn bare over the map as the surface's `asideEnd` (data-view's phone
+  rule), so everything reads the presets DataView's controls; no `aside`.
+
+Not yet on a phone: the page overlay's panel (the plain list shows), the Ask
+thread's docked card (380px), pin names from street zoom, long-press to add a
+place and locate-me (follow-up tasks).
+
 ## A page laid over the map (`/places;page=<pageId>`)
 
 A VIEW of the one map pane, not a pane of its own: the index route
@@ -482,14 +512,14 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
     - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
     - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-  - Uses: 152 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 156 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×15
     - `apps/places/places-core` ×8
     - `conversations/agent-thread` ×8
     - `map` ×8
+    - `primitives/css/ui-kit` ×8
     - `network/live/live-state` ×7
     - `primitives/collapsible` ×6
-    - `primitives/css/ui-kit` ×6
     - `network/live` ×5
     - `primitives/kept-state` ×5
     - `primitives/overlay/image-viewer` ×4
@@ -508,6 +538,7 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `primitives/css/layer` ×2
     - `primitives/css/rigid` ×2
     - `primitives/css/text` ×2
+    - `primitives/latest-ref` ×2
     - `primitives/relative-time` ×2
     - `apps-core/tabs.useAppLinkProps`
     - `apps/places/place-details.usePlaceDetails`
@@ -527,6 +558,7 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `primitives/css/grid.Grid`
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
+    - `primitives/css/overlay.OverlayInteractive`
     - `primitives/css/pin.Pin`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/scroll.Scroll`
@@ -543,7 +575,6 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/icon-button.IconButton`
-    - `primitives/latest-ref.useEventCallback`
     - `primitives/loading.Loading`
     - `primitives/overlay/imperative-dialog/confirm.useConfirmDialog`
     - `primitives/overlay/tooltip.Kbd`
@@ -580,8 +611,8 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `toggleTag`
     - `withoutSidebarRules`
 - Cross-plugin:
-  - Uses tokens: 31 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×12
+  - Uses tokens: 32 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×13
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/density` ×6
     - `ui/tokens/shape` ×3

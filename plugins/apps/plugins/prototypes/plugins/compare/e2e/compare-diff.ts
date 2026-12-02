@@ -263,7 +263,12 @@ async function pickSizeAtActual(page: Page, size: string): Promise<void> {
   // chip in the bottom-right corner and swallows the click.
   await clearToasts(page);
   await openSizeMenu(page);
-  await page.getByRole("radio", { name: new RegExp(`^${size}`) }).click();
+  // The row whose name IS the preset's — a prefix would also take "Phone
+  // landscape" for "Phone" (the row's accessible name runs on into its size).
+  await page
+    .getByRole("radio")
+    .filter({ has: page.getByText(size, { exact: true }) })
+    .click();
   await page.getByRole("button", { name: "Actual size" }).click();
   await dismiss(page);
 }

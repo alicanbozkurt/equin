@@ -259,8 +259,13 @@ export function DataViewToolbar({
   // A phone folds every band: its width (under 768px, a DataView most often
   // the whole of it) cannot hold the wide row's search lane, controls and
   // views at once, and the views were the cell squeezed to a sliver.
+  // An arrangement that draws its own phone form (`phone: "own"`) is not
+  // folded there — by the phone, nor by its band's narrow stage, which is
+  // what that form is drawn for.
   const phone = useIsPhone();
-  const compact = density === "compact" || stage === "compact" || phone;
+  const ownPhone = phone && arrangement.phone === "own";
+  const compact =
+    density === "compact" || (!ownPhone && (stage === "compact" || phone));
   // Below NARROW_SEARCH_BREAKPOINT (the compact stage included, as before).
   const narrowSearch = stage === "compact" || stage === "narrow-search";
   const narrow = narrowSearch || stage === "narrow";
@@ -330,7 +335,7 @@ export function DataViewToolbar({
         form={forms.creators}
       />
     );
-  const appearance = compact ? "field" : forms.search;
+  const appearance = compact ? "field" : ownPhone ? "bare" : forms.search;
   // The well's trailing `/` — the key bound above, so only where it works:
   // the wide row's `filled` well, until the band narrows (where the field's
   // lane is too short to spend on it). `bare` draws its own.
@@ -377,7 +382,7 @@ export function DataViewToolbar({
       // popover (the wrapper's own block box) — hence no width class there.
       // Bare: fills whatever cell the arrangement gives it.
       wrapperClassName={
-        !compact && forms.search !== "bare"
+        !compact && appearance !== "bare"
           ? cn(
               appearance === "filled" && SEARCH_GLYPH_CLASS,
               searchSuggestions !== undefined
@@ -406,7 +411,7 @@ export function DataViewToolbar({
     searchTrailing === undefined ? (
       field
     ) : (
-      <Line className="gap-xs">
+      <Line className="h-full gap-xs">
         <Fill>{field}</Fill>
         {searchTrailing}
       </Line>
@@ -531,6 +536,7 @@ export function DataViewToolbar({
         actions={actions}
         creators={creatorsControl}
         asideInset={asideInset}
+        phone={ownPhone}
       />
     </BandAnchorsBarContext>
   ) : (

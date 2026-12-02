@@ -139,6 +139,12 @@ export interface PlacesPanelProps {
   drill: ((back: ReactNode) => ReactNode) | null;
   /** Back from a drilled card to the list (deselects). */
   onBack: () => void;
+  /**
+   * `card` (default): the side panel beside the map. `sheet`: a phone's
+   * sheet of results under the map — the sheet's whole width, no Hide (the
+   * sheet folds to its peek instead), never hidden.
+   */
+  form?: "card" | "sheet";
 }
 
 /**
@@ -152,7 +158,9 @@ export interface PlacesPanelProps {
  * Selecting one drills its card into the panel, with Back to the list.
  */
 export function PlacesPanel(props: PlacesPanelProps): ReactNode {
-  const { places, layout, onLayoutChange, scope, drill, onBack } = props;
+  const { places, onLayoutChange, scope, drill, onBack } = props;
+  // A sheet is never hidden: a layout hidden on the desktop lists here.
+  const layout = props.form === "sheet" ? "list" : props.layout;
   const { fields, activeState, filter, viewModel, activeViewId } =
     useDataViewControls();
   const preset =
@@ -291,7 +299,9 @@ function PanelList(
   return (
     <Column
       fill
-      style={{ width: PANEL_WIDTH }}
+      {...(props.form === "sheet"
+        ? { className: "w-full" }
+        : { style: { width: PANEL_WIDTH } })}
       header={
         // A row of controls whose smallest are `sm` (the segments): on touch
         // its gap keeps neighbouring 44px hit areas apart.
@@ -328,17 +338,22 @@ function PanelList(
             }
           />
           <Fill />
-          <SegmentedControl<"list" | "gallery">
-            label="Layout"
-            value={layout}
-            onChange={onLayoutChange}
-            options={LAYOUT_OPTIONS}
-          />
-          <IconButton
-            icon={hideIcon}
-            label="Hide the list"
-            onClick={() => onLayoutChange("hidden")}
-          />
+          {/* A sheet lists; the gallery and Hide are the side panel's. */}
+          {props.form === "sheet" ? null : (
+            <>
+              <SegmentedControl<"list" | "gallery">
+                label="Layout"
+                value={layout}
+                onChange={onLayoutChange}
+                options={LAYOUT_OPTIONS}
+              />
+              <IconButton
+                icon={hideIcon}
+                label="Hide the list"
+                onClick={() => onLayoutChange("hidden")}
+              />
+            </>
+          )}
         </Line>
       }
       body={body}

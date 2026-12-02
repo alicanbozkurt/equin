@@ -416,6 +416,19 @@ follows. `web/components/sheet-form.tsx` is the one definition:
   Places card. `modal={false}` is a panel the page stays live behind: no
   scrim, no outside-press close, no focus taken on open.
 
+- **`DetentSheet`** (`web/components/ui/detent-sheet.tsx`) is the other
+  phone sheet: not a dialog but a sheet STANDING on its containing box's
+  bottom edge (the nearest positioned ancestor) at one of three heights —
+  `peek` (px, its header), `half` (a fraction of the box) and `full` (up to
+  `top` px) — that a finger drags between (`useSwipe`'s `onRelease` and
+  `settleIndex`: a flick skips one). The grabber (a button: tap steps peek →
+  half → full → half) and the `header` drag it always; below `full` the body
+  drags it and does not scroll, at `full` it scrolls. `onDismiss` lets a drag
+  below the peek close it; `onCoverChange` reports the height it rests at —
+  never during a drag — for a view behind it to keep clear of (a map's
+  padding). The detent is the caller's (a selection raises it). A maps app's
+  results sheet: Places on a phone.
+
 Not converted: `Tooltip` (a label), `floating-surface` (caret menus, which
 never take focus), `Sheet` (already edge-anchored).
 
@@ -493,11 +506,12 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
 
 ## Plugin reference
 
-- Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
+- Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
 - Web:
   - Contributes: `Core.Root` → `InputModalityTracker`
-  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/overlay/popup-open` ×4
+    - `primitives/dom/element-size` ×2
     - `primitives/dom/gestures` ×2
     - `primitives/latest-ref` ×2
     - `primitives/link-gesture` ×2
@@ -509,7 +523,6 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `primitives/css/rail.useRailGuard`
     - `primitives/dom/after-layout.afterLayout`
     - `primitives/dom/box-presence.generatesBox`
-    - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/input-mode.useIsPhone`
     - `primitives/kept-state.useTransient`
     - `primitives/overlay/overlay-boundary.OverlayBoundary`
@@ -519,6 +532,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `ButtonIconSize`
     - `ControlSize`
     - `DensityControlled`
+    - `DetentSheetProps`
     - `MenuRowAction`
     - `OverlayPanelProps`
     - `PhoneForm`
@@ -528,6 +542,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `PopoverWidth`
     - `PortalForwardedAttrs`
     - `PortalForwardScopeValue`
+    - `SheetDetent`
     - `SidebarToggleGlyph`
     - `SidebarToggleIcons`
     - `SurfaceLevel`
@@ -545,6 +560,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `cn`
     - `controlsGapClassFor`
     - `ControlSizeProvider`
+    - `DetentSheet`
     - `Dialog`
     - `DialogClose`
     - `DialogContent`
