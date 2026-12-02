@@ -1,4 +1,5 @@
 import type { DataViewAttachConfig, DataViewRowEntry } from "../../core";
+import type { SelectionReveal } from "./selection-reveal";
 
 /**
  * Which rows attach, and beneath which key — the `attach` relation resolved
@@ -98,28 +99,40 @@ export function attachExpandKey(entryKey: string): string {
 
 /**
  * Whether an entry's attached children are drawn — the one answer every view
- * drawing `entry.children` reads: the view's expand map (`attachExpandKey`)
- * when it holds a choice, else the source's `defaultExpanded`; and always
- * while one of them holds the selected row, which must be on screen to be
- * revealed.
+ * drawing `entry.children` reads: open while one of them holds the selected
+ * row (which must be on screen to be revealed) unless the user collapsed it
+ * under that selection (`SelectionReveal`); else the view's expand map
+ * (`attachExpandKey`) when it holds a choice, else the source's
+ * `defaultExpanded`.
  */
 export function attachedChildrenOpen<TRow>(
   entry: DataViewRowEntry<TRow>,
   ctx: {
     attach: DataViewAttachConfig<TRow>;
     expanded: Readonly<Record<string, boolean>> | undefined;
-    selectedRowId: string | undefined;
+    reveal: SelectionReveal;
     rowKey: (row: TRow) => string;
   },
 ): boolean {
   const children = entry.children;
   if (!children) return false;
-  const holdsSelected =
-    ctx.selectedRowId !== undefined &&
-    children.some((c) => entryHolds(c, ctx.selectedRowId!, ctx.rowKey));
-  if (holdsSelected) return true;
-  return (
-    ctx.expanded?.[attachExpandKey(entry.key)] ??
-    ctx.attach.defaultExpanded === true
-  );
+  const key = attachExpandKey(entry.key);
+  if (revealsSelection(ctx.reveal, key, children, ctx.rowKey)) return true;
+  return ctx.expanded?.[key] ?? ctx.attach.defaultExpanded === true;
+}
+
+/**
+ * Whether the selection opens the disclosure under `expandKey`, whose drawn
+ * entries are `entries`: one of them holds the selected row, and the user did
+ * not collapse it while that row was selected.
+ */
+export function revealsSelection<TRow>(
+  reveal: SelectionReveal,
+  expandKey: string,
+  entries: readonly DataViewRowEntry<TRow>[],
+  rowKey: (row: TRow) => string,
+): boolean {
+  const selected = reveal.selectedRowId;
+  if (selected === undefined || reveal.dismissed(expandKey)) return false;
+  return entries.some((e) => entryHolds(e, selected, rowKey));
 }

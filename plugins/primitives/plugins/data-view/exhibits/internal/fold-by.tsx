@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { DataView, type DataViewFoldGroup, type FieldDef } from "../../web";
 import { defineDataView, type DataViewLockedView } from "../../core";
@@ -8,6 +8,8 @@ import { defineDataView, type DataViewLockedView } from "../../core";
  * every row that does not need you into one row per Bundle, at its newest
  * row, opening in place. Mail without a bundle, and mail that needs you,
  * stay rows of their own. Display → Fold rows switches it ("One row per").
+ * A click selects a mail (the one a reader would show): a fold row holding it
+ * is drawn open, and a press on it still folds it.
  */
 
 interface Mail {
@@ -213,6 +215,7 @@ function senders(group: DataViewFoldGroup<Mail>): ReactNode {
 }
 
 export default function FoldByExhibit(): ReactNode {
+  const [selected, setSelected] = useState<string | undefined>(undefined);
   return (
     <DataView<Mail>
       rows={MAIL}
@@ -225,6 +228,8 @@ export default function FoldByExhibit(): ReactNode {
       // A mail row: who, then what about on one line, when at the edge.
       place={{ subject: "line2", at: "edge" }}
       foldBy={{ renderSummary: senders }}
+      selectedRowId={selected}
+      onRowActivate={(m) => setSelected(m.id)}
       emptyState="No mail."
     />
   );

@@ -42,7 +42,8 @@ import {
   FieldCell,
   attachExpandKey,
   attachedChildrenOpen,
-  entryHolds,
+  revealsSelection,
+  useSelectionReveal,
   FieldPresentationProvider,
   GroupedSections,
   PrimaryOverThumbnail,
@@ -553,7 +554,18 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   }
   // The host hands a fresh `setExpanded` closure each render; only a click
   // calls it, so a stable identity keeps it out of the rows' memo key.
-  const setExpanded = useEventCallback(props.setExpanded);
+  // Every expand-map write the list makes goes through the selection's
+  // reveal too, so a disclosure collapsed while it holds the selected row
+  // stays collapsed (`useSelectionReveal`).
+  const { reveal, record: recordExpanded } = useSelectionReveal(
+    props.selectedRowId,
+  );
+  const setExpanded = useEventCallback(
+    (changes: Parameters<DataViewRenderProps<unknown>["setExpanded"]>[0]) => {
+      recordExpanded(changes);
+      props.setExpanded(changes);
+    },
+  );
   // The rows as painted, per section: a `"between"` drop's gap is spelled by
   // the row above it, so the gap between two rows is one target and one line.
   const sequence = useMemo<RowDndSequence<unknown>>(
@@ -879,7 +891,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     attachedChildrenOpen(entry, {
       attach,
       expanded: props.expanded,
-      selectedRowId: props.selectedRowId,
+      reveal,
       rowKey: (row) => rowKeyOf(row, 0),
     });
   const renderEntry = (
@@ -893,15 +905,14 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
         foldGroup.fieldId,
         foldGroup.valueKey,
       );
-      // Open by the view's expand map — and always while a member is the
-      // selected row, which must be on screen to be seen.
-      const selectedId = props.selectedRowId;
+      // Open by the view's expand map — or while a member is the selected
+      // row, which must be on screen to be seen, unless the user collapsed
+      // it under that selection: a press always toggles it.
       const open =
         props.expanded?.[expandKey] === true ||
-        (selectedId !== undefined &&
-          (entry.children ?? []).some((m) =>
-            entryHolds(m, selectedId, (row) => rowKeyOf(row, 0)),
-          ));
+        revealsSelection(reveal, expandKey, entry.children ?? [], (row) =>
+          rowKeyOf(row, 0),
+        );
       return (
         <FoldRow
           key={entry.key}

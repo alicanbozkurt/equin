@@ -160,7 +160,13 @@ export {
   attachExpandKey,
   attachedChildrenOpen,
   entryHolds,
+  revealsSelection,
 } from "./internal/attach";
+export {
+  selectionReveal,
+  useSelectionReveal,
+} from "./internal/selection-reveal";
+export type { SelectionReveal } from "./internal/selection-reveal";
 export { useResolveGroupings, useGroupingRegistry } from "./grouping-slot";
 export type { GroupingRegistry } from "./grouping-slot";
 export {

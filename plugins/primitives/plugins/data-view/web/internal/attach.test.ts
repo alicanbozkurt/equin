@@ -14,6 +14,7 @@ import {
 } from "./attach";
 import { hangAttached } from "./use-data-view-sections";
 import { makeFoldKeep } from "./fold-sections";
+import { selectionReveal } from "./selection-reveal";
 
 /** A queue-like row: a conversation `id` of task `task`, managed by `parent`. */
 interface Row {
@@ -190,7 +191,7 @@ describe("attachedChildrenOpen", () => {
   const ctx = {
     attach: ATTACH,
     expanded: undefined,
-    selectedRowId: undefined,
+    reveal: selectionReveal(undefined),
     rowKey: (r: Row) => r.id,
   };
 
@@ -219,9 +220,22 @@ describe("attachedChildrenOpen", () => {
       attachedChildrenOpen(parent, {
         ...ctx,
         expanded: { [attachExpandKey("s")]: false },
-        selectedRowId: "a",
+        reveal: selectionReveal("a"),
       }),
     ).toBe(true);
+  });
+
+  test("…unless the user collapsed it under that selection", () => {
+    expect(
+      attachedChildrenOpen(parent, {
+        ...ctx,
+        expanded: { [attachExpandKey("s")]: false },
+        reveal: {
+          selectedRowId: "a",
+          dismissed: (k) => k === attachExpandKey("s"),
+        },
+      }),
+    ).toBe(false);
   });
 
   test("the expand key never collides with the row's own", () => {

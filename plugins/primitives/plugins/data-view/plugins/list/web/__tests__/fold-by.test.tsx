@@ -23,6 +23,8 @@ const plugin = {
   description: "list fold-by fixture",
   contributions: [],
 } as unknown as LoadedPlugin;
+// One array, so a rerender keeps the provider (and the list) mounted.
+const PLUGINS = [plugin];
 
 type Row = { id: string; bundle: string | null; needsYou: boolean };
 
@@ -54,6 +56,7 @@ const STATE: ViewState = {
 
 function renderList(over: Partial<DataViewRenderProps<Row>> = {}): {
   changes: { id: string; expanded: boolean }[][];
+  rerender: (over: Partial<DataViewRenderProps<Row>>) => void;
 } {
   const changes: { id: string; expanded: boolean }[][] = [];
   const props: DataViewRenderProps<Row> = {
@@ -77,12 +80,16 @@ function renderList(over: Partial<DataViewRenderProps<Row>> = {}): {
     options: undefined,
     ...over,
   };
-  render(
-    <PluginProvider plugins={[plugin]}>
-      <ListView {...(props as DataViewRenderProps<unknown>)} />
-    </PluginProvider>,
+  const tree = (p: DataViewRenderProps<Row>) => (
+    <PluginProvider plugins={PLUGINS}>
+      <ListView {...(p as DataViewRenderProps<unknown>)} />
+    </PluginProvider>
   );
-  return { changes };
+  const { rerender } = render(tree(props));
+  return {
+    changes,
+    rerender: (more) => rerender(tree({ ...props, ...more })),
+  };
 }
 
 /** What the list draws, top to bottom: rows by key, fold rows as `[value]`. */
@@ -138,6 +145,49 @@ describe("data-view list: fold by a field", () => {
   it("a selected member opens its fold row", () => {
     renderList({ selectedRowId: "d" });
     expect(drawn()).toEqual(["[code]", "b", "[news]", "d"]);
+  });
+
+  // Whether the `code` fold row is open (a closing fold keeps its members
+  // mounted while it folds away, so the row's own state is what is asked).
+  const codeOpen = (): string | null =>
+    document
+      .querySelector('[data-fold-row="code"]')!
+      .getAttribute("aria-expanded");
+
+  it("a press collapses a fold row holding the selected row, and the selection keeps it shut", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { changes, rerender } = renderList({ selectedRowId: "c" });
+    expect(codeOpen()).toBe("true");
+    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
+    expect(changes).toEqual([[{ id: code, expanded: false }]]);
+    expect(codeOpen()).toBe("false");
+    // The host writes the map; the selection (and the reader) stay on c.
+    rerender({ selectedRowId: "c", expanded: { [code]: false } });
+    expect(codeOpen()).toBe("false");
+    // A press opens it again…
+    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
+    expect(changes.at(-1)).toEqual([{ id: code, expanded: true }]);
+    rerender({ selectedRowId: "c", expanded: { [code]: true } });
+    expect(codeOpen()).toBe("true");
+    // …and a press closes it again.
+    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
+    rerender({ selectedRowId: "c", expanded: { [code]: false } });
+    expect(codeOpen()).toBe("false");
+  });
+
+  it("a collapse holds for one selection: selecting a member again reveals it", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { rerender } = renderList({ selectedRowId: "c" });
+    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
+    rerender({ selectedRowId: "c", expanded: { [code]: false } });
+    expect(codeOpen()).toBe("false");
+    // Selected elsewhere: still shut.
+    rerender({ selectedRowId: "b", expanded: { [code]: false } });
+    expect(codeOpen()).toBe("false");
+    // A member selected (a link, the reader's next) — even c again — is
+    // revealed again.
+    rerender({ selectedRowId: "c", expanded: { [code]: false } });
+    expect(codeOpen()).toBe("true");
   });
 
   it("draws the surface's summary, and offers Open as a view while the read can grow", () => {

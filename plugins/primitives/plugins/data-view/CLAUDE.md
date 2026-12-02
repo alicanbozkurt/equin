@@ -984,7 +984,20 @@ interface DataViewAttachConfig<TRow> {
   tree's, in the row's glyph place (list CLAUDE.md, "Attached rows"); open state is the expand map under
   `attachExpandKey(key)` (never the row's own key, which `detail` uses), read
   through `attachedChildrenOpen` — which also opens a parent holding the
-  selected row. Exclusive with `hierarchy` and a live `source` (tsc).
+  selected row (see below). Exclusive with `hierarchy` and a live `source` (tsc).
+
+### The selection reveals, a press wins
+
+A disclosure holding the selected row (a fold row, a row's attached rows) is
+drawn open, so the row the user has open is on screen — but a press on it
+always toggles it. `useSelectionReveal(selectedRowId)` (web barrel,
+`web/internal/selection-reveal.ts`) gives a view its `SelectionReveal` and a
+`record` it hands every expand-map write: a collapse made while a row is
+selected holds for that selection (the reader stays on the row, the
+disclosure folds), and is forgotten as soon as the selection moves —
+selecting a member again (j / k, a link, the reader's next) reveals it.
+`revealsSelection(reveal, expandKey, entries, rowKey)` is the one test both
+`attachedChildrenOpen` and the list's fold row read.
 
 ## Fold: "… N more" per section (`ViewState.fold`)
 
@@ -1083,7 +1096,8 @@ fold line.
   (unless it pages its own read or heads nested sections).
 - **Open state**: the view's expand map under `foldGroupExpandKey(fieldId,
   valueKey)` (device-local, like `attach`); a fold row holding the selected row
-  is drawn open.
+  is drawn open — until the user collapses it (see "The selection reveals,
+  a press wins").
 - **Paging goes on**: a folded tail is inside a fold row, so the host's
   `isTailFolded` gate does not apply — sparse folded pages grow the window
   while the sentinel is in view.
@@ -3017,6 +3031,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `RowTone`
     - `SectionBodyProps`
     - `SelectionConfig`
+    - `SelectionReveal`
     - `SortController`
     - `SortPreset`
     - `SortRule`
@@ -3089,10 +3104,12 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `readFallback`
     - `resolveBodyFields`
     - `resolveCover`
+    - `revealsSelection`
     - `rowRead`
     - `RowReadCell`
     - `rowToneClass`
     - `SectionBody`
+    - `selectionReveal`
     - `SubtitleRun`
     - `ToolbarLine`
     - `treeAliases`
@@ -3129,6 +3146,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `useRowDnd`
     - `useRowDropState`
     - `useRowFilter`
+    - `useSelectionReveal`
     - `useSortController`
     - `useViewRowCounts`
     - `wearsTimeInk`

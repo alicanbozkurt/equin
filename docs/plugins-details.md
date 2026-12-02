@@ -58433,6 +58433,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RowTone`
           - `SectionBodyProps`
           - `SelectionConfig`
+          - `SelectionReveal`
           - `SortController`
           - `SortPreset`
           - `SortRule`
@@ -58505,10 +58506,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readFallback`
           - `resolveBodyFields`
           - `resolveCover`
+          - `revealsSelection`
           - `rowRead`
           - `RowReadCell`
           - `rowToneClass`
           - `SectionBody`
+          - `selectionReveal`
           - `SubtitleRun`
           - `ToolbarLine`
           - `treeAliases`
@@ -58545,6 +58548,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useRowDnd`
           - `useRowDropState`
           - `useRowFilter`
+          - `useSelectionReveal`
           - `useSortController`
           - `useViewRowCounts`
           - `wearsTimeInk`
@@ -59044,8 +59048,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 104 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
-              - `primitives/data-view` ×54
+            - Uses: 105 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+              - `primitives/data-view` ×55
               - `primitives/rank-reorder` ×9
               - `primitives/multi-select` ×7
               - `primitives/shortcuts` ×5
