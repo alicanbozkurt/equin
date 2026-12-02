@@ -73,6 +73,7 @@ Ask card), which would otherwise portal to `<body>` at 50 — under the card.
     - `ZStack.Layer` ← `apps.prototypes.present`
     - `ZStack.Layer` ← `hints`
     - `ZStack.Layer` ← `hints.ask`
+    - `ZStack.Layer` ← `infra.health.backend-held`
     - `ZStack.Layer` ← `primitives.ui-context.element-picker`
     - `ZStack.Layer` ← `screenshot.draw-on-app`
     - `ZStack.Layer` ← `shell.toast`
@@ -88,6 +89,7 @@ Ask card), which would otherwise portal to `<body>` at 50 — under the card.
     - `apps/prototypes/present`
     - `hints`
     - `hints/ask`
+    - `infra/health/backend-held`
     - `primitives/css/viewport-overlay`
     - `primitives/ui-context/element-picker`
     - `screenshot/draw-on-app`

@@ -1,6 +1,36 @@
 import { z } from "zod";
 
 /**
+ * What main's convergence run did about the embedded cluster's PostgreSQL
+ * major, after its gateway follow: `./equin db upgrade --unattended`, run from
+ * the slot main now serves (so the major it upgrades to is the one the code
+ * main serves declares — never the run's own, which is the previous deploy's).
+ *
+ * - `current` — the cluster is on the major main declares (or there is none yet).
+ * - `upgraded` — this run moved it (a window ran and committed), or finished
+ *   what an interrupted or partly failed one left.
+ * - `blocked` — an upgrade is due and must not run on its own (a failure mark,
+ *   too little disk, a tool missing, a gap above one major): someone has to act.
+ * - `failed` — the window (or its pre-check) failed: rolled back, or down when
+ *   `stillServing` is false. A `pg-major-upgrade-failed` report was filed.
+ * - `not-run` — this run did not ask (the gateway is restarting onto main's,
+ *   so the holds it takes through the gateway would fail): the restarted
+ *   gateway's own convergence run does.
+ */
+export const DeployRunDatabaseSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("current"), line: z.string() }),
+  z.strictObject({ kind: z.literal("upgraded"), line: z.string() }),
+  z.strictObject({ kind: z.literal("blocked"), line: z.string() }),
+  z.strictObject({
+    kind: z.literal("failed"),
+    stillServing: z.boolean(),
+    line: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("not-run"), line: z.string() }),
+]);
+export type DeployRunDatabase = z.infer<typeof DeployRunDatabaseSchema>;
+
+/**
  * What one convergence run (`./equin build --converge`) did, as the run itself
  * records it: `deploy-run.json` in the namespace's data dir
  * (`worktreeArtifacts.deployRun`), written under the deploy lock — once when
@@ -85,6 +115,12 @@ export const DeployRunRecordSchema = z.strictObject({
           line: z.string(),
         })
         .nullable(),
+      /**
+       * The database major-upgrade step (`DeployRunDatabaseSchema`): `null`
+       * off main, or when the builds or the follow threw first; absent from a
+       * record whose run's code predates the step.
+       */
+      database: DeployRunDatabaseSchema.nullable().optional(),
     })
     .nullable(),
 });
@@ -96,8 +132,7 @@ export type DeployRunEnd = NonNullable<DeployRunRecord["ended"]>;
  * list (each kind is filed by a different plugin, so it is data here rather
  * than a slot). Read by `./equin await main-deploy` (which report to look for)
  * and by whatever reacts to a failed deploy (the update conversation's
- * wake-up, `upstream`). The database major upgrade (task-1796054242-kywzk5)
- * adds its step and its `pg-major-upgrade-failed` kind here.
+ * wake-up, `upstream`).
  */
 export const MAIN_DEPLOY_FAILURE_REPORTS = {
   /** The convergence run itself failed: could not decide or start, or died. */
@@ -106,6 +141,8 @@ export const MAIN_DEPLOY_FAILURE_REPORTS = {
   build: "build-failed",
   /** The gateway follow failed or was refused. */
   gateway: "gateway-restart-failed",
+  /** The embedded cluster's PostgreSQL major upgrade failed (`database/embedded/major-upgrade`). */
+  database: "pg-major-upgrade-failed",
 } as const;
 export type MainDeployStep = keyof typeof MAIN_DEPLOY_FAILURE_REPORTS;
 
@@ -222,10 +259,39 @@ function endedState(
         line: `gateway: ${g.line}`,
       };
   }
+  // The cluster's major. A step that FAILED this run (a window, or its
+  // pre-check, ran and failed) is this deploy's failure even while main serves
+  // the commit. A BLOCKED upgrade is standing state, reported once when it
+  // began: every later run says blocked again, so it does not override a
+  // served commit — an unrelated push would otherwise answer blocked for as
+  // long as the block stands — and is named on the ok line instead.
+  const database = ended.database ?? null;
+  if (database?.kind === "failed")
+    return {
+      kind: "failed",
+      step: "database",
+      report: MAIN_DEPLOY_FAILURE_REPORTS.database,
+      line: `database: ${database.line}`,
+    };
   // The builds' verdict, unless main serves the commit anyway (a later
   // commit's build failed after this one was served).
-  if (served?.holds === true)
-    return { kind: "ok", served: served.commit, line: servedLine };
+  if (served?.holds === true) {
+    if (database?.kind === "not-run")
+      return {
+        kind: "waiting",
+        why: `database: ${database.line} — the next convergence run asks`,
+      };
+    return {
+      kind: "ok",
+      served: served.commit,
+      line:
+        database === null
+          ? servedLine
+          : `${servedLine} — database: ${database.line}`,
+    };
+  }
+  if (database?.kind === "blocked")
+    return { kind: "blocked", why: `database: ${database.line}` };
   const builds = ended.builds;
   if (builds === null)
     throw new Error(

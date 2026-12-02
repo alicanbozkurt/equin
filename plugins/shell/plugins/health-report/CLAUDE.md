@@ -204,27 +204,8 @@ probes, is mounted per page.
 - Description: Unified health report: one dot merging every HealthReport.Row contribution (critical > attention > unknown > info > ok — info is a quiet grey (the neutral status tone): worth knowing and not a problem, so it is not counted — blue (live) only while transitioning, work in progress; each level's dot is painted by its status tone — with a count of rows needing a look), opening a popover that lists the rows in the slot's reorder layout order, the layout's overflow rows behind a chevron at the end unless one needs a look. Owns the slot, and contributes its button as the action bar's leading mark (ActionBar.Lead); knows no contributor.
 - Web:
   - Slots: `HealthReport.Row`
-  - Slot contributors:
-    - `HealthReport.Row` ← `apps.deploy.box-link.site-row`
-    - `HealthReport.Row` ← `apps.mail.health`
-    - `HealthReport.Row` ← `apps.mail.sorting`
-    - `HealthReport.Row` ← `backup`
-    - `HealthReport.Row` ← `build`
-    - `HealthReport.Row` ← `conversations.runtime-sdk`
-    - `HealthReport.Row` ← `database.query-deadline`
-    - `HealthReport.Row` ← `debug.queue-health`
-    - `HealthReport.Row` ← `debug.sentinel.health-row`
-    - `HealthReport.Row` ← `infra.deps.daemon-binaries`
-    - `HealthReport.Row` ← `infra.health.connection-row`
-    - `HealthReport.Row` ← `infra.host.io-health`
-    - `HealthReport.Row` ← `infra.launcher.gateway-drift`
-    - `HealthReport.Row` ← `infra.mcp.browser`
-    - `HealthReport.Row` ← `infra.mcp.health`
-    - `HealthReport.Row` ← `integrations.github-events`
-    - `HealthReport.Row` ← `primitives.dom.web-storage.health`
-    - `HealthReport.Row` ← `reports.resource-errors`
-    - `HealthReport.Row` ← `tasks.worktree-identity`
-    - `HealthReport.Row` ← `upstream`
+  - Slot contributors: 21 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `HealthReport.Row` ×21
   - Contributes: `ActionBar.Lead` → `HealthReportButton`
   - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/slot-render` ×6
@@ -277,22 +258,14 @@ probes, is mounted per page.
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-semibold`
-  - Imported by:
-    - `apps/deploy/box-link/site-row`
-    - `apps/mail/health`
-    - `apps/mail/sorting`
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra` ×6
+    - `apps` ×3
+    - `database` ×2
+    - `debug` ×2
     - `backup`
     - `build`
     - `conversations/runtime-sdk`
-    - `database/query-deadline`
-    - `debug/queue-health`
-    - `debug/sentinel/health-row`
-    - `infra/deps/daemon-binaries`
-    - `infra/health/connection-row`
-    - `infra/host/io-health`
-    - `infra/launcher/gateway-drift`
-    - `infra/mcp/browser`
-    - `infra/mcp/health`
     - `integrations/github-events`
     - `primitives/dom/web-storage/health`
     - `reports/resource-errors`

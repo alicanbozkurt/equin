@@ -18448,6 +18448,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `debug/backend-crash.CrashLineSchema`
           - `debug/backend-crash.CrashTailSchema`
         - Exports (types):
+          - `DeployRunDatabase`
           - `DeployRunEnd`
           - `DeployRunRecord`
           - `MainDeployFailedPayload`
@@ -18455,6 +18456,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `MainDeployState`
           - `MainDeployStep`
         - Exports (values):
+          - `DeployRunDatabaseSchema`
           - `DeployRunRecordSchema`
           - `describeMainDeployFailed`
           - `MAIN_DEPLOY_FAILURE_REPORTS`
@@ -18473,6 +18475,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `framework/cli/await`
           - `framework/cli/build`
+          - `framework/cli/db`
           - `upstream`
     - **`deployment`** — The client half of the deployment description: `useDeployment()` composes THIS tab's own baked pin in beside the server's two deployable carriers, and `<DeploymentChain/>` renders the four arms — one commit row when converged, the chain with a carrier chip on each carrier's own commit when behind, and the raw pins plus the reason when there is no line to draw. Also eagerly registers the boot-critical build.deployment resource descriptor so boot-snapshot can hydrate it before first paint.
       - Server:
@@ -28288,6 +28291,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/cli/db`
           - `infra/launcher`
           - `infra/paths/root-migration`
+          - `upstream`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `shared/internal/paths.ts`, `shared/internal/cluster-dir.ts`, `shared/internal/lifecycle-lock.ts`, `shared/internal/server-binaries.ts` (debt)
       - Server:
@@ -28300,10 +28304,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `dataDirName`
           - `ensureSymlinks`
           - `MAX_CONNECTIONS`
+          - `parsePgMajorDeclaration`
           - `PG_BASE_DATABASE`
           - `PG_DIR`
           - `PG_LOG_FILE`
           - `PG_MAJOR`
+          - `PG_MAJOR_DECLARATION_PATH`
           - `PG_PORT`
           - `PG_SERVICE_NAME`
           - `PG_SOCKET_DIR`
@@ -28335,12 +28341,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `IDLE_IN_TRANSACTION_TIMEOUT_MS`
           - `lifecycleLockBusyMessage`
           - `MAX_CONNECTIONS`
+          - `parsePgMajorDeclaration`
           - `pendingServerSettings`
           - `PG_BASE_DATABASE`
           - `PG_DIR`
           - `PG_LEGACY_LOG_FILE`
           - `PG_LOG_FILE`
           - `PG_MAJOR`
+          - `PG_MAJOR_DECLARATION_PATH`
           - `PG_PORT`
           - `PG_SERVICE_NAME`
           - `PG_SOCKET_DIR`
@@ -28365,13 +28373,72 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `postgresBinariesPrevious`
           - Cross-plugin:
             - Imported by: `database/embedded/major-upgrade`
-        - **`major-upgrade`** — The pg-major-upgrade-failed report kind: filed through the report outbox by whatever ran the PostgreSQL major upgrader when its window failed and rolled back (still on the old major, or down when the rollback could not start it) or the upgrade is blocked.
+        - **`major-upgrade`** — The health report's Database cluster row: the embedded cluster's PostgreSQL major, info and pulsing while a major upgrade's window is open (its step), attention after a failed or blocked upgrade (why, and the --retry / --check to run), info for 30 days after an upgrade (the old major's data kept until …, pulsing while the statistics pass runs) or while an upgrade is pending, ok otherwise. The pg-major-upgrade-failed report kind: filed through the report outbox by whatever ran the PostgreSQL major upgrader when its window failed and rolled back (still on the old major, or down when the rollback could not start it) or the upgrade is blocked.
+          - Web:
+            - Contributes: `HealthReport.Row` "Database cluster"
+            - Uses:
+              - `fields/date/format.useDateFormatter`
+              - `network/live.useLive`
+              - `shell/health-report.HealthReport`
           - Server:
-            - Contributes: `report-kind` "pg-major-upgrade-failed"
+            - Contributes:
+              - `report-kind` "pg-major-upgrade-failed"
+              - `resource.declare` "major-upgrade.cluster-status"
             - Uses: `reports.ReportKind`
-          - Core:
-            - Uses: `framework/tooling/collected-dir.defineCollectedDir`
+            - Resources: `major-upgrade.cluster-status` (push, notified, whole: the backends one window held on this machine — the running worktrees, a few dozen at most; recorded whole so every one is restarted)
+          - Machine:
+            - Uses: `network/live.serveValue`
             - Exports (types):
+              - `BootUpgradeDue`
+              - `CheckOutcome`
+              - `ClusterControl`
+              - `PlannedUpgrade`
+              - `ReleaseBundlePg`
+              - `ResolvedSides`
+              - `ResolveSides`
+              - `RevertOutcome`
+              - `UnattendedOutcome`
+              - `UpgradeHost`
+              - `UpgradeNotice`
+              - `UpgradeOptions`
+              - `UpgradeOutcome`
+              - `UpgradePaths`
+              - `UpgradeSide`
+              - `WindowOutcome`
+            - Exports (values):
+              - `analyzeAfterUpgrade`
+              - `bootUpgradeDue`
+              - `checkUpgrade`
+              - `declaredFixups`
+              - `gatewayControl`
+              - `migratingReason`
+              - `planUpgrade`
+              - `readBlocked`
+              - `readFailureMark`
+              - `readStatus`
+              - `releaseBootControl`
+              - `releaseBundleSides`
+              - `resolveDeclaredSides`
+              - `retryUpgrade`
+              - `revertUpgrade`
+              - `runUnattended`
+              - `runUpgrade`
+              - `sweepRetainedDirs`
+              - `upgradeNoticeFor`
+              - `upgradePaths`
+              - `upgradeReleaseClusterAtBoot`
+            - Register:
+              - `defineJob('major-upgrade.old-dir-retention')`
+              - `defineJob('major-upgrade.analyze')`
+              - `defineWarmup('major-upgrade.analyze-after-upgrade')`
+              - `defineFileWatcher('major-upgrade.cluster-status')`
+          - Core:
+            - Uses:
+              - `framework/tooling/collected-dir.defineCollectedDir`
+              - `network/live.liveValue`
+              - `packages/list-bound.wholeList`
+            - Exports (types):
+              - `ClusterStatus`
               - `CopyMode`
               - `FailureMark`
               - `FixupSession`
@@ -28379,11 +28446,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PgMajorUpgradeFailed`
               - `PlanFacts`
               - `Recovery`
+              - `UpgradeBlocked`
               - `UpgradePlan`
               - `UpgradeStatus`
               - `UpgradeStep`
             - Exports (values):
               - `cloneSpaceNeeded`
+              - `clusterStatus`
+              - `ClusterStatusSchema`
               - `COMMIT_STEP`
               - `copySpaceNeeded`
               - `defineMajorUpgradeFixup`
@@ -28403,39 +28473,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `planMajorUpgrade`
               - `recoveryFor`
               - `UPGRADE_STEPS`
+              - `UpgradeBlockedSchema`
               - `UpgradeStatusSchema`
           - Cross-plugin:
-            - Imported by: `framework/cli/db`
+            - Imported by:
+              - `framework/cli/db`
+              - `infra/launcher`
+              - `upstream`
           - Exemptions:
             - Exempts itself from: `imperative-create-table-allowlisted` — `machine/internal/upgrade.test.ts` (sanctioned)
-          - Machine:
-            - Exports (types):
-              - `CheckOutcome`
-              - `ClusterControl`
-              - `PlannedUpgrade`
-              - `ResolvedSides`
-              - `ResolveSides`
-              - `RevertOutcome`
-              - `UpgradeHost`
-              - `UpgradeOptions`
-              - `UpgradeOutcome`
-              - `UpgradeSide`
-              - `WindowOutcome`
-            - Exports (values):
-              - `analyzeAfterUpgrade`
-              - `checkUpgrade`
-              - `declaredFixups`
-              - `gatewayControl`
-              - `migratingReason`
-              - `planUpgrade`
-              - `readStatus`
-              - `resolveDeclaredSides`
-              - `retryUpgrade`
-              - `revertUpgrade`
-              - `runUpgrade`
-              - `sweepRetainedDirs`
-              - `upgradePaths`
-            - Register: `defineJob('major-upgrade.old-dir-retention')`
     - **`fork`** — Durable, self-healing worktree DB fork: a graphile job that forks the base DB per worktree (idempotent, atomic), plus a scheduled sweep of orphaned temp forks.
       - Server:
         - Contributes:
@@ -33736,17 +33782,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatterFor`
               - `prefsOf`
           - Cross-plugin:
-            - Imported by: 60 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
+            - Imported by: 61 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
               - `apps` ×23
               - `debug` ×8
               - `conversations` ×7
               - `infra` ×6
               - `primitives` ×4
               - `tasks` ×3
+              - `database` ×2
               - `backup`
               - `build`
               - `code-explorer/commit-detail`
-              - `database/query-deadline`
               - `fields/date/filter`
               - `integrations/google-maps/usage`
               - `page/inline-date`
@@ -38157,7 +38203,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 223 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 224 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×70
               - `primitives` ×33
               - `conversations` ×26
@@ -38169,11 +38215,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `active-data` ×3
               - `companions` ×3
               - `config_v2` ×3
+              - `infra` ×3
               - `reports` ×3
               - `shell` ×3
               - `ui` ×3
               - `hints` ×2
-              - `infra` ×2
               - `network` ×2
               - `plugin-meta` ×2
               - `wish` ×2
@@ -39019,8 +39065,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `Core.Root`
           - `Core.Boot`
-        - Slot contributors: 52 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `Core.Root` ×50
+        - Slot contributors: 53 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `Core.Root` ×51
           - `Core.Boot` ×2
       - Core:
         - Uses:
@@ -39110,7 +39156,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 130 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+        - Imported by: 131 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
           - `primitives` ×31
           - `apps` ×24
           - `ui` ×11
@@ -39119,11 +39165,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `debug` ×6
           - `config_v2` ×4
           - `framework` ×4
+          - `infra` ×4
           - `page` ×4
           - `shell` ×4
           - `conversations` ×3
           - `fields` ×3
-          - `infra` ×3
           - `hints` ×2
           - `network` ×2
           - `tasks` ×2
@@ -41469,6 +41515,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/stop-gate` (0 debt)
           - `infra/endpoints` (0 debt)
           - `infra/health` (0 debt)
+          - `infra/health/backend-held` (0 debt)
           - `infra/mcp/browser` (0 debt)
           - `infra/ndjson-stream` (0 debt)
           - `network/live/boot-snapshot` (0 debt)
@@ -41937,7 +41984,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Register: `file-sink-exit-flush`
     - **`file-watcher`** — defineFileWatcher: the one declared in-process file watcher — a named, described declaration (static policy: extensions, ignore, debounce, ceiling, writesWhileOpen, depth, mainOnly) whose start({dirs, label, onChange, onLost}) — start({files, …}) for a writesWhileOpen one, which follows writes to the named files only (kqueue on darwin, one descriptor per file; every follow of a directory shares one subscription) — opens instances over one @parcel/watcher engine (debounce + ceiling flush; no timer — a dropped event is reported to onLost, the one backstop). Records per declaration its open instances, last change batch and a ring of handler runs for the Background activity catalog (onWatcherActivity / listFileWatchers / fileWatcherRecentRuns). The cli barrel's watchForCommand is the same engine for a foreground command, with no registry. acquireDirWatch({dir, scope, onChange}) is the shared directory-watch hub: refcounted native watches, a dir under a watched root riding its watch (a watcher never moved off a live root: a root opening above leaves it where it is), with subtree or children (depth-1 listing) scope — a children request with no root above it opening only a single-directory watch (depth children), never a recursive one. On macOS a children watch is kqueue's (a descriptor on the dir and each entry, budgeted — a dir past the budget rides FSEvents), so watching / or ~ puts nothing on fseventsd; every other FSEvents watch with no ignore rides the process's stream pool — one stream per watched root, a dir under an open recursive stream riding it, whatever declaration asks (fsEventsStreams reads it).
       - Cross-plugin:
-        - Imported by: 47 plugins — full list in [`plugins/infra/plugins/file-watcher/REFERENCE.md`](../plugins/infra/plugins/file-watcher/REFERENCE.md)
+        - Imported by: 48 plugins — full list in [`plugins/infra/plugins/file-watcher/REFERENCE.md`](../plugins/infra/plugins/file-watcher/REFERENCE.md)
           - `infra` ×16
           - `debug` ×10
           - `build` ×5
@@ -41946,6 +41993,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework` ×2
           - `companions/browser-extension`
           - `config_v2`
+          - `database/embedded/major-upgrade`
           - `integrations/google-maps/browser-config`
           - `plugin-meta/plugin-tree`
           - `release`
@@ -42547,6 +42595,39 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `endpoints/no-raw-web-fetch` — `web/internal/client.ts` (sanctioned)
           - `report-sink/collect-through-companion` — `web/components/wedge-watchdog.tsx` (sanctioned)
       - Plugins:
+        - **`backend-held`** — The notice over an open tab whose backend is held (a Postgres major upgrade, a data reset): while the page's live socket is down it keeps one long-wait hold watch open on the gateway (the app's own host, so a deployed site's visitors too), which answers the moment the hold begins or ends — the hold's reason over the app, gone by itself once the hold ends. What a fresh page load gets as the gateway's held page, for a tab that was already open.
+          - Web:
+            - Contributes:
+              - `Core.Root` → `BackendHeldNotice`
+              - `ZStack.Layer` "The notice over a tab whose backend is held"
+            - Uses:
+              - `network/live/live-state.useNotificationsChannelStatuses`
+              - `primitives/css/card.Card`
+              - `primitives/css/center.Center`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/status-dot.StatusDot`
+              - `primitives/css/text.Text`
+              - `primitives/css/viewport-overlay.ViewportOverlay`
+              - `primitives/css/z-layers/stack.defineZLayer`
+              - `primitives/networking/page-transport.pageTransport`
+          - Cross-plugin:
+            - Uses tokens: `ui/tokens/color-palette --background`
+            - Imported by: `infra/health`
+          - Exemptions:
+            - Exempts itself from:
+              - `networking/no-page-transport` — `web/internal/use-backend-hold.ts` (sanctioned)
+              - `endpoints/no-raw-web-fetch` — `web/internal/use-backend-hold.ts` (sanctioned)
+          - Core:
+            - Exports (types):
+              - `BackendHold`
+              - `HoldBelief`
+              - `HoldWatchResult`
+            - Exports (values):
+              - `beliefOf`
+              - `HELD_HEADER`
+              - `HOLD_WATCH_HEADER`
+              - `HoldWatchAnswerSchema`
+              - `readHoldWatch`
         - **`connection-row`** — The health report's Connection row: this worktree's server and central notification sockets folded into one status — critical when one is closed or every push stopped, attention while one reconnects or one resource's push is stuck.
           - Web:
             - Contributes: `HealthReport.Row` "Connection"
@@ -43883,6 +43964,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `check-thread-safety/no-blocking-check-work` — `check/internal/strip-comments.ts` (debt)
           - `blocking-fs/no-sync-fs` — `server/internal/boot.ts` (sanctioned)
           - `source-read-safety/no-text-source-read` — `check/internal/strip-comments.ts` (debt)
+      - Cli:
+        - Exports (values):
+          - `releaseBundlePg`
+          - `upgradeReleaseCluster`
       - Plugins:
         - **`agent-scratch`** — Where an agent session keeps its scratch files: agentScratchDir(owner) — one private directory per session (/tmp/equin-scratch/<conversation or Claude session id>), delivered to an app-launched agent's shell as EQUIN_SCRATCH — and foreignTempPath(path), which says whether an absolute path names a fixed file in a temp directory every session shares (/tmp, /var/tmp) outside that session's own. A leaf with no imports, so the guard (before anything is installed) and the agent launcher read the same rule.
           - Cross-plugin:
@@ -44606,7 +44691,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 159 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+        - Imported by: 160 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
           - `infra` ×40
           - `framework` ×28
           - `apps` ×23
@@ -44614,6 +44699,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `build` ×8
           - `conversations` ×8
           - `backup` ×4
+          - `database` ×3
           - `packages` ×3
           - `plugin-meta` ×3
           - `primitives` ×3
@@ -44622,7 +44708,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks` ×3
           - `code-explorer` ×2
           - `companions` ×2
-          - `database` ×2
           - `integrations` ×2
           - `stats` ×2
           - `apps-core/app-preload`
@@ -45335,12 +45420,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SPAN_MEASURES`
           - `waitSplit`
       - Cross-plugin:
-        - Imported by: 86 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
+        - Imported by: 87 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
           - `infra` ×25
           - `debug` ×23
           - `apps` ×11
           - `conversations` ×6
-          - `database` ×4
+          - `database` ×5
           - `packages` ×3
           - `build` ×2
           - `integrations` ×2
@@ -45854,15 +45939,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WarmupHost`
           - `warmupRunOf`
       - Cross-plugin:
-        - Imported by: 41 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
+        - Imported by: 42 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
           - `apps` ×10
           - `tasks` ×7
           - `infra` ×6
           - `conversations` ×5
           - `debug` ×4
+          - `database` ×2
           - `apps-core/app-category`
           - `config_v2/auto-merge`
-          - `database/lock-watch`
           - `page/links`
           - `plugin-meta/plugin-tree`
           - `reports/engine`
@@ -48091,7 +48176,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 385 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 386 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×104
           - `conversations` ×75
           - `debug` ×36
@@ -48109,11 +48194,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `auth` ×3
           - `companions` ×3
           - `config_v2` ×3
+          - `database` ×3
           - `plugin-meta` ×3
           - `reports` ×3
           - `ui` ×3
           - `backup` ×2
-          - `database` ×2
           - `hints` ×2
           - `history` ×2
           - `release` ×2
@@ -48512,7 +48597,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 342 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 343 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×95
               - `conversations` ×49
               - `debug` ×31
@@ -48520,7 +48605,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui` ×26
               - `primitives` ×17
               - `page` ×16
-              - `infra` ×11
+              - `infra` ×12
               - `build` ×9
               - `apps-core` ×6
               - `active-data` ×5
@@ -49369,7 +49454,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wholeRecord`
           - `wholeTuple`
       - Cross-plugin:
-        - Imported by: 151 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
+        - Imported by: 152 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
           - `apps` ×39
           - `debug` ×21
           - `conversations` ×17
@@ -49390,6 +49475,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `auth`
           - `backup`
           - `companions/menu-bar`
+          - `database/embedded/major-upgrade`
           - `network/live`
           - `release`
           - `review/plugin-changes`
@@ -56060,7 +56146,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/density --pad-card`
-            - Imported by: 30 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
+            - Imported by: 31 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
               - `apps` ×13
               - `primitives` ×4
               - `page` ×3
@@ -56068,6 +56154,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations` ×2
               - `debug` ×2
               - `active-data/task`
+              - `infra/health/backend-held`
               - `plugin-meta/exhibits`
               - `review/plugin-changes`
         - **`center`** — Centering layout primitive: <Center axis> centers its content on one or both axes via a grid place-items box.
@@ -56078,7 +56165,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 154 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+            - Imported by: 155 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
               - `apps` ×51
               - `primitives` ×31
               - `page` ×18
@@ -56096,6 +56183,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell` ×2
               - `active-data/go`
               - `config_v2/settings`
+              - `infra/health/backend-held`
               - `layouts/route-fallback`
               - `network/live/live-state`
               - `reorder/node-types/header`
@@ -57115,7 +57203,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 493 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 494 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×126
               - `conversations` ×79
               - `primitives` ×59
@@ -57125,7 +57213,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks` ×20
               - `plugin-meta` ×16
               - `fields` ×15
-              - `infra` ×9
+              - `infra` ×10
               - `apps-core` ×7
               - `stats` ×7
               - `auth` ×5
@@ -57202,7 +57290,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
+            - Imported by: 57 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
               - `apps` ×14
               - `conversations` ×11
               - `debug` ×9
@@ -57211,10 +57299,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives` ×3
               - `shell` ×3
               - `build` ×2
+              - `infra` ×2
               - `companions/panel`
               - `config_v2/settings`
               - `hints/ask`
-              - `infra/claude-cli`
               - `review/code-review`
               - `runs/run-outcome`
         - **`sticky`** — Sticky positioning layout primitive: <Sticky edge offset layer> pins a header/footer to a scroll edge with a z-layer-aware stacking level; stickyOffsetPx turns a measured height into the exact offset a box stacked under it pins at.
@@ -57474,7 +57562,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 467 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 468 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×84
               - `primitives` ×51
@@ -57484,7 +57572,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui` ×18
               - `plugin-meta` ×15
               - `fields` ×13
-              - `infra` ×9
+              - `infra` ×10
               - `stats` ×7
               - `auth` ×5
               - `build` ×5
@@ -57911,6 +57999,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/before-after`
               - `hints`
               - `hints/ask`
+              - `infra/health/backend-held`
               - `page/editor`
               - `primitives/adaptive-bar`
               - `primitives/dom/overscroll-hint`
@@ -57989,6 +58078,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ZStack.Layer` ← `apps.prototypes.present`
                   - `ZStack.Layer` ← `hints`
                   - `ZStack.Layer` ← `hints.ask`
+                  - `ZStack.Layer` ← `infra.health.backend-held`
                   - `ZStack.Layer` ← `primitives.ui-context.element-picker`
                   - `ZStack.Layer` ← `screenshot.draw-on-app`
                   - `ZStack.Layer` ← `shell.toast`
@@ -58004,6 +58094,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/prototypes/present`
                   - `hints`
                   - `hints/ask`
+                  - `infra/health/backend-held`
                   - `primitives/css/viewport-overlay`
                   - `primitives/ui-context/element-picker`
                   - `screenshot/draw-on-app`
@@ -62158,6 +62249,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/web-core` (0 debt)
           - `infra/endpoints` (0 debt)
           - `infra/health` (0 debt)
+          - `infra/health/backend-held` (0 debt)
           - `network/live/boot-snapshot` (0 debt)
           - `primitives/dom/static-render` (0 debt)
           - `primitives/log-channels` (0 debt)
@@ -62228,6 +62320,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/slow-ops`
               - `framework/web-core`
               - `infra/health`
+              - `infra/health/backend-held`
               - `network/live/boot-snapshot`
               - `primitives/log-channels`
               - `reports`
@@ -67925,27 +68018,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`health-report`** — Unified health report: one dot merging every HealthReport.Row contribution (critical > attention > unknown > info > ok — info is a quiet grey (the neutral status tone): worth knowing and not a problem, so it is not counted — blue (live) only while transitioning, work in progress; each level's dot is painted by its status tone — with a count of rows needing a look), opening a popover that lists the rows in the slot's reorder layout order, the layout's overflow rows behind a chevron at the end unless one needs a look. Owns the slot, and contributes its button as the action bar's leading mark (ActionBar.Lead); knows no contributor.
       - Web:
         - Slots: `HealthReport.Row`
-        - Slot contributors:
-          - `HealthReport.Row` ← `apps.deploy.box-link.site-row`
-          - `HealthReport.Row` ← `apps.mail.health`
-          - `HealthReport.Row` ← `apps.mail.sorting`
-          - `HealthReport.Row` ← `backup`
-          - `HealthReport.Row` ← `build`
-          - `HealthReport.Row` ← `conversations.runtime-sdk`
-          - `HealthReport.Row` ← `database.query-deadline`
-          - `HealthReport.Row` ← `debug.queue-health`
-          - `HealthReport.Row` ← `debug.sentinel.health-row`
-          - `HealthReport.Row` ← `infra.deps.daemon-binaries`
-          - `HealthReport.Row` ← `infra.health.connection-row`
-          - `HealthReport.Row` ← `infra.host.io-health`
-          - `HealthReport.Row` ← `infra.launcher.gateway-drift`
-          - `HealthReport.Row` ← `infra.mcp.browser`
-          - `HealthReport.Row` ← `infra.mcp.health`
-          - `HealthReport.Row` ← `integrations.github-events`
-          - `HealthReport.Row` ← `primitives.dom.web-storage.health`
-          - `HealthReport.Row` ← `reports.resource-errors`
-          - `HealthReport.Row` ← `tasks.worktree-identity`
-          - `HealthReport.Row` ← `upstream`
+        - Slot contributors: 21 contributors — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+          - `HealthReport.Row` ×21
         - Contributes: `ActionBar.Lead` → `HealthReportButton`
         - Uses: 35 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `primitives/slot-render` ×6
@@ -67998,22 +68072,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
           - `ui/tokens/type-scale --font-weight-semibold`
-        - Imported by:
-          - `apps/deploy/box-link/site-row`
-          - `apps/mail/health`
-          - `apps/mail/sorting`
+        - Imported by: 21 plugins — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+          - `infra` ×6
+          - `apps` ×3
+          - `database` ×2
+          - `debug` ×2
           - `backup`
           - `build`
           - `conversations/runtime-sdk`
-          - `database/query-deadline`
-          - `debug/queue-health`
-          - `debug/sentinel/health-row`
-          - `infra/deps/daemon-binaries`
-          - `infra/health/connection-row`
-          - `infra/host/io-health`
-          - `infra/launcher/gateway-drift`
-          - `infra/mcp/browser`
-          - `infra/mcp/health`
           - `integrations/github-events`
           - `primitives/dom/web-storage/health`
           - `reports/resource-errors`
@@ -74582,7 +74648,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 581 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 582 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×132
               - `conversations` ×92
               - `primitives` ×87
@@ -74595,8 +74661,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `fields` ×15
               - `active-data` ×7
               - `apps-core` ×7
+              - `infra` ×7
               - `stats` ×7
-              - `infra` ×6
               - `reorder` ×6
               - `shell` ×6
               - `auth` ×5
@@ -75726,6 +75792,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Machine:
     - Uses:
       - `build/run-ledger.lastClosedRunOn`
+      - `database/embedded/major-upgrade.UpgradeNotice`
+      - `database/embedded/major-upgrade.upgradeNoticeFor`
       - `infra/endpoints.implementMachine`
       - `integrations/github-events.forwarderStatusOf`
       - `integrations/github-events.githubEventsStatusServed`

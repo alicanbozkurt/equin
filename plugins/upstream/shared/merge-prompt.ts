@@ -111,12 +111,22 @@ Bring it into THIS worktree. You own resolving the merge and proving the merged 
    failing — one side's published migration cannot run on this database. Ask the user: quote
    that output verbatim, say what each side meant, and recommend a shape.
 
+   **The database cluster.** Run \`./equin db upgrade --check\` (live, no downtime: it
+   changes nothing). When the release declares a newer PostgreSQL major than this machine's
+   cluster runs, it prints the plan and how long ${PRODUCT_NAME} will be offline while main's
+   redeploy migrates the data, then runs pg_upgrade's own compatibility check against the
+   live cluster. Your report (step 5) must then say what landing will do, in the command's
+   words — "this update moves your database to PostgreSQL <N>; ${PRODUCT_NAME} is offline
+   about <M> minutes while it migrates" — or, when it answers BLOCKED or the pre-check
+   fails, why this install cannot upgrade yet and what would fix it: landing such a release
+   leaves the cluster on its old major until that is fixed, so the user decides.
+
 4. Open \`http://<worktree>.localhost:<port>\` and check the app still works: it comes up, the
    screens you can reach render, the features the user built still do what they did, and
    Debug → Reports holds nothing new.
 
 5. Report what changed — what the release brought in, every conflict you resolved and how,
-   and anything that looked off. Then:
+   what landing will do to the database (step 3), and anything that looked off. Then:
    {{pushPolicy}}
 
 6. **The update is yours until main serves it.** Pushing is not the end: main rebuilds and
@@ -125,6 +135,9 @@ Bring it into THIS worktree. You own resolving the merge and proving the merged 
    - Run \`./equin await main-deploy\` in the background (it waits for main's redeploy of the
      commit you pushed — this worktree's HEAD) and wait for it. Exit 70 means it is still
      deploying: run it again.
+   - Its database step is main's PostgreSQL major upgrade, when the release brings one:
+     the window holds every backend (open tabs say "Migrating PostgreSQL …") and it is
+     part of the deploy it waits for.
    - You are done only when it answers ok AND you have opened main's app and checked it
      works: it loads, the health report has no new attention row, and Debug → Reports holds
      nothing new since the push.

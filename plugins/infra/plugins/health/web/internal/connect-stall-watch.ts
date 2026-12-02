@@ -59,7 +59,9 @@ export function createConnectStallWatch(
       const generation = opens.get(url) ?? 0;
       const reach = await deps.reach();
       if ((opens.get(url) ?? 0) !== generation) return null;
-      if (reach.kind === "no-answer") {
+      // No answer, or a backend held down on purpose (`held`): the stall is
+      // not the live-state path's.
+      if (reach.kind !== "answered") {
         answeredAt.delete(url);
         return null;
       }

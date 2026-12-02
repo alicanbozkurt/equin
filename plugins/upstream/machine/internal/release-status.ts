@@ -18,6 +18,7 @@ import {
   type ReleaseStatus,
 } from "@plugins/upstream/plugins/release/core";
 import { _upstreamReleaseCheck } from "../../server/internal/tables";
+import { releaseDatabaseMove } from "./database-move";
 
 /**
  * The release status as the web reads it: the last check's stored answer
@@ -84,23 +85,28 @@ async function readReleaseStatus(): Promise<ReleaseStatus> {
         current: standing.current,
         latest,
         commits: standing.commits,
+        database: await releaseDatabaseMove(root, remote, latest),
         checkedAt,
       };
 }
 
 /**
- * The release main holds but does not serve yet — merged into local `main`,
- * not in the build this backend runs: an update between its push and the
- * redeploy that installs it. `null` otherwise (behind, installed, no upstream,
- * never checked). What the deploy-failure wake-up asks: a failed deploy now is
- * a failed deploy of that update.
+ * The release local `main` holds (upstream's newest, merged), installed or
+ * not. `installed: false` asks for one merged into local `main` but not in
+ * the build this backend runs — an update between its push and the redeploy
+ * that installs it, so a deploy failing now is a failed deploy of that update.
+ * `installed: "either"` asks for the newest update whatever its deploy did —
+ * what a failure AFTER the new backend is up is about (the database major
+ * upgrade runs once main serves the release that brought the new major).
+ * `null` otherwise (behind, no upstream, never checked). What the
+ * deploy-failure wake-up asks.
  */
-export async function releaseAwaitingInstall(): Promise<{
-  latest: string;
-  remote: string;
-} | null> {
+export async function releaseHeld(want: {
+  installed: false | "either";
+}): Promise<{ latest: string; remote: string } | null> {
   const status = await readReleaseStatus();
-  if (status.kind !== "current" || status.installed) return null;
+  if (status.kind !== "current") return null;
+  if (want.installed === false && status.installed) return null;
   const [row] = await db.select().from(_upstreamReleaseCheck);
   const remote = row?.remote ?? null;
   // `current` is read from this row's remote (`readReleaseStatus`).

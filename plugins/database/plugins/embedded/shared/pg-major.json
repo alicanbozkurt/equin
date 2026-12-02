@@ -1,0 +1,4 @@
+{
+  "$comment": "The PostgreSQL major main declares (PG_MAJOR, internal/paths.ts). Data, so the major a release declares can be read at its tag (`git show <tag>:<this file>`, upstream's update notice) without running its code.",
+  "major": 18
+}

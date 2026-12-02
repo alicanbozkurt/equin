@@ -1,6 +1,7 @@
 import { existsSync, readFile } from "@plugins/packages/plugins/timed-fs/core";
-import { rename, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { readOomKillCount } from "@plugins/packages/plugins/host-memory/core";
 import {
   inOwnScope,
@@ -27,7 +28,9 @@ import {
   getWorktreeRoot,
   signalExitCode,
   spawnCaptured,
+  spawnPassthrough,
 } from "@plugins/infra/plugins/spawn/core";
+import { servedMainRoot } from "@plugins/infra/plugins/git/plugins/main-slots/core";
 import { runInBuildSlot } from "@plugins/infra/plugins/git/plugins/main-slots/cli";
 import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
 import { PRODUCT_NAME } from "@plugins/framework/plugins/product-name/core";
@@ -47,7 +50,9 @@ import {
   killedSignalName,
 } from "@plugins/build/plugins/build-status/core";
 import {
+  DeployRunDatabaseSchema,
   DeployRunRecordSchema,
+  type DeployRunDatabase,
   type DeployRunEnd,
   type DeployRunRecord,
 } from "@plugins/build/plugins/converge/core";
@@ -201,7 +206,12 @@ export async function runConvergence(opts: ConvergeOptions): Promise<number> {
   // The run's record (`deploy-run.json`): written now, under the lock, and
   // again when the run ends — what `./equin await main-deploy` reads. A run
   // that dies leaves it with no end, and the kernel frees the lock.
-  const progress: RunProgress = { head: null, builds: null, gateway: null };
+  const progress: RunProgress = {
+    head: null,
+    builds: null,
+    gateway: null,
+    database: null,
+  };
   const record: DeployRunRecord = {
     v: 1,
     pid: process.pid,
@@ -254,6 +264,7 @@ interface RunProgress {
   head: string | null;
   builds: DeployRunEnd["builds"];
   gateway: DeployRunEnd["gateway"];
+  database: DeployRunDatabase | null;
 }
 
 function endOf(p: RunProgress, exitCode: number, error: unknown): DeployRunEnd {
@@ -268,6 +279,12 @@ function endOf(p: RunProgress, exitCode: number, error: unknown): DeployRunEnd {
           : String(error),
     builds: p.builds,
     gateway: p.gateway,
+    // Written only when it says something: a reader whose code predates the
+    // step (its schema is strict) still parses a record of a cluster that is
+    // simply current — what nearly every run records.
+    ...(p.database === null || p.database.kind === "current"
+      ? {}
+      : { database: p.database }),
   };
 }
 
@@ -346,9 +363,72 @@ async function convergeAndFollow(
   progress.gateway = { kind: followed.kind, line: followLine };
   log(`gateway: ${followLine}`);
   if (!builds.ok) throw builds.error;
+  progress.database = await upgradeDatabase(followed, log);
+  log(`database: ${progress.database.kind} — ${progress.database.line}`);
   // A refused or failed follow filed its own gateway-restart-failed report;
   // a non-zero exit would add a main-deploy-failed one for the same event.
   return builds.code;
+}
+
+/**
+ * The embedded cluster's PostgreSQL major, after the gateway follow: `./equin
+ * db upgrade --unattended` (`database/embedded/major-upgrade`), run from the
+ * slot main NOW serves — this run's own code is the previous deploy's, so its
+ * `PG_MAJOR` would be the old one; the code main serves declares the major to
+ * be on. Inside this run, so under the deploy lock: no other convergence run
+ * restarts the gateway or main's backend during a window, and `./equin await
+ * main-deploy` reads the step's verdict from this run's record.
+ *
+ * Not run while the gateway is being restarted onto main's (`switching`): the
+ * window holds the backends and the cluster's services THROUGH the gateway.
+ * The restarted gateway's own boot runs convergence again, which asks then.
+ *
+ * Its output is this run's (the deploy log). A step that ends with no verdict
+ * (crashed) fails the run: the gateway files it as `main-deploy-failed`.
+ * Whatever the upgrade itself failed at, it filed `pg-major-upgrade-failed`
+ * and the run still exits 0 — one report per event.
+ */
+async function upgradeDatabase(
+  followed: GatewayFollowOutcome,
+  log: (line: string) => void,
+): Promise<DeployRunDatabase> {
+  if (followed.kind === "switching")
+    return {
+      kind: "not-run",
+      line: "not asked: the gateway is restarting onto main's, and a window holds the backends through it",
+    };
+  if (followed.kind === "failed" && !followed.rolledBack)
+    return {
+      kind: "not-run",
+      line: "not asked: main's gateway did not come up and its rollback failed — a window holds the backends through the gateway",
+    };
+  const root = await servedMainRoot();
+  const dir = await mkdtemp(join(tmpdir(), "converge-db-"));
+  try {
+    const result = join(dir, "result.json");
+    log(`database: ./${CLI_NAME} db upgrade --unattended in ${root}`);
+    const ran = await spawnPassthrough(
+      [
+        joinAppPath(root, CLI_NAME),
+        "db",
+        "upgrade",
+        "--unattended",
+        "--result",
+        result,
+      ],
+      { cwd: root },
+    );
+    if (!existsSync(result))
+      throw new Error(
+        `[converge] the database major-upgrade step (./${CLI_NAME} db upgrade --unattended) ended with no verdict: ` +
+          `exit ${ran.exitCode}${ran.signalCode ? ` (${ran.signalCode})` : ""}; its output is above in this log`,
+      );
+    return DeployRunDatabaseSchema.parse(
+      JSON.parse(await readFile(result, "utf8")),
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 function describeFollow(o: GatewayFollowOutcome): string {

@@ -109,7 +109,7 @@ same paint through `statusDotPaintClass(paint)`.
     - `ui/tokens/density --status-dot-sm`
     - `ui/tokens/density --status-dot-xs`
     - `ui/tokens/shape --spacing`
-  - Imported by: 56 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 57 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×14
     - `conversations` ×11
     - `debug` ×9
@@ -118,10 +118,10 @@ same paint through `statusDotPaintClass(paint)`.
     - `primitives` ×3
     - `shell` ×3
     - `build` ×2
+    - `infra` ×2
     - `companions/panel`
     - `config_v2/settings`
     - `hints/ask`
-    - `infra/claude-cli`
     - `review/code-review`
     - `runs/run-outcome`
 

@@ -12,7 +12,7 @@ import { deliverEventTurn } from "@plugins/tasks/plugins/orchestration/plugins/m
 import { releaseInCommit } from "@plugins/upstream/core";
 import { releaseVersion } from "@plugins/upstream/plugins/release/core";
 import { upstreamReleaseSubject } from "../../shared/subject";
-import { releaseAwaitingInstall } from "./release-status";
+import { releaseHeld } from "./release-status";
 import { upstreamLog as log } from "./log";
 
 const FAILURE_KINDS: ReadonlySet<string> = new Set(
@@ -31,13 +31,18 @@ const FAILURE_KINDS: ReadonlySet<string> = new Set(
  *
  * "Holds the merge" is read from where the update stands, not from the
  * report: the release is merged into local `main` but the build main serves
- * does not hold it yet (`releaseAwaitingInstall`) — so a deploy failing now is
+ * does not hold it yet (`releaseHeld({ installed: false })`) — so a deploy failing now is
  * a failed deploy of the update. A report that names the commit it failed on
  * (`build-failed`: the commit the build built) must also hold the release; the
  * others are filed by the run deploying main's current HEAD, which holds it.
  *
- * Not covered: a failure after the new backend is up (`installed` is then
- * true — a gateway follow that fails after the build deployed) and an
+ * The database major upgrade (`pg-major-upgrade-failed`) is the one failure
+ * that comes AFTER the new backend is up — the convergence run upgrades the
+ * cluster once main serves the release declaring the new major — so it is
+ * about the newest update main holds, installed or not (`releaseHeld`).
+ *
+ * Not covered: a gateway follow that fails after the build deployed
+ * (`installed` is then true) and an
  * occurrence of a report another task already owns (the engine announces only
  * unowned reports). The agent's own `./equin await main-deploy` waits through
  * the gateway follow, which is where those show.
@@ -48,7 +53,7 @@ const FAILURE_KINDS: ReadonlySet<string> = new Set(
 export const deployFailureWakeJob = defineJob({
   name: "upstream.deploy-failure-wake",
   description:
-    "Wakes an update task's conversation when main's deploy of its merged release fails (main-deploy-failed, build-failed, gateway-restart-failed), with the report.",
+    "Wakes an update task's conversation when main's deploy of its merged release fails (main-deploy-failed, build-failed, gateway-restart-failed, pg-major-upgrade-failed), with the report.",
   hold: "seconds",
   input: z.object({ reportId: z.string() }),
   event: z.never(),
@@ -65,7 +70,10 @@ export const deployFailureWakeJob = defineJob({
       .from(_reports)
       .where(eq(_reports.id, reportIdKind.key(input.reportId)));
     if (!row || !FAILURE_KINDS.has(row.kind)) return;
-    const update = await releaseAwaitingInstall();
+    const update = await releaseHeld({
+      installed:
+        row.kind === MAIN_DEPLOY_FAILURE_REPORTS.database ? "either" : false,
+    });
     if (update === null) return;
     if (
       row.kind === MAIN_DEPLOY_FAILURE_REPORTS.build &&

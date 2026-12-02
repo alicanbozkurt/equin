@@ -20,7 +20,11 @@ import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
  * - `behind`      — it is not. `current` is the newest release local `main`
  *                   holds (`null`: it holds none, e.g. a clone made before
  *                   releases existed); `commits`, how many commits the new
- *                   release holds that local `main` does not.
+ *                   release holds that local `main` does not; `database`,
+ *                   when the release declares a newer PostgreSQL major than
+ *                   this machine's cluster runs, the move landing it brings
+ *                   (main's redeploy upgrades the cluster, offline about
+ *                   `estimateSeconds`) — `null` when it brings none.
  *
  * `checkedAt` is when upstream last answered (ISO). Release names are tags
  * (`v2026.11.14`); `releaseVersion` makes them read as versions.
@@ -45,6 +49,13 @@ export const ReleaseStatusSchema = z.discriminatedUnion("kind", [
     current: z.string().nullable(),
     latest: z.string(),
     commits: z.number().int().nonnegative(),
+    database: z
+      .object({
+        from: z.number().int(),
+        to: z.number().int(),
+        estimateSeconds: z.number().nonnegative(),
+      })
+      .nullable(),
     checkedAt: z.string(),
   }),
 ]);

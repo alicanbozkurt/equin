@@ -1,4 +1,4 @@
-// @hash e85b04837cf2
+// @hash c337e8cd32e6
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -40,6 +40,8 @@
         "infra.health.connection-row:connection",
         // ... and is the server reaching its database.
         "database.query-deadline:database",
+        // ... and the cluster under it: its PostgreSQL major, and a major upgrade running, failed or blocked.
+        "database.embedded.major-upgrade:database-cluster",
         // The machine's disk and file system, as the host monitor outside the app sees them.
         "infra.host.io-health:host-io",
         // Whether the machine's data is safely copied somewhere: hollow while backup is not activated.

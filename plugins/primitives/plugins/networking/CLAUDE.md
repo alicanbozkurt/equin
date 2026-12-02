@@ -333,6 +333,7 @@ built on them — see
     - `framework/web-core` (0 debt)
     - `infra/endpoints` (0 debt)
     - `infra/health` (0 debt)
+    - `infra/health/backend-held` (0 debt)
     - `network/live/boot-snapshot` (0 debt)
     - `primitives/dom/static-render` (0 debt)
     - `primitives/log-channels` (0 debt)

@@ -143,7 +143,8 @@ function assertNotRoot(): void {
  * checkout's `node_modules`, which a `bun install` rewrites under a running
  * postmaster (and whose next restart would then silently run a new version).
  *
- * - A packaged release names its vendored tree (`PG_BIN_DIR`).
+ * - A packaged release names its vendored trees: `PG_BIN_DIR` (its major),
+ *   `PG_PREV_BIN_DIR` (the one before, for a cluster not upgraded yet).
  * - A cluster of the declared major: the install main declares
  *   (`postgres-binaries`, see `daemon-binaries.ts`), falling back to the last
  *   one a start succeeded on.
@@ -156,14 +157,19 @@ async function runOnBinaries(
   clusterMajor: number,
   start: (binDir: string) => Promise<void>,
 ): Promise<void> {
-  const override = readEnv("PG_BIN_DIR");
-  if (override) {
-    if (!existsSync(override)) {
+  const override = vendoredBinDir(clusterMajor);
+  if (override !== null) {
+    if (!existsSync(override.dir)) {
       throw new Error(
-        `pg: ${envName("PG_BIN_DIR")} set to ${override} but that directory does not exist`,
+        `pg: ${envName(override.key)} set to ${override.dir} but that directory does not exist`,
       );
     }
-    await start(override);
+    if (override.key === "PG_PREV_BIN_DIR") {
+      console.log(
+        `pg: cluster on PostgreSQL ${clusterMajor}, upgrade to ${PG_MAJOR} pending (the release's previous-major binaries)`,
+      );
+    }
+    await start(override.dir);
     return;
   }
   if (clusterMajor === PG_MAJOR) {
@@ -189,6 +195,25 @@ async function runOnBinaries(
         ? `Upgrade its data by hand (pg_upgrade from PostgreSQL ${clusterMajor} binaries into a data-pg${PG_MAJOR} beside it, then point ${join(PG_DIR, "current")} at it), or start it on PostgreSQL ${clusterMajor} binaries via ${envName("PG_BIN_DIR")}.`
         : `Main went back a major: declare PostgreSQL ${clusterMajor} binaries again.`),
   );
+}
+
+/**
+ * A release's vendored tree for a cluster of `clusterMajor`, or null off a
+ * release. `PG_BIN_DIR` holds the release's own major; a cluster one behind
+ * (its upgrade failed or is blocked, or has not run yet) starts on
+ * `PG_PREV_BIN_DIR` when the release vendors it. Any other pairing names
+ * `PG_BIN_DIR`, whose major check refuses it loudly.
+ */
+function vendoredBinDir(
+  clusterMajor: number,
+): { key: "PG_BIN_DIR" | "PG_PREV_BIN_DIR"; dir: string } | null {
+  const current = readEnv("PG_BIN_DIR");
+  if (!current) return null;
+  const previous = readEnv("PG_PREV_BIN_DIR");
+  if (previous && clusterMajor === PG_MAJOR - 1) {
+    return { key: "PG_PREV_BIN_DIR", dir: previous };
+  }
+  return { key: "PG_BIN_DIR", dir: current };
 }
 
 /** A reattach: the binaries the live postmaster runs become the fallback (none on a release). */

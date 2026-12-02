@@ -57,7 +57,7 @@ specifically — the dedicated card-surface token — not the broader `bg-muted`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --primary`
     - `ui/tokens/density --pad-card`
-  - Imported by: 30 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 31 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×13
     - `primitives` ×4
     - `page` ×3
@@ -65,6 +65,7 @@ specifically — the dedicated card-surface token — not the broader `bg-muted`
     - `conversations` ×2
     - `debug` ×2
     - `active-data/task`
+    - `infra/health/backend-held`
     - `plugin-meta/exhibits`
     - `review/plugin-changes`
 

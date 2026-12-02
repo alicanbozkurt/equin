@@ -672,6 +672,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `conversations/stop-gate` (0 debt)
     - `infra/endpoints` (0 debt)
     - `infra/health` (0 debt)
+    - `infra/health/backend-held` (0 debt)
     - `infra/mcp/browser` (0 debt)
     - `infra/ndjson-stream` (0 debt)
     - `network/live/boot-snapshot` (0 debt)

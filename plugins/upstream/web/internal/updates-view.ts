@@ -10,9 +10,11 @@ import {
   type ReleaseStatus,
 } from "@plugins/upstream/plugins/release/core";
 import {
+  databaseMoveLine,
   OUT_OF_DATE_TITLE,
   outOfDateSummary,
   updateSpan,
+  type DatabaseMove,
 } from "../../shared/update-words";
 
 /** One read as `useLive` hands it back — a value read may be `unavailable`. */
@@ -51,6 +53,8 @@ export type UpdatesView =
       latest: string;
       /** Commits the release holds that local `main` does not. */
       commits: number;
+      /** The PostgreSQL major move landing it brings, or none. */
+      database: DatabaseMove | null;
     }
   | {
       kind: "in-progress";
@@ -89,12 +93,12 @@ export function deriveUpdatesView({
         ? { kind: "up-to-date", latest: status.latest }
         : { kind: "installing", latest: status.latest };
     case "behind": {
-      const { current, latest, commits } = status;
+      const { current, latest, commits, database } = status;
       if (task.status === "loading") return { kind: "pending" };
       if (task.status === "error" || task.status === "unavailable")
         return { kind: "error", what: "the update task" };
       if (task.data.taskId === null)
-        return { kind: "out-of-date", current, latest, commits };
+        return { kind: "out-of-date", current, latest, commits, database };
       if (runs.status === "loading") return { kind: "pending" };
       if (runs.status === "error" || runs.status === "unavailable")
         return { kind: "error", what: "the update's conversation" };
@@ -134,7 +138,11 @@ export function updatesHealth(view: UpdatesView): HealthStatus {
       return {
         state: "info",
         title: OUT_OF_DATE_TITLE,
-        summary: outOfDateSummary(view.current, view.latest, view.commits),
+        summary:
+          outOfDateSummary(view.current, view.latest, view.commits) +
+          (view.database === null
+            ? ""
+            : ` · ${databaseMoveLine(view.database)}`),
       };
     case "in-progress": {
       const summary = updateSpan(view.current, view.latest);

@@ -1,4 +1,4 @@
-// @hash d0cd4b052ac8
+// @hash 685f5fd103d8
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -10,6 +10,7 @@
     "apps.prototypes.present:present",
     "hints:hints",
     "hints.ask:ask",
+    "infra.health.backend-held:backend-held",
     "primitives.ui-context.element-picker:element-picker",
     "screenshot.draw-on-app:draw",
     "shell.toast:toast"

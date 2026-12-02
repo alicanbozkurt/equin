@@ -408,6 +408,11 @@ func (p *Proxy) handleStatic(w http.ResponseWriter, r *http.Request, wt *Worktre
 		awaitRelease(w, r, wt)
 		return
 	}
+	if r.Header.Get(holdWatchHeader) != "" {
+		// An open tab's hold watch (held_page.go): never a file either.
+		watchHold(w, r, wt)
+		return
+	}
 	webDir := wt.Spec().Web
 	if webDir == "" {
 		// Headless backend (e.g. central) — no static bundle to serve.
@@ -467,6 +472,10 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request, wt *Worktree)
 	if p.handover.forwardIfHandedOver(w, r, err) {
 		return
 	}
+	if errors.Is(err, ErrHeld) {
+		serveHeldTraffic(w, err)
+		return
+	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -496,6 +505,10 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request, wt *Worktree)
 func (p *Proxy) handleWebSocket(w http.ResponseWriter, r *http.Request, wt *Worktree) {
 	bk, err := wt.Ensure(r.Context(), startReasonOf(r), startCause(r, "websocket"))
 	if p.handover.forwardIfHandedOver(w, r, err) {
+		return
+	}
+	if errors.Is(err, ErrHeld) {
+		serveHeldTraffic(w, err)
 		return
 	}
 	if err != nil {

@@ -2,7 +2,13 @@
 
 Moves the embedded cluster's data dir to the PostgreSQL major main declares: `data-pg<from>` → `data-pg<to>`, the pointer (`postgres/current`) swapped at the commit. Design: `research/2026-11-30-global-postgres-major-upgrade.md` §5 and its "P0 measurements", with the user's decision D2 (dec-1796059544-ddgp9t): a parallel clone plus `pg_upgrade --swap` on the clone, parallel fixups, downtime stated from the database count.
 
-**Nothing runs it on its own yet.** `./equin db upgrade` (`framework/cli/db`) is the one caller; the triggers (main's convergence run, a release host's boot) and the health row are P6 (task-1796054242-kywzk5).
+**Who runs it** (P6, task-1796054242-kywzk5):
+
+- **Main's convergence run**, after its gateway follow, under the deploy lock: `./equin db upgrade --unattended` from the slot main now serves (`framework/cli/build`'s `converge.ts`, `upgradeDatabase`), its verdict recorded in the run's `deploy-run.json` (`build/converge`, the `database` step) — what `./equin await main-deploy` answers and what wakes an update's conversation on `pg-major-upgrade-failed` (`upstream`). So every clone upgrades at the first convergence after it lands a release that declares the new major.
+- **A release host's boot** (`infra/launcher`'s `bin/launch.ts` → its `cli` barrel): before the gateway starts, `upgradeReleaseClusterAtBoot` (`machine/internal/release-host.ts`) starts the old cluster on the bundle's `pg-prev/`, runs the same unattended upgrade with a control that holds nothing (nothing runs yet) and sides read from the bundle (`pg/`, `pg-prev/`, the vendored client tools), and leaves the cluster on whichever major it ended on.
+- **By hand**: `./equin db upgrade [--check | --retry | --revert]`.
+
+`runUnattended` (`machine/internal/unattended.ts`) is what both triggers run: finish an earlier window's work, run a due upgrade, and report a blocked plan once per reason (`postgres/upgrade-blocked.json` keeps the reason; a block standing for weeks is one report, not one per convergence; a failure mark's block files nothing — its report was filed with the mark).
 
 ## The shape
 
@@ -36,7 +42,7 @@ From the facts (`planUpgrade` gathers them; `planMajorUpgrade` decides):
    - `start` — the services released: the start script starts the new cluster on the declared binaries.
    - `fixups` — every collected fixup whose major the upgrade crosses, on every connectable database, `jobs` databases at once. A failure does NOT roll back (below): the status records `fixups: "failed"`, the report is filed, and the next run reruns them on the live cluster.
    - `restart-backends` — the status turns `committed` (`oldDirDeleteAfter` = now + 30 days, `pendingRestart` = the held backends), each gets a deploy start, then `pendingRestart` is cleared. A restart that fails is thrown with the rest still recorded; the next run restarts them.
-4. **Analyze**, with the app back: `vacuumdb --all --analyze-in-stages --missing-stats-only`, then `--analyze-only` (the CLI runs it; the status records its state).
+4. **Analyze**, with the app back: `vacuumdb --all --analyze-in-stages --missing-stats-only`, then `--analyze-only`. Run by main's backend, not by the window's caller (which holds a deploy or a boot): the window commits `analyze: "pending"`, and main's boot (it is restarted by the window) queues `major-upgrade.analyze` while the status says `pending` or `running` (`machine/internal/analyze-job.ts`, the `major-upgrade.analyze-after-upgrade` warm-up). A restart mid-pass runs it again at the next boot.
 
 **A failure up to `start` rolls back** (`rollBack`); each step runs only once the one before held, so nothing is deleted on a guess. After the commit: hold the services again, take the lifecycle lock, stop the new postmaster, point back at `data-pg<from>` and read the pointer back — only then is `data-pg<to>` removed; a step that fails leaves the install on the new major (`onMajor` in the outcome and the report). Then the throwaway dirs, the services and the backends, the mark, the `failed` status and the report (`stillServing: false` when the cluster could not be started — equin is down). **From `fixups` on it goes forward only:** once the new cluster is up, central and a cold-started idle backend may have written to it, so going back would lose writes.
 
@@ -49,9 +55,15 @@ From the facts (`planUpgrade` gathers them; `planMajorUpgrade` decides):
 
 What pg_upgrade cannot carry over is declared by the plugin that owns it, in its own `pg-upgrade-fixup/index.ts` (default export: one `defineMajorUpgradeFixup` or an array), collected at build time (`core/collected-dir.ts` → `core/pg-upgrade-fixup.generated.ts`, read by `declaredFixups()`, strict). The upgrader names no contributor. A fixup is idempotent, runs per database with a `FixupSession` (plain statements), and checks for its own tables. The first is `search/engine`'s: 19's full-text search classifies characters by the locale provider, so `search_documents.tsv` (stored generated) is recomputed by `ALTER COLUMN tsv SET EXPRESSION AS (<its own expression, read from the catalog>)` — a table rewrite that also rebuilds the GIN index, with no row trigger firing.
 
+## Visibility
+
+- **The Database cluster row** (`web/`, the health report): from the `major-upgrade.cluster-status` live value (`core/internal/cluster-status.ts`, served by `machine/internal/cluster-status-served.ts` — the cluster's major, the declared one and the three records, the files followed while a tab reads it: no polling). Info and pulsing while a window is open (its step); attention after a failure (the step, `--retry`) or a block (why, `--check`); info for 30 days after an upgrade (the old data kept until …, pulsing while the statistics pass runs) or while an upgrade is pending; ok otherwise.
+- **The held page**: every held backend's page — a fresh load and an already-open tab — says "Migrating PostgreSQL 18 → 19 (about 3 minutes)" (`migratingReason`; `gateway/held_page.go`).
+- **The update notice** (`upstream`): when the release a clone is behind declares a newer major than its cluster (its `pg-major.json`, read at the release tag — `database/embedded`'s `PG_MAJOR_DECLARATION_PATH`), the out-of-date row and the reminder add "This update moves your database to PostgreSQL 19 (about 3 minutes offline)." (`upgradeNoticeFor`: the same estimate as the plan).
+
 ## Pruning before the window
 
-The window costs ~2 s per database, so fewer databases is a shorter window (D2). The forks of finished attempts are already dropped by main's hourly reaper (`debug/worktree-cleanup`, `classifyFinishedDatabase`) — on 2026-12-02 none were left on main's cluster; every remaining database belonged to a live attempt, a served composition, the test pool or main. Running that reaper right before the window, rather than relying on its last tick, is the trigger's to do (P6): it runs where main's backend can be asked to.
+The window costs ~2 s per database, so fewer databases is a shorter window (D2). The forks of finished attempts are already dropped by main's hourly reaper (`debug/worktree-cleanup`, `classifyFinishedDatabase`) — on 2026-12-02 none were left on main's cluster; every remaining database belonged to a live attempt, a served composition, the test pool or main. Running that reaper right before the window is NOT done yet: the convergence run is a CLI process with no way to run main's supervised reap and wait for its end (a follow-up task tracks it). Until then the window relies on the hourly tick.
 
 ## Tests
 
@@ -61,13 +73,72 @@ The window costs ~2 s per database, so fewer databases is a shorter window (D2).
 
 ## Plugin reference
 
-- Description: The pg-major-upgrade-failed report kind: filed through the report outbox by whatever ran the PostgreSQL major upgrader when its window failed and rolled back (still on the old major, or down when the rollback could not start it) or the upgrade is blocked.
+- Description: The health report's Database cluster row: the embedded cluster's PostgreSQL major, info and pulsing while a major upgrade's window is open (its step), attention after a failed or blocked upgrade (why, and the --retry / --check to run), info for 30 days after an upgrade (the old major's data kept until …, pulsing while the statistics pass runs) or while an upgrade is pending, ok otherwise. The pg-major-upgrade-failed report kind: filed through the report outbox by whatever ran the PostgreSQL major upgrader when its window failed and rolled back (still on the old major, or down when the rollback could not start it) or the upgrade is blocked.
+- Web:
+  - Contributes: `HealthReport.Row` "Database cluster"
+  - Uses:
+    - `fields/date/format.useDateFormatter`
+    - `network/live.useLive`
+    - `shell/health-report.HealthReport`
 - Server:
-  - Contributes: `report-kind` "pg-major-upgrade-failed"
+  - Contributes:
+    - `report-kind` "pg-major-upgrade-failed"
+    - `resource.declare` "major-upgrade.cluster-status"
   - Uses: `reports.ReportKind`
-- Core:
-  - Uses: `framework/tooling/collected-dir.defineCollectedDir`
+  - Resources: `major-upgrade.cluster-status` (push, notified, whole: the backends one window held on this machine — the running worktrees, a few dozen at most; recorded whole so every one is restarted)
+- Machine:
+  - Uses: `network/live.serveValue`
   - Exports (types):
+    - `BootUpgradeDue`
+    - `CheckOutcome`
+    - `ClusterControl`
+    - `PlannedUpgrade`
+    - `ReleaseBundlePg`
+    - `ResolvedSides`
+    - `ResolveSides`
+    - `RevertOutcome`
+    - `UnattendedOutcome`
+    - `UpgradeHost`
+    - `UpgradeNotice`
+    - `UpgradeOptions`
+    - `UpgradeOutcome`
+    - `UpgradePaths`
+    - `UpgradeSide`
+    - `WindowOutcome`
+  - Exports (values):
+    - `analyzeAfterUpgrade`
+    - `bootUpgradeDue`
+    - `checkUpgrade`
+    - `declaredFixups`
+    - `gatewayControl`
+    - `migratingReason`
+    - `planUpgrade`
+    - `readBlocked`
+    - `readFailureMark`
+    - `readStatus`
+    - `releaseBootControl`
+    - `releaseBundleSides`
+    - `resolveDeclaredSides`
+    - `retryUpgrade`
+    - `revertUpgrade`
+    - `runUnattended`
+    - `runUpgrade`
+    - `sweepRetainedDirs`
+    - `upgradeNoticeFor`
+    - `upgradePaths`
+    - `upgradeReleaseClusterAtBoot`
+  - Register:
+    - `defineJob('major-upgrade.old-dir-retention')`
+    - `defineJob('major-upgrade.analyze')`
+    - `defineWarmup('major-upgrade.analyze-after-upgrade')`
+    - `defineFileWatcher('major-upgrade.cluster-status')`
+- Core:
+  - Uses:
+    - `framework/tooling/collected-dir.defineCollectedDir`
+    - `network/live.liveValue`
+    - `packages/list-bound.wholeList`
+  - Exports (types):
+    - `ClusterStatus`
     - `CopyMode`
     - `FailureMark`
     - `FixupSession`
@@ -75,11 +146,14 @@ The window costs ~2 s per database, so fewer databases is a shorter window (D2).
     - `PgMajorUpgradeFailed`
     - `PlanFacts`
     - `Recovery`
+    - `UpgradeBlocked`
     - `UpgradePlan`
     - `UpgradeStatus`
     - `UpgradeStep`
   - Exports (values):
     - `cloneSpaceNeeded`
+    - `clusterStatus`
+    - `ClusterStatusSchema`
     - `COMMIT_STEP`
     - `copySpaceNeeded`
     - `defineMajorUpgradeFixup`
@@ -99,38 +173,14 @@ The window costs ~2 s per database, so fewer databases is a shorter window (D2).
     - `planMajorUpgrade`
     - `recoveryFor`
     - `UPGRADE_STEPS`
+    - `UpgradeBlockedSchema`
     - `UpgradeStatusSchema`
 - Cross-plugin:
-  - Imported by: `framework/cli/db`
+  - Imported by:
+    - `framework/cli/db`
+    - `infra/launcher`
+    - `upstream`
 - Exemptions:
   - Exempts itself from: `imperative-create-table-allowlisted` — `machine/internal/upgrade.test.ts` (sanctioned)
-- Machine:
-  - Exports (types):
-    - `CheckOutcome`
-    - `ClusterControl`
-    - `PlannedUpgrade`
-    - `ResolvedSides`
-    - `ResolveSides`
-    - `RevertOutcome`
-    - `UpgradeHost`
-    - `UpgradeOptions`
-    - `UpgradeOutcome`
-    - `UpgradeSide`
-    - `WindowOutcome`
-  - Exports (values):
-    - `analyzeAfterUpgrade`
-    - `checkUpgrade`
-    - `declaredFixups`
-    - `gatewayControl`
-    - `migratingReason`
-    - `planUpgrade`
-    - `readStatus`
-    - `resolveDeclaredSides`
-    - `retryUpgrade`
-    - `revertUpgrade`
-    - `runUpgrade`
-    - `sweepRetainedDirs`
-    - `upgradePaths`
-  - Register: `defineJob('major-upgrade.old-dir-retention')`
 
 <!-- AUTOGENERATED:END -->

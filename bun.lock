@@ -5082,6 +5082,10 @@
       "name": "@equin/plugin-infra-health",
       "version": "0.0.1",
     },
+    "plugins/infra/plugins/health/plugins/backend-held": {
+      "name": "@equin/plugin-infra-health-backend-held",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/health/plugins/connection-row": {
       "name": "@equin/plugin-infra-health-connection-row",
       "version": "0.0.1",
@@ -11230,6 +11234,8 @@
     "@equin/plugin-infra-git-repo-maintenance": ["@equin/plugin-infra-git-repo-maintenance@workspace:plugins/infra/plugins/git/plugins/repo-maintenance"],
 
     "@equin/plugin-infra-health": ["@equin/plugin-infra-health@workspace:plugins/infra/plugins/health"],
+
+    "@equin/plugin-infra-health-backend-held": ["@equin/plugin-infra-health-backend-held@workspace:plugins/infra/plugins/health/plugins/backend-held"],
 
     "@equin/plugin-infra-health-connection-row": ["@equin/plugin-infra-health-connection-row@workspace:plugins/infra/plugins/health/plugins/connection-row"],
 

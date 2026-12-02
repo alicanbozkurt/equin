@@ -226,12 +226,15 @@ its failure report. So:
 - **The wake-up** (`machine/internal/deploy-failure-wake.ts`): a
   `ReportRecorded` listener enqueues a job per unowned report on main; for a
   failed-deploy kind (`MAIN_DEPLOY_FAILURE_REPORTS`, `build/converge`) while
-  main holds a release it does not serve yet (`releaseAwaitingInstall`) — and,
+  main holds a release it does not serve yet (`releaseHeld({ installed: false })`) — and,
   for `build-failed`, the failed commit holds the release — the task about that
   release gets an event turn with the report (`deliverEventTurn`, reopening a
-  closed conversation). It covers the deploys no agent waits on. Not covered:
-  a failure once the new backend is up (`installed` true — a gateway follow
-  failing after the build deployed), and a report another task already owns
+  closed conversation). `pg-major-upgrade-failed` is the one kind that comes
+  after the new backend is up (the convergence run upgrades the cluster once
+  main serves the release that declares the new major), so it wakes the
+  newest release's task installed or not. It covers the deploys no agent
+  waits on. Not covered: a gateway follow failing after the build deployed
+  (`installed` true), and a report another task already owns
   (the engine announces only unowned ones); the agent's own await sees the
   gateway step.
 - **The default prompt reaches every install that never edited it.** The
@@ -313,6 +316,8 @@ that cannot run on this database).
 - Machine:
   - Uses:
     - `build/run-ledger.lastClosedRunOn`
+    - `database/embedded/major-upgrade.UpgradeNotice`
+    - `database/embedded/major-upgrade.upgradeNoticeFor`
     - `infra/endpoints.implementMachine`
     - `integrations/github-events.forwarderStatusOf`
     - `integrations/github-events.githubEventsStatusServed`

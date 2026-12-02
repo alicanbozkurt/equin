@@ -107,6 +107,13 @@ import {
 //     deps.sealed.json             their identities — what the launcher reads
 //     pg/pg-start                  compiled embedded-PG start binary
 //     pg/native/...                vendored embedded-postgres native tree
+//     pg-prev/native/...           the previous major's native tree
+//                                  (embedded-postgres-previous-<tag>): a cluster
+//                                  not upgraded yet starts on it, and the boot's
+//                                  major upgrade upgrades from it (PG_PREV_BIN_DIR)
+//     pg-prev/client/bin/<tool>    the previous major's client tools
+//                                  (pg-client-previous-<tag>; pg_upgrade reads
+//                                  the old cluster with its pg_controldata)
 //     pgbouncer/pgbouncer-start    compiled PgBouncer start binary
 //     pgbouncer/native/bin/pgbouncer  vendored PgBouncer native binary
 //     pg-client/bin/<tool>          vendored Postgres client tools (PG_CLIENT_TOOLS)
@@ -456,7 +463,9 @@ async function bundleWorker(opts: {
 //
 // Four native packages are copied into the bundle: the embedded-Postgres tree,
 // the PgBouncer binary, the Postgres client tools (pg_dump / pg_restore), and
-// @parcel/watcher's prebuilt `.node` addon. All four are `os`/`cpu`-gated optionalDependencies, so the repo's node_modules only
+// @parcel/watcher's prebuilt `.node` addon — plus the previous PostgreSQL
+// major's server tree and client tools (npm aliases of the same packages,
+// `PgPackages`). All are `os`/`cpu`-gated optionalDependencies, so the repo's node_modules only
 // ever holds the HOST's variant — a cross-platform release has to fetch the
 // target's.
 //
@@ -564,6 +573,16 @@ async function stageForeignNatives(opts: {
     "plugins/database/plugins/client-tools/node_modules",
     `@equin/pg-client-${hostTag}`,
   );
+  const embeddedPrevDir = join(
+    root,
+    "plugins/database/plugins/embedded/node_modules",
+    embeddedPgPkg(hostTag, "previous"),
+  );
+  const pgClientPrevDir = join(
+    root,
+    "plugins/database/plugins/client-tools/node_modules",
+    pgClientPkg(hostTag, "previous"),
+  );
   const watcherDir = dirname(Bun.resolveSync("@parcel/watcher", root));
 
   const deps: Record<string, string> = {
@@ -573,6 +592,12 @@ async function stageForeignNatives(opts: {
     ),
     [`@equin/pgbouncer-${tag}`]: installedVersion(pgbouncerDir, "pgbouncer"),
     [`@equin/pg-client-${tag}`]: installedVersion(pgClientDir, "pg-client"),
+    // The previous major's: the same packages under their alias names, so the
+    // staged tree lays them out where the resolvers look.
+    [embeddedPgPkg(tag, "previous")]:
+      `npm:${embeddedPgPkg(tag, "current")}@${installedVersion(embeddedPrevDir, "embedded-postgres-previous")}`,
+    [pgClientPkg(tag, "previous")]:
+      `npm:${pgClientPkg(tag, "current")}@${installedVersion(pgClientPrevDir, "pg-client-previous")}`,
     [parcelWatcherPkg(tag)]: installedVersion(watcherDir, "@parcel/watcher"),
   };
 
@@ -681,9 +706,31 @@ function assertStagedNativesComplete(
 ): void {
   const src: NativeSource = { kind: "staged", dir };
   embeddedNativeDir(root, tag, src);
+  embeddedNativeDir(root, tag, src, "previous");
   pgbouncerNativeBin(root, tag, src);
   pgClientNativeBinDir(root, tag, src);
+  pgClientNativeBinDir(root, tag, src, "previous");
   parcelWatcherNativeNode(root, tag, src);
+}
+
+/**
+ * Which PostgreSQL major's packages: the one this release declares, or the one
+ * before (npm aliases of the same packages, declared beside them by
+ * `database/embedded` and `database/client-tools` — installed under the alias
+ * name, so the target's copy is fetched under it too).
+ */
+type PgMajorSide = "current" | "previous";
+
+function embeddedPgPkg(tag: PlatformTag, side: PgMajorSide): string {
+  return side === "current"
+    ? `@embedded-postgres/${tag}`
+    : `embedded-postgres-previous-${tag}`;
+}
+
+function pgClientPkg(tag: PlatformTag, side: PgMajorSide): string {
+  return side === "current"
+    ? `@equin/pg-client-${tag}`
+    : `pg-client-previous-${tag}`;
 }
 
 /** Resolve the embedded-postgres native dir for the target platform. */
@@ -691,8 +738,9 @@ function embeddedNativeDir(
   root: AppPath,
   tag: PlatformTag,
   src: NativeSource,
+  side: PgMajorSide = "current",
 ): string {
-  const pkg = `@embedded-postgres/${tag}`;
+  const pkg = embeddedPgPkg(tag, side);
   const dir =
     src.kind === "repo"
       ? join(
@@ -707,7 +755,7 @@ function embeddedNativeDir(
   // skeleton — and "the dir is there" was exactly the weaker claim that let a
   // 0-file staged tree be served from cache as a complete install.
   if (!existsSync(join(dir, "bin/postgres"))) {
-    throw missingNative("embedded-postgres native dir", dir, src);
+    throw missingNative(`${pkg} native dir`, dir, src);
   }
   return dir;
 }
@@ -739,8 +787,9 @@ function pgClientNativeBinDir(
   root: AppPath,
   tag: PlatformTag,
   src: NativeSource,
+  side: PgMajorSide = "current",
 ): string {
-  const pkg = `@equin/pg-client-${tag}`;
+  const pkg = pgClientPkg(tag, side);
   const dir =
     src.kind === "repo"
       ? join(
@@ -753,7 +802,7 @@ function pgClientNativeBinDir(
   // Probe each binary, not the directory (see embeddedNativeDir).
   for (const tool of PG_CLIENT_TOOLS) {
     if (!existsSync(join(dir, tool))) {
-      throw missingNative(`${tool} native binary`, join(dir, tool), src);
+      throw missingNative(`${pkg} ${tool} native binary`, join(dir, tool), src);
     }
   }
   return dir;
@@ -1248,6 +1297,30 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
     { recursive: true },
   );
 
+  // The previous major's server tree and client tools: a cluster still on
+  // that major (an upgrade blocked or failed) starts on them, and the
+  // launcher's boot upgrades from them (PG_PREV_BIN_DIR, set by launch.ts).
+  console.log("  • embedded-postgres native tree (previous major)");
+  cpSync(
+    embeddedNativeDir(root, platform, natives, "previous"),
+    join(out, "pg-prev", "native"),
+    { recursive: true },
+  );
+  console.log("  • pg client tools (previous major)");
+  mkdirSync(join(out, "pg-prev", "client", "bin"), { recursive: true });
+  const pgClientPrevBinDir = pgClientNativeBinDir(
+    root,
+    platform,
+    natives,
+    "previous",
+  );
+  for (const tool of PG_CLIENT_TOOLS) {
+    cpSync(
+      join(pgClientPrevBinDir, tool),
+      join(out, "pg-prev", "client", "bin", tool),
+    );
+  }
+
   // PgBouncer: copy the single native binary.
   console.log("  • pgbouncer native binary");
   mkdirSync(join(out, "pgbouncer", "native", "bin"), { recursive: true });
@@ -1257,8 +1330,8 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
   );
 
   // Postgres client tools: the backend spawns them for DB forks and backups,
-  // and the major upgrade runs pg_upgrade and its helpers
-  // (EQUIN_PG_CLIENT_BIN_DIR, set by launch.ts).
+  // and the launcher's boot runs pg_upgrade and its helpers from here
+  // (the backend's EQUIN_PG_CLIENT_BIN_DIR, set in its release spec).
   console.log(`  • pg client tools (${PG_CLIENT_TOOLS.join(", ")})`);
   mkdirSync(join(out, "pg-client", "bin"), { recursive: true });
   const pgClientBinDir = pgClientNativeBinDir(root, platform, natives);

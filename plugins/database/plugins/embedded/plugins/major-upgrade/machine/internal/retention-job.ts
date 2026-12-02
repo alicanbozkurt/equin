@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
-import { Log } from "@plugins/primitives/plugins/log-channels/server";
+import { majorUpgradeLog as log } from "./log";
 import { PG_DIR } from "@plugins/database/plugins/embedded/server";
 import { sweepRetainedDirs } from "./upgrade";
-
-const log = Log.channel("major-upgrade");
 
 /**
  * Daily: once a major upgrade's revert window (30 days) has passed, delete the

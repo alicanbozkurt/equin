@@ -110,8 +110,8 @@ a push the user lands later is waited for too):
 | verdict | exit | when |
 |---|---|---|
 | ok | 0 | main serves a build holding `<sha>`, and the run that deployed it ended cleanly (its gateway follow included) |
-| failed `{step, report}` | 1 | the step (`converge` — the run failed or died; `build`; `deploy` — built but not served; `gateway`) and the report kind it files |
-| blocked `{why}` | 1 | main will not deploy it on its own (auto-build off, nothing to compare against) |
+| failed `{step, report}` | 1 | the step (`converge` — the run failed or died; `build`; `deploy` — built but not served; `gateway`; `database` — the PostgreSQL major upgrade, `pg-major-upgrade-failed`) and the report kind it files |
+| blocked `{why}` | 1 | main will not deploy it on its own (auto-build off, nothing to compare against), or the major upgrade it declares is blocked (disk, tools, a standing failure mark) |
 | — | 70 | still not landed / deploying / waiting for the run that covers it when the wait capped |
 | — | 3 | `<sha>` is not a commit |
 
@@ -137,9 +137,11 @@ A main whose convergence code predates the record (the first deploy of an
 update that brings it) writes none: then only "served" can be seen, so it
 answers ok once the dist holds `<sha>`, and otherwise keeps waiting.
 
-The database major upgrade (task-1796054242-kywzk5) adds its step to the record
-and its `blocked` / `pg-major-upgrade-failed` answers to `mainDeployState`;
-`MAIN_DEPLOY_FAILURE_REPORTS` is the list of failure kinds it extends.
+The record's `database` step is main's PostgreSQL major upgrade, run after the
+gateway follow (`build/converge`): `failed` answers `failed { step: "database",
+report: "pg-major-upgrade-failed" }` even while main serves the commit (the
+cluster is not on the major it declares), `blocked` answers blocked, `not-run`
+(the gateway was being restarted) keeps waiting for the next run.
 
 Design: [`research/2026-09-20-global-subagent-op-wakeup.md`](../../../../../../research/2026-09-20-global-subagent-op-wakeup.md).
 

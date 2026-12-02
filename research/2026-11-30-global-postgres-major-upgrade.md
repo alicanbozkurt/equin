@@ -168,7 +168,7 @@ There is one module and two callers (§6). Its steps run in this order:
   - `attention` on a failure or block, linking the report and the `--retry` hint;
   - `info` "upgrading" while the window is open.
 - The daemon-binaries row keeps covering the binary versions.
-- The release notes of the release that bumps the major say "this release upgrades your database to PostgreSQL 19; equin is unavailable for about a minute".
+- The release notes of the release that bumps the major say "this release upgrades your database to PostgreSQL 19", with the window's estimate.
 
 ### 8. The update agent owns the update until main serves it
 
@@ -203,6 +203,14 @@ Today the upstream-merge agent hands back once its worktree builds. Main's redep
 **The update notice**
 - The "equin is out of date" row and notification gain one line when the release crosses a Postgres major: *"This update moves your database to PostgreSQL 19 (about a minute offline)."*
 - It is read from the release's declared `PG_MAJOR` against the install's `clusterMajor()`.
+
+**Implemented (P6, task-1796054242-kywzk5):**
+- Main's trigger: the convergence run, after its follow, runs `./equin db upgrade --unattended` **from the slot main now serves** — the run's own code is the previous deploy's, so its `PG_MAJOR` is the old one. Its verdict is the deploy record's `database` step; not asked while the gateway is being restarted onto main's (`switching`), since the window holds through the gateway.
+- `blocked` is filed once per reason (`postgres/upgrade-blocked.json`); a failure mark's block files nothing more.
+- The statistics pass runs in main's backend (`major-upgrade.analyze`, queued at boot while the status says it has not finished), not in the trigger, which holds the deploy lock or the boot.
+- The update notice reads the release's major from `pg-major.json` at the release tag (PG_MAJOR became data for this), and the time from `estimateWindowSeconds` on this machine's database count — never a fixed "about a minute".
+- The wake-up: `pg-major-upgrade-failed` comes after main serves the release, so it wakes the newest release's update task whether or not it is installed.
+- Not done: pruning finished forks right before the window (a CLI run cannot run main's supervised reap and wait for it) — a follow-up; and a release host's report has no outbox drainer (no main there).
 
 ### 9. Rule for the release cycle after a bump
 

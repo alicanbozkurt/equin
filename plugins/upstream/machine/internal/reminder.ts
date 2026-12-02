@@ -20,7 +20,12 @@ import {
   type ReminderPayload,
 } from "../../shared/reminder";
 import { upstreamReleaseSubject } from "../../shared/subject";
-import { OUT_OF_DATE_TITLE, outOfDateSummary } from "../../shared/update-words";
+import {
+  databaseMoveLine,
+  OUT_OF_DATE_TITLE,
+  outOfDateSummary,
+  type DatabaseMove,
+} from "../../shared/update-words";
 
 /**
  * When the newest reminder was written — about any release, dismissed or not:
@@ -53,6 +58,8 @@ export async function remindOfRelease(
   latest: string,
   /** Commits `latest` holds that local `main` does not. */
   commits: number,
+  /** The PostgreSQL major move landing it brings (`releaseDatabaseMove`), or none. */
+  database: DatabaseMove | null,
 ): Promise<ReminderDecision> {
   const now = new Date();
   const decision = reminderDecision({
@@ -70,7 +77,9 @@ export async function remindOfRelease(
     variant: "info",
     audience: "user",
     title: OUT_OF_DATE_TITLE,
-    description: outOfDateSummary(current, latest, commits),
+    description:
+      outOfDateSummary(current, latest, commits) +
+      (database === null ? "" : `\n${databaseMoveLine(database)}`),
     metadata: { [REMINDER_RELEASE_KEY]: latest },
     dedupeKey: `${REMINDER_NOTIFICATION_TYPE}:${latest}:${now.toISOString().slice(0, 10)}`,
     action: { kind: REMINDER_ACTION_KIND, payload },

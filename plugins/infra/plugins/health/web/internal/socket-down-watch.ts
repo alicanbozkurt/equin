@@ -34,7 +34,9 @@ export interface SocketDownWatch {
  * reopened at .450, and a socket-down wedge was filed for the visitor's
  * 20 s outage). Only a socket that cannot open on a link shown working is
  * ours. When the host gives no answer at all (`reachHost`,
- * `internal/client.ts`), nothing is established: the window restarts.
+ * `internal/client.ts`), or answers that the backend is held down on purpose
+ * (`held`: a Postgres upgrade — the tab shows the hold, not a wedge),
+ * nothing is established: the window restarts.
  */
 export function createSocketDownWatch(
   deps: SocketDownWatchDeps,
@@ -70,7 +72,9 @@ export function createSocketDownWatch(
         if ((opens.get(url) ?? 0) !== generation) return;
         const status = down.get(url);
         if (status === undefined) return;
-        if (reach.kind === "no-answer") {
+        // No answer, or a backend held down on purpose: nothing established
+        // as a wedge — the window restarts.
+        if (reach.kind !== "answered") {
           arm(url);
           return;
         }

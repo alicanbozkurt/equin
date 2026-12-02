@@ -18,6 +18,7 @@ const behind: ReleaseStatus = {
   current: "v2026.10.30",
   latest: "v2026.11.14",
   commits: 312,
+  database: null,
   checkedAt,
 };
 const current: ReleaseStatus = {
@@ -69,6 +70,20 @@ describe("the updates row", () => {
       state: "info",
       title: "equin is out of date",
       summary: "2026.10.30 → 2026.11.14 · 312 commits",
+    });
+  });
+
+  test("out of date across a PostgreSQL major says what landing it does", () => {
+    expect(
+      health({
+        release: ready({
+          ...behind,
+          database: { from: 18, to: 19, estimateSeconds: 160 },
+        }),
+      }),
+    ).toMatchObject({
+      summary:
+        "2026.10.30 → 2026.11.14 · 312 commits · This update moves your database to PostgreSQL 19 (about 3 minutes offline).",
     });
   });
 

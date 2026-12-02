@@ -1017,7 +1017,7 @@ Pinned by `on-screen-pending.test.tsx`.
     - `unresolved`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --destructive`
-  - Imported by: 342 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 343 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×95
     - `conversations` ×49
     - `debug` ×31
@@ -1025,7 +1025,7 @@ Pinned by `on-screen-pending.test.tsx`.
     - `ui` ×26
     - `primitives` ×17
     - `page` ×16
-    - `infra` ×11
+    - `infra` ×12
     - `build` ×9
     - `apps-core` ×6
     - `active-data` ×5

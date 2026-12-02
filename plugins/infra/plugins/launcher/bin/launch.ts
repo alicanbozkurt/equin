@@ -4,7 +4,7 @@ import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core
  *
  * Compiled by `release.ts` via `bun build --compile` and placed at the bundle
  * root, next to `deps/` + `deps.sealed.json` (the sealed gateway), `server`,
- * `web/`, `pg/`, `pgbouncer/`, and `RELEASE.json`. Running it brings up the
+ * `web/`, `pg/`, `pg-prev/`, `pgbouncer/`, and `RELEASE.json`. Running it brings up the
  * whole self-contained app on a fresh host with no bun, no Go toolchain, and no
  * node_modules.
  *
@@ -72,6 +72,10 @@ setEnvDefault("RELEASE", "1");
 // Both are forwarded names, so the gateway receives them and passes them to the
 // supervised start binaries.
 setEnvDefault("PG_BIN_DIR", join(bundleRoot, "pg", "native", "bin"));
+// The previous major's server binaries: the start binary runs a cluster still
+// on that major on them (its upgrade blocked or failed), and the boot's major
+// upgrade below upgrades from them.
+setEnvDefault("PG_PREV_BIN_DIR", join(bundleRoot, "pg-prev", "native", "bin"));
 setEnvDefault(
   "PGBOUNCER_BIN",
   join(bundleRoot, "pgbouncer", "native", "bin", "pgbouncer"),
@@ -267,6 +271,17 @@ async function main(): Promise<void> {
     dataDir: asAppPath(readEnv("DIR")!),
     log: console.log,
   });
+
+  // The cluster's data dir outlives every deploy, so a release that moves
+  // PostgreSQL's major meets a cluster of the previous one: upgrade it here,
+  // before the gateway supervises it (research/2026-11-30-global-postgres-
+  // major-upgrade.md §6). Nothing runs yet, so nothing is held; the cluster is
+  // left running on the major it ended on and the gateway's start reattaches.
+  // A blocked or failed upgrade leaves it on the previous major, which the
+  // start binary runs on `pg-prev/`.
+  const { upgradeReleaseCluster } =
+    await import("@plugins/infra/plugins/launcher/cli");
+  await upgradeReleaseCluster({ bundleRoot, log: console.log });
 
   // No config step: the backend derives its config generation from this
   // bundle's committed layer at its own boot (config_v2#machine) — origins,

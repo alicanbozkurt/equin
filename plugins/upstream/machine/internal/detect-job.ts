@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { checkUpstream } from "./release-status";
+import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
+import { releaseDatabaseMove } from "./database-move";
 import { remindOfRelease, settleReminders } from "./reminder";
 import { upstreamLog as log } from "./log";
 
@@ -66,6 +68,11 @@ export const detectUpstreamUpdatesJob = defineJob({
           status.current,
           status.latest,
           status.commits,
+          await releaseDatabaseMove(
+            await getWorktreeRoot(),
+            status.remote,
+            status.latest,
+          ),
         );
         log.publish(
           reminder.kind === "remind"

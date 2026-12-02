@@ -140,6 +140,20 @@ describe("socket-down watch", () => {
     expect(h.wedges).toEqual([]);
   });
 
+  // A Postgres major upgrade holds the backend down for minutes: every open
+  // tab's socket is down while the gateway answers — but for a hold.
+  test("a backend held down on purpose files nothing while held", async () => {
+    const h = harness();
+    h.setHost({ kind: "held" });
+    h.watch.status(URL, "reconnecting");
+    await h.advance(180_000);
+    expect(h.wedges).toEqual([]);
+    h.setHost(ANSWERED);
+    h.watch.status(URL, "open");
+    await h.advance(60_000);
+    expect(h.wedges).toEqual([]);
+  });
+
   test("a socket still down once the network is back is reported, one window later", async () => {
     const h = harness();
     h.setHost({ kind: "no-answer" });

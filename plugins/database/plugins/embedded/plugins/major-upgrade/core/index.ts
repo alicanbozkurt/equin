@@ -16,8 +16,10 @@ export {
   OLD_DIR_RETENTION_MS,
   recoveryFor,
   UPGRADE_STEPS,
+  UpgradeBlockedSchema,
   UpgradeStatusSchema,
   type FailureMark,
+  type UpgradeBlocked,
   type Recovery,
   type UpgradeStatus,
   type UpgradeStep,
@@ -36,3 +38,8 @@ export {
   PgMajorUpgradeFailedSchema,
   type PgMajorUpgradeFailed,
 } from "./internal/report";
+export {
+  clusterStatus,
+  ClusterStatusSchema,
+  type ClusterStatus,
+} from "./internal/cluster-status";

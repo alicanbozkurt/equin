@@ -43,7 +43,13 @@ export default defineCliCommand({
     }),
     defineCliCommand<
       [],
-      { check?: boolean; retry?: boolean; revert?: boolean }
+      {
+        check?: boolean;
+        retry?: boolean;
+        revert?: boolean;
+        unattended?: boolean;
+        result?: string;
+      }
     >({
       name: "upgrade",
       description:
@@ -69,6 +75,17 @@ export default defineCliCommand({
           description:
             "Go back to the cluster the last upgrade started from (kept 30 days). " +
             "Every write made since the upgrade is LOST.",
+        },
+        {
+          flags: "--unattended",
+          description:
+            "What main's convergence run runs after its gateway follow: finish an " +
+            "earlier window's work, run a due upgrade, and report a blocked one " +
+            "once per reason. Writes its verdict to --result.",
+        },
+        {
+          flags: "--result <path>",
+          description: "With --unattended: where to write the verdict (JSON).",
         },
       ],
       run: () => import("./upgrade"),

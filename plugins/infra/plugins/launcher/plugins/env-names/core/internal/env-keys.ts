@@ -28,6 +28,8 @@ export const RUNTIME_FORWARDED_ENV = {
     "marks a compiled release, so its single backend takes the host-singleton work (paths/core isRelease())",
   PG_BIN_DIR:
     "vendored Postgres binaries for the supervised start script (database/embedded/scripts/start.ts)",
+  PG_PREV_BIN_DIR:
+    "vendored server binaries of the previous Postgres major, for the supervised start script on a cluster not upgraded yet (database/embedded/scripts/start.ts) and the release boot's major upgrade (infra/launcher bin/launch.ts)",
   PGBOUNCER_BIN:
     "vendored PgBouncer binary for the supervised start script (database/pgbouncer/scripts/start.ts)",
   PG_PORT:

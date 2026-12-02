@@ -44,6 +44,7 @@ to itself).
     - `debug/slow-ops`
     - `framework/web-core`
     - `infra/health`
+    - `infra/health/backend-held`
     - `network/live/boot-snapshot`
     - `primitives/log-channels`
     - `reports`

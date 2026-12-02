@@ -11,6 +11,7 @@ import { resolveClusterDir, type ClusterDir } from "./cluster-dir";
 import { pgClusterDir } from "../../data-dirs";
 import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
 import { serviceLogFile } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/data-dirs";
+import pgMajorDeclaration from "../pg-major.json";
 
 // Per-instance port override. Default 5433 (dev cluster). A local release preview
 // runs PG alongside the dev cluster on the same host; PG binds no TCP listener,
@@ -43,7 +44,33 @@ export const PG_BASE_DATABASE = LEGACY_IDS.pgBaseDatabase;
  * cluster's — right after a bump the cluster is still the old major until its
  * data is upgraded; that one is {@link clusterMajor}.
  */
-export const PG_MAJOR = 18;
+export const PG_MAJOR: number = pgMajorOf(pgMajorDeclaration);
+
+/**
+ * Where the declaration lives, repo-relative: what reads the major ANOTHER
+ * commit declares (a release tag's, `git show <tag>:<path>`) reads it here.
+ */
+export const PG_MAJOR_DECLARATION_PATH =
+  "plugins/database/plugins/embedded/shared/pg-major.json";
+
+/** The major a `pg-major.json` text declares; throws on anything else. */
+export function parsePgMajorDeclaration(text: string): number {
+  return pgMajorOf(JSON.parse(text));
+}
+
+function pgMajorOf(declaration: unknown): number {
+  const major =
+    typeof declaration === "object" &&
+    declaration !== null &&
+    "major" in declaration
+      ? declaration.major
+      : undefined;
+  if (typeof major !== "number" || !Number.isInteger(major) || major < 1)
+    throw new Error(
+      `${PG_MAJOR_DECLARATION_PATH} declares no PostgreSQL major: ${JSON.stringify(declaration).slice(0, 200)}`,
+    );
+  return major;
+}
 export const MAX_CONNECTIONS = 500;
 
 // The cluster directory is DECLARED in this plugin's `data-dirs/index.ts` (a

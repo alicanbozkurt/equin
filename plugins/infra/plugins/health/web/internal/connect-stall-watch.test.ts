@@ -68,6 +68,15 @@ describe("connect-stall watch", () => {
     expect(await h.watch.stalled(URL, 66_000)).not.toBeNull();
   });
 
+  test("a stall while the backend is held down on purpose is never established", async () => {
+    const h = harness();
+    h.setHost({ kind: "held" });
+    h.at(15_000);
+    expect(await h.watch.stalled(URL, 0)).toBeNull();
+    h.at(37_000);
+    expect(await h.watch.stalled(URL, 22_000)).toBeNull();
+  });
+
   test("an attempt dialed before the first answer never counts, even after one", async () => {
     const h = harness();
     h.at(15_000);

@@ -1,4 +1,4 @@
-// @hash e85b04837cf2
+// @hash c337e8cd32e6
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -13,6 +13,7 @@
     "backup:backup",
     "build:build-out-of-memory",
     "conversations.runtime-sdk:claude-code",
+    "database.embedded.major-upgrade:database-cluster",
     "database.query-deadline:database",
     "debug.queue-health:job-queue",
     "debug.sentinel.health-row:machine-watcher",

@@ -190,4 +190,36 @@ describe("mainDeployState", () => {
       ).kind,
     ).toBe("waiting");
   });
+
+  test("the database step: a failed upgrade fails even while main serves the commit", () => {
+    const at = (database: DeployRunEnd["database"]) =>
+      mainDeployState(
+        readings({
+          record: { kind: "present", record: record(end({ database })) },
+        }),
+      );
+    expect(
+      at({ kind: "failed", stillServing: true, line: "failed at copy" }),
+    ).toMatchObject({
+      kind: "failed",
+      step: "database",
+      report: "pg-major-upgrade-failed",
+    });
+    // A standing block is named, never a refusal of a served commit.
+    expect(at({ kind: "blocked", line: "not enough space" })).toMatchObject({
+      kind: "ok",
+      line: expect.stringContaining("not enough space"),
+    });
+    expect(at({ kind: "not-run", line: "gateway switching" }).kind).toBe(
+      "waiting",
+    );
+    expect(at({ kind: "upgraded", line: "18 → 19" }).kind).toBe("ok");
+    expect(at({ kind: "current", line: "on 18" }).kind).toBe("ok");
+    expect(at(null).kind).toBe("ok");
+  });
+
+  test("a record from before the database step still parses", () => {
+    const parsed = DeployRunRecordSchema.parse(record(end()));
+    expect(parsed.ended?.database).toBeUndefined();
+  });
 });

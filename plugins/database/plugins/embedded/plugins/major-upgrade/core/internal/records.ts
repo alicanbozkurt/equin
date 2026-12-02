@@ -1,4 +1,12 @@
 import { z } from "zod";
+import { wholeList } from "@plugins/packages/plugins/list-bound/core";
+
+/** The backends a window held: one name per running worktree on this machine. */
+const backendNames = () =>
+  wholeList(z.string(), {
+    reason:
+      "the backends one window held on this machine — the running worktrees, a few dozen at most; recorded whole so every one is restarted",
+  });
 
 /**
  * The steps of an upgrade, in the order they run. `reverted` is not a step of
@@ -47,6 +55,23 @@ export const FailureMarkSchema = z.object({
 export type FailureMark = z.infer<typeof FailureMarkSchema>;
 
 /**
+ * `postgres/upgrade-blocked.json`: an upgrade is due and the plan refuses to
+ * run it on its own for a reason no failure mark records (too little disk, a
+ * tool missing, a gap above one major, a cluster newer than main). Written by
+ * the unattended run (main's convergence, a release host's boot) when it finds
+ * the plan blocked — the report is filed when `why` is new, so a standing block
+ * is reported once, not at every convergence — and removed once the plan no
+ * longer says so. The health row reads it.
+ */
+export const UpgradeBlockedSchema = z.object({
+  from: z.number().int(),
+  to: z.number().int(),
+  why: z.string(),
+  at: z.string(),
+});
+export type UpgradeBlocked = z.infer<typeof UpgradeBlockedSchema>;
+
+/**
  * `postgres/upgrade-status.json`: where the last upgrade stands. Written by the
  * upgrader only, under its lock.
  *
@@ -69,7 +94,7 @@ export const UpgradeStatusSchema = z.discriminatedUnion("state", [
     startedAt: z.string(),
     pid: z.number().int(),
     attempt: z.number().int(),
-    heldBackends: z.array(z.string()),
+    heldBackends: backendNames(),
     estimateSeconds: z.number(),
   }),
   z.object({
@@ -85,7 +110,7 @@ export const UpgradeStatusSchema = z.discriminatedUnion("state", [
     /** The fixups' outcome: `failed` is rerun by the next `./equin db upgrade`, on the live cluster. */
     fixups: z.enum(["done", "failed"]),
     /** Backends the window held and has not restarted yet: the next run restarts them. */
-    pendingRestart: z.array(z.string()),
+    pendingRestart: backendNames(),
   }),
   z.object({
     state: z.literal("failed"),

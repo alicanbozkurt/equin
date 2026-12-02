@@ -537,7 +537,7 @@ export async function revertUpgrade(
  * 168 s + 237 s with 4 jobs).
  */
 export async function analyzeAfterUpgrade(
-  host: UpgradeHost,
+  host: Pick<UpgradeHost, "pgDir" | "socketDir" | "port" | "user">,
   clientBin: string,
 ): Promise<void> {
   const paths = upgradePaths(host.pgDir);
@@ -665,7 +665,7 @@ function emptyFacts(base: {
 }
 
 /** A data dir's size on disk (`du -sk`). */
-async function diskUsage(dir: string): Promise<number> {
+export async function diskUsage(dir: string): Promise<number> {
   const r = await spawnCaptured(["du", "-sk", dir], { timeoutMs: 10 * 60_000 });
   const kb = Number(r.stdout.split(/\s/, 1)[0]);
   if (r.exitCode !== 0 || !Number.isFinite(kb)) {
@@ -675,7 +675,7 @@ async function diskUsage(dir: string): Promise<number> {
 }
 
 /** The cluster's databases, templates included: one dir each under `base/` — what pg_upgrade's time scales with. */
-async function countDatabases(dataDir: string): Promise<number> {
+export async function countDatabases(dataDir: string): Promise<number> {
   return (await readdir(join(dataDir, "base"))).filter((n) => /^\d+$/.test(n))
     .length;
 }

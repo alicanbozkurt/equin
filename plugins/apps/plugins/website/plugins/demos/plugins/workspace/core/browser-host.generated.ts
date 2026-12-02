@@ -527,6 +527,7 @@ export const browserHost = {
     "infra.deps",
     "infra.endpoints",
     "infra.health",
+    "infra.health.backend-held",
     "infra.health.connection-row",
     "infra.host-account",
     "infra.host.duress",

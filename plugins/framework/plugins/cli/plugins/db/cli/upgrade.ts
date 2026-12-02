@@ -13,8 +13,9 @@ import {
   pgMajorUpgradeFailedReport,
   type UpgradePlan,
 } from "@plugins/database/plugins/embedded/plugins/major-upgrade/core";
+import { writeFile } from "node:fs/promises";
+import { DeployRunDatabaseSchema } from "@plugins/build/plugins/converge/core";
 import {
-  analyzeAfterUpgrade,
   checkUpgrade,
   declaredFixups,
   gatewayControl,
@@ -22,6 +23,7 @@ import {
   resolveDeclaredSides,
   retryUpgrade,
   revertUpgrade,
+  runUnattended,
   runUpgrade,
   upgradePaths,
   type UpgradeOptions,
@@ -32,6 +34,8 @@ interface Flags {
   check?: boolean;
   retry?: boolean;
   revert?: boolean;
+  unattended?: boolean;
+  result?: string;
 }
 
 /**
@@ -41,11 +45,18 @@ interface Flags {
  * first — so it is for a deliberate run, and for the trigger that calls it.
  */
 const run: CliAction<[], Flags> = async (flags) => {
-  const chosen = [flags.check, flags.retry, flags.revert].filter(
-    Boolean,
-  ).length;
+  const chosen = [
+    flags.check,
+    flags.retry,
+    flags.revert,
+    flags.unattended,
+  ].filter(Boolean).length;
   if (chosen > 1)
-    throw new Error("--check, --retry and --revert are exclusive");
+    throw new Error(
+      "--check, --retry, --revert and --unattended are exclusive",
+    );
+  if ((flags.result !== undefined) !== (flags.unattended === true))
+    throw new Error("--result <path> goes with --unattended, and only with it");
   const exec = cliExecContext();
   const opts: UpgradeOptions = {
     host: {
@@ -69,6 +80,20 @@ const run: CliAction<[], Flags> = async (flags) => {
     },
     resolveSides: (from) => resolveDeclaredSides(from, exec),
   };
+
+  if (flags.unattended === true) {
+    // What main's convergence run asks after its gateway follow: finish an
+    // earlier window's work, run a due upgrade, report a blocked one once.
+    // The verdict goes to --result (the run's deploy record); the lines to
+    // stdout (the run's deploy log).
+    const outcome = await runUnattended(opts);
+    console.log(`pg upgrade: ${outcome.kind} — ${outcome.line}`);
+    await writeFile(
+      flags.result!,
+      `${JSON.stringify(DeployRunDatabaseSchema.parse(outcome))}\n`,
+    );
+    return;
+  }
 
   if (flags.check === true) {
     const outcome = await checkUpgrade(opts);
@@ -155,21 +180,14 @@ async function report(
         );
         process.exitCode = 1;
       }
-      console.log(
-        `pg upgrade: equin is back on PostgreSQL ${outcome.to}. Updating planner statistics now (the app works meanwhile, with coarser plans until this ends)...`,
-      );
       const status = await readStatus(upgradePaths(opts.host.pgDir));
-      if (status?.state !== "committed") return;
-      const sides = await opts.resolveSides(outcome.from);
-      if (sides.kind !== "ok") {
-        throw new Error(
-          `the statistics pass needs vacuumdb: ${sides.to.join(", ")}`,
-        );
-      }
-      await analyzeAfterUpgrade(opts.host, sides.to.clientBin);
       console.log(
-        `pg upgrade: done. PostgreSQL ${outcome.from}'s data dir is kept until ${status.oldDirDeleteAfter} (\`./equin db upgrade --revert\` until then; it loses every write since).`,
+        `pg upgrade: equin is back on PostgreSQL ${outcome.to}. Main's backend updates the planner statistics now (major-upgrade.analyze; the app works meanwhile, with coarser plans until it ends).`,
       );
+      if (status?.state === "committed")
+        console.log(
+          `pg upgrade: PostgreSQL ${outcome.from}'s data dir is kept until ${status.oldDirDeleteAfter} (\`./equin db upgrade --revert\` until then; it loses every write since).`,
+        );
       return;
     }
   }

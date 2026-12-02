@@ -13,6 +13,8 @@ export {
   pgPostmasterPidFile,
   PG_BASE_DATABASE,
   PG_MAJOR,
+  PG_MAJOR_DECLARATION_PATH,
+  parsePgMajorDeclaration,
   dataDirName,
   ensureSymlinks,
   postmasterPidFileOf,

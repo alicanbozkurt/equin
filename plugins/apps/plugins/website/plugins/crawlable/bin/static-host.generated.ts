@@ -161,6 +161,7 @@ export const staticHosts: Record<string, StaticHost> = {
       "infra/plugins/endpoints",
       "infra/plugins/git/plugins/main-slots",
       "infra/plugins/health",
+      "infra/plugins/health/plugins/backend-held",
       "infra/plugins/health/plugins/connection-row",
       "infra/plugins/host/plugins/machine-sleep",
       "infra/plugins/launcher/plugins/gateway-port",

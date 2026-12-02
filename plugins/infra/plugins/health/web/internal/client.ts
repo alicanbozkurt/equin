@@ -4,6 +4,7 @@ import {
   type RequestFetch,
 } from "@plugins/infra/plugins/endpoints/core";
 import { pageTransport } from "@plugins/primitives/plugins/networking/plugins/page-transport/web";
+import { HELD_HEADER } from "@plugins/infra/plugins/health/plugins/backend-held/core";
 import {
   getHealth as getHealthEndpoint,
   type HealthResponse,
@@ -52,11 +53,17 @@ export async function getHealth(
  * handshake hung, every fetch failed — while the box's network, server and
  * jobs ran on; three wedge reports landed 1 s after its socket reopened).
  *
+ * - `held` — the gateway answered for a backend held down on purpose (a
+ *   Postgres major upgrade, a data reset: `HELD_HEADER`, backend-held): the
+ *   host answers, but nothing is wedged — the backend is meant to be down
+ *   until the hold ends, and the tab shows why (backend-held's notice).
+ *
  * No deadline: an answer decides, and a request that hangs decides nothing —
  * a hung host could not take the report either.
  */
 export type HostReach =
   | { kind: "answered"; status: number; health: HealthResponse | null }
+  | { kind: "held" }
   | { kind: "no-answer" };
 
 export async function reachHostOver(send: RequestFetch): Promise<HostReach> {
@@ -68,6 +75,7 @@ export async function reachHostOver(send: RequestFetch): Promise<HostReach> {
     if (err instanceof TypeError) return { kind: "no-answer" };
     throw err;
   }
+  if (res.headers.get(HELD_HEADER) === "1") return { kind: "held" };
   if (!res.ok) return { kind: "answered", status: res.status, health: null };
   return {
     kind: "answered",

@@ -7,6 +7,8 @@ export {
   PG_LEGACY_LOG_FILE,
   PG_LOG_FILE,
   PG_MAJOR,
+  PG_MAJOR_DECLARATION_PATH,
+  parsePgMajorDeclaration,
   PG_PORT,
   PG_SERVICE_NAME,
   PG_SOCKET_DIR,

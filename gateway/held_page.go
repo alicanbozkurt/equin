@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"html"
 	"net/http"
 	"strings"
@@ -51,6 +52,107 @@ func awaitRelease(w http.ResponseWriter, r *http.Request, wt *Worktree) {
 		}
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// --- Open tabs: the hold watch and held traffic ---
+//
+// A tab that already runs the app never loads the held page: its socket and
+// requests just stop reaching a backend. Two answers let it say why:
+//
+//   - held traffic: every /api and /ws request to a held worktree is answered
+//     503 with heldHeader (and Retry-After, no-store) instead of a bare 502,
+//     so a page's own probe (the health client's reachHost) can tell "held on
+//     purpose" from "down" — and file no wedge for it. A WebSocket upgrade
+//     gets the same answer, though a browser never shows it to the page.
+//   - the hold watch: a request on the app's own host and path carrying
+//     holdWatchHeader: `free` or `held`, the state the tab believes. The
+//     gateway answers JSON {"held", "reason"?} the moment the hold differs
+//     from it — at once when it already does — or 204 after
+//     awaitReleaseBudget (ask again); every answer echoes holdWatchHeader,
+//     which an older gateway's does not. A `free` watch waits on the worktree's
+//     holdBegan (Worktree.setPhase), a `held` one on the hold's release: a
+//     long wait on the change itself, not a poll. A tab watches only while
+//     its live socket is down (infra/health/backend-held), so a hold that
+//     begins mid-stop (the socket closes before the hold is set) is still
+//     answered: the watch waits for it.
+//
+// Both on the app's own host (never /gateway/*), so a deployed site's
+// visitors get them too. Header names are pinned to the web half's by the
+// backend-held:gateway-in-sync check.
+
+// holdWatchHeader marks a hold watch; its value is the state the asker
+// believes: holdWatchFree or holdWatchHeld.
+const holdWatchHeader = "X-Equin-Hold-Watch"
+
+const (
+	holdWatchFree = "free"
+	holdWatchHeld = "held"
+)
+
+// heldHeader marks an /api or /ws answer as the hold's (value "1").
+const heldHeader = "X-Equin-Held"
+
+// holdWatchAnswer is a hold watch's 200 body. Reason is the hold's (the
+// default one when the holder gave none); absent when not held.
+type holdWatchAnswer struct {
+	Held   bool   `json:"held"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// watchHold answers a hold watch (see above). A value other than free / held
+// is a 400 naming the two.
+func watchHold(w http.ResponseWriter, r *http.Request, wt *Worktree) {
+	// Every answer echoes the header: what tells a tab this gateway speaks
+	// the watch (an older one answers the same request with the SPA shell or
+	// the held page).
+	w.Header().Set(holdWatchHeader, "1")
+	w.Header().Set("Cache-Control", "no-store")
+	var believesHeld bool
+	switch v := r.Header.Get(holdWatchHeader); v {
+	case holdWatchFree:
+	case holdWatchHeld:
+		believesHeld = true
+	default:
+		http.Error(w, holdWatchHeader+" must be "+holdWatchFree+" or "+holdWatchHeld+", got "+v, http.StatusBadRequest)
+		return
+	}
+	t := time.NewTimer(awaitReleaseBudget)
+	defer t.Stop()
+	for {
+		now := wt.holdChangeOf()
+		if now.held != believesHeld {
+			ans := holdWatchAnswer{Held: now.held}
+			if now.held {
+				ans.Reason = now.reason
+				if ans.Reason == "" {
+					ans.Reason = heldPageDefaultReason
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(ans)
+			return
+		}
+		select {
+		case <-now.changed:
+			// Re-read: a release followed by a new hold, or a hold that
+			// began and ended, is judged on the state now.
+		case <-t.C:
+			w.WriteHeader(http.StatusNoContent)
+			return
+		case <-r.Context().Done():
+			return
+		}
+	}
+}
+
+// serveHeldTraffic answers an /api or /ws request to a held worktree: 503,
+// heldHeader, the hold's error (its reason and how it ends) as text.
+func serveHeldTraffic(w http.ResponseWriter, err error) {
+	h := w.Header()
+	h.Set(heldHeader, "1")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Retry-After", "30")
+	http.Error(w, err.Error(), http.StatusServiceUnavailable)
 }
 
 // serveHeldPage writes the held page for a hold with this reason.

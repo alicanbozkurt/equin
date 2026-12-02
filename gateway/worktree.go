@@ -413,6 +413,11 @@ type Worktree struct {
 	// only through setPhase, which ends a hold's waiters when it is left.
 	phase        phase
 	lastActivity time.Time
+	// holdBegan is closed (and replaced) by setPhase whenever a hold begins
+	// — the phase enters a held idle it was not already in — so an open
+	// tab's hold watch (held_page.go, watchHold) answers the moment its
+	// backend is held, not on its next look. Never nil.
+	holdBegan chan struct{}
 
 	// loops counts this worktree's unrequested backend deaths into crash
 	// loops (exit_report.go). Its own mutex; not guarded by mu.
@@ -439,12 +444,13 @@ func NewWorktree(name string, spec *Spec, cfg *Config) (*Worktree, error) {
 		return nil, fmt.Errorf("socket path %q is %d bytes; exceeds %d-byte limit (rename worktree)", longest, len(longest), maxSocketPath)
 	}
 	w := &Worktree{
-		Name:    name,
-		cfg:     cfg,
-		phase:   phaseIdle{},
-		logBuf:  newLogRing(cfg.LogBufferLines),
-		loops:   newCrashLoops(name),
-		logFile: newRotatingWriter(filepath.Join(cfg.LogDir, name+".log"), maxLogBytes, maxLogBackups),
+		Name:      name,
+		cfg:       cfg,
+		phase:     phaseIdle{},
+		holdBegan: make(chan struct{}),
+		logBuf:    newLogRing(cfg.LogBufferLines),
+		loops:     newCrashLoops(name),
+		logFile:   newRotatingWriter(filepath.Join(cfg.LogDir, name+".log"), maxLogBytes, maxLogBackups),
 	}
 	w.spec.Store(spec)
 	return w, nil
@@ -1148,14 +1154,26 @@ func (w *Worktree) Snapshot() WorktreeStatus {
 // setPhase is the one write of w.phase (under w.mu). Leaving a held idle for
 // anything but the same hold closes that hold's released channel, so a held
 // page waiting on it reloads the moment the hold ends — whichever transition
-// ends it, with no call site that could forget to say so.
+// ends it, with no call site that could forget to say so. Entering a new
+// hold closes holdBegan the same way, for open tabs' hold watches.
 func (w *Worktree) setPhase(next phase) {
-	if cur, ok := w.phase.(phaseIdle); ok && cur.hold != nil {
-		if n, ok := next.(phaseIdle); !ok || n.hold != cur.hold {
-			close(cur.hold.released)
-		}
+	cur := holdOfPhase(w.phase)
+	if cur != nil && holdOfPhase(next) != cur {
+		close(cur.released)
+	}
+	if n := holdOfPhase(next); n != nil && n != cur {
+		close(w.holdBegan)
+		w.holdBegan = make(chan struct{})
 	}
 	w.phase = next
+}
+
+// holdOfPhase is the hold a phase is in: nil unless it is a held idle.
+func holdOfPhase(p phase) *backendHold {
+	if idle, ok := p.(phaseIdle); ok {
+		return idle.hold
+	}
+	return nil
 }
 
 // HoldOf reads the worktree's hold: its reason and the channel closed when it
@@ -1167,6 +1185,25 @@ func (w *Worktree) HoldOf() (reason string, released <-chan struct{}, held bool)
 		return p.hold.reason, p.hold.released, true
 	}
 	return "", nil, false
+}
+
+// holdChange is a hold watch's view of a worktree's hold: the hold now (its
+// reason and release, when held) and the channel closed when it changes —
+// the hold's release while held, the next hold's start while not.
+type holdChange struct {
+	held    bool
+	reason  string
+	changed <-chan struct{}
+}
+
+// holdChangeOf reads the worktree's hold and what to wait on for its change.
+func (w *Worktree) holdChangeOf() holdChange {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if h := holdOfPhase(w.phase); h != nil {
+		return holdChange{held: true, reason: h.reason, changed: h.released}
+	}
+	return holdChange{changed: w.holdBegan}
 }
 
 // Pinned reports whether this worktree's backend must live until gateway

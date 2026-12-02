@@ -1,5 +1,6 @@
 import { PRODUCT_NAME } from "@plugins/framework/plugins/product-name/core";
 import { releaseVersion } from "@plugins/upstream/plugins/release/core";
+import { describeDowntime } from "@plugins/database/plugins/embedded/plugins/major-upgrade/core";
 
 /** "2026.10.30 → 2026.11.14", or the new release alone when none is held. */
 export function updateSpan(current: string | null, latest: string): string {
@@ -28,3 +29,20 @@ export function outOfDateSummary(
 
 /** The headline of an update to make — the health row's and the reminder's. */
 export const OUT_OF_DATE_TITLE = `${PRODUCT_NAME} is out of date`;
+
+/** A release's move of this machine's database, as `upgradeNoticeFor` reads it. */
+export interface DatabaseMove {
+  from: number;
+  to: number;
+  estimateSeconds: number;
+}
+
+/**
+ * The line an update that crosses a PostgreSQL major adds to the out-of-date
+ * row and the reminder: "This update moves your database to PostgreSQL 19
+ * (about 3 minutes offline)." The time is the upgrader's own estimate
+ * (`describeDowntime`, from this machine's database count).
+ */
+export function databaseMoveLine(move: DatabaseMove): string {
+  return `This update moves your database to PostgreSQL ${move.to} (${describeDowntime(move.estimateSeconds)} offline).`;
+}

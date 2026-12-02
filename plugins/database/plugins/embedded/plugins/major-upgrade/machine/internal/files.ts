@@ -9,8 +9,10 @@ import { flockTry } from "@plugins/packages/plugins/flock/core";
 import { dataDirName } from "@plugins/database/plugins/embedded/server";
 import {
   FailureMarkSchema,
+  UpgradeBlockedSchema,
   UpgradeStatusSchema,
   type FailureMark,
+  type UpgradeBlocked,
   type UpgradeStatus,
 } from "../../core";
 
@@ -22,6 +24,7 @@ export interface UpgradePaths {
   pgDir: string;
   status: string;
   mark: string;
+  blocked: string;
   lock: string;
 }
 
@@ -30,6 +33,7 @@ export function upgradePaths(pgDir: string): UpgradePaths {
     pgDir,
     status: join(pgDir, "upgrade-status.json"),
     mark: join(pgDir, "upgrade-failed.json"),
+    blocked: join(pgDir, "upgrade-blocked.json"),
     lock: join(pgDir, "upgrade.lock"),
   };
 }
@@ -89,6 +93,24 @@ export async function writeFailureMark(
 
 export async function clearFailureMark(paths: UpgradePaths): Promise<void> {
   await rm(paths.mark, { force: true });
+}
+
+export async function readBlocked(
+  paths: UpgradePaths,
+): Promise<UpgradeBlocked | null> {
+  const json = await readJson(paths.blocked);
+  return json === null ? null : UpgradeBlockedSchema.parse(json);
+}
+
+export async function writeBlocked(
+  paths: UpgradePaths,
+  blocked: UpgradeBlocked,
+): Promise<void> {
+  await writeJsonAtomically(paths.blocked, UpgradeBlockedSchema.parse(blocked));
+}
+
+export async function clearBlocked(paths: UpgradePaths): Promise<void> {
+  await rm(paths.blocked, { force: true });
 }
 
 /**
