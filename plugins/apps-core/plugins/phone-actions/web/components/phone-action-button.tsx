@@ -451,7 +451,7 @@ function Fab({
   const closeMenu = useCallback(() => setOpen(false), []);
   const scrollTuck = useTuckOnScroll(closeMenu);
   // Docked in a tab bar, the button is a cell of it: it never tucks away.
-  const tucked = scrollTuck.tucked && dock === null;
+  const scrollTucked = scrollTuck.tucked && dock === null;
   const untuck = scrollTuck.untuck;
   // The button's top-left while it is dragged; null at rest.
   const [drag, setDrag] = useState<{ left: number; top: number } | null>(null);
@@ -485,21 +485,33 @@ function Fab({
   // when a tall sheet lifts it into the top half: its menu fans up (never
   // down over the sheet) and it keeps reserving the bottom it rests over.
   const lifted = !drag && "lifted" in rest && rest.lifted;
+  // Over a surface it cannot rise above (a sheet at full), the button would
+  // cover the sheet's own controls (a composer's Send, a footer): it rests as
+  // its edge tab there, a tap on which opens the menu, until the sheet lowers.
+  // A `held` button grows back while it is pressed or says how to open it,
+  // so its ring and its label sit on the button, not on the tab.
+  const overSheet = !drag && "covering" in rest && rest.covering;
+  const covering = overSheet && !open && !holding && !nudge;
+  // Over a sheet the tab is already its resting form: a scroll changes nothing.
+  const tucked = covering || (scrollTucked && !overSheet);
   const onRight = at.left + FAB_SIZE / 2 > vp.w / 2;
   const goDown = at.top < vp.h / 2 && !lifted;
   const cx = at.left + FAB_SIZE / 2;
   const cy = at.top + FAB_SIZE / 2;
   // Resting over the bottom half (or lifted above a sheet), the button covers
   // the screen's bottom up to its top edge: what rises from the bottom (the
-  // toasts) stays above it.
+  // toasts) stays above it. Over a sheet it is a tab (or, open, under the
+  // menu's scrim), so it reserves nothing: the toasts never jump as it opens.
   useReserveBottom(
     "control",
-    !away && !drag && !goDown ? Math.ceil(vp.h - rest.top) : 0,
+    !away && !drag && !goDown && !overSheet ? Math.ceil(vp.h - rest.top) : 0,
   );
 
   // A tap toggles the menu — on a `held` button it only says how to open it.
+  // A tap on the tab a scroll tucked brings the button back; on the tab it
+  // rests as over a sheet, it acts as the button (nowhere else to come back).
   const tap = () => {
-    if (tucked) untuck();
+    if (scrollTucked && !overSheet) untuck();
     else if (held && !open) setNudge(true);
     else setOpen((o) => !o);
   };
@@ -654,7 +666,7 @@ function Fab({
             top: at.top,
             opened: false,
           };
-          if (held && !open && !tucked) {
+          if (held && !open && (!scrollTucked || overSheet)) {
             setNudge(false);
             setHolding(true);
             clearTimeout(holdTimer.current);

@@ -104,7 +104,11 @@ nothing sits in the top-right corner over an app's header.
   `surface` reservations) lifts the ⋯ to 12px above it, so it never covers
   the sheet's first row; it follows the sheet as it settles and goes back
   down with it (the stored place is untouched). With no room left above
-  (a sheet at full), it keeps its own place, over the sheet's lower rows.
+  (a sheet at full) it would cover the sheet's own controls (a composer's
+  Send, a footer), so it rests as its edge tab at its own place
+  (`restingPoint`'s `covering`), reserving nothing for the toasts; a tap on
+  the tab opens the menu (the tab is the button there, not a way back), a
+  drag moves it, and it comes back whole as the sheet lowers.
 - **Opened from elsewhere** — `PhoneActions.Action` `open` (`{ subscribe,
   isOpen, setOpen, present }`): the sheet's open state lives outside the
   button, so code that opens the thing the action stands for opens its sheet

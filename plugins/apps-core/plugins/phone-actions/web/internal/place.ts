@@ -110,9 +110,10 @@ export function sideLeft(side: FabPlace["side"], vp: Viewport): number {
  * above `floor`, the bottom px a surface standing on the bottom edge covers
  * (a bottom sheet: its first row stays reachable). Lifted only while there is
  * room above the surface; a surface standing nearly as tall as the screen (a
- * sheet at full) keeps the button at its own place, over the sheet's lower
- * rows rather than its header. The stored place is never changed: the button
- * goes back down when the surface does.
+ * sheet at full) leaves the button at its own place, but `covering`: it would
+ * sit over the sheet's controls (a composer, a footer), so the button draws
+ * itself as its edge tab there. The stored place is never changed: the button
+ * goes back down (and out) when the surface does.
  */
 export function restingPoint(
   place: FabPlace | null,
@@ -124,16 +125,22 @@ export function restingPoint(
   side: FabPlace["side"];
   /** Raised above a surface: it still belongs to the bottom edge. */
   lifted: boolean;
+  /** Over a surface with no room above it (a sheet at full): drawn as its
+   *  edge tab, so it covers none of the surface's controls. */
+  covering: boolean;
 } {
   const side = place?.side ?? "right";
   const own = clampTop(place?.top ?? vp.h - FAB_SIZE - FIRST_BOTTOM_GAP, vp);
   const aboveFloor = vp.h - floor - SURFACE_GAP - FAB_SIZE;
-  const lifted = floor > 0 && own > aboveFloor && aboveFloor >= MIN_TOP;
+  const under = floor > 0 && own > aboveFloor;
+  const lifted = under && aboveFloor >= MIN_TOP;
   return {
     left: sideLeft(side, vp),
     top: lifted ? aboveFloor : own,
     side,
     lifted,
+    // Overlapping the surface itself, not only the gap kept above it.
+    covering: !lifted && floor > 0 && own + FAB_SIZE > vp.h - floor,
   };
 }
 

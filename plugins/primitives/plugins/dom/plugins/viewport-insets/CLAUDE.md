@@ -113,7 +113,7 @@ elements by it).
 
 | `scope` | Clears | Who reads it |
 |---|---|---|
-| `surface` | the surfaces alone | a floating control: the ⋯ rests above a sheet's first row |
+| `surface` | the surfaces alone | a floating control: the ⋯ rests above a sheet's first row, or as its edge tab over a sheet at full |
 | `all` | both | a stack anchored to the bottom: the toasts |
 
 ## Simulated keyboard

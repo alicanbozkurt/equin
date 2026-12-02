@@ -36,3 +36,32 @@ describe("restingPoint lifted", () => {
     expect(restingPoint({ side: "right", top: 760 }, vp, 0).lifted).toBe(false);
   });
 });
+
+describe("restingPoint covering", () => {
+  it("covers a surface it cannot rise above (a sheet at full)", () => {
+    expect(restingPoint({ side: "right", top: 700 }, vp, 800).covering).toBe(
+      true,
+    );
+  });
+
+  it("covers nothing when lifted, above the surface or with none", () => {
+    expect(restingPoint({ side: "right", top: 760 }, vp, 420).covering).toBe(
+      false,
+    );
+    // Resting above a sheet's top edge, even a tall one.
+    expect(restingPoint({ side: "right", top: 10 }, vp, 700).covering).toBe(
+      false,
+    );
+    expect(restingPoint({ side: "right", top: 700 }, vp, 0).covering).toBe(
+      false,
+    );
+  });
+
+  it("covers nothing in the gap just above a tall surface's top edge", () => {
+    // No room to lift (the gap would put it under MIN_TOP), yet its own
+    // place ends above the sheet.
+    expect(restingPoint({ side: "right", top: 64 }, vp, 720).covering).toBe(
+      false,
+    );
+  });
+});
