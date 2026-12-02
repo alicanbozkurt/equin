@@ -164,6 +164,15 @@ rounded up>` — a superset, never fewer.
   bodies prefetched, a 94-summary scroll, then a new view): under the old
   split the view's fill waited 4 s for the prefetch to age out; now 6
   bodies are admitted, the rest held, and the fill goes at once.
+- **A quota wait names its spenders** (gmail/api's `describeQuotaSpenders`):
+  a slow `gmail-quota` wait reads `minute spent by foreground` (or
+  background / speculative) and its trace lists every caller's units.
+  `accounts-pacing.test.ts` also replays
+  report-1795741309-f9e293's minute (main, 2026-12-02 16:30 UTC): an Inbox
+  list asking page after page (1,085 units each) gets five pages at once
+  with background idle, four with background at its full shares (sync,
+  re-list, enrichment: ~1,650 units), then waits ~a minute either way — the
+  list's own pages spend the minute; background costs it at most one page.
 - **A held call says so.** `MailCallOptions.waiting` becomes the client's
   `onWait`: a call the pacer holds tells the caller "Waiting on Gmail's
   per-minute quota" (or "… it asked to slow down" under a rate pause), so

@@ -7,12 +7,14 @@ export {
 } from "./internal/quota";
 export {
   createQuotaPacer,
+  describeQuotaSpenders,
   type GmailPriority,
   type PacerClock,
   type PacerWaitReason,
   type QuotaPacer,
   type QuotaPacerOptions,
   type QuotaPacerStats,
+  type QuotaSpender,
 } from "./internal/pacer";
 export {
   decodeBatch,

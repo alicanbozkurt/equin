@@ -46664,11 +46664,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `QuotaPacer`
               - `QuotaPacerOptions`
               - `QuotaPacerStats`
+              - `QuotaSpender`
             - Exports (values):
               - `AttachmentSchema`
               - `createQuotaPacer`
               - `decodeBase64Url`
               - `decodeBatch`
+              - `describeQuotaSpenders`
               - `DraftListSchema`
               - `DraftRefSchema`
               - `DraftSchema`

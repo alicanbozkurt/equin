@@ -78,6 +78,53 @@ export type QuotaPacerStats = {
   pausedForMs: number | null;
 };
 
+/**
+ * Who spent the window: every charge in the last 60 s of one caller at one
+ * priority, summed. The caller is what `acquire`'s `by` named (the transport
+ * passes the runtime profiler's entry label: `mail.threads`,
+ * `mail-cache:sync`, …), `null` for a charge that named none.
+ */
+export type QuotaSpender = {
+  by: string | null;
+  priority: GmailPriority;
+  units: number;
+  calls: number;
+  /** How long ago its oldest charge in the window was admitted (ms). */
+  oldestMs: number;
+};
+
+/**
+ * A wait on a spent minute, described by who spent it — read as the call
+ * QUEUES: a wait is filed as it ends, once the oldest charges have aged out
+ * of the window and the waiter's own charge is in it, so the window read
+ * then would name the wrong spenders.
+ * - `variant` (the slow-op aggregate's split, bounded): the priority that
+ *   spent the most units — `foreground` (people's own reads: the fix is
+ *   what they read), `background` / `speculative` (upkeep or prefetch: the
+ *   fix is the pacer's shares).
+ * - `subject` (the trace's detail): every spender, the most units first.
+ */
+export function describeQuotaSpenders(
+  spenders: readonly QuotaSpender[],
+): { variant: string; subject: string } | undefined {
+  const top = spenders[0];
+  if (top === undefined) return undefined;
+  const byPriority = new Map<GmailPriority, number>();
+  for (const s of spenders) {
+    byPriority.set(s.priority, (byPriority.get(s.priority) ?? 0) + s.units);
+  }
+  const [most] = [...byPriority.entries()].sort((a, b) => b[1] - a[1])[0]!;
+  return {
+    variant: `minute spent by ${most}`,
+    subject: spenders
+      .map(
+        (s) =>
+          `${s.by ?? "(no entry)"} · ${s.priority} · ${s.units} units in ${s.calls} calls`,
+      )
+      .join("; "),
+  };
+}
+
 /** What held a queued call as it queued: this pacer's minute, or Google's rate refusal. */
 export type PacerWaitReason = "budget" | "paused";
 
@@ -103,6 +150,13 @@ export type QuotaPacer = {
        * which this pacer cannot see).
        */
       onQueued?: (why: PacerWaitReason) => () => void;
+      /**
+       * Who takes the units, for `spenders()`: a wait on a spent minute is
+       * attributed to what spent it, never only to who waited. Before this,
+       * naming the spender of a person's 42 s Inbox wait took a trace dig
+       * (report-1795741309-f9e293, 2026-12-02 16:30 UTC).
+       */
+      by?: string;
     },
   ): Promise<void>;
   /**
@@ -115,12 +169,15 @@ export type QuotaPacer = {
   /** The most units one `priority` call may ask for: its share of the window. */
   capacity(priority: GmailPriority): number;
   stats(): QuotaPacerStats;
+  /** The window's charges by caller and priority, the most units first. */
+  spenders(): QuotaSpender[];
 };
 
 const WINDOW_MS = 60_000;
 
 type Waiter = {
   units: number;
+  by: string | null;
   resolve: () => void;
   reject: (reason: unknown) => void;
   detach: () => void;
@@ -156,7 +213,12 @@ export function createQuotaPacer(opts: QuotaPacerOptions = {}): QuotaPacer {
         ? limit * share
         : limit * speculative;
 
-  const charges: { at: number; units: number; priority: GmailPriority }[] = [];
+  const charges: {
+    at: number;
+    units: number;
+    priority: GmailPriority;
+    by: string | null;
+  }[] = [];
   let windowUnits = 0;
   /** Background's own charges in the window: what its share counts. */
   let backgroundUnits = 0;
@@ -178,8 +240,13 @@ export function createQuotaPacer(opts: QuotaPacerOptions = {}): QuotaPacer {
     }
   }
 
-  function charge(now: number, units: number, priority: GmailPriority) {
-    charges.push({ at: now, units, priority });
+  function charge(
+    now: number,
+    units: number,
+    priority: GmailPriority,
+    by: string | null,
+  ) {
+    charges.push({ at: now, units, priority, by });
     windowUnits += units;
     if (priority === "background") backgroundUnits += units;
     spentUnits += units;
@@ -269,13 +336,13 @@ export function createQuotaPacer(opts: QuotaPacerOptions = {}): QuotaPacer {
       }
       queues[priority].shift();
       head.detach();
-      charge(now, head.units, priority);
+      charge(now, head.units, priority, head.by);
       head.resolve();
     }
   }
 
   return {
-    acquire(units, { priority, signal, onQueued }) {
+    acquire(units, { priority, signal, onQueued, by }) {
       if (!(Number.isInteger(units) && units > 0)) {
         throw new Error(
           `quota pacer: units must be a positive integer, got ${units}`,
@@ -307,6 +374,7 @@ export function createQuotaPacer(opts: QuotaPacerOptions = {}): QuotaPacer {
         };
         const waiter: Waiter = {
           units,
+          by: by ?? null,
           resolve: () => {
             settle();
             resolve();
@@ -342,6 +410,29 @@ export function createQuotaPacer(opts: QuotaPacerOptions = {}): QuotaPacer {
         },
         pausedForMs: now < pausedUntil ? pausedUntil - now : null,
       };
+    },
+    spenders() {
+      const now = clock.now();
+      prune(now);
+      const by = new Map<string, QuotaSpender>();
+      for (const c of charges) {
+        const key = `${c.priority}\0${c.by ?? ""}`;
+        const s = by.get(key);
+        if (s) {
+          s.units += c.units;
+          s.calls += 1;
+        } else {
+          // Charges are in admission order: the first seen is the oldest.
+          by.set(key, {
+            by: c.by,
+            priority: c.priority,
+            units: c.units,
+            calls: 1,
+            oldestMs: now - c.at,
+          });
+        }
+      }
+      return [...by.values()].sort((a, b) => b.units - a.units);
     },
   };
 }

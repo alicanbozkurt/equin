@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { createQuotaPacer, type PacerClock } from "./pacer";
+import {
+  createQuotaPacer,
+  describeQuotaSpenders,
+  type PacerClock,
+} from "./pacer";
 
 /** A clock whose timers fire only when the test advances it. */
 function fakeClock() {
@@ -296,6 +300,97 @@ describe("createQuotaPacer", () => {
     expect(
       createQuotaPacer({ unitsPerMinute: 100 }).capacity("speculative"),
     ).toBe(25);
+  });
+
+  test("spenders name who took the window's units, by caller and priority, until they age out", async () => {
+    const c = fakeClock();
+    const pacer = createQuotaPacer({ unitsPerMinute: 100, clock: c.clock });
+    await pacer.acquire(30, { priority: "foreground", by: "mail.threads" });
+    await c.advance(10_000);
+    await pacer.acquire(30, { priority: "foreground", by: "mail.threads" });
+    await pacer.acquire(20, { priority: "background", by: "mail-cache:sync" });
+    await pacer.acquire(5, { priority: "foreground" });
+    expect(pacer.spenders()).toEqual([
+      {
+        by: "mail.threads",
+        priority: "foreground",
+        units: 60,
+        calls: 2,
+        oldestMs: 10_000,
+      },
+      {
+        by: "mail-cache:sync",
+        priority: "background",
+        units: 20,
+        calls: 1,
+        oldestMs: 0,
+      },
+      { by: null, priority: "foreground", units: 5, calls: 1, oldestMs: 0 },
+    ]);
+    // A queued call is no spender until it is admitted.
+    const waiting = track(
+      pacer.acquire(45, { priority: "foreground", by: "mail.thread" }),
+    );
+    expect(pacer.spenders().some((s) => s.by === "mail.thread")).toBe(false);
+    await c.advance(50_000); // t = 60 s: the first 30 units leave
+    expect(waiting.done).toBe(true);
+    expect(pacer.spenders()).toEqual([
+      {
+        by: "mail.thread",
+        priority: "foreground",
+        units: 45,
+        calls: 1,
+        oldestMs: 0,
+      },
+      {
+        by: "mail.threads",
+        priority: "foreground",
+        units: 30,
+        calls: 1,
+        oldestMs: 50_000,
+      },
+      {
+        by: "mail-cache:sync",
+        priority: "background",
+        units: 20,
+        calls: 1,
+        oldestMs: 50_000,
+      },
+      {
+        by: null,
+        priority: "foreground",
+        units: 5,
+        calls: 1,
+        oldestMs: 50_000,
+      },
+    ]);
+  });
+
+  test("a quota wait is described by the priority that spent the most, every spender named", () => {
+    expect(describeQuotaSpenders([])).toBeUndefined();
+    expect(
+      describeQuotaSpenders([
+        {
+          by: "mail-cache:enrich",
+          priority: "speculative",
+          units: 720,
+          calls: 6,
+          oldestMs: 0,
+        },
+        {
+          by: "mail.threads",
+          priority: "foreground",
+          units: 600,
+          calls: 2,
+          oldestMs: 0,
+        },
+        { by: null, priority: "foreground", units: 200, calls: 1, oldestMs: 0 },
+      ]),
+    ).toEqual({
+      variant: "minute spent by foreground",
+      subject:
+        "mail-cache:enrich · speculative · 720 units in 6 calls; mail.threads · foreground · 600 units in 2 calls; (no entry) · foreground · 200 units in 1 calls",
+    });
   });
 
   test("refuses a call that could never fit", () => {

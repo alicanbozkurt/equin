@@ -3,7 +3,11 @@ import {
   armAwakeDeadline,
   wallNow,
 } from "@plugins/packages/plugins/deadline/core";
-import { beginWait } from "@plugins/infra/plugins/runtime-profiler/core";
+import {
+  beginDescribedWait,
+  beginWait,
+  currentEntryLabel,
+} from "@plugins/infra/plugins/runtime-profiler/core";
 import {
   exponential,
   withJitter,
@@ -18,6 +22,7 @@ import {
   GmailOutcomeUnknownError,
   GmailResponseShapeError,
   GmailUnreachableError,
+  describeQuotaSpenders,
   newBatchBoundary,
   type BatchRequestPart,
   type GmailPriority,
@@ -317,17 +322,25 @@ export function createGmailTransport(
     priority: GmailPriority,
     callOpts: GmailCallOptions,
   ) {
+    // The entry this call runs in is who spends the units
+    // (`QuotaPacer.spenders`).
+    const by = currentEntryLabel();
     return pacer.acquire(units, {
       priority,
       signal: callOpts.signal,
+      ...(by === undefined ? {} : { by }),
       onQueued: (why) => {
-        const metered = beginWait(
+        // Who spent the minute, read as the call queues (not as the wait is
+        // filed, when those charges have aged out): the wait names its
+        // spenders, not only its waiter.
+        const spent = describeQuotaSpenders(pacer.spenders());
+        const metered = beginDescribedWait(
           why === "paused" ? RATE_PAUSE_WAIT : QUOTA_WAIT,
           "queue",
         );
         const told = callOpts.onWait?.(why);
         return () => {
-          metered();
+          metered(spent);
           told?.();
         };
       },

@@ -61,6 +61,18 @@ charged per call. The pacer:
   backoff delay;
 - refuses a call that could never fit (larger than its window share), and
   throws instead of queueing it forever.
+- **knows who spent the window**: each charge carries its caller (`acquire`'s
+  `by`; the transport passes the runtime profiler's entry label —
+  `mail.threads`, `mail-cache:sync`, …), and `spenders()` sums the last 60 s
+  by caller and priority, the most units first. The transport reads them
+  as a call QUEUES (filed at the wait's end, the window would have aged the
+  spenders out and hold the waiter's own charge) and describes the
+  `gmail-quota` / `gmail-rate-pause` wait with them
+  (`describeQuotaSpenders`): variant `minute spent by <priority>` (the
+  priority that spent the most — the slow-op aggregate splits by it),
+  subject every spender on the trace — "who held", not only "who waited"
+  (report-1795741309-f9e293: a person's 42 s Inbox wait whose spender, the
+  same list's earlier pages, took a trace dig to find).
 
 Make **one pacer per account per process**, and hand it to every client of
 that account. Two pacers over one account would each spend the whole budget.
@@ -193,11 +205,13 @@ that account. Two pacers over one account would each spend the whole budget.
     - `QuotaPacer`
     - `QuotaPacerOptions`
     - `QuotaPacerStats`
+    - `QuotaSpender`
   - Exports (values):
     - `AttachmentSchema`
     - `createQuotaPacer`
     - `decodeBase64Url`
     - `decodeBatch`
+    - `describeQuotaSpenders`
     - `DraftListSchema`
     - `DraftRefSchema`
     - `DraftSchema`

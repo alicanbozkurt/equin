@@ -19,6 +19,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   createQuotaPacer,
+  describeQuotaSpenders,
   GMAIL_QUOTA,
   type GmailPriority,
   type PacerClock,
@@ -115,5 +116,105 @@ describe("the Gmail account pacer, on report-1795721286-0gc0z2's minute", () => 
     // Prefetch spent only the idle 720 units; the other 12 bodies wait.
     expect(r.bodiesAdmitted).toBe(6);
     expect(r.fillWaitMs).toBe(0);
+  });
+});
+
+/**
+ * report-1795741309-f9e293's minute (main, 2026-12-02 16:29–16:30 UTC): a
+ * person's Inbox list read page after page — each page a `messages.list`
+ * and 27 summaries (two batches: 20 and 7), the next one asked as the
+ * previous answered (171 summaries fetched in those two minutes) — while the
+ * cache's background work ran (a sync step re-reading 10 changed summaries,
+ * a re-list of 13, the enrichment run's bodies at `speculative`). A later
+ * page waited 42 s. Who spent the minute?
+ */
+async function replayInboxChain(
+  pacer: QuotaPacer,
+  c: ReturnType<typeof fakeClock>,
+  background: boolean,
+): Promise<{
+  waits: number[];
+  firstWait: ReturnType<typeof describeQuotaSpenders> | null;
+}> {
+  if (background) {
+    for (let i = 0; i < 12; i++) {
+      void pacer.acquire(BODY, {
+        priority: "speculative",
+        by: "mail-cache:enrich",
+      });
+    }
+    void pacer.acquire(GMAIL_QUOTA["history.list"] + 10 * SUMMARY, {
+      priority: "background",
+      by: "mail-cache:sync",
+    });
+    void pacer.acquire(GMAIL_QUOTA["messages.list"] + 13 * SUMMARY, {
+      priority: "background",
+      by: "mail-cache:re-list",
+    });
+    await c.advance(500);
+  }
+  const waits: number[] = [];
+  let firstWait: ReturnType<typeof describeQuotaSpenders> | null = null;
+  for (let page = 0; page < 6; page++) {
+    const asked = c.now();
+    for (const units of [
+      GMAIL_QUOTA["messages.list"],
+      20 * SUMMARY,
+      7 * SUMMARY,
+    ]) {
+      let admitted = false;
+      void pacer
+        .acquire(units, {
+          priority: "foreground",
+          by: "mail.threads",
+          onQueued: () => {
+            // What the transport files the `gmail-quota` wait with: the
+            // spenders as the call queues.
+            firstWait ??= describeQuotaSpenders(pacer.spenders());
+            return () => {};
+          },
+        })
+        .then(() => {
+          admitted = true;
+        });
+      await c.advance(0);
+      while (!admitted) await c.advance(100);
+      await c.advance(120); // Google's answer
+    }
+    waits.push(c.now() - asked - 3 * 120);
+  }
+  return { waits, firstWait };
+}
+
+describe("the Gmail account pacer, on report-1795741309-f9e293's minute", () => {
+  test("background idle: the Inbox's own pages spend the minute — the 6th waits ~a minute", async () => {
+    const c = fakeClock();
+    const pacer = createAccountPacer(c.clock);
+    const r = await replayInboxChain(pacer, c, false);
+    expect(r.waits.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(r.waits[5]).toBeGreaterThan(55_000);
+    expect(r.firstWait).toEqual({
+      variant: "minute spent by foreground",
+      subject: "mail.threads · foreground · 5430 units in 16 calls",
+    });
+  });
+
+  test("background busy: it costs the person at most one page, and the wait names every spender", async () => {
+    const c = fakeClock();
+    const pacer = createAccountPacer(c.clock);
+    const r = await replayInboxChain(pacer, c, true);
+    // Background holds its own share (≤ 940) and speculative the idle 720:
+    // the reserve still fits four cold pages at once.
+    expect(r.waits.slice(0, 4)).toEqual([0, 0, 0, 0]);
+    expect(r.waits[4]).toBeGreaterThan(55_000);
+    expect(r.firstWait).toEqual({
+      variant: "minute spent by foreground",
+      subject: [
+        "mail.threads · foreground · 4345 units in 13 calls",
+        "mail-cache:enrich · speculative · 720 units in 6 calls",
+        "mail-cache:re-list · background · 525 units in 1 calls",
+        "mail-cache:sync · background · 402 units in 1 calls",
+      ].join("; "),
+    });
   });
 });
