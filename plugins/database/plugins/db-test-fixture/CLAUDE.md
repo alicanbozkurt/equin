@@ -48,6 +48,13 @@ the machine's file events while fseventsd was saturated, Nov 30).
   don't), the database's settings, and the kept tables' content.
 - **Record**: key, fingerprint, called sequences, last lease — the member's
   `COMMENT ON DATABASE` (a shared catalog, invisible to the suite's schema).
+  It is set to "holds nothing" (no key, a fingerprint no member has) before a
+  reset, and to the baseline only once its build is done: a build that threw
+  or a run killed mid-build used to leave an emptied member under its old
+  key, failing every later lease of that baseline with "relation does not
+  exist" on the migrations ledger (task-1796169730-4y3ob6). A
+  kept table a suite dropped reads as missing in the fingerprint, so the
+  member is reset rather than failed.
 - A **baseline** (`TestDbBaseline`) is `{ key, build, keptTables }`; the key
   must name everything `build` depends on (`migratedBaseline` hashes the
   migration list), so a member is never reused across migration sets.

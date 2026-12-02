@@ -133,6 +133,54 @@ describe("createTestDb's pool", () => {
     }
   });
 
+  test("a baseline build that dies leaves no member claiming that baseline", async () => {
+    // Its own key, so the member is ours alone for the three leases.
+    const key = `${KEY}:dies`;
+    const good: TestDbBaseline = { ...BASELINE, key };
+    const a = await createTestDb({ prefix: "pool_test", baseline: good });
+    // A schema change, so the next lease resets the member and builds again.
+    await a.db.execute(sql`CREATE TABLE stray (x int)`);
+    await a.drop();
+
+    const dying: TestDbBaseline = {
+      ...good,
+      async build() {
+        throw new Error("baseline build failed");
+      },
+    };
+    // Awaited, so the member's lease is given back before the next one.
+    const died = await createTestDb({
+      prefix: "pool_test",
+      baseline: dying,
+    }).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(died).toBeInstanceOf(Error);
+    expect((died as Error).message).toMatch(/baseline build failed/);
+
+    // Before 2026-12-02 this lease matched the old record on the emptied
+    // member and died reading its kept table (task-1796169730-4y3ob6).
+    const c = await createTestDb({ prefix: "pool_test", baseline: good });
+    try {
+      expect(await ids(c.db, "ledger")).toEqual([1, 2]);
+    } finally {
+      await c.drop();
+    }
+  });
+
+  test("a lease that dropped a kept table is rebuilt, not failed", async () => {
+    const a = await createTestDb({ prefix: "pool_test", baseline: BASELINE });
+    await a.db.execute(sql`DROP TABLE ledger`);
+    await a.drop();
+    const b = await createTestDb({ prefix: "pool_test", baseline: BASELINE });
+    try {
+      expect(await ids(b.db, "ledger")).toEqual([1, 2]);
+    } finally {
+      await b.drop();
+    }
+  });
+
   test("two leases at once get two members", async () => {
     const [a, b] = await Promise.all([
       createTestDb({ prefix: "pool_test" }),

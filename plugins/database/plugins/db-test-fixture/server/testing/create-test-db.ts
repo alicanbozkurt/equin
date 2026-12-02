@@ -204,6 +204,23 @@ async function prepareMember(
       await clearRows(member, kept, record.sequences);
       next = record;
     } else {
+      // The record says what the member holds, so it says "nothing" before
+      // the reset takes the baseline away. Written after the build only, a
+      // build that threw or a run killed mid-build left the member empty
+      // under its old baseline's key: every later lease of that key matched
+      // it and died reading the kept tables ("relation does not exist" on
+      // the migrations ledger) until the sweep dropped
+      // the member — on 2026-12-01 it refused a push for two tests the change
+      // never touched (task-1796169730-4y3ob6). A fingerprint is an md5, so
+      // "" matches no member's: the next lease resets it, baseline or none.
+      await writeRecord(member, name, {
+        v: 1,
+        key: null,
+        fingerprint: "",
+        sequences: {},
+        leasedAt: Date.now(),
+        leasedBy,
+      });
       await resetToTemplate(member, name);
       const left = await leftAfterReset(member);
       if (left.length > 0) {

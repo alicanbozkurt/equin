@@ -83,7 +83,14 @@ export async function fingerprint(
       "pg_db_role_setting WHERE setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())",
       "setconfig::text",
     ),
-    ...keptTables.map((t) => part(`kept:${t}`, `${qident(t)} t`, "t::text")),
+    // A kept table that is not there (a suite dropped it) is a fingerprint
+    // like any other, never a failed read: the member then differs from its
+    // record and is reset, rather than failing every lease of its baseline.
+    ...(await presentTables(member, keptTables)).map(({ t, present }) =>
+      present
+        ? part(`kept:${t}`, `${qident(t)} t`, "t::text")
+        : `SELECT '${`kept:${t}`.replaceAll("'", "''")}' AS k, 'missing' AS v`,
+    ),
   ];
   return (
     await queryOne(member, {
@@ -91,6 +98,20 @@ export async function fingerprint(
       row: z.object({ fp: z.string() }),
     })
   ).fp;
+}
+
+/** Each of `tables` (resolved on the search path), and whether it exists. */
+async function presentTables(
+  member: Pool,
+  tables: readonly string[],
+): Promise<{ t: string; present: boolean }[]> {
+  if (tables.length === 0) return [];
+  const rows = await queryRows(member, {
+    sql: `SELECT t, to_regclass(quote_ident(t)) IS NOT NULL AS present FROM unnest($1::text[]) AS t`,
+    params: [[...tables]],
+    row: z.object({ t: z.string(), present: z.boolean() }),
+  });
+  return rows;
 }
 
 /** Sequences currently called, `[last_value, is_called]` by qualified name. */
