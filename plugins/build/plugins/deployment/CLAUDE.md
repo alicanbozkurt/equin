@@ -322,6 +322,7 @@ convergence mechanisms all missing it) and the design.
   - Imported by:
     - `build`
     - `build/converge`
+    - `framework/cli/await`
     - `framework/cli/build`
     - `framework/cli/version`
 - Cli:

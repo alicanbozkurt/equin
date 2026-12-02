@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
-import { Log } from "@plugins/primitives/plugins/log-channels/server";
 import { checkUpstream } from "./release-status";
 import { remindOfRelease, settleReminders } from "./reminder";
-
-const log = Log.channel("upstream");
+import { upstreamLog as log } from "./log";
 
 /**
  * Daily: has the repo this checkout was cloned from cut a release local `main`

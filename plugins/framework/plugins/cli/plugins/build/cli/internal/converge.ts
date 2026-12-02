@@ -1,4 +1,5 @@
 import { existsSync, readFile } from "@plugins/packages/plugins/timed-fs/core";
+import { rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { readOomKillCount } from "@plugins/packages/plugins/host-memory/core";
 import {
@@ -45,6 +46,11 @@ import {
   buildStatusOf,
   killedSignalName,
 } from "@plugins/build/plugins/build-status/core";
+import {
+  DeployRunRecordSchema,
+  type DeployRunEnd,
+  type DeployRunRecord,
+} from "@plugins/build/plugins/converge/core";
 import type {
   GatewayFollowOutcome,
   followMainGateway,
@@ -192,11 +198,91 @@ export async function runConvergence(opts: ConvergeOptions): Promise<number> {
     log(
       `waited ${Math.round(lockWaitMs / 1000)} s for the deploy lock (another convergence run held it)`,
     );
+  // The run's record (`deploy-run.json`): written now, under the lock, and
+  // again when the run ends — what `./equin await main-deploy` reads. A run
+  // that dies leaves it with no end, and the kernel frees the lock.
+  const progress: RunProgress = { head: null, builds: null, gateway: null };
+  const record: DeployRunRecord = {
+    v: 1,
+    pid: process.pid,
+    startedAt: new Date().toISOString(),
+    head: null,
+    ended: null,
+  };
   try {
-    return await convergeAndFollow(root, checkout, namespace, log, followed);
+    await writeDeployRun(namespace, record);
+    let code: number;
+    try {
+      code = await convergeAndFollow(
+        root,
+        checkout,
+        namespace,
+        log,
+        followed,
+        progress,
+      );
+    } catch (error) {
+      try {
+        await writeDeployRun(namespace, {
+          ...record,
+          head: progress.head,
+          ended: endOf(progress, 1, error),
+        });
+      } catch (writeError) {
+        // The run's own error is the news (the gateway files it); the
+        // record's write failing rides along, never in its place.
+        throw new AggregateError(
+          [error, writeError],
+          "[converge] the run failed, and so did writing its deploy record",
+        );
+      }
+      throw error;
+    }
+    await writeDeployRun(namespace, {
+      ...record,
+      head: progress.head,
+      ended: endOf(progress, code, null),
+    });
+    return code;
   } finally {
     await deployLock.release();
   }
+}
+
+/** What the run learned as it went, for its record's end. */
+interface RunProgress {
+  head: string | null;
+  builds: DeployRunEnd["builds"];
+  gateway: DeployRunEnd["gateway"];
+}
+
+function endOf(p: RunProgress, exitCode: number, error: unknown): DeployRunEnd {
+  return {
+    at: new Date().toISOString(),
+    exitCode,
+    error:
+      error === null
+        ? null
+        : error instanceof Error
+          ? error.message
+          : String(error),
+    builds: p.builds,
+    gateway: p.gateway,
+  };
+}
+
+/** Replace the record whole (a reader never sees half a file). */
+async function writeDeployRun(
+  namespace: Namespace,
+  record: DeployRunRecord,
+): Promise<void> {
+  const path = worktreeArtifacts.deployRun(namespace);
+  const tmp = `${path}.${process.pid}.tmp`;
+  await writeFile(
+    tmp,
+    `${JSON.stringify(DeployRunRecordSchema.parse(record))}\n`,
+  );
+  await rename(tmp, path);
 }
 
 /** One convergence run under the deploy lock: the builds, then the gateway follow. */
@@ -206,6 +292,7 @@ async function convergeAndFollow(
   namespace: Namespace,
   log: (line: string) => void,
   installFollowed: boolean,
+  progress: RunProgress,
 ): Promise<number> {
   let builds: { ok: true; code: number } | { ok: false; error: unknown };
   try {
@@ -217,6 +304,7 @@ async function convergeAndFollow(
         namespace,
         log,
         installFollowed,
+        progress,
       ),
     };
   } catch (error) {
@@ -252,7 +340,9 @@ async function convergeAndFollow(
       "[converge] the builds and the gateway follow both failed",
     );
   }
-  log(`gateway: ${describeFollow(followed)}`);
+  const followLine = describeFollow(followed);
+  progress.gateway = { kind: followed.kind, line: followLine };
+  log(`gateway: ${followLine}`);
   if (!builds.ok) throw builds.error;
   // A refused or failed follow filed its own gateway-restart-failed report;
   // a non-zero exit would add a main-deploy-failed one for the same event.
@@ -288,6 +378,7 @@ async function convergeBuilds(
   log: (line: string) => void,
   /** An install step that followed the build it waited for: its sub-steps are told. */
   followed: boolean,
+  progress: RunProgress,
 ): Promise<number> {
   const recorder = createBuildRunRecorder(namespace);
   // This run built nothing: another run (the gateway's own, on an install's
@@ -313,6 +404,7 @@ async function convergeBuilds(
         recorder,
         now: new Date(),
       });
+      progress.head = decision.head;
       const head = decision.head?.slice(0, 9) ?? "(no HEAD)";
       // Every app due at this HEAD in ONE build: main's own and the
       // compositions together — one slot, one `build_runs` row with all
@@ -321,6 +413,13 @@ async function convergeBuilds(
       const build = convergenceBuild(decision);
       if (build === null) {
         const said = describeNothingToBuild(decision);
+        // `build` is excluded by `convergenceBuild` returning null.
+        if (decision.main.kind !== "build")
+          progress.builds = {
+            kind: "settled",
+            main: decision.main.kind,
+            line: said.line,
+          };
         if (!built) builtElsewhere();
         if (said.level === "error" && built) {
           // This run spent the commit's last no-verdict retry: nothing
@@ -354,10 +453,11 @@ async function convergeBuilds(
               "still wants it: its attempt is not in the ledger, so this loop would not terminate.",
           );
         }
-        log(
+        const line =
           `the build of ${again.join(", ")} at ${head} ended without a verdict: ` +
-            "not retried in this run — the next convergence trigger retries it",
-        );
+          "not retried in this run — the next convergence trigger retries it";
+        progress.builds = { kind: "unsettled", line };
+        log(line);
         return 0;
       }
       // Main's build is of ONE commit, checked out into a slot: refuse before
@@ -376,7 +476,9 @@ async function convergeBuilds(
         // A live build took the slot between the lock wait and the claim. It
         // holds the build lock, so the next run waits behind it; nothing is
         // lost because the ref edge that matters re-runs this.
-        log(`a live build of ${namespace} holds the slot — stopping`);
+        const line = `a live build of ${namespace} holds the slot — stopping`;
+        progress.builds = { kind: "unsettled", line };
+        log(line);
         if (!built) builtElsewhere();
         return 0;
       }
@@ -477,7 +579,13 @@ async function convergeBuilds(
       // No ledger to record the attempt in, so the ledger cannot end the loop:
       // one build, then stop. The next edge decides against the ledger this
       // build created.
-      if (claim === "unavailable" || decision.ledger === "missing") return 0;
+      if (claim === "unavailable" || decision.ledger === "missing") {
+        progress.builds = {
+          kind: "unsettled",
+          line: `built ${head} once with no ledger to record it in — the next convergence run decides against the ledger it created`,
+        };
+        return 0;
+      }
     }
   } finally {
     await recorder.close();

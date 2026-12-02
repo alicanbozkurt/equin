@@ -36,11 +36,13 @@ export default defineCliCommand<[string[]], { maxWait?: string; arm?: string }>(
       "nothing and kills nothing — it watches the op marker and the op log, and returns " +
       "the moment a verdict is written. Exit 0 = all succeeded, 1 = one failed (or died " +
       "without a verdict), 70 = still running when the wait capped (call it again), " +
-      "3 = there was nothing to wait for.",
+      "3 = there was nothing to wait for. `main-deploy [<sha>]` waits instead for main's " +
+      "convergence run that holds <sha> (default: this checkout's HEAD — the commit just " +
+      "pushed) and answers ok / failed (the step and its report) / blocked, with the same codes.",
     arguments: [
       {
         name: "[ops...]",
-        description: `Op kinds to wait for — any of ${OP_KIND_IDS.join(" | ")}; default: every op running in this checkout but a plain script run`,
+        description: `Op kinds to wait for — any of ${OP_KIND_IDS.join(" | ")}; default: every op running in this checkout but a plain script run. Or \`main-deploy [<sha>]\`: main's redeploy of a commit (default HEAD) after a push`,
       },
     ],
     options: [

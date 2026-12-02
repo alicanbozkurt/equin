@@ -194,6 +194,12 @@ Today the upstream-merge agent hands back once its worktree builds. Main's redep
   - The health row already links the update to its conversation, which is how the report finds it.
 - **To verify in implementation:** whether a changed default `prompt` reaches installs that never edited the Upstream merges config (the automation commits its default into the config). If it doesn't, the new step must reach them some other way, for example a part of the prompt the user can't edit.
 
+**Implemented (P6b, task-1796054227-ebqn6s):**
+- `./equin await main-deploy` reads a new record the convergence run writes under the deploy lock (`deploy-run.json`, `build/converge/core/deploy-run.ts`) rather than `/api/health`: the head it converged toward, its exit, its builds' outcome and its gateway follow. A record with no end beside a free lock is a run that died. The DB upgrade adds its step there.
+- The prompt verification: a changed default `prompt` does reach installs that never edited it (the committed `upstream-merge.origin.jsonc` is the default layer, replaced by the merge); an edited prompt is the user's. The release that brings the new step still runs on the old prompt, which the failure wake-up covers.
+- The wake-up keys on "main holds the release but does not serve it" (`releaseAwaitingInstall`), since the gateway's `main-deploy-failed` payload names no commit; `build-failed` must also have failed on a commit holding the release.
+- Left to P6: the `db upgrade --check` pre-check step, the `pg-major-upgrade-failed` wake-up kind, and the update notice line.
+
 **The update notice**
 - The "equin is out of date" row and notification gain one line when the release crosses a Postgres major: *"This update moves your database to PostgreSQL 19 (about a minute offline)."*
 - It is read from the release's declared `PG_MAJOR` against the install's `clusterMajor()`.

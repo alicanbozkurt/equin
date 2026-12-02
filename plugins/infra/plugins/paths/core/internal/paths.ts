@@ -463,6 +463,15 @@ export const worktreeArtifacts = {
   deployLock: (name: Namespace): AppPath =>
     joinAppPath(worktreeDataDir(name), "deploy.lock"),
   /**
+   * What the namespace's newest convergence run did: `deploy-run.json`
+   * (`build/converge`'s `DeployRunRecordSchema`), written by the run under the
+   * deploy lock — when it takes the lock and when it ends. Read by
+   * `./equin await main-deploy`: a record with no end and a free lock is a run
+   * that died. No `<id>` variant: the newest run is the one a waiter asks about.
+   */
+  deployRun: (name: Namespace): AppPath =>
+    joinAppPath(worktreeDataDir(name), "deploy-run.json"),
+  /**
    * An install's request to follow this namespace's build
    * (`install-follow.json`, installer/cli `requestFollow`): written by a fresh
    * install's build step while it waits for the background service's first

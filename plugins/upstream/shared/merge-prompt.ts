@@ -55,6 +55,13 @@ export function upstreamMergeVariables(d: UpstreamUpdates): {
  * them) only for a product decision it cannot infer, or for the one migration
  * case no code edit can resolve. Whether the result lands is the push policy's
  * call; the user lands it from the conversation.
+ *
+ * The agent owns the update until main SERVES it (step 6): after the push it
+ * waits for main's redeploy with `./equin await main-deploy` and checks main's
+ * app, and a failure is its to investigate — main's convergence run happens
+ * after the push with nobody else watching, and on a clone nobody reads its
+ * report. A deploy that fails after the agent ended its turn wakes this
+ * conversation anyway (`machine/internal/deploy-failure-wake.ts`).
  */
 export const UPSTREAM_MERGE_PROMPT = `{{updates}}
 
@@ -111,6 +118,21 @@ Bring it into THIS worktree. You own resolving the merge and proving the merged 
 5. Report what changed — what the release brought in, every conflict you resolved and how,
    and anything that looked off. Then:
    {{pushPolicy}}
+
+6. **The update is yours until main serves it.** Pushing is not the end: main rebuilds and
+   redeploys itself after the push, and nobody else is watching that. Whoever lands the
+   push — you, or the user from this conversation — once it has landed:
+   - Run \`./equin await main-deploy\` in the background (it waits for main's redeploy of the
+     commit you pushed — this worktree's HEAD) and wait for it. Exit 70 means it is still
+     deploying: run it again.
+   - You are done only when it answers ok AND you have opened main's app and checked it
+     works: it loads, the health report has no new attention row, and Debug → Reports holds
+     nothing new since the push.
+   - If it fails (or is blocked), investigate it as your own task — this conversation owns
+     the update until main serves it: read the step and the report it names, find the cause,
+     and fix it in this worktree when the fix is yours to make. Tell the user what failed and
+     what you did, and offer to file the failure as a GitHub issue on the upstream repository
+     with the report attached. Send nothing outside this machine until the user approves it.
 
 Never abandon the merge to make the tree look clean, and never resolve a conflict by
 dropping one side's work wholesale.`;

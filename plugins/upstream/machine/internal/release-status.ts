@@ -89,6 +89,29 @@ async function readReleaseStatus(): Promise<ReleaseStatus> {
 }
 
 /**
+ * The release main holds but does not serve yet — merged into local `main`,
+ * not in the build this backend runs: an update between its push and the
+ * redeploy that installs it. `null` otherwise (behind, installed, no upstream,
+ * never checked). What the deploy-failure wake-up asks: a failed deploy now is
+ * a failed deploy of that update.
+ */
+export async function releaseAwaitingInstall(): Promise<{
+  latest: string;
+  remote: string;
+} | null> {
+  const status = await readReleaseStatus();
+  if (status.kind !== "current" || status.installed) return null;
+  const [row] = await db.select().from(_upstreamReleaseCheck);
+  const remote = row?.remote ?? null;
+  // `current` is read from this row's remote (`readReleaseStatus`).
+  if (remote === null)
+    throw new Error(
+      "upstream release status is current but upstream_release_check names no remote",
+    );
+  return { latest: status.latest, remote };
+}
+
+/**
  * Does this backend serve a build holding the release? Only main installs
  * anything (it rebuilds when `main` moves), so on any other checkout the
  * release in local `main` is all there is to say. A backend that cannot name

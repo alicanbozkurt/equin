@@ -46,6 +46,9 @@ import {
 import { isProcessAlive } from "@plugins/packages/plugins/process-alive/core";
 import { admissionWindowNow } from "@plugins/infra/plugins/host/plugins/host-admission/server";
 
+/** The target that waits on main's deploy of a commit rather than an op here. */
+const MAIN_DEPLOY_TARGET = "main-deploy";
+
 /**
  * How far back a just-finished op still counts as the thing the caller meant.
  *
@@ -193,6 +196,27 @@ const run: CliAction<[string[]], { maxWait?: string; arm?: string }> = async (
   ops,
   opts,
 ) => {
+  // `main-deploy [<sha>]`: not an op of this checkout but main's deploy of a
+  // commit (./main-deploy.ts).
+  if (ops[0] === MAIN_DEPLOY_TARGET) {
+    if (ops.length > 2) {
+      console.error(
+        `\`await ${MAIN_DEPLOY_TARGET}\` takes at most one commit, got: ${ops.slice(1).join(" ")}.`,
+      );
+      process.exit(AWAIT_EXIT.nothing);
+    }
+    if (opts.arm !== undefined) {
+      console.error(
+        `--arm is for an op of this checkout; \`await ${MAIN_DEPLOY_TARGET}\` waits for the push to land instead.`,
+      );
+      process.exit(AWAIT_EXIT.nothing);
+    }
+    const { awaitMainDeploy } = await import("./main-deploy");
+    await awaitMainDeploy(
+      ops[1],
+      seconds(opts.maxWait, 480, "--max-wait") * 1000,
+    );
+  }
   for (const op of ops) {
     if (!isOpKind(op)) {
       console.error(

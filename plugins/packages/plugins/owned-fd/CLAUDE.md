@@ -79,9 +79,9 @@ double close in our own code loud at its source.
     - `openOwnedFd`
     - `openOwnedFdSync`
 - Cross-plugin:
-  - Imported by: 35 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 36 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×15
-    - `framework` ×7
+    - `framework` ×8
     - `packages` ×4
     - `database` ×2
     - `apps/chord/song-index`

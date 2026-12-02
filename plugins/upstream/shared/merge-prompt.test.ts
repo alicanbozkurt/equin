@@ -57,14 +57,24 @@ describe("upstreamMergeVariables", () => {
 });
 
 describe("UPSTREAM_MERGE_PROMPT", () => {
-  test("carries the five steps", () => {
+  test("carries the six steps", () => {
     const text = rendered(base);
     // The mechanical half is one command, not prose the agent re-derives.
     expect(text).toContain("./equin upstream merge");
     expect(text).toContain("./equin build");
     expect(text).toContain("build-status.json");
-    for (const step of ["1.", "2.", "3.", "4.", "5."])
+    for (const step of ["1.", "2.", "3.", "4.", "5.", "6."])
       expect(text).toContain(`\n${step} `);
+  });
+
+  test("owns the update until main serves it", () => {
+    const text = rendered(base);
+    // The push is not the end: the agent waits for main's redeploy and checks it.
+    expect(text).toContain("./equin await main-deploy");
+    expect(text).toContain("Debug → Reports");
+    // A failure upstream is offered, never sent, before the user approves.
+    expect(text).toContain("GitHub issue");
+    expect(text).toContain("until the user approves");
   });
 
   test("concludes the merge through the command, never a raw git commit", () => {

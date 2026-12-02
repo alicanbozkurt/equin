@@ -18350,10 +18350,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `debug/backend-crash.CrashLineSchema`
           - `debug/backend-crash.CrashTailSchema`
-        - Exports (types): `MainDeployFailedPayload`
+        - Exports (types):
+          - `DeployRunEnd`
+          - `DeployRunRecord`
+          - `MainDeployFailedPayload`
+          - `MainDeployReadings`
+          - `MainDeployState`
+          - `MainDeployStep`
         - Exports (values):
+          - `DeployRunRecordSchema`
           - `describeMainDeployFailed`
+          - `MAIN_DEPLOY_FAILURE_REPORTS`
           - `MainDeployFailedPayloadSchema`
+          - `mainDeployState`
       - Cli:
         - Uses: `build/deployment.readServedDeployment`
         - Exports (types):
@@ -18364,7 +18373,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `decideConvergence`
           - `describeNothingToBuild`
       - Cross-plugin:
-        - Imported by: `framework/cli/build`
+        - Imported by:
+          - `framework/cli/await`
+          - `framework/cli/build`
+          - `upstream`
     - **`deployment`** — The client half of the deployment description: `useDeployment()` composes THIS tab's own baked pin in beside the server's two deployable carriers, and `<DeploymentChain/>` renders the four arms — one commit row when converged, the chain with a carrier chip on each carrier's own commit when behind, and the raw pins plus the reason when there is no line to draw. Also eagerly registers the boot-critical build.deployment resource descriptor so boot-snapshot can hydrate it before first paint.
       - Server:
         - Contributes:
@@ -18451,6 +18463,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `build`
           - `build/converge`
+          - `framework/cli/await`
           - `framework/cli/build`
           - `framework/cli/version`
       - Cli:
@@ -35835,6 +35848,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`await`** — `./equin await` — block until this checkout's running op writes its verdict, and print it. Starts nothing; the wake-up becomes a tool result instead of a notification that may never arrive.
           - Cli:
             - Uses:
+              - `build/deployment.readServedDeployment`
               - `debug/profiling/op-log.readOpenWaitInLine`
               - `debug/profiling/op-log.readOpRecords`
               - `infra/file-watcher.watchForCommand`
@@ -44255,8 +44269,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 93 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
-          - `framework` ×17
+        - Imported by: 94 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+          - `framework` ×18
           - `apps` ×15
           - `debug` ×12
           - `infra` ×12
@@ -48983,9 +48997,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `holdParentLifeline`
           - `waitForFlock`
       - Cross-plugin:
-        - Imported by: 32 plugins — full list in [`plugins/packages/plugins/flock/REFERENCE.md`](../plugins/packages/plugins/flock/REFERENCE.md)
+        - Imported by: 33 plugins — full list in [`plugins/packages/plugins/flock/REFERENCE.md`](../plugins/packages/plugins/flock/REFERENCE.md)
           - `infra` ×13
-          - `framework` ×7
+          - `framework` ×8
           - `packages` ×4
           - `database` ×2
           - `apps/chord/song-index`
@@ -49258,9 +49272,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `openOwnedFd`
           - `openOwnedFdSync`
       - Cross-plugin:
-        - Imported by: 35 plugins — full list in [`plugins/packages/plugins/owned-fd/REFERENCE.md`](../plugins/packages/plugins/owned-fd/REFERENCE.md)
+        - Imported by: 36 plugins — full list in [`plugins/packages/plugins/owned-fd/REFERENCE.md`](../plugins/packages/plugins/owned-fd/REFERENCE.md)
           - `infra` ×15
-          - `framework` ×7
+          - `framework` ×8
           - `packages` ×4
           - `database` ×2
           - `apps/chord/song-index`
@@ -50005,9 +50019,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 203 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+        - Imported by: 204 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
           - `infra` ×60
-          - `framework` ×32
+          - `framework` ×33
           - `apps` ×19
           - `debug` ×17
           - `conversations` ×13
@@ -65866,7 +65880,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewCode`
       - `versionSkewExplains`
   - Cross-plugin:
-    - Imported by: 99 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+    - Imported by: 100 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×34
       - `debug` ×23
       - `conversations` ×7
@@ -65885,6 +65899,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `page/place/google`
       - `plugin-meta/plugin-records/write-lost`
       - `stats/scoreboard`
+      - `upstream`
   - Exemptions:
     - Exempts itself from:
       - `networking/no-page-transport` — `web/report.ts` (sanctioned)
@@ -70169,6 +70184,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
               - `tasks/decisions`
               - `tasks/proposals`
+              - `upstream`
           - Core:
             - Exports (types):
               - `AgentLine`
@@ -75470,6 +75486,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `resource.declare` "upstream.publication"
       - `resource.declare` "upstream.publisher-status"
       - `resource.declare` "upstream.release-status"
+      - `report-recorded` "upstream.deploy-failure-wake"
       - `restart-skip.adopted` "whether the served build holds the newest upstream release, and the commit a release would tag"
     - Uses:
       - `config_v2.ConfigV2`
@@ -75492,6 +75509,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `network/live.serveValue`
     - Register:
       - `defineJob('upstream.detect-updates')`
+      - `defineJob('upstream.deploy-failure-wake')`
       - `defineWarmup('upstream.first-check')`
       - `defineAutomation('upstream-merge')`
   - Core:

@@ -211,6 +211,38 @@ the release tag, never `<remote>/main` — builds and checks the app, and lands 
 only as far as Push allows. `no-upstream`, `no-release` and `unreachable` file
 nothing.
 
+## The update agent owns the update until main serves it
+
+Pushing the merge is not the end of an update: main's convergence run rebuilds
+and redeploys it afterwards, with nobody watching, and on a clone nobody reads
+its failure report. So:
+
+- **The prompt's step 6** (`shared/merge-prompt.ts`): once the push lands —
+  whoever lands it — the agent runs `./equin await main-deploy` in the
+  background, then opens main's app and checks it (loads, no new attention row,
+  nothing new in Debug → Reports). A failure is its to investigate; it tells
+  the user and offers to file a GitHub issue upstream, sending nothing until
+  the user approves.
+- **The wake-up** (`machine/internal/deploy-failure-wake.ts`): a
+  `ReportRecorded` listener enqueues a job per unowned report on main; for a
+  failed-deploy kind (`MAIN_DEPLOY_FAILURE_REPORTS`, `build/converge`) while
+  main holds a release it does not serve yet (`releaseAwaitingInstall`) — and,
+  for `build-failed`, the failed commit holds the release — the task about that
+  release gets an event turn with the report (`deliverEventTurn`, reopening a
+  closed conversation). It covers the deploys no agent waits on. Not covered:
+  a failure once the new backend is up (`installed` true — a gateway follow
+  failing after the build deployed), and a report another task already owns
+  (the engine announces only unowned ones); the agent's own await sees the
+  gateway step.
+- **The default prompt reaches every install that never edited it.** The
+  template is the `prompt` field of the automation's config, whose committed
+  default is `config/tasks/automations/upstream-merge.origin.jsonc`; a user who
+  never edited it reads the origin, which the merge of a release replaces. A
+  user who edited the prompt keeps their own (config_v2's merge review shows
+  the new default beside it). The update that brings a new prompt still runs
+  with the old one — the prompt is read when the task is filed — which is what
+  the wake-up covers.
+
 ## Migrations after a merge
 
 Both sides' migrations are published (upstream's on `<remote>/main`, which the
@@ -266,6 +298,7 @@ that cannot run on this database).
     - `resource.declare` "upstream.publication"
     - `resource.declare` "upstream.publisher-status"
     - `resource.declare` "upstream.release-status"
+    - `report-recorded` "upstream.deploy-failure-wake"
     - `restart-skip.adopted` "whether the served build holds the newest upstream release, and the commit a release would tag"
   - Uses:
     - `config_v2.ConfigV2`
@@ -288,6 +321,7 @@ that cannot run on this database).
     - `network/live.serveValue`
   - Register:
     - `defineJob('upstream.detect-updates')`
+    - `defineJob('upstream.deploy-failure-wake')`
     - `defineWarmup('upstream.first-check')`
     - `defineAutomation('upstream-merge')`
 - Core:

@@ -5,6 +5,10 @@ import {
   cutReleaseEndpoint,
 } from "@plugins/upstream/plugins/release/core";
 import { detectUpstreamUpdatesJob } from "./internal/detect-job";
+import {
+  deployFailureWake,
+  deployFailureWakeJob,
+} from "./internal/deploy-failure-wake";
 import { firstUpstreamCheckWarmup } from "./internal/first-check";
 import { handleCheckUpstream } from "./internal/handle-check";
 import { handleCutRelease } from "./internal/handle-cut";
@@ -15,13 +19,14 @@ import { releaseStatusServed } from "./internal/release-status";
 
 export default {
   description:
-    "Upstream releases, desktop-only half: serves the upstream.release-status live value (the last check's answer — upstream's newest release tag — joined with where local main stands against it, re-derived from git whenever a tracked ref moves), the daily upstream.detect-updates job (main only; also enqueued once after boot while no check has ever recorded an answer, so a fresh install does not wait a day) that fetches upstream's main and release tags, records the answer and writes the update reminder notification when one is due (at most every two weeks whichever release it is about, or when the user's snooze ends; never while reminders are off, the release is skipped or an update task exists), POST /api/upstream/check, the same check on request, the upstream.publisher-status live value on the checkout that publishes (main of the canonical repo: its newest release, the commits on main since, and whether the commit main serves can be released — failed, no finished build, already released; a main build in flight holds nothing back, main serves its last green build until the new one is up — read from the served dist and main's build_runs), the upstream.publication live value (what GitHub published of one release tag — its release workflow run and Release, from the events GitHub pushed; no git), POST /api/upstream/release, which runs `./equin version cut` itself (one implementation, every refusal the CLI's), and the Upstream merges automation (upstream-merge; off by default, daily once on): when upstream has cut a release local main does not hold and no merge task is open, it files ONE auto-started task (Upstream category) whose agent runs `./equin upstream merge` (which merges the release tag), builds and checks the app, and lands it only as far as its Push setting allows (never, by default). Every check — job, endpoint, automation — records its answer the same way.",
+    "Upstream releases, desktop-only half: serves the upstream.release-status live value (the last check's answer — upstream's newest release tag — joined with where local main stands against it, re-derived from git whenever a tracked ref moves), the daily upstream.detect-updates job (main only; also enqueued once after boot while no check has ever recorded an answer, so a fresh install does not wait a day) that fetches upstream's main and release tags, records the answer and writes the update reminder notification when one is due (at most every two weeks whichever release it is about, or when the user's snooze ends; never while reminders are off, the release is skipped or an update task exists), POST /api/upstream/check, the same check on request, the upstream.publisher-status live value on the checkout that publishes (main of the canonical repo: its newest release, the commits on main since, and whether the commit main serves can be released — failed, no finished build, already released; a main build in flight holds nothing back, main serves its last green build until the new one is up — read from the served dist and main's build_runs), the upstream.publication live value (what GitHub published of one release tag — its release workflow run and Release, from the events GitHub pushed; no git), POST /api/upstream/release, which runs `./equin version cut` itself (one implementation, every refusal the CLI's), and the Upstream merges automation (upstream-merge; off by default, daily once on): when upstream has cut a release local main does not hold and no merge task is open, it files ONE auto-started task (Upstream category) whose agent runs `./equin upstream merge` (which merges the release tag), builds and checks the app, and lands it only as far as its Push setting allows (never, by default). Every check — job, endpoint, automation — records its answer the same way. A failed deploy of main while it holds a merged release it does not serve yet (main-deploy-failed, build-failed on a commit holding the release, gateway-restart-failed) wakes that update task's conversation with the report (reopening it if closed): the update is the agent's until main serves it.",
   httpRoutes: {
     [checkUpstreamEndpoint.route]: handleCheckUpstream,
     [cutReleaseEndpoint.route]: handleCutRelease,
   },
   contributions: [
     ...releaseStatusServed.declare,
+    deployFailureWake,
     ...publisherStatusServed.declare,
     ...publicationServed.declare,
     // A deploy adopted without a restart moves the commit this backend
@@ -37,6 +42,7 @@ export default {
   ],
   register: [
     detectUpstreamUpdatesJob,
+    deployFailureWakeJob,
     firstUpstreamCheckWarmup,
     upstreamMergeAutomation,
   ],
