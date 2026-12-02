@@ -269,3 +269,43 @@ describe("a backend that is not a tag tree", () => {
     );
   });
 });
+
+describe("a name typed in place is a path (rename)", () => {
+  const renameField = () => screen.getByRole("textbox", { name: "Tag name" });
+  // A double-click whose first click landed on the row opens its rename.
+  const openRename = (name: string) => {
+    fireEvent.click(screen.getByText(name), { detail: 1 });
+    fireEvent.doubleClick(screen.getByText(name));
+  };
+
+  it("theme → app/theme nests it under app; the field says where it goes", async () => {
+    const { writes: w } = renderPanel();
+    openRename("theme");
+    fireEvent.change(renameField(), { target: { value: "app/theme" } });
+    expect(screen.getByText("Goes in app")).toBeTruthy();
+    fireEvent.keyDown(renameField(), { key: "Enter" });
+    await vi.waitFor(() =>
+      expect(w.move).toHaveBeenCalledWith("theme", {
+        parentId: "app",
+        targetId: null,
+        zone: "after",
+      }),
+    );
+    expect(w.createPath).not.toHaveBeenCalled();
+    expect(w.update).not.toHaveBeenCalled();
+  });
+
+  it("a name the backend would refuse is said in the field, and Enter keeps it open", () => {
+    const { writes: w } = renderPanel();
+    openRename("theme");
+    fireEvent.change(renameField(), { target: { value: "infra" } });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "“infra” already exists at the top level",
+    );
+    expect(renameField().getAttribute("aria-invalid")).toBe("true");
+    fireEvent.keyDown(renameField(), { key: "Enter" });
+    expect(renameField()).toBeTruthy();
+    expect(w.update).not.toHaveBeenCalled();
+    expect(w.move).not.toHaveBeenCalled();
+  });
+});

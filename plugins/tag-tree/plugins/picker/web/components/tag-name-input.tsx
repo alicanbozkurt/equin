@@ -1,26 +1,44 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Input } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { focusElement } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
+
+/** What the field says under the text as it is typed. */
+export interface TagNameNote {
+  /** Why the backend would refuse it: Enter keeps the field open, blur reverts. */
+  error: string | null;
+  /** Where it lands, when that is not where it is ("Goes in yy — creates yy"). */
+  hint: string | null;
+}
 
 /**
  * A tag's name typed in place (a rename, or a new tag's draft row): focused
  * and selected on mount; Enter or blur commits the trimmed text, Escape
  * commits `initial` (a revert — for a draft, the blank that discards it). The
- * caller decides what blank or unchanged means. The row's own gestures (pick,
- * drag, open) never see the input's clicks and keys.
+ * caller decides what blank or unchanged means. `note` reads the text as it
+ * is typed: an error is shown in the field and never committed (Enter keeps
+ * the field open, blur reverts), a hint is shown under it. The row's own
+ * gestures (pick, drag, open) never see the input's clicks and keys.
  */
 export function TagNameInput({
   initial,
   placeholder,
+  note,
   onCommit,
 }: {
   initial: string;
   placeholder: string;
+  note(text: string): TagNameNote;
   onCommit(name: string): void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
+  const noteId = useId();
+  const [text, setText] = useState(initial);
+  const { error, hint } = note(text);
   useEffect(() => {
     focusElement(ref.current, { reveal: false });
     ref.current?.select();
@@ -30,25 +48,49 @@ export function TagNameInput({
     done.current = true;
     onCommit(name.trim());
   };
+  const message = error ?? hint;
   return (
-    <Input
-      ref={ref}
-      keep={transient("a name typed in place: committed on Enter or blur")}
-      defaultValue={initial}
-      placeholder={placeholder}
-      aria-label={placeholder}
-      onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter") commit(e.currentTarget.value);
-        if (e.key === "Escape") {
-          e.preventDefault();
-          commit(initial);
+    <Stack direction="col" gap="none" className={fillClasses("x")}>
+      <Input
+        ref={ref}
+        keep={transient("a name typed in place: committed on Enter or blur")}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        aria-invalid={error !== null || undefined}
+        aria-describedby={message === null ? undefined : noteId}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter" && note(e.currentTarget.value).error === null) {
+            commit(e.currentTarget.value);
+          }
+          if (e.key === "Escape") {
+            e.preventDefault();
+            commit(initial);
+          }
+        }}
+        onBlur={(e) =>
+          commit(
+            note(e.currentTarget.value).error === null
+              ? e.currentTarget.value
+              : initial,
+          )
         }
-      }}
-      onBlur={(e) => commit(e.currentTarget.value)}
-    />
+      />
+      {message === null ? null : (
+        <Text
+          id={noteId}
+          role={error === null ? undefined : "alert"}
+          variant="caption"
+          tone={error === null ? "muted" : "destructive"}
+        >
+          {message}
+        </Text>
+      )}
+    </Stack>
   );
 }

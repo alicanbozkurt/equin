@@ -2,12 +2,32 @@
 // "Create a / b / c" and how the server's createPath walks the tree. One
 // implementation for both, so the preview names exactly what the server makes.
 
+import { z } from "zod";
 import { flattenTagTree, type NamedTagNode } from "./tree";
+
+/** What separates a typed path's levels: "app / website" is website under app. */
+export const TAG_PATH_SEPARATOR = "/";
+
+/**
+ * One tag's own name — the ONE rule every tag tree's writes and the picker's
+ * name fields share: trimmed, not blank, and no {@link TAG_PATH_SEPARATOR}
+ * (a "/" says "nest under", so a name holding one could never be found by its
+ * path). A typed "a / b" is a path: the picker splits it (`parseTagPath`),
+ * nests the tag under "a" and names it "b" — never sends it as one name.
+ */
+export const TagNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (n) => !n.includes(TAG_PATH_SEPARATOR),
+    `a name may not contain ${TAG_PATH_SEPARATOR} — it separates a path's levels`,
+  );
 
 /** The segments of a typed path: split on "/", each trimmed, empties dropped. */
 export function parseTagPath(input: string): string[] {
   return input
-    .split("/")
+    .split(TAG_PATH_SEPARATOR)
     .map((s) => s.trim())
     .filter((s) => s !== "");
 }

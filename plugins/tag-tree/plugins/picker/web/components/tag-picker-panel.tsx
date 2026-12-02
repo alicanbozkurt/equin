@@ -39,7 +39,12 @@ import {
   type TagPickerRow,
   type TagPickerWrites,
 } from "../internal/types";
-import { TagNameInput } from "./tag-name-input";
+import { TagNameInput, type TagNameNote } from "./tag-name-input";
+import {
+  applyCreate,
+  applyRename,
+  planNameEntry,
+} from "../internal/name-entry";
 import { TagRowMenu } from "./tag-row-menu";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 
@@ -152,26 +157,51 @@ export function TagPickerPanel<Row extends TagPickerRow>({
     }
   }, []);
 
+  // A typed name is a path, as Gmail writes a nested label: "yy / xxx"
+  // names the tag "xxx" under "yy" (made if missing) — planned once, read by
+  // the field as it is typed (what would be refused, where it lands) and by
+  // the commit.
+  const planName = useCallback(
+    (text: string, renaming: Row | null, parentId: string | null) =>
+      planNameEntry(text, { tags, renaming, parentId, noun }),
+    [tags, noun],
+  );
+  const noteName = useCallback(
+    (
+      text: string,
+      renaming: Row | null,
+      parentId: string | null,
+    ): TagNameNote => {
+      const entry = planName(text, renaming, parentId);
+      return entry.kind === "invalid"
+        ? { error: entry.reason, hint: null }
+        : { error: null, hint: entry.kind === "ok" ? entry.hint : null };
+    },
+    [planName],
+  );
+
   const commitDraft = useCallback(
     (name: string) => {
       const parentId = draftParent ?? null;
       setDraftParent(undefined);
-      if (name === "" || writes === undefined) return;
-      fireWrite(writes.create({ name, parentId }));
+      if (writes === undefined) return;
+      const entry = planName(name, null, parentId);
+      if (entry.kind !== "ok") return;
+      fireWrite(applyCreate(entry, writes));
     },
-    [draftParent, writes],
+    [draftParent, writes, planName],
   );
 
   const commitRename = useCallback(
     (id: string, name: string) => {
       setRenamingId(null);
       const tag = tags.find((t) => t.id === id);
-      if (!tag || name === "" || name === tag.name || writes === undefined) {
-        return;
-      }
-      fireWrite(writes.update(id, { name }));
+      if (!tag || writes === undefined) return;
+      const entry = planName(name, tag, tag.parentId);
+      if (entry.kind !== "ok") return;
+      fireWrite(applyRename(tag, entry, writes));
     },
-    [tags, writes],
+    [tags, writes, planName],
   );
 
   const createPath = useCallback(
@@ -258,6 +288,7 @@ export function TagPickerPanel<Row extends TagPickerRow>({
               onPick={onPick}
               onAddChild={openDraft}
               onRename={setRenamingId}
+              noteName={noteName}
               onCommitDraft={commitDraft}
               onCommitRename={commitRename}
             />
@@ -367,6 +398,11 @@ interface TagTreeBodyProps<Row extends TagPickerRow> {
   onPick(tagId: string): void;
   onAddChild(parentId: string): void;
   onRename(id: string): void;
+  noteName(
+    text: string,
+    renaming: Row | null,
+    parentId: string | null,
+  ): TagNameNote;
   onCommitDraft(name: string): void;
   onCommitRename(id: string, name: string): void;
 }
@@ -392,6 +428,7 @@ function TagTreeBody<Row extends TagPickerRow>({
   onPick,
   onAddChild,
   onRename,
+  noteName,
   onCommitDraft,
   onCommitRename,
 }: TagTreeBodyProps<Row>) {
@@ -474,6 +511,7 @@ function TagTreeBody<Row extends TagPickerRow>({
                 key={line.node.id}
                 depth={line.depth}
                 noun={noun}
+                note={(text) => noteName(text, null, line.node.parentId)}
                 onCommit={onCommitDraft}
               />
             ) : (
@@ -498,6 +536,7 @@ function TagTreeBody<Row extends TagPickerRow>({
                 menuExtra={rowMenuExtra?.(line.node.tag)}
                 onAddChild={onAddChild}
                 onRename={onRename}
+                noteName={noteName}
                 onCommitRename={onCommitRename}
               />
             ),
@@ -551,6 +590,7 @@ function TagTreeRow<Row extends TagPickerRow>({
   menuExtra,
   onAddChild,
   onRename,
+  noteName,
   onCommitRename,
 }: {
   node: Parameters<typeof useTreeRow<PickerRow<Row>>>[0];
@@ -572,6 +612,11 @@ function TagTreeRow<Row extends TagPickerRow>({
   menuExtra: ReactNode;
   onAddChild(parentId: string): void;
   onRename(id: string): void;
+  noteName(
+    text: string,
+    renaming: Row | null,
+    parentId: string | null,
+  ): TagNameNote;
   onCommitRename(id: string, name: string): void;
 }) {
   const controls = useTreeRow(node);
@@ -653,6 +698,7 @@ function TagTreeRow<Row extends TagPickerRow>({
           <TagNameInput
             initial={tag.name}
             placeholder={nameHint(noun, tag.parentId !== null)}
+            note={(text) => noteName(text, tag, tag.parentId)}
             onCommit={(name) => onCommitRename(tag.id, name)}
           />
         ) : (
@@ -678,10 +724,12 @@ function TagTreeRow<Row extends TagPickerRow>({
 function DraftRow({
   depth,
   noun,
+  note,
   onCommit,
 }: {
   depth: number;
   noun: string;
+  note(text: string): TagNameNote;
   onCommit(name: string): void;
 }) {
   return (
@@ -691,6 +739,7 @@ function DraftRow({
         <TagNameInput
           initial=""
           placeholder={nameHint(noun, depth > 0)}
+          note={note}
           onCommit={onCommit}
         />
       </Fill>

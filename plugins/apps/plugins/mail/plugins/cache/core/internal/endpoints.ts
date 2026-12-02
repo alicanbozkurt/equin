@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
+import { TagNameSchema } from "@plugins/tag-tree/plugins/engine/core";
 import { MailOpUndoSchema, MailThreadOpSchema } from "./ops";
 
 // Triage and label writes (design §6). Reads are live (`mail.threads`,
@@ -20,12 +21,10 @@ export const applyMailThreadOp = defineEndpoint({
   response: z.object({ undo: z.array(MailOpUndoSchema) }),
 });
 
-const LabelNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(225)
-  .refine((n) => !n.includes("/"), "a label name may not contain /");
+// One label's own name: the tag trees' rule (no "/" — on Gmail's side a "/"
+// in a full name IS the nesting, so a typed "yy/xxx" reaches here split: a
+// move under "yy", then this name), under Gmail's length cap.
+const LabelNameSchema = TagNameSchema.pipe(z.string().max(225));
 
 /**
  * A label: at a `/`-separated path (each missing level made — the search's

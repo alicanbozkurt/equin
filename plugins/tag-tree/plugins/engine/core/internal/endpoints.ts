@@ -3,13 +3,12 @@ import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { SavedSymbolNameSchema } from "@plugins/ui/plugins/icons/plugins/saved-names/core";
 import { CHILD_COLOR_MODES } from "./fields";
 import { HexColorSchema } from "./schema";
+import { TagNameSchema } from "./path";
 
 // The ONE endpoint set every tag tree is written through, keyed by the tree's
 // id (`:tree`): the server resolves it against the registered trees
 // (`TagTrees.Tree`). Rows reach clients only through the tree's live
 // collection, which every write here reaches through the change feed.
-
-const TagNameSchema = z.string().trim().min(1);
 
 /**
  * A tree's own extra fields a client may set (Places' Google types): checked

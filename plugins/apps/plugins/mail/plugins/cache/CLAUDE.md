@@ -472,7 +472,11 @@ message processed once by an AI model").
   /api/mail/labels/:id` (its sub-labels move up) — each through the
   provider, then the mailboxes relisted. A provider's `MailRefusedError` (a
   name taken, a move under itself, a colour off the palette) is a 400. Not
-  optimistic: the tag picker shows the relisted tree. The account status
+  optimistic: the tag picker shows the relisted tree. A label's own name
+  is the tag trees' `TagNameSchema` (no "/") under Gmail's 225 cap: a typed
+  "yy/xxx" in the picker's rename field arrives split — "yy" made if missing,
+  the name, then a move under it (tag-tree/picker) — so Gmail ends up holding
+  the full name "yy/xxx", the way it nests. The account status
   carries the provider's `mailboxColors` for the picker's palette.
 - **Done all** is an ordinary `apply` of the ids the list has drawn (the
   threads list, `doneAllTarget`): the cache has no op over a range of a
@@ -615,7 +619,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `PATCH /api/mail/labels/:id`
     - `DELETE /api/mail/labels/:id`
 - Core:
-  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/mail/provider` ×6
     - `network/live/filter` ×5
     - `network/live` ×3
@@ -630,6 +634,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `fields/string-list/config.stringListField`
     - `fields.nullable`
     - `infra/endpoints.defineEndpoint`
+    - `tag-tree/engine.TagNameSchema`
   - Exports (types):
     - `MailAccountStatus`
     - `MailDerivedRow`

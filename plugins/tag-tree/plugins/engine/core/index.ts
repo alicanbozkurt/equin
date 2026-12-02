@@ -38,7 +38,12 @@ export {
   wouldCycle,
 } from "./internal/tree";
 export type { NamedTagNode, TagNode, TagTreeEntry } from "./internal/tree";
-export { parseTagPath, resolveTagPath } from "./internal/path";
+export {
+  parseTagPath,
+  resolveTagPath,
+  TAG_PATH_SEPARATOR,
+  TagNameSchema,
+} from "./internal/path";
 export type { ResolvedTagSegment } from "./internal/path";
 export {
   CreateTagBodySchema,

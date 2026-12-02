@@ -104,11 +104,13 @@
     - `resolveTagPath`
     - `rolledUpTagCounts`
     - `TAG_PALETTE`
+    - `TAG_PATH_SEPARATOR`
     - `TAG_TREE_BASE_KEYS`
     - `TAG_TREE_MAX`
     - `tagColor`
     - `tagDescendants`
     - `tagFieldOptions`
+    - `TagNameSchema`
     - `tagPath`
     - `tagPathLabel`
     - `TagRowSchema`
@@ -120,6 +122,7 @@
 - Cross-plugin:
   - Imported by:
     - `apps-core/app-category`
+    - `apps/mail/cache`
     - `apps/mail/threads`
     - `apps/places/fixtures`
     - `apps/places/places-core`

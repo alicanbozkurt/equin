@@ -7660,7 +7660,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PATCH /api/mail/labels/:id`
               - `DELETE /api/mail/labels/:id`
           - Core:
-            - Uses: 27 symbols — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
+            - Uses: 28 symbols — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
               - `apps/mail/provider` ×6
               - `network/live/filter` ×5
               - `network/live` ×3
@@ -7675,6 +7675,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `fields/string-list/config.stringListField`
               - `fields.nullable`
               - `infra/endpoints.defineEndpoint`
+              - `tag-tree/engine.TagNameSchema`
             - Exports (types):
               - `MailAccountStatus`
               - `MailDerivedRow`
@@ -69036,11 +69037,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resolveTagPath`
           - `rolledUpTagCounts`
           - `TAG_PALETTE`
+          - `TAG_PATH_SEPARATOR`
           - `TAG_TREE_BASE_KEYS`
           - `TAG_TREE_MAX`
           - `tagColor`
           - `tagDescendants`
           - `tagFieldOptions`
+          - `TagNameSchema`
           - `tagPath`
           - `tagPathLabel`
           - `TagRowSchema`
@@ -69052,6 +69055,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `apps-core/app-category`
+          - `apps/mail/cache`
           - `apps/mail/threads`
           - `apps/places/fixtures`
           - `apps/places/places-core`
@@ -69061,16 +69065,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tag-tree/picker`
     - **`picker`** — The shared tag picker: TagPickerPanel (pure — search or create a typed path, the foldable tree with rolled-up counts, inline create and rename, a ⋯ menu to recolour, nest out and delete, whole-row drag to reorder and nest), TagPickerPopover wiring it to a declared tree or to any other backend (a TagPickerSource: rows, writes, and the TagPickerAbilities it has — manual order, icons, shading, its colour palette, clearing a colour — so the picker offers only what the backend can do; without writes the panel is a read-only picking tree), the TagPathChip header chip and TagMark.
       - Web:
-        - Uses: 35 symbols — full list in [`plugins/tag-tree/plugins/picker/REFERENCE.md`](../plugins/tag-tree/plugins/picker/REFERENCE.md)
+        - Uses: 36 symbols — full list in [`plugins/tag-tree/plugins/picker/REFERENCE.md`](../plugins/tag-tree/plugins/picker/REFERENCE.md)
           - `primitives/css/ui-kit` ×9
           - `primitives/tree` ×5
           - `primitives/css/control-panel` ×2
+          - `primitives/css/fill` ×2
           - `primitives/css/spacing` ×2
           - `tag-tree/engine` ×2
           - `infra/endpoints.EndpointError`
           - `network/live/live-state.mapResource`
           - `primitives/css/center.Center`
-          - `primitives/css/fill.Fill`
           - `primitives/css/grid.Grid`
           - `primitives/css/line.Line`
           - `primitives/css/text.Text`

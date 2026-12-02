@@ -6,16 +6,16 @@
 
 - Description: The shared tag picker: TagPickerPanel (pure — search or create a typed path, the foldable tree with rolled-up counts, inline create and rename, a ⋯ menu to recolour, nest out and delete, whole-row drag to reorder and nest), TagPickerPopover wiring it to a declared tree or to any other backend (a TagPickerSource: rows, writes, and the TagPickerAbilities it has — manual order, icons, shading, its colour palette, clearing a colour — so the picker offers only what the backend can do; without writes the panel is a read-only picking tree), the TagPathChip header chip and TagMark.
 - Web:
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×9
     - `primitives/tree` ×5
     - `primitives/css/control-panel` ×2
+    - `primitives/css/fill` ×2
     - `primitives/css/spacing` ×2
     - `tag-tree/engine` ×2
     - `infra/endpoints.EndpointError`
     - `network/live/live-state.mapResource`
     - `primitives/css/center.Center`
-    - `primitives/css/fill.Fill`
     - `primitives/css/grid.Grid`
     - `primitives/css/line.Line`
     - `primitives/css/text.Text`
@@ -79,6 +79,21 @@ Pure: the rows and the writes in, picks out. An empty query is the foldable
 tree (hover ＋ and ⋯, double-click to rename, drag to reorder or nest, "New
 tag" at the foot); a query lists every tag whose path holds it and offers to
 create the typed path.
+
+**A name typed in place is a path** (the rename field and the new tag's
+draft row — `internal/name-entry.ts`), the way Gmail writes a nested label:
+"yy / xxx" names the tag "xxx" and puts it under "yy", starting at the tag's
+own parent, walked by id — each missing level made (`create`, one under the
+next), an existing one reused; then the tag renamed where it is, then moved
+(Gmail will not move a label whose legacy name holds a "/" until it is
+renamed). Text left as the name the tag has is nothing, so a legacy "a/b"
+is never re-read as a path on Escape or blur. A tag's own name never holds a "/": the engine's
+`TagNameSchema` (core) refuses it, the one rule every tree's writes and Mail's
+label writes share. The field reads its plan as it is typed: where it lands
+("Goes in yy — creates yy") under the text, and what the backend would refuse
+(a name taken where it lands or, renamed first, where it is; a tag inside
+itself) in the destructive tone,
+`aria-invalid` — Enter keeps the field open, blur reverts.
 
 The ⋯ menu (`TagRowMenu`): Rename · Add sub-tag · Icon… (the Material
 Symbols picker, in a control panel anchored on the ⋯ as the menu closes) ·
