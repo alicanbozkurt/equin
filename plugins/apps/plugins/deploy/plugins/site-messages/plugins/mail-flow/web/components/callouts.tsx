@@ -4,11 +4,9 @@ import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/w
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { NewTabButton } from "@plugins/primitives/plugins/link-gesture/plugins/new-tab/web";
-import { useFetchEndpoint } from "@plugins/infra/plugins/endpoints/web";
+import { CheckAgain } from "./check-again";
 import {
-  checkSiteMailRoutingEndpoint,
   SITE_MAIL_TODAY,
   siteMailFlowState,
   type SiteMailFlowState,
@@ -65,28 +63,16 @@ function Open({ href, label }: { href: string; label: string }) {
   );
 }
 
-/** Check the domain's MX and Email Routing again, now. */
-function CheckNow() {
-  const fetchEndpoint = useFetchEndpoint();
-  return (
-    <Button
-      variant="outline"
-      onClick={() => fetchEndpoint(checkSiteMailRoutingEndpoint, {}, {})}
-    >
-      Check now
-    </Button>
-  );
-}
-
 /** The site step: visitors who wrote and were not told. */
 export function SiteCalloutView({ site }: { site: Site | null }) {
   if (site === null) return null;
   if (site.notify.problems + site.notify.delayed === 0) {
     return (
-      <Lines>
+      <Lines fixes={<CheckAgain />}>
         <Line>
           <strong>The site stopped sending its mail check.</strong> The box may
-          be down, or its job queue stuck: open the site in Deploy.
+          be down, its job queue stuck, or the link to it lost: open the site in
+          Deploy.
         </Line>
       </Lines>
     );
@@ -107,20 +93,25 @@ export function ResendCalloutView({ site }: { site: Site | null }) {
   if (site == null || s == null) return null;
   if (s.sendState === "not-configured") {
     return (
-      <Line>
-        <strong>The site has no Resend key.</strong> Set and approve
-        RESEND_API_KEY in Deploy → the site → Secrets, then deploy.
-      </Line>
+      <Lines fixes={<CheckAgain />}>
+        <Line>
+          <strong>The site has no Resend key.</strong> Set and approve
+          RESEND_API_KEY in Deploy → the site → Secrets, then deploy.
+        </Line>
+      </Lines>
     );
   }
   if (s.sendState === "failed") {
     return (
       <Lines
         fixes={
-          <Open
-            href="https://resend.com/api-keys"
-            label="Open Resend API keys"
-          />
+          <>
+            <Open
+              href="https://resend.com/api-keys"
+              label="Open Resend API keys"
+            />
+            <CheckAgain />
+          </>
         }
       >
         <Line>
@@ -133,7 +124,12 @@ export function ResendCalloutView({ site }: { site: Site | null }) {
     case "suppressed":
       return (
         <Lines
-          fixes={<Open href="https://resend.com/emails" label="Open Resend" />}
+          fixes={
+            <>
+              <Open href="https://resend.com/emails" label="Open Resend" />
+              <CheckAgain />
+            </>
+          }
         >
           <Line>
             <strong>Resend won't send to {site.contact} any more.</strong> It
@@ -148,7 +144,12 @@ export function ResendCalloutView({ site }: { site: Site | null }) {
     case "complained":
       return (
         <Lines
-          fixes={<Open href="https://resend.com/emails" label="Open Resend" />}
+          fixes={
+            <>
+              <Open href="https://resend.com/emails" label="Open Resend" />
+              <CheckAgain />
+            </>
+          }
         >
           <Line>
             <strong>
@@ -173,7 +174,12 @@ export function ResendCalloutView({ site }: { site: Site | null }) {
     case "delayed":
       return (
         <Lines
-          fixes={<Open href="https://resend.com/emails" label="Open Resend" />}
+          fixes={
+            <>
+              <Open href="https://resend.com/emails" label="Open Resend" />
+              <CheckAgain />
+            </>
+          }
         >
           <Line>
             <strong>The receiving server is turning mail away for now.</strong>{" "}
@@ -202,7 +208,7 @@ export function MxCalloutView({ site }: { site: Site | null }) {
             href={dash(domain, "dns/records")}
             label="Open Cloudflare DNS"
           />
-          <CheckNow />
+          <CheckAgain />
         </>
       }
     >
@@ -245,7 +251,7 @@ export function RoutingCalloutView({ site }: { site: Site | null }) {
             href={dash(domain, "email/routing/routes")}
             label="Open Cloudflare Email Routing"
           />
-          <CheckNow />
+          <CheckAgain />
         </>
       }
     >
@@ -274,10 +280,13 @@ export function GmailCalloutView({ site }: { site: Site | null }) {
     return (
       <Lines
         fixes={
-          <Open
-            href="https://mail.google.com/mail/u/0/#settings/filters"
-            label="Open Gmail filters"
-          />
+          <>
+            <Open
+              href="https://mail.google.com/mail/u/0/#settings/filters"
+              label="Open Gmail filters"
+            />
+            <CheckAgain />
+          </>
         }
       >
         <Line>
@@ -291,7 +300,7 @@ export function GmailCalloutView({ site }: { site: Site | null }) {
     );
   }
   return (
-    <Lines fixes={<CheckNow />}>
+    <Lines fixes={<CheckAgain />}>
       <Line>
         <strong>The mail check never arrived.</strong> If Resend says it was
         delivered, the server it reached took it and dropped it: check where the

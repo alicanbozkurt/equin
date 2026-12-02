@@ -11,7 +11,8 @@ prototype proto-1796061481-ghcf57?direction=flow.
   owner. Today: `apps/mail/cache` (the Mail app) and
   `apps/deploy/site-messages/mail-flow` (the other five).
 - **Verdicts** (`EmailHopStatus`): `absent` (not on this host's path — not
-  drawn), `pending` (not known yet, pulsing), `unknown` (unreadable now:
+  drawn), `pending` (not known yet, pulsing; an optional `note` says what is
+  being checked and becomes the row's line), `unknown` (unreadable now:
   grey, never green), or a level with its `note`, the row's `summary` when
   this step explains it, and `impact` (who it affects).
 - **`emailFlow(steps)`** (pure, `core`): the rail is green up to the first

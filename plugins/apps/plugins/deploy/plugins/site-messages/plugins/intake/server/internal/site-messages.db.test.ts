@@ -21,6 +21,8 @@ import type {
 } from "@plugins/integrations/plugins/resend/server";
 import { CANARY_SUBJECT_PREFIX } from "../../core/internal/mail-send";
 import {
+  MAIL_CHECKS_PER_DAY_MAX,
+  siteMailSendIdKind,
   SPAM_RETENTION_DAYS,
   canarySendIdOfSubject,
   SiteMessageBodySchema,
@@ -35,7 +37,11 @@ import {
 import { recordSiteMessage, type IntakeContext } from "./intake";
 import { DAILY_EMAIL_CAP, notifySiteMessage, type NotifyDeps } from "./notify";
 import { SPAM_ONLY } from "./retention";
-import { checkSiteMail, type MailCheckDeps } from "./mail-sends";
+import {
+  checkSiteMail,
+  mailCheckAskDecision,
+  type MailCheckDeps,
+} from "./mail-sends";
 import { handleResendEvent } from "./resend-events";
 import { svixSignature } from "./svix";
 import { siteMailSends, siteMessages } from "./tables";
@@ -651,5 +657,81 @@ describe("spam retention", () => {
       ["accepted", old.toISOString()],
       ["spam", NOW.toISOString()],
     ]);
+  });
+});
+
+describe("a mail check asked for now", () => {
+  const MIN = 60 * 1000;
+  async function canary(
+    agoMs: number,
+    sendState: "pending" | "sent" | "failed" = "sent",
+  ) {
+    await t.db.insert(siteMailSends).values({
+      id: siteMailSendIdKind.mint(),
+      purpose: "canary",
+      createdAt: new Date(NOW.getTime() - agoMs),
+      sendState,
+    });
+  }
+
+  test("starts when no check was ever sent", async () => {
+    expect(await mailCheckAskDecision(t.db, NOW)).toEqual({
+      kind: "started",
+      at: NOW.toISOString(),
+    });
+  });
+
+  test("starts once the newest check is past the cooldown", async () => {
+    await canary(3 * MIN);
+    expect(await mailCheckAskDecision(t.db, NOW)).toEqual({
+      kind: "started",
+      at: NOW.toISOString(),
+    });
+  });
+
+  test("refused while one is being sent", async () => {
+    await canary(5 * MIN, "pending");
+    expect(await mailCheckAskDecision(t.db, NOW)).toEqual({
+      kind: "in-flight",
+      since: new Date(NOW.getTime() - 5 * MIN).toISOString(),
+    });
+  });
+
+  test("a pending check left by a dead run no longer counts as in flight", async () => {
+    await canary(30 * MIN, "pending");
+    expect((await mailCheckAskDecision(t.db, NOW)).kind).toBe("started");
+  });
+
+  test("refused within 2 min of the newest, a failed one included", async () => {
+    await canary(30 * 1000, "failed");
+    expect(await mailCheckAskDecision(t.db, NOW)).toEqual({
+      kind: "cooldown",
+      until: new Date(NOW.getTime() + 90 * 1000).toISOString(),
+    });
+  });
+
+  test("refused past the daily cap, until the oldest leaves the window", async () => {
+    for (let i = 0; i < MAIL_CHECKS_PER_DAY_MAX; i++)
+      await canary((i + 3) * 10 * MIN);
+    const oldest = (MAIL_CHECKS_PER_DAY_MAX + 2) * 10 * MIN;
+    expect(await mailCheckAskDecision(t.db, NOW)).toEqual({
+      kind: "daily-cap",
+      until: new Date(NOW.getTime() - oldest + 24 * 60 * MIN).toISOString(),
+    });
+  });
+
+  test("notifications are not counted", async () => {
+    for (let i = 0; i < MAIL_CHECKS_PER_DAY_MAX; i++) {
+      await t.db.insert(siteMailSends).values({
+        id: siteMailSendIdKind.mint(),
+        purpose: "notify",
+        createdAt: new Date(NOW.getTime() - (i + 3) * MIN),
+        sendState: "sent",
+      });
+    }
+    expect(await mailCheckAskDecision(t.db, NOW)).toEqual({
+      kind: "started",
+      at: NOW.toISOString(),
+    });
   });
 });

@@ -38,3 +38,11 @@ export {
   SITE_MAIL_SENDS_MIRROR_SET_ID,
   SITE_MESSAGES_MIRROR_SET_ID,
 } from "./internal/mirror-set";
+export {
+  MAIL_CHECK_ASK_COOLDOWN_MS,
+  MAIL_CHECKS_PER_DAY_MAX,
+  MAIL_CHECK_PENDING_MAX_MS,
+  MailCheckAskAnswerSchema,
+  askMailCheckEndpoint,
+} from "./internal/mail-check-ask";
+export type { MailCheckAskAnswer } from "./internal/mail-check-ask";

@@ -196,3 +196,141 @@ describe("time moves the steps", () => {
     ]);
   });
 });
+
+describe("Check again: a check asked for after a fix", () => {
+  test("asked: every step it re-checks pends; the old Spam verdict is not shown", () => {
+    expect(levels("asked")).toEqual({
+      site: "pending",
+      resend: "pending",
+      mx: "ok",
+      routing: "ok",
+      gmail: "pending",
+      mailapp: "ok",
+    });
+    const { flow, lead } = flowOf("asked");
+    expect(flow.status).toEqual({
+      state: "unknown",
+      summary: "Checking again — waiting for the site to send it",
+    });
+    expect(lead).toBe("checking again — asked 16:19");
+    expect(
+      siteMailHops(factsOf("asked").site, factsOf("asked").mail, NOW, clock)
+        .checking,
+    ).toBe(true);
+  });
+
+  test("asked: routing facts older than the ask pend too", () => {
+    const f = factsOf("asked");
+    const site = f.site as Extract<typeof f.site, { kind: "site" }>;
+    const old = {
+      ...site,
+      routing: {
+        ...site.routing!,
+        checkedAt: new Date(NOW - 60 * 60_000).toISOString(),
+      },
+    };
+    const { hops } = siteMailHops(old, f.mail, NOW, clock);
+    expect([hops.mx.level, hops.routing.level]).toEqual(["pending", "pending"]);
+  });
+
+  test("rechecking: Resend delivered it; Gmail checks again, then the arrival answers", () => {
+    expect(levels("rechecking")).toMatchObject({
+      resend: "ok",
+      gmail: "pending",
+    });
+    expect(flowOf("rechecking").hops.gmail).toEqual({
+      level: "pending",
+      note: "Checking again — sent 16:19",
+    });
+    const f = factsOf("rechecking");
+    const site = f.site as Extract<typeof f.site, { kind: "site" }>;
+    const seen = {
+      ...site.canaries[0]!,
+      arrival: {
+        mailbox: "inbox" as const,
+        seenAt: new Date(NOW).toISOString(),
+      },
+    };
+    const arrived = {
+      ...site,
+      canaries: [seen, ...site.canaries.slice(1)],
+      ask: { askedAt: site.ask!.askedAt, check: seen },
+    };
+    const after = siteMailHops(arrived, f.mail, NOW, clock);
+    expect(after.hops.gmail.level).toBe("ok");
+    expect(after.checking).toBe(false);
+  });
+
+  test("rechecking with no delivery event yet: Resend pends until it says", () => {
+    const f = factsOf("rechecking");
+    const site = f.site as Extract<typeof f.site, { kind: "site" }>;
+    const sent = { ...site.canaries[0]!, delivery: null, deliveryAt: null };
+    const s = {
+      ...site,
+      canaries: [sent, ...site.canaries.slice(1)],
+      latestSend: sent,
+      ask: { askedAt: site.ask!.askedAt, check: sent },
+    };
+    expect(siteMailHops(s, f.mail, NOW, clock).hops.resend.level).toBe(
+      "pending",
+    );
+  });
+
+  test("the asked check never comes back: the site step says so, the timer was armed for it", () => {
+    const asked = siteMailHops(
+      factsOf("asked").site,
+      factsOf("asked").mail,
+      NOW,
+      clock,
+    );
+    expect(asked.nextChangeAt).toBe(NOW - 30_000 + 3 * 60_000);
+    expect(levels("ask-missed").site).toBe("attention");
+    expect(focus("ask-missed")).toBe("site");
+  });
+
+  test("a scheduled check in flight keeps the last verdict (no flicker every 4 h)", () => {
+    const f = factsOf("ok");
+    const site = f.site as Extract<typeof f.site, { kind: "site" }>;
+    const fresh = {
+      ...site.canaries[0]!,
+      id: "msend-9",
+      createdAt: new Date(NOW - 60_000).toISOString(),
+      sentAt: new Date(NOW - 60_000).toISOString(),
+      arrival: null,
+    };
+    const s = {
+      ...site,
+      canaries: [fresh, ...site.canaries],
+      ask: {
+        askedAt: new Date(NOW - 5 * 60 * 60_000).toISOString(),
+        check: site.canaries[1]!,
+      },
+    };
+    expect(siteMailHops(s, f.mail, NOW, clock).hops.gmail.level).toBe("ok");
+  });
+
+  test("an asked check that never leaves the site (its run died) stops the wait at 3 min", () => {
+    const f = factsOf("asked");
+    const site = f.site as Extract<typeof f.site, { kind: "site" }>;
+    const stuck = {
+      ...site.canaries[0]!,
+      id: "msend-3",
+      createdAt: new Date(NOW - 20_000).toISOString(),
+      sendState: "pending" as const,
+      sentAt: null,
+      delivery: null,
+      deliveryAt: null,
+      arrival: null,
+    };
+    const s = { ...site, ask: { askedAt: site.ask!.askedAt, check: stuck } };
+    const during = siteMailHops(s, f.mail, NOW, clock);
+    expect(during.checking).toBe(true);
+    expect(during.nextChangeAt).toBe(NOW - 30_000 + 3 * 60_000);
+    const after = siteMailHops(s, f.mail, during.nextChangeAt!, clock);
+    expect(after.checking).toBe(false);
+    expect(after.hops.site).toMatchObject({
+      level: "attention",
+      note: "The site never sent the mail check asked for at 16:19",
+    });
+  });
+});

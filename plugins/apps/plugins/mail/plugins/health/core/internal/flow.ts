@@ -30,7 +30,9 @@ export type EmailHopLevel = "ok" | "info" | "attention" | "critical";
  *
  * - `absent` — the step is not on this host's path (no deployed site sends
  *   mail here): not drawn, not counted.
- * - `pending` — not known yet: drawn grey and pulsing, the row "Checking…".
+ * - `pending` — not known yet: drawn grey and pulsing, the row "Checking…"
+ *   (or the step's `note`, when it says what is being checked — "Checking
+ *   again — sent 4:12 PM").
  * - `unknown` — known to be unreadable now ("Never reached", "Can't look"):
  *   grey and still; never green.
  * - a level — `note` is the line under the step's name; `summary` is the
@@ -40,7 +42,7 @@ export type EmailHopLevel = "ok" | "info" | "attention" | "critical";
  */
 export type EmailHopStatus =
   | { level: "absent" }
-  | { level: "pending" }
+  | { level: "pending"; note?: string }
   | { level: "unknown"; note: string; role?: string; summary?: string }
   | EmailHopVerdict;
 
@@ -161,7 +163,16 @@ function rowStatus(
       ...(f.title !== undefined ? { title: f.title } : {}),
     };
   }
-  if (statuses.some((s) => s.level === "pending")) return { state: "unknown" };
+  if (statuses.some((s) => s.level === "pending")) {
+    // The first step that says what is being checked speaks for the row.
+    const said = statuses.find(
+      (s): s is { level: "pending"; note: string } =>
+        s.level === "pending" && s.note !== undefined,
+    );
+    return said === undefined
+      ? { state: "unknown" }
+      : { state: "unknown", summary: said.note };
+  }
   const unread = statuses.find((s) => s.level === "unknown");
   if (unread !== undefined && unread.level === "unknown") {
     return { state: "unknown", summary: unread.summary ?? unread.note };

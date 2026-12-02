@@ -5,6 +5,7 @@ import { siteMailFlowState } from "../../core";
 import { readFlowState } from "./store";
 import {
   siteMailCanaryArrivals,
+  siteMailCheckAsks,
   siteMailFlowSends,
   siteMailRouting,
 } from "./tables";
@@ -18,9 +19,14 @@ import {
 export const siteMailFlowStateServed = serveValue(siteMailFlowState, {
   source: "db",
   reads: {
-    tables: [siteMailFlowSends, siteMailCanaryArrivals, siteMailRouting],
+    tables: [
+      siteMailFlowSends,
+      siteMailCanaryArrivals,
+      siteMailRouting,
+      siteMailCheckAsks,
+    ],
     reason:
-      "the site's sends to its own address, where each mail check landed, and the domain's routing facts",
+      "the site's sends to its own address, where each mail check landed, and the domain's routing facts, and the newest mail check asked for from here",
   },
   loader: ({ today }) => readFlowState(db, CONTACT_EMAIL, today),
 });

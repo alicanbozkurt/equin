@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { clockParam, liveValue } from "@plugins/network/plugins/live/core";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
+import { HOST_QUERY_FAILURE_ARMS } from "@plugins/apps/plugins/deploy/plugins/host-query/core";
 import {
+  MailCheckAskAnswerSchema,
   MailDeliverySchema,
   NotifyStateSchema,
   SiteMailPurposeSchema,
@@ -61,6 +63,18 @@ export const CanarySchema = MailSendSchema.extend({
   arrival: CanaryArrivalSchema.nullable(),
 });
 export type Canary = z.infer<typeof CanarySchema>;
+
+/**
+ * The newest mail check asked for from here (Check again) that a box
+ * accepted: when (this computer's clock), and the check that answers it —
+ * that deployment's first created at or after the box accepted (the box's
+ * clock), null until it reaches here.
+ */
+export const MailCheckAskSchema = z.object({
+  askedAt: Iso,
+  check: CanarySchema.nullable(),
+});
+export type MailCheckAsk = z.infer<typeof MailCheckAskSchema>;
 
 /** A domain publishes a handful of MX hosts; more is cut when read (`checkMailRouting`). */
 export const MX_HOSTS_MAX = 20;
@@ -151,7 +165,8 @@ export type NotifySummary = z.infer<typeof NotifySummarySchema>;
  * - `site` — the newest mail checks (each with its arrival), the newest send
  *   of any kind that left the box (the Resend step), the week's visitor
  *   notifications, whether any send ever got a delivery event (Resend's
- *   webhook set up), and the routing facts (null: not checked yet).
+ *   webhook set up), the routing facts (null: not checked yet), and the
+ *   newest mail check asked for from here (Check again; null: never).
  */
 export const SiteMailFlowStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("none") }),
@@ -163,6 +178,7 @@ export const SiteMailFlowStateSchema = z.discriminatedUnion("kind", [
     notify: NotifySummarySchema,
     deliveryEvents: z.boolean(),
     routing: MailRoutingSchema.nullable(),
+    ask: MailCheckAskSchema.nullable(),
   }),
 ]);
 export type SiteMailFlowState = z.infer<typeof SiteMailFlowStateSchema>;
@@ -177,7 +193,51 @@ export const siteMailFlowState = liveValue("site-mail-flow.state", {
   schema: SiteMailFlowStateSchema,
 });
 
-/** Check the contact domain's MX and Cloudflare Email Routing now. */
-export const checkSiteMailRoutingEndpoint = defineEndpoint({
-  route: "POST /api/site-mail-flow/check-routing",
+/**
+ * How long a check asked for (Check again) may take to show up before the
+ * row stops waiting for it and says the site didn't send it: the box enqueues
+ * it at once, and its row reaches here on the box link's doorbell within
+ * seconds (a pull at most every 15 s).
+ */
+export const ASK_SHOW_UP_MS = 3 * 60 * 1000;
+
+/** What one deployment's box answered an ask for a mail check now. */
+export const SiteCheckAnswerSchema = z.discriminatedUnion("kind", [
+  ...MailCheckAskAnswerSchema.options,
+  ...HOST_QUERY_FAILURE_ARMS,
+  /** The deployment is gone. */
+  z.object({ kind: z.literal("not-found") }),
+]);
+export type SiteCheckAnswer = z.infer<typeof SiteCheckAnswerSchema>;
+
+/** The most deployments one ask reaches (a handful exist). */
+export const ASK_DEPLOYMENTS_MAX = 20;
+
+/**
+ * - `no-site` — no deployment sent mail to this computer's knowledge, so
+ *   there is no box to ask (the routing is checked again all the same).
+ * - `asked` — each sending deployment's box's answer.
+ */
+export const CheckSiteMailAnswerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("no-site") }),
+  z.object({
+    kind: z.literal("asked"),
+    sites: z
+      .array(
+        z.object({ deploymentId: z.string(), answer: SiteCheckAnswerSchema }),
+      )
+      .max(ASK_DEPLOYMENTS_MAX),
+  }),
+]);
+export type CheckSiteMailAnswer = z.infer<typeof CheckSiteMailAnswerSchema>;
+
+/**
+ * Check the whole path again now: the contact domain's MX and Email Routing,
+ * and a new mail check from every deployed site that sends mail (asked of its
+ * box over SSH, bounded there) — so a fix is confirmed in a minute instead
+ * of at the next 4-hourly check.
+ */
+export const checkSiteMailEndpoint = defineEndpoint({
+  route: "POST /api/site-mail-flow/check",
+  response: CheckSiteMailAnswerSchema,
 });

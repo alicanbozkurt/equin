@@ -2951,6 +2951,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Endpoint callers:
               - `box`
               - `host-only`
+              - `intake`
           - Exemptions:
             - Exempts itself from: `user-path/no-unproven-claim` — `machine/internal/read-credential.ts` (sanctioned)
           - Plugins:
@@ -3560,6 +3561,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/fixtures`
               - `apps/deploy/site-feeds/editor`
               - `apps/deploy/site-messages/inbox`
+              - `apps/deploy/site-messages/mail-flow`
               - `apps/deploy/site-mirror/pull`
               - `apps/deploy/site-subscribers/list`
           - Machine:
@@ -4476,7 +4478,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `markSiteMessagesSeen`
                   - `messagesSeenShape`
                   - `siteMessagesSeen`
-            - **`intake`** — useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message (smsg) and site-mail-send (msend) id kinds with the web id registry — the server barrel registers the same kinds. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted). Owns site_mail_sends: one row per email the site sends to its own address (each notification, and the site-messages.mail-check job's marked check email every 4 hours), tagged in Resend so the public POST /api/site-messages/resend-events webhook (Svix-signed with the optional RESEND_WEBHOOK_SECRET deploy secret, 503 without it) records whether each was delivered, delayed, bounced, complained of, suppressed or failed — on the notified message too; its own site_mail_sends mirror set and a 30-day sweep.
+            - **`intake`** — useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message (smsg) and site-mail-send (msend) id kinds with the web id registry — the server barrel registers the same kinds. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted). Owns site_mail_sends: one row per email the site sends to its own address (each notification, and the site-messages.mail-check job's marked check email every 4 hours, and one at once on the host-only POST /api/host-only/site-messages/mail-check the computer's Email row asks over SSH — refused while one is being sent, within 2 min of the newest and past 24 checks a day), tagged in Resend so the public POST /api/site-messages/resend-events webhook (Svix-signed with the optional RESEND_WEBHOOK_SECRET deploy secret, 503 without it) records whether each was delivered, delayed, bounced, complained of, suppressed or failed — on the notified message too; its own site_mail_sends mirror set and a 30-day sweep.
               - Web:
                 - Contributes:
                   - `IdKinds.Kind` "msend"
@@ -4495,6 +4497,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `table-mirror-set` "site_messages"
                 - Uses:
                   - `apps/deploy/analytics/host-only.capBodySize`
+                  - `apps/deploy/analytics/host-only.hostOnly`
                   - `apps/deploy/analytics/host-only.requestClientIp`
                   - `apps/deploy/deploy-secrets.readDeploySecret`
                   - `apps/deploy/visitor-guard.classifyVisitor`
@@ -4525,6 +4528,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Routes:
                   - `POST /api/site-messages`
                   - `POST /api/site-messages/resend-events`
+                  - `POST /api/host-only/site-messages/mail-check`
               - Core:
                 - Uses:
                   - `apps/deploy/analytics/collect.PagePathSchema`
@@ -4536,6 +4540,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ids.IdOf`
                   - `infra/endpoints.defineEndpoint`
                 - Exports (types):
+                  - `MailCheckAskAnswer`
                   - `MailDelivery`
                   - `NotifyState`
                   - `SiteMailPurpose`
@@ -4545,12 +4550,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `SiteMessageResponse`
                   - `SiteMessageVerdict`
                 - Exports (values):
+                  - `askMailCheckEndpoint`
                   - `canarySendIdOfSubject`
                   - `canarySubject`
+                  - `MAIL_CHECK_ASK_COOLDOWN_MS`
+                  - `MAIL_CHECK_PENDING_MAX_MS`
+                  - `MAIL_CHECKS_PER_DAY_MAX`
                   - `MAIL_DELIVERIES`
                   - `MAIL_DELIVERY_PROBLEMS`
                   - `MAIL_SEND_RETENTION_DAYS`
                   - `MAIL_SEND_TAG`
+                  - `MailCheckAskAnswerSchema`
                   - `MailDeliverySchema`
                   - `MAX_MESSAGE_LENGTH`
                   - `MAX_REPLY_TO_LENGTH`
@@ -4583,7 +4593,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Deploy secrets:
                   - `RESEND_API_KEY` — Resend API key the site uses to email you each message a visitor sends through its contact form.
                   - `RESEND_WEBHOOK_SECRET` — Signing secret of the Resend webhook that tells the site whether its emails to you were delivered, bounced or suppressed.
-            - **`mail-flow`** — The site-side steps of the health report's Email row, from site-mail-flow.state and the Mail account's status: the site (visitor notifications not delivered or waiting, the mail check gone stale), Resend (the newest send refused, bounced, suppressed, complained, failed or delayed — red after 2 h — or accepted with no delivery events set up), the MX record (Cloudflare's, elsewhere, none, SPF without Cloudflare's include), Cloudflare Email Routing (forwarded, dropped, nowhere; unknown while not connected or refused) and Gmail (the newest settled mail check in the Inbox with its round trip, in Spam, missing after 15 min — unknown, never green, while the Mail app cannot look or the check never left Resend), each step's callout naming the fix (Resend, Cloudflare DNS / Email Routing, a Gmail filter, Check now), and the lead line (the mail check every 4 h, its newest send and sighting). One timer re-reads the steps at the next deadline. The Email row's site-side facts, on this computer: the box's site_mail_sends read through the mirror's sink into site_mail_flow_sends (per deployment, no visitor content) — a mail check that just left the box gets its 15-min deadline job and a routing check, a send newly refused, bounced, complained, suppressed or failed files a site-mail-delivery report (a fact over a day old is stored, never reported); the Mail cache's row deriver recording where each mail check landed (Inbox or Spam, site_mail_canary_arrivals) as the change sync first sees it, and filing one in the Inbox away (archived, read); the deadline job filing site-mail-canary-missing when none arrived while the Mail account is connected (unknown otherwise, never reported); site-mail-flow.check-routing (hourly on main — no change signal for DNS or Cloudflare — plus every mail check, every deadline and POST /api/site-mail-flow/check-routing) keeping the contact domain's MX, SPF and Cloudflare Email Routing rule in site_mail_routing and filing site-mail-routing when mail goes nowhere; and the site-mail-flow.state live value the steps read.
+            - **`mail-flow`** — The site-side steps of the health report's Email row, from site-mail-flow.state and the Mail account's status: the site (visitor notifications not delivered or waiting, the mail check gone stale), Resend (the newest send refused, bounced, suppressed, complained, failed or delayed — red after 2 h — or accepted with no delivery events set up), the MX record (Cloudflare's, elsewhere, none, SPF without Cloudflare's include), Cloudflare Email Routing (forwarded, dropped, nowhere; unknown while not connected or refused) and Gmail (the newest settled mail check in the Inbox with its round trip, in Spam, missing after 15 min — unknown, never green, while the Mail app cannot look or the check never left Resend), each step's callout naming the fix (Resend, Cloudflare DNS / Email Routing, a Gmail filter) beside Check again, and the lead line (the mail check every 4 h, its newest send and sighting, Check again). Check again re-checks the routing and asks the site's box for a mail check now; while that check runs the steps it answers pend ('Checking again…') instead of showing the old verdict, and one that never comes back within 3 min is said on the site step. One timer re-reads the steps at the next deadline. The Email row's site-side facts, on this computer: the box's site_mail_sends read through the mirror's sink into site_mail_flow_sends (per deployment, no visitor content) — a mail check that just left the box gets its 15-min deadline job and a routing check, a send newly refused, bounced, complained, suppressed or failed files a site-mail-delivery report (a fact over a day old is stored, never reported); the Mail cache's row deriver recording where each mail check landed (Inbox or Spam, site_mail_canary_arrivals) as the change sync first sees it, and filing one in the Inbox away (archived, read); the deadline job filing site-mail-canary-missing when none arrived while the Mail account is connected (unknown otherwise, never reported); site-mail-flow.check-routing (hourly on main — no change signal for DNS or Cloudflare — plus every mail check and every deadline) keeping the contact domain's MX, SPF and Cloudflare Email Routing rule in site_mail_routing and filing site-mail-routing when mail goes nowhere; POST /api/site-mail-flow/check (Check again) checking the routing and asking every sending deployment's box over SSH for a mail check now (bounded on the box), recording an accepted ask in site_mail_check_asks so the row waits for its facts; and the site-mail-flow.state live value the steps read.
               - Web:
                 - Contributes:
                   - `EmailFlow.Lead` "site-mail-check"
@@ -4595,7 +4605,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/mail/health.EmailFlow`
                   - `fields/date/format.useDateFormatter`
-                  - `infra/endpoints.useFetchEndpoint`
+                  - `infra/endpoints.useEndpointMutation`
                   - `network/live.useClockParam`
                   - `network/live.useLive`
                   - `network/live/live-state.foldResource`
@@ -4616,6 +4626,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `mail.row-deriver` "Site mail checks"
                   - `site-mirror-sink` "site_mail_sends"
                 - Uses:
+                  - `apps/deploy/host-query.hostOnlyWriteOverSsh`
                   - `apps/deploy/site-mirror/pull.SiteMirrorSink`
                   - `apps/mail/cache.defineMailRowDeriver`
                   - `apps/mail/cache.mailCache`
@@ -4640,9 +4651,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `defineJob('site-mail-flow.canary-deadline')`
                   - `defineJob('site-mail-flow.tidy-canary')`
                 - Resources: `site-mail-flow.state` (push)
-                - Routes: `POST /api/site-mail-flow/check-routing`
+                - Routes: `POST /api/site-mail-flow/check`
               - Core:
                 - Uses:
+                  - `apps/deploy/host-query.HOST_QUERY_FAILURE_ARMS`
+                  - `apps/deploy/site-messages/intake.MailCheckAskAnswerSchema`
                   - `apps/deploy/site-messages/intake.MailDeliverySchema`
                   - `apps/deploy/site-messages/intake.NotifyStateSchema`
                   - `apps/deploy/site-messages/intake.SiteMailPurposeSchema`
@@ -4653,25 +4666,32 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (types):
                   - `Canary`
                   - `CanaryArrival`
+                  - `CheckSiteMailAnswer`
                   - `Clock`
                   - `CloudflareRead`
+                  - `MailCheckAsk`
                   - `MailReach`
                   - `MailRouting`
                   - `MailSend`
                   - `MxRead`
                   - `NotifySummary`
+                  - `SiteCheckAnswer`
                   - `SiteHopId`
                   - `SiteMailFlowState`
                   - `SiteMailHops`
                 - Exports (values):
+                  - `ASK_DEPLOYMENTS_MAX`
+                  - `ASK_SHOW_UP_MS`
                   - `CANARY_DEADLINE_MS`
                   - `CANARY_EVERY_MS`
                   - `CANARY_STALE_MS`
                   - `CanaryArrivalSchema`
                   - `CanarySchema`
-                  - `checkSiteMailRoutingEndpoint`
+                  - `CheckSiteMailAnswerSchema`
+                  - `checkSiteMailEndpoint`
                   - `CloudflareReadSchema`
                   - `DELAYED_ALARM_MS`
+                  - `MailCheckAskSchema`
                   - `MailRoutingSchema`
                   - `MailSendSchema`
                   - `MX_HOSTS_MAX`
@@ -4680,6 +4700,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `NotifySummarySchema`
                   - `SITE_MAIL_DOMAIN`
                   - `SITE_MAIL_TODAY`
+                  - `SiteCheckAnswerSchema`
                   - `siteMailFlowState`
                   - `SiteMailFlowStateSchema`
                   - `siteMailHops`

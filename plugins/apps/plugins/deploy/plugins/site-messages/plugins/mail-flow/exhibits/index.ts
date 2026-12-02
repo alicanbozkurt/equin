@@ -53,4 +53,26 @@ export default [
     widths: [460],
     load: () => import("./internal/delayed"),
   }),
+
+  appExhibit({
+    id: "email-row/asked",
+    label: "Email row — Check again pressed, waiting for the site's check",
+    home: "chrome",
+    widths: [460],
+    load: () => import("./internal/asked"),
+  }),
+  appExhibit({
+    id: "email-row/rechecking",
+    label: "Email row — the asked check is on its way",
+    home: "chrome",
+    widths: [460],
+    load: () => import("./internal/rechecking"),
+  }),
+  appExhibit({
+    id: "email-row/ask-missed",
+    label: "Email row — the asked check never came back",
+    home: "chrome",
+    widths: [460],
+    load: () => import("./internal/ask-missed"),
+  }),
 ];

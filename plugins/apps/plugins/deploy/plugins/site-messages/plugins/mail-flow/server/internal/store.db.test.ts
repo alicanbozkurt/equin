@@ -23,9 +23,11 @@ import {
 } from "./store";
 import {
   siteMailCanaryArrivals,
+  siteMailCheckAsks,
   siteMailFlowSends,
   siteMailRouting,
 } from "./tables";
+import { askMailChecks } from "./ask";
 import { deliveryProblemOf, sendRowOf } from "./sink";
 
 let t: TestDb;
@@ -42,6 +44,7 @@ beforeEach(async () => {
   await t.db.delete(siteMailFlowSends);
   await t.db.delete(siteMailCanaryArrivals);
   await t.db.delete(siteMailRouting);
+  await t.db.delete(siteMailCheckAsks);
 });
 
 const NOW = new Date("2026-11-24T16:20:00Z");
@@ -166,10 +169,12 @@ describe("site mail flow store", () => {
       ["msend-c1", null],
     ]);
     expect(state.latestSend?.id).toBe("msend-c2");
+    // The bounce (60 min ago) predates the check seen in the Inbox (sent
+    // 8 min ago): the path works since, so it is history.
     expect(state.notify).toEqual({
       ok: 1,
-      problems: 1,
-      problemsSince: ago(60).toISOString(),
+      problems: 0,
+      problemsSince: null,
       delayed: 0,
       delayedSince: null,
     });
@@ -233,5 +238,118 @@ describe("site mail flow store", () => {
       deliveryDetail: "on the suppression list",
       deliveryAt: new Date("2026-11-24T16:12:05Z"),
     });
+  });
+});
+
+describe("Check again", () => {
+  test("no deployment sent mail: no box is asked", async () => {
+    const asked: string[] = [];
+    const answer = await askMailChecks(t.db, async (id) => {
+      asked.push(id);
+      return { kind: "started", at: NOW.toISOString() };
+    });
+    expect(answer).toEqual({ kind: "no-site" });
+    expect(asked).toEqual([]);
+  });
+
+  test("every sending deployment is asked; an accepted ask is read back", async () => {
+    await upsertSends(t.db, "dpl-1", [
+      row({ id: "msend-a", purpose: "canary" }),
+    ]);
+    await upsertSends(t.db, "dpl-2", [
+      row({ id: "msend-b", purpose: "notify", deploymentId: "dpl-2" }),
+    ]);
+    const answer = await askMailChecks(
+      t.db,
+      async (id) =>
+        id === "dpl-1"
+          ? { kind: "started", at: ago(-1).toISOString() }
+          : {
+              kind: "route-missing",
+              path: "/api/host-only/site-messages/mail-check",
+            },
+      () => NOW,
+    );
+    expect(
+      answer.kind === "asked" &&
+        answer.sites.map((s) => [s.deploymentId, s.answer.kind]).sort(),
+    ).toEqual([
+      ["dpl-1", "started"],
+      ["dpl-2", "route-missing"],
+    ]);
+    const state = await readFlowState(t.db, CONTACT, "2026-11-24");
+    expect(state.kind === "site" && state.ask).toEqual({
+      askedAt: NOW.toISOString(),
+      check: null,
+    });
+    // The box's check: the first of dpl-1's created at or after the box
+    // accepted (its clock), whatever this computer's clock said.
+    await upsertSends(t.db, "dpl-1", [
+      row({ id: "msend-early", purpose: "canary", createdAt: ago(-0.5) }),
+      row({ id: "msend-asked", purpose: "canary", createdAt: ago(-1.5) }),
+      row({ id: "msend-later", purpose: "canary", createdAt: ago(-60) }),
+    ]);
+    await upsertSends(t.db, "dpl-2", [
+      row({
+        id: "msend-other",
+        purpose: "canary",
+        deploymentId: "dpl-2",
+        createdAt: ago(-1.2),
+      }),
+    ]);
+    const answered = await readFlowState(t.db, CONTACT, "2026-11-24");
+    expect(answered.kind === "site" && answered.ask?.check?.id).toBe(
+      "msend-asked",
+    );
+  });
+
+  test("a refused ask is not recorded: the row keeps its facts", async () => {
+    await upsertSends(t.db, "dpl-1", [
+      row({ id: "msend-a", purpose: "canary" }),
+    ]);
+    await askMailChecks(
+      t.db,
+      async () => ({ kind: "cooldown", until: NOW.toISOString() }),
+      () => NOW,
+    );
+    const state = await readFlowState(t.db, CONTACT, "2026-11-24");
+    expect(state.kind === "site" && state.ask).toBeNull();
+  });
+
+  test("a notification problem from before a check seen in the Inbox is history", async () => {
+    await upsertSends(t.db, "dpl-1", [
+      row({
+        id: "msend-old",
+        purpose: "notify",
+        createdAt: ago(120),
+        delivery: "bounced",
+      }),
+      row({
+        id: "msend-chk",
+        purpose: "canary",
+        createdAt: ago(10),
+        sentAt: ago(10),
+      }),
+    ]);
+    const before = await readFlowState(t.db, CONTACT, "2026-11-24");
+    expect(before.kind === "site" && before.notify.problems).toBe(1);
+    await recordArrival(t.db, {
+      sendId: "msend-chk",
+      mailbox: "inbox",
+      seenAt: ago(9),
+      threadId: "th-1",
+    });
+    const after = await readFlowState(t.db, CONTACT, "2026-11-24");
+    expect(after.kind === "site" && after.notify.problems).toBe(0);
+    await upsertSends(t.db, "dpl-1", [
+      row({
+        id: "msend-new",
+        purpose: "notify",
+        createdAt: ago(5),
+        delivery: "bounced",
+      }),
+    ]);
+    const again = await readFlowState(t.db, CONTACT, "2026-11-24");
+    expect(again.kind === "site" && again.notify.problems).toBe(1);
   });
 });

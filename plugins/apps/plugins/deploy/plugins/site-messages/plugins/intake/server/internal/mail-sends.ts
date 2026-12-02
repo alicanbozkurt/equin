@@ -1,7 +1,11 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, gte, min } from "drizzle-orm";
 import type { ResendEmail } from "@plugins/integrations/plugins/resend/server";
 import {
+  MAIL_CHECK_ASK_COOLDOWN_MS,
+  MAIL_CHECKS_PER_DAY_MAX,
+  MAIL_CHECK_PENDING_MAX_MS,
   MAIL_SEND_TAG,
+  type MailCheckAskAnswer,
   canarySubject,
   siteMailSendIdKind,
   type SiteMailSendId,
@@ -191,4 +195,56 @@ export async function checkSiteMail(
     deps,
   );
   return { kind: "sent", id, emailId };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a mail check asked for now may go out, from the checks already in
+ * `site_mail_sends`: never beside one being sent (a `pending` one under
+ * {@link MAIL_CHECK_PENDING_MAX_MS} old), never within the cooldown
+ * of the newest, never past the daily cap. `started` only answers that it
+ * may — the caller enqueues the job. A race of two asks enqueues twice into
+ * the singleton job's one pending row: one check.
+ */
+export async function mailCheckAskDecision(
+  dbx: SiteMessagesDb,
+  now: Date,
+): Promise<MailCheckAskAnswer> {
+  const canary = eq(siteMailSends.purpose, "canary");
+  const [newest] = await dbx
+    .select({
+      createdAt: siteMailSends.createdAt,
+      sendState: siteMailSends.sendState,
+    })
+    .from(siteMailSends)
+    .where(canary)
+    .orderBy(desc(siteMailSends.createdAt))
+    .limit(1);
+  if (newest !== undefined) {
+    if (
+      newest.sendState === "pending" &&
+      now.getTime() - newest.createdAt.getTime() < MAIL_CHECK_PENDING_MAX_MS
+    )
+      return { kind: "in-flight", since: newest.createdAt.toISOString() };
+    const until = newest.createdAt.getTime() + MAIL_CHECK_ASK_COOLDOWN_MS;
+    if (until > now.getTime())
+      return { kind: "cooldown", until: new Date(until).toISOString() };
+  }
+  const [day] = await dbx
+    .select({ n: count(), oldest: min(siteMailSends.createdAt) })
+    .from(siteMailSends)
+    .where(
+      and(
+        canary,
+        gte(siteMailSends.createdAt, new Date(now.getTime() - DAY_MS)),
+      ),
+    );
+  if (day !== undefined && day.n >= MAIL_CHECKS_PER_DAY_MAX && day.oldest) {
+    return {
+      kind: "daily-cap",
+      until: new Date(day.oldest.getTime() + DAY_MS).toISOString(),
+    };
+  }
+  return { kind: "started", at: now.toISOString() };
 }

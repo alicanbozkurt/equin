@@ -97,7 +97,12 @@ function Step({
   Callout: ComponentType | undefined;
 }) {
   const s = step.status;
-  const note = "note" in s ? s.note : s.level === "pending" ? "Checking…" : "";
+  const note =
+    "note" in s && s.note !== undefined
+      ? s.note
+      : s.level === "pending"
+        ? "Checking…"
+        : "";
   const role = "role" in s ? s.role : undefined;
   const unread = s.level === "unknown" || s.level === "pending";
   return (

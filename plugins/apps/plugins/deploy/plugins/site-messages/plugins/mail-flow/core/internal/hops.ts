@@ -1,5 +1,6 @@
 import type { EmailHopStatus } from "@plugins/apps/plugins/mail/plugins/health/core";
 import {
+  ASK_SHOW_UP_MS,
   CANARY_DEADLINE_MS,
   CANARY_STALE_MS,
   DELAYED_ALARM_MS,
@@ -28,6 +29,61 @@ export interface SiteMailHops {
   lead: string | null;
   /** Epoch ms of the next verdict change with no new fact (a deadline), or null. */
   nextChangeAt: number | null;
+  /**
+   * A check asked for from here (Check again) is still running: waiting for
+   * the site to send it, or for it to arrive. Its steps pend meanwhile.
+   */
+  checking: boolean;
+}
+
+type SiteState = Extract<SiteMailFlowState, { kind: "site" }>;
+
+/**
+ * Where the newest ask (Check again) stands:
+ *
+ * - `none` — never asked, or its check is settled: the facts speak.
+ * - `awaiting` — asked; the site's check has not reached here yet.
+ * - `running` — the asked check is here and not settled yet; `until` while
+ *   it has not left the site (bounded like `awaiting`).
+ * - `missed` — {@link ASK_SHOW_UP_MS} after the ask, the check never
+ *   reached here (`never-came`: the box link down, the job not running), or
+ *   reached here never sent (`not-sent`: its run died mid-send) — a check
+ *   that can no longer settle never keeps the row checking.
+ */
+type Ask =
+  | { kind: "none" }
+  | { kind: "awaiting"; askedAt: string; until: number }
+  | { kind: "running"; check: Canary; until: number | null }
+  | { kind: "missed"; askedAt: string; why: "never-came" | "not-sent" };
+
+function askOf(state: SiteState, now: number): Ask {
+  const ask = state.ask;
+  if (ask === null) return { kind: "none" };
+  const until = at(ask.askedAt) + ASK_SHOW_UP_MS;
+  const c = ask.check;
+  if (c === null) {
+    return now < until
+      ? { kind: "awaiting", askedAt: ask.askedAt, until }
+      : { kind: "missed", askedAt: ask.askedAt, why: "never-came" };
+  }
+  if (settled(c, now)) return { kind: "none" };
+  if (c.sentAt !== null) return { kind: "running", check: c, until: null };
+  return now < until
+    ? { kind: "running", check: c, until }
+    : { kind: "missed", askedAt: ask.askedAt, why: "not-sent" };
+}
+
+/**
+ * The routing facts predate the ask and the check it enqueued may still
+ * land: the MX and routing steps pend instead of showing the old read.
+ */
+function routingStale(state: SiteState, ask: Ask): boolean {
+  if (ask.kind !== "awaiting" && ask.kind !== "running") return false;
+  if (state.ask === null) return false;
+  return (
+    state.routing === null ||
+    at(state.routing.checkedAt) < at(state.ask.askedAt) - 1000
+  );
 }
 
 /** Formats an ISO instant for a step's line (the reader's clock). */
@@ -87,9 +143,13 @@ export function siteMailHops(
       },
       lead: null,
       nextChangeAt: null,
+      checking: false,
     };
   }
   const changes: number[] = [];
+  const ask = askOf(state, now);
+  if (ask.kind === "awaiting") changes.push(ask.until);
+  if (ask.kind === "running" && ask.until !== null) changes.push(ask.until);
   const newest = state.canaries[0] ?? null;
   if (newest !== null) changes.push(at(lastTry(newest)) + CANARY_STALE_MS);
   for (const c of state.canaries) {
@@ -104,19 +164,82 @@ export function siteMailHops(
     clock,
     changes,
   );
+  const pendingRouting = routingStale(state, ask);
   const hops = {
-    site: siteHop(state, now, clock),
-    resend,
-    mx: mxHop(state.routing, state.contact),
-    routing: routingHop(state.routing, state.contact),
-    gmail: gmailHop(state, mail, now, clock),
+    site: siteHop(state, ask, now, clock),
+    resend: askedResend(state, ask, resend),
+    mx: pendingRouting ? CHECKING : mxHop(state.routing, state.contact),
+    routing: pendingRouting
+      ? CHECKING
+      : routingHop(state.routing, state.contact),
+    gmail: askedGmail(ask, clock) ?? gmailHop(state, mail, now, clock),
   };
   const future = changes.filter((t) => Number.isFinite(t) && t > now);
   return {
     hops,
-    lead: newest === null ? null : leadOf(newest, clock),
+    lead:
+      ask.kind === "awaiting"
+        ? `checking again — asked ${clock(ask.askedAt)}`
+        : newest === null
+          ? "none sent yet"
+          : leadOf(newest, clock),
     nextChangeAt: future.length === 0 ? null : Math.min(...future),
+    checking: ask.kind === "awaiting" || ask.kind === "running",
   };
+}
+
+const CHECKING: EmailHopStatus = { level: "pending" };
+
+/**
+ * The Resend step while an asked check runs: pending until the site sent it
+ * (awaiting, or its send not settled), and — with delivery events set up —
+ * until Resend says what became of it, unless it already arrived.
+ */
+function askedResend(
+  state: SiteState,
+  ask: Ask,
+  resend: EmailHopStatus,
+): EmailHopStatus {
+  if (ask.kind === "awaiting") return CHECKING;
+  if (ask.kind !== "running") return resend;
+  const c = ask.check;
+  if (c.sendState === "pending") return CHECKING;
+  if (
+    state.latestSend?.id === c.id &&
+    c.sendState === "sent" &&
+    c.delivery === null &&
+    c.arrival === null &&
+    state.deliveryEvents
+  )
+    return CHECKING;
+  return resend;
+}
+
+/**
+ * The Gmail step while an asked check runs: "Checking again", never the
+ * older check's verdict as if it were the answer. (A scheduled check in
+ * flight keeps the last verdict: it was not asked for, and flipping the row
+ * every 4 h would be noise.)
+ */
+function askedGmail(ask: Ask, clock: Clock): EmailHopStatus | null {
+  switch (ask.kind) {
+    case "awaiting":
+      return {
+        level: "pending",
+        note: "Checking again — waiting for the site to send it",
+      };
+    case "running":
+      return {
+        level: "pending",
+        note: `Checking again — sent ${clock(lastTry(ask.check))}`,
+      };
+    case "missed":
+      // The older check's verdict is what the fix was meant to change: not
+      // an answer. The site step says why there is none.
+      return { level: "unknown", note: "Not checked again" };
+    case "none":
+      return null;
+  }
 }
 
 /** When the site last tried a check: its send, else its row's creation. */
@@ -136,11 +259,13 @@ function leadOf(c: Canary, clock: Clock): string {
 }
 
 function siteHop(
-  state: Extract<SiteMailFlowState, { kind: "site" }>,
+  state: SiteState,
+  ask: Ask,
   now: number,
   clock: Clock,
 ): EmailHopStatus {
   const role = "notifies";
+  if (ask.kind === "awaiting") return CHECKING;
   const n = state.notify;
   if (n.problems > 0) {
     const what = plural(
@@ -172,6 +297,14 @@ function siteHop(
         n.delayedSince === null
           ? what
           : `${what} since ${clock(n.delayedSince)}`,
+    };
+  }
+  if (ask.kind === "missed") {
+    return {
+      level: "attention",
+      role,
+      note: missedLine(ask, clock),
+      summary: missedLine(ask, clock),
     };
   }
   const newest = state.canaries[0];
@@ -479,4 +612,13 @@ function gmailHop(
     note: "Not in Inbox or Spam after 15 min",
     summary: `The mail check sent ${clock(judged.sentAt ?? judged.createdAt)} never arrived`,
   };
+}
+
+function missedLine(
+  ask: Extract<Ask, { kind: "missed" }>,
+  clock: Clock,
+): string {
+  return ask.why === "not-sent"
+    ? `The site never sent the mail check asked for at ${clock(ask.askedAt)}`
+    : `The mail check asked for at ${clock(ask.askedAt)} never came back from the site`;
 }

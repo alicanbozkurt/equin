@@ -73,3 +73,18 @@ export const siteMailRouting = pgTable("site_mail_routing", {
   spf: boolean("spf"),
   cloudflare: parsedJson("cloudflare", CloudflareReadSchema).notNull(),
 });
+
+/**
+ * The newest mail check asked for from this computer (Check again) that a
+ * box accepted, per contact domain: the Email row shows the path being
+ * checked again until that check's facts arrive (`siteMailHops`). `askedAt`
+ * is this computer's clock (how long to wait for it); `boxAt` the box's when
+ * it accepted — the asked check is that deployment's first one created at or
+ * after it, on the box's own clock.
+ */
+export const siteMailCheckAsks = pgTable("site_mail_check_asks", {
+  domain: text("domain").primaryKey(),
+  askedAt: timestamp("asked_at", { withTimezone: true }).notNull(),
+  deploymentId: text("deployment_id").notNull(),
+  boxAt: timestamp("box_at", { withTimezone: true }).notNull(),
+});

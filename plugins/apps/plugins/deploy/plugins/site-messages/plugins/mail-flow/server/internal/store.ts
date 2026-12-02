@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { db } from "@plugins/database/server";
 import type { ReplicaTx } from "@plugins/database/plugins/table-mirror/plugins/replica/server";
 import {
@@ -15,6 +15,7 @@ import {
 } from "../../core";
 import {
   siteMailCanaryArrivals,
+  siteMailCheckAsks,
   siteMailFlowSends,
   siteMailRouting,
 } from "./tables";
@@ -190,10 +191,20 @@ function isProblem(d: MailDelivery | null): boolean {
   return d !== null && MAIL_DELIVERY_PROBLEMS.has(d);
 }
 
-/** The week's visitor notifications, as their sends went. */
-export function notifySummary(sends: readonly MailSend[]): NotifySummary {
+/**
+ * The week's visitor notifications, as their sends went. A problem from
+ * before `provenAt` (the newest mail check seen in the Inbox was sent then)
+ * is history: the path was fixed since, so it no longer counts — the
+ * messages themselves stay in Deploy → the site → Messages.
+ */
+export function notifySummary(
+  sends: readonly MailSend[],
+  provenAt: string | null = null,
+): NotifySummary {
   const problems = sends.filter(
-    (s) => s.sendState === "failed" || isProblem(s.delivery),
+    (s) =>
+      (s.sendState === "failed" || isProblem(s.delivery)) &&
+      (provenAt === null || Date.parse(s.createdAt) > Date.parse(provenAt)),
   );
   const delayed = sends.filter(
     (s) => s.sendState === "sent" && s.delivery === "delayed",
@@ -257,6 +268,27 @@ export async function readFlowState(
     .from(s)
     .where(sql`${s.delivery} is not null`)
     .limit(1);
+  const [ask] = await tx
+    .select()
+    .from(siteMailCheckAsks)
+    .where(eq(siteMailCheckAsks.domain, domain));
+  // The check answering the ask: its deployment's first created at or after
+  // the box accepted it (the box's clock, as the check's own creation).
+  const askedRows =
+    ask === undefined
+      ? []
+      : await tx
+          .select()
+          .from(s)
+          .where(
+            and(
+              eq(s.deploymentId, ask.deploymentId),
+              eq(s.purpose, "canary"),
+              gte(s.createdAt, ask.boxAt),
+            ),
+          )
+          .orderBy(asc(s.createdAt))
+          .limit(1);
   if (
     latest === undefined &&
     canaryRows.length === 0 &&
@@ -264,8 +296,9 @@ export async function readFlowState(
   ) {
     return { kind: "none" };
   }
+  const checkRows = [...canaryRows, ...askedRows];
   const arrivals =
-    canaryRows.length === 0
+    checkRows.length === 0
       ? []
       : await tx
           .select()
@@ -273,11 +306,11 @@ export async function readFlowState(
           .where(
             inArray(
               siteMailCanaryArrivals.sendId,
-              canaryRows.map((c) => c.id),
+              checkRows.map((c) => c.id),
             ),
           );
   const arrivalBy = new Map(arrivals.map((a) => [a.sendId, a]));
-  const canaries: Canary[] = canaryRows.map((c) => {
+  const toCanary = (c: StoredSend): Canary => {
     const a = arrivalBy.get(c.id);
     return {
       ...toSend(c),
@@ -286,13 +319,14 @@ export async function readFlowState(
           ? null
           : { mailbox: a.mailbox, seenAt: a.seenAt.toISOString() },
     };
-  });
+  };
+  const canaries = canaryRows.map(toCanary);
   return {
     kind: "site",
     contact,
     canaries,
     latestSend: latest === undefined ? null : toSend(latest),
-    notify: notifySummary(notifyRows.map(toSend)),
+    notify: notifySummary(notifyRows.map(toSend), provenAt(canaries)),
     deliveryEvents: anyDelivery !== undefined,
     routing:
       routingRow === undefined
@@ -304,5 +338,18 @@ export async function readFlowState(
             spf: routingRow.spf,
             cloudflare: routingRow.cloudflare,
           },
+    ask:
+      ask === undefined
+        ? null
+        : {
+            askedAt: ask.askedAt.toISOString(),
+            check: askedRows[0] === undefined ? null : toCanary(askedRows[0]),
+          },
   };
+}
+
+/** When the newest mail check seen in the Inbox was sent, or null. */
+function provenAt(canaries: readonly Canary[]): string | null {
+  const seen = canaries.find((c) => c.arrival?.mailbox === "inbox");
+  return seen === undefined ? null : (seen.sentAt ?? seen.createdAt);
 }

@@ -159,6 +159,7 @@ Run the tests with `./equin test plugins/apps/plugins/deploy/plugins/host-query`
     - `apps/deploy/fixtures`
     - `apps/deploy/site-feeds/editor`
     - `apps/deploy/site-messages/inbox`
+    - `apps/deploy/site-messages/mail-flow`
     - `apps/deploy/site-mirror/pull`
     - `apps/deploy/site-subscribers/list`
 - Machine:

@@ -206,6 +206,7 @@ failure notice.
   - Endpoint callers:
     - `box`
     - `host-only`
+    - `intake`
 - Exemptions:
   - Exempts itself from: `user-path/no-unproven-claim` — `machine/internal/read-credential.ts` (sanctioned)
 - Sub-plugins:

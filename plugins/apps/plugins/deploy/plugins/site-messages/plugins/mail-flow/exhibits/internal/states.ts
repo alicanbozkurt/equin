@@ -21,6 +21,9 @@ export const EMAIL_STATES = [
   "missing",
   "disconnected",
   "delayed",
+  "asked",
+  "rechecking",
+  "ask-missed",
 ] as const;
 export type EmailState = (typeof EMAIL_STATES)[number];
 
@@ -115,9 +118,19 @@ function site(
     notify: QUIET,
     deliveryEvents: true,
     routing: routing(),
+    ask: null,
     ...over,
   };
 }
+
+/** The Spam state's check, 3 h old: what a Check again is asked over. */
+const spamEarlier = canary({
+  id: "msend-0",
+  createdAt: min(180),
+  sentAt: min(180),
+  deliveryAt: min(180),
+  arrival: { mailbox: "spam", seenAt: min(179) },
+});
 
 const ACCOUNT_OK: MailAccountStatus = {
   kind: "account",
@@ -263,5 +276,49 @@ export function factsOf(state: EmailState): EmailStateFacts {
         account: ACCOUNT_OK,
       };
     }
+    // Check again, just pressed after a fix (a Gmail filter): the site has
+    // not sent the new check yet; the old Spam verdict is not shown as fresh.
+    case "asked":
+      return {
+        site: site({
+          canaries: [spamEarlier],
+          ask: { askedAt: min(0.5), check: null },
+          routing: routing({ checkedAt: min(0.4) }),
+        }),
+        mail: CONNECTED,
+        account: ACCOUNT_OK,
+      };
+    // The asked check left the site and Resend delivered it; Gmail has not
+    // seen it yet.
+    case "rechecking": {
+      const asked = canary({
+        id: "msend-2",
+        createdAt: min(1),
+        sentAt: min(1),
+        deliveryAt: min(0.8),
+        arrival: null,
+      });
+      return {
+        site: site({
+          canaries: [asked, spamEarlier],
+          ask: { askedAt: min(1.2), check: asked },
+          routing: routing({ checkedAt: min(1.1) }),
+        }),
+        mail: CONNECTED,
+        account: ACCOUNT_OK,
+      };
+    }
+    // The asked check never came back from the site (its job not running,
+    // or the box link down).
+    case "ask-missed":
+      return {
+        site: site({
+          canaries: [spamEarlier],
+          ask: { askedAt: min(5), check: null },
+          routing: routing({ checkedAt: min(4.9) }),
+        }),
+        mail: CONNECTED,
+        account: ACCOUNT_OK,
+      };
   }
 }

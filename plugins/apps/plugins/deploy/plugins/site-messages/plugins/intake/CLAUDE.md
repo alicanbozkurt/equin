@@ -122,6 +122,16 @@ and what Resend's webhook said of it (`delivery` in `MailDelivery` —
   nothing sent. Outside the notification's daily cap (that counts
   `site_messages` only). The schedule is the documented exception to
   no-polling: mail that fails to arrive sends no signal.
+- **A check asked for now** — host-only `POST
+  /api/host-only/site-messages/mail-check` (`askMailCheckEndpoint`), curled
+  over SSH by the computer's Email row (Check again, `../mail-flow`): it
+  enqueues the same job at once and answers `started` with the box's clock
+  (the asked check is the first created at or after it), unless
+  `mailCheckAskDecision` refuses — `in-flight` (a check still `pending`, under
+  10 min old: an older one was left by a dead run), `cooldown` (the newest check under
+  2 min old, `MAIL_CHECK_ASK_COOLDOWN_MS`) or `daily-cap` (24 checks in
+  24 h, `MAIL_CHECKS_PER_DAY_MAX`: Resend's free plan sends 100 a day,
+  shared with the notifications). The schedule is never refused.
 
 ## The Resend webhook — `POST /api/site-messages/resend-events`
 
@@ -168,7 +178,8 @@ holds no visitor data), read on the computer through a sink
   cap and the held count), confirm (sent, not-configured, retry then failed,
   the per-address cap), the send rows (sent, one across retries, none
   without a key), the mail check (sent and tagged, not-configured, retries,
-  outside the cap), the webhook (bounce on send and message, by email id,
+  outside the cap), a check asked for now (started, in flight, cooldown,
+  daily cap, notifications not counted), the webhook (bounce on send and message, by email id,
   ordering, unknown mail, 401 / 503), the spam sweep.
 
 Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
@@ -177,7 +188,7 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
 
 ## Plugin reference
 
-- Description: useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message (smsg) and site-mail-send (msend) id kinds with the web id registry — the server barrel registers the same kinds. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted). Owns site_mail_sends: one row per email the site sends to its own address (each notification, and the site-messages.mail-check job's marked check email every 4 hours), tagged in Resend so the public POST /api/site-messages/resend-events webhook (Svix-signed with the optional RESEND_WEBHOOK_SECRET deploy secret, 503 without it) records whether each was delivered, delayed, bounced, complained of, suppressed or failed — on the notified message too; its own site_mail_sends mirror set and a 30-day sweep.
+- Description: useSendSiteMessage() — the contact form's send (sent or rate-limited); a site takes messages by importing this barrel, which pulls the intake's server half into its composition. Registers the site-message (smsg) and site-mail-send (msend) id kinds with the web id registry — the server barrel registers the same kinds. Owns site_messages: the public POST /api/site-messages endpoint (body capped at 8 KB; honeypot, a send under three seconds or a bot user agent stored as spam and still answered sent; 3 per 10 minutes and 10 per day per salted IP hash, the IP never stored), the site-messages.notify job emailing each accepted message through Resend from the approved RESEND_API_KEY deploy secret (not-configured without one, at most 30 emails a day, the rest held and counted in the next), the site-messages.confirm job emailing the visitor a copy so they know it arrived (at most 30 a day and 3 a day per address), the 30-day spam sweep, and the site_messages mirror set the deploy app copies (ip_hash omitted). Owns site_mail_sends: one row per email the site sends to its own address (each notification, and the site-messages.mail-check job's marked check email every 4 hours, and one at once on the host-only POST /api/host-only/site-messages/mail-check the computer's Email row asks over SSH — refused while one is being sent, within 2 min of the newest and past 24 checks a day), tagged in Resend so the public POST /api/site-messages/resend-events webhook (Svix-signed with the optional RESEND_WEBHOOK_SECRET deploy secret, 503 without it) records whether each was delivered, delayed, bounced, complained of, suppressed or failed — on the notified message too; its own site_mail_sends mirror set and a 30-day sweep.
 - Web:
   - Contributes:
     - `IdKinds.Kind` "msend"
@@ -196,6 +207,7 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
     - `table-mirror-set` "site_messages"
   - Uses:
     - `apps/deploy/analytics/host-only.capBodySize`
+    - `apps/deploy/analytics/host-only.hostOnly`
     - `apps/deploy/analytics/host-only.requestClientIp`
     - `apps/deploy/deploy-secrets.readDeploySecret`
     - `apps/deploy/visitor-guard.classifyVisitor`
@@ -226,6 +238,7 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
   - Routes:
     - `POST /api/site-messages`
     - `POST /api/site-messages/resend-events`
+    - `POST /api/host-only/site-messages/mail-check`
 - Core:
   - Uses:
     - `apps/deploy/analytics/collect.PagePathSchema`
@@ -237,6 +250,7 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
     - `ids.IdOf`
     - `infra/endpoints.defineEndpoint`
   - Exports (types):
+    - `MailCheckAskAnswer`
     - `MailDelivery`
     - `NotifyState`
     - `SiteMailPurpose`
@@ -246,12 +260,17 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/site-messages`.
     - `SiteMessageResponse`
     - `SiteMessageVerdict`
   - Exports (values):
+    - `askMailCheckEndpoint`
     - `canarySendIdOfSubject`
     - `canarySubject`
+    - `MAIL_CHECK_ASK_COOLDOWN_MS`
+    - `MAIL_CHECK_PENDING_MAX_MS`
+    - `MAIL_CHECKS_PER_DAY_MAX`
     - `MAIL_DELIVERIES`
     - `MAIL_DELIVERY_PROBLEMS`
     - `MAIL_SEND_RETENTION_DAYS`
     - `MAIL_SEND_TAG`
+    - `MailCheckAskAnswerSchema`
     - `MailDeliverySchema`
     - `MAX_MESSAGE_LENGTH`
     - `MAX_REPLY_TO_LENGTH`

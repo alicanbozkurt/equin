@@ -83,8 +83,13 @@ export function useSiteMailHops(): SiteMailHops {
   const [now, setNow] = useState(() => Date.now());
   const clock = clockOf(fmt, now);
   const hops: SiteMailHops = foldResource(read, {
-    loading: () => ({ hops: ALL_PENDING, lead: null, nextChangeAt: null }),
-    error: (error) => ({
+    loading: (): SiteMailHops => ({
+      hops: ALL_PENDING,
+      lead: null,
+      nextChangeAt: null,
+      checking: false,
+    }),
+    error: (error): SiteMailHops => ({
       hops: {
         site: {
           level: "unknown",
@@ -97,6 +102,7 @@ export function useSiteMailHops(): SiteMailHops {
       },
       lead: null,
       nextChangeAt: null,
+      checking: false,
     }),
     ready: (state) => siteMailHops(state, mail, now, clock),
   });
