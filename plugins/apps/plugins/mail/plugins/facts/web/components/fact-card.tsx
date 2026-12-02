@@ -26,20 +26,18 @@ import {
   calendarEntryOf,
   DELIVERY_STEPS,
   dayText,
-  icsOf,
+  googleCalendarUrlOf,
   money,
   timeLeft,
   whenText,
 } from "../../core";
 import { CopyCode } from "./fact-marks";
 
-const calIcon = symbol("calendar-add-on");
 const mapIcon = symbol("map");
 const truckIcon = symbol("local-shipping");
 const coinIcon = symbol("payments");
 const shieldIcon = symbol("shield");
 const gitIcon = symbol("merge");
-const alarmIcon = symbol("alarm");
 
 /** What a card's link does, as its button says it. */
 const LINK_LABEL: Record<MailLinkAction, string> = {
@@ -90,34 +88,23 @@ function LinkButton({
   );
 }
 
-/** "Add to calendar" / "Add a reminder": the entry as an .ics file, opened by the user's own calendar. */
+/** "Add to calendar" / "Add a reminder": Google Calendar's prefilled new event, in a new tab — saved there by the user. */
 function CalendarButton({
   fact,
-  messageId,
   label,
 }: {
   fact: MailFact;
-  messageId: string;
   label: string;
 }): ReactNode {
-  const entry = calendarEntryOf(fact, messageId);
+  const entry = calendarEntryOf(fact);
   if (entry === null) return null;
-  const add = () => {
-    const blob = new Blob([icsOf(entry, new Date())], {
-      type: "text/calendar;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${entry.title.replace(/[^\w\s-]/g, "").trim() || "event"}.ics`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
   return (
-    <Button onClick={add}>
-      <Icon icon={label === "Add a reminder" ? alarmIcon : calIcon} />
+    <NewTabButton href={googleCalendarUrlOf(entry)}>
       {label}
-    </Button>
+      <Text variant="caption" tone="faint">
+        Google Calendar
+      </Text>
+    </NewTabButton>
   );
 }
 
@@ -259,12 +246,10 @@ const PR_STATE: Record<Extract<MailFact, { kind: "pr" }>["state"], string> = {
 export function FactCard({
   fact,
   links,
-  messageId,
   onDone,
 }: {
   fact: MailFact;
   links: readonly MailFactLink[];
-  messageId: string;
   /** The user's Done on the thread ("It was me"); absent: not in the Inbox. */
   onDone?: () => void;
 }): ReactNode {
@@ -318,11 +303,7 @@ export function FactCard({
             ]}
             buttons={
               <>
-                <CalendarButton
-                  fact={fact}
-                  messageId={messageId}
-                  label="Add to calendar"
-                />
+                <CalendarButton fact={fact} label="Add to calendar" />
                 {fact.place !== undefined ? (
                   <IconButton
                     icon={mapIcon}
@@ -474,13 +455,7 @@ export function FactCard({
             lines={[
               `By ${fmt.dateTime(new Date(fact.dueAt), { weekday: "short", now })}`,
             ]}
-            buttons={
-              <CalendarButton
-                fact={fact}
-                messageId={messageId}
-                label="Add a reminder"
-              />
-            }
+            buttons={<CalendarButton fact={fact} label="Add a reminder" />}
           />
         </Frame>
       );

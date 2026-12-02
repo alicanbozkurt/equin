@@ -260,7 +260,6 @@ export function ReaderFactCard({
     <FactCard
       fact={card.fact}
       links={card.links}
-      messageId={card.messageId}
       {...(onDone === undefined ? {} : { onDone })}
     />
   );

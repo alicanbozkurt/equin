@@ -30,10 +30,12 @@ Plain grey, before the labels: `sorting…` / `Could not sort`, else
 - **The card**: one, of the newest sorted message's fact. Its links are the
   message's own, picked by the model by number (`mail/sorting`), opened in a
   new tab with their domain in the tooltip; a card whose link was not found
-  shows no button for it. "Add to calendar" / "Add a reminder" download an
-  `.ics` file (`core/internal/calendar.ts`; UID per message, so adding twice
-  updates; a reminder an hour before an event, a day before a deadline) —
-  no calendar account. "It was me" is the user's own Done on the thread
+  shows no button for it. "Add to calendar" / "Add a reminder" open
+  Google Calendar's prefilled new event in a new tab
+  (`core/internal/calendar.ts`: its title, time — an hour by default, a
+  whole day's end exclusive — and place; a deadline is an hour at its due
+  time); nothing is written until the user saves it there, so no calendar
+  scope on the Google connection. "It was me" is the user's own Done on the thread
   (with the thread list's Undo). A receipt has no card; an expired code none.
 - **The chip**: where the thread was sorted; its menu "Sort into" every
   bundle (Direct, no bundle, first), "Needs you: its own Inbox row" and
@@ -48,7 +50,7 @@ Plain grey, before the labels: `sorting…` / `Could not sort`, else
 
 ## Plugin reference
 
-- Description: Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code in use with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar as an .ics file, Directions; an offer: its price and deadline, Book; a delivery: its steps, Track; a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user), Always for its sender, with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself.
+- Description: Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code in use with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar in Google Calendar (its prefilled new event, in a new tab), Directions; an offer: its price and deadline, Book; a delivery: its steps, Track; a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user), Always for its sender, with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself.
 - Web:
   - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×10
@@ -114,7 +116,7 @@ Plain grey, before the labels: `sorting…` / `Could not sort`, else
     - `codeInUse`
     - `dayText`
     - `DELIVERY_STEPS`
-    - `icsOf`
+    - `googleCalendarUrlOf`
     - `money`
     - `rowFactMarks`
     - `timeLeft`

@@ -10,6 +10,6 @@ export {
 } from "./internal/row-fact";
 export {
   calendarEntryOf,
-  icsOf,
+  googleCalendarUrlOf,
   type CalendarEntry,
 } from "./internal/calendar";
