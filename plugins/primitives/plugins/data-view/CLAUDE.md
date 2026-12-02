@@ -888,6 +888,13 @@ its own column header, or none under `columnHeader: "first-group"`). The nested
 table partitions via `useHierarchyTree` and draws each section's slice as a
 `DataTableGroup`.
 
+### `footnote` — one line under the rows
+
+`footnote?: ReactNode` (`DataViewBaseProps`) draws one line on the rail after
+the drawn view (its empty state included) and the hidden-rows footer — what a
+list says about its own coverage (Mail's Upcoming: older mail not sorted yet).
+Not drawn while the body is loading or failed.
+
 ## Nested sections: a grouping whose buckets form a tree
 
 A field whose `options` form a FOREST (`FieldOption.parent`, a tag tree) groups as

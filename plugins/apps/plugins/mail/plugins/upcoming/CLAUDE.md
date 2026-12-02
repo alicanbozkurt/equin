@@ -37,6 +37,7 @@ soonest first. Matches prototype `proto-1795656296-rtsmk5`'s Upcoming view
 - Web:
   - Contributes: `MailSources` "Upcoming" → `UpcomingSource`
   - Uses:
+    - `apps/mail/facts.DeliverySteps`
     - `apps/mail/threads.MailSources`
     - `fields/date/format.useDateFormatter`
     - `network/live.useLive`
@@ -54,7 +55,6 @@ soonest first. Matches prototype `proto-1795656296-rtsmk5`'s Upcoming view
     - `ui/icons.Icon`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --faint-foreground`
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted-foreground`
@@ -63,7 +63,6 @@ soonest first. Matches prototype `proto-1795656296-rtsmk5`'s Upcoming view
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-sm`
-    - `ui/tokens/density --space-xsm`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-semibold`

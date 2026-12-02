@@ -1,9 +1,12 @@
 import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/core";
 import type {
   MailFact,
-  MailMoney,
   MailUpcomingRow,
 } from "@plugins/apps/plugins/mail/plugins/sorting/core";
+import {
+  DELIVERY_STEPS,
+  money,
+} from "@plugins/apps/plugins/mail/plugins/facts/core";
 
 // What an Upcoming row says, as the prototype's agenda row (`agendaRow`):
 // the date tile, the title, under it the time, the place and (for one's own
@@ -27,25 +30,10 @@ export type AgendaLine = {
   marks: AgendaMark[];
 };
 
-const DELIVERY_STEPS = [
-  "Ordered",
-  "Shipped",
-  "Out for delivery",
-  "Delivered",
-] as const;
-
 const DAY_MS = 86_400_000;
 
 function dayStart(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
-
-/** An amount as the user reads it: "€84.20". */
-export function money(m: MailMoney): string {
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: m.currency,
-  }).format(m.amount);
 }
 
 /** The tile for `at` seen from `now`: within two weeks the weekday, else the month. */

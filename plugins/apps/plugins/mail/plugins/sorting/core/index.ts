@@ -71,3 +71,18 @@ export {
   type MailUpcomingRow,
   type UpcomingKind,
 } from "./internal/upcoming";
+export {
+  MAIL_THREAD_SORT_REFUSALS,
+  mailThreadSort,
+  MailThreadSortSchema,
+  MailSortUndoSchema,
+  moveMailSort,
+  senderOfKey,
+  undoMailSortMove,
+  type MailSortUndo,
+  type MailThreadSort,
+} from "./internal/move";
+export {
+  mailSortCorrectionIdKind,
+  type MailSortCorrectionId,
+} from "./internal/correction-id";

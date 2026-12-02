@@ -675,6 +675,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `gmail`
     - `pins`
     - `reader`
+    - `sorting`
     - `unsubscribe`
 - Exemptions:
   - Exempts itself from: `timer/no-unlisted-timer` — `server/internal/sync.ts` (sanctioned)

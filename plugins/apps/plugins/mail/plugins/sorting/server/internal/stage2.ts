@@ -23,6 +23,7 @@ import {
   MailFactTimeError,
   storedFactOf,
   type MailBundleId,
+  type MailSortBy,
   type MailFact,
   type MailFactLink,
   type MailSortingStatus,
@@ -37,6 +38,7 @@ import {
   memoFingerprint,
 } from "./model-input";
 import { _mailMessageSorts, _mailSenderMemo } from "./tables";
+import { scheduleNeedsUntil } from "./move";
 
 // Stage 2's store half (Mail v2 design §1, "Stage 2"): which messages wait
 // for the model, what its answer writes (the sort, the sender memo), and how
@@ -115,7 +117,7 @@ export type QueuedSort = {
   /** A rule already decided its bundle (a built-in rule expecting a fact): only needs and the fact are asked. */
   bundleDecided: MailBundleId | null;
   senderKey: string | null;
-  by: "rule" | "memo" | "model" | null;
+  by: MailSortBy | null;
   attempts: number;
 };
 
@@ -332,6 +334,13 @@ export async function writeOutcomes(
         .where(where)
         .returning({ messageId: _mailMessageSorts.messageId });
       threads.add(s.threadId);
+      // A code needs the user until it expires: its thread is re-filed then.
+      if (
+        written.length > 0 &&
+        outcome.needsUntil !== null &&
+        outcome.needsUntil > now
+      )
+        await scheduleNeedsUntil(outcome.needsUntil, [s.threadId], tx);
       // The memo learns from the model's own choices only (a rule's bundle
       // teaches nothing new), once per message.
       if (written.length === 0 || s.senderKey === null) continue;

@@ -7,6 +7,19 @@ import { watchSortingSettings } from "./internal/watch";
 import { mailUpcomingServed } from "./internal/upcoming";
 import { mailSortingHoldExpiredJob } from "./internal/hold";
 import { resortStaleWarmup } from "./internal/resort";
+import { implement } from "@plugins/infra/plugins/endpoints/server";
+import {
+  mailSortCorrectionIdKind,
+  moveMailSort,
+  undoMailSortMove,
+} from "../core";
+import { IdKinds } from "@plugins/ids/server";
+import {
+  mailSortingNeedsUntilJob,
+  mailThreadSortServed,
+  moveSort,
+  undoMove,
+} from "./internal/move";
 
 export { MailSorting } from "./internal/rules-slot";
 export { replayStage1, sortingEnabled } from "./internal/deriver";
@@ -24,17 +37,32 @@ export {
   _mailMessageSorts,
   _mailSenderMemo,
   _mailSenderRules,
+  _mailSortCorrections,
 } from "./internal/tables";
 
 export default {
   description:
-    "Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.",
+    "Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. And mail-sorting.thread: one thread's sort as the reader shows it — the message it is sorted by (its bundle, needs-you, who decided, its sender and the user's rule for them) and its newest fact with the links picked from that message. POST /api/mail/sorting/move (Move to another bundle: the thread's newest received message sorted by the user, never overwritten; with Always for this sender, the sender's rule and the sender's mail re-sorted to it locally, no model call; a bundled label taken off first; the correction recorded and the sender's memo started over), answered with its undo, and POST /api/mail/sorting/move/undo. A code's expiry re-files its thread out of the Inbox on time (mail-sorting.needs-until, a delayed job; never Done). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.",
   contributions: [
+    IdKinds.Kind({ kind: mailSortCorrectionIdKind }),
     ConfigV2.Register({ descriptor: mailSortingConfig }),
     ConfigV2.Register({ descriptor: mailBundlesConfig }),
     MailRowDerivers.Deriver(sortingDeriver),
     ...mailUpcomingServed.declare,
+    ...mailThreadSortServed.declare,
   ],
-  register: [mailSortingHoldExpiredJob, resortStaleWarmup],
+  httpRoutes: {
+    [moveMailSort.route]: implement(moveMailSort, async ({ body }) => ({
+      undo: await moveSort(body),
+    })),
+    [undoMailSortMove.route]: implement(undoMailSortMove, async ({ body }) => {
+      await undoMove(body);
+    }),
+  },
+  register: [
+    mailSortingHoldExpiredJob,
+    resortStaleWarmup,
+    mailSortingNeedsUntilJob,
+  ],
   onReady: watchSortingSettings,
 } satisfies ServerPluginDefinition;

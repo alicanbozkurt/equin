@@ -12,6 +12,7 @@ import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/we
 import { listTime } from "@plugins/apps/plugins/mail/plugins/shell/core";
 import type { MailUpcomingRow } from "@plugins/apps/plugins/mail/plugins/sorting/core";
 import { DONE_LABEL } from "@plugins/apps/plugins/mail/plugins/threads/core";
+import { DeliverySteps } from "@plugins/apps/plugins/mail/plugins/facts/web";
 import { agendaLine, dateTile, type AgendaMark } from "../internal/agenda";
 
 const doneIcon = symbol("check");
@@ -124,26 +125,8 @@ export function UpcomingRow({
 }
 
 function Mark({ mark }: { mark: AgendaMark }): ReactNode {
-  if (mark.kind === "steps") {
-    return (
-      <Line className="gap-xsm" title={mark.label}>
-        <Line className="w-7 gap-px" aria-hidden>
-          {[1, 2, 3, 4].map((i) => (
-            <Fill
-              key={i}
-              className={cn(
-                "h-1 rounded-full",
-                i <= mark.step ? "bg-faint-foreground" : "bg-border",
-              )}
-            />
-          ))}
-        </Line>
-        <Text variant="caption" tone="muted">
-          {mark.label}
-        </Text>
-      </Line>
-    );
-  }
+  if (mark.kind === "steps")
+    return <DeliverySteps step={mark.step} label={mark.label} />;
   return (
     <Text
       variant="caption"

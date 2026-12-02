@@ -40,6 +40,7 @@ export const LUCIDE_MAP = {
   // as "click", not as "pick an element on screen", so it keeps ads_click.
   "ads-click": MATERIAL_ONLY,
   air: "wind",
+  alarm: "alarm-clock",
   album: "disc-3",
   "all-inclusive": "infinity",
   "alt-route": "split",
@@ -79,6 +80,7 @@ export const LUCIDE_MAP = {
   "broken-image": "image-off",
   "bug-report": "bug",
   build: "wrench",
+  "calendar-add-on": "calendar-plus",
   "calendar-today": "calendar",
   call: "phone",
   "call-merge": "git-merge",
@@ -262,6 +264,7 @@ export const LUCIDE_MAP = {
   "link-off": "unlink",
   list: "list",
   "local-bar": "wine",
+  "local-shipping": "truck",
   "local-cafe": "coffee",
   "local-hospital": "hospital",
   "local-parking": "parking-square",

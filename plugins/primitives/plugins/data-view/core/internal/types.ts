@@ -2832,6 +2832,13 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    */
   sectionSummary?: (section: DataViewSection<unknown>) => ReactNode;
   /**
+   * One line under the rows, once the view is drawn — what the list says
+   * about its own coverage (Mail's Upcoming: "Older mail isn't sorted yet").
+   * On the rail, after the drawn view (its empty state included) and the
+   * hidden-rows footer; not drawn while the body is loading or failed.
+   */
+  footnote?: ReactNode;
+  /**
    * `DataViewSlots.Setting` ids (`"data-view.group-by"`) promoted out of View
    * settings to toolbar controls of their own — one icon trigger each,
    * opening that setting alone, ahead of the other controls, in this order.

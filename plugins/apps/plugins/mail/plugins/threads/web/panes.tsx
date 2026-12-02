@@ -29,6 +29,13 @@ import { labelChips, MailScreen } from "./components/mail-screen";
 import { LabelChip, threadLabelChips } from "./components/thread-row";
 import { useMailboxes } from "./internal/mailboxes";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import {
+  ReaderFactCard,
+  ReaderSortedChip,
+} from "@plugins/apps/plugins/mail/plugins/facts/web";
+import { labelOfBundle } from "@plugins/apps/plugins/mail/plugins/sorting/core";
+import { bundledLabelOnThread } from "./internal/mailboxes";
 
 /**
  * Mail's index pane — what bare `/mail` shows: the threads list with the mail
@@ -180,18 +187,38 @@ function MailThreadPaneView() {
     row === null || mailboxes.kind !== "ready"
       ? []
       : threadLabelChips(row.mailboxes, labelChips(mailboxes.mailboxes));
+  // Where it was sorted (a chip that moves it) beside its labels, and the
+  // card of its fact under them (`mail/facts`): only for a thread the list
+  // knows, while Mail sorting answers it (the chip reads nothing otherwise).
+  const bundleLabel =
+    row?.bundle == null || mailboxes.kind !== "ready"
+      ? null
+      : labelOfBundle(row.bundle);
+  const label =
+    bundleLabel === null || row === null || mailboxes.kind !== "ready"
+      ? null
+      : bundledLabelOnThread(bundleLabel, row.mailboxes, mailboxes);
+  const inInbox =
+    row !== null && primaryMailAction(row.mailboxes).op === "archive";
   return (
     <ThreadReader
       threadId={threadId}
       onClose={close}
       labels={
-        chips.length === 0 ? undefined : (
-          <Cluster gap="xs">
+        <Stack gap="md">
+          <Cluster gap="xs" className="empty:hidden">
+            {row !== null && row.sortState !== null ? (
+              <ReaderSortedChip threadId={threadId} label={label} />
+            ) : null}
             {chips.map((c) => (
               <LabelChip key={c.id} name={c.name} color={c.color} />
             ))}
           </Cluster>
-        )
+          <ReaderFactCard
+            threadId={threadId}
+            {...(inInbox ? { onDone: () => act({ kind: "archive" }) } : {})}
+          />
+        </Stack>
       }
       footer={(thread) => <ReplyBox key={thread.id} thread={thread} me={me} />}
       tools={

@@ -278,36 +278,42 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
 
 ## Plugin reference
 
-- Description: Mail v2 sorting, browser half: registers the mail-sorting switch (on by default) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
+- Description: Mail v2 sorting, browser half: registers the mail-sorting switch (on by default) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. And mail-sorting.thread: one thread's sort as the reader shows it — the message it is sorted by (its bundle, needs-you, who decided, its sender and the user's rule for them) and its newest fact with the links picked from that message. POST /api/mail/sorting/move (Move to another bundle: the thread's newest received message sorted by the user, never overwritten; with Always for this sender, the sender's rule and the sender's mail re-sorted to it locally, no model call; a bundled label taken off first; the correction recorded and the sender's memo started over), answered with its undo, and POST /api/mail/sorting/move/undo. A code's expiry re-files its thread out of the Inbox on time (mail-sorting.needs-until, a delayed job; never Done). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
 - Web:
   - Contributes:
+    - `IdKinds.Kind` "msortfix"
     - `ConfigV2.WebRegister` "mail-bundles"
     - `ConfigV2.WebRegister` "mail-sorting"
     - `HealthReport.Row` "Mail sorting"
   - Uses:
     - `config_v2.ConfigV2`
+    - `ids.IdKinds`
     - `network/live.useLive`
     - `primitives/relative-time.useNow`
     - `shell/health-report.HealthReport`
 - Server:
   - Contributes:
+    - `ids.kind` "msortfix"
     - `ConfigV2.Register` "mail-bundles"
     - `ConfigV2.Register` "mail-sorting"
     - `mail.row-deriver` "Sorting"
     - `resource.declare` "mail-sorting.status"
+    - `resource.declare` "mail-sorting.thread"
     - `resource.declare` "mail.upcoming"
     - `resource.declare` "mail.upcoming:rows"
     - `mail.enricher` "Sorting"
-  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps/mail/cache` ×8
+  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps/mail/cache` ×10
     - `config_v2` ×3
     - `database/derived-updated-at` ×2
     - `database/sql-column` ×2
+    - `database` ×2
+    - `ids` ×2
+    - `infra/endpoints` ×2
     - `infra/jobs` ×2
+    - `network/live` ×2
     - `database/sql-projection.nullable`
-    - `database.db`
     - `infra/warmup.defineWarmup`
-    - `network/live.serveCollection`
   - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
   - Exports (types):
     - `BatchItem`
@@ -317,6 +323,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `_mailMessageSorts`
     - `_mailSenderMemo`
     - `_mailSenderRules`
+    - `_mailSortCorrections`
     - `accountAddress`
     - `batchItems`
     - `MailSorting`
@@ -328,10 +335,15 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
   - Register:
     - `defineJob('mail-sorting.hold-expired')`
     - `defineWarmup('mail-sorting.resort-stale')`
+    - `defineJob('mail-sorting.needs-until')`
   - Resources:
     - `mail-sorting.status` (push, notified)
+    - `mail-sorting.thread` (push, notified)
     - `mail.upcoming` (keyed)
     - `mail.upcoming:rows` (keyed, point)
+  - Routes:
+    - `POST /api/mail/sorting/move`
+    - `POST /api/mail/sorting/move/undo`
 - Machine:
   - Uses:
     - `conversations/runtime-sdk.heldAtClaudeLimit`
@@ -346,6 +358,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `defineJob('mail-sorting.retry-failed')`
 - Core:
   - Uses:
+    - `apps/mail/cache.MailOpUndoSchema`
     - `apps/mail/provider.roleMailboxId`
     - `config_v2.defineConfig`
     - `fields.nullable`
@@ -354,6 +367,9 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `fields/json/config.jsonField`
     - `fields/text/config.enumTextField`
     - `fields/text/config.textField`
+    - `ids.defineIdKind`
+    - `ids.IdOf`
+    - `infra/endpoints.defineEndpoint`
     - `network/live.liveCollection`
     - `network/live.LiveRowsCollection`
     - `network/live.liveValue`
@@ -373,10 +389,13 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MailSenderMemo`
     - `MailSenderRule`
     - `MailSortBy`
+    - `MailSortCorrectionId`
     - `MailSortingStatus`
     - `MailSortRule`
     - `MailSortRuleMatch`
     - `MailSortState`
+    - `MailSortUndo`
+    - `MailThreadSort`
     - `MailUpcomingRow`
     - `ModelFact`
     - `ModelWhen`
@@ -402,30 +421,39 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MAIL_NEW_WITHIN_MS`
     - `MAIL_SORT_BY`
     - `MAIL_SORT_STATES`
+    - `MAIL_THREAD_SORT_REFUSALS`
     - `mailBundlesConfig`
     - `MailFactLinkSchema`
     - `MailFactSchema`
     - `MailFactTimeError`
+    - `mailSortCorrectionIdKind`
     - `mailSortingConfig`
     - `mailSortingStatus`
     - `MailSortingStatusSchema`
+    - `MailSortUndoSchema`
+    - `mailThreadSort`
+    - `MailThreadSortSchema`
     - `mailUpcoming`
     - `matchRule`
     - `MEMO_AGREE_MIN`
     - `ModelFactSchema`
     - `ModelWhenSchema`
+    - `moveMailSort`
     - `ruleMatches`
     - `senderKeyOf`
+    - `senderOfKey`
     - `SORT_WAIT_ATTENTION_MS`
     - `stage1`
     - `storedFactOf`
     - `threadDerived`
     - `threadLabelBundle`
+    - `undoMailSortMove`
     - `UPCOMING_KINDS`
     - `UPCOMING_PAST_MS`
     - `upcomingTitle`
 - Cross-plugin:
   - Imported by:
+    - `apps/mail/facts`
     - `apps/mail/sorting/check`
     - `apps/mail/sorting/rules`
     - `apps/mail/threads`

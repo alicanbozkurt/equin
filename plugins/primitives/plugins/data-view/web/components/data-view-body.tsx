@@ -474,6 +474,7 @@ function DataViewBodyInner<TRow>(
     groupEdit,
     headerActions,
     sectionSummary,
+    footnote,
     promotedSettings: promotedSettingsProp,
     revealHidden,
     storageKey,
@@ -2079,6 +2080,9 @@ function DataViewBodyInner<TRow>(
                               viewModel.setFilter(activeViewId, null)
                             }
                           />
+                        ) : null}
+                        {footnote != null ? (
+                          <div className="rail-follow">{footnote}</div>
                         ) : null}
                       </RowReadsHost>
                     </>

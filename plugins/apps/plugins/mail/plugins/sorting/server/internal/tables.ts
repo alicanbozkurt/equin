@@ -12,6 +12,7 @@ import {
   parsedJson,
   parsedText,
 } from "@plugins/database/plugins/sql-column/server";
+import { idColumn } from "@plugins/ids/server";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
 import {
   MAIL_FACT_LINKS_MAX,
@@ -19,6 +20,7 @@ import {
   MAIL_SORT_STATES,
   MailFactLinkSchema,
   MailFactSchema,
+  mailSortCorrectionIdKind,
 } from "../../core";
 import {
   derivedUpdatedAt,
@@ -155,4 +157,34 @@ export const _mailSenderRules = pgTable(
       .notNull(),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.senderKey] })],
+);
+
+/**
+ * The user's corrections ("Move to another bundle", design §1): what a
+ * message of a sender was sorted as, and what the user moved it to. User
+ * data like the sorts. Each one starts the sender's memo over; they are
+ * the model's examples for that sender's domain (design §1, a later step).
+ */
+export const _mailSortCorrections = pgTable(
+  "mail_sort_corrections",
+  {
+    id: idColumn(mailSortCorrectionIdKind),
+    accountId: text("account_id").notNull(),
+    messageId: text("message_id").notNull(),
+    /** The sender key of the message (null: it had none). */
+    senderKey: text("sender_key"),
+    /** What it was sorted as (null: not sorted yet). */
+    fromBundle: text("from_bundle"),
+    fromNeeds: boolean("from_needs"),
+    toBundle: text("to_bundle").notNull(),
+    toNeeds: boolean("to_needs").notNull(),
+    /** "Always for this sender" was asked with it. */
+    always: boolean("always").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    index("mail_sort_corrections_sender_idx").on(t.accountId, t.senderKey),
+  ],
 );

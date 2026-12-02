@@ -75,6 +75,7 @@ export const sortReviewFields = {
       rule: { label: "Rule" },
       memo: { label: "Sender memo" },
       model: { label: "Model" },
+      user: { label: "You" },
     },
   }),
   sortRule: nullable(textField({ label: "Rule" })),

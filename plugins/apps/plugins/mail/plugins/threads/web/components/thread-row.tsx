@@ -26,6 +26,7 @@ import type { FieldDef } from "@plugins/primitives/plugins/data-view/core";
 import type { LiveValueTupleRead } from "@plugins/network/plugins/live/web";
 import type { MailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { MailFileChip } from "@plugins/apps/plugins/mail/plugins/reader/web";
+import { ThreadFactMarks } from "@plugins/apps/plugins/mail/plugins/facts/web";
 import {
   avatarColor,
   fullName,
@@ -161,9 +162,22 @@ export function ThreadRow({
         <RowReadCell field={MAIL_FILES_FIELD} row={thread} />
       </InRowBody.Provider>
     ) : null;
+  // Its sort and fact in plain grey before the labels ("sorting…", a code
+  // in use, an amount due, a date, a parcel's steps…): `mail/facts`.
+  const fact =
+    thread.sortState === "sorting" ||
+    thread.sortState === "failed" ||
+    thread.fact !== null ? (
+      <ThreadFactMarks
+        fact={thread.fact}
+        sortState={thread.sortState}
+        needsYou={thread.needsYou}
+      />
+    ) : null;
   const marks =
-    labels.length > 0 || files !== null ? (
+    fact !== null || labels.length > 0 || files !== null ? (
       <Line className="gap-sm">
+        {fact}
         {labels.map((l) => (
           // Its tooltip names a label cut short; a press opens the thread.
           <RowIsland key={l.id} presses="row">

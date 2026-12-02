@@ -38,7 +38,9 @@ import {
   labelViewId,
   MAIL_BUILT_IN_VIEWS,
   MAIL_TUCKED_VIEWS,
+  MAIL_UPCOMING_VIEW,
 } from "../../core";
+import { useUpcomingCount } from "../internal/upcoming-count";
 import type { MailboxesState } from "../internal/mailboxes";
 import { useMailLabelSource } from "../internal/label-source";
 import { ComposeButton } from "@plugins/apps/plugins/mail/plugins/compose/web";
@@ -82,8 +84,10 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
   const { open: more, toggle: toggleMore } = useCollapsible();
   const active = instances.find((r) => r.instance.id === activeViewId);
 
+  const upcoming = useUpcomingCount();
   const countFor = useCallback(
     (id: string): number | undefined => {
+      if (id === MAIL_UPCOMING_VIEW.id) return upcoming;
       if (mailboxes.kind !== "ready") return undefined;
       const view = MAIL_BUILT_IN_VIEWS.find((v) => v.id === id);
       if (view?.count == null) return undefined;
@@ -92,7 +96,7 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
       const n = view.count.of === "unread" ? counts.unread : counts.threads;
       return n === 0 ? undefined : n;
     },
-    [mailboxes],
+    [mailboxes, upcoming],
   );
   // The label views are the label tree; the bundle views their own section.
   const include = useCallback(

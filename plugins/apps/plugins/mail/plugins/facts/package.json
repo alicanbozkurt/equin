@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-mail-facts",
+  "description": "Mail v2's facts, drawn: the plain grey fact on a thread row and the one card the reader shows above a sorted thread, with the sorted chip that moves it to another bundle.",
+  "private": true,
+  "version": "0.0.1"
+}

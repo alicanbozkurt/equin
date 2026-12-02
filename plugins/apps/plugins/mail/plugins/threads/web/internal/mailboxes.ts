@@ -15,6 +15,7 @@ import {
   type MailboxId,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { Rank } from "@plugins/primitives/plugins/rank/core";
+import { labelColor } from "../../core";
 import type { TagPickerRow } from "@plugins/tag-tree/plugins/picker/web";
 
 /** The account's mailboxes as the read stands: not known yet, failed, or known. */
@@ -149,4 +150,36 @@ export function labelTagRows(mailboxes: readonly Mailbox[]): TagPickerRow[] {
     icon: null,
     rank: ranks[i]!.toString(),
   }));
+}
+
+/**
+ * The bundled label folding a thread (its row's `bundle` is `l:<label>`), as
+ * the reader's sorted chip names it: its name and colour, and the thread's
+ * labels at or under it — what moving the thread to another bundle takes
+ * off (a label's bundle wins over any sort). Null: the label is not known.
+ */
+export function bundledLabelOnThread(
+  label: string,
+  threadMailboxes: readonly string[],
+  state: Extract<MailboxesState, { kind: "ready" }>,
+): { name: string; color: string | null; ids: string[] } | null {
+  const top = state.byId.get(label as MailboxId);
+  if (top === undefined) return null;
+  const under = (id: string): boolean => {
+    const seen = new Set<string>();
+    for (
+      let at = state.byId.get(id as MailboxId);
+      at !== undefined && !seen.has(at.id);
+      at = at.parentId === null ? undefined : state.byId.get(at.parentId)
+    ) {
+      if (at.id === top.id) return true;
+      seen.add(at.id);
+    }
+    return false;
+  };
+  return {
+    name: top.name,
+    color: labelColor(top, state.mailboxes),
+    ids: threadMailboxes.filter(under),
+  };
 }
