@@ -32,7 +32,11 @@ export type {
   WrapContribution,
 } from "./internal/render-slot";
 export { RenderCoreRoot, RenderScopeRoot } from "./internal/root-render";
-export { useSlotOrder, useSlotPlacement } from "./internal/slot-order";
+export {
+  useSlotLayout,
+  useSlotOrder,
+  slotLayoutItems,
+} from "./internal/slot-order";
 export { SlotItemLayout } from "./internal/item-layout";
 export type { SlotItemOrientation } from "./internal/item-layout";
 export { useDispatchOutcome } from "./internal/dispatch-outcome";
@@ -45,7 +49,12 @@ export type {
   SlotItemMiddleware,
   SlotListMiddleware,
   SlotOrder,
-  SlotPlaced,
+  SlotLayoutEntry,
+  SlotLayoutItem,
+  SlotLayoutNode,
+  SlotLayoutKind,
+  SlotLayoutMark,
+  ItemsOnlySlot,
 } from "./internal/types";
 export { SlotRender } from "./internal/slots";
 

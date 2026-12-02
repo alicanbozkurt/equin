@@ -63,7 +63,8 @@ export interface DataViewSourceContribution<THostProps> {
  * `RenderSlot`.
  */
 export interface DataViewSources<THostProps> extends RenderSlot<
-  DataViewSourceContribution<THostProps>
+  DataViewSourceContribution<THostProps>,
+  "items"
 > {}
 
 /**
@@ -83,5 +84,6 @@ export function defineDataViewSources<
 >(): DataViewSources<THostProps> {
   return defineRenderSlot<DataViewSourceContribution<THostProps>>({
     docLabel: (p) => p.title,
+    layout: "items",
   });
 }

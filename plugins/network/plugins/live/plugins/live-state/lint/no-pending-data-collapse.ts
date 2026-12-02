@@ -11,6 +11,7 @@
  *   - X is a binding initialized from a resource read (`RESOURCE_HOOKS`:
  *     useLive / useResource / useOptimisticResource / combineResources /
  *     useCombinedResources / useConfigResult / useLive / useSlotOrder /
+ *     useSlotLayout /
  *     useReorderedEntries / useLayoutOrder / useZStackIndex),
  *   - the pending branch is an empty default ([], {}, null, false, 0, "",
  *     undefined, or a const initialized to one of those),
@@ -84,6 +85,7 @@ const RESOURCE_HOOKS = new Set([
   // the slot's config is known. Collapsing it to `[]` or to the raw
   // contributions is the first-paint flash the result exists to prevent.
   "useSlotOrder",
+  "useSlotLayout",
   "useReorderedEntries",
   "useLayoutOrder",
   // The z-stack index derives from the z-layers slot's layout order.

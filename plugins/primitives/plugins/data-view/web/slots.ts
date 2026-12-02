@@ -357,6 +357,7 @@ export const DataViewSlots = {
   View: defineRenderSlot<DataViewContribution>({
     docLabel: (p) => p.title,
     idOf: (p) => p.type,
+    layout: "items",
     // A renderer ships only in bundles that use its view type (see `KeySpace`):
     // the data-view primitive plus a DataView authoring or whitelisting it.
     companions: { key: "type", space: "view-type" },
@@ -384,11 +385,13 @@ export const DataViewSlots = {
    */
   RowOrder: defineRenderSlot<GlobalRowOrderContribution>({
     docLabel: (p) => p.id,
+    layout: "items",
   }),
   /** Contributable DataView settings menu entries (group-by, future per-view /
    *  surface-wide settings), in the slot's layout order. */
   Setting: defineRenderSlot<DataViewSettingContribution>({
     docLabel: (p) => p.id,
+    layout: "items",
   }),
   /** Contributable toolbar controls (filter, sort, settings, and anything a
    *  plugin adds), in the slot's layout order: the toolbar reads each
@@ -396,6 +399,7 @@ export const DataViewSlots = {
    *  panel. */
   Control: defineRenderSlot<DataViewControlContribution>({
     docLabel: (p) => ("label" in p ? p.label : p.id),
+    layout: "items",
   }),
   /** Row actions a collection (or a union's arm) declares once, drawn by every
    *  DataView listing it — see `CollectionItemActionContribution`. Plain data

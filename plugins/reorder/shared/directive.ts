@@ -44,6 +44,8 @@ import { REORDER_NODE_LEGEND } from "@plugins/fields/plugins/reorder-tree/core";
  */
 export function reorderDirectiveDescriptor(
   configName: string,
+  /** The slot's layout may place nodes (`SlotMeta.layoutNodes`): the editor offers inserts. */
+  layout: { nodes: boolean },
 ): ConfigDescriptor<{ items: ReorderTreeFieldDef }, "build"> {
   return defineConfig({
     name: configName,
@@ -98,7 +100,7 @@ export function reorderDirectiveDescriptor(
       seedWhen: { field: "items", minLength: 2 },
     },
     fields: {
-      items: reorderTreeField({ label: "Items" }),
+      items: reorderTreeField({ label: "Items", nodes: layout.nodes }),
     },
   });
 }

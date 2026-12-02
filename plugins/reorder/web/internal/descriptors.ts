@@ -28,10 +28,14 @@ const ownerBySlot = new Map<string, PluginId>();
 // declaration key — the config file's basename, under the owning plugin's
 // directory. Two plugins may key a slot `sidebar`; their descriptors are still
 // distinct objects because the memo key is the full id.
-function descriptorFor(slotId: string, configName: string): ConfigDescriptor {
+function descriptorFor(
+  slotId: string,
+  configName: string,
+  layout: { nodes: boolean },
+): ConfigDescriptor {
   let descriptor = descriptorBySlot.get(slotId);
   if (!descriptor) {
-    descriptor = reorderDirectiveDescriptor(configName);
+    descriptor = reorderDirectiveDescriptor(configName, layout);
     descriptorBySlot.set(slotId, descriptor);
   }
   return descriptor;
@@ -80,11 +84,11 @@ export function syncReorderDescriptors(naming: SlotNaming): void {
     .declarations()
     .filter((entry) => entry.slot.meta.reorderable)
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const { id, pluginId, key } of entries) {
+  for (const { id, pluginId, key, slot } of entries) {
     ownerBySlot.set(id, pluginId);
     reorderDescriptorEntries.push({
       slotId: id,
-      descriptor: descriptorFor(id, key),
+      descriptor: descriptorFor(id, key, { nodes: slot.meta.layoutNodes }),
       pluginId,
     });
   }

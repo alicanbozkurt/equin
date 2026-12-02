@@ -223,6 +223,8 @@ export type {
   ItemActionsDescriptor,
   ItemActionItem,
   ItemActionItemsRead,
+  ItemActionLayoutEntry,
+  ItemActionNode,
   ItemActionZone,
   CoverContent,
 } from "./internal/types";

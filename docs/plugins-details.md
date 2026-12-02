@@ -58274,12 +58274,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 164 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 166 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
+          - `primitives/slot-render` ×8
           - `network/live/live-state` ×7
-          - `primitives/slot-render` ×6
           - `primitives/css/control-panel` ×4
           - `primitives/css/sticky/stack` ×4
           - `primitives/rank-reorder` ×4
@@ -58689,6 +58689,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ItemActionFilter`
           - `ItemActionItem`
           - `ItemActionItemsRead`
+          - `ItemActionLayoutEntry`
+          - `ItemActionNode`
           - `ItemActionPlacement`
           - `ItemActionProps`
           - `ItemActionsDescriptor`
@@ -64293,6 +64295,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DispatchOutcome`
           - `DispatchSlot`
           - `DispatchSlotConfig`
+          - `ItemsOnlySlot`
           - `MountComponent`
           - `MountSlot`
           - `MountSlotConfig`
@@ -64306,9 +64309,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SlotItemBox`
           - `SlotItemMiddleware`
           - `SlotItemOrientation`
+          - `SlotLayoutEntry`
+          - `SlotLayoutItem`
+          - `SlotLayoutKind`
+          - `SlotLayoutMark`
+          - `SlotLayoutNode`
           - `SlotListMiddleware`
           - `SlotOrder`
-          - `SlotPlaced`
           - `WrapContribution`
           - `WrapperSlot`
           - `WrapperSlotConfig`
@@ -64326,10 +64333,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RenderSlotSubIdContext`
           - `scopedOutDispatchSink`
           - `SlotItemLayout`
+          - `slotLayoutItems`
           - `SlotRender`
           - `useDispatchOutcome`
+          - `useSlotLayout`
           - `useSlotOrder`
-          - `useSlotPlacement`
       - Cross-plugin:
         - Imported by: 106 plugins — full list in [`plugins/primitives/plugins/slot-render/REFERENCE.md`](../plugins/primitives/plugins/slot-render/REFERENCE.md)
           - `apps` ×36
@@ -68070,8 +68078,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors: 21 contributors — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `HealthReport.Row` ×21
         - Contributes: `ActionBar.Lead` → `HealthReportButton`
-        - Uses: 35 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
-          - `primitives/slot-render` ×6
+        - Uses: 36 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+          - `primitives/slot-render` ×7
           - `primitives/collapsible` ×4
           - `primitives/css/activity-ring` ×3
           - `primitives/css/ui-kit` ×3

@@ -26,7 +26,7 @@ import {
 } from "@plugins/framework/plugins/web-sdk/core";
 import {
   SlotRender,
-  type SlotPlaced,
+  type SlotLayoutEntry,
 } from "@plugins/primitives/plugins/slot-render/web";
 import {
   ResourceError,
@@ -50,7 +50,7 @@ afterEach(() => {
   order.current = null;
 });
 
-type Order = ResourceResult<readonly SlotPlaced<Contribution>[]>;
+type Order = ResourceResult<readonly SlotLayoutEntry<Contribution>[]>;
 const refetch = () => Promise.resolve();
 const LOADING: Order = { status: "loading", refetch };
 const FAILED: Order = {
@@ -73,8 +73,8 @@ function plugin(contributions: unknown[]): LoadedPlugin {
           order.current ?? {
             status: "ready",
             data: items.map((contribution) => ({
+              kind: "item" as const,
               contribution,
-              overflow: false,
             })),
             refetch,
           },

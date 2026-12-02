@@ -3,19 +3,51 @@ import { renderHook } from "@testing-library/react";
 import type { Contribution } from "@plugins/framework/plugins/web-sdk/core";
 import type { SlotHandle } from "@plugins/framework/plugins/slot-declaration/core";
 import type { ConfigDescriptor } from "@plugins/config_v2/core";
+import type { SlotLayoutEntry } from "@plugins/primitives/plugins/slot-render/web";
 import { useLayoutOrder } from "../internal/use-layout-order";
 
 /**
- * `useLayoutOrder` (what `useSlotOrder` reads) is a read: each arm of the
- * slot's config read comes through as the same arm of the order — never the raw
- * contributions standing in for a layout that is not known yet.
+ * `useLayoutOrder` (what `useSlotLayout` reads) is a read: each arm of the
+ * slot's config read comes through as the same arm of the layout — never the
+ * raw contributions standing in for a layout that is not known yet. Its answer
+ * is the layout as a tree: items, and nodes with their members and roles.
  */
 
 const refetch = () => Promise.resolve();
 // Hoisted with the mock: one registry, the same identity on every render.
-const OVERFLOW_TYPES = vi.hoisted(
-  () => new Map([["overflow", { type: "overflow", overflow: true }]]),
-);
+const NODE_TYPES = vi.hoisted(() => {
+  const leaf = (type: string) => ({
+    type,
+    container: false,
+    schema: { safeParse: (v: unknown) => ({ success: true, data: v }) },
+    render: (p: { id?: string }) => `${type}:${p.id}`,
+  });
+  return new Map<string, unknown>([
+    [
+      "overflow",
+      {
+        type: "overflow",
+        container: true,
+        overflow: true,
+        schema: { safeParse: (v: unknown) => ({ success: true, data: v }) },
+        render: (p: { children?: unknown }) => ({ menu: p.children }),
+      },
+    ],
+    [
+      "header",
+      {
+        type: "header",
+        container: true,
+        schema: { safeParse: (v: unknown) => ({ success: true, data: v }) },
+        render: (p: {
+          payload: { collapsed?: boolean };
+          children?: unknown;
+        }) => ({ header: p.children ?? null }),
+      },
+    ],
+    ["divider", leaf("divider")],
+  ]);
+});
 const error = new Error("boom");
 type Doc = { items?: unknown[] };
 let config:
@@ -34,7 +66,7 @@ vi.mock("@plugins/config_v2/web", async (importOriginal) => ({
 
 vi.mock("@plugins/reorder/plugins/node-types/web", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useReorderNodeTypes: () => OVERFLOW_TYPES,
+  useReorderNodeTypes: () => NODE_TYPES,
 }));
 
 vi.mock("../internal/descriptors", () => ({
@@ -51,12 +83,19 @@ const LAYOUT = [
   "test.plugin:a",
 ];
 
-function idsOf(
-  list:
-    readonly { contribution: Contribution; overflow: boolean }[] | undefined,
-): string[] {
-  return (list ?? []).map(
-    (p) => (p.contribution as unknown as { id: string }).id,
+/** The tree, spelled: an item by its id, a node as `type#key[members]`. */
+function shapeOf(
+  list: readonly SlotLayoutEntry<Contribution>[] | undefined,
+): unknown[] {
+  return (list ?? []).map((e) =>
+    e.kind === "item"
+      ? (e.contribution as unknown as { id: string }).id
+      : {
+          node: e.key,
+          container: e.container,
+          overflow: e.overflow,
+          members: shapeOf(e.members),
+        },
   );
 }
 
@@ -74,18 +113,19 @@ describe("useLayoutOrder", () => {
     config = { status: "ready", data: { items: LAYOUT }, refetch };
     const r = run().result.current;
     expect(r.status).toBe("ready");
-    expect(idsOf(r.status === "ready" ? r.data : undefined)).toEqual([
+    expect(shapeOf(r.status === "ready" ? r.data : undefined)).toEqual([
       "c",
       "a",
     ]);
   });
 
-  it("marks the members of an overflow node, at their place", () => {
+  it("keeps the nodes, an overflow's members inside it", () => {
     config = {
       status: "ready",
       data: {
         items: [
           "test.plugin:c",
+          { type: "divider", id: "rule" },
           { type: "overflow", id: "more", items: ["test.plugin:a"] },
           "test.plugin:b",
         ],
@@ -93,18 +133,59 @@ describe("useLayoutOrder", () => {
       refetch,
     };
     const r = run().result.current;
-    expect(r.status === "ready" ? r.data : undefined).toEqual([
-      { contribution: contributions[2], overflow: false },
-      { contribution: contributions[0], overflow: true },
-      { contribution: contributions[1], overflow: false },
+    expect(shapeOf(r.status === "ready" ? r.data : undefined)).toEqual([
+      "c",
+      { node: "rule", container: false, overflow: false, members: [] },
+      { node: "more", container: true, overflow: true, members: ["a"] },
+      "b",
     ]);
+  });
+
+  it("draws a node through its node type, handing a container its children", () => {
+    config = {
+      status: "ready",
+      data: {
+        items: [
+          { type: "divider", id: "rule" },
+          { type: "overflow", id: "more", items: ["test.plugin:a"] },
+          {
+            type: "header",
+            id: "shut",
+            collapsed: true,
+            items: ["test.plugin:b"],
+          },
+        ],
+      },
+      refetch,
+    };
+    const r = run().result.current;
+    const [rule, more, shut] = r.status === "ready" ? r.data : [];
+    const args = { children: "drawn", orientation: "horizontal" } as const;
+    expect(rule?.kind === "node" && rule.render(args)).toBe("divider:rule");
+    expect(more?.kind === "node" && more.render(args)).toEqual({
+      menu: "drawn",
+    });
+    // A collapsed container draws no members.
+    expect(shut?.kind === "node" && shut.render(args)).toEqual({
+      header: null,
+    });
+  });
+
+  it("throws, naming the slot and the type, for a node type nobody draws", () => {
+    config = {
+      status: "ready",
+      data: { items: [{ type: "mystery", id: "x" }, "test.plugin:a"] },
+      refetch,
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => run()).toThrow(/"test\.slot".*"mystery"/);
   });
 
   it("carries the last-known layout on an error with stale", () => {
     config = { status: "error", error, stale: { items: LAYOUT }, refetch };
     const r = run().result.current;
     expect(r.status).toBe("error");
-    expect(idsOf(r.status === "error" ? r.stale : undefined)).toEqual([
+    expect(shapeOf(r.status === "error" ? r.stale : undefined)).toEqual([
       "c",
       "a",
     ]);

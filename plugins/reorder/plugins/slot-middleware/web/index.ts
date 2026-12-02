@@ -18,7 +18,7 @@ export default {
       companion: true,
     }),
     // The same layout, for a host that draws a slot's contributions itself
-    // (`useSlotOrder`).
+    // (`useSlotLayout`, `useSlotOrder`).
     SlotRender.Order({ useOrder: useLayoutOrder, companion: true }),
   ],
 } satisfies PluginDefinition;

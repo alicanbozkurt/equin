@@ -7,6 +7,8 @@ export interface ReorderableSlot {
   pluginId: string;
   /** The list's declaration key: its config file's basename. */
   configName: string;
+  /** Its layout may place nodes (`SlotMeta.layoutNodes`). */
+  layoutNodes: boolean;
 }
 
 /**
@@ -18,4 +20,9 @@ export interface ReorderableSlot {
  */
 export const reorderableSlots: readonly ReorderableSlot[] = webLists
   .filter((l) => l.meta.reorderable && l.inMain)
-  .map((l) => ({ slotId: l.id, pluginId: l.plugin, configName: l.key }));
+  .map((l) => ({
+    slotId: l.id,
+    pluginId: l.plugin,
+    configName: l.key,
+    layoutNodes: l.meta.layoutNodes,
+  }));

@@ -8,6 +8,7 @@ import {
   reorderTreeFieldType,
   type ReorderTree,
 } from "@plugins/fields/plugins/reorder-tree/core";
+import type { ReorderTreeFieldDef } from "@plugins/fields/plugins/reorder-tree/plugins/config/core";
 import { ReorderEditor } from "@plugins/reorder/plugins/editor/web";
 import {
   ReorderItemBox,
@@ -48,10 +49,13 @@ function ItemChip({ id }: { id: string }) {
  * draws the label, and the editor lands on the panel's rail by doing nothing.
  */
 function useReorderTreeShape({
+  field,
   value,
   onChange,
 }: FieldShapeProps<ReorderTree>): FieldShape {
   const nodeTypes = useReorderNodeTypes();
+  // A list whose host draws its items only takes no node: nothing to insert.
+  const { nodes } = field as ReorderTreeFieldDef;
 
   const { entries, hiddenItems } = useMemo(() => {
     const view = treeToView(value);
@@ -122,12 +126,12 @@ function useReorderTreeShape({
   const inserts = useMemo(
     () =>
       Array.from(nodeTypes.values())
-        .filter((t) => t.insert !== undefined)
+        .filter((t) => nodes && t.insert !== undefined)
         .map((t) => ({
           label: t.insert!.label,
           onInsert: () => onChange(insertNode(value, t.insert!.create())),
         })),
-    [nodeTypes, value, onChange],
+    [nodeTypes, nodes, value, onChange],
   );
 
   return {

@@ -26,15 +26,22 @@ const nodeSchema: z.ZodType<ReorderNode> = z.lazy(() =>
 
 export interface ReorderTreeFieldDef extends FieldDef<ReorderTree> {
   readonly type: typeof reorderTreeFieldType;
+  /**
+   * Whether the layout may place nodes (spacers, dividers, groups) between its
+   * items. `false` for a list whose host draws its items only: the editor
+   * offers no inserts there.
+   */
+  readonly nodes: boolean;
 }
 
 export function reorderTreeField(
-  opts?: FieldMeta & { default?: ReorderTree },
+  opts: FieldMeta & { default?: ReorderTree; nodes: boolean },
 ): ReorderTreeFieldDef {
   return Object.freeze({
     type: reorderTreeFieldType,
     schema: z.array(nodeSchema),
-    defaultValue: opts?.default ?? [],
+    defaultValue: opts.default ?? [],
+    nodes: opts.nodes,
     meta: pickMeta(opts),
   });
 }

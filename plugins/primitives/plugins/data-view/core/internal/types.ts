@@ -589,23 +589,52 @@ export interface ItemActionEntry {
  * element-picker lineage) with the rest filter applied.
  */
 export interface ItemActionItem<TRow> extends ItemActionEntry {
+  kind: "item";
   key: string;
   draw: (props: ItemActionProps<TRow>, filter: ItemActionFilter) => ReactNode;
 }
 
-/** An item-action set's actions in their layout order — not known until the
- *  slot's layout is (a read, never an empty list standing in for it). */
+/**
+ * A node the set's layout places among its actions — an overflow group (its
+ * `⋯`), a divider, a spacer — as slot-render's tree read hands it over
+ * (`SlotLayoutNode`): opaque, drawn through its own `render`, its members
+ * (drawn by the view) passed as `children`. No node type is named here.
+ */
+export interface ItemActionNode<TRow> {
+  kind: "node";
+  /** The node's id in the layout: a stable React key. */
+  key: string;
+  /** It holds members (an overflow group, a header); a leaf otherwise. */
+  container: boolean;
+  /** Its members are put out of the way, shown on demand (the `⋯`). */
+  overflow: boolean;
+  /** Its members, in order — `[]` for a leaf. */
+  members: readonly ItemActionLayoutEntry<TRow>[];
+  /** Draws the node at rest, its drawn members as `children`. */
+  render: (args: {
+    children?: ReactNode;
+    orientation: "horizontal" | "vertical";
+  }) => ReactNode;
+}
+
+/** One entry of an item-action set's layout tree: an action, or a node. */
+export type ItemActionLayoutEntry<TRow> =
+  ItemActionItem<TRow> | ItemActionNode<TRow>;
+
+/** An item-action set's layout — its actions and the nodes between them, a
+ *  container's members inside it — not known until the slot's layout is (a
+ *  read, never an empty list standing in for it). */
 export type ItemActionItemsRead<TRow> =
   | Exclude<ResourceReadiness, { status: "ready" }>
-  | { status: "ready"; items: readonly ItemActionItem<TRow>[] };
+  | { status: "ready"; entries: readonly ItemActionLayoutEntry<TRow>[] };
 
 /**
  * Minimal item-actions surface the views consume. `defineItemActions` (web)
  * returns a value satisfying this PLUS the callable contribution-registrar.
  *
  * ONE read per view (`useItemActionZones` calls it), never per row: the set's
- * order is the same on every row, so a row draws only the actions its arm
- * can hold — each in its own isolated box — with no per-row slot render,
+ * layout is the same on every row, so a row draws only the actions its arm
+ * can hold (and the layout's nodes around them) — each in its own isolated box — with no per-row slot render,
  * layout middleware or host measurement (the Sonata library's cards mounted
  * four full slot renders each, ~half of their mount).
  */

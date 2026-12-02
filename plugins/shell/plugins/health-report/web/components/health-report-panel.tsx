@@ -1,8 +1,10 @@
+import { Fragment, useMemo } from "react";
 import {
   renderAsContribution,
-  useSlotOrder,
-  useSlotPlacement,
-  type SlotPlaced,
+  slotLayoutItems,
+  useSlotLayout,
+  type SlotLayoutEntry,
+  type SlotLayoutNode,
 } from "@plugins/primitives/plugins/slot-render/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
@@ -38,13 +40,20 @@ type SealedRow = SealContributions<HealthReportRow>;
 type SealedInfoRow = Extract<SealedRow, { kind: "info" }>;
 
 /**
- * One line of the report, as `placeRows` arranges it: an info row, or a status
+ * One line of the report, as `placeRows` arranges it: an info row, a status
  * line — a row set already expanded into its items, so each item is placed as
- * an ordinary row.
+ * an ordinary row — or a node the layout places among them (a divider, a
+ * header group), drawn by its node type around its member lines.
  */
 type ReportLine =
   | { kind: "info"; id: string; row: SealedInfoRow }
-  | { kind: "status"; id: string; line: StatusLine };
+  | { kind: "status"; id: string; line: StatusLine }
+  | {
+      kind: "node";
+      id: string;
+      node: SlotLayoutNode<SealedRow>;
+      members: ReportLine[];
+    };
 
 function statusLine(line: StatusLine): ReportLine {
   return { kind: "status", id: line.id, line };
@@ -75,10 +84,47 @@ function lineOf(row: SealedRow, state: HealthReportState): ReportLine[] {
 }
 
 /**
+ * The layout's entries as report lines, each with whether it sits in the
+ * layout's overflow. An `overflow` node is not drawn itself: its members are
+ * the report's "more" rows, behind the chevron. Every other node (a divider,
+ * a header group) is a line of its own, drawn by its node type in its place —
+ * never dropped; a container left with no member line (every row `absent`)
+ * has nothing to group and is left out.
+ */
+function placedLines(
+  entries: readonly SlotLayoutEntry<SealedRow>[],
+  state: HealthReportState,
+  overflow: boolean,
+): { row: ReportLine; overflow: boolean }[] {
+  const statusOf = (line: ReportLine) =>
+    line.kind === "status" ? state.statuses[line.id] : undefined;
+  return entries.flatMap((entry) => {
+    if (entry.kind === "item") {
+      // An `absent` row has nothing to say here: it is not drawn at all.
+      return lineOf(entry.contribution, state)
+        .filter((line) => statusOf(line)?.state !== "absent")
+        .map((line) => ({ row: line, overflow }));
+    }
+    if (entry.overflow) return placedLines(entry.members, state, true);
+    const members = placedLines(entry.members, state, overflow).map(
+      (m) => m.row,
+    );
+    if (entry.container && members.length === 0) return [];
+    return [
+      {
+        row: { kind: "node", id: entry.key, node: entry, members },
+        overflow,
+      },
+    ];
+  });
+}
+
+/**
  * One row, drawn by the report but rendered AS its contribution: inside the
  * slot's item middlewares and box (`renderAsContribution`) — so a crashing
  * contributor leaves the rest readable, and an element pick on the row names
- * the plugin that contributed it rather than the report.
+ * the plugin that contributed it rather than the report. A node line is drawn
+ * by its node type, its member lines inside it.
  */
 function ContributedRow({
   line,
@@ -87,6 +133,16 @@ function ContributedRow({
   line: ReportLine;
   statuses: Readonly<Record<string, ReportedStatus>>;
 }) {
+  if (line.kind === "node") {
+    return line.node.render({
+      orientation: "vertical",
+      children: line.members.map((member) => (
+        <Fragment key={member.id}>
+          <ContributedRow line={member} statuses={statuses} />
+        </Fragment>
+      )),
+    });
+  }
   return line.kind === "status"
     ? renderAsContribution(
         HealthReport.Row,
@@ -125,14 +181,20 @@ function ContributedRow({
  * contributed row, which is what the button's dot merges too.
  */
 export function HealthReportHeader() {
-  const order = useSlotOrder(HealthReport.Row);
+  const layout = useSlotLayout(HealthReport.Row);
   const state = HealthStore.useStore();
-  const rows =
-    order.status === "ready"
-      ? order.data
-      : order.status === "error"
-        ? order.stale
+  const known =
+    layout.status === "ready"
+      ? layout.data
+      : layout.status === "error"
+        ? layout.stale
         : undefined;
+  // The rows as a set (their statuses merge into one verdict): the layout's
+  // nodes place nothing here.
+  const rows = useMemo(
+    () => (known === undefined ? undefined : slotLayoutItems(known)),
+    [known],
+  );
   const statusList =
     rows === undefined
       ? Object.values(state.statuses)
@@ -162,7 +224,7 @@ export function HealthReportHeader() {
 }
 
 export function HealthReportPanel() {
-  const placement = useSlotPlacement(HealthReport.Row);
+  const placement = useSlotLayout(HealthReport.Row);
   switch (placement.status) {
     case "loading":
       return <Loading variant="rows" count={4} />;
@@ -175,29 +237,24 @@ export function HealthReportPanel() {
           subject="the health report"
         />
       ) : (
-        <HealthReportPanelReady placed={placement.stale} />
+        <HealthReportPanelReady layout={placement.stale} />
       );
     case "ready":
-      return <HealthReportPanelReady placed={placement.data} />;
+      return <HealthReportPanelReady layout={placement.data} />;
   }
 }
 
-/** The report once its rows' placement is known — see {@link HealthReportPanel}. */
+/** The report once its rows' layout is known — see {@link HealthReportPanel}. */
 function HealthReportPanelReady({
-  placed,
+  layout,
 }: {
-  placed: readonly SlotPlaced<SealedRow>[];
+  layout: readonly SlotLayoutEntry<SealedRow>[];
 }) {
   const state = HealthStore.useStore();
   const { statuses } = state;
   const statusOf = (line: ReportLine) =>
     line.kind === "status" ? statuses[line.id] : undefined;
-  // An `absent` row has nothing to say here: it is not drawn at all.
-  const lines = placed.flatMap(({ contribution, overflow }) =>
-    lineOf(contribution, state)
-      .filter((line) => statusOf(line)?.state !== "absent")
-      .map((line) => ({ row: line, overflow })),
-  );
+  const lines = placedLines(layout, state, false);
   const { shown, tucked } = placeRows(lines, statusOf);
 
   return (

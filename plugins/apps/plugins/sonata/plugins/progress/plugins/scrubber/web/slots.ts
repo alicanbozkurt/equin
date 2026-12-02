@@ -60,7 +60,7 @@ export const SonataProgress = {
   /** Items of the label lane under the rail, grouped by beat. */
   Label: defineRenderSlot<{
     labels: (score: Score) => readonly ProgressLabel[];
-  }>({ docLabel: (p) => p.id }),
+  }>({ docLabel: (p) => p.id, layout: "items" }),
 
   /**
    * Lines of the hover preview. `head` items follow the time on the first
@@ -72,5 +72,5 @@ export const SonataProgress = {
     line: "head" | "body";
     describe: (score: Score, beat: number) => ReactNode;
     snapBeats?: (score: Score) => readonly number[];
-  }>({ docLabel: (p) => p.id }),
+  }>({ docLabel: (p) => p.id, layout: "items" }),
 };

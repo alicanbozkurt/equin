@@ -21,6 +21,7 @@ import {
   useAreaWrites,
   type ReorderAreaWrites,
 } from "./area-writes";
+import { renderNodeAtRest } from "./render-node";
 
 /**
  * Applies a render slot's committed layout (`config/**\/<slot>.jsonc`): order,
@@ -234,38 +235,26 @@ interface NodeRenderContext {
 function renderNode(data: ReorderNodeData, ctx: NodeRenderContext): ReactNode {
   const nodeType = ctx.nodeTypes.get(data.type);
   if (!nodeType) return null; // unknown type → fail-soft skip
-  const parsed = nodeType.schema.safeParse(data.payload);
-  const payload = parsed.success ? parsed.data : {};
-  const renderId = data.id ?? fallbackNodeId(data);
-
-  let children: ReactNode = undefined;
-  if (
-    nodeType.container &&
-    (payload as { collapsed?: boolean }).collapsed !== true
-  ) {
-    children = (data.members ?? []).map((m) =>
-      isNodeData(m) ? (
-        // `contents`: this span exists only to carry the React key, so it must
-        // not become a layout box between a container and its member — what
-        // lets an overflow container's rows be real children of
-        // DropdownMenuContent.
-        <span key={m.id ?? fallbackNodeId(m)} className="contents">
-          {renderNode(m, ctx)}
-        </span>
-      ) : (
-        // Keyed by `renderItem` itself.
-        ctx.renderItem(m)
-      ),
-    );
-  }
-  return nodeType.render({
-    payload,
-    id: nodeType.container ? data.id : renderId,
-    editMode: false,
-    orientation: ctx.orientation,
+  // A collapsed container draws no members: `renderNodeAtRest` drops them.
+  const children: ReactNode =
+    nodeType.container && data.members
+      ? data.members.map((m) =>
+          isNodeData(m) ? (
+            // `contents`: this span exists only to carry the React key, so it
+            // must not become a layout box between a container and its member
+            // — what lets an overflow container's rows be real children of
+            // DropdownMenuContent.
+            <span key={m.id ?? fallbackNodeId(m)} className="contents">
+              {renderNode(m, ctx)}
+            </span>
+          ) : (
+            // Keyed by `renderItem` itself.
+            ctx.renderItem(m)
+          ),
+        )
+      : undefined;
+  return renderNodeAtRest(nodeType, data, ctx.writes, {
     children,
-    onPatch: (next) =>
-      ctx.writes.patchNode(renderId, next as Record<string, unknown>),
-    onRemove: () => ctx.writes.removeNode(data.id ?? renderId),
+    orientation: ctx.orientation,
   });
 }

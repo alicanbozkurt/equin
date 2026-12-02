@@ -24,7 +24,29 @@ The data-level counterpart to `<Slot.Render>` for consumers that draw their **ow
 
 **It is a read, not a value**: `ResourceResult<ReorderState>` (`network/live/live-state`). `useReorderTree` reads `useConfigResult`, never `useConfig` — the latter answers a loading document with the descriptor's defaults (`items: []`), which looks exactly like "no layout", so every slot drew its raw registration order (hidden items included) and then jumped. `loading` while the document loads; a known document without an `items` tree is a real empty layout. On `error`, `stale` is the last-known layout applied; with no stale there is NO order — never fall back to the raw contributions. `useLayoutOrder` has the same arms.
 
-`useLayoutOrder` is its flat form for the common case — the slot's contributions in layout order, hidden ones and layout nodes dropped, a header's members in its place — contributed by `reorder/slot-middleware` as `SlotRender.Order`, which slot-render's `useSlotOrder(slot)` reads, so a host names slot-render, never reorder. **This replaces per-contribution priority numbers**: a host that draws its own rows orders them by this, never by an `order` field (`defineSlot` rejects a numeric one).
+`useLayoutOrder` is its tree form for a host that names no layout engine —
+contributed by `reorder/slot-middleware` as `SlotRender.Order`, which
+slot-render's `useSlotLayout(slot)` (and its flat, items-only twin
+`useSlotOrder`) reads, so a host names slot-render, never reorder. It maps
+`applyTree`'s entries to slot-render's `SlotLayoutEntry` tree (hidden ones left
+out): each node carries its node type's generic roles (`container`,
+`overflow`) and a `render` bound to the node type at rest — the SAME
+`renderNodeAtRest` (`web/internal/render-node.ts`) the list middleware draws
+with, payload parsed by the type's schema, writes through the area's
+`useAreaWrites`. A node of a type the registry does not know THROWS there,
+naming the slot and the type (`reorder:layout-nodes` keeps committed layouts
+free of one). **This replaces per-contribution priority numbers**: a host that
+draws its own rows orders them by this, never by an `order` field (`defineSlot`
+rejects a numeric one).
+
+**Items-only slots.** A slot declared `defineRenderSlot({ layout: "items" })`
+(`SlotMeta.layoutNodes: false`) takes no node: its directive's `items` field is
+`reorderTreeField({ nodes: false })` (`reorderDirectiveDescriptor(name, {
+nodes })`, from the slot's meta on the web and the list catalog's on the
+server), so the Config pane's editor offers it no inserts, and
+`reorder:layout-nodes` (`check/layout-nodes.ts`) fails a committed layout that
+places a node in it, or a node of a type no plugin registers (read from the
+committed web-list catalog).
 
 `id` is the **stable identifier** for a contribution in a slot. The layout tree references contributions by `entryKey` — `pluginId:id` (computed by `entryKey()`), which prevents collisions when different plugins contribute the same `id` to the same slot. Never rename `id` — renaming orphans the entry in any saved layout (an orphaned name in the tree is skipped on read and the live contribution falls back to natural-order append, so nothing disappears). The rename also shifts the origin `@hash`, so a committed layout is caught — marked for review on build, push blocked until the item is placed again (see *Staleness / reconciliation*); only a user-layer layout loses its customization silently.
 
@@ -82,7 +104,7 @@ type ReorderNode =
 
 - An `item` node names a contribution by `entryKey`. A bare string is the terse form (coerces to `{ item }`). `{ item, hidden: true }` removes it from the slot (never hides `excludeFromReorder` items).
 - Every **extension** node is `{ type, … }` — dispatched to the **node-type registry** (`@plugins/reorder/plugins/node-types`). The core format knows only the structural `type`/`id`/`items`; `label`/`collapsed`/etc. are each node type's own payload (validated by its `schema`). Built-ins: `{ type: "spacer", id }` (a blank draggable gap) and `{ type: "header", label?, collapsed?, items: [...] }` (a labeled, collapsible **container**). Containers are **one level — no nesting**.
-- An **unknown** `type` (or invalid payload) is skipped at render (fail-soft).
+- An **unknown** `type` (or invalid payload) is skipped by `.Render`'s list middleware (fail-soft); the tree read (`useLayoutOrder`) throws on an unknown type, and `reorder:layout-nodes` fails a committed layout naming one.
 
 The tree is **applied over the live catalog** at render (`applyTree()` in `web/internal/sorting.ts`) via `normalizeNode`: named items emit in tree order, hidden items route to the hidden bucket, container members resolve and are **consumed** (so they don't re-emit at top level), unknown names are skipped, and **any live, visible contribution not named in the tree is appended in natural order** — a silent runtime safety net (no error, no log), so a contribution never disappears. It is not what forces placement: that is the build/push step in *Staleness / reconciliation* (a new contribution shifts the origin `@hash` → the committed layout is marked for review and push fails until the item is placed). `excludeFromReorder` items stay pinned last. Both consumers (this middleware and the config-pane field renderer) pre-render each node via `useReorderNodeTypes()` and hand the editor opaque `node` content.
 

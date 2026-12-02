@@ -34,6 +34,17 @@ export interface SlotMeta {
    */
   reorderable: boolean;
   /**
+   * Whether this slot's reorder layout may place NODES (spacers, dividers,
+   * header and overflow groups) between its items — whether its host draws a
+   * layout as a tree. True only for a render slot that did not declare
+   * `layout: "items"` and for an ordered-dispatch slot (its hosts read the
+   * layout's groups); false for every slot without a layout and for an ordered
+   * data slot. An items-only slot is read flat (`useSlotOrder`); the layout
+   * editor offers it no inserts and `reorder:layout-nodes` fails a committed
+   * layout that puts a node in it.
+   */
+  layoutNodes: boolean;
+  /**
    * A render slot that is an internal part of ONE component — a list the
    * component draws inside itself — rather than a row of its own. Read by the
    * pane title guard: a render slot mounted inside a pane title throws (a

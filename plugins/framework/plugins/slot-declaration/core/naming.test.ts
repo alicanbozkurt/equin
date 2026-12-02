@@ -12,7 +12,7 @@ function makeSlot(): SlotHandle {
   const slot = (() => null) as unknown as SlotHandle & {
     useContributions: () => void;
   };
-  slot.meta = { kind: "slot", reorderable: false };
+  slot.meta = { kind: "slot", reorderable: false, layoutNodes: false };
   slot.useContributions = () => {};
   return slot;
 }

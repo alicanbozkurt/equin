@@ -1,10 +1,26 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
+
+const touch = { current: false };
+vi.mock(
+  "@plugins/primitives/plugins/dom/plugins/input-mode/web",
+  async (load) => ({
+    ...(await load<object>()),
+    useIsTouch: () => touch.current,
+  }),
+);
+
 import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
   PluginProvider,
+  type Contribution,
   type LoadedPlugin,
 } from "@plugins/framework/plugins/web-sdk/core";
+import {
+  SlotRender,
+  type SlotLayoutEntry,
+} from "@plugins/primitives/plugins/slot-render/web";
+import type { ResourceResult } from "@plugins/network/plugins/live/plugins/live-state/web";
 import type { ItemActionProps } from "../../core";
 import {
   defineItemActions,
@@ -21,7 +37,68 @@ import {
 
 type Row = { id: string; on: boolean };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  touch.current = false;
+});
+
+/**
+ * A layout, by contribution id: a string is that action; `{ overflow }` an
+ * overflow group holding its members; `"|"` a divider. `"loading"` is a
+ * layout not known yet.
+ */
+type LayoutEntrySpec = string | { overflow: LayoutEntrySpec[] };
+type LayoutSpec = LayoutEntrySpec[] | "loading";
+
+const refetch = () => Promise.resolve();
+
+/** A `SlotRender.Order` answering `spec` as the slot's layout tree, its nodes
+ *  drawn as labelled boxes (an overflow box holding its members). */
+function layoutOrder(spec: LayoutSpec): Contribution {
+  return SlotRender.Order({
+    useOrder: (
+      _slot: unknown,
+      contributions: readonly Contribution[],
+    ): ResourceResult<readonly SlotLayoutEntry<Contribution>[]> => {
+      if (spec === "loading") return { status: "loading", refetch };
+      let n = 0;
+      const build = (
+        list: readonly LayoutEntrySpec[],
+      ): SlotLayoutEntry<Contribution>[] =>
+        list.map((e): SlotLayoutEntry<Contribution> => {
+          const key = `node${String(n++)}`;
+          if (typeof e === "object") {
+            return {
+              kind: "node",
+              key,
+              container: true,
+              overflow: true,
+              members: build(e.overflow),
+              render: ({ children }) => (
+                <div data-testid={`overflow:${key}`}>{children}</div>
+              ),
+            };
+          }
+          if (e === "|") {
+            return {
+              kind: "node",
+              key,
+              container: false,
+              overflow: false,
+              members: [],
+              render: () => <hr data-testid={`divider:${key}`} />,
+            };
+          }
+          const contribution = contributions.find(
+            (c: Contribution) => (c as unknown as { id: string }).id === e,
+          );
+          if (!contribution) throw new Error(`no contribution "${e}"`);
+          return { kind: "item", contribution };
+        });
+      return { status: "ready", data: build(spec), refetch };
+    },
+  } as never) as unknown as Contribution;
+}
 
 function button(id: string) {
   return function Action({ placement }: ItemActionProps<Row>): ReactNode {
@@ -34,6 +111,7 @@ const useOn = (row: Row): boolean => row.on;
 
 function setup(
   contributions: Omit<ItemActionContribution<Row>, "component">[],
+  layout?: LayoutSpec,
 ): {
   Actions: ReturnType<typeof defineItemActions<Row>>;
   plugin: LoadedPlugin;
@@ -42,9 +120,10 @@ function setup(
   const plugin = {
     id: "item-action-zones-test",
     description: "zone fixture",
-    contributions: contributions.map((c) =>
-      Actions({ ...c, component: button(c.id) }),
-    ),
+    contributions: [
+      ...contributions.map((c) => Actions({ ...c, component: button(c.id) })),
+      ...(layout === undefined ? [] : [layoutOrder(layout)]),
+    ],
     slots: { actions: Actions },
   } as unknown as LoadedPlugin;
   return { Actions, plugin };
@@ -77,8 +156,9 @@ function mount(
   contributions: Omit<ItemActionContribution<Row>, "component">[],
   opts: { hasPersistentSlot: boolean; hasPrimarySlot: boolean },
   row: Row,
+  layout?: LayoutSpec,
 ) {
-  const { Actions, plugin } = setup(contributions);
+  const { Actions, plugin } = setup(contributions, layout);
   function View(): ReactNode {
     const zones = useItemActionZones(Actions, { ...opts, editFields: [] });
     return (
@@ -237,5 +317,82 @@ describe("useItemActionZones — the primary action", () => {
       ),
     ).toThrow(/at most one `zone: "primary"`/);
     spy.mockRestore();
+  });
+});
+
+describe("useItemActionZones — the layout's nodes", () => {
+  // The Conversations Queue's shape: Pin inline, then an overflow group
+  // holding the rest, a divider between its two groups.
+  const QUEUE: LayoutSpec = ["pin", { overflow: ["rename", "|", "close"] }];
+  const ACTIONS = [{ id: "pin" }, { id: "rename" }, { id: "close" }];
+  const LIST = { hasPersistentSlot: false, hasPrimarySlot: false };
+
+  it("draws the inline action, then the overflow node holding its members and divider", () => {
+    const u = mount(ACTIONS, LIST, OFF, QUEUE);
+    const revealed = u.getByTestId("cluster:revealed");
+    const overflow = u.getByTestId("overflow:node1");
+    expect(revealed.contains(overflow)).toBe(true);
+    expect(overflow.contains(u.getByTestId("pin"))).toBe(false);
+    expect(overflow.contains(u.getByTestId("rename"))).toBe(true);
+    expect(overflow.contains(u.getByTestId("close"))).toBe(true);
+    const divider = u.getByTestId("divider:node3");
+    expect(overflow.contains(divider)).toBe(true);
+    // In layout order: rename, the rule, close.
+    const order = [...overflow.querySelectorAll("[data-testid]")].map((el) =>
+      el.getAttribute("data-testid"),
+    );
+    expect(order).toEqual(["rename", "divider:node3", "close"]);
+  });
+
+  it("drops a container none of whose members land in the arm, and a divider with nothing to separate", () => {
+    const u = mount(
+      [
+        { id: "pin" },
+        { id: "rename", zone: "persistent" },
+        { id: "close", zone: "persistent" },
+      ],
+      BOTH,
+      OFF,
+      QUEUE,
+    );
+    // The hover arm holds Pin only: the overflow group (both members rest)
+    // draws no `⋯` there.
+    const revealed = u.getByTestId("cluster:revealed");
+    expect(revealed.contains(u.getByTestId("pin"))).toBe(true);
+    expect(revealed.querySelector('[data-testid^="overflow:"]')).toBeNull();
+    // The at-rest arm holds the group with its two members and their rule.
+    const atRest = u.getByTestId("cluster:atRest");
+    const overflow = u.getByTestId("overflow:node1");
+    expect(atRest.contains(overflow)).toBe(true);
+    expect(overflow.contains(u.getByTestId("divider:node3"))).toBe(true);
+  });
+
+  it("keeps no divider at the end of what an arm holds", () => {
+    const u = mount(
+      [{ id: "pin" }, { id: "close", zone: "persistent" }],
+      BOTH,
+      OFF,
+      ["pin", "|", "close"],
+    );
+    expect(whereIs(u, "pin")).toBe("cluster:revealed");
+    expect(whereIs(u, "close")).toBe("cluster:atRest");
+    expect(u.queryByTestId("divider:node1")).toBeNull();
+  });
+
+  it("on touch, an overflow group's members stand in its place, dividers kept", () => {
+    touch.current = true;
+    const u = mount(ACTIONS, LIST, OFF, QUEUE);
+    expect(u.queryByTestId("overflow:node1")).toBeNull();
+    const revealed = u.getByTestId("cluster:revealed");
+    const order = [...revealed.querySelectorAll("[data-testid]")].map((el) =>
+      el.getAttribute("data-testid"),
+    );
+    expect(order).toEqual(["pin", "rename", "divider:node3", "close"]);
+  });
+
+  it("draws nothing while the layout is loading", () => {
+    const u = mount(ACTIONS, LIST, OFF, "loading");
+    expect(u.getByTestId("cluster:revealed").textContent).toBe("null");
+    expect(u.queryByTestId("pin")).toBeNull();
   });
 });

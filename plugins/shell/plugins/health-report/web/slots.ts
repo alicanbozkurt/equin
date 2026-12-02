@@ -6,7 +6,8 @@ import type { HealthReportRow } from "../core";
  *
  * A render slot: the rows are drawn, so their order is the slot's reorder
  * layout (`config/shell/health-report/shell.health-report.row.jsonc`), never a
- * number on the row. The report reads it with `useSlotOrder` and draws the rows
+ * number on the row. The report reads it as a tree with `useSlotLayout` (an
+ * `overflow` node's rows behind its chevron) and draws the rows
  * itself — info rows first, the quiet ones folded into one card — each inside
  * the slot's item middlewares (`renderAsContribution`), so a crash or an
  * element pick on a row names its contributor.

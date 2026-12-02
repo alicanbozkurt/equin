@@ -151,13 +151,15 @@ The rule reads only the row's state and placement, never its id.
 
 Row order and placement: the slot's reorder layout
 (`config/shell/health-report/row.jsonc` — where a new row is placed, with the
-reason beside it, and which rows go in the `more` overflow), read with
-`useSlotPlacement` (slot-render: each contribution in order with its
-`overflow` flag, set by any reorder node type that declares `overflow: true`).
+reason beside it, and which rows go in the `more` overflow), read as a tree
+with `useSlotLayout` (slot-render): the members of a node whose type declares
+`overflow: true` are the rows behind the chevron; any other node (a divider, a
+header group) is drawn in its place through its own `render`, its member rows
+inside it — never dropped.
 `HealthReport.Row` is a render slot the report never `.Render`s: it draws the
 rows itself. A row carries no order number — `defineSlot` would reject one.
 
-The layout placement is a read (`useSlotPlacement` returns a `ResourceResult`): until
+The layout is a read (`useSlotLayout` returns a `ResourceResult`): until
 it is known the open report's body is a loading state — no rows, never the rows
 in raw registration order. The header's verdict is drawn over every status the
 probes have published (the same set the dot merges). A failed
@@ -207,8 +209,8 @@ probes, is mounted per page.
   - Slot contributors: 21 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `HealthReport.Row` ×21
   - Contributes: `ActionBar.Lead` → `HealthReportButton`
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/slot-render` ×6
+  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/slot-render` ×7
     - `primitives/collapsible` ×4
     - `primitives/css/activity-ring` ×3
     - `primitives/css/ui-kit` ×3

@@ -201,7 +201,10 @@ export interface PlacementDef {
  * derived capabilities back through the apps-owned placement-capability registry.
  */
 export const Surface = {
-  Placement: defineRenderSlot<PlacementDef>({ docLabel: (p) => p.label }),
+  Placement: defineRenderSlot<PlacementDef>({
+    docLabel: (p) => p.label,
+    layout: "items",
+  }),
 };
 
 /**

@@ -1,17 +1,21 @@
 import { useMemo, type ComponentType, type ReactNode } from "react";
 import type { Hook } from "@plugins/framework/plugins/hook-value/core";
-import type { Contribution } from "@plugins/framework/plugins/web-sdk/core";
+import type {
+  Contribution,
+  SealContributions,
+} from "@plugins/framework/plugins/web-sdk/core";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   defineRenderSlot,
   renderAsContribution,
-  useSlotOrder,
+  useSlotLayout,
   type RenderSlot,
+  type SlotLayoutEntry,
 } from "@plugins/primitives/plugins/slot-render/web";
 import type {
   ItemActionFilter,
-  ItemActionItem,
   ItemActionItemsRead,
+  ItemActionLayoutEntry,
   ItemActionProps,
   ItemActionsDescriptor,
   ItemActionZone,
@@ -91,10 +95,12 @@ function ItemActionCell<TRow>({
  * affordance.
  *
  * The slot is never `.Render`ed per row: the views read its contributions in
- * the slot's committed layout order ONCE (`useSlotOrder` — hidden ones left
- * out, `loading` until the layout is known), and each row draws only the
+ * the slot's committed layout ONCE, as a tree (`useSlotLayout` — hidden ones
+ * left out, `loading` until the layout is known), and each row draws only the
  * actions its arm holds, each through `renderAsContribution` (the slot's item
- * middlewares, as `.Render` would give it). A `.Render` per row and arm
+ * middlewares, as `.Render` would give it), and the layout's nodes around
+ * them through each node's own `render` (an overflow group's `⋯`, a divider)
+ * — what `.Render` drew. A `.Render` per row and arm
  * mounted the reorder layout middleware and a host-axis measurement each time
  * (four per Sonata library card).
  */
@@ -110,14 +116,15 @@ export function defineItemActions<TRow>(): ItemActions<TRow> {
 
 const LOADING = { status: "loading" } as const;
 
-/** The slot's actions in its committed layout order, as views draw them. */
+/** The slot's actions in its committed layout — a tree: the actions, and the
+ *  layout's nodes (overflow `⋯`, dividers) around them — as views draw it. */
 function useItemsOf<TRow>(
   slot: RenderSlot<ItemActionContribution<TRow>>,
 ): ItemActionItemsRead<TRow> {
-  const order = useSlotOrder(slot);
+  const order = useSlotLayout(slot);
   // The layout's last known answer survives a failed re-read; with none,
-  // there is no order to draw — loudly.
-  const items = foldResource(order, {
+  // there is no layout to draw — loudly.
+  const layout = foldResource(order, {
     ready: (list) => list,
     loading: () => null,
     error: (error, stale) => {
@@ -126,25 +133,37 @@ function useItemsOf<TRow>(
     },
   });
   return useMemo((): ItemActionItemsRead<TRow> => {
-    if (items === null) return LOADING;
-    return {
-      status: "ready",
-      items: items.map((sealed): ItemActionItem<TRow> => {
-        const item = sealed as unknown as ItemActionContribution<TRow>;
+    if (layout === null) return LOADING;
+    const toEntry = (
+      entry: SlotLayoutEntry<SealContributions<ItemActionContribution<TRow>>>,
+    ): ItemActionLayoutEntry<TRow> => {
+      if (entry.kind === "node") {
         return {
-          // Unique in the slot even when two plugins contribute one id (the
-          // key `.Render` gives a contribution).
-          key: `${(sealed as unknown as Contribution)._pluginId}:${item.id}`,
-          zone: item.zone ?? "revealed",
-          hasActive: item.useActive !== undefined,
-          draw: (props, filter) =>
-            renderAsContribution(
-              slot,
-              sealed,
-              <ItemActionCell item={item} props={props} filter={filter} />,
-            ),
+          kind: "node",
+          key: entry.key,
+          container: entry.container,
+          overflow: entry.overflow,
+          members: entry.members.map(toEntry),
+          render: entry.render,
         };
-      }),
+      }
+      const sealed = entry.contribution;
+      const item = sealed as unknown as ItemActionContribution<TRow>;
+      return {
+        kind: "item",
+        // Unique in the slot even when two plugins contribute one id (the
+        // key `.Render` gives a contribution).
+        key: `${(sealed as unknown as Contribution)._pluginId}:${item.id}`,
+        zone: item.zone ?? "revealed",
+        hasActive: item.useActive !== undefined,
+        draw: (props, filter) =>
+          renderAsContribution(
+            slot,
+            sealed,
+            <ItemActionCell item={item} props={props} filter={filter} />,
+          ),
+      };
     };
-  }, [items, slot]);
+    return { status: "ready", entries: layout.map(toEntry) };
+  }, [layout, slot]);
 }

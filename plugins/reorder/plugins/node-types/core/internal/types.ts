@@ -39,10 +39,9 @@ export interface ReorderNodeType<P = unknown> {
   container: boolean;
   /**
    * True when a container's members are the slot's overflow: put out of the
-   * way, shown on demand. A host that draws a slot itself reads it as each
-   * contribution's `overflow` (slot-render's `useSlotPlacement`) — the health
-   * report puts those rows behind its expand chevron — without naming this
-   * node type.
+   * way, shown on demand. A host that draws a slot itself reads it as the
+   * node's `overflow` role (slot-render's `useSlotLayout`) — the health report
+   * puts those rows behind its expand chevron — without naming this node type.
    */
   overflow?: true;
   /** Validates (and shapes) this type's opaque payload. */

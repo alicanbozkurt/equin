@@ -87,7 +87,7 @@ export type TabbedHostProps<ViewProps> = ViewProps & {
 
 export interface TabbedView<ViewProps> {
   /** The tabs, in the slot's reorder layout order (`config/<plugin>/<slotId>.jsonc`). */
-  View: RenderSlot<TabContribution<ViewProps>>;
+  View: RenderSlot<TabContribution<ViewProps>, "items">;
   Host: ComponentType<TabbedHostProps<ViewProps>>;
 }
 
@@ -100,6 +100,7 @@ export function defineTabbedView<ViewProps extends object>(
   const strip = options.strip ?? "pill";
   const View = defineRenderSlot<TabContribution<ViewProps>>({
     docLabel: (p) => p.title,
+    layout: "items",
   });
 
   function AvailabilityProbe({

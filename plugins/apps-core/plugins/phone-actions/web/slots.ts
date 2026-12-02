@@ -120,6 +120,7 @@ export interface PhoneEntriesContribution {
 export const PhoneActions = {
   Action: defineRenderSlot<PhoneActionContribution>({
     docLabel: (p) => p.label,
+    layout: "items",
   }),
   Badge: defineRenderSlot<PhoneBadgeContribution>({
     docLabel: () => "Badge",

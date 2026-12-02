@@ -18,6 +18,7 @@ import {
 import { useMemo, useSyncExternalStore } from "react";
 import {
   PluginProvider,
+  type Contribution,
   type LoadedPlugin,
 } from "@plugins/framework/plugins/web-sdk/core";
 import {
@@ -35,7 +36,10 @@ import type {
 import { HealthReport } from "../slots";
 import { HealthReportButton } from "../components/health-report-button";
 import { symbol } from "@plugins/ui/plugins/icons/core";
-import { SlotRender } from "@plugins/primitives/plugins/slot-render/web";
+import {
+  SlotRender,
+  type SlotLayoutEntry,
+} from "@plugins/primitives/plugins/slot-render/web";
 import type { Activity } from "@plugins/primitives/plugins/css/plugins/activity-ring/web";
 
 const accountTreeIcon = symbol("account-tree");
@@ -108,25 +112,48 @@ function summary(text: string): HTMLElement {
   return screen.getByText(text, { selector: ".text-caption" });
 }
 
-/** A layout engine that puts the rows with these ids in the slot's overflow. */
-function overflowOrder(ids: string[]): LoadedPlugin {
+/**
+ * A layout engine that puts the rows with these ids in the slot's overflow
+ * node (at the first one's place), and a divider before the row `dividerBefore`
+ * names — drawn as a `<hr data-testid="divider">`.
+ */
+function overflowOrder(ids: string[], dividerBefore?: string): LoadedPlugin {
+  const node = (
+    key: string,
+    members: SlotLayoutEntry<Contribution>[],
+    overflow: boolean,
+  ): SlotLayoutEntry<Contribution> => ({
+    kind: "node",
+    key,
+    container: overflow,
+    overflow,
+    members,
+    render: ({ children }) =>
+      overflow ? children : <hr data-testid="divider" />,
+  });
   return {
     id: "health-report-test-overflow-order",
     description: "a slot order with an overflow",
     contributions: [
       SlotRender.Order({
         useOrder: (_slot, contributions) =>
-          useMemo(
-            () => ({
+          useMemo(() => {
+            const data: SlotLayoutEntry<Contribution>[] = [];
+            const more: SlotLayoutEntry<Contribution>[] = [];
+            for (const contribution of contributions) {
+              const id = String(contribution.id);
+              if (id === dividerBefore) data.push(node("rule", [], false));
+              if (ids.includes(id)) {
+                if (more.length === 0) data.push(node("more", more, true));
+                more.push({ kind: "item", contribution });
+              } else data.push({ kind: "item", contribution });
+            }
+            return {
               status: "ready" as const,
-              data: contributions.map((contribution) => ({
-                contribution,
-                overflow: ids.includes(String(contribution.id)),
-              })),
+              data,
               refetch: () => Promise.resolve(),
-            }),
-            [contributions],
-          ),
+            };
+          }, [contributions]),
       }),
     ],
   } as unknown as LoadedPlugin;
@@ -396,6 +423,27 @@ describe("the report", () => {
     expect(summary("socket-summary")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Show fewer checks" }),
+    ).toBeTruthy();
+  });
+
+  it("draws a layout's divider in its place among the rows", async () => {
+    renderReport(
+      [
+        status("Connection", { state: "ok", summary: "conn-summary" }),
+        status("Database", { state: "ok", summary: "db-summary" }),
+      ],
+      undefined,
+      [overflowOrder([], "Database")],
+    );
+    await openReport();
+    const rule = screen.getByTestId("divider");
+    expect(
+      summary("conn-summary").compareDocumentPosition(rule) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      rule.compareDocumentPosition(summary("db-summary")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 

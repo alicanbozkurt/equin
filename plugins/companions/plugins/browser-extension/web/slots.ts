@@ -15,5 +15,6 @@ export const BrowserExtension = {
    * section each, in this slot's order. */
   PageAction: defineRenderSlot<PageAction>({
     docLabel: (p) => `${p.site.label}: ${p.title}`,
+    layout: "items",
   }),
 };

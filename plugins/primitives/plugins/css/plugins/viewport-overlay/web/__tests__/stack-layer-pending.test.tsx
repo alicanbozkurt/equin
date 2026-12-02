@@ -38,8 +38,8 @@ const plugins = [
           order.current ?? {
             status: "ready" as const,
             data: contributions.map((contribution) => ({
+              kind: "item" as const,
               contribution,
-              overflow: false,
             })),
             refetch: () => Promise.resolve(),
           },

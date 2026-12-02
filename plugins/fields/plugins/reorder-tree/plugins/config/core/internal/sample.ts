@@ -10,6 +10,7 @@ export const reorderTreeSample = fieldSample(
   reorderTreeField({
     label: "Toolbar order",
     description: "Order of the buttons in the toolbar.",
+    nodes: true,
   }),
   ["search", "new-task", "filter", "share"],
 );

@@ -15,7 +15,7 @@ import { itemActionPasses } from "./item-action-rest";
 // two. A collection's actions live in the revealed cluster (no `useActive`),
 // after the list's own.
 
-const NO_ITEMS: ItemActionItemsRead<unknown> = { status: "ready", items: [] };
+const NO_ITEMS: ItemActionItemsRead<unknown> = { status: "ready", entries: [] };
 const useNoItems = (): ItemActionItemsRead<unknown> => NO_ITEMS;
 
 /**
@@ -40,6 +40,7 @@ export function useCollectionItemActions(
   const ownedItems = useMemo(
     () =>
       owned.map((c): ItemActionItem<unknown> => ({
+        kind: "item",
         key: `collection:${(c as unknown as Contribution)._pluginId}:${c.id}`,
         zone: "revealed",
         hasActive: false,
@@ -80,11 +81,12 @@ export function useCollectionItemActions(
   }, [ownedItems, consumer]);
 }
 
-/** The list's own read with the collection's actions after them. */
+/** The list's own read with the collection's actions after them (top level,
+ *  after the whole layout: they have no place in it). */
 function mergeItems(
   read: ItemActionItemsRead<unknown>,
   owned: readonly ItemActionItem<unknown>[],
 ): ItemActionItemsRead<unknown> {
   if (owned.length === 0 || read.status !== "ready") return read;
-  return { status: "ready", items: [...read.items, ...owned] };
+  return { status: "ready", entries: [...read.entries, ...owned] };
 }

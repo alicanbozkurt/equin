@@ -6,6 +6,7 @@ import type {
   ItemActionFilter,
   ItemActionItem,
   ItemActionItemsRead,
+  ItemActionLayoutEntry,
   ItemActionPlacement,
   ItemActionProps,
   ItemActionsDescriptor,
@@ -40,10 +41,10 @@ export interface ItemActionZones<TRow> {
 /** No-op entries hook so `useItemActionZones` always calls a hook
  *  unconditionally (rules-of-hooks), whether or not the consumer supplied
  *  `itemActions`. Frozen module constant so it never churns the memo below. */
-const NO_ITEMS: readonly ItemActionItem<never>[] = [];
+const NO_ENTRIES: readonly ItemActionLayoutEntry<never>[] = [];
 const READY_NONE: ItemActionItemsRead<never> = {
   status: "ready",
-  items: NO_ITEMS,
+  entries: NO_ENTRIES,
 };
 const useNoItems = (): ItemActionItemsRead<never> => READY_NONE;
 
@@ -76,6 +77,15 @@ const NO_FIELDS: readonly FieldDef<unknown>[] = [];
  *   "Edit <field>" entry per editable one in the row's folded `⋯`
  *   (`FieldEditEntries` in a `RowActionsMenu`), so the arm exists for an
  *   editable row even with no actions. Without touch it is not read.
+ *
+ * The set is read as its layout TREE (`ItemActionsDescriptor.useItems`), and
+ * each cluster arm draws it pruned to what can land there (`pruneLayout`): an
+ * action where its zone / rest filter lets it, a container (the overflow
+ * group's `⋯`) only while it still holds one, a leaf (a divider) only where it
+ * separates something — each node drawn by its own `render`, as `.Render`
+ * drew it. On touch the cluster is itself a long-press menu, which has no
+ * `⋯`: an overflow group's members stand in its place, dividers kept. The
+ * primary arm is flat (a primary action is never in an overflow).
  *
  * All three are **required**: a new view type has to answer them.
  *
@@ -113,9 +123,18 @@ export function useItemActionZones<TRow>(
   if (read.status === "error") throw read.error;
   // Not known yet (the slot's layout is loading): no arm draws anything — a
   // row never paints its actions in an order that then changes.
-  const entries = read.status === "ready" ? read.items : NO_ITEMS;
+  const entries = (
+    read.status === "ready" ? read.entries : NO_ENTRIES
+  ) as readonly ItemActionLayoutEntry<TRow>[];
+  // On touch the cluster is a menu: an overflow group's `⋯` has no place in
+  // it, so its members stand in its place (dividers kept).
+  const layout = useMemo(
+    () => (touch ? flattenOverflow(entries) : entries),
+    [touch, entries],
+  );
+  const flat = useMemo(() => layoutItems(layout), [layout]);
 
-  const primaries = entries.filter((e) => e.zone === "primary");
+  const primaries = flat.filter((e) => e.zone === "primary");
   if (primaries.length > 1) {
     throw new Error(
       `data-view: an item-action set may declare at most one \`zone: "primary"\` action, got ${primaries.length}`,
@@ -142,16 +161,19 @@ export function useItemActionZones<TRow>(
         </>
       );
     };
-    const items = entries as readonly ItemActionItem<TRow>[];
-    // One arm: the actions of `zones` that can land in it for SOME row (the
-    // zone rule, decided here once for every row), each drawn per row under
-    // the row-dependent rest filter. `null` when none can.
+    // One arm: the layout pruned to the actions of `zones` that can land in
+    // it for SOME row (the zone rule, decided here once for every row), each
+    // drawn per row under the row-dependent rest filter. `null` when none can.
+    // On touch the cluster is a menu (a column of rows); otherwise a strip.
+    const orientation = touch ? "vertical" : "horizontal";
     const arm = (
+      tree: readonly ItemActionLayoutEntry<TRow>[],
       zones: readonly ItemActionZone[],
       placement: ItemActionPlacement,
       filter: ItemActionFilter,
     ): ItemActionRender<TRow> | null => {
-      const drawn = items.filter(
+      const drawn = pruneLayout(
+        tree,
         (item) =>
           zones.includes(item.zone) &&
           (filter.rest === undefined ||
@@ -164,9 +186,10 @@ export function useItemActionZones<TRow>(
       if (drawn.length === 0) return null;
       return (p) => (
         <ItemActionsRow
-          items={drawn}
+          entries={drawn}
           props={{ row: p.row, hasChildren: p.hasChildren, placement }}
           filter={filter}
+          orientation={orientation}
         />
       );
     };
@@ -174,12 +197,18 @@ export function useItemActionZones<TRow>(
     const cluster: ItemActionArms<TRow> = !hasPersistentSlot
       ? {
           atRest: null,
-          revealed: withEdits(arm(zones, "cluster", {})),
+          revealed: withEdits(arm(layout, zones, "cluster", {})),
         }
       : {
-          atRest: arm(zones, "cluster", { rest: true, demotePrimary: demote }),
+          atRest: arm(layout, zones, "cluster", {
+            rest: true,
+            demotePrimary: demote,
+          }),
           revealed: withEdits(
-            arm(zones, "cluster", { rest: false, demotePrimary: demote }),
+            arm(layout, zones, "cluster", {
+              rest: false,
+              demotePrimary: demote,
+            }),
           ),
         };
     return {
@@ -187,25 +216,113 @@ export function useItemActionZones<TRow>(
       primary:
         primary !== undefined
           ? {
-              atRest: arm(PRIMARY_ZONES, "primary", { rest: true }),
-              revealed: arm(PRIMARY_ZONES, "primary", { rest: false }),
+              atRest: arm(flat, PRIMARY_ZONES, "primary", { rest: true }),
+              revealed: arm(flat, PRIMARY_ZONES, "primary", { rest: false }),
             }
           : null,
     };
-  }, [entries, hasPersistentSlot, demote, primary, hasEdits, editFields]);
+  }, [
+    layout,
+    flat,
+    touch,
+    hasPersistentSlot,
+    demote,
+    primary,
+    hasEdits,
+    editFields,
+  ]);
 }
 
-/** One row's actions of one arm, each in its own isolated box. */
+/** Every action of a layout, in order — a container's members in its place. */
+function layoutItems<TRow>(
+  entries: readonly ItemActionLayoutEntry<TRow>[],
+): ItemActionItem<TRow>[] {
+  return entries.flatMap((e) =>
+    e.kind === "item" ? [e] : layoutItems(e.members),
+  );
+}
+
+/** The layout with every overflow group replaced by its own members, at any
+ *  depth — for a cluster that is itself a menu (touch). */
+function flattenOverflow<TRow>(
+  entries: readonly ItemActionLayoutEntry<TRow>[],
+): readonly ItemActionLayoutEntry<TRow>[] {
+  return entries.flatMap((e): ItemActionLayoutEntry<TRow>[] => {
+    if (e.kind === "item") return [e];
+    const members = flattenOverflow(e.members);
+    return e.overflow ? [...members] : [{ ...e, members }];
+  });
+}
+
+/**
+ * The layout an arm draws: the actions `lands` keeps, a container only while
+ * it still holds one (an overflow group whose members all live in the other
+ * arm draws no `⋯`), and a leaf node (a divider, a spacer) only where it
+ * separates something — never at either end of its list. Empty iff no action
+ * lands. Per arm, once per view: what a row's own state decides (an action
+ * declining the row, a group coming to nothing on it) is the drawn nodes' own
+ * answer (the overflow box hides an empty bucket, a divider its orphan rule).
+ */
+function pruneLayout<TRow>(
+  entries: readonly ItemActionLayoutEntry<TRow>[],
+  lands: (item: ItemActionItem<TRow>) => boolean,
+): ItemActionLayoutEntry<TRow>[] {
+  const kept: ItemActionLayoutEntry<TRow>[] = [];
+  for (const e of entries) {
+    if (e.kind === "item") {
+      if (lands(e)) kept.push(e);
+    } else if (e.container) {
+      const members = pruneLayout(e.members, lands);
+      if (members.length > 0) kept.push({ ...e, members });
+    } else {
+      kept.push(e);
+    }
+  }
+  const isContent = (e: ItemActionLayoutEntry<TRow>) =>
+    e.kind === "item" || e.container;
+  const first = kept.findIndex(isContent);
+  if (first === -1) return [];
+  const last = kept.findLastIndex(isContent);
+  return kept.slice(first, last + 1);
+}
+
+/**
+ * One row's actions of one arm: each action in its own isolated box, each
+ * node drawn by its own `render` with its drawn members as `children` — a
+ * member node in a `contents` span that only carries its key, so it is no
+ * layout box between its container and its rows (as `.Render` draws it).
+ */
 function ItemActionsRow<TRow>({
-  items,
+  entries,
   props,
   filter,
+  orientation,
 }: {
-  items: readonly ItemActionItem<TRow>[];
+  entries: readonly ItemActionLayoutEntry<TRow>[];
   props: ItemActionProps<TRow>;
   filter: ItemActionFilter;
+  /** The cluster's flow: a strip off touch, a menu's column on touch. */
+  orientation: "horizontal" | "vertical";
 }): ReactNode {
-  return items.map((item) => (
-    <Fragment key={item.key}>{item.draw(props, filter)}</Fragment>
-  ));
+  const draw = (
+    list: readonly ItemActionLayoutEntry<TRow>[],
+    nested: boolean,
+  ): ReactNode[] =>
+    list.map((e) => {
+      if (e.kind === "item") {
+        return <Fragment key={e.key}>{e.draw(props, filter)}</Fragment>;
+      }
+      const node = e.render({
+        children: e.container ? draw(e.members, true) : undefined,
+        orientation,
+      });
+      return nested ? (
+        <span key={e.key} className="contents">
+          {node}
+        </span>
+      ) : (
+        <Fragment key={e.key}>{node}</Fragment>
+      );
+    });
+  return draw(entries, false);
 }

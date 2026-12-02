@@ -42,25 +42,51 @@ semantics you want:
 ### A host that draws its own rows
 
 A render slot need not be `.Render`ed. A host that lays its contributions out
-itself (the health report folding quiet rows into one card, a toolbar building
-triggers from metadata, a segmented control) reads them in layout order with
-`useSlotOrder(slot)` and draws each one inside
+itself (the health report folding quiet rows into one card, a row's actions, a
+toolbar building triggers from metadata, a segmented control) reads its layout
+and draws each contribution inside
 `renderAsContribution(slot, contribution, node)` — the same item middlewares and
 box `.Render` gives it, so isolation and element-picker lineage still reach the
-row. The order comes from the one `SlotRender.Order` contribution — reorder's
+row. The layout comes from the one `SlotRender.Order` contribution — reorder's
 (`reorder/slot-middleware`, a companion, beside its list middleware), the
 data-level twin of the middleware that orders `.Render`; without one,
-registration order, as `.Render` without its list middleware.
+registration order, items only, as `.Render` without its list middleware.
 
-`useSlotOrder` returns a **read** — `ResourceResult<readonly SealContributions<P>[]>`
-(`network/live/live-state`), never a bare list. The layout lives in config, which
+**A layout is a tree.** It places nodes between a slot's items — spacers,
+dividers, header and overflow groups — and `.Render` draws them. So the read is
+`useSlotLayout(slot)` → `ResourceResult<readonly SlotLayoutEntry<…>[]>`: each
+entry an item (`{ kind: "item", contribution }`) or a node (`{ kind: "node",
+key, container, overflow, members, render }`). slot-render names no node type:
+a host draws a node through its `render({ children, orientation })` (its node
+type at rest, writes bound — what `.Render` draws), or acts on the generic
+roles — `overflow` (its members are put out of the way: the health report's
+rows behind its chevron), `container` (it holds `members`). A host never drops
+a node silently. `slotLayoutItems(entries)` flattens a tree to its
+contributions, for a host that needs the slot's contributions as a SET (merging
+their statuses), never for drawing it.
+
+**Items-only slots read flat.** A host that draws its contributions only (a
+segmented control, a list of views, a stack of layers) declares it on the slot:
+`defineRenderSlot({ layout: "items" })` — stamped as `meta.layoutNodes: false`
+and as a type mark on the handle (`RenderSlot<P, "items">`). Only such a slot
+is accepted by `useSlotOrder(slot)` → `ResourceResult<readonly
+SealContributions<P>[]>`; a node-capable render slot passed to it is a type
+error (`ItemsOnlySlot`), because a flat list would drop its nodes — the
+2026-12-02 regression, when four row-action layouts lost their overflow `⋯` by
+moving from `.Render` to the flat read. A slot with no layout of nodes
+(`defineSlot`, `defineOrderedSlot`) is items-only by nature. For an items-only
+slot the layout editor offers no inserts, `reorder:layout-nodes` fails a
+committed layout that puts a node in it, and should one reach it anyway the
+flat read throws naming the slot.
+
+Both reads are **reads**, never a bare list. The layout lives in config, which
 may not be known on the first render; `loading` is that window, and the host
 renders its loading state (or nothing) — never the contributions in raw order,
 which would show hidden items and then jump (the equin.ai first-paint flash).
-On `error`, `stale` is the last-known order when there was one; without it there
-is no order to draw. With no `SlotRender.Order` contributed the registration
-order is known at once: `readyResource(contributions)`, memoized on the list.
-`SlotRender.Order.useOrder` has the same result type. Collapsing the result to
+On `error`, `stale` is the last-known layout when there was one; without it
+there is no order to draw. With no `SlotRender.Order` contributed the
+registration order is known at once (`readyResource`, memoized on the list).
+`SlotRender.Order.useOrder` returns the tree read. Collapsing either result to
 `[]` is a lint error (`live-state/no-pending-data-collapse`).
 
 That is the replacement for a numeric `order` on a plain `defineSlot`,
@@ -358,6 +384,7 @@ the outcome too, with no separate code path.
     - `DispatchOutcome`
     - `DispatchSlot`
     - `DispatchSlotConfig`
+    - `ItemsOnlySlot`
     - `MountComponent`
     - `MountSlot`
     - `MountSlotConfig`
@@ -371,9 +398,13 @@ the outcome too, with no separate code path.
     - `SlotItemBox`
     - `SlotItemMiddleware`
     - `SlotItemOrientation`
+    - `SlotLayoutEntry`
+    - `SlotLayoutItem`
+    - `SlotLayoutKind`
+    - `SlotLayoutMark`
+    - `SlotLayoutNode`
     - `SlotListMiddleware`
     - `SlotOrder`
-    - `SlotPlaced`
     - `WrapContribution`
     - `WrapperSlot`
     - `WrapperSlotConfig`
@@ -391,10 +422,11 @@ the outcome too, with no separate code path.
     - `RenderSlotSubIdContext`
     - `scopedOutDispatchSink`
     - `SlotItemLayout`
+    - `slotLayoutItems`
     - `SlotRender`
     - `useDispatchOutcome`
+    - `useSlotLayout`
     - `useSlotOrder`
-    - `useSlotPlacement`
 - Cross-plugin:
   - Imported by: 106 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×36

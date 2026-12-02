@@ -236,6 +236,7 @@ export async function evaluateBarrels(
       {
         kind: m.kind,
         reorderable: m.reorderable,
+        layoutNodes: m.layoutNodes,
         ...(m.companions ? { companions: m.companions } : {}),
         ...(m.pageWide ? { pageWide: true } : {}),
         ...(m.partOfComponent ? { partOfComponent: true } : {}),

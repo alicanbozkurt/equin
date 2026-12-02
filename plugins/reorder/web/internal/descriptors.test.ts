@@ -15,7 +15,7 @@ function makeSlot(reorderable = true): SlotHandle {
   const slot = (() => null) as unknown as SlotHandle & {
     useContributions: () => void;
   };
-  slot.meta = { kind: "render", reorderable };
+  slot.meta = { kind: "render", reorderable, layoutNodes: reorderable };
   slot.useContributions = () => {};
   return slot;
 }

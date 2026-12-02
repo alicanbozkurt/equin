@@ -195,6 +195,13 @@ ruleTester.run("no-pending-data-collapse", rule, {
       },
       {
         code: `
+          const layout = useSlotLayout(Header.Item);
+          const entries = layout.status !== "ready" ? [] : layout.data;
+        `,
+      errors: [{ messageId: "pendingCollapse" }],
+    },
+    {
+      code: `
           const state = useReorderedEntries("my.slot", contributions);
           const entries = state.status === "ready" ? state.data : [];
         `,

@@ -153,6 +153,7 @@ export function defineSlot<P>(
   slot.meta = {
     kind: "slot",
     reorderable: false,
+    layoutNodes: false,
     ...(opts?.companions ? { companions: opts.companions } : {}),
     ...(opts?.pageWide ? { pageWide: true } : {}),
     ...(opts?.catalog ? { catalog: opts.catalog } : {}),

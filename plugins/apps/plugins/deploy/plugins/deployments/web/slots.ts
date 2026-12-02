@@ -70,6 +70,7 @@ export interface SiteStripCellContribution extends SitePart {
 export const SiteStrip = {
   Cell: defineRenderSlot<SiteStripCellContribution>({
     docLabel: (p) => p.label,
+    layout: "items",
   }),
 };
 
@@ -116,6 +117,7 @@ export interface SiteBannerContribution {
  */
 export const SiteBanner = defineRenderSlot<SiteBannerContribution>({
   docLabel: (p) => p.id,
+  layout: "items",
 });
 
 /** Which Overview column a card sits in: the wide `main` one or the 340px `side` rail. */
@@ -159,4 +161,5 @@ export interface SiteCheckContribution {
 /** The Overview's Checks card: one row per contribution, in slot order. */
 export const SiteCheck = defineRenderSlot<SiteCheckContribution>({
   docLabel: (p) => p.id,
+  layout: "items",
 });

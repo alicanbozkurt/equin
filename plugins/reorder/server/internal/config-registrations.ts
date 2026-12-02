@@ -13,7 +13,9 @@ import { reorderableSlots } from "../../shared/reorderable-lists";
  */
 export const reorderConfigRegistrations = reorderableSlots.map((s) =>
   ConfigV2.Register({
-    descriptor: reorderDirectiveDescriptor(s.configName),
+    descriptor: reorderDirectiveDescriptor(s.configName, {
+      nodes: s.layoutNodes,
+    }),
     pluginId: asPluginId(s.pluginId),
   }),
 );

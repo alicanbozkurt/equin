@@ -40,6 +40,7 @@ import {
 import { DispatchOutcomeContext } from "./dispatch-outcome";
 import { emitScopedOutDispatch } from "./scoped-out-dispatch";
 import { useSlotItemLayout } from "./item-layout";
+import type { SlotLayoutKind, SlotLayoutMark } from "./types";
 import { useHostFlowAxis } from "@plugins/primitives/plugins/dom/plugins/layout-host/web";
 
 /**
@@ -198,6 +199,17 @@ export interface RenderSlotConfig<P> {
    * it only for a component's own parts, never to place items beside a title.
    */
   partOfComponent?: true;
+  /**
+   * This slot's host draws its contributions only — never a layout's nodes
+   * (spacers, dividers, header and overflow groups): a segmented control, a
+   * list of views, a stack of layers. Declaring it lets the host read the
+   * slot flat (`useSlotOrder` accepts only such a slot), keeps the layout
+   * editor from offering inserts, and makes `reorder:layout-nodes` fail a
+   * committed layout that puts a node in it. Without it the layout may carry
+   * nodes, and a host that draws the slot itself reads it as a tree
+   * (`useSlotLayout`).
+   */
+  layout?: "items";
 }
 
 /**
@@ -257,9 +269,14 @@ interface RenderProps<P> {
   controlSize?: ControlSize;
 }
 
-export interface RenderSlot<P> extends Slot<
-  P & { id: string; excludeFromReorder?: boolean; fill?: boolean }
-> {
+/**
+ * A render slot. `L` is what its layout may hold (see {@link SlotLayoutMark}):
+ * `"nodes"` by default, `"items"` when declared `layout: "items"`.
+ */
+export interface RenderSlot<P, L extends SlotLayoutKind = "nodes">
+  extends
+    Slot<P & { id: string; excludeFromReorder?: boolean; fill?: boolean }>,
+    SlotLayoutMark<L> {
   Render: ComponentType<
     RenderProps<
       P & { id: string; excludeFromReorder?: boolean; fill?: boolean }
@@ -278,8 +295,10 @@ export const RenderSlotSubIdContext = createContext<string | undefined>(
  * reorder `id` with `idOf`, so a contributor never restates the same value
  * under a second name that could drift from the first.
  */
-export type DerivedIdRenderSlot<P> = RenderSlot<P> &
-  ((props: P & CompanionFlag) => Contribution);
+export type DerivedIdRenderSlot<
+  P,
+  L extends SlotLayoutKind = "nodes",
+> = RenderSlot<P, L> & ((props: P & CompanionFlag) => Contribution);
 
 /**
  * `idOf` derives a contribution's `id` (see {@link DerivedIdRenderSlot});
@@ -291,11 +310,27 @@ export function defineRenderSlot<P>(
   config: RenderSlotConfig<P> & {
     idOf: (props: P) => string;
     companions?: SlotCompanions;
+    layout: "items";
+  },
+): DerivedIdRenderSlot<P, "items">;
+export function defineRenderSlot<P>(
+  config: RenderSlotConfig<P> & {
+    idOf: (props: P) => string;
+    companions?: SlotCompanions;
   },
 ): DerivedIdRenderSlot<P>;
 export function defineRenderSlot<P>(
+  config: RenderSlotConfig<P> & {
+    companions: SlotCompanions;
+    layout: "items";
+  },
+): RenderSlot<P & CompanionFlag, "items">;
+export function defineRenderSlot<P>(
   config: RenderSlotConfig<P> & { companions: SlotCompanions },
 ): RenderSlot<P & CompanionFlag>;
+export function defineRenderSlot<P>(
+  config: RenderSlotConfig<P> & { layout: "items" },
+): RenderSlot<P, "items">;
 export function defineRenderSlot<P>(
   config?: RenderSlotConfig<P>,
 ): RenderSlot<P>;
@@ -304,7 +339,7 @@ export function defineRenderSlot<P>(
     idOf?: (props: P) => string;
     companions?: SlotCompanions;
   },
-): RenderSlot<P> {
+): RenderSlot<P, SlotLayoutKind> {
   const slot = defineSlotUnchecked<
     P & { id: string; excludeFromReorder?: boolean; fill?: boolean }
   >({ docLabel: config?.docLabel });
@@ -316,6 +351,7 @@ export function defineRenderSlot<P>(
   renderSlot.meta = {
     kind: "render",
     reorderable: true,
+    layoutNodes: config?.layout !== "items",
     partOfComponent: config?.partOfComponent === true,
     ...(config?.companions ? { companions: config.companions } : {}),
   };
@@ -489,7 +525,7 @@ export function defineMountSlot<P = {}>(
 
   const mountSlot = slot as unknown as MountSlot<P>;
   // Headless: its contributions paint nothing, so order is meaningless.
-  mountSlot.meta = { kind: "mount", reorderable: false };
+  mountSlot.meta = { kind: "mount", reorderable: false, layoutNodes: false };
 
   mountSlot.Mount = function SlotMount() {
     const rawContributions = useRawContributions(slot);
@@ -576,7 +612,7 @@ export function defineWrapperSlot<P extends object = {}>(
 
   const wrapperSlot = slot as unknown as WrapperSlot<P>;
   // Contributions NEST rather than sit as siblings; there is no list to order.
-  wrapperSlot.meta = { kind: "wrap", reorderable: false };
+  wrapperSlot.meta = { kind: "wrap", reorderable: false, layoutNodes: false };
 
   wrapperSlot.Wrap = function SlotWrap({ children }: { children: ReactNode }) {
     const cleanItems = slot.useContributions();
@@ -722,8 +758,13 @@ export function defineDispatchSlot<
   // Exactly one contribution renders and contributions carry no id, so there is
   // nothing to order. `defineOrderedDispatchSlot` overwrites this.
   dispatchSlot.meta = config.companions
-    ? { kind: "dispatch", reorderable: false, companions: config.companions }
-    : { kind: "dispatch", reorderable: false };
+    ? {
+        kind: "dispatch",
+        reorderable: false,
+        layoutNodes: false,
+        companions: config.companions,
+      }
+    : { kind: "dispatch", reorderable: false, layoutNodes: false };
 
   dispatchSlot.useMatch = function useDispatchMatch() {
     const cleanItems = slot.useContributions();
@@ -870,7 +911,12 @@ export function defineOrderedDispatchSlot<
   const slot = defineDispatchSlot<Props, Key, Extra & { id: string }>(
     config,
   ) as unknown as OrderedDispatchSlot<Props, Key, Extra>;
-  slot.meta = { kind: "ordered-dispatch", reorderable: true };
+  // Its hosts read the layout's groups (a block menu's headers).
+  slot.meta = {
+    kind: "ordered-dispatch",
+    reorderable: true,
+    layoutNodes: true,
+  };
   return slot;
 }
 
@@ -897,7 +943,13 @@ export function defineOrderedSlot<P extends OrderedContribution>(
   opts?: SlotOptions<P>,
 ): Slot<P> {
   const slot = defineSlotUnchecked<P>(opts);
-  slot.meta = { ...slot.meta, kind: "ordered", reorderable: true };
+  // Data, never drawn: its layout orders values and has no node to place.
+  slot.meta = {
+    ...slot.meta,
+    kind: "ordered",
+    reorderable: true,
+    layoutNodes: false,
+  };
   return slot;
 }
 
@@ -906,7 +958,7 @@ export function defineOrderedSlot<P extends OrderedContribution>(
  * not its `component` — inside the same item middlewares and box `.Render`
  * gives it: error isolation, the element picker's lineage, every other
  * describing stamp. For a host that reads a slot's contributions in layout
- * order (`useSlotOrder`) and lays them out itself (a report folding some rows
+ * layout (`useSlotLayout` / `useSlotOrder`) and lays them out itself (a report folding some rows
  * into one card): without this, its rows would be the host's own markup, and a
  * pick or a crash on one would name the host instead of the contributor.
  *

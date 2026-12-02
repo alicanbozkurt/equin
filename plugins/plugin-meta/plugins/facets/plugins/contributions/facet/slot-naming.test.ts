@@ -37,7 +37,11 @@ const pluginId = "slot.naming.test";
 const makeSlot = (): SlotHandle =>
   Object.assign(function slot() {}, {
     useContributions: () => [],
-    meta: { kind: "render", reorderable: true } satisfies SlotHandle["meta"],
+    meta: {
+      kind: "render",
+      reorderable: true,
+      layoutNodes: true,
+    } satisfies SlotHandle["meta"],
   }) as unknown as SlotHandle;
 
 const OWNER = "owner.plugin" as PluginId;
