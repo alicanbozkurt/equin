@@ -1020,6 +1020,39 @@ describe("mail cache: triage (apply)", () => {
     await settle(h);
   });
 
+  test("a re-list whose listing predates an op that landed meanwhile never puts the thread back", async () => {
+    // Main, 2026-12-02 20:15 UTC: a Done all on a bundle landed while a slow
+    // Inbox re-list was reading; its write put the 22 archived threads back
+    // as Inbox members, drawn in the open bundle with no Done to offer.
+    const h = harness({ threads: inboxThreads(3) });
+    const inboxView = win({ where: inbox, limit: 10 });
+    expect(ids(await h.cache.window(inboxView))).toEqual(["t3", "t2", "t1"]);
+    await settle(h);
+    const { query_id } = (
+      await t.db.execute(sql`select query_id from mail_queries limit 1`)
+    ).rows[0] as { query_id: number };
+    // The Inbox unverified (its next read re-lists it), t1's summary stale
+    // (the re-list re-reads it after listing — held there).
+    await t.db.execute(
+      sql`update mail_queries set verified_cursor = null where query_id = ${query_id}`,
+    );
+    await t.db.execute(
+      sql`update mail_threads set stale = true where thread_id = ${threadIdKind.key("t1")}`,
+    );
+    const held = h.f.holdNext("getThreads", "background");
+    await h.cache.window(inboxView); // starts the re-list
+    await held.reached; // its listing (t1 still in the inbox) is read
+    // The op is made and lands at the provider while the re-list waits.
+    await h.cache.apply(["t1"], { kind: "archive" });
+    await h.cache.applyAtProvider(h.ops[0]!);
+    // Unverified, the op's own re-check takes t1 out at once.
+    expect(ids(await h.cache.window(inboxView))).toEqual(["t3", "t2"]);
+    held.release();
+    await h.cache.relistSettled(query_id);
+    expect(ids(await h.cache.window(inboxView))).toEqual(["t3", "t2"]);
+    await settle(h);
+  });
+
   test("a provider re-read before the op's write lands keeps the prediction", async () => {
     const h = harness({ threads: inboxThreads(2) });
     const inboxView = win({ where: inbox, limit: 10 });

@@ -901,6 +901,50 @@ export function createMailCache(deps: MailCacheDeps) {
   }
 
   /**
+   * Of `ids` a provider listing placed in `q`, the ones its members may
+   * hold NOW. Every query a listing writes (a fill, a re-list) goes through
+   * this, under the query's coverage lock, right before the write.
+   *
+   * A provider-evaluated query keeps them all: the listing is its truth. A
+   * locally maintained query keeps only the threads whose STORED summary
+   * matches it as the write lands. The cache's summary is that query's truth
+   * (every op and catch-up re-checks it per message), and it may be newer
+   * than the listing: a Done all whose write landed while a slow, paced
+   * re-list was still reading pages put 22 archived threads back into the
+   * Inbox's members (main, 2026-12-02 20:15 UTC). They stayed drawn in their
+   * open bundle with no Done to offer, because the provider's report of the
+   * write had already been caught up.
+   */
+  async function stillMatching(
+    q: QueryRow,
+    accountId: string,
+    ids: readonly string[],
+  ): Promise<Set<string>> {
+    if (!q.locallyMaintained || ids.length === 0) return new Set(ids);
+    const filter =
+      q.filter === null
+        ? undefined
+        : (decodeFilter(q.filter, MAIL_QUERY_COLUMNS) as Filter);
+    const rows = await db
+      .select({
+        threadId: _mailThreads.threadId,
+        summary: _mailThreads.summary,
+      })
+      .from(_mailThreads)
+      .where(
+        and(
+          eq(_mailThreads.accountId, accountId),
+          inArray(_mailThreads.threadId, [...ids]),
+        ),
+      );
+    return new Set(
+      rows
+        .filter((r) => localMatchAt(loadSummary(r.summary), filter) !== null)
+        .map((r) => r.threadId),
+    );
+  }
+
+  /**
    * The predicate of a window's range `(after, until]` over members, above
    * coverage's floor — less every member an enrichment settled against the
    * filter (a "With attachments" view's thread found to have no file: the
@@ -2269,13 +2313,17 @@ export function createMailCache(deps: MailCacheDeps) {
         floor = Math.min(floor, at + slack);
       }
       await commit(async () => {
+        // The floor still moves past every placed hit (the list was read
+        // that far); only a thread matching the query now becomes a member.
+        const keep = await stillMatching(qr, a.id, [...placed.keys()]);
+        const members = [...placed].filter(([id]) => keep.has(id));
         await writeAtomically(db, [
-          placed.size === 0
+          members.length === 0
             ? null
             : db
                 .insert(_mailQueryMembers)
                 .values(
-                  [...placed].map(([threadId, at]) => ({
+                  members.map(([threadId, at]) => ({
                     queryId,
                     accountId: a.id,
                     threadId,
@@ -2397,9 +2445,17 @@ export function createMailCache(deps: MailCacheDeps) {
       // A thread with a triage op not yet written to the provider keeps the
       // membership the op's re-check gave it: the provider's listing may
       // predate the write (an archived thread still listed in the Inbox).
-      const now = new Map(
-        [...found].filter(([id, at]) => above(at) && !pendingOps.has(id)),
+      // A thread listed but no longer matching (an op that landed while
+      // the listing was read) is no member: `stillMatching`.
+      const listed = [...found].filter(
+        ([id, at]) => above(at) && !pendingOps.has(id),
       );
+      const keep = await stillMatching(
+        q,
+        a.id,
+        listed.map(([id]) => id),
+      );
+      const now = new Map(listed.filter(([id]) => keep.has(id)));
       for (const [id, at] of was) if (pendingOps.has(id)) now.set(id, at);
       const moved =
         was.size !== now.size ||
@@ -3799,7 +3855,8 @@ export function createMailCache(deps: MailCacheDeps) {
    * Re-checks membership after the cache itself moved threads: every
    * verified locally maintained query re-decided per message on them (in or
    * out, its cursor kept — the provider has not reported this yet, and its
-   * report re-checks again); every other query holding one unverified.
+   * report re-checks again), an unverified one only left (a thread enters it
+   * through its re-list); every other query holding one unverified.
    * Measured before this was lock-free: a label click waited 43.6 s on the
    * Done view's cold fill holding the query's lock.
    */
@@ -3836,7 +3893,7 @@ export function createMailCache(deps: MailCacheDeps) {
     // re-adding it after this — is undone by the provider's own report of
     // the write: the next sync step re-checks the thread under the lock.
     for (const q of queries) {
-      if (!q.locallyMaintained || q.verifiedCursor === null) continue;
+      if (!q.locallyMaintained) continue;
       const filter =
         q.filter === null
           ? undefined
@@ -3845,6 +3902,14 @@ export function createMailCache(deps: MailCacheDeps) {
       const leave: string[] = [];
       for (const s of list) {
         const at = localMatchAt(s, filter);
+        // Unverified, a thread still enters only through its re-list. It
+        // leaves at once whatever the query's state: a thread the op took
+        // out of the query can be no member of it, and kept until the
+        // re-list lands it stays drawn with the action it no longer has.
+        if (q.verifiedCursor === null) {
+          if (at === null) leave.push(s.id);
+          continue;
+        }
         const claimed =
           at !== null &&
           (q.exhausted ||

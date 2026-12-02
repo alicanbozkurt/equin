@@ -159,7 +159,12 @@ triggered a sync step and a prefetch run (692 window loads, 169 sync steps,
   lock a person's read of the same query waited 27 s on it) and writes only
   if the query's coverage and verified cursor are as it found them (else its
   next read re-lists it), leaving a thread with a triage op still pending as
-  the op's re-check placed it; a catch-up keeps verified only a query
+  the op's re-check placed it; a fill or re-list writing a **locally
+  maintained** query keeps, of what it listed, only the threads whose
+  stored summary matches the query as the write lands (`stillMatching`):
+  the listing can predate an op that landed meanwhile (main, 2026-12-02: a
+  Done all's 22 threads put back into the Inbox by a slow re-list, drawn in
+  their open bundle with no Done); a catch-up keeps verified only a query
   verified exactly at the cursor it started from (any other is unverified,
   so re-listed).
 - **Spam and trash are mail like any other.** The contract's query is over
@@ -450,7 +455,8 @@ message processed once by an AI model").
      retried, 8 attempts; any other refusal: `NonRetryableError`, so one
      doomed op never holds the ones behind it) — before anything is shown;
   5. every verified locally maintained query re-checked per message (an
-     archived thread leaves the Inbox, enters Done) — NOT under the query's
+     archived thread leaves the Inbox, enters Done; an unverified one is
+     only left — a thread enters it through its re-list) — NOT under the query's
      lock: a fill holds it across paced provider calls, and a click waited
      43.6 s on the Done view's cold fill before this; the race left (a fill
      that read the pre-op summary) is undone by the next sync's re-check —
