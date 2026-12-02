@@ -82,6 +82,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import type {
+  FootprintByName,
   FseventsdPeak,
   ProbeReading,
   WrittenTick,
@@ -496,22 +497,37 @@ function vmStat(): { pageBytes: number; pages: Record<string, number> } {
   return { pageBytes: Number(size[1]), pages };
 }
 
-/** The largest processes by physical footprint, MB summed by name (only our own without root). */
-function topFootprint(): Record<string, number> {
-  const byName = new Map<string, number>();
+/** The largest process names by physical footprint: per name, the MB summed, the process count and the largest one (only our own without root). */
+function topFootprint(): Record<string, FootprintByName> {
+  const byName = new Map<
+    string,
+    { bytes: number; processes: number; largest: number }
+  >();
   for (const line of run(["ps", "-Ao", "pid=,comm="]).split("\n")) {
     const m = /^\s*(\d+)\s+(.+)$/.exec(line);
     if (m === null) continue;
     const bytes = physFootprint(Number(m[1]));
     if (bytes === null) continue;
     const name = basename(m[2]!.trim());
-    byName.set(name, (byName.get(name) ?? 0) + bytes);
+    const cur = byName.get(name) ?? { bytes: 0, processes: 0, largest: 0 };
+    byName.set(name, {
+      bytes: cur.bytes + bytes,
+      processes: cur.processes + 1,
+      largest: Math.max(cur.largest, bytes),
+    });
   }
   return Object.fromEntries(
     [...byName]
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => b[1].bytes - a[1].bytes)
       .slice(0, TOP_MEMORY)
-      .map(([n, b]) => [n, Math.round(b / 1e6)]),
+      .map(([n, v]) => [
+        n,
+        {
+          mb: Math.round(v.bytes / 1e6),
+          processes: v.processes,
+          largest_mb: Math.round(v.largest / 1e6),
+        },
+      ]),
   );
 }
 
@@ -556,7 +572,7 @@ function memory(now: number, state: State): WrittenTick["memory"] {
     wired_mb: mb(count("Pages wired down")),
     compressor_mb: mb(count("Pages occupied by compressor")),
     swap_used_mb: swapUsedMb(k["vm.swapusage"] ?? ""),
-    top_footprint_mb: topFootprint(),
+    top_footprint: topFootprint(),
   };
   const prev = state.mem_prev;
   if (prev !== undefined && now > prev.t) {

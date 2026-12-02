@@ -10,6 +10,7 @@ export {
   parseTickLine,
 } from "./internal/tick";
 export type {
+  FootprintByName,
   FseventsdCapture,
   FseventsdPeak,
   MonitorTick,

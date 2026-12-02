@@ -42,6 +42,15 @@ export const RootDaemonStatusSchema = z.object({
 });
 export type RootDaemonStatus = z.infer<typeof RootDaemonStatusSchema>;
 
+const FootprintByNameSchema = z.object({
+  /** Physical footprint of every process of this name, summed. */
+  mb: z.number(),
+  processes: z.number(),
+  /** The largest single process of this name. */
+  largest_mb: z.number(),
+});
+export type FootprintByName = z.infer<typeof FootprintByNameSchema>;
+
 /**
  * The machine's memory as one tick saw it (from 2026-11-11): what competes
  * with the file cache for RAM. Sizes in MB; rates are deltas, absent on a
@@ -73,13 +82,21 @@ const MemorySchema = z.object({
   pageouts_mb_s: z.number().optional(),
   swapouts_mb_s: z.number().optional(),
   /**
-   * The largest memory users by physical footprint, MB summed by process
-   * name, the biggest few. Without root only the user's own processes are
-   * readable (WindowServer and system daemons are not).
+   * The largest memory users by physical footprint, by process name, the
+   * biggest few: the name's total MB, how many processes share it and the
+   * largest one's MB — so a name a hundred Chrome renderers share never reads
+   * as one 22 GB process (report-1796247982-10dz6f, 2026-12-02). Without root
+   * only the user's own processes are readable (WindowServer and system
+   * daemons are not). From 2026-12-02; before it, `top_footprint_mb` held the
+   * totals alone (no longer read).
    */
-  top_footprint_mb: z.record(z.string(), z.number()),
+  top_footprint: z.record(z.string(), FootprintByNameSchema).optional(),
 });
 type Memory = z.infer<typeof MemorySchema>;
+/** The memory a tick writes: every field, the largest users included. */
+type WrittenMemory = Memory & {
+  top_footprint: Record<string, FootprintByName>;
+};
 
 /**
  * Why fseventsd is busy, captured by the monitor while it is (from
@@ -276,7 +293,7 @@ export interface WrittenTick {
   root_daemon?: RootDaemonStatus;
   /** Processes in uninterruptible wait (ps state U) as the tick ran: count by name, the busiest few. */
   uninterruptible: Record<string, number>;
-  memory: Memory;
+  memory: WrittenMemory;
   /** On the tick that took it: why fseventsd is busy. */
   fseventsd_capture?: FseventsdCapture;
   /** A capture that was due and threw: its error (the tick is still written). */

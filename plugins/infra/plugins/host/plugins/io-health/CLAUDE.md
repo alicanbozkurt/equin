@@ -124,6 +124,7 @@ enough ticks.
     - `DetectorStep`
     - `Evidence`
     - `Finding`
+    - `FootprintByName`
     - `FseventsdCapture`
     - `FseventsdCaptureTrigger`
     - `FseventsdPeak`

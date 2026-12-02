@@ -6,6 +6,7 @@ import {
 } from "./finding";
 import {
   FSEVENTSD_CAPTURE_HOT_TICKS,
+  type FootprintByName,
   type FseventsdCapture,
   type MonitorTick,
 } from "./tick";
@@ -699,6 +700,13 @@ function gb(mb: number): string {
   return `${fmt(mb / 1000)} GB`;
 }
 
+/** One name's footprint: a name many processes share says so, and its largest. */
+function footprintOf(name: string, f: FootprintByName): string {
+  return f.processes === 1
+    ? `${name} ${gb(f.mb)}`
+    : `${name} ×${f.processes} ${gb(f.mb)} (largest ${gb(f.largest_mb)})`;
+}
+
 /**
  * Memory demand evicts the file cache: the same symptom as `cache-collapse`
  * (canaries read 1–3 min ago gone on a disk-quiet machine), with its cause
@@ -708,22 +716,30 @@ function gb(mb: number): string {
 function memoryPressure(win: readonly MonitorTick[]): Observation[] {
   const evicted = evictedCanaries(win, true);
   if (evicted === null) return [];
-  const reclaim = median(
-    evicted.ticks.flatMap((r) => r.memory?.file_reclaim_mb_s ?? []),
-  );
+  // Reclaim comes in bursts (6–26 MB/s on one tick, 0 on the next, measured
+  // 2026-12-02): a median over the ticks reads 0 while every canary was
+  // evicted, so say how many ticks reclaimed and the largest burst.
+  // Over every tick an evicted canary's stretch can cover (a burst may land
+  // on a tick that is not itself an evicted one).
+  const from = evicted.ticks[0]!.t - T.cacheAgeMaxS;
+  const to = evicted.ticks.at(-1)!.t;
+  const span = win.filter((r) => r.t > from && r.t <= to);
+  const reclaims = span.flatMap((r) => r.memory?.file_reclaim_mb_s ?? []);
+  const reclaiming = reclaims.filter((x) => x >= T.memoryReclaimMbS).length;
+  const peak = reclaims.length === 0 ? null : Math.max(...reclaims);
   const alloc = median(
     evicted.ticks.flatMap((r) => r.memory?.zero_fill_mb_s ?? []),
   );
   const mem = win.findLast((r) => r.memory !== undefined)!.memory!;
-  const top = Object.entries(mem.top_footprint_mb)
-    .sort((a, b) => b[1] - a[1])
+  const top = Object.entries(mem.top_footprint ?? {})
+    .sort((a, b) => b[1].mb - a[1].mb)
     .slice(0, 4);
   return [
     {
       rule: "memory-pressure",
       subject: "memory",
       severity: "attention",
-      summary: `Memory demand evicts files read 1–3 min ago from the file cache (${fmt(evicted.residency * 100, 0)} % resident): it reclaims ${reclaim === null ? "-" : fmt(reclaim, 0)} MB/s of it with the disk quiet`,
+      summary: `Memory demand evicts files read 1–3 min ago from the file cache (${fmt(evicted.residency * 100, 0)} % resident): reclaimed on ${reclaiming} of ${span.length} ticks, up to ${peak === null ? "-" : fmt(peak, 0)} MB/s`,
       evidence: [
         {
           label: "canary residency at 60–180 s (median)",
@@ -731,8 +747,8 @@ function memoryPressure(win: readonly MonitorTick[]): Observation[] {
         },
         { label: "disk-quiet ticks", value: String(evicted.ticks.length) },
         {
-          label: "file cache reclaimed MB/s (median)",
-          value: reclaim === null ? "-" : fmt(reclaim),
+          label: `ticks reclaiming ≥ ${T.memoryReclaimMbS} MB/s of file cache / largest MB/s`,
+          value: `${reclaiming} / ${peak === null ? "-" : fmt(peak)}`,
         },
         {
           label: "new memory allocated MB/s (median zero-fill)",
@@ -758,7 +774,7 @@ function memoryPressure(win: readonly MonitorTick[]): Observation[] {
           value:
             top.length === 0
               ? "-"
-              : top.map(([n, mb]) => `${n} ${gb(mb)}`).join(", "),
+              : top.map(([n, f]) => footprintOf(n, f)).join(", "),
         },
       ],
     },

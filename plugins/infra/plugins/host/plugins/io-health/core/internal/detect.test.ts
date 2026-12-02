@@ -252,7 +252,14 @@ describe("io-health detector", () => {
       zero_fill_mb_s: 300,
       pageouts_mb_s: 0,
       swapouts_mb_s: 0,
-      top_footprint_mb: { "Google Chrome Helper (Renderer)": 18_000, bun: 900 },
+      top_footprint: {
+        "Google Chrome Helper (Renderer)": {
+          mb: 18_000,
+          processes: 90,
+          largest_mb: 1_200,
+        },
+        bun: { mb: 900, processes: 1, largest_mb: 900 },
+      },
     });
     const pressed = run(120, () => ({
       new_vnodes_s: 50,
@@ -263,10 +270,12 @@ describe("io-health detector", () => {
       "memory-pressure:memory",
     ]);
     const f = pressed.d.active()[0]!;
-    expect(f.summary).toContain("reclaims 25 MB/s");
+    expect(f.summary).toContain("up to 25 MB/s");
+    // A name many processes share is never read as one process.
     expect(f.evidence).toContainEqual({
       label: "largest memory users (footprint)",
-      value: "Google Chrome Helper (Renderer) 18.0 GB, bun 0.9 GB",
+      value:
+        "Google Chrome Helper (Renderer) ×90 18.0 GB (largest 1.2 GB), bun 0.9 GB",
     });
 
     // Memory calm since the read: the eviction has no measured cause.
@@ -284,6 +293,9 @@ describe("io-health detector", () => {
       memory: memory(i % 3 === 0 ? 30 : 0.5),
     }));
     expect(burst.raised.map((r) => r.key)).toEqual(["memory-pressure:memory"]);
+    // Its median reclaim is ~0: the summary counts the reclaiming ticks instead.
+    const b = burst.d.active()[0]!;
+    expect(b.summary).toMatch(/reclaimed on \d+ of \d+ ticks, up to 30 MB\/s/);
 
     // Memory demand with the canaries resident is no finding.
     const fine = run(120, () => ({
