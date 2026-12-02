@@ -27,12 +27,37 @@ export type MailMoney = z.infer<typeof MoneySchema>;
 
 const short = (max: number) => z.string().min(1).max(max);
 
-function factSchemaOf<W extends z.ZodType>(when: W) {
+/** A stored or given code's expiry: an optional time of the fact's own form. */
+const expiryOf = <W extends z.ZodType>(when: W) => ({
+  expiresAt: when.optional(),
+});
+
+/**
+ * The model's code validity: how long the mail says the code works, in
+ * minutes — never a time. Mail says "expires after 30 minutes"; asked for a
+ * clock face, Haiku answered the date with no time on 3 of 5 identical
+ * Binance codes (2026-12-02), so each was stored as expired at midnight
+ * before it arrived and never shown. The expiry is the message's own date
+ * plus these minutes (`storedFactOf`), so a dateless one has no spelling.
+ */
+const MODEL_CODE_VALIDITY = {
+  validMinutes: z
+    .number()
+    .int()
+    .positive()
+    .max(7 * 24 * 60)
+    .optional(),
+};
+
+function factSchemaOf<
+  W extends z.ZodType,
+  C extends z.ZodRawShape = ReturnType<typeof expiryOf<W>>,
+>(when: W, codeValidity?: C) {
   return z.discriminatedUnion("kind", [
     z.object({
       kind: z.literal("code"),
       code: short(40),
-      expiresAt: when.optional(),
+      ...((codeValidity ?? expiryOf(when)) as C),
     }),
     z.object({
       kind: z.literal("bill"),
@@ -143,8 +168,11 @@ export const ModelWhenSchema = z.object({
 });
 export type ModelWhen = z.infer<typeof ModelWhenSchema>;
 
-/** A fact as the model answers it: times as clock faces. */
-export const ModelFactSchema = factSchemaOf(ModelWhenSchema);
+/** A fact as the model answers it: times as clock faces, a code's validity in minutes. */
+export const ModelFactSchema = factSchemaOf(
+  ModelWhenSchema,
+  MODEL_CODE_VALIDITY,
+);
 export type ModelFact = z.infer<typeof ModelFactSchema>;
 
 // Every kind's key is listed: a kind added to the union without its line
@@ -281,8 +309,36 @@ function mapFactWhen<A, B>(f: FactOver<A>, t: (w: A) => B): FactOver<B> {
   return out as FactOver<B>;
 }
 
-/** The model's fact with its clock faces turned into instants. Throws {@link MailFactTimeError}. */
-export function storedFactOf(f: ModelFact, defaultZone: string): MailFact {
+/**
+ * The model's fact with its clock faces turned into instants, and a code's
+ * validity counted from `sentAt` (the message's date). Throws
+ * {@link MailFactTimeError}.
+ */
+export function storedFactOf(
+  f: ModelFact,
+  defaultZone: string,
+  sentAt: Date,
+): MailFact {
+  if (f.kind === "code")
+    return MailFactSchema.parse({
+      kind: "code",
+      code: f.code,
+      ...(f.validMinutes === undefined
+        ? {}
+        : {
+            expiresAt: new Date(
+              sentAt.getTime() + f.validMinutes * 60_000,
+            ).toISOString(),
+          }),
+    });
+  return storedFactFromFaces(f, defaultZone);
+}
+
+/** A fact whose times are clock faces (a code's expiry one too) as stored instants. */
+function storedFactFromFaces(
+  f: FactOver<ModelWhen>,
+  defaultZone: string,
+): MailFact {
   const out = mapFactWhen<ModelWhen, string>(f, (w) =>
     instantOfWhen(w, defaultZone),
   );
@@ -326,7 +382,7 @@ export function factOfGiven(
     date: addDays(day, w.days),
     ...(w.time === undefined ? {} : { time: w.time }),
   }));
-  return storedFactOf(faces, zone);
+  return storedFactFromFaces(faces, zone);
 }
 
 /** `at`'s calendar day in `zone`, `YYYY-MM-DD`. */

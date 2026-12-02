@@ -191,6 +191,8 @@ export type BatchItem = {
   sort: QueuedSort;
   message: ModelMessage;
   links: MessageLink[];
+  /** The message's own date: what a code's validity counts from. */
+  sentAt: Date;
 };
 
 /** The batch as the model reads it (`m1`…), from each message's content and summary facts. */
@@ -212,7 +214,7 @@ export function batchItems(
       ...ctx,
       bundleDecided: b.sort.bundleDecided,
     });
-    return { sort: b.sort, message, links };
+    return { sort: b.sort, message, links, sentAt: b.content.date };
   });
 }
 
@@ -245,7 +247,7 @@ export function outcomeOf(
   let fact: MailFact | null = null;
   if (answer.fact !== null) {
     try {
-      fact = storedFactOf(answer.fact, zone);
+      fact = storedFactOf(answer.fact, zone, item.sentAt);
     } catch (err) {
       if (err instanceof MailFactTimeError)
         return { ok: false, error: `unusable time: ${err.message}` };
@@ -258,13 +260,19 @@ export function outcomeOf(
     if (link !== undefined && !links.some((x) => x.url === link.url))
       links.push({ action: l.action, url: link.url });
   }
+  // A code with an expiry needs the user until it expires, whatever the
+  // model said: it cannot tell whether a code is "in use right now" (it
+  // answered false for 2 of 5 identical Binance codes, 2026-12-02), and the
+  // expiry already ends the need on time.
+  const until = fact === null ? null : factNeedsUntil(fact);
+  const needs = answer.needs || until !== null;
   return {
     ok: true,
     bundle: item.sort.bundleDecided ?? answer.bundle,
-    needs: answer.needs,
+    needs,
     fact,
     links,
-    needsUntil: answer.needs && fact !== null ? factNeedsUntil(fact) : null,
+    needsUntil: needs ? until : null,
   };
 }
 

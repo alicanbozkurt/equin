@@ -244,13 +244,13 @@ When two bundles could fit, decide by what the message is mainly about, in this 
 2. needs: true only when the person must act on it themselves, soon:
 - a real person writing to them who asks them something or expects a reply or a decision;
 - a meeting or call a person booked with them or invited them to, new or changed;
-- a one-time code or sign-in link they are using right now (sent within the last few minutes of its date), or a password-reset link they asked for;
+- a one-time code or sign-in link (a code that says how long it is valid needs them until then), or a password-reset link they asked for;
 - a bill or payment that is due and NOT paid automatically, a payment that failed, or a deadline they must meet (an action required to keep an account or its data);
 - a security alert about a sign-in or change they may not have made themselves.
 These do NOT need them: newsletters, promotions, offers, digests, notifications, statements, automated updates; receipts and confirmations of things already paid or booked (tickets, reservations, orders: their dates are kept elsewhere); deliveries in progress, unless they must do something (pay a fee, pick it up, be home); a confirmation of a change they just made (a password changed, an address verified); a person's message that only informs them or that they sent themselves.
 
 3. fact: at most one fact the message carries, or null. Kinds:
-- code: a one-time code (the code itself; expiresAt when it says how long it is valid, counted from the message's date);
+- code: a one-time code (the code itself; validMinutes: how long the mail says it is valid, in minutes — 30 for "expires after 30 minutes", 1440 for "valid 24 hours" — omitted when it does not say);
 - bill: an amount to pay (amount, dueAt if given, autopay true when paid by direct debit or card on file);
 - renewal: a subscription that renews (renewsAt, amount if given);
 - deadline: something to do by a date (dueAt);
@@ -262,7 +262,7 @@ These do NOT need them: newsletters, promotions, offers, digests, notifications,
 - pr: a pull request or issue (repo, number, title, isIssue, state, waitingOnYou when a review or answer is asked of them);
 - alert: a security alert (title, one-line text).
 Amounts: a number and an ISO currency (EUR, USD); negative for an overdraft or refund.
-Times: never compute an instant. Give the date (YYYY-MM-DD) and the time (HH:MM, 24h) as the mail writes them (omit time for a whole day). Only when the mail names a time zone, give its UTC offset on that date as offset (+02:00 for CEST or SAST, -05:00 for EST, +00:00 for UTC); otherwise omit offset. Use the message's date to resolve "tomorrow", "Saturday" or "valid 10 minutes".
+Times: never compute an instant. Give the date (YYYY-MM-DD) and the time (HH:MM, 24h) as the mail writes them (omit time for a whole day). Only when the mail names a time zone, give its UTC offset on that date as offset (+02:00 for CEST or SAST, -05:00 for EST, +00:00 for UTC); otherwise omit offset. Use the message's date to resolve "tomorrow" or "Saturday".
 
 4. links: up to ${MAIL_FACT_LINKS_MAX} of the message's own links (by their number n) a card should offer, each with an action: track (a parcel), open (the item itself: a pull request, a document), book, manage (a booking or subscription), check (review account activity). Only links that clearly do that; usually none.
 

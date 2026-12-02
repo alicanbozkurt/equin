@@ -94,6 +94,7 @@ function item(sort: QueuedSort, links: string[] = []): BatchItem {
       links: [],
     },
     links: links.map((url) => ({ url, text: "" })),
+    sentAt: new Date("2026-12-01T10:00:00Z"),
   };
 }
 

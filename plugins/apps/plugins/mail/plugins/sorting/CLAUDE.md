@@ -179,8 +179,14 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
   unusable on every try (the real Inbox's AfrikaBurn mail, 2026-12-01). A
   time that is no instant (a 31 April) makes the answer unusable, never
   stored half-right.
-  `needs_until` is a code's expiry: the thread's `needsYou` turns false past
-  it (read at read time; the job that re-files it on time is task 7).
+  A code's expiry is never a clock face: the model answers `validMinutes`
+  ("expires after 30 minutes" → 30) and the expiry is the message's own
+  date plus that (Haiku answered a date with no time for 3 of 5 identical
+  Binance codes, each stored as expired before it arrived and never shown).
+  `needs_until` is a code's expiry, and a code with one needs the user until
+  then whatever the model said of needs (it cannot tell "in use right now"):
+  the thread's `needsYou` turns false past it (read at read time; the job
+  that re-files it on time is task 7).
 - **After an answer** (`writeOutcomes`, one transaction): the sort
   (`by: model`, or `rule` when a rule chose the bundle), then the sender
   memo — the same bundle adds one to `agree_count`, another starts it over

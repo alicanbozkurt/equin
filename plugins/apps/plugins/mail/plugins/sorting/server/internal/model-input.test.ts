@@ -111,19 +111,20 @@ describe("an answer as the sort it writes", () => {
     },
     message: {} as BatchItem["message"],
     links: [],
+    sentAt: new Date("2026-12-02T21:53:26Z"),
   } satisfies BatchItem;
-  test("a code's expiry, read in the user's zone, is how long it needs you", () => {
+  test("a code's validity counts from the message's date and is how long it needs you, whatever the model said", () => {
+    // The real Binance mail (2026-12-02): "The verification code will
+    // expire after 30 minutes." Answered as a dateless clock face, it was
+    // stored as expired at midnight and never shown; and needs came back
+    // false for 2 of 5 identical codes.
     const o = outcomeOf(
       it,
       {
         ref: "m1",
         bundle: "account",
-        needs: true,
-        fact: {
-          kind: "code",
-          code: "123456",
-          expiresAt: { date: "2026-12-01", time: "10:10" },
-        },
+        needs: false,
+        fact: { kind: "code", code: "539327", validMinutes: 30 },
         links: [],
       },
       "Europe/Paris",
@@ -134,11 +135,30 @@ describe("an answer as the sort it writes", () => {
       needs: true,
       fact: {
         kind: "code",
-        code: "123456",
-        expiresAt: "2026-12-01T09:10:00.000Z",
+        code: "539327",
+        expiresAt: "2026-12-02T22:23:26.000Z",
       },
       links: [],
-      needsUntil: new Date("2026-12-01T09:10:00.000Z"),
+      needsUntil: new Date("2026-12-02T22:23:26.000Z"),
+    });
+  });
+  test("a code with no stated validity keeps the model's needs, with no end", () => {
+    const o = outcomeOf(
+      it,
+      {
+        ref: "m1",
+        bundle: "account",
+        needs: false,
+        fact: { kind: "code", code: "123456" },
+        links: [],
+      },
+      "Europe/Paris",
+    );
+    expect(o).toMatchObject({
+      ok: true,
+      needs: false,
+      fact: { kind: "code", code: "123456" },
+      needsUntil: null,
     });
   });
   test("an offset the mail names wins; a time that is no instant is unusable; no answer is unusable", () => {
