@@ -35,6 +35,7 @@ export type ExemptableRuleId =
   | "claude-sdk/no-direct-sdk-query"
   | "cli:codegen-manifests-not-frozen:registry"
   | "cli:legacy-cli-name"
+  | "coalesce/no-detached-run"
   | "collapsible/no-unanimated-disclosure"
   | "color-palette/no-fill-color-as-text"
   | "config-link/no-unlinked-config-picker"

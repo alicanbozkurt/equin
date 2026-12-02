@@ -12,11 +12,7 @@ import {
   createCoalescer,
   createKeyedCoalescer,
 } from "@plugins/packages/plugins/coalesce/core";
-import {
-  beginWait,
-  runInRootContext,
-  runTracked,
-} from "@plugins/infra/plugins/runtime-profiler/core";
+import { beginWait } from "@plugins/infra/plugins/runtime-profiler/core";
 import {
   createNewDirWatches,
   ignoreForSubdir,
@@ -312,28 +308,22 @@ export async function createFileWatcher(
   let lastFlushAt = -Infinity;
   // One reaction at a time; batches landing mid-run fold into one trailing
   // call. The `bg` span covers the reaction's awaited work, not only its
-  // synchronous body. In the root context: a reaction is an entry of its
-  // own, answering a change on disk — never the work of whatever context
+  // synchronous body. A root entry (`rootEntry`): a reaction is an entry of
+  // its own, answering a change on disk — never the work of whatever context
   // armed the watch or triggered the run (a boot hook still running when the
   // first change lands would otherwise be charged with it).
   const changes = createCoalescer<parcel.Event>({
     name: `watch:${name}`,
-    run: (events) =>
-      runInRootContext(() =>
-        runTracked(`watch:${name}`, () => onChange(events)),
-      ),
+    rootEntry: `watch:${name}`,
+    run: (events) => onChange(events),
   });
   const losses =
     onLost === undefined
       ? null
       : createKeyedCoalescer<string, unknown>({
           name: `watch:${name}:lost`,
-          run: (dir, errors) =>
-            runInRootContext(() =>
-              runTracked(`watch:${name}:lost`, () =>
-                onLost(dir, errors.at(-1)),
-              ),
-            ),
+          rootEntry: `watch:${name}:lost`,
+          run: (dir, errors) => onLost(dir, errors.at(-1)),
         });
 
   function flush(): void {

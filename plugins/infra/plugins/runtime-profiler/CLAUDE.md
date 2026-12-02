@@ -104,7 +104,8 @@ was not:
   call site's.** A span awaiting work another party runs — a deduplicated
   flight (`packages/inflight`: `inflight:<name>` unless the caller names it,
   through the join meter `server/internal/install.ts` installs),
-  a coalescer run it did not start (`packages/coalesce`: `coalesce:<name>`),
+  a coalescer run it did not start, or any run of a coalescer whose runs are
+  their own root entries (`packages/coalesce`: `coalesce:<name>`, `rootEntry`),
   a watched memo's first pass, a worker thread's answer
   (`WorkerDaemonInstance.awaitReply`: `worker:<daemon>`, kind `io`) — gets the
   wait from the primitive it awaits through, whose name is required. Before

@@ -1,6 +1,6 @@
 # coalesce
 
-`createCoalescer({ name, run })` / `createKeyedCoalescer({ name, run })` — the one way to
+`createCoalescer({ name, run, rootEntry? })` / `createKeyedCoalescer({ name, run, rootEntry? })` — the one way to
 react to a trigger that can fire faster than its work finishes (a file watch, a
 change feed). Per key: at most **one run in flight and one pending**. A trigger
 while idle starts a run at once; a trigger while running folds into the single
@@ -26,6 +26,21 @@ with the other run's time as its own. A `run()` that finds the key idle starts t
 run itself (in its own context, its spans nested there): its own work, no
 wait — `inflight`'s starter rule. `name` is required for that reason.
 
+**A run that is its own root entry is declared: `rootEntry`.** Work no
+caller's entry owns — a watch reaction, a background sync step a read only
+asks for — is started by the coalescer as its own root `bg` entry
+(`runInRootContext` + `runTracked`, labelled `rootEntry`), outside every
+caller's context. Then no caller runs it, so every `run()` caller — the one
+whose call starts the run included — waits on it as the `coalesce:<name>`
+join. A `run` that detached itself instead left its starter awaiting another
+entry under no name, read as the starter's own time: on main (2026-12-01,
+report-1796156946-i7m5mj) `timer:mail.sync-tick` filed "10.7 s of its own"
+over the 307 s it awaited mail's detached sync step. The
+`coalesce/no-detached-run` lint refuses `runInRootContext` reached from a
+coalescer's `run` (inline, or through a same-file helper it calls). A
+`runTracked` alone is fine: it nests as a child entry of the caller, whose
+execution the caller already excludes from its own time.
+
 The file-watch layer (`infra/file-watcher`, `infra/git/checkout-watch`) wraps
 every subscriber's callback in one, so a watcher that RETURNS its work's promise
 is bounded by construction.
@@ -40,6 +55,8 @@ is bounded by construction.
     - `infra/runtime-profiler.beginWait`
     - `infra/runtime-profiler.captureContext`
     - `infra/runtime-profiler.ContextRunner`
+    - `infra/runtime-profiler.runInRootContext`
+    - `infra/runtime-profiler.runTracked`
   - Exports (types):
     - `Coalescer`
     - `CoalescerStats`

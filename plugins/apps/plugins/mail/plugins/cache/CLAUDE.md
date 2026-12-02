@@ -164,7 +164,7 @@ demo mailbox beside Gmail: promo-film did, 2026-11-27, and every
 ## Background work is its own op
 
 Prefetch, re-lists, sync steps and summary-cap sweeps run as root `bg`
-entries (`mail-cache:<what>`, the engine's `detached`), never inside the read
+entries (`mail-cache:<what>`, each coalescer's `rootEntry`), never inside the read
 that triggered them: their Gmail calls pace by design — background priority
 into the pacer's background share, prefetch at speculative priority into
 what the minute leaves idle. Run inside the

@@ -37,10 +37,6 @@ import { createKeyedCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { createInflight } from "@plugins/packages/plugins/inflight/core";
 import { beginWait } from "@plugins/infra/plugins/runtime-profiler/core";
 import {
-  runInRootContext,
-  runTracked,
-} from "@plugins/infra/plugins/runtime-profiler/core";
-import {
   changeCursor,
   MAIL_QUERY_COLUMNS,
   MailNotConnectedError,
@@ -1739,6 +1735,7 @@ export function createMailCache(deps: MailCacheDeps) {
 
   const enrichments = createKeyedCoalescer<string>({
     name: "mail-cache-enrich",
+    rootEntry: "mail-cache:enrich",
     run: (accountId) => background("enrich", () => enrichRun(accountId))(),
   });
 
@@ -2048,6 +2045,7 @@ export function createMailCache(deps: MailCacheDeps) {
 
   const summaryEvictions = createKeyedCoalescer<string>({
     name: "mail-cache-summary-cap",
+    rootEntry: "mail-cache:summary-cap",
     run: (accountId) =>
       background("summary cap", () => evictSummaries(accountId))(),
   });
@@ -2590,27 +2588,23 @@ export function createMailCache(deps: MailCacheDeps) {
 
   /**
    * Work no read waits on — a prefetch, a re-list, a sync step, a summary-cap
-   * sweep — run as its own ROOT `bg` entry (`mail-cache:<what>`), never inside
-   * the read that asked for it. A coalescer starts a run in its asker's
-   * context, so before this every prefetch a window read or a thread open
-   * triggered ran as part of that `loader`: on main (2026-11-27 01:01–01:11
-   * UTC) prefetch pacing itself into Gmail's background share — waits it is
-   * designed to make — was filed 34 times as `wait gmail-quota` against
-   * `loader mail.threads` / `mail.thread` (up to 101 s), whose own reads had
-   * answered from the cache, and its database work ran in the interactive
-   * lane beside the reads a person waits on. A `bg` op's queue wait is no
-   * reader's (slow-ops), and its queries take the background lane.
+   * sweep — runs as its own ROOT `bg` entry (`mail-cache:<what>`, its
+   * coalescer's `rootEntry`), never inside the read that asked for it. A
+   * coalescer starts a run in its asker's context otherwise, so before this
+   * every prefetch a window read or a thread open triggered ran as part of
+   * that `loader`: on main (2026-11-27 01:01–01:11 UTC) prefetch pacing
+   * itself into Gmail's background share — waits it is designed to make — was
+   * filed 34 times as `wait gmail-quota` against `loader mail.threads` /
+   * `mail.thread` (up to 101 s), whose own reads had answered from the cache,
+   * and its database work ran in the interactive lane beside the reads a
+   * person waits on. A `bg` op's queue wait is no reader's (slow-ops), and
+   * its queries take the background lane. Every caller awaiting such a run
+   * (the sync tick, a test's `catchUp`) waits on it as the coalescer's join.
    */
-  function detached(what: string, run: () => Promise<void>): Promise<void> {
-    return runInRootContext(() =>
-      runTracked(`mail-cache:${what.replaceAll(" ", "-")}`, run),
-    );
-  }
-
   function background(what: string, run: () => Promise<void>) {
     return async () => {
       try {
-        await detached(what, run);
+        await run();
       } catch (err) {
         // Offline or disconnected: the next read says so, typed. Anything
         // else is a failure to surface.
@@ -2670,17 +2664,16 @@ export function createMailCache(deps: MailCacheDeps) {
     deps.notifyStatus();
   }
 
-  /** The profiler layer a `sync` caller awaits the detached step under. */
-  const SYNC_STEP_WAIT = "mail-sync-step";
-
   // The account's sync step, serialised and coalesced per account: a read's
   // catch-up, the fallback tick and the idle job fold into one trailing run.
   const catchUps = createKeyedCoalescer<string>({
     name: "mail-cache-catch-up",
-    run: (accountId) => detached("sync", () => syncStep(accountId)),
+    rootEntry: "mail-cache:sync",
+    run: (accountId) => syncStep(accountId),
   });
   const relists = createKeyedCoalescer<number>({
     name: "mail-cache-relist",
+    rootEntry: "mail-cache:re-list",
     run: (queryId) =>
       background("re-list", async () => relist(await account(), queryId))(),
   });
@@ -3225,6 +3218,7 @@ export function createMailCache(deps: MailCacheDeps) {
 
   const prefetches = createKeyedCoalescer<string>({
     name: "mail-cache-prefetch",
+    rootEntry: "mail-cache:prefetch",
     run: (accountId) => background("prefetch", () => prefetchRun(accountId))(),
   });
 
@@ -3394,23 +3388,10 @@ export function createMailCache(deps: MailCacheDeps) {
       .select({ id: _mailAccounts.id })
       .from(_mailAccounts)
       .where(isNotNull(_mailAccounts.cursor));
-    for (const r of held) {
-      // The step runs as its own root entry (`bg mail-cache:sync`, see
-      // `detached`), not inside this caller's: even when this call starts
-      // it, awaiting it is waiting on another entry's work, so it is named
-      // here — a join, never this caller's own time. Unnamed, the fallback
-      // tick read as working: on main (2026-12-01, report-1796156946-i7m5mj)
-      // `timer:mail.sync-tick` filed "10.7 s of its own" over the 307 s it
-      // awaited a step stuck on one Gmail request — 296 s cut as unattributed
-      // wait, the rest the thread's CPU of every op in that window (the
-      // run-time cap's loose bound), none of it the tick's.
-      const end = beginWait(SYNC_STEP_WAIT, "join");
-      try {
-        await catchUps.run(r.id);
-      } finally {
-        end();
-      }
-    }
+    // The step is its own root entry (`bg mail-cache:sync`): the coalescer
+    // names this wait (`coalesce:mail-cache-catch-up`), so it is never the
+    // caller's own time.
+    for (const r of held) await catchUps.run(r.id);
   }
 
   /**

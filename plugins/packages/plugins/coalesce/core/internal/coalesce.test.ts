@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   installAsyncContextRuntime,
@@ -264,13 +264,58 @@ describe("waits on another caller's run", () => {
     const waits = await waitsOfCaller(c, "starting-reader");
     expect(waits["coalesce:probe-own"]).toBeUndefined();
   });
+
+  test("a run that is its own root entry is a named join for the caller that starts it", async () => {
+    // The root context outside every entry, as the server installs it.
+    installAsyncContextRuntime({
+      root: (fn) => als.exit(fn),
+      capture: () => AsyncLocalStorage.snapshot(),
+    });
+    let ranUnder: { label: string; parent: string | undefined } | undefined;
+    const c = createCoalescer({
+      name: "probe-root",
+      rootEntry: "probe-root-run",
+      run: async () => {
+        const ctx = als.getStore();
+        if (ctx !== undefined)
+          ranUnder = { label: ctx.label, parent: ctx.parent?.label };
+        await new Promise<void>((r) => setTimeout(r, 20));
+      },
+    });
+    try {
+      const waits = await waitsOfCaller(c, "root-starter");
+      expect(waits["coalesce:probe-root"]).toBeGreaterThanOrEqual(15);
+    } finally {
+      installAsyncContextRuntime({
+        root: (fn) => fn(),
+        capture: () => (fn) => fn(),
+      });
+    }
+    // Its own root entry, never inside the starter's.
+    expect(ranUnder).toEqual({ label: "probe-root-run", parent: undefined });
+  });
+
+  test("a failing root-entry run rejects every caller awaiting it", async () => {
+    const c = createCoalescer({
+      name: "probe-root-fail",
+      rootEntry: "probe-root-fail-run",
+      run: () => {
+        throw new Error("boom");
+      },
+    });
+    expect(c.run()).rejects.toThrow("boom");
+    await c.idle();
+    expect(c.stats().runs).toBe(1);
+  });
 });
 
 describe("the context a run starts in", () => {
   const who = new AsyncLocalStorage<string>();
-  installAsyncContextRuntime({
-    root: (fn) => fn(),
-    capture: () => AsyncLocalStorage.snapshot(),
+  beforeAll(() => {
+    installAsyncContextRuntime({
+      root: (fn) => fn(),
+      capture: () => AsyncLocalStorage.snapshot(),
+    });
   });
   afterAll(() => {
     installAsyncContextRuntime({

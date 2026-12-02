@@ -633,7 +633,7 @@ describe("mail cache: a sync caller waits on the step's own entry", () => {
     } finally {
       sub.dispose();
     }
-    expect(waits?.["mail-sync-step"]).toBeGreaterThanOrEqual(0);
+    expect(waits?.["coalesce:mail-cache-catch-up"]).toBeGreaterThanOrEqual(0);
   });
 });
 

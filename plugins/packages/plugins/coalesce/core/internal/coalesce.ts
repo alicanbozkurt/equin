@@ -1,6 +1,8 @@
 import {
   beginWait,
   captureContext,
+  runInRootContext,
+  runTracked,
   type ContextRunner,
 } from "@plugins/infra/plugins/runtime-profiler/core";
 
@@ -107,9 +109,37 @@ export function createKeyedCoalescer<K, E = never>(opts: {
    */
   name: string;
   run: (key: K, items: E[]) => Promise<unknown> | void;
+  /**
+   * Each run is its own ROOT `bg` entry, labelled so — work no caller's
+   * entry owns (a watch reaction, a sync step a read only asks for). The
+   * coalescer starts it there itself, outside every caller's context, so it
+   * knows no caller runs it: every `run()` caller, the one whose call starts
+   * the run included, waits on it as the `coalesce:<name>` join.
+   *
+   * The ONE way to detach a coalesced run: a `run` that detaches itself
+   * (`runInRootContext(() => runTracked(…))`) leaves its starter awaiting
+   * another entry under no name — read as the starter's own time (main,
+   * 2026-12-01, report-1796156946-i7m5mj: `timer:mail.sync-tick` "10.7 s of
+   * its own" over the 307 s it awaited a detached sync step). The
+   * `coalesce/no-detached-run` lint refuses that spelling.
+   *
+   * A run is then always async: even a sync `run` settles on a later
+   * microtask, never inline.
+   */
+  rootEntry?: string;
 }): KeyedCoalescer<K, E> {
   const slots = new Map<K, Slot<E>>();
   const joinLayer = `coalesce:${opts.name}`;
+  const { rootEntry } = opts;
+  const react: (key: K, items: E[]) => unknown =
+    rootEntry === undefined
+      ? opts.run
+      : (key, items) =>
+          runInRootContext(() =>
+            runTracked(rootEntry, async () => {
+              await opts.run(key, items);
+            }),
+          );
 
   /**
    * `done`, awaited as a join on another party's run: announced now, in the
@@ -134,7 +164,11 @@ export function createKeyedCoalescer<K, E = never>(opts: {
         items: [],
         waiters: [],
         settledWaiters: [],
-        inContext: slot.running ? captureContext() : runInline,
+        // A root-entry run starts outside every context: none to keep.
+        inContext:
+          slot.running && rootEntry === undefined
+            ? captureContext()
+            : runInline,
       };
       slot.pending = gen;
     } else {
@@ -162,7 +196,7 @@ export function createKeyedCoalescer<K, E = never>(opts: {
     let result: unknown;
     try {
       const items = gen.items;
-      result = gen.inContext(() => opts.run(key, items));
+      result = gen.inContext(() => react(key, items));
     } catch (err) {
       settle(key, slot, gen, { failed: true, error: err });
       return;
@@ -211,12 +245,14 @@ export function createKeyedCoalescer<K, E = never>(opts: {
       });
       // Idle, this very call starts the run: it is this caller's work (it
       // runs in this context, its spans nest here) — a starter waits for
-      // nothing, as `inflight`'s. Otherwise it is folded behind a run already
-      // in flight, and runs when THAT settles (in the context of the trigger
-      // that asked for it first): a join.
-      const startsHere = slots.get(key)?.running === false;
+      // nothing, as `inflight`'s. Unless every run is its own root entry: then
+      // no caller runs it, the starter included. Otherwise it is folded
+      // behind a run already in flight, and runs when THAT settles (in the
+      // context of the trigger that asked for it first): a join.
+      const ownWork =
+        rootEntry === undefined && slots.get(key)?.running === false;
       start(key);
-      return startsHere ? done : joined(done);
+      return ownWork ? done : joined(done);
     },
     idle(key) {
       const slot = slots.get(key);
@@ -254,10 +290,13 @@ export function createCoalescer<E = never>(opts: {
   /** See {@link createKeyedCoalescer}'s `name`. */
   name: string;
   run: (items: E[]) => Promise<unknown> | void;
+  /** See {@link createKeyedCoalescer}'s `rootEntry`. */
+  rootEntry?: string;
 }): Coalescer<E> {
   const keyed = createKeyedCoalescer<null, E>({
     name: opts.name,
     run: (_key, items) => opts.run(items),
+    rootEntry: opts.rootEntry,
   });
   return {
     trigger: (items) => keyed.trigger(null, items),
