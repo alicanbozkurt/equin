@@ -1,12 +1,18 @@
 import { z } from "zod";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
-import { deliverToTrigger, TriggerDeliverySchema } from "./deliver";
+import {
+  enqueueDeliveries,
+  resolveDelivery,
+  type ResolvedDelivery,
+  TriggerDeliverySchema,
+} from "./deliver";
 
 // The outbox of a transactional emit: ONE row per emission, carrying every
 // matched trigger whose target cannot be enqueued on the emitter's own
 // transaction (a keyed or singleton target — see `defersToOutbox`). The row
-// commits or rolls back with the emitter's writes; this job then enqueues each
-// target in its own short statement, outside every caller's locks.
+// commits or rolls back with the emitter's writes; this job then enqueues the
+// targets in one queue write (`enqueueDeliveries`), outside every caller's
+// locks.
 //
 // Every other target — any target of an emit without a transaction, and a
 // `dedup: "none"` target of one with — is enqueued inline by emit() and never
@@ -31,10 +37,15 @@ export const eventsDispatchJob = defineJob({
   event: z.never(),
   dedup: "none",
   run: async ({ input }) => {
-    // Sequential, each its own statement. A failure throws and the row
-    // retries, re-delivering the earlier targets too — every one of them is
-    // keyed or singleton, so a re-delivery replaces its still-pending row.
+    // One queue write for every target that resolves. A failure throws and
+    // the row retries, re-delivering every target — each is keyed or
+    // singleton, so a re-delivery replaces its still-pending row.
     const deliveries = "deliveries" in input ? input.deliveries : [input];
-    for (const d of deliveries) await deliverToTrigger(d);
+    const resolved: ResolvedDelivery[] = [];
+    for (const d of deliveries) {
+      const r = await resolveDelivery(d);
+      if (r) resolved.push(r);
+    }
+    if (resolved.length > 0) await enqueueDeliveries(resolved);
   },
 });

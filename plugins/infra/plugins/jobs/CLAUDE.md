@@ -243,6 +243,29 @@ GC and the sweeper's superseded DELETE discard the logs of the rows they remove
 — only row-owned run ids, since a baked (keyed/resume) id is shared with
 whatever row holds that key next.
 
+## One write for many rows: `enqueueMany`
+
+`enqueueMany([{ job, input, opts }], { tx })` inserts several jobs' rows as
+ONE queue write — what one event's fan-out is (`infra/events`' emit and its
+outbox run). Each row is built by its job's `prepareRow`, exactly as its own
+`enqueue` builds it. On the desktop every keyed row whose key is unique in the
+batch lands in one transaction: an advisory lock per key in key order, one
+`FOR UPDATE` read of the keys' rows (the settle read), then one `add_jobs` —
+one `jobs:insert` notification, so one queue-wake read and one worker nudge
+per runner, where an `add_job` per row paid each of those per row. The
+advisory locks, taken in key order before any row, are what keep two batches
+naming the same keys in opposite orders from deadlocking (an `add_job` held
+one key's lock; one `add_jobs` holds all of its keys', and inserts new keys
+in its plan's order).
+Unkeyed rows, a key the batch names twice and a key the lock race left out
+go one at a time through the single-row path. Measured on a 30-keystroke
+page edit burst (`page/editor`'s `e2e/edit-burst.ts`, 2026-12-02): 164 → ~100
+profiled db statements per `page.blocksChanged` emit (6 settle reads and ~5
+`add_job`s gone, queue-wake reads 8.8 → 2.5), plus the batch's own five
+(BEGIN, the lock, the read, `add_jobs`, COMMIT), which the profiler does not
+see: a transaction's statements run on a checked-out client, which is not
+timed (`database` CLAUDE.md, "Runtime query profiling").
+
 ## A scheduled job never runs beside itself
 
 `singleton` alone does not stop it: a run's row releases its key the moment it
@@ -975,6 +998,7 @@ connection and every statement on it gives up after 60 s with no reply, and the
     - `OwnRunEnd`
     - `OwnRunEntry`
     - `OwnRunGate`
+    - `PreparedJobRow`
     - `QueuedJob`
     - `RegisteredJob`
     - `RunDeathCause`
@@ -994,6 +1018,7 @@ connection and every statement on it gives up after 60 s with no reply, and the
     - `deadlineMsFor`
     - `DEFAULT_MAX_ATTEMPTS`
     - `defineJob`
+    - `enqueueMany`
     - `getAllRegisteredJobNames`
     - `getJobHold`
     - `getJobSlowThresholdMs`

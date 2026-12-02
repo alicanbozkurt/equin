@@ -11,7 +11,12 @@ import type {
   JobsGroupQuery,
   JobsWindowQuery,
 } from "./jobs-window";
-import type { EnqueueTx, JobTaskPayload, SerialSpec } from "./registry";
+import type {
+  EnqueueTx,
+  JobTaskPayload,
+  PreparedJobRow,
+  SerialSpec,
+} from "./registry";
 
 /** What one inserted job row is made of besides its payload. */
 export interface JobRowOpts {
@@ -64,6 +69,17 @@ export interface JobQueueImpl {
     payload: JobTaskPayload,
     opts: JobRowOpts,
   ): Promise<{ jobId: string }>;
+  /**
+   * Insert several rows in ONE queue write (`enqueueMany`: one event's
+   * fan-out) — each row exactly what `enqueue` would insert for it, on `tx`
+   * when given. Resolves with each row's id, in row order. A provider may
+   * insert rows one by one; the desktop's lands every keyed row with one
+   * settle read and one `add_jobs`, so one notification and one queue wake.
+   */
+  enqueueMany(
+    rows: readonly PreparedJobRow[],
+    tx?: EnqueueTx,
+  ): Promise<{ jobId: string }[]>;
   /**
    * Drop the not-yet-started rows whose key is `key` (or starts with
    * `keyPrefix`) — a durable run's cancelled timeout racer or resume. A row

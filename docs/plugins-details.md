@@ -41711,6 +41711,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/entities.defaultRandom`
           - `infra/entities.defineEntity`
           - `infra/jobs.defineJob`
+          - `infra/jobs.enqueueMany`
           - `infra/jobs.EnqueueTx`
           - `infra/jobs.getAllRegisteredJobNames`
           - `infra/jobs.RegisteredJob`
@@ -43456,6 +43457,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `OwnRunEnd`
           - `OwnRunEntry`
           - `OwnRunGate`
+          - `PreparedJobRow`
           - `QueuedJob`
           - `RegisteredJob`
           - `RunDeathCause`
@@ -43475,6 +43477,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `deadlineMsFor`
           - `DEFAULT_MAX_ATTEMPTS`
           - `defineJob`
+          - `enqueueMany`
           - `getAllRegisteredJobNames`
           - `getJobHold`
           - `getJobSlowThresholdMs`

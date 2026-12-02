@@ -581,6 +581,17 @@ export function createInProcessQueue(
       }
       return { jobId: row.id };
     },
+    // One row at a time: the in-process queue has no per-insert notification
+    // or wake to share, so a batch is only its rows.
+    async enqueueMany(batch, tx) {
+      const ids: { jobId: string }[] = [];
+      for (const row of batch) {
+        ids.push(
+          await queue.enqueue(row.job, row.payload, { ...row.opts, tx }),
+        );
+      }
+      return ids;
+    },
     async cancelUnstarted(match) {
       const removed: Promise<void>[] = [];
       for (const row of [...rows.values()]) {

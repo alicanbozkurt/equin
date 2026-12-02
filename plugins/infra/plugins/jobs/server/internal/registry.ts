@@ -201,6 +201,24 @@ export interface RegisteredJob {
    * a typed `JobFactory` reference.
    */
   enqueue: (input: unknown, opts?: EnqueueOpts) => Promise<{ jobId: string }>;
+  /**
+   * The row `enqueue(input, opts)` would insert, built and checked exactly as
+   * it does (registered here, can run here, input parsed, key and settle
+   * derived) but not inserted — what {@link enqueueMany} inserts several of at
+   * once. `opts.tx` is the batch's, not a row's.
+   */
+  prepareRow: (
+    input: unknown,
+    opts?: Omit<EnqueueOpts, "tx">,
+  ) => PreparedJobRow;
+}
+
+/** One job row ready for the host queue: what `RegisteredJob.prepareRow`
+ *  builds and `JobQueueImpl.enqueueMany` inserts. */
+export interface PreparedJobRow {
+  job: QueuedJob;
+  payload: JobTaskPayload;
+  opts: Omit<JobRowOpts, "tx">;
 }
 
 export interface EnqueueOpts {
@@ -623,6 +641,28 @@ export function UNSAFE_insertJobRow(
   return JobQueue.get().enqueue(job, payload, opts);
 }
 
+/**
+ * Insert several jobs' rows in ONE queue write — what one event's fan-out to
+ * its subscribers is (`infra/events`' emit). Each entry is checked and built
+ * exactly as its job's own `enqueue` would build it (`prepareRow`); the host
+ * queue then lands them together: on the desktop one settle read for every
+ * settled key and one `add_jobs` call, so one notification and one queue wake,
+ * where N `enqueue`s cost N of each. With `tx`, every row lands on that
+ * transaction. Resolves with each entry's row id, in entry order.
+ */
+export async function enqueueMany(
+  entries: readonly {
+    job: RegisteredJob;
+    input: unknown;
+    opts?: Omit<EnqueueOpts, "tx">;
+  }[],
+  opts?: { tx?: EnqueueTx },
+): Promise<{ jobId: string }[]> {
+  if (entries.length === 0) return [];
+  const rows = entries.map((e) => e.job.prepareRow(e.input, e.opts));
+  return JobQueue.get().enqueueMany(rows, opts?.tx);
+}
+
 export function defineJob<
   N extends string,
   S extends z.ZodType,
@@ -661,6 +701,21 @@ export function defineJob<
     input: unknown,
     opts?: EnqueueOpts,
   ): Promise<{ jobId: string }> {
+    const row = prepareRow(input, opts);
+    // The row's routing (task, priority, serialization queue) is the queue's
+    // to derive from `spec` — never this call's — and a `tx` enqueue lands on
+    // the caller's transaction: rollback drops the job with the caller's
+    // writes (see `JobQueueImpl.enqueue`).
+    return JobQueue.get().enqueue(row.job, row.payload, {
+      ...row.opts,
+      tx: opts?.tx,
+    });
+  }
+
+  function prepareRow(
+    input: unknown,
+    opts?: Omit<EnqueueOpts, "tx">,
+  ): PreparedJobRow {
     if (jobRegistry.get(spec.name)?.enqueue !== enqueue) {
       throw new Error(
         `[jobs] ${spec.name} is enqueued but not registered in this backend — ` +
@@ -707,17 +762,11 @@ export function defineJob<
       input: parsed,
       event: opts?._event,
     };
-    // The row's routing (task, priority, serialization queue) is the queue's
-    // to derive from `spec` — never this call's — and a `tx` enqueue lands on
-    // the caller's transaction: rollback drops the job with the caller's
-    // writes (see `JobQueueImpl.enqueue`).
-    return JobQueue.get().enqueue(spec, payload, {
-      jobKey: graphileJobKey,
-      runAt: opts?.runAt,
-      settle,
-      maxAttempts,
-      tx: opts?.tx,
-    });
+    return {
+      job: spec,
+      payload,
+      opts: { jobKey: graphileJobKey, runAt: opts?.runAt, settle, maxAttempts },
+    };
   }
 
   async function inFlight(
@@ -790,6 +839,7 @@ export function defineJob<
         serial: spec.serial,
         cannotRunHere: spec.cannotRunHere,
         enqueue,
+        prepareRow,
       });
     },
   };

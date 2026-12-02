@@ -11,6 +11,11 @@
 // same window (a scheduled job) shows up in the delta too: run it on an idle
 // worktree build.
 //
+// It also prints what the burst cost the backend: the delta of the runtime
+// profiler's per-label call counts across it (`db` statements, `loader`
+// loads), the busiest labels first — so a per-emit cost (an enqueue fan-out,
+// a refill) reads as statements per emit, not as job runs alone.
+//
 // Usage:
 //   ./equin run plugins/page/plugins/editor/e2e/edit-burst.ts \
 //     [--edits 20] [--gap 1500] [--settle 15000]
@@ -43,6 +48,31 @@ const settleMs = numArg("settle", 15_000);
 const r = report("page edit burst");
 const deployDb = openDeployDb();
 
+type ProfileCounts = Map<string, { count: number; totalMs: number }>;
+
+/** The runtime profiler's cumulative per-label counts of the kinds a page
+ *  edit's server cost shows in (`GET /api/debug/profiling/runtime`). */
+async function profileCounts(): Promise<ProfileCounts> {
+  const res = await agentFetch("/api/debug/profiling/runtime");
+  if (!res.ok) throw new Error(`runtime profile: HTTP ${res.status}`);
+  const body = (await res.json()) as {
+    aggregates: Record<
+      string,
+      { label: string; count: number; totalMs: number }[]
+    >;
+  };
+  const out: ProfileCounts = new Map();
+  for (const kind of ["db", "loader"] as const) {
+    for (const a of body.aggregates[kind] ?? []) {
+      out.set(`${kind} ${a.label.replace(/\s+/g, " ").trim().slice(0, 110)}`, {
+        count: a.count,
+        totalMs: a.totalMs,
+      });
+    }
+  }
+  return out;
+}
+
 async function jobRuns(): Promise<Map<string, number>> {
   const rows = await deployDb.query<{ job_name: string; runs: number }>(
     "SELECT job_name, runs FROM job_run_stats",
@@ -52,6 +82,7 @@ async function jobRuns(): Promise<Map<string, number>> {
 
 try {
   const before = await jobRuns();
+  const profileBefore = await profileCounts();
   const start = new Date().toISOString();
   let pageId = "";
   await withBrowser(async (h) => {
@@ -78,6 +109,7 @@ try {
   await new Promise((resolve) => setTimeout(resolve, settleMs));
   const end = new Date().toISOString();
   const after = await jobRuns();
+  const profileAfter = await profileCounts();
 
   const [counted] = await deployDb.query<{ emits: number }>(
     `SELECT count(*)::int AS emits FROM event_emissions
@@ -98,6 +130,27 @@ try {
   r.note(`page.blocksChanged emits: ${emits}`);
   r.note(`job runs: ${total}`);
   for (const [job, d] of deltas) r.note(`  ${String(d).padStart(4)}  ${job}`);
+
+  const opDeltas = [...profileAfter]
+    .map(([label, a]) => {
+      const b = profileBefore.get(label) ?? { count: 0, totalMs: 0 };
+      return { label, calls: a.count - b.count, ms: a.totalMs - b.totalMs };
+    })
+    .filter((d) => d.calls > 0)
+    .sort((a, b) => b.calls - a.calls);
+  for (const kind of ["db", "loader"]) {
+    const ofKind = opDeltas.filter((d) => d.label.startsWith(`${kind} `));
+    const calls = ofKind.reduce((sum, d) => sum + d.calls, 0);
+    const ms = ofKind.reduce((sum, d) => sum + d.ms, 0);
+    r.note(
+      `${kind}: ${calls} calls, ${Math.round(ms)} ms (${emits > 0 ? (calls / emits).toFixed(1) : "-"} per emit)`,
+    );
+    for (const d of ofKind.slice(0, 25)) {
+      r.note(
+        `  ${String(d.calls).padStart(5)}  ${String(Math.round(d.ms)).padStart(6)} ms  ${d.label}`,
+      );
+    }
+  }
 } finally {
   await deployDb.close();
 }

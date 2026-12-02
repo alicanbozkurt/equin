@@ -4,6 +4,7 @@ import { z } from "zod";
 import { inspect } from "@plugins/packages/plugins/zod-introspect/core";
 import {
   type EnqueueTx,
+  enqueueMany,
   getAllRegisteredJobNames,
   type RegisteredJob,
   UNSAFE_getRegisteredJob,
@@ -97,23 +98,28 @@ export async function resolveDelivery(
 }
 
 /**
- * Enqueue a resolved delivery's target — its own queue row, run id and dedup
- * key, the same path as a direct `.enqueue()` — on `tx` when given. A oneShot
- * trigger has served its purpose once its target is durably enqueued (if the
- * target later fails, its own row retries), so its row is deleted with it.
+ * Enqueue several resolved deliveries — one emit's inline fan-out — in ONE
+ * queue write (`enqueueMany`: on the desktop one settle read and one
+ * `add_jobs`, so one notification and one queue wake for all of them), on
+ * `tx` when given. A oneShot trigger has served its purpose once its target
+ * is durably enqueued (if the target later fails, its own row retries), so its
+ * row is deleted with it.
  */
-export async function enqueueDelivery(
-  r: ResolvedDelivery,
+export async function enqueueDeliveries(
+  resolved: readonly ResolvedDelivery[],
   tx?: EnqueueTx,
 ): Promise<void> {
-  await r.target.enqueue(r.input, { _event: r.event, tx });
-  if (r.delivery.oneShot) await deleteTriggerRow(tx ?? db, r.delivery);
-}
-
-/** Resolve and enqueue one delivery, outside any caller transaction. */
-export async function deliverToTrigger(d: TriggerDelivery): Promise<void> {
-  const resolved = await resolveDelivery(d);
-  if (resolved) await enqueueDelivery(resolved);
+  await enqueueMany(
+    resolved.map((r) => ({
+      job: r.target,
+      input: r.input,
+      opts: { _event: r.event },
+    })),
+    { tx },
+  );
+  for (const r of resolved) {
+    if (r.delivery.oneShot) await deleteTriggerRow(tx ?? db, r.delivery);
+  }
 }
 
 /**

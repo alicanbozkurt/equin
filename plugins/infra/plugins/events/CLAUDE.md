@@ -16,7 +16,7 @@ stale binding can never re-accumulate dead jobs:
    the live job registry, and reports what it removed. It runs after the
    register phase, so the registry is complete (an empty-registry guard prevents
    wiping valid triggers if ever called too early).
-2. **Delivery self-heal** — `deliverToTrigger` (`deliver.ts`) resolves the
+2. **Delivery self-heal** — `resolveDelivery` (`deliver.ts`) resolves the
    target by name; an unknown job means the binding is dead, so it removes that
    trigger row and returns without throwing. This covers the window between a
    job's removal and the next boot sweep.
@@ -58,9 +58,16 @@ subscriber must never fail — or roll back — the emitter.
 ## Delivery: inline, plus one outbox row per transactional emit
 
 `emit()` resolves each matched trigger (`resolveDelivery`: unknown target →
-self-heal, drift → report and skip) and enqueues its target with
-`target.enqueue(with, { _event, tx })` — the target's own queue row, run id and
-dedup key — right away when it can:
+self-heal, drift → report and skip) and enqueues its target — the target's
+own queue row, run id and dedup key, built exactly as its `enqueue(with,
+{ _event, tx })` builds it — right away when it can. Every target enqueued
+right away goes in ONE queue write (`enqueueMany`, jobs): on the desktop one
+settle read and one `add_jobs` for all of them, so one `jobs:insert`
+notification, one queue-wake read and one worker nudge per runner, where one
+`add_job` per target cost each of those once per target (a page edit's six
+subscribers: ~6 settle reads, ~6 `add_job`s and ~9 queue-wake reads per emit,
+measured with `page/editor`'s `e2e/edit-burst.ts`, 2026-12-02). The outbox's
+run (below) enqueues its targets the same way.
 
 - **No `tx`, or a `tx` that is a database** (`db`, a test fixture's — each
   statement autocommits): every target is enqueued inline, on that handle.
@@ -139,6 +146,7 @@ insert and the ring's inline prune reach it through the change feed. The
     - `infra/entities.defaultRandom`
     - `infra/entities.defineEntity`
     - `infra/jobs.defineJob`
+    - `infra/jobs.enqueueMany`
     - `infra/jobs.EnqueueTx`
     - `infra/jobs.getAllRegisteredJobNames`
     - `infra/jobs.RegisteredJob`

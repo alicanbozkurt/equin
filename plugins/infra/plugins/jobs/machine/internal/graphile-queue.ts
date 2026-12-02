@@ -1,5 +1,7 @@
 import type { PoolClient } from "pg";
-import { sql } from "drizzle-orm";
+import { is, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { PgTransaction } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@plugins/database/server";
 import { connectionString } from "@plugins/database/plugins/admin/server";
@@ -14,7 +16,11 @@ import {
   installQueueSchema,
   withQueueSchemaAssert,
 } from "../../server/internal/queue-schema";
-import type { EnqueueTx, JobTaskPayload } from "../../server/internal/registry";
+import type {
+  EnqueueTx,
+  JobTaskPayload,
+  PreparedJobRow,
+} from "../../server/internal/registry";
 import { _jobWaits } from "../../server/internal/tables";
 import { graphileSpecFor } from "./graphile-routing";
 import { dyingRunIds, unmarkRunDying } from "./dying-runs";
@@ -103,17 +109,234 @@ async function settledRunAtFor(opts: JobRowOpts): Promise<Date> {
   if (!settle || key == null) {
     throw new Error("[jobs] a settled row needs a settle window and a job key");
   }
-  const rows = await executeRows(opts.tx ?? db, {
+  const pending = await pendingCreatedAt([key], opts.tx);
+  return settledRunAt(settle, new Date(), pending.get(key) ?? null);
+}
+
+/**
+ * When the pending row each of `keys` would collapse onto was created —
+ * unlocked, still within its attempts: what `add_jobs` upserts onto — on `tx`
+ * when given. A key with no such row is absent.
+ */
+async function pendingCreatedAt(
+  keys: readonly string[],
+  tx: EnqueueTx | undefined,
+): Promise<Map<string, Date>> {
+  const rows = await executeRows(tx ?? db, {
     label: "jobs.settlePending",
-    row: z.object({ created_at: z.coerce.date() }),
+    row: z.object({ key: z.string(), created_at: z.coerce.date() }),
     query: sql`
-      SELECT created_at
+      SELECT key, created_at
         FROM graphile_worker._private_jobs
-       WHERE key = ${key}
+       WHERE key IN (${sql.join(
+         keys.map((k) => sql`${k}`),
+         sql`, `,
+       )})
          AND locked_at IS NULL
          AND attempts < max_attempts`,
   });
-  return settledRunAt(settle, new Date(), rows[0]?.created_at ?? null);
+  return new Map(rows.map((r) => [r.key, r.created_at] as const));
+}
+
+/**
+ * `JobQueueImpl.enqueueMany` on graphile: every keyed row whose key no other
+ * row of the batch carries lands in ONE `add_jobs` call, its settled due
+ * times derived from the same transaction's read — so one event's fan-out to
+ * N keyed subscribers costs one notification, one queue wake and one fetch
+ * nudge per runner, where N `add_job`s cost N of each (each `add_job`
+ * notifies `jobs:insert`, which wakes every runner's workers and the queue
+ * wake's due read). A key twice in one batch cannot be one `add_jobs` (its
+ * `ON CONFLICT` cannot touch one row twice), and an unkeyed row has no key to
+ * tell its returned row by, so those go one at a time, as does a keyed row
+ * the lock race of {@link ADD_JOB_LOCK_RACE_RETRIES} left out — through
+ * {@link insertJobRow}, which retries it.
+ *
+ * Inside an open transaction an emit's keyed targets go to the events outbox
+ * (they never reach here as a batch); what batches is an emit outside one and
+ * the outbox's own run.
+ */
+async function insertJobRows(
+  rows: readonly PreparedJobRow[],
+  tx: EnqueueTx | undefined,
+): Promise<{ jobId: string }[]> {
+  const ids: ({ jobId: string } | null)[] = rows.map(() => null);
+  const keyUses = new Map<string, number>();
+  for (const row of rows) {
+    const key = row.opts.jobKey;
+    if (key != null) keyUses.set(key, (keyUses.get(key) ?? 0) + 1);
+  }
+  const batched = rows
+    .flatMap((row, index) =>
+      row.opts.jobKey != null && keyUses.get(row.opts.jobKey) === 1
+        ? [{ row, index, key: row.opts.jobKey }]
+        : [],
+    )
+    // Key order, as the batch's locks are taken (see `addJobsLocked`).
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  if (batched.length >= 2) {
+    const landed = await inOneTransaction(tx, (exec) =>
+      addJobsLocked(exec, batched),
+    );
+    for (const { index, key } of batched) {
+      const jobId = landed.get(key);
+      if (jobId !== undefined) ids[index] = { jobId };
+    }
+  }
+  for (const [index, row] of rows.entries()) {
+    if (ids[index] === null) {
+      ids[index] = await insertJobRow(row.job, row.payload, {
+        ...row.opts,
+        tx,
+      });
+    }
+  }
+  return ids as { jobId: string }[];
+}
+
+/**
+ * One `add_jobs` over `batched` (unique keys, in key order; replace mode, as
+ * `add_job`'s default): each landed row's id by its key. A key the lock race
+ * left out is absent.
+ *
+ * One statement upserting several keys holds each key's row lock until it
+ * ends, where an `add_job` held one — so two batches naming two keys in
+ * opposite orders (two events, whose trigger orders differ) could deadlock.
+ * Every batch therefore first takes a transaction-scoped advisory lock per
+ * key, in key order (`COLLATE "C"`), before touching a row: two batches
+ * sharing a key queue on its advisory lock instead of each holding one row
+ * the other needs — for keys with a row and for keys whose row the upsert
+ * is about to insert alike (an insert's order inside `add_jobs` is its
+ * plan's, not the array's). A single-row `add_job` takes no advisory lock,
+ * and needs none: it holds one key's row lock at a time, so it closes no
+ * cycle. Then one read over the keys' rows (`FOR UPDATE`, so no worker
+ * locks one before the upsert) gives each settled key its pending row's
+ * creation — unlocked and within its attempts: what the upsert collapses
+ * onto.
+ */
+async function addJobsLocked(
+  tx: EnqueueTx,
+  batched: readonly { row: PreparedJobRow; key: string }[],
+): Promise<Map<string, string>> {
+  // The keys as ONE json parameter (an array would be spread into a list).
+  const keys = JSON.stringify(batched.map((b) => b.key));
+  await withQueueSchemaAssert(() =>
+    executeRows(tx, {
+      label: "jobs.enqueueMany.lockKeys",
+      row: z.object({ locked: z.literal("") }),
+      // The two-int form: its keys live apart from the single-bigint keys
+      // `withJobLock` holds per running job id (job-lock.ts), so a key's hash
+      // can never make a batch wait out somebody's run.
+      query: sql`
+        SELECT pg_advisory_xact_lock(
+                 hashtext('jobs.enqueue-many'), hashtext(k)
+               )::text AS locked
+          FROM json_array_elements_text(${keys}::json) AS k
+         ORDER BY k COLLATE "C"`,
+    }),
+  );
+  const existing = await executeRows(tx, {
+    label: "jobs.enqueueMany.settlePending",
+    row: z.object({
+      key: z.string(),
+      created_at: z.coerce.date(),
+      pending: z.boolean(),
+    }),
+    query: sql`
+      SELECT key, created_at,
+             (locked_at IS NULL AND attempts < max_attempts) AS pending
+        FROM graphile_worker._private_jobs
+       WHERE key IN (SELECT json_array_elements_text(${keys}::json))
+       ORDER BY key COLLATE "C"
+         FOR UPDATE`,
+  });
+  const pending = new Map(
+    existing.filter((r) => r.pending).map((r) => [r.key, r.created_at]),
+  );
+  const now = new Date();
+  const specs = batched.map(({ row, key }) => {
+    const settle = row.opts.settle;
+    const insertion = graphileSpecFor(row.job, {
+      ...row.opts,
+      runAt: settle
+        ? settledRunAt(settle, now, pending.get(key) ?? null)
+        : row.opts.runAt,
+    });
+    // graphile's own `job_spec` composite, by column name.
+    return {
+      identifier: insertion.task,
+      payload: row.payload,
+      queue_name: insertion.spec.queueName ?? null,
+      run_at: insertion.spec.runAt?.toISOString() ?? null,
+      max_attempts: insertion.spec.maxAttempts ?? null,
+      job_key: key,
+      priority: insertion.spec.priority ?? null,
+      flags: null,
+    };
+  });
+  const landed = await executeRows(tx, {
+    label: "jobs.enqueueMany.addJobs",
+    row: z.object({ id: z.string(), key: z.string() }),
+    query: sql`
+      SELECT j.id::text AS id, j.key
+        FROM graphile_worker.add_jobs(
+          ARRAY(
+            SELECT ROW(s.identifier, s.payload, s.queue_name, s.run_at,
+                       s.max_attempts, s.job_key, s.priority,
+                       s.flags)::graphile_worker.job_spec
+              FROM json_populate_recordset(
+                     NULL::graphile_worker.job_spec,
+                     ${JSON.stringify(specs)}::json)
+                   WITH ORDINALITY AS s(identifier, payload, queue_name,
+                     run_at, max_attempts, job_key, priority, flags, n)
+             ORDER BY s.n
+          )
+        ) j`,
+  });
+  return new Map(landed.map((r) => [r.key, r.id] as const));
+}
+
+/**
+ * Run `fn` in one transaction, without taking an app-lane lease:
+ *
+ * - inside a caller's OPEN transaction, as a savepoint on it (its connection,
+ *   its commit);
+ * - with no handle, or the app's own `db`, on graphile's enqueue pool — where
+ *   a single-row `add_job` without a transaction goes too. Not
+ *   `db.transaction`: a background-origin one holds a background-lane lease,
+ *   and an emit inside another background transaction of the same call chain
+ *   would then be a nested lease (`NestedBackgroundTxLeaseError`, database
+ *   CLAUDE.md), where the single-row path took none;
+ * - on any other database handle (a test's own database), as its transaction.
+ *
+ * A transaction's statements are not timed by the runtime profiler (database
+ * CLAUDE.md, "Runtime query profiling"), on any of the three.
+ */
+async function inOneTransaction<T>(
+  tx: EnqueueTx | undefined,
+  fn: (exec: EnqueueTx) => Promise<T>,
+): Promise<T> {
+  if (tx !== undefined && (is(tx, PgTransaction) || tx !== db)) {
+    return tx.transaction((inner) => fn(inner));
+  }
+  const utils = await getWorkerUtils();
+  return utils.withPgClient(async (pg) => {
+    const client = pg as PoolClient;
+    await client.query("BEGIN");
+    try {
+      const result = await fn(drizzle(client));
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      // A ROLLBACK that fails too (a dead connection) must not hide why.
+      await client.query("ROLLBACK").catch((rollbackErr: unknown) => {
+        throw new AggregateError(
+          [err, rollbackErr],
+          "[jobs] enqueueMany: the batch failed, and so did its ROLLBACK",
+        );
+      });
+      throw err;
+    }
+  });
 }
 
 /**
@@ -284,6 +507,7 @@ export async function keysInFlightOn(
  */
 export const graphileQueue: JobQueueImpl = {
   enqueue: insertJobRow,
+  enqueueMany: insertJobRows,
   cancelUnstarted,
   keysInFlight,
   ...graphileJobReads(db),

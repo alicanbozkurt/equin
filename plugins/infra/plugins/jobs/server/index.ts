@@ -21,6 +21,7 @@ import { listDeadJobs, retryJob, cancelJob } from "../core";
 
 export {
   defineJob,
+  enqueueMany,
   UNSAFE_getRegisteredJob,
   getAllRegisteredJobNames,
   DEFAULT_MAX_ATTEMPTS,
@@ -34,7 +35,7 @@ export type { JobQueueImpl, JobRowOpts, QueuedJob } from "./internal/queue";
 export { answerJobsInMemory } from "./internal/jobs-window";
 export { pendingWaits } from "./internal/workflow-log";
 export { announceRunDead } from "./internal/run-death";
-export type { JobTaskPayload } from "./internal/registry";
+export type { JobTaskPayload, PreparedJobRow } from "./internal/registry";
 export { UNSAFE_runJobRow } from "./internal/run-row";
 export { createOwnRunGate } from "./internal/own-run-gate";
 export type {

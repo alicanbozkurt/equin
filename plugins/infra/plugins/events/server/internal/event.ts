@@ -12,8 +12,9 @@ import type { Registration } from "@plugins/framework/plugins/server-core/core";
 import { eventTriggerColumns } from "./base-columns";
 import {
   defersToOutbox,
-  enqueueDelivery,
+  enqueueDeliveries,
   resolveDelivery,
+  type ResolvedDelivery,
   type TriggerDelivery,
 } from "./deliver";
 import { eventsDispatchJob } from "./dispatch-job";
@@ -253,9 +254,11 @@ async function dispatch<T>(
   // `dedup: "none"` row. Keyed and singleton targets of an OPEN transaction go
   // into ONE outbox row (`events.dispatch`) on it, which enqueues them after
   // commit; a database handle passed as `tx` is no transaction, and enqueues
-  // them inline (see `defersToOutbox`). Sequential: on a transaction they share
-  // one connection anyway, and the id order keeps the lock order stable.
+  // them inline (see `defersToOutbox`) — all of them in one queue write
+  // (`enqueueDeliveries`), in trigger id order, which keeps the lock order
+  // stable.
   const deferred: TriggerDelivery[] = [];
+  const inline: ResolvedDelivery[] = [];
   for (const row of rows) {
     // biome-ignore lint/suspicious/noExplicitAny: row shape is dynamic per table.
     const r = row as any;
@@ -274,9 +277,12 @@ async function dispatch<T>(
     if (defersToOutbox(resolved.target, tx)) {
       deferred.push(resolved.delivery);
     } else {
-      await enqueueDelivery(resolved, tx);
+      inline.push(resolved);
     }
   }
+  // Every inline target in ONE queue write (one notification, one wake),
+  // not one per target.
+  if (inline.length > 0) await enqueueDeliveries(inline, tx);
   if (deferred.length > 0) {
     await eventsDispatchJob.enqueue({ deliveries: deferred }, { tx });
   }
