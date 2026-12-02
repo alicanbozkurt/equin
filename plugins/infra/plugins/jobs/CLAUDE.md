@@ -121,6 +121,21 @@ sleep inside that gap while `now()` runs on, and a wall-clock grace then
 reclaims a live job at the wake. Every reclaim is loud (`console.warn` + report); silent reclaims are what hid
 the original bug.
 
+**A planned stop is not a crash, and only the stopping backend can say so.**
+graphile's graceful `runner.stop()` waits on every in-flight handler with no
+bound, so a `minutes` run still going at SIGTERM holds the shutdown until the
+gateway's SIGKILL (5 s) and leaves its row and serial lane locked — the same
+evidence a real crash leaves. So `stopWorkers` first writes its runners'
+graphile pool ids (`locked_by`) to `job_planned_stops`
+(`machine/internal/planned-stop.ts`), and the sweeper releases a row or lane
+held by a stamped pool with one `jobs` log line instead of a report (a run on
+its last attempt is still reported: it is dead). This is first-person, like the
+deadline: the process holding the rows makes the claim, and the release still
+waits for the advisory lock to be gone. A backend that dies without stopping
+never stamps and is reported as before. A stamp goes once its pool locks
+nothing. (2026-12-01: `worktree.fsmonitor-reconcile` dropped and its lane
+reclaimed after a routine restart of main, filed as crashes ~daily.)
+
 Reading it:
 
 - `queryRunningJobs()` and the `jobs` collection (`jobsServed`) expose `alive` per locked row

@@ -169,3 +169,22 @@ const jobRunsEntity = defineEntity(jobRunsEntityRef, {
   ],
 });
 export const _jobRuns = jobRunsEntity.table;
+
+// Planned stops: the graphile worker pools (`locked_by`) whose backend stopped
+// ON PURPOSE. `stopWorkers` writes its live pools here before it stops them —
+// a first-person claim, made by the process holding the rows: "I am going
+// down; whatever I am still running is cut off by a planned restart, not by a
+// crash". The stuck-lock sweeper reads it to tell a row its own backend's
+// planned stop abandoned (released quietly, `jobsLog`) from one whose worker
+// really died (reported). A pool that never wrote a row — SIGKILL, OOM, a
+// panic, a stop whose write failed — is reported as before.
+//
+// Bounded by the sweeper: a row goes once no job and no queue is locked by its
+// pool any more (`prunePlannedStops`) — at most one row per runner of each
+// backend still holding a lock.
+export const _jobPlannedStops = pgTable("job_planned_stops", {
+  poolId: text("pool_id").primaryKey(),
+  stoppedAt: timestamp("stopped_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});

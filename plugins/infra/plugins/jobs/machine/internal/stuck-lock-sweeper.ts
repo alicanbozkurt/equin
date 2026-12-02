@@ -21,6 +21,7 @@ import { pruneDyingRuns } from "./dying-runs";
 import { ANY_QUEUE_CHANGE, emitQueueActivity } from "./slot-ledger";
 import { discardWorkflowLogs } from "../../server/internal/workflow-log";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
+import { plannedStopExpr, prunePlannedStops } from "./planned-stop";
 
 // Recovery floor for jobs that were mid-execution when their worker died
 // uncleanly (SIGKILL, OOM-killer, kernel panic, `process.exit()` from a
@@ -32,6 +33,9 @@ import { wallNow } from "@plugins/packages/plugins/deadline/core";
 // after a 5 s grace. So any `minutes` handler is killed mid-run by a deploy and
 // lands here; work that must outlive one is a `defineSupervisedJob`. This
 // sweeper is the recovery floor for all of it.
+// What it RELEASES from a planned stop it does not REPORT: `stopWorkers`
+// stamps its pools first (`planned-stop.ts`), so a restart's cut-off run reads
+// as a restart, and only a worker that died without stopping as a crash.
 //
 // Why we need it at all: graphile-worker 0.16.6 hardcodes the lock-recovery
 // threshold to 4 hours in SQL (`resetLockedAt.js:12`, `sql/000005.sql:124`) and
@@ -89,11 +93,12 @@ export const stuckLockSweeperTimer = defineTimer({
   description:
     "Frees jobs whose worker died mid-run, so they run again within a minute instead of sitting locked for hours.",
   everyMs: SWEEP_INTERVAL_MS,
-  run: () =>
+  run: async () => {
     // eslint-disable-next-line promise-safety/no-bare-catch
-    sweepOnce().catch((err) => {
+    await sweepOnce().catch((err) => {
       console.warn("[jobs] stuck-lock sweep failed", err);
-    }),
+    });
+  },
 });
 
 export function startStuckLockSweeper(): void {
@@ -113,10 +118,14 @@ const ReclaimedRowSchema = z.object({
   exhausted: z.boolean(),
   baked_run_id: z.string().nullable(),
   input: z.unknown(),
+  // Its worker's backend stopped on purpose (planned-stop.ts): a restart cut
+  // the run off, nothing crashed.
+  planned_stop: z.boolean(),
 });
 
 const ReclaimedQueueRowSchema = z.object({
   queue_name: z.string(),
+  planned_stop: z.boolean(),
 });
 
 const DroppedRowSchema = z.object({
@@ -128,7 +137,18 @@ const DroppedRowSchema = z.object({
   owner_died: z.boolean(),
   // The payload's baked run id, if any — see `ownedWorkflowRunIds`.
   baked_run_id: z.string().nullable(),
+  planned_stop: z.boolean(),
 });
+
+/**
+ * What one sweep did, by how each row ended — `reported` holds the job names (or
+ * `queue:<name>`) filed as a worker death, `planned` those a planned stop cut off
+ * (released or dropped without a report). For the tests; the timer ignores it.
+ */
+export interface SweepOutcome {
+  reported: string[];
+  planned: string[];
+}
 
 // Exported for the events-test harnesses (crash-recovery, queue-lock-no-steal,
 // superseded), which force a sweep instead of waiting up to a minute for the
@@ -160,7 +180,15 @@ const DroppedRowSchema = z.object({
 //
 // `database` is the worktree database in production; a test hands it a
 // throwaway one.
-export async function sweepOnce(database: EnqueueTx = db): Promise<void> {
+//
+// A row (or lane) whose `locked_by` pool stamped a PLANNED STOP before it went
+// (`planned-stop.ts`) is released exactly the same way, but not reported: its
+// backend said, while it still held the row, that a restart was cutting it off.
+// Only a row whose last attempt that was is still reported — its run is dead.
+export async function sweepOnce(
+  database: EnqueueTx = db,
+): Promise<SweepOutcome> {
+  const outcome: SweepOutcome = { reported: [], planned: [] };
   // One reading for the whole sweep: its three statements run milliseconds apart.
   const acquireGrace = acquireGraceSql();
   // The superseded half, FIRST. A superseded row (`supersededExpr`) was retired
@@ -199,7 +227,8 @@ export async function sweepOnce(database: EnqueueTx = db): Promise<void> {
     RETURNING j.id::text AS id,
               ${jobNameExpr} AS job_name,
               (j.locked_at IS NOT NULL) AS owner_died,
-              j.payload->>'workflowRunId' AS baked_run_id
+              j.payload->>'workflowRunId' AS baked_run_id,
+              ${plannedStopExpr(sql`j.locked_by`)} AS planned_stop
   `,
   });
 
@@ -218,7 +247,13 @@ export async function sweepOnce(database: EnqueueTx = db): Promise<void> {
       { jobName: row.job_name, jobId: row.id },
       { kind: "superseded" },
     );
-    if (row.owner_died) {
+    if (row.owner_died && row.planned_stop) {
+      outcome.planned.push(row.job_name);
+      jobsLog.publish(
+        `dropped superseded ${row.job_name} (job ${row.id}) — a planned restart cut its run off and a newer copy was already queued`,
+      );
+    } else if (row.owner_died) {
+      outcome.reported.push(row.job_name);
       // Reported like a reclaim, because it IS one as far as backend health
       // goes: a worker died holding this row. Only the ending differs — the
       // newer copy does the work, so this row is not re-run.
@@ -239,24 +274,36 @@ export async function sweepOnce(database: EnqueueTx = db): Promise<void> {
   // A row retired between the DELETE above and this statement would otherwise be
   // released here and reported as re-queued, when it can never run again; left
   // locked, it is dropped — with the right wording — on the next tick.
+  //
+  // The rows are picked in a CTE because the UPDATE clears `locked_by`, and
+  // RETURNING sees the new tuple: the planned-stop question is asked of the
+  // pool that held the row, read before the release.
   const reclaimed = await executeRows(database, {
     label: "stuck-lock-sweep: jobs",
     row: ReclaimedRowSchema,
     // sql-writes:hand-written — graphile's own tables (graphile_worker._private_*)
     query: sql`
+    WITH stale AS (
+      SELECT j.id, j.locked_by
+        FROM graphile_worker._private_jobs j
+       WHERE j.locked_at IS NOT NULL
+         AND j.locked_at < now() - ${acquireGrace}
+         AND NOT ${jobLockHeldExpr}
+         AND NOT ${supersededExpr}
+         FOR UPDATE OF j
+    )
     UPDATE graphile_worker._private_jobs j
        SET locked_at = NULL,
            locked_by = NULL,
            run_at = greatest(j.run_at, now())
-     WHERE j.locked_at IS NOT NULL
-       AND j.locked_at < now() - ${acquireGrace}
-       AND NOT ${jobLockHeldExpr}
-       AND NOT ${supersededExpr}
+      FROM stale s
+     WHERE j.id = s.id
     RETURNING j.id::text AS id,
               ${jobNameExpr} AS job_name,
               (j.attempts >= j.max_attempts) AS exhausted,
               j.payload->>'workflowRunId' AS baked_run_id,
-              j.payload->'input' AS input
+              j.payload->'input' AS input,
+              ${plannedStopExpr(sql`s.locked_by`)} AS planned_stop
   `,
   });
 
@@ -265,8 +312,19 @@ export async function sweepOnce(database: EnqueueTx = db): Promise<void> {
   // and a SILENT reclaim is precisely the failure mode that let the age-based
   // sweeper steal live jobs unnoticed for three months.
   for (const row of reclaimed) {
+    if (row.planned_stop && !row.exhausted) {
+      outcome.planned.push(row.job_name);
+      jobsLog.publish(
+        `released ${row.job_name} (job ${row.id}) — a planned restart cut its run off; re-queueing`,
+      );
+      continue;
+    }
+    outcome.reported.push(row.job_name);
     const message =
-      `[jobs] reclaimed ${row.job_name} (job ${row.id}) — locked with no live advisory lock holder; its worker died mid-run, ` +
+      `[jobs] reclaimed ${row.job_name} (job ${row.id}) — locked with no live advisory lock holder; ` +
+      (row.planned_stop
+        ? "a planned restart cut its run off, "
+        : "its worker died mid-run, ") +
       (row.exhausted
         ? "on its last attempt: not re-queued, its run is dead"
         : "re-queueing") +
@@ -326,20 +384,30 @@ export async function sweepOnce(database: EnqueueTx = db): Promise<void> {
     label: "stuck-lock-sweep: queues",
     row: ReclaimedQueueRowSchema,
     // sql-writes:hand-written — graphile's own tables (graphile_worker._private_*)
+    // A CTE for the same reason as the jobs half: RETURNING sees the cleared
+    // `locked_by`.
     query: sql`
+    WITH stale AS (
+      SELECT q.id, q.locked_by
+        FROM graphile_worker._private_job_queues q
+       WHERE q.locked_at IS NOT NULL
+         AND q.locked_at < now() - ${acquireGrace}
+         AND NOT EXISTS (
+               SELECT 1
+                 FROM graphile_worker._private_jobs j
+                WHERE j.job_queue_id = q.id
+                  AND j.locked_at IS NOT NULL
+                  AND ${jobLockHeldExpr}
+             )
+         FOR UPDATE OF q
+    )
     UPDATE graphile_worker._private_job_queues q
        SET locked_at = NULL,
            locked_by = NULL
-     WHERE q.locked_at IS NOT NULL
-       AND q.locked_at < now() - ${acquireGrace}
-       AND NOT EXISTS (
-             SELECT 1
-               FROM graphile_worker._private_jobs j
-              WHERE j.job_queue_id = q.id
-                AND j.locked_at IS NOT NULL
-                AND ${jobLockHeldExpr}
-           )
-    RETURNING q.queue_name AS queue_name
+      FROM stale s
+     WHERE q.id = s.id
+    RETURNING q.queue_name AS queue_name,
+              ${plannedStopExpr(sql`s.locked_by`)} AS planned_stop
   `,
   });
 
@@ -348,6 +416,14 @@ export async function sweepOnce(database: EnqueueTx = db): Promise<void> {
   // looks held — the lane simply stops draining), so if this reclaim did not
   // announce itself there would be nothing at all to read afterwards.
   for (const row of reclaimedQueues) {
+    if (row.planned_stop) {
+      outcome.planned.push(`queue:${row.queue_name}`);
+      jobsLog.publish(
+        `released serialization queue "${row.queue_name}" — a planned restart cut off the run holding it`,
+      );
+      continue;
+    }
+    outcome.reported.push(`queue:${row.queue_name}`);
     const message = `[jobs] reclaimed serialization queue "${row.queue_name}" — locked with no live advisory lock holder on any of its jobs; the worker holding it died, unblocking the queue`;
     console.warn(message);
     reportServerError({ message, stack: null });
@@ -362,6 +438,9 @@ export async function sweepOnce(database: EnqueueTx = db): Promise<void> {
     emitQueueActivity(ANY_QUEUE_CHANGE);
 
   await pruneDyingRuns(database);
+  // Last: a stamp is kept while any row or lane its pool locked is still locked.
+  await prunePlannedStops(database);
+  return outcome;
 }
 
 /**

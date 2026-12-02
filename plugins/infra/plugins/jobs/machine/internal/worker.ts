@@ -90,6 +90,7 @@ import { JobQueue } from "../../server/internal/queue";
 import { jobsLog } from "./jobs-log";
 import { JOBS_POOL_IDLE_TIMEOUT_MS } from "./pool-idle";
 import { createQueueWake, NO_POLL_INTERVAL_MS } from "./queue-wake";
+import { stampPlannedStop } from "./planned-stop";
 
 // One runner per entry in the ladder (`RUNNERS`), all sharing one pg pool.
 let runners: Runner[] | null = null;
@@ -101,6 +102,11 @@ let stoppingWorkers = false;
 // Runners that died and stayed dead because the anti-loop latch suppressed the
 // exit. graphile's `stop()` throws on them, so `stopWorkers` skips them.
 const deadRunners = new Set<Runner>();
+
+// Each runner's graphile worker pool id — what graphile writes into `locked_by`
+// of every row (and serial lane) the runner fetches. `stopWorkers` stamps the
+// live ones as a planned stop before stopping them (planned-stop.ts).
+const poolIdOf = new Map<Runner, string>();
 
 // The one queue wake over every runner of this backend (queue-wake.ts). Its
 // read runs on the app's background lane, like every handler: a stalled lane
@@ -495,6 +501,11 @@ export async function startWorkers(): Promise<Runner[]> {
     // client and every insert would otherwise be announced three times. See
     // slot-ledger.ts.
     const events: WorkerEvents = new EventEmitter();
+    // graphile emits `pool:create` inside `run()`, before it can fetch a row.
+    let poolId: string | null = null;
+    events.on("pool:create", ({ workerPool }) => {
+      poolId = workerPool.id;
+    });
     ledgerDetaches.push(
       attachSlotLedger(spec.id, events, {
         listenInserts: spec.legacy === true,
@@ -575,6 +586,11 @@ export async function startWorkers(): Promise<Runner[]> {
       undefined,
       spec.legacy ? scheduledCronItems : [],
     );
+    if (poolId === null)
+      throw new Error(
+        `[jobs] runner ${spec.id} started without announcing its worker pool (graphile's pool:create), so a planned stop could not vouch for its rows`,
+      );
+    poolIdOf.set(runner, poolId);
     watchRunner({
       runner,
       events,
@@ -593,12 +609,29 @@ export async function startWorkers(): Promise<Runner[]> {
 export async function stopWorkers(): Promise<void> {
   stoppingWorkers = true;
   if (runners) {
-    await Promise.all(
-      runners.filter((r) => !deadRunners.has(r)).map((r) => r.stop()),
-    );
+    const live = runners.filter((r) => !deadRunners.has(r));
+    // BEFORE the stop: graphile's graceful stop waits on every in-flight
+    // handler with no bound, so a long one holds it until the gateway's SIGKILL
+    // — and the stamp is what lets the next backend's sweeper read the rows it
+    // leaves locked as this planned stop rather than a crash (planned-stop.ts).
+    // A failed stamp is reported and the stop goes on: those rows are then
+    // reported as a worker death, as before — loud, never lost.
+    await stampPlannedStop(
+      live.flatMap((r) => {
+        const id = poolIdOf.get(r);
+        return id === undefined ? [] : [id];
+      }),
+    ).catch((err: unknown) => {
+      reportServerError({
+        message: `[jobs] could not record this backend's planned stop; a run it cuts off will be reported as a worker death: ${err instanceof Error ? err.message : String(err)}`,
+        ...crashFieldsOf(err),
+      });
+    });
+    await Promise.all(live.map((r) => r.stop()));
     runners = null;
   }
   deadRunners.clear();
+  poolIdOf.clear();
   stoppingWorkers = false;
   // After the stop, not before: in-flight jobs still emit `job:complete` while
   // `stop()` drains them. What it does not drain — jobs a timed-out graceful
