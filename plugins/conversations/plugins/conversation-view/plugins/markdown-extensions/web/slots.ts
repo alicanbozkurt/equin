@@ -10,8 +10,9 @@ export type WebLinkProps = { href: string; children?: ReactNode } & Record<
 
 export const MarkdownExtensions = {
   /**
-   * How a transcript draws a web link — a plugin that can show the page
-   * in-app contributes its link (`match: "web"`). With none, a web link is a
+   * How a transcript draws a link to another site — never another equin
+   * namespace, which always opens in a new browser tab. A plugin that can
+   * show the page in-app contributes its link (`match: "web"`). With none, a web link is a
    * plain link that opens the site in a new browser tab, so a host without an
    * in-app web view (the website's demo) needs nothing — the fallback is
    * `complete`, so a scope without the Browser files no scoped-out report.

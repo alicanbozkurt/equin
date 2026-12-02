@@ -12,7 +12,7 @@ export type { WebLinkProps } from "./slots";
 
 export default {
   description:
-    "Conversation-scoped markdown enhancers: file-links, web links (drawn by the MarkdownExtensions.WebLink contribution — the Browser's, opening its web-page side pane, where the Browser ships — else a plain link opening the site in a new browser tab), inline code enhancements, and image proxying.",
+    "Conversation-scoped markdown enhancers: file-links, web links (drawn by the MarkdownExtensions.WebLink contribution — the Browser's, opening its web-page side pane, where the Browser ships — else a plain link opening the site in a new browser tab; a link to another equin namespace — a worktree's build, main — always opens in a new browser tab), inline code enhancements, and image proxying.",
   slots: MarkdownExtensions,
   contributions: [
     MarkdownEnhancerSlot({

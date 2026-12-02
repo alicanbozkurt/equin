@@ -24,7 +24,7 @@ one path → file-peek target builder.
 
 ## Plugin reference
 
-- Description: Conversation-scoped markdown enhancers: file-links, web links (drawn by the MarkdownExtensions.WebLink contribution — the Browser's, opening its web-page side pane, where the Browser ships — else a plain link opening the site in a new browser tab), inline code enhancements, and image proxying.
+- Description: Conversation-scoped markdown enhancers: file-links, web links (drawn by the MarkdownExtensions.WebLink contribution — the Browser's, opening its web-page side pane, where the Browser ships — else a plain link opening the site in a new browser tab; a link to another equin namespace — a worktree's build, main — always opens in a new browser tab), inline code enhancements, and image proxying.
 - Web:
   - Slots: `MarkdownExtensions.WebLink`
   - Slot contributors: `MarkdownExtensions.WebLink` ← `apps.browser.page-pane`

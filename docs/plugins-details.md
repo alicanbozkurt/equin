@@ -24852,7 +24852,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/launch-prompts-button.tsx` (debt)
           - Shared:
             - Exports (values): `launchPromptsConfig`
-        - **`markdown-extensions`** — Conversation-scoped markdown enhancers: file-links, web links (drawn by the MarkdownExtensions.WebLink contribution — the Browser's, opening its web-page side pane, where the Browser ships — else a plain link opening the site in a new browser tab), inline code enhancements, and image proxying.
+        - **`markdown-extensions`** — Conversation-scoped markdown enhancers: file-links, web links (drawn by the MarkdownExtensions.WebLink contribution — the Browser's, opening its web-page side pane, where the Browser ships — else a plain link opening the site in a new browser tab; a link to another equin namespace — a worktree's build, main — always opens in a new browser tab), inline code enhancements, and image proxying.
           - Web:
             - Slots: `MarkdownExtensions.WebLink`
             - Slot contributors: `MarkdownExtensions.WebLink` ← `apps.browser.page-pane`
@@ -44548,12 +44548,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 95 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+        - Imported by: 96 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
           - `framework` ×18
           - `apps` ×15
           - `debug` ×12
           - `infra` ×12
-          - `conversations` ×7
+          - `conversations` ×8
           - `build` ×6
           - `database` ×4
           - `tasks` ×4

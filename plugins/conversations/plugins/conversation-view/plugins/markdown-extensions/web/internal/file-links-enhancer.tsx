@@ -23,7 +23,8 @@ export function FileLinksEnhancer({ children }: { children: ReactNode }) {
         : undefined,
       components: {
         a: ({ href, children: kids, ...p }) => {
-          // A web page opens beside the conversation (WebLink), whether or
+          // A link off this page (WebLink: a site beside the conversation,
+          // another equin namespace in a new browser tab), whether or
           // not this transcript can resolve file paths.
           if (href !== undefined && isWebUrl(href)) {
             return (
