@@ -6,7 +6,15 @@ import {
   expect,
   test,
 } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
+import {
+  installAsyncContextRuntime,
+  installSpanContextRuntime,
+  onSlowSpan,
+  recordEntrySpan,
+  type EntryContext,
+} from "@plugins/infra/plugins/runtime-profiler/core";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-protocol/core";
@@ -580,6 +588,52 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
       kind: "account",
       syncFailure: null,
     });
+  });
+});
+
+describe("mail cache: a sync caller waits on the step's own entry", () => {
+  // What runtime-profiler/server installs at boot: entries in an ALS, and the
+  // root context outside every entry (where `detached` runs the step).
+  const als = new AsyncLocalStorage<EntryContext>();
+  beforeAll(() => {
+    installSpanContextRuntime({
+      run: (ctx, fn) => als.run(ctx, fn),
+      current: () => als.getStore(),
+    });
+    installAsyncContextRuntime({
+      root: (fn) => als.exit(fn),
+      capture: () => AsyncLocalStorage.snapshot(),
+    });
+  });
+  afterAll(() => {
+    // Back to the recorder's defaults: no entry context, no root switch.
+    installSpanContextRuntime({
+      run: (_ctx, fn) => fn(),
+      current: () => undefined,
+    });
+    installAsyncContextRuntime({
+      root: (fn) => fn(),
+      capture: () => (fn) => fn(),
+    });
+  });
+
+  test("the step a tick starts is a named join on the tick, never its own time", async () => {
+    const h = harness({ threads: inboxThreads(2) });
+    await h.cache.window(win({ limit: 10 }));
+    await settle(h);
+    let waits: Record<string, number> | undefined;
+    const sub = onSlowSpan(
+      (span) => {
+        if (span.label === "probe-tick") waits = { ...span.waits };
+      },
+      { thresholdMs: 0 },
+    );
+    try {
+      await recordEntrySpan("bg", "probe-tick", () => h.cache.sync());
+    } finally {
+      sub.dispose();
+    }
+    expect(waits?.["mail-sync-step"]).toBeGreaterThanOrEqual(0);
   });
 });
 

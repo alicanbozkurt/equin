@@ -1,5 +1,8 @@
 import type { z } from "zod";
-import { wallNow } from "@plugins/packages/plugins/deadline/core";
+import {
+  armAwakeDeadline,
+  wallNow,
+} from "@plugins/packages/plugins/deadline/core";
 import { beginWait } from "@plugins/infra/plugins/runtime-profiler/core";
 import {
   exponential,
@@ -46,6 +49,32 @@ const RATE_PAUSE_WAIT = "gmail-rate-pause";
 const BACKOFF_WAIT = "gmail-backoff";
 const API_WAIT = "gmail-api";
 
+/**
+ * The bound on one HTTP request to Google — headers and body read — in awake
+ * time, for a body of up to {@link REQUEST_BUDGET_FREE_BYTES}. Not a fix for
+ * our code: Google is a peer we do not control, and nothing else bounded the
+ * request but Bun's own fetch timeout (5 min). On main (2026-12-01 20:24 →
+ * 20:29 UTC, report-1796156583-l5ctu9) one request got no answer for 306.6 s,
+ * holding the account's sync step (and the tick awaiting it) all that time.
+ * A request past the bound is aborted and fails as `GmailUnreachableError`
+ * (its cause the `TimeoutError`), so a replay-safe call is sent again after
+ * the backoff and the last attempt's failure reaches the caller (Mail records
+ * the account offline); a `rate-only` call throws `GmailOutcomeUnknownError`.
+ * Google normally answers in under 2 s: before that report no `gmail-api`
+ * wait on main had crossed the 2 s slow-op bar.
+ */
+const GMAIL_REQUEST_BUDGET_MS = 60_000;
+/** An upload body past this size adds time at {@link UPLOAD_FLOOR_BYTES_PER_S} to the budget. */
+const REQUEST_BUDGET_FREE_BYTES = 1_000_000;
+/** The slowest uplink an upload (a send with attachments, ≤ 35 MB) is given time for. */
+const UPLOAD_FLOOR_BYTES_PER_S = 50_000;
+
+/** The bound for a request whose body is `bodyBytes` long. */
+function gmailRequestBudgetMs(bodyBytes: number): number {
+  const extra = Math.max(0, bodyBytes - REQUEST_BUDGET_FREE_BYTES);
+  return GMAIL_REQUEST_BUDGET_MS + (extra / UPLOAD_FLOOR_BYTES_PER_S) * 1000;
+}
+
 /** Root of Gmail's REST API host; every path below hangs off it. */
 export const GMAIL_API_ROOT = "https://gmail.googleapis.com";
 
@@ -77,6 +106,8 @@ export type GmailTransportOptions = {
   pacer: QuotaPacer;
   /** Tests replay recorded answers through this. Default: global `fetch`. */
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Tests shorten the per-request bound. Default: {@link gmailRequestBudgetMs}. */
+  requestBudgetMs?: (bodyBytes: number) => number;
   /**
    * The bound around Google, not a fix for our code: a call Google refuses
    * for rate or fails on its side (429, 403 rateLimitExceeded, 5xx) or that
@@ -197,6 +228,14 @@ function retryAfterMs(header: string | null | undefined): number | null {
   return Number.isNaN(at) ? null : Math.max(0, at - wallNow("external"));
 }
 
+/** A request body's length in bytes, for its bound (only strings and byte arrays are sent). */
+function bodyBytes(body: BodyInit | undefined): number {
+  if (body === undefined) return 0;
+  if (typeof body === "string") return body.length;
+  if (body instanceof Uint8Array) return body.byteLength;
+  throw new Error(`gmail transport: unexpected request body type`);
+}
+
 /** A sleep the signal cuts short (rejecting with its reason). */
 function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise<void>((resolve, reject) => {
@@ -269,6 +308,7 @@ export function createGmailTransport(
     opts.retry?.delay ??
     withJitter(exponential({ initial: 1_000, max: 32_000 }));
   const sleep = opts.retry?.sleep ?? abortableSleep;
+  const requestBudgetMs = opts.requestBudgetMs ?? gmailRequestBudgetMs;
   const { pacer } = opts;
 
   /** The pacer's admission, metered when it has to wait: `gmail-quota` (its minute spent) or `gmail-rate-pause` (Google's refusal). */
@@ -329,22 +369,42 @@ export function createGmailTransport(
     /** A token Google refused inside an earlier answer (a batch part's 401): ask past it. */
     refused?: string,
   ): Promise<{ res: Response; text: string; token: string }> {
+    const budgetMs = requestBudgetMs(bodyBytes(body));
     const once = async (token: string) => {
       const end = beginWait(API_WAIT, "io");
+      // The bound around Google (GMAIL_REQUEST_BUDGET_MS): the caller's
+      // signal, or the request's own deadline, whichever fires first.
+      const bound = new AbortController();
+      const cancel = armAwakeDeadline(budgetMs, () =>
+        bound.abort(
+          new DOMException(
+            `no answer within ${Math.round(budgetMs / 1000)} s`,
+            "TimeoutError",
+          ),
+        ),
+      );
+      const requestSignal =
+        signal === undefined
+          ? bound.signal
+          : AbortSignal.any([signal, bound.signal]);
       try {
         const res = await doFetch(`${GMAIL_API_ROOT}${path}`, {
           method,
           headers: { Authorization: `Bearer ${token}`, ...headers },
           body,
-          signal,
+          signal: requestSignal,
         });
-        // Read here: a connection reset mid-body is the same failure as one
-        // before the headers.
+        // Read here, under the same bound: a connection reset (or silence)
+        // mid-body is the same failure as one before the headers.
         return { res, text: await res.text(), token };
       } catch (err) {
         if (signal?.aborted) throw err;
-        throw new GmailUnreachableError(what, err);
+        throw new GmailUnreachableError(
+          what,
+          bound.signal.aborted ? bound.signal.reason : err,
+        );
       } finally {
+        cancel();
         end();
       }
     };

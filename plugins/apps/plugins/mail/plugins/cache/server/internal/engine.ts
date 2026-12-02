@@ -531,6 +531,8 @@ export function createMailCache(deps: MailCacheDeps) {
   const { db } = deps;
   const queryMutex = createKeyedMutex("mail-cache-query");
   const accountMutex = createKeyedMutex("mail-cache-account");
+  /** `accountMutex`'s key for making an account row (never an account id). */
+  const ACCOUNT_REPLACE_KEY = "\0replace";
   const fg: MailCallOptions = { priority: "foreground" };
   const bg: MailCallOptions = { priority: "background" };
   /** Prefetch: below upkeep, so a sync step never waits behind a body nobody may open. */
@@ -691,30 +693,37 @@ export function createMailCache(deps: MailCacheDeps) {
         await db.delete(_mailAccounts).where(eq(_mailAccounts.id, c.accountId));
         row = undefined;
       }
-      // One account (v1): any other the cache holds — another provider's,
-      // Mail having moved to this one (Settings' choice, or the other one
-      // disconnected) — is someone else's mailbox now: its cache goes, so
-      // the status, the boot preload and an offline read can only ever name
-      // this one.
-      const others = await db
-        .delete(_mailAccounts)
-        .where(ne(_mailAccounts.id, c.accountId))
-        .returning({ id: _mailAccounts.id });
-      if (others.length > 0) {
-        deps.notifyThreads();
-        deps.notifyMailboxes();
-        deps.notifyStatus();
-      }
       if (!row) {
-        [row] = await db
-          .insert(_mailAccounts)
-          .values({
-            id: c.accountId,
-            providerId: definition.id,
-            address: c.address,
-            cursor: null,
-          })
-          .returning();
+        // One account (v1), kept where an account row is written — the only
+        // write that can add a second: any other the cache holds — another
+        // provider's, Mail having moved to this one (Settings' choice, or the
+        // other one disconnected) — is someone else's mailbox now. Its cache
+        // goes with this insert, so the status, the boot preload and an
+        // offline read can only ever name this one. Under one lock for every
+        // account, so two accounts made at once cannot both survive. (It ran
+        // on every read before: 152–226 empty DELETEs per window on main,
+        // report-1795994700-dnm0rs.)
+        row = await accountMutex.run(ACCOUNT_REPLACE_KEY, async () => {
+          const others = await db
+            .delete(_mailAccounts)
+            .where(ne(_mailAccounts.id, c.accountId))
+            .returning({ id: _mailAccounts.id });
+          const [made] = await db
+            .insert(_mailAccounts)
+            .values({
+              id: c.accountId,
+              providerId: definition.id,
+              address: c.address,
+              cursor: null,
+            })
+            .returning();
+          if (others.length > 0) {
+            deps.notifyThreads();
+            deps.notifyMailboxes();
+            deps.notifyStatus();
+          }
+          return made!;
+        });
       }
       const provider = definition.open(c.accountId);
       let cursor = row!.cursor;
@@ -2569,6 +2578,9 @@ export function createMailCache(deps: MailCacheDeps) {
     deps.notifyStatus();
   }
 
+  /** The profiler layer a `sync` caller awaits the detached step under. */
+  const SYNC_STEP_WAIT = "mail-sync-step";
+
   // The account's sync step, serialised and coalesced per account: a read's
   // catch-up, the fallback tick and the idle job fold into one trailing run.
   const catchUps = createKeyedCoalescer<string>({
@@ -3290,7 +3302,23 @@ export function createMailCache(deps: MailCacheDeps) {
       .select({ id: _mailAccounts.id })
       .from(_mailAccounts)
       .where(isNotNull(_mailAccounts.cursor));
-    for (const r of held) await catchUps.run(r.id);
+    for (const r of held) {
+      // The step runs as its own root entry (`bg mail-cache:sync`, see
+      // `detached`), not inside this caller's: even when this call starts
+      // it, awaiting it is waiting on another entry's work, so it is named
+      // here — a join, never this caller's own time. Unnamed, the fallback
+      // tick read as working: on main (2026-12-01, report-1796156946-i7m5mj)
+      // `timer:mail.sync-tick` filed "10.7 s of its own" over the 307 s it
+      // awaited a step stuck on one Gmail request — 296 s cut as unattributed
+      // wait, the rest the thread's CPU of every op in that window (the
+      // run-time cap's loose bound), none of it the tick's.
+      const end = beginWait(SYNC_STEP_WAIT, "join");
+      try {
+        await catchUps.run(r.id);
+      } finally {
+        end();
+      }
+    }
   }
 
   /**

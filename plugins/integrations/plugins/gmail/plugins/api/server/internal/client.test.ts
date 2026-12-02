@@ -5,6 +5,7 @@ import {
   GmailApiError,
   GmailOutcomeUnknownError,
   GmailResponseShapeError,
+  GmailUnreachableError,
 } from "../../core";
 import type { PacerClock } from "../../core/internal/pacer";
 import { createGmailClient } from "./client";
@@ -495,6 +496,72 @@ describe("createGmailClient", () => {
       pacer: createQuotaPacer(),
       fetch: r.fetch,
       retry: { delay: () => 60_000 },
+    });
+    const p = gmail.getProfile({ signal: ac.signal });
+    setTimeout(() => ac.abort(new Error("left")), 5);
+    expect(p).rejects.toThrow("left");
+  });
+});
+
+describe("the per-request bound", () => {
+  /** A fetch that never answers — only its signal ends it. */
+  function silent() {
+    let sent = 0;
+    const fetch = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        sent += 1;
+        init.signal?.addEventListener("abort", () =>
+          reject(init.signal!.reason),
+        );
+      });
+    return { fetch, sent: () => sent };
+  }
+
+  test("a request Google never answers fails as unreachable, each attempt bounded", async () => {
+    const s = silent();
+    const gmail = createGmailClient({
+      accessToken: async () => "tok",
+      pacer: createQuotaPacer(),
+      fetch: s.fetch,
+      requestBudgetMs: () => 20,
+      retry: { attempts: 2, sleep: async () => {} },
+    });
+    const err = await gmail.getProfile().then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(GmailUnreachableError);
+    expect((err as Error).message).toContain("no answer within");
+    expect(((err as Error).cause as DOMException).name).toBe("TimeoutError");
+    expect(s.sent()).toBe(2);
+  });
+
+  test("a send past the bound is an unknown outcome, never sent twice", async () => {
+    const s = silent();
+    const gmail = createGmailClient({
+      accessToken: async () => "tok",
+      pacer: createQuotaPacer(),
+      fetch: s.fetch,
+      requestBudgetMs: () => 20,
+      retry: { attempts: 3, sleep: async () => {} },
+    });
+    const err = await gmail
+      .sendMessage({ rfc822: new Uint8Array([1, 2, 3]) })
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    expect(err).toBeInstanceOf(GmailOutcomeUnknownError);
+    expect(s.sent()).toBe(1);
+  });
+
+  test("the caller's abort stays the caller's, not a timeout", async () => {
+    const s = silent();
+    const ac = new AbortController();
+    const gmail = createGmailClient({
+      accessToken: async () => "tok",
+      pacer: createQuotaPacer(),
+      fetch: s.fetch,
     });
     const p = gmail.getProfile({ signal: ac.signal });
     setTimeout(() => ac.abort(new Error("left")), 5);
