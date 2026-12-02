@@ -423,6 +423,7 @@ export function DataViewToolbar({
       input={fieldWithTrailing}
       inputRef={searchRef}
       suggestions={searchSuggestions}
+      page={phone && !compact}
     />
   );
 

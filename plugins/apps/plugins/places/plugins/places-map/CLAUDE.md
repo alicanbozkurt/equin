@@ -106,6 +106,14 @@ One surface at a time over the full-bleed map (desktop unchanged):
   opening anything else (a pin, a row, a result) lets the spot go. Not while
   dropping or moving a pin by pick mode (the map gets no `onHold` then).
 - **Locate me** (every device): the map's `locate` button, above Fit.
+- **Search** is data-view's phone search page: a tap on the pill opens the
+  universal search panel full screen (Back and the field on top, the panel
+  down to the keyboard); with nothing typed it also lists your three newest
+  places ("Recently saved").
+- **Save is quick** (Want to go, the design's `save=quick`): the save toast
+  (a search hit, a pick, a page place) offers **Tags** beside Undo — it
+  closes the search, selects the new place and opens its card's "+ Tag"
+  picker (`tagsFor`, cleared with the selection). Desktop keeps Undo alone.
 
 - **What the sheet shows**, the first of: a selected place's card; the Ask
   thread while it is shown (`AskThreadCard form="sheet"`, raised to half —

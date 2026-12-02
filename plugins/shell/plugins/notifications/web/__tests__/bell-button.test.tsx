@@ -444,6 +444,33 @@ describe("NotificationView — a toast's live-only action", () => {
     expect(acted).toHaveBeenCalledTimes(1);
   });
 
+  it("draws a pair side by side; each runs its own and dismisses", () => {
+    const tags = vi.fn();
+    const undo = vi.fn();
+    const acted = vi.fn();
+    render(
+      withActions(
+        <NotificationView
+          surface="toast"
+          n={{
+            ...note({ action: null }),
+            liveAction: [
+              { label: "Tags", onClick: tags },
+              { label: "Undo", onClick: undo },
+            ],
+          }}
+          onActed={acted}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Tags" }));
+    expect(tags).toHaveBeenCalledTimes(1);
+    expect(undo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(acted).toHaveBeenCalledTimes(2);
+  });
+
   it("the bell never draws it: the recorded row has no action", () => {
     render(
       withActions(

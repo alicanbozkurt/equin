@@ -27,6 +27,7 @@ import {
   type PlaceTag,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { tagPath } from "@plugins/tag-tree/plugins/engine/core";
 import { placeSearchText } from "../internal/fields";
 import { looksLikeQuestion } from "../internal/question";
@@ -50,6 +51,8 @@ const EXAMPLE_QUESTIONS = [
 
 /** Your places listed by name; the rest are on the map. */
 const PLACES_SHOWN = 4;
+/** The phone's search page, nothing typed: your newest places. */
+const RECENT_SHOWN = 3;
 /** Google cards before "Show more". */
 const GOOGLE_SHOWN = 5;
 
@@ -86,6 +89,9 @@ export interface UniversalSearchPanelProps {
  */
 export function UniversalSearchPanel(props: UniversalSearchPanelProps) {
   const { query, onDropCustom, onAsk, askBlocked, onOpenRun } = props;
+  // A phone draws this panel as a full-screen page (data-view's search):
+  // with nothing typed, it has room for your newest places too.
+  const phone = useIsPhone();
   const typed = query.trim();
   const question = looksLikeQuestion(typed);
   return (
@@ -98,6 +104,7 @@ export function UniversalSearchPanel(props: UniversalSearchPanelProps) {
               place, an address. Saving tags it from its Google type.
             </ControlPanel.Empty>
           </ControlPanel.Section>
+          {phone ? <RecentlySaved {...props} /> : null}
           <ControlPanel.Section
             label={
               <Line className="gap-xs">
@@ -196,6 +203,57 @@ function placeLine(place: Place, tags: readonly PlaceTag[]): string {
     .join(" · ");
 }
 
+/** "Recently saved": your newest places (the list arrives newest first). */
+function RecentlySaved({
+  places,
+  tags,
+  onOpenPlace,
+}: UniversalSearchPanelProps): ReactNode {
+  if (places.length === 0) return null;
+  return (
+    <ControlPanel.Section label="Recently saved">
+      {places.slice(0, RECENT_SHOWN).map((place) => (
+        <PlaceRow
+          key={place.id}
+          place={place}
+          tags={tags}
+          onOpenPlace={onOpenPlace}
+        />
+      ))}
+    </ControlPanel.Section>
+  );
+}
+
+/** One of your places: its glyph, name, where and how it is tagged, Been / Want. */
+function PlaceRow({
+  place,
+  tags,
+  onOpenPlace,
+}: {
+  place: Place;
+  tags: readonly PlaceTag[];
+  onOpenPlace: (place: Place) => void;
+}): ReactNode {
+  const flags = placeFlags(place, tags);
+  const line = placeLine(place, tags);
+  return (
+    <ControlPanel.Row
+      icon={<PlaceGlyph visual={placeVisual(place, tags)} />}
+      description={line === "" ? "No address" : line}
+      trailing={
+        flags.been ? (
+          <Badge variant="success">Been</Badge>
+        ) : flags.want ? (
+          <Badge variant="primary">Want</Badge>
+        ) : null
+      }
+      onSelect={() => onOpenPlace(place)}
+    >
+      {placeName(place)}
+    </ControlPanel.Row>
+  );
+}
+
 function YourPlaces({
   places,
   tags,
@@ -227,27 +285,14 @@ function YourPlaces({
         <ControlPanel.Empty>None of your places match.</ControlPanel.Empty>
       ) : (
         <>
-          {matches.slice(0, PLACES_SHOWN).map((place) => {
-            const flags = placeFlags(place, tags);
-            const line = placeLine(place, tags);
-            return (
-              <ControlPanel.Row
-                key={place.id}
-                icon={<PlaceGlyph visual={placeVisual(place, tags)} />}
-                description={line === "" ? "No address" : line}
-                trailing={
-                  flags.been ? (
-                    <Badge variant="success">Been</Badge>
-                  ) : flags.want ? (
-                    <Badge variant="primary">Want</Badge>
-                  ) : null
-                }
-                onSelect={() => onOpenPlace(place)}
-              >
-                {placeName(place)}
-              </ControlPanel.Row>
-            );
-          })}
+          {matches.slice(0, PLACES_SHOWN).map((place) => (
+            <PlaceRow
+              key={place.id}
+              place={place}
+              tags={tags}
+              onOpenPlace={onOpenPlace}
+            />
+          ))}
           {more > 0 ? (
             <ControlPanel.Empty>{`+${more} more on the map`}</ControlPanel.Empty>
           ) : null}

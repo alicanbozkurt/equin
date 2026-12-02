@@ -201,6 +201,9 @@ the machine half) — so a toast the user had no time to read is in the bell
   only the live toast can offer (an Undo closure, a link the page's hooks
   built): drawn on the toast in place of a registry `action`, never stored; the
   bell's row of the same toast has no action. Exclusive with `action` (tsc).
+  A PAIR (`LiveToastActions`: `[a, b]`, never more — the type has no
+  spelling for three) is drawn side by side, the main one last: Places' quick
+  save on a phone offers Tags beside Undo.
 - **`dedupe`** (`{ key, resurfaceAfterMs }`) — one bell row for an event
   several tabs raise at once (or a burst): writes with the key coalesce into
   the row holding it (`count` bumps, its place stays), and one after the row
@@ -319,6 +322,7 @@ notification, unbounded, as a DataView (`web/components/notifications-view.tsx`)
     - `ui/icons.Icon`
   - Exports (types):
     - `LiveToastAction`
+    - `LiveToastActions`
     - `Notification`
     - `NotificationActionControlProps`
     - `NotificationActionKind`

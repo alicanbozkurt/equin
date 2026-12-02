@@ -75,6 +75,7 @@ The browser has no Back event; Back moves through session history. So:
   - Imported by:
     - `apps-core/tabs`
     - `primitives/css/ui-kit`
+    - `primitives/data-view`
     - `primitives/multi-select`
     - `primitives/pane`
 - Exemptions:

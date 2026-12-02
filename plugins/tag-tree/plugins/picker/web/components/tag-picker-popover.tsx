@@ -25,6 +25,12 @@ interface PopoverChrome {
    * toggling one — make one visit.
    */
   closeOnPick?: boolean;
+  /**
+   * Open it from elsewhere (a toast's "Tags" right after a save): whether it
+   * is open, and each change it asks for. Absent: the trigger alone opens it.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Over a declared tag tree: its rows live, every edit through its endpoints, every ability. */
@@ -55,8 +61,13 @@ export function TagPickerPopover<Row extends TagPickerRow>(
 export function TagPickerPopover(
   props: TagTreePopoverProps | TagSourcePopoverProps,
 ): ReactNode {
-  const { trigger, onPick, closeOnPick = true } = props;
-  const [open, setOpen] = useState(false);
+  const { trigger, onPick, closeOnPick = true, onOpenChange } = props;
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = props.open ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    if (props.open === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const pick = (id: string | null) => {
     if (closeOnPick) setOpen(false);
     onPick(id);
@@ -88,10 +99,15 @@ export function TagPickerPopover(
 /** The panel's own options, without the popover's props and the backend. */
 function pickerOptions<P extends PopoverChrome>(
   props: P,
-): Omit<P, "trigger" | "closeOnPick" | "tree" | "source"> {
+): Omit<
+  P,
+  "trigger" | "closeOnPick" | "open" | "onOpenChange" | "tree" | "source"
+> {
   const {
     trigger: _trigger,
     closeOnPick: _closeOnPick,
+    open: _open,
+    onOpenChange: _onOpenChange,
     tree: _tree,
     source: _source,
     ...options

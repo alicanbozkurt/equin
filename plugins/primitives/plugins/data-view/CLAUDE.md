@@ -1585,6 +1585,16 @@ A controlled `search` may carry `suggestions: { content, open, onOpenChange }` �
 outside-press close, ArrowDown enters). The panel can read the view
 (`useDataViewControls`). Reference: Places.
 
+On a phone (`useIsPhone`) the panel is a **full-screen search page**
+(`PhoneSearchPage`): the field taking focus opens a `ViewportOverlay` — Back
+and the field on top, the panel below, ending at the keyboard's top edge
+(`--keyboard-inset`) and clearing the notch. The ONE field moves into the
+page (the bar keeps an empty cell of its height) and is focused in a layout
+effect of the same task, so the keyboard stays up. Back (the button and the
+system Back, `useClaimBack`), Escape and the host closing it (a picked
+result) close it; the query stays. Not checked on a real phone: whether iOS
+keeps its keyboard across the field's move.
+
 ## Hosted toolbar: no band
 
 `toolbar={{ kind: "hosted", frame }}` draws **no band** — for a small list inside
@@ -2828,7 +2838,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 160 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 164 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×24
     - `primitives/css/ui-kit` ×17
     - `primitives/data-view/view-core` ×11
@@ -2867,6 +2877,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/center.Center`
     - `primitives/css/clip.Clip`
     - `primitives/css/cluster.Cluster`
+    - `primitives/css/column.Column`
     - `primitives/css/coords.Placed`
     - `primitives/css/inline.Inline`
     - `primitives/css/layer.Layer`
@@ -2876,15 +2887,18 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/surface.Surface`
+    - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/yield.yieldClass`
     - `primitives/dom/in-view.createInViewWatcher`
     - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/dom/scroll-reveal.focusElement`
+    - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.activationProps`
     - `primitives/overlay/popover.InlinePopover`
     - `primitives/overlay/tooltip.Kbd`
+    - `primitives/pane/back-claim.useClaimBack`
     - `primitives/relative-time.useNow`
     - `primitives/tree.useRowControls`
     - `primitives/virtual-rows.offscreenSkipClass`
@@ -3345,9 +3359,9 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 103 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 104 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×53
-    - `ui/tokens/density` ×15
+    - `ui/tokens/density` ×16
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10
     - `ui/tokens/type-scale` ×6

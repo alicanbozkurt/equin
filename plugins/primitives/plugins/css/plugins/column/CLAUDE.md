@@ -115,9 +115,9 @@ is a region owner (slice 2's document panes).
     - `ui/tokens/density --chrome-pad-x`
     - `ui/tokens/density --pad-row-x`
     - `ui/tokens/density --space-sm`
-  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×8
-    - `primitives` ×5
+    - `primitives` ×6
     - `debug` ×4
     - `conversations` ×2
     - `config_v2/settings`

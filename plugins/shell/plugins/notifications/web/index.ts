@@ -6,7 +6,10 @@ import { notificationIdKind } from "../core";
 import { Notifications, openAction, reloadAction } from "./internal/actions";
 
 export { useToast, type Toast, type ToastArgs } from "./internal/toast";
-export type { LiveToastAction } from "./components/notification-view";
+export type {
+  LiveToastAction,
+  LiveToastActions,
+} from "./components/notification-view";
 export { notifications } from "../shared/resources";
 export {
   dismissAllNotifications,

@@ -202,6 +202,7 @@ looks equivalent and silently discards the caller's.
     - `infra/health/backend-held`
     - `page/editor`
     - `primitives/adaptive-bar`
+    - `primitives/data-view`
     - `primitives/dom/overscroll-hint`
     - `primitives/overlay/floating-surface`
     - `primitives/overlay/image-viewer`

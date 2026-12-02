@@ -87,9 +87,11 @@ export type NotificationContent = Pick<
   /**
    * A toast's live-only action (Undo, a closure the page holds): drawn on the
    * toast in place of a registry `action`, never stored — the bell's row of
-   * the same toast has no action. Absent on a stored row.
+   * the same toast has no action. Absent on a stored row. Several (at most
+   * two: a toast is one line wide) are drawn side by side, the main one last
+   * — Tags beside Undo.
    */
-  liveAction?: LiveToastAction;
+  liveAction?: LiveToastActions;
 };
 
 /**
@@ -99,6 +101,13 @@ export type NotificationContent = Pick<
  */
 export type LiveToastAction =
   { label: string; onClick: () => void } | { label: string; link: LinkTarget };
+
+/**
+ * What a live toast offers: one action, or two side by side (the main one
+ * last) — never more, a toast is one line wide.
+ */
+export type LiveToastActions =
+  LiveToastAction | readonly [LiveToastAction, LiveToastAction];
 
 const CATEGORY_ICON: Record<NotificationCategory, IconRef> = {
   conversations: symbol("forum"),
@@ -332,8 +341,45 @@ function RunView({
 function LiveActionView({
   action,
   ...view
-}: ViewProps & { action: LiveToastAction }): ReactElement {
-  const { onActed } = view;
+}: ViewProps & { action: LiveToastActions }): ReactElement {
+  return (
+    <NotificationLayout
+      {...view}
+      activation={undefined}
+      button={
+        isActionPair(action) ? (
+          <Line className="gap-xs">
+            {action.map((a, i) => (
+              <LiveActionButton
+                // A fixed pair: its place is its identity.
+                key={i}
+                action={a}
+                onActed={view.onActed}
+              />
+            ))}
+          </Line>
+        ) : (
+          <LiveActionButton action={action} onActed={view.onActed} />
+        )
+      }
+    />
+  );
+}
+
+function isActionPair(
+  action: LiveToastActions,
+): action is readonly [LiveToastAction, LiveToastAction] {
+  return Array.isArray(action);
+}
+
+/** One live action's button: it runs the closure or opens the link, then the toast goes. */
+function LiveActionButton({
+  action,
+  onActed,
+}: {
+  action: LiveToastAction;
+  onActed: (() => void) | undefined;
+}): ReactElement {
   const target = afterOpen(
     "onClick" in action ? action.onClick : action.link,
     () => {
@@ -341,15 +387,9 @@ function LiveActionView({
     },
   );
   return (
-    <NotificationLayout
-      {...view}
-      activation={undefined}
-      button={
-        <ActionButton
-          label={action.label}
-          {...activationProps(target, { isolate: true })}
-        />
-      }
+    <ActionButton
+      label={action.label}
+      {...activationProps(target, { isolate: true })}
     />
   );
 }

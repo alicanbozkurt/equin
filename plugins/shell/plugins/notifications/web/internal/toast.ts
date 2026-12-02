@@ -15,7 +15,7 @@ import { getTabId } from "@plugins/primitives/plugins/scope/plugins/tab-id/web";
 import type { SymbolRef } from "@plugins/ui/plugins/icons/core";
 import {
   useToastNotification,
-  type LiveToastAction,
+  type LiveToastActions,
   type NotificationToastKind,
 } from "../components/notification-view";
 
@@ -36,9 +36,10 @@ export type ToastArgs = ToastFields &
         action?: never;
         /**
          * A closure action (Undo) or a link built by the page's hooks: drawn
-         * on the live toast only — the recorded row has no action.
+         * on the live toast only — the recorded row has no action. Two are
+         * drawn side by side, the main one last.
          */
-        liveAction: LiveToastAction;
+        liveAction: LiveToastActions;
       }
   );
 

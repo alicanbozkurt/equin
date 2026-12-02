@@ -25,6 +25,8 @@ export function TagPicker({
   places,
   tags,
   onPick,
+  open,
+  onOpenChange,
 }: {
   place: Place;
   /** Every saved place: each tag's rolled-up count. */
@@ -32,6 +34,9 @@ export function TagPicker({
   /** The whole tag tree. */
   tags: readonly PlaceTag[];
   onPick: (tagId: string) => void;
+  /** Opened from elsewhere (the save toast's Tags): whether it is open, and its changes. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const counts = useMemo(() => tagPlaceCounts(places, tags), [places, tags]);
   return (
@@ -40,6 +45,8 @@ export function TagPicker({
       selected={[]}
       exclude={(t) => isRoleTag(t.id, tags) || place.tags.includes(t.id)}
       counts={counts}
+      {...(open === undefined ? {} : { open })}
+      {...(onOpenChange === undefined ? {} : { onOpenChange })}
       onPick={(tagId) => {
         // No "No tag" row is offered (`offerNone` is off): a pick is a tag.
         if (tagId !== null) onPick(tagId);

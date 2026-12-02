@@ -128,6 +128,8 @@ export function PlaceCard({
   ref,
   onClose,
   onMovePin,
+  tagsOpen,
+  onTagsOpenChange,
 }: {
   place: Place;
   /** Every saved place (the tag picker's counts). */
@@ -141,6 +143,12 @@ export function PlaceCard({
   onClose: () => void;
   /** Ask the map for the custom place's new position (pick mode). */
   onMovePin: () => void;
+  /**
+   * The "+ Tag" picker opened from elsewhere (the save toast's Tags): whether
+   * it is open, and its changes. Absent: "+ Tag" alone opens it.
+   */
+  tagsOpen?: boolean;
+  onTagsOpenChange?: (open: boolean) => void;
 }) {
   const fmt = useDateFormatter();
   const confirmDialog = useConfirmDialog();
@@ -327,6 +335,10 @@ export function PlaceCard({
                     place={place}
                     places={places}
                     tags={tags}
+                    {...(tagsOpen === undefined ? {} : { open: tagsOpen })}
+                    {...(onTagsOpenChange === undefined
+                      ? {}
+                      : { onOpenChange: onTagsOpenChange })}
                     onPick={(tagId) =>
                       // A tag replaces the ancestors of it the place carried:
                       // "Restaurants › French" says "Restaurants" already.

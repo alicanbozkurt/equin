@@ -284,6 +284,10 @@ function PlacesSurface({
   onClosePage: () => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The selected place whose "+ Tag" picker the save toast's Tags opened; it
+  // goes with the selection.
+  const [tagsFor, setTagsFor] = useState<string | null>(null);
+  if (tagsFor !== null && tagsFor !== selectedId) setTagsFor(null);
   const toast = useToast();
   // A Google place not saved yet, in the detail card (exclusive with the
   // selection: opening one closes the other).
@@ -751,6 +755,12 @@ function PlacesSurface({
     setDetail(null);
     setSelectedId(place.id);
   }
+  // A place's card with its "+ Tag" picker open (the save toast's Tags): an
+  // event callback, so a toast raised renders ago runs today's openPlace.
+  const openPlaceTags = useEventCallback((place: Place) => {
+    openPlace(place);
+    setTagsFor(place.id);
+  });
 
   /** A Google place's card: the place card once it is saved, else the detail card. */
   function openHit(hit: GoogleHit, note: AskPickNote | null) {
@@ -920,6 +930,10 @@ function PlacesSurface({
       ...place.autoTags.flatMap((id) => tagPath(id, tags).slice(-1)),
       ...tags.filter((t) => t.role === "want"),
     ].map((t) => t.name);
+    const undo = {
+      label: "Undo",
+      onClick: () => void deletePlace({ params: { id: place.id } }),
+    };
     // Saved where it is: no selection, no camera move — the ghost becomes
     // the place's own pin and the card says Saved.
     toast({
@@ -927,10 +941,18 @@ function PlacesSurface({
       title: `Saved ${placeName(place)}`,
       description: `Tagged ${tagged.join(", ")}`,
       category: "confirmations",
-      liveAction: {
-        label: "Undo",
-        onClick: () => void deletePlace({ params: { id: place.id } }),
-      },
+      liveAction: phone
+        ? // On a phone a save is quick (Want to go): its tags come right
+          // after, from the toast — the place's card with its picker open.
+          [
+            {
+              label: "Tags",
+              // The latest openPlace (a spot held since the save is let go).
+              onClick: () => openPlaceTags(place),
+            },
+            undo,
+          ]
+        : undo,
     });
     return place;
   };
@@ -1023,6 +1045,8 @@ function PlacesSurface({
           frame={frame}
           onClose={() => setSelectedId(null)}
           onMovePin={() => setPinPick({ kind: "move", place: selected })}
+          tagsOpen={tagsFor === selected.id}
+          onTagsOpenChange={(open) => setTagsFor(open ? selected.id : null)}
         />
       );
     }
@@ -1057,6 +1081,8 @@ function PlacesSurface({
         frame={phone ? SHEET : FLOATING}
         onClose={() => setSelectedId(null)}
         onMovePin={() => setPinPick({ kind: "move", place: selected })}
+        tagsOpen={tagsFor === selected.id}
+        onTagsOpenChange={(open) => setTagsFor(open ? selected.id : null)}
       />
     ) : showDetail && detail !== null ? (
       <GooglePlaceCard

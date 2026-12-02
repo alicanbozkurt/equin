@@ -56332,9 +56332,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --chrome-pad-x`
               - `ui/tokens/density --pad-row-x`
               - `ui/tokens/density --space-sm`
-            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/css/plugins/column/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/column/REFERENCE.md)
+            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/css/plugins/column/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/column/REFERENCE.md)
               - `apps` ×8
-              - `primitives` ×5
+              - `primitives` ×6
               - `debug` ×4
               - `conversations` ×2
               - `config_v2/settings`
@@ -58010,6 +58010,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/health/backend-held`
               - `page/editor`
               - `primitives/adaptive-bar`
+              - `primitives/data-view`
               - `primitives/dom/overscroll-hint`
               - `primitives/overlay/floating-surface`
               - `primitives/overlay/image-viewer`
@@ -58240,7 +58241,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 160 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 164 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
@@ -58279,6 +58280,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/center.Center`
           - `primitives/css/clip.Clip`
           - `primitives/css/cluster.Cluster`
+          - `primitives/css/column.Column`
           - `primitives/css/coords.Placed`
           - `primitives/css/inline.Inline`
           - `primitives/css/layer.Layer`
@@ -58288,15 +58290,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/scroll.Scroll`
           - `primitives/css/surface.Surface`
+          - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/yield.yieldClass`
           - `primitives/dom/in-view.createInViewWatcher`
           - `primitives/dom/page-styles.usePageStylesApplied`
           - `primitives/dom/scroll-reveal.focusElement`
+          - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/icon-button.IconButton`
           - `primitives/link-gesture.activationProps`
           - `primitives/overlay/popover.InlinePopover`
           - `primitives/overlay/tooltip.Kbd`
+          - `primitives/pane/back-claim.useClaimBack`
           - `primitives/relative-time.useNow`
           - `primitives/tree.useRowControls`
           - `primitives/virtual-rows.offscreenSkipClass`
@@ -58757,9 +58762,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `visibleSections`
           - `windowsSurface`
       - Cross-plugin:
-        - Uses tokens: 103 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses tokens: 104 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `ui/tokens/data-view` ×53
-          - `ui/tokens/density` ×15
+          - `ui/tokens/density` ×16
           - `ui/tokens/color-palette` ×11
           - `ui/tokens/categorical` ×10
           - `ui/tokens/type-scale` ×6
@@ -60252,6 +60257,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/website/pages/privacy`
               - `conversations/conversation-view`
               - `primitives/css/ui-kit`
+              - `primitives/data-view`
               - `primitives/dom/viewport-insets/view-option`
               - `primitives/multi-select`
               - `shell/toast`
@@ -63299,6 +63305,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps-core/tabs`
               - `primitives/css/ui-kit`
+              - `primitives/data-view`
               - `primitives/multi-select`
               - `primitives/pane`
           - Exemptions:
@@ -68178,6 +68185,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/icons.Icon`
         - Exports (types):
           - `LiveToastAction`
+          - `LiveToastActions`
           - `Notification`
           - `NotificationActionControlProps`
           - `NotificationActionKind`
