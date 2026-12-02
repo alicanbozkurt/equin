@@ -96,9 +96,19 @@ One surface at a time over the full-bleed map (desktop unchanged):
 - Drawn bare over the map as the surface's `asideEnd` (data-view's phone
   rule), so everything reads the presets DataView's controls; no `aside`.
 
+- **Hold to add** (every device: a long-press, a right-click): a hold on the
+  map off every pin (the map's `onHold`) drops a pin there — drawn as the
+  custom place it will become — and the pick bar becomes its name field with
+  Save (an empty name saves as "Dropped pin": `createCustomPlace`, which
+  tags it Want to go — the design's quick save; tags come after, in its card,
+  which opens selected) and Cancel. Enter saves through the Save button (one
+  save at a time). Held again elsewhere, the spot moves and keeps its name;
+  opening anything else (a pin, a row, a result) lets the spot go. Not while
+  dropping or moving a pin by pick mode (the map gets no `onHold` then).
+- **Locate me** (every device): the map's `locate` button, above Fit.
+
 Not yet on a phone: the page overlay's panel (the plain list shows), the Ask
-thread's docked card (380px), pin names from street zoom, long-press to add a
-place and locate-me (follow-up tasks).
+thread's docked card (380px).
 
 ## A page laid over the map (`/places;page=<pageId>`)
 

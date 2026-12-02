@@ -60,6 +60,13 @@ export interface MapViewOptions<TRow> {
    */
   pick?: (position: LatLng) => void;
   /**
+   * A hold on the map itself — a right-click, or a finger's long-press — at
+   * a spot, not a pin (the map primitive's `onHold`). Absent = off.
+   */
+  onHold?: (position: LatLng) => void;
+  /** Offer the map's locate-me button (the map primitive's `locate`). Default: off. */
+  locate?: boolean;
+  /**
    * Remember the camera on this device under this key (the map primitive's
    * `cameraKey`): the map opens where the user left it, and frames its pins
    * only on a first visit. Absent = every visit frames the pins.

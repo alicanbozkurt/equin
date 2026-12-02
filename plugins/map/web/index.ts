@@ -16,6 +16,9 @@ export type {
   MapPinMarkFn,
   MapPinMarkInput,
   MapClusterMarkFn,
+  MapFix,
+  MapLocate,
+  MapLocateState,
 } from "./slots";
 export { MapView } from "./components/map-view";
 export { MapChrome } from "./components/map-chrome";

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   APIProvider,
   ControlPosition,
@@ -7,18 +8,26 @@ import {
   Polygon,
   Polyline,
   useMap,
+  useMapsLibrary,
   type PolylineProps,
 } from "@vis.gl/react-google-maps";
 import { ForeignDomHost } from "@plugins/reports/plugins/render-loop/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
-import { useTransitionHold } from "@plugins/primitives/plugins/css/plugins/motion/web";
+import {
+  Presence,
+  useTransitionHold,
+} from "@plugins/primitives/plugins/css/plugins/motion/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
-import { Inset } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { symbol } from "@plugins/ui/plugins/icons/core";
 import {
+  Inset,
+  Stack,
+} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
+import {
+  SINGLE_POINT_ZOOM,
   cameraFor,
   framingOverlays,
   overlayPositions,
@@ -26,13 +35,18 @@ import {
   viewFor,
   type CameraRest,
   type CameraView,
+  type LatLng,
   type MapArea,
   type MapOverlay,
   type MapPadding,
   type MapPath,
   type MapPin,
 } from "@plugins/map/core";
-import { MapChrome, type MapRendererProps } from "@plugins/map/web";
+import {
+  MapChrome,
+  type MapLocate,
+  type MapRendererProps,
+} from "@plugins/map/web";
 import {
   MapIdRasterNotice,
   MapsMapAccessAction,
@@ -48,6 +62,7 @@ import {
 import { MapErrorCard } from "./map-error-card";
 import { GOOGLE_COLOR_SCHEME, GOOGLE_TILES } from "../internal/tiles";
 import { PinCanvas } from "./pin-canvas";
+import { createPinOverlay } from "./overlay-pin";
 import { flyCamera } from "../internal/fly-camera";
 import { attachWheelZoom } from "../internal/wheel-zoom";
 import { useConfig } from "@plugins/config_v2/web";
@@ -70,6 +85,9 @@ const DEFAULT_STROKE_PX = 3;
 /** Opacity of an area's fill under its outline. */
 const AREA_FILL_OPACITY = 0.15;
 const fitIcon = symbol("fit-screen");
+const locateIcon = symbol("my-location");
+const locatingIcon = symbol("location-searching");
+const locateOffIcon = symbol("location-disabled");
 
 /**
  * The Google Maps renderer. Reads the browser config itself rather than taking
@@ -126,6 +144,8 @@ function GoogleMapCanvas({
   focusId,
   fitPadding,
   pick,
+  onHold,
+  locate,
   initialCamera,
   onCameraRest,
   fitRequest,
@@ -233,11 +253,15 @@ function GoogleMapCanvas({
               fitPadding={fitPadding}
             />
           )}
-          <FitControl
+          <MapControls
             overlays={framed}
             fitPadding={fitPadding}
             fitRequest={fitRequest}
+            locate={locate}
           />
+          {locate?.state.kind === "located" ? (
+            <HereDot position={locate.state.fix.position} />
+          ) : null}
           {mapId === null ? null : <RasterNotice />}
           <WheelZoom />
           <FocusCamera
@@ -265,6 +289,7 @@ function GoogleMapCanvas({
             onActivate={onActivate}
             fitPadding={fitBoundsPadding(fitPadding)}
             picking={pick !== undefined}
+            {...(onHold === undefined ? {} : { onHold })}
           />
         </GoogleMap>
       </APIProvider>
@@ -467,32 +492,42 @@ function FitCamera({
 }
 
 /**
- * The map's Fit button, beside Google's own camera controls (bottom right,
+ * The map's own buttons, beside Google's camera controls (bottom right,
  * lifted over a sheet covering the bottom edge — `fitPadding.bottom`):
- * flies to frame every overlay showing now, in the area the chrome leaves
- * uncovered — zooming out, gliding and zooming back in, never a jump. A
- * second click restarts the flight from wherever it is. Disabled while there
- * is nothing to frame. A change of `fitRequest` (never its first value) is the
- * same click, made by the caller.
+ *
+ * - **Locate me** (when the host offers it): asks where the device is and
+ *   flies there, keeping the zoom unless it is further out than street level;
+ *   each later `centerRequest` flies there again.
+ * - **Fit**: flies to frame every overlay showing now, in the area the chrome
+ *   leaves uncovered — zooming out, gliding and zooming back in, never a
+ *   jump. Disabled while there is nothing to frame. A change of `fitRequest`
+ *   (never its first value) is the same click, made by the caller.
+ *
+ * A press restarts the flight from wherever it is: both share one flight.
  */
-function FitControl({
+function MapControls({
   overlays,
   fitPadding,
   fitRequest,
+  locate,
 }: {
   overlays: readonly MapOverlay[];
   fitPadding: MapPadding;
   fitRequest: number | undefined;
+  locate: MapLocate | undefined;
 }) {
   const map = useMap();
   const stopFlight = useRef<(() => void) | null>(null);
   useEffect(() => () => stopFlight.current?.(), []);
+  const fly = (view: CameraView) => {
+    if (map === null) return;
+    stopFlight.current?.();
+    stopFlight.current = flyCamera(map, view);
+  };
   const fit = () => {
     if (map === null) return;
     const view = frameView(map, overlays, fitPadding);
-    if (view === null) return;
-    stopFlight.current?.();
-    stopFlight.current = flyCamera(map, view);
+    if (view !== null) fly(view);
   };
   const latestFit = useLatestRef(fit);
   // The request seen last: the mount's value is not a request.
@@ -502,15 +537,44 @@ function FitControl({
     seenRequest.current = fitRequest;
     latestFit.current();
   }, [fitRequest, latestFit]);
+
+  /** Flies to the fix; false when there is no map or no fix to fly to yet. */
+  const goHere = (): boolean => {
+    if (map === null || locate?.state.kind !== "located") return false;
+    const div = map.getDiv();
+    fly(
+      viewFor(
+        {
+          kind: "point",
+          center: locate.state.fix.position,
+          zoom: Math.max(map.getZoom() ?? 0, SINGLE_POINT_ZOOM),
+        },
+        { width: div.clientWidth, height: div.clientHeight },
+        fitPadding,
+        MAX_LOCATE_ZOOM,
+      ),
+    );
+    return true;
+  };
+  const latestGoHere = useLatestRef(goHere);
+  const centerRequest = locate?.centerRequest;
+  const seenCenter = useRef(centerRequest);
+  // A request is seen only once it flew: one made before the map is ready
+  // flies when it is.
+  useEffect(() => {
+    if (centerRequest === seenCenter.current) return;
+    if (latestGoHere.current()) seenCenter.current = centerRequest;
+  }, [centerRequest, latestGoHere, map]);
+
   return (
     <MapControl position={ControlPosition.RIGHT_BOTTOM}>
       {/* Over the tiles, so in the map's chrome theme (light over Google's
-          light tiles, whatever the app's scheme). The inset keeps the button
+          light tiles, whatever the app's scheme). The inset keeps the buttons
           off the map's edge, as Google's own controls sit. */}
       <MapChrome>
         {/* Lifted over what covers the map's bottom edge (a sheet of results
-            standing on it: `fitPadding.bottom`), so the button stays in the
-            part of the map the user sees — and follows the sheet as it
+            standing on it: `fitPadding.bottom`), so the buttons stay in the
+            part of the map the user sees — and follow the sheet as it
             settles. */}
         <div
           style={{
@@ -519,21 +583,101 @@ function FitControl({
           }}
         >
           <Inset pad="sm">
-            <Surface level="overlay">
-              <IconButton
-                icon={fitIcon}
-                label="Fit to the map's places"
-                tooltipSide="left"
-                disabled={map === null || overlays.length === 0}
-                onClick={fit}
-              />
-            </Surface>
+            <Stack gap="sm">
+              <Presence>
+                {locate === undefined ? null : (
+                  <Surface key="locate" level="overlay">
+                    <LocateButton locate={locate} />
+                  </Surface>
+                )}
+              </Presence>
+              <Surface level="overlay">
+                <IconButton
+                  icon={fitIcon}
+                  label="Fit to the map's places"
+                  tooltipSide="left"
+                  disabled={map === null || overlays.length === 0}
+                  onClick={fit}
+                />
+              </Surface>
+            </Stack>
           </Inset>
         </div>
       </MapChrome>
     </MapControl>
   );
 }
+
+/** The locate-me button: its icon and words say where the control stands. */
+function LocateButton({ locate }: { locate: MapLocate }) {
+  const { state } = locate;
+  const [icon, label] = ((): [IconRef, string] => {
+    switch (state.kind) {
+      case "off":
+        return [locateIcon, "Show where you are"];
+      case "locating":
+        return [locatingIcon, "Finding where you are…"];
+      case "located":
+        return [locateIcon, "Center on where you are"];
+      case "denied":
+        return [
+          locateOffIcon,
+          "Location is blocked for this site — allow it in the browser's site settings, then try again",
+        ];
+      case "failed":
+        return [locateOffIcon, `${state.reason} Try again`];
+    }
+  })();
+  return (
+    <IconButton
+      icon={icon}
+      label={label}
+      tooltipSide="left"
+      active={state.kind === "located"}
+      onClick={locate.locate}
+    />
+  );
+}
+
+/**
+ * Where the device is: a dot on the map, drawn in the map's chrome theme
+ * (its primary over a white ring). Never a target: a press through it lands
+ * on the map.
+ */
+function HereDot({ position }: { position: LatLng }) {
+  const map = useMap();
+  const maps = useMapsLibrary("maps");
+  const overlay = useMemo(
+    () => (maps === null ? null : createPinOverlay(maps, { inert: true })),
+    [maps],
+  );
+  useEffect(() => {
+    if (overlay === null || map === null) return;
+    overlay.anchorAt({ x: HERE_DOT_PX / 2, y: HERE_DOT_PX / 2 });
+    overlay.setMap(map);
+    return () => overlay.setMap(null);
+  }, [overlay, map]);
+  useEffect(() => {
+    overlay?.moveTo(position);
+  }, [overlay, position]);
+  if (overlay === null) return null;
+  return createPortal(
+    <MapChrome>
+      <div
+        aria-label="You are here"
+        role="img"
+        className="rounded-full border-[3px] border-white bg-primary shadow-md ring-8 ring-primary/20"
+        style={{ width: HERE_DOT_PX, height: HERE_DOT_PX }}
+      />
+    </MapChrome>,
+    overlay.container,
+  );
+}
+
+/** The "you are here" dot's size, px. */
+const HERE_DOT_PX = 20;
+/** Furthest a locate flight zooms in. */
+const MAX_LOCATE_ZOOM = 21;
 
 /** Furthest a framing zooms in on several overlays close together. */
 const MAX_FIT_ZOOM = 18;

@@ -174,7 +174,7 @@ function stopPropagation(e: Event) {
   e.stopPropagation();
 }
 
-interface PinOverlay extends google.maps.OverlayView {
+export interface PinOverlay extends google.maps.OverlayView {
   /** The element the pin's content is portalled into. */
   readonly container: HTMLDivElement;
   moveTo(position: LatLng): void;
@@ -190,8 +190,14 @@ interface PinOverlay extends google.maps.OverlayView {
 /**
  * Built per map library because `OverlayView` only exists once the Maps script
  * has loaded — a module-level subclass would throw at import.
+ *
+ * `inert`: content that is never a target (a "you are here" dot) — every
+ * press passes through it to the map, which keeps its pans and holds.
  */
-function createPinOverlay(maps: google.maps.MapsLibrary): PinOverlay {
+export function createPinOverlay(
+  maps: google.maps.MapsLibrary,
+  { inert = false }: { inert?: boolean } = {},
+): PinOverlay {
   class Overlay extends maps.OverlayView implements PinOverlay {
     readonly container = document.createElement("div");
     private position: LatLng | null = null;
@@ -201,6 +207,10 @@ function createPinOverlay(maps: google.maps.MapsLibrary): PinOverlay {
     constructor() {
       super();
       this.container.style.position = "absolute";
+      if (inert) {
+        this.container.style.pointerEvents = "none";
+        return;
+      }
       for (const type of PIN_OWNED_EVENTS) {
         this.container.addEventListener(type, stopPropagation);
       }

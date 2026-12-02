@@ -67,9 +67,11 @@ import { useClickAway } from "../internal/use-click-away";
 import { useCoveredEdges } from "../internal/use-covered-edges";
 import {
   SAVED_PLACE_PIN_TYPE,
+  fallbackIcon,
   placeVisual,
   type SavedPinVisual,
 } from "../internal/place-visual";
+import { placeColors } from "../internal/pin-paint";
 import {
   PAGE_ITEM_PIN_TYPE,
   blockIdOfPin,
@@ -105,7 +107,13 @@ import {
   PageOverlayPanel,
   type PageOverlayRead,
 } from "./page-overlay-panel";
-import { PinPickBar, dropName, type PinPick } from "./pin-pick-bar";
+import {
+  PinPickBar,
+  SPOT_FALLBACK_NAME,
+  dropName,
+  spotName,
+  type PinPick,
+} from "./pin-pick-bar";
 import { TagSidebar } from "./tag-sidebar";
 import { PlacesPhoneChrome, type PhoneCover } from "./places-phone";
 
@@ -549,8 +557,23 @@ function PlacesSurface({
         frame: false,
       });
     }
+    // A spot held on the map, not saved yet: drawn as the custom place it
+    // will become (no tags: neutral), where the finger held.
+    if (pinPick?.kind === "spot") {
+      pins.push({
+        kind: "pin",
+        id: HELD_SPOT_PIN_ID,
+        position: pinPick.at,
+        pinType: SAVED_PLACE_PIN_TYPE,
+        label:
+          pinPick.name.trim() === "" ? SPOT_FALLBACK_NAME : pinPick.name.trim(),
+        data: HELD_SPOT_VISUAL,
+        rank: 3,
+        frame: false,
+      });
+    }
     return pins;
-  }, [askPicks, googleHits, savedByGoogleId, pageItems, pagePins]);
+  }, [askPicks, googleHits, savedByGoogleId, pageItems, pagePins, pinPick]);
   const keepIds = useMemo(
     (): ReadonlySet<string> =>
       new Set([
@@ -655,6 +678,42 @@ function PlacesSurface({
     };
   }, [pinPick, createCustomPlace, updatePlace, claim]);
 
+  // A hold on the map (a long-press, a right-click) off every pin: a spot to
+  // name and save, the card and search out of the way. Held again elsewhere,
+  // the spot moves and keeps its name.
+  const onHold = useEventCallback((at: LatLng) => {
+    claim();
+    setSearchOpen(false);
+    setDetail(null);
+    setSelectedId(null);
+    setPinPick({
+      kind: "spot",
+      at,
+      name: pinPick?.kind === "spot" ? pinPick.name : "",
+    });
+  });
+  // Saves the held spot (as Want to go: the server tags a custom place so).
+  // One save at a time; once it lands, the bar closes unless the spot moved
+  // meanwhile (a new hold), and the new place is selected.
+  const savingSpot = useRef(false);
+  const saveSpot = async () => {
+    if (pinPick?.kind !== "spot" || savingSpot.current) return;
+    const spot = pinPick;
+    savingSpot.current = true;
+    const place = await createCustomPlace({
+      body: { name: spotName(spot), ...spot.at },
+    }).finally(() => {
+      savingSpot.current = false;
+    });
+    setPinPick((p) => (p === spot ? null : p));
+    setSelectedId(place.id);
+  };
+  // Opening something else (a pin, a row, a result) lets a held spot go: its
+  // bar would otherwise keep the card hidden.
+  const releaseSpot = () => {
+    if (pinPick?.kind === "spot") setPinPick(null);
+  };
+
   useSurfaceShortcuts(
     useMemo(
       () => [
@@ -683,6 +742,7 @@ function PlacesSurface({
   );
 
   function openPlace(place: Place) {
+    releaseSpot();
     claim();
     setSearchOpen(false);
     setDetail(null);
@@ -698,6 +758,7 @@ function PlacesSurface({
     }
     const detailed = detailedHit(hit);
     if (detailed === null) return;
+    releaseSpot();
     claim();
     setSearchOpen(false);
     setSelectedId(null);
@@ -710,6 +771,7 @@ function PlacesSurface({
       openPlace(item.saved);
       return;
     }
+    releaseSpot();
     claim();
     setSearchOpen(false);
     setSelectedId(null);
@@ -775,6 +837,10 @@ function PlacesSurface({
         ...(openedOnPage ? { cameraOpen: "framed" as const } : {}),
         ...(layered ? { focusIds } : {}),
         ...(pick === undefined ? {} : { pick }),
+        // Not while dropping or moving a pin by pick mode: the browser's menu
+        // stays as it is then.
+        ...(pinPick === null || pinPick.kind === "spot" ? { onHold } : {}),
+        locate: true,
         keep: keepIds,
         overlays: {
           items: ghostPins,
@@ -796,6 +862,8 @@ function PlacesSurface({
       focusIds,
       fitPadding,
       pick,
+      onHold,
+      pinPick,
       keepIds,
       ghostPins,
       ghostHover,
@@ -1172,6 +1240,7 @@ function PlacesSurface({
         viewOptions={viewOptions}
         onRowActivate={(p) => {
           // Selecting another place swaps the card; it is not a click away.
+          releaseSpot();
           claim();
           setDetail(null);
           setSelectedId(p.id);
@@ -1244,10 +1313,26 @@ function PlacesSurface({
       )}
       <Presence>
         {pinPick !== null ? (
-          <Pin key="pin-pick" to="bottom" offset="lg" layer="float">
+          <Pin
+            key="pin-pick"
+            to={phone ? "top" : "bottom"}
+            offset="lg"
+            layer="float"
+          >
+            {/* On a phone: under the chips — the sheet and the ⋯ button
+                stand on the bottom edge, and the keyboard rises there. */}
             <PinPickBar
+              phone={phone}
+              topInset={phone ? phoneCover.top : 0}
               pick={pinPick}
-              onNameChange={(name) => setPinPick({ kind: "drop", name })}
+              onNameChange={(name) =>
+                setPinPick(
+                  pinPick.kind === "spot"
+                    ? { ...pinPick, name }
+                    : { kind: "drop", name },
+                )
+              }
+              onSaveSpot={saveSpot}
               onCancel={() => setPinPick(null)}
             />
           </Pin>
@@ -1256,3 +1341,19 @@ function PlacesSurface({
     </div>
   );
 }
+
+/** The overlay id of the spot held on the map, before it is saved. */
+const HELD_SPOT_PIN_ID = "places.held-spot";
+
+/** How a held spot is drawn: exactly the custom place Save makes (Want to go, no other tag). */
+const HELD_SPOT_VISUAL: SavedPinVisual = (() => {
+  const colors = placeColors([], false);
+  return {
+    colors,
+    mainColor: colors[0]!,
+    want: true,
+    been: false,
+    icon: fallbackIcon,
+    ownIcon: false,
+  };
+})();

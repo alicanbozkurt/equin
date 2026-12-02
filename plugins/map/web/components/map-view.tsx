@@ -49,6 +49,7 @@ import { defaultPinMark } from "./default-pin";
 import { defaultClusterMark } from "./default-cluster";
 import { MarkHostProvider, useMapMarkEnv } from "./mark-env";
 import { MapChrome, MapTilesProvider } from "./map-chrome";
+import { useLocate } from "../internal/use-locate";
 
 /** A renderer as the slot hands it back: `component` sealed, everything else readable. */
 type RendererItem = ReturnType<typeof GeoMap.Renderer.useContributions>[number];
@@ -119,6 +120,21 @@ export interface MapViewProps {
    * pin, move one). Absent = clicking the map does nothing.
    */
   pick?: (position: LatLng) => void;
+  /**
+   * A hold on the map itself (not a pin) — a right-click, or a finger's
+   * long-press — reports the spot it landed on, and the browser's own menu
+   * stays shut there. How a caller offers "something here" (Places: add a
+   * place at the spot). Ignored while {@link pick} is set. Absent = the
+   * map's context menu is left alone.
+   */
+  onHold?: (position: LatLng) => void;
+  /**
+   * Offer a locate-me button (beside the Fit control): a press asks the
+   * browser where the device is, draws a dot there and flies the camera to
+   * it (into the area {@link fitPadding} leaves uncovered); later presses
+   * re-centre. Nothing is asked before the first press. Default: off.
+   */
+  locate?: boolean;
   /**
    * Remembers the camera on this device under this key: the map opens where
    * the user last left it (centre and zoom), and frames the overlays only on
@@ -240,6 +256,8 @@ export function MapView({
   focusId = null,
   fitPadding = NO_MAP_PADDING,
   pick,
+  onHold,
+  locate: offersLocate = false,
   cameraKey,
   cameraOpen = "remembered",
   opening = "all",
@@ -252,6 +270,7 @@ export function MapView({
   // No hover on a touch screen to reveal a pin's name: names show at rest
   // from street zoom instead.
   const namesFromZoom = useIsTouch() ? NAMES_AT_REST_ZOOM : null;
+  const locate = useLocate(offersLocate);
   const { initialCamera, remember } = useRememberedCamera(
     cameraKey,
     cameraOpen,
@@ -313,6 +332,8 @@ export function MapView({
     focusId,
     fitPadding,
     ...(pick === undefined ? {} : { pick }),
+    ...(onHold === undefined ? {} : { onHold }),
+    ...(locate === null ? {} : { locate }),
     ...(initialCamera === null ? {} : { initialCamera }),
     ...(onCameraRest === undefined ? {} : { onCameraRest }),
     ...(fitRequest === undefined ? {} : { fitRequest }),

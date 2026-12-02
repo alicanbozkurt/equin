@@ -95,6 +95,24 @@ export interface MapRendererProps {
    */
   pick?: (position: LatLng) => void;
   /**
+   * A hold on the map itself (not a pin, not a control) at a spot: the
+   * `contextmenu` there — a right-click, or a finger's long-press (the
+   * gestures primitive's one context-menu path). The renderer takes the event
+   * (`preventDefault`: no browser menu, the hold feedback's tick) and reports
+   * where it landed. Not while {@link pick} is set. Absent = the map's
+   * `contextmenu` is left alone.
+   */
+  onHold?: (position: LatLng) => void;
+  /**
+   * The locate-me control, when the host offers one: the renderer draws its
+   * button (beside its Fit control) from `state`, calls `locate` on a press,
+   * draws a dot where the device is while `state` has a fix, and flies the
+   * camera there — into the area {@link fitPadding} leaves uncovered — each
+   * time `centerRequest` changes (never its value at mount). Absent = no
+   * control.
+   */
+  locate?: MapLocate;
+  /**
    * Where the camera opens — a view the user left, restored. Read once, at
    * mount: when set, the renderer opens there and never makes its one framing
    * of the overlays (the Fit control still frames on demand). Absent: the
@@ -290,3 +308,32 @@ export const GeoMap = {
     fallbackIs: "stand-in",
   }),
 };
+
+/** Where the device is: a position and how far off it may be. */
+export interface MapFix {
+  position: LatLng;
+  /** The radius, in metres, the device is within (the browser's `accuracy`). */
+  accuracyM: number;
+}
+
+/**
+ * Where the locate-me control stands. `off`: never pressed (no location asked
+ * for yet). `locating`: asked, no fix yet. `located`: the latest fix, kept
+ * up to date while the map is mounted. `denied`: the browser refused (the
+ * user, or the site's permission). `failed`: no fix could be had, in words.
+ */
+export type MapLocateState =
+  | { kind: "off" }
+  | { kind: "locating" }
+  | { kind: "located"; fix: MapFix }
+  | { kind: "denied" }
+  | { kind: "failed"; reason: string };
+
+/** The host's locate-me control, handed to the renderer (`MapRendererProps.locate`). */
+export interface MapLocate {
+  state: MapLocateState;
+  /** The control was pressed: find the device (or ask again), then centre on it. */
+  locate: () => void;
+  /** Changes each time the camera should go to the fix (a press with a fix, the first fix after a press). */
+  centerRequest: number;
+}

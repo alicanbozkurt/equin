@@ -47318,7 +47318,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exports (types):
       - `MapClusterMarkFn`
       - `MapClusterProps`
+      - `MapFix`
       - `MapLabelProps`
+      - `MapLocate`
+      - `MapLocateState`
       - `MapMarkEnv`
       - `MapPinMarkFn`
       - `MapPinMarkInput`
@@ -47430,17 +47433,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GeoMap.Renderer` "Google Maps" → `LazyBoundary`
           - `ExternalHosts.Declare` "maps.googleapis.com, maps.gstatic.com, mapsresources-pa.googleapis.com, fonts.googleapis.com, fonts.gstatic.com"
           - `LiveMapSetup.MapIdPreview` → `MapIdPreview`
-        - Uses: 29 symbols — full list in [`plugins/map/plugins/google/REFERENCE.md`](../plugins/map/plugins/google/REFERENCE.md)
+        - Uses: 31 symbols — full list in [`plugins/map/plugins/google/REFERENCE.md`](../plugins/map/plugins/google/REFERENCE.md)
           - `integrations/google-maps` ×5
-          - `map` ×4
+          - `map` ×5
           - `map/pin-layer` ×3
           - `config_v2` ×2
+          - `primitives/css/motion` ×2
           - `primitives/css/spacing` ×2
           - `framework/browser-server.ExternalHosts`
           - `infra/launcher/gateway-port.usePagePort`
           - `integrations/google-maps/browser-config.useMapsBrowserConfig`
           - `primitives/css/center.Center`
-          - `primitives/css/motion.useTransitionHold`
           - `primitives/css/surface.Surface`
           - `primitives/css/text.Text`
           - `primitives/dom/render-mode.useBrowserValue`
@@ -47453,7 +47456,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes: `ConfigV2.Register` "config"
         - Uses: `config_v2.ConfigV2`
       - Cross-plugin:
-        - Uses tokens: `ui/tokens/density --space-md`
+        - Uses tokens:
+          - `ui/tokens/color-palette --primary`
+          - `ui/tokens/density --space-md`
+          - `ui/tokens/shadow --shadow-md`
     - **`pin-layer`** — The map's pin layer, vendor-neutral: PinLayer holds every pin at rest as a scene of marks and draws a frame from a projection — one sprite per pin on one surface (marks rasterized once per look, a new scene swapped in whole once its sprites are ready), texts beside or inside marks in map-label paint, and hit testing from the last frame's boxes; drawing goes through the PinPainter seam (createCanvas2dPainter today). A renderer hosts it on its map and lifts only the pins being interacted with into the DOM.
       - Web:
         - Uses:
@@ -74648,7 +74654,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 582 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 583 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×132
               - `conversations` ×92
               - `primitives` ×87
@@ -74674,6 +74680,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `code-explorer` ×2
               - `config_v2` ×2
               - `integrations` ×2
+              - `map` ×2
               - `music` ×2
               - `screenshot` ×2
               - `search` ×2
@@ -74681,7 +74688,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database/query-deadline`
               - `framework/web-core`
               - `layouts/miller`
-              - `map`
               - `media/player`
               - `network/live/live-state`
               - `release/runs-arm`
@@ -75197,19 +75203,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ShadowParamsSchema`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --popover`
-            - Tokens used by: 61 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
+            - Tokens used by: 62 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
               - `apps` ×24
               - `primitives` ×13
               - `ui` ×5
               - `framework` ×4
               - `page` ×3
               - `apps-core` ×2
+              - `map` ×2
               - `screenshot` ×2
               - `tasks` ×2
               - `conversations/conversation-view/jsonl-viewer/tool-call/task-tools`
               - `database/migrations`
               - `hints`
-              - `map`
               - `media/player`
               - `network/live/resource-runtime`
             - Imported by:

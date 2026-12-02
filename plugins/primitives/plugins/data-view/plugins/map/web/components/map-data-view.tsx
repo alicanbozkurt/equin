@@ -181,6 +181,8 @@ export function MapDataView(props: DataViewRenderProps<unknown>): ReactNode {
         focusId={selected}
         fitPadding={options.fitPadding}
         {...(options.pick === undefined ? {} : { pick: options.pick })}
+        {...(options.onHold === undefined ? {} : { onHold: options.onHold })}
+        {...(options.locate === undefined ? {} : { locate: options.locate })}
         {...(options.cameraKey === undefined
           ? {}
           : { cameraKey: options.cameraKey })}

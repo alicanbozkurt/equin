@@ -85,6 +85,23 @@ Plain data, no React:
   reports where it landed. It is how a caller asks "where?" (Places drops and
   moves custom pins with it). The overlay change a pick leads to does not
   re-frame the map: it lands where the user just clicked.
+- `onHold` (optional `(position: LatLng) => void`): a **hold** on the map
+  itself — a right-click, or a finger's long-press, which the gestures
+  primitive turns into the same `contextmenu` — off every pin and every
+  control, reports the spot. The renderer takes the event (`preventDefault`:
+  no browser menu there, and the hold feedback's tick on a phone). Ignored
+  while `pick` is set. How a caller offers "something here" (Places: name and
+  save a dropped pin).
+- `locate` (optional, default off): a **locate-me** button above the Fit
+  control. Nothing is asked of the browser before the first press (host:
+  `web/internal/use-locate.ts`, the browser's `watchPosition` — a push, no
+  polling — for as long as the map is mounted); the renderer gets a
+  `MapLocate` (`state`: off / locating / located with its `MapFix` / denied /
+  failed with the browser's reason — each its own icon and words; `locate()`;
+  `centerRequest`), draws a "you are here" dot at the fix and flies there
+  (zoom kept unless further out than street level, into the uncovered area)
+  on the first fix after a press and on each press with a fix. A refusal
+  stops the watch; a press asks again.
 - `cameraKey` (optional) remembers the camera on this device
   (`kept-state`, no expiry): the map opens at the centre and zoom the
   user left it at, and frames the overlays only on a first visit. The
@@ -171,7 +188,7 @@ Plain data, no React:
   `renderPin(pin, state)`, `markPin(pin, scale)`, `onActivate`, `activeId`,
   `crowd`, `renderCluster(pins)`, `markCluster(pins)`, `focusId`,
   `fitPadding` — always set, zeros when nothing floats — and the optional
-  `pick`, `initialCamera`, `onCameraRest`, `fitRequest`, `focusIds` — a
+  `pick`, `onHold`, `locate`, `initialCamera`, `onCameraRest`, `fitRequest`, `focusIds` — a
   renderer frames `framingOverlays(overlays, focusIds)`). **A renderer never styles a pin**: it draws every pin at rest from
   its mark (`markPin` — the matched contribution's `mark`, via
   `GeoMap.Pin.useMatch()`, the same match `.Dispatch` renders) on ONE surface
@@ -257,7 +274,10 @@ The namespace is `GeoMap`, not `Map`, so it does not shadow the JS global.
   - Exports (types):
     - `MapClusterMarkFn`
     - `MapClusterProps`
+    - `MapFix`
     - `MapLabelProps`
+    - `MapLocate`
+    - `MapLocateState`
     - `MapMarkEnv`
     - `MapPinMarkFn`
     - `MapPinMarkInput`

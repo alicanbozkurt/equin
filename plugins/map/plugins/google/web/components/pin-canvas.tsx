@@ -48,6 +48,8 @@ interface PinCanvasProps {
   fitPadding: google.maps.Padding;
   /** Pick mode is on: a tap on the map picks, never activates a pin. */
   picking: boolean;
+  /** A hold (`contextmenu`) on the map itself, off every pin: where it landed. */
+  onHold?: MapRendererProps["onHold"];
 }
 
 /** A planned item with its mark — what one canvas sprite or lifted DOM pin is made of. */
@@ -82,6 +84,7 @@ export function PinCanvas({
   onActivate,
   fitPadding,
   picking,
+  onHold,
 }: PinCanvasProps) {
   const map = useMap();
   const maps = useMapsLibrary("maps");
@@ -309,6 +312,41 @@ export function PinCanvas({
     );
     return () => listener.remove();
   }, [host, map, latestRef]);
+
+  // A hold on the map — a right-click, or a finger's long-press (gestures
+  // dispatches it as a `contextmenu` at the press) — off every pin and every
+  // control: the caller's, at the spot. A lifted pin stops its own
+  // `contextmenu`; a pin at rest is found by the hit test.
+  const latestHold = useLatestRef({ onHold, picking });
+  useEffect(() => {
+    if (host === null || map === null) return;
+    const div = map.getDiv();
+    const onContextMenu = (e: MouseEvent) => {
+      const { onHold: hold, picking: isPicking } = latestHold.current;
+      if (hold === undefined || isPicking) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest("button, a, input, [role=button], .gmnoprint") !== null
+      ) {
+        return;
+      }
+      const rect = div.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (host.layer.hitTest(x, y) !== null) return;
+      // Before onAdd there is no projection (null, despite the typings).
+      const projection: google.maps.MapCanvasProjection | null =
+        host.overlay.getProjection();
+      const at = projection?.fromContainerPixelToLatLng(
+        new google.maps.Point(x, y),
+      );
+      if (at == null) return;
+      e.preventDefault();
+      hold({ lat: at.lat(), lng: at.lng() });
+    };
+    div.addEventListener("contextmenu", onContextMenu);
+    return () => div.removeEventListener("contextmenu", onContextMenu);
+  }, [host, map, latestHold]);
 
   // The pins on screen, for assistive tech and e2e: rebuilt at rest only, so a
   // zoom frame touches no DOM.

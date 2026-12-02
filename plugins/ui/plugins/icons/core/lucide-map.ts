@@ -269,6 +269,7 @@ export const LUCIDE_MAP = {
   "local-hospital": "hospital",
   "local-parking": "parking-square",
   "location-disabled": "locate-off",
+  "location-searching": "locate",
   "location-on": "map-pin",
   lock: "lock",
   "lock-open": "lock-open",

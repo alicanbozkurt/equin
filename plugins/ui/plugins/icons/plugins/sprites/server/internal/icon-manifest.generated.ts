@@ -241,6 +241,7 @@ export const ICON_MANIFEST: {
     "local-shipping",
     "location-disabled",
     "location-on",
+    "location-searching",
     "lock",
     "lock-open",
     "logout",

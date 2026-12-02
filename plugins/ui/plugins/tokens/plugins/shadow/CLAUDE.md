@@ -36,19 +36,19 @@ and a record's cover at rest / under the pointer, `shadow-cover` (`sm`) and
     - `ShadowParamsSchema`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --popover`
-  - Tokens used by: 61 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Tokens used by: 62 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×24
     - `primitives` ×13
     - `ui` ×5
     - `framework` ×4
     - `page` ×3
     - `apps-core` ×2
+    - `map` ×2
     - `screenshot` ×2
     - `tasks` ×2
     - `conversations/conversation-view/jsonl-viewer/tool-call/task-tools`
     - `database/migrations`
     - `hints`
-    - `map`
     - `media/player`
     - `network/live/resource-runtime`
   - Imported by:
