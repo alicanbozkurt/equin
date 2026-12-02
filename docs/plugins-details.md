@@ -8876,7 +8876,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-threads"
               - `ThreadItemActions` "triage" → `RowTriage`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 79 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 80 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×14
               - `primitives/css/ui-kit` ×9
               - `network/live/live-state` ×5
@@ -8884,13 +8884,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/compose` ×3
               - `apps/mail/facts` ×3
               - `config_v2` ×3
+              - `primitives/data-view/list` ×3
               - `apps/mail/reader` ×2
               - `infra/endpoints` ×2
               - `network/live` ×2
               - `primitives/css/fill` ×2
               - `primitives/css/row` ×2
               - `primitives/css/spacing` ×2
-              - `primitives/data-view/list` ×2
               - `tag-tree/picker` ×2
               - `apps/mail/cache.MailProviderChoice`
               - `apps/mail/provider.MailProviderConnect`

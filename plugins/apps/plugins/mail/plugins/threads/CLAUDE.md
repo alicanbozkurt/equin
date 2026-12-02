@@ -121,7 +121,10 @@ overlay start), as the prototype's `.pane` does.
   (`panes.tsx`: the same plus Mark as read / unread; Done, Delete and the
   rest open the next thread of the list — the one below, else above, through
   the list's stepper (`mailThreadsStepper`, the same step as j / k) — and
-  close the reader only when there is none, or the thread is not in the list), and the selection bar (DataView checkbox selection
+  close the reader only when there is none, or the thread is not in the list;
+  inside an open bundle, the bundle's next thread — `stepOffOpenThread`,
+  `web/internal/stepper.ts`). The row's own Done / Delete on the OPEN
+  thread's row steps the reader the same way (`RowTriage`), and the selection bar (DataView checkbox selection
   in the list view, `bar: "bottom"`: Done, Label, Mark as read, Delete or
   Restore).
 - **Opening marks read**: the thread pane marks its thread read once per
@@ -175,7 +178,7 @@ overlay start), as the prototype's `.pane` does.
     - `Pane.Register` "mail-threads"
     - `ThreadItemActions` "triage" → `RowTriage`
     - `MailSources` "Mail" → `ThreadsSource`
-  - Uses: 79 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 80 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×14
     - `primitives/css/ui-kit` ×9
     - `network/live/live-state` ×5
@@ -183,13 +186,13 @@ overlay start), as the prototype's `.pane` does.
     - `apps/mail/compose` ×3
     - `apps/mail/facts` ×3
     - `config_v2` ×3
+    - `primitives/data-view/list` ×3
     - `apps/mail/reader` ×2
     - `infra/endpoints` ×2
     - `network/live` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/row` ×2
     - `primitives/css/spacing` ×2
-    - `primitives/data-view/list` ×2
     - `tag-tree/picker` ×2
     - `apps/mail/cache.MailProviderChoice`
     - `apps/mail/provider.MailProviderConnect`

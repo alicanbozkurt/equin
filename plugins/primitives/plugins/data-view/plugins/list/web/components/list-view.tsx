@@ -577,6 +577,20 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       props.setExpanded(changes);
     },
   );
+  // Whether a fold row is open: by the view's expand map — or while a member
+  // is the selected row, which must be on screen to be seen, unless the user
+  // collapsed it under that selection: a press always toggles it.
+  const foldOpen = (entry: DataViewRowEntry<unknown>): boolean => {
+    const foldGroup = entry.foldGroup;
+    if (!foldGroup) return false;
+    const expandKey = foldGroupExpandKey(foldGroup.fieldId, foldGroup.valueKey);
+    return (
+      props.expanded?.[expandKey] === true ||
+      revealsSelection(reveal, expandKey, entry.children ?? [], (row) =>
+        props.rowKey(row, 0),
+      )
+    );
+  };
   // The rows as painted, per section: a `"between"` drop's gap is spelled by
   // the row above it, so the gap between two rows is one target and one line.
   const sequence = useMemo<RowDndSequence<unknown>>(
@@ -604,7 +618,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   // `revealKey`, a mounted row once the fold has laid it out.
   const [detailRevealKey, setDetailRevealKey] = useState<string | null>(null);
   const openNextDetail = useEventCallback((key: string): string | null => {
-    const order = stepOrder(sections, props.collapsedSections);
+    const order = stepOrder(sections, props.collapsedSections, foldOpen);
     const at = order.findIndex((r) => r.key === key);
     const next = at === -1 ? undefined : order[at + 1];
     if (next === undefined) return null;
@@ -636,6 +650,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     stepper: typeof options.stepKeys === "object" ? options.stepKeys : null,
     sections,
     collapsedSections: props.collapsedSections,
+    foldOpen,
     selectedRowId: props.selectedRowId,
     rowActivation,
   });
@@ -905,20 +920,6 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       reveal,
       rowKey: (row) => rowKeyOf(row, 0),
     });
-  // Whether a fold row is open: by the view's expand map — or while a member
-  // is the selected row, which must be on screen to be seen, unless the user
-  // collapsed it under that selection: a press always toggles it.
-  const foldOpen = (entry: DataViewRowEntry<unknown>): boolean => {
-    const foldGroup = entry.foldGroup;
-    if (!foldGroup) return false;
-    const expandKey = foldGroupExpandKey(foldGroup.fieldId, foldGroup.valueKey);
-    return (
-      props.expanded?.[expandKey] === true ||
-      revealsSelection(reveal, expandKey, entry.children ?? [], (row) =>
-        rowKeyOf(row, 0),
-      )
-    );
-  };
   const renderEntry = (
     entry: DataViewRowEntry<unknown>,
     group: string | null,

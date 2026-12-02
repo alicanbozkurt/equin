@@ -9,7 +9,7 @@ import { PLAIN_GESTURE } from "@plugins/primitives/plugins/link-gesture/core";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
 import { ThreadActions, useMailActions } from "./internal/actions";
 import { useListStepper } from "@plugins/primitives/plugins/data-view/plugins/list/web";
-import { mailThreadsStepper } from "./internal/stepper";
+import { mailThreadsStepper, stepOffOpenThread } from "./internal/stepper";
 import { rowOrStale, useLive } from "@plugins/network/plugins/live/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
@@ -129,14 +129,7 @@ function MailThreadPaneView() {
   const leave =
     close === null
       ? undefined
-      : () => {
-          if (stepper !== null) {
-            const down = stepper.step(1);
-            if (down === "stepped") return;
-            if (down === "end" && stepper.step(-1) === "stepped") return;
-          }
-          close(PLAIN_GESTURE);
-        };
+      : () => stepOffOpenThread(stepper, () => close(PLAIN_GESTURE));
   const act = (op: MailThreadOp) => {
     if (row === null) return;
     leave?.();

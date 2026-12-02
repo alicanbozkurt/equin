@@ -315,7 +315,9 @@ conditional hook.
   one answer). The Sessions tab: a visit opens onto its timeline.
 - `stepKeys?` — j / k run the row activation of the next / previous row as
   drawn (a collapsed section's rows, and those under it, skipped; attached
-  rows not stepped to) and reveal it in the list's nearest scroller
+  rows not stepped to; a fold row is not a row to step to, but an open one's
+  members are stepped through in place — the same `foldOpen` its drawing
+  reads) and reveal it in the list's nearest scroller
   (`use-step-keys.ts`). Needs a row activation (throws otherwise); none
   selected, j takes the first row. The keys belong to the list's root (a
   shortcuts region, pointer included): with two stepping lists on one

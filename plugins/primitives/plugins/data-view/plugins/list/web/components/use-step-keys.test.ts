@@ -18,6 +18,7 @@ describe("stepOrder", () => {
     const order = stepOrder(
       [section("a", ["1", "2"]), section("b", ["3"])],
       undefined,
+      () => false,
     );
     expect(order.map((r) => r.key)).toEqual(["1", "2", "3"]);
   });
@@ -25,6 +26,7 @@ describe("stepOrder", () => {
     const order = stepOrder(
       [section("a", ["1", "2"]), section("b", ["3"]), section("c", ["4"])],
       new Set(["b"]),
+      () => false,
     );
     expect(order.map((r) => r.key)).toEqual(["1", "2", "4"]);
   });
@@ -32,8 +34,42 @@ describe("stepOrder", () => {
     const order = stepOrder(
       [section("a", ["1"]), section("a/b", ["2"], "a"), section("c", ["3"])],
       new Set(["a"]),
+      () => false,
     );
     expect(order.map((r) => r.key)).toEqual(["3"]);
+  });
+});
+
+describe("stepOrder over fold rows", () => {
+  // A section holding a row, a fold row of two members, and a row.
+  const folded = (): DataViewSection<unknown> =>
+    ({
+      key: "d",
+      entries: [
+        { key: "1", row: { id: "1" } },
+        {
+          key: "\u0000fold:bundle:p",
+          row: { id: "b1" },
+          foldGroup: { fieldId: "bundle", valueKey: "p" },
+          children: [
+            { key: "b1", row: { id: "b1" } },
+            { key: "b2", row: { id: "b2" } },
+          ],
+        },
+        { key: "2", row: { id: "2" } },
+      ],
+    }) as unknown as DataViewSection<unknown>;
+  test("a closed fold row is skipped, members and all", () => {
+    const order = stepOrder([folded()], undefined, () => false);
+    expect(order.map((r) => r.key)).toEqual(["1", "2"]);
+  });
+  test("an open fold row's members are stepped through in place", () => {
+    const order = stepOrder([folded()], undefined, () => true);
+    expect(order.map((r) => r.key)).toEqual(["1", "b1", "b2", "2"]);
+    // Done on a bundle's thread opens the bundle's next one, then the row after it.
+    expect(stepTarget(order, "b1", 1)?.key).toBe("b2");
+    expect(stepTarget(order, "b2", 1)?.key).toBe("2");
+    expect(stepTarget(order, "b1", -1)?.key).toBe("1");
   });
 });
 

@@ -3,6 +3,7 @@ import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
 import {
   visibleSections,
   type DataViewRenderProps,
+  type DataViewRowEntry,
   type DataViewSection,
   type DataViewSectionPaging,
 } from "@plugins/primitives/plugins/data-view/core";
@@ -23,29 +24,32 @@ import { usePublishListStep } from "./list-stepper";
  * The rows a reader steps through, in the order drawn: a collapsed section's
  * rows are not drawn, nor those of a section under a collapsed one. Rows
  * attached under another row (`entry.children`) are not stepped to: they are
- * the parent's, opened from it.
+ * the parent's, opened from it. A fold row is no row to step to — but while
+ * it is open (`foldOpen`: the list's own answer, the expand map or the
+ * selection's reveal) its members are drawn under it, and are stepped
+ * through in place: Done on a bundle's thread opens the bundle's next one.
  */
 export function stepOrder(
   sections: readonly DataViewSection<unknown>[],
   collapsed: ReadonlySet<string> | undefined,
+  foldOpen: (entry: DataViewRowEntry<unknown>) => boolean,
 ): StepEntry[] {
-  return visibleSections(sections, collapsed).flatMap((s) =>
-    s.key !== null && collapsed?.has(s.key) === true
-      ? []
-      : // A fold row's members are opened from it, like attached rows.
-        s.entries.flatMap((e) =>
-          e.foldGroup
-            ? []
-            : [
-                {
-                  key: e.key,
-                  row: e.row,
-                  section: s.key,
-                  ...(s.paging === undefined ? {} : { paging: s.paging }),
-                },
-              ],
-        ),
-  );
+  return visibleSections(sections, collapsed).flatMap((s) => {
+    if (s.key !== null && collapsed?.has(s.key) === true) return [];
+    const at = (e: DataViewRowEntry<unknown>): StepEntry => ({
+      key: e.key,
+      row: e.row,
+      section: s.key,
+      ...(s.paging === undefined ? {} : { paging: s.paging }),
+    });
+    return s.entries.flatMap((e) =>
+      e.foldGroup
+        ? foldOpen(e)
+          ? (e.children ?? []).filter((m) => !m.foldGroup).map(at)
+          : []
+        : [at(e)],
+    );
+  });
 }
 
 /** One row a reader steps to, with the section it is drawn in. */
@@ -124,11 +128,14 @@ export function useStepKeys({
   root,
   sections,
   collapsedSections,
+  foldOpen,
   selectedRowId,
   rowActivation,
   stepper = null,
 }: {
   enabled: boolean;
+  /** Whether a fold row is drawn open (its members then step in place). */
+  foldOpen: (entry: DataViewRowEntry<unknown>) => boolean;
   stepper?: ListStepper | null;
   root: RefObject<HTMLElement | null>;
   sections: readonly DataViewSection<unknown>[];
@@ -143,7 +150,7 @@ export function useStepKeys({
   const [revealKey, setRevealKey] = useState<string | null>(null);
   const step = (delta: 1 | -1): ListStepResult => {
     const plan = stepPlan(
-      stepOrder(sections, collapsedSections),
+      stepOrder(sections, collapsedSections, foldOpen),
       selectedRowId,
       delta,
     );
@@ -168,7 +175,7 @@ export function useStepKeys({
   const publishedStep = useEventCallback((delta: 1 | -1): ListStepResult => {
     const drawn =
       selectedRowId !== undefined &&
-      stepOrder(sections, collapsedSections).some(
+      stepOrder(sections, collapsedSections, foldOpen).some(
         (r) => r.key === selectedRowId,
       );
     return drawn ? step(delta) : "end";
