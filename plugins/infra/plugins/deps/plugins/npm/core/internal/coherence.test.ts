@@ -5,8 +5,13 @@ import {
   unrangedSpecs,
   wrappersUndeclared,
 } from "./coherence";
-import { parseSpec } from "./spec";
-import { parseLock, type Declared } from "./workspace";
+import { exactAt, parseSpec, rangeAt } from "./spec";
+import {
+  installedVersions,
+  parseLock,
+  type Declared,
+  type Workspace,
+} from "./workspace";
 
 function declared(name: string, raw: string): Declared {
   return {
@@ -38,6 +43,91 @@ describe("parseSpec", () => {
     expect(parseSpec("latest").kind).toBe("other");
     expect(parseSpec(">=1").kind).toBe("other");
     expect(parseSpec("workspace:*").kind).toBe("workspace");
+  });
+
+  test("an npm alias of a range is a range of its target; of anything else, not", () => {
+    const alias = parseSpec(
+      "npm:@embedded-postgres/darwin-arm64@^18.7.0-beta.19",
+    );
+    expect(alias).toEqual({
+      kind: "alias",
+      of: "@embedded-postgres/darwin-arm64",
+      range: { kind: "range", op: "^", version: "18.7.0-beta.19" },
+    });
+    expect(parseSpec("npm:is-number@~6.0.0")).toEqual({
+      kind: "alias",
+      of: "is-number",
+      range: { kind: "range", op: "~", version: "6.0.0" },
+    });
+    expect(parseSpec("npm:is-number@6.0.0").kind).toBe("other");
+    expect(parseSpec("npm:is-number").kind).toBe("other");
+    expect(parseSpec("npm:@scope/x@latest").kind).toBe("other");
+  });
+
+  test("a move rewrites an alias's range and keeps its target", () => {
+    const alias = parseSpec("npm:@s/p@^18.1.0");
+    if (alias.kind !== "alias") throw new Error("not an alias");
+    expect(rangeAt(alias, "18.2.0")).toBe("npm:@s/p@^18.2.0");
+    expect(exactAt(alias, "18.2.0")).toBe("npm:@s/p@18.2.0");
+    const range = parseSpec("~1.0.0");
+    if (range.kind !== "range") throw new Error("not a range");
+    expect(rangeAt(range, "1.0.4")).toBe("~1.0.4");
+    expect(exactAt(range, "1.0.4")).toBe("1.0.4");
+  });
+});
+
+describe("installedVersions with an npm alias", () => {
+  const lockText = (aliasIdent: string) => `{
+    "lockfileVersion": 1,
+    "workspaces": { "": { "name": "root" }, },
+    "packages": {
+      "@s/p": ["@s/p@19.0.0", "", {}, "sha"],
+      "p-previous": ["${aliasIdent}", "", {}, "sha"],
+      "b/p-previous": ["@t/q@18.2.0", "", {}, "sha"],
+    },
+  }`;
+  const ws = (aliasIdent: string, extra: Declared[] = []): Workspace => ({
+    declared: [
+      declared("@s/p", "^19.0.0"),
+      declared("p-previous", "npm:@s/p@^18.2.0"),
+      ...extra,
+    ],
+    policies: [],
+    policyErrors: [],
+    lock: parseLock(lockText(aliasIdent)),
+  });
+
+  test("the alias is its own package, moved along its target's releases", () => {
+    expect(installedVersions(ws("@s/p@18.2.0"))).toEqual([
+      { name: "@s/p", current: "19.0.0", registry: "@s/p" },
+      { name: "p-previous", current: "18.2.0", registry: "@s/p" },
+    ]);
+  });
+
+  test("a lock installing another package under the alias throws", () => {
+    expect(() => installedVersions(ws("@other/p@18.2.0"))).toThrow(
+      /installs @other\/p as p-previous/,
+    );
+  });
+
+  test("one declared name aliasing two packages throws", () => {
+    expect(() =>
+      installedVersions(
+        ws("@s/p@18.2.0", [
+          {
+            ...declared("p-previous", "npm:@t/q@^18.2.0"),
+            manifest: "b/package.json",
+            workspace: "b",
+          },
+        ]),
+      ),
+    ).toThrow(/one declared name is one registry package/);
+  });
+
+  test("an alias is a copy of its own name, never a second copy of its target", () => {
+    const lock = parseLock(lockText("@s/p@18.2.0"));
+    expect([...lock.copies("@s/p")]).toEqual(["19.0.0"]);
+    expect([...lock.copies("p-previous")]).toEqual(["18.2.0"]);
   });
 });
 
@@ -217,6 +307,13 @@ describe("wrappersUndeclared", () => {
     expect(wrappersUndeclared(policies(false), deps)).toEqual([
       expect.stringContaining("@own/a"),
       expect.stringContaining("@own/b"),
+    ]);
+  });
+
+  test("an alias of a package in an own scope is ours too", () => {
+    const alias = declared("a-previous", "npm:@own/a@^0.9.0");
+    expect(wrappersUndeclared(policies(true), [...deps, alias])).toEqual([
+      expect.stringContaining("a-previous is in a scope we publish"),
     ]);
   });
 

@@ -145,9 +145,10 @@ function assertNotRoot(): void {
  * - A cluster of the declared major: the install main declares
  *   (`postgres-binaries`, see `daemon-binaries.ts`), falling back to the last
  *   one a start succeeded on.
- * - A cluster of an older major (main declared a new one; the data is not
- *   upgraded yet): the previous-major binaries main also declares — not
- *   declared yet, see {@link previousMajorBinaries}.
+ * - A cluster one major behind (main declared a new one; the data is not
+ *   upgraded yet): the previous-major binaries main also declares
+ *   (`postgres-binaries-previous`, see `daemon-binaries.ts`), with the same
+ *   fallback.
  */
 async function runOnBinaries(
   clusterMajor: number,
@@ -172,7 +173,8 @@ async function runOnBinaries(
     console.log(
       `pg: cluster on PostgreSQL ${clusterMajor}, upgrade to ${PG_MAJOR} pending`,
     );
-    await previousMajorBinaries(clusterMajor, start);
+    const { startOnPreviousBinaries } = await import("./daemon-binaries");
+    await startOnPreviousBinaries(start);
     return;
   }
   throw new Error(
@@ -187,29 +189,11 @@ async function runOnBinaries(
   );
 }
 
-/**
- * The seam for a cluster one major behind the declared one: start it on the
- * previous-major binaries main declares beside the current ones, so a reboot
- * between "a new major landed" and "the data was upgraded" comes up on the old
- * major instead of refusing. No such dependency is declared yet (it needs
- * infra/deps to hold two versions of one npm package, task-1796054206-hgme7y),
- * so today this refuses, saying so.
- */
-async function previousMajorBinaries(
-  clusterMajor: number,
-  _start: (binDir: string) => Promise<void>,
-): Promise<void> {
-  throw new Error(
-    `pg: the cluster is PostgreSQL ${clusterMajor}, its data not upgraded to ${PG_MAJOR} yet, and main declares no PostgreSQL ${clusterMajor} binaries to start it on meanwhile (task-1796054206-hgme7y). ` +
-      `Start it on PostgreSQL ${clusterMajor} binaries via ${envName("PG_BIN_DIR")}, or run the upgrade.`,
-  );
-}
-
 /** A reattach: the binaries the live postmaster runs become the fallback (none on a release). */
-async function markReattachedGood(): Promise<void> {
+async function markReattachedGood(clusterMajor: number): Promise<void> {
   if (readEnv("PG_BIN_DIR")) return;
   const { markReattachedBinariesGood } = await import("./daemon-binaries");
-  await markReattachedBinariesGood();
+  await markReattachedBinariesGood(clusterMajor);
 }
 
 // ─── major version ──────────────────────────────────────────
@@ -656,7 +640,7 @@ async function main(): Promise<void> {
       console.log(
         `pg: embedded PG already running (pid ${holder.pid}); reattaching`,
       );
-      await markReattachedGood();
+      await markReattachedGood(cluster.major);
       break;
     case "absent":
       await freshStart(cluster);

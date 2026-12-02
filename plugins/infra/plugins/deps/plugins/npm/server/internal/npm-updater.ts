@@ -21,6 +21,7 @@ import {
   installedVersions,
   planNpm,
   newestTag,
+  exactAt,
   rangeAt,
   readWorkspace,
   upstreamRows,
@@ -62,18 +63,23 @@ async function fetchPackument(name: string): Promise<Packument> {
   return { latest: doc["dist-tags"].latest, published };
 }
 
+/**
+ * Each declared package's packument, keyed by its declared name and fetched
+ * by the registry package it installs (an npm alias reads its target's
+ * releases), each registry package once.
+ */
 async function fetchAll(
-  names: readonly string[],
+  installed: readonly { name: string; registry: string }[],
 ): Promise<Map<string, Packument>> {
-  const out = new Map<string, Packument>();
-  const queue = [...names];
+  const byRegistry = new Map<string, Packument>();
+  const queue = [...new Set(installed.map((i) => i.registry))];
   const worker = async (): Promise<void> => {
     for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
-      out.set(name, await fetchPackument(name));
+      byRegistry.set(name, await fetchPackument(name));
     }
   };
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  return out;
+  return new Map(installed.map((i) => [i.name, byRegistry.get(i.registry)!]));
 }
 
 /** The tag names of `repo` (`git ls-remote`: no credentials, no API rate limit). */
@@ -167,7 +173,7 @@ async function planNow(
   }
   const installed = installedVersions(ws);
   const now = new Date();
-  const packuments = await fetchAll(installed.map((i) => i.name));
+  const packuments = await fetchAll(installed);
   const plan = planNpm({
     installed,
     packuments,
@@ -333,7 +339,7 @@ export const npmUpdater: Updater = {
   async apply(root, moves, log) {
     const ws = await workspaceAt(root);
     for (const { name, to } of moves) {
-      await rewriteSpecs(root, ws, name, () => to);
+      await rewriteSpecs(root, ws, name, (d) => exactAt(d.spec, to));
     }
     await bunInstall(root, log);
     const pinned = await workspaceAt(root);
@@ -343,7 +349,9 @@ export const npmUpdater: Updater = {
       );
       await rewriteSpecs(root, pinned, name, (d) => {
         const spec = original.get(d.manifest)?.spec;
-        return spec?.kind === "range" ? rangeAt(spec, to) : `^${to}`;
+        return spec?.kind === "range" || spec?.kind === "alias"
+          ? rangeAt(spec, to)
+          : `^${to}`;
       });
     }
     await bunInstall(root, log);

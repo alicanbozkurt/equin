@@ -3,7 +3,11 @@ import { cliExecContext } from "@plugins/infra/plugins/jobs/plugins/supervised-j
 import { markDaemonRunningGood } from "@plugins/infra/plugins/deps/deps";
 import { startDaemonOnDeclared } from "@plugins/infra/plugins/deps/plugins/daemon-binaries/deps";
 import { packageCopyDir } from "@plugins/infra/plugins/deps/plugins/package-copy/deps";
-import { postgresBinaries } from "@plugins/database/plugins/embedded/plugins/binaries/deps";
+import {
+  postgresBinaries,
+  postgresBinariesPrevious,
+} from "@plugins/database/plugins/embedded/plugins/binaries/deps";
+import { PG_MAJOR } from "../shared";
 
 /**
  * Start the cluster on the server binaries main declares (`postgres-binaries`,
@@ -23,14 +27,44 @@ import { postgresBinaries } from "@plugins/database/plugins/embedded/plugins/bin
 export async function startOnDeclaredBinaries(
   start: (binDir: string) => Promise<void>,
 ): Promise<void> {
-  await startDaemonOnDeclared(postgresBinaries, {
+  await startOn(postgresBinaries, start);
+}
+
+/**
+ * Start a cluster one major behind `PG_MAJOR` (its data not upgraded yet) on
+ * the previous-major binaries main declares beside the current ones
+ * (`postgres-binaries-previous`, an npm alias of `@embedded-postgres`), with
+ * the same fallback as {@link startOnDeclaredBinaries} under a holder of its
+ * own. `start` refuses binaries of another major than the cluster's, so a
+ * previous-major alias still on `PG_MAJOR` (before the first bump) fails
+ * loudly rather than opening the data dir.
+ */
+export async function startOnPreviousBinaries(
+  start: (binDir: string) => Promise<void>,
+): Promise<void> {
+  await startOn(postgresBinariesPrevious, start);
+}
+
+async function startOn(
+  dep: typeof postgresBinaries,
+  start: (binDir: string) => Promise<void>,
+): Promise<void> {
+  await startDaemonOnDeclared(dep, {
     exec: cliExecContext(),
     say: (line) => console.log(`pg: ${line}`),
     start: (ready) => start(join(packageCopyDir(ready), "native", "bin")),
   });
 }
 
-/** A reattached postmaster started fine on what it runs: make that the fallback. */
-export async function markReattachedBinariesGood(): Promise<void> {
-  await markDaemonRunningGood(postgresBinaries);
+/**
+ * A reattached postmaster started fine on what it runs: make that the
+ * fallback — of the dependency the cluster's major starts on (the current
+ * binaries for `PG_MAJOR`, the previous-major ones for a cluster behind).
+ */
+export async function markReattachedBinariesGood(
+  clusterMajor: number,
+): Promise<void> {
+  await markDaemonRunningGood(
+    clusterMajor === PG_MAJOR ? postgresBinaries : postgresBinariesPrevious,
+  );
 }

@@ -17,6 +17,7 @@ export const depsEntries: CollectedEntry[] = [
   { pluginPath: "apps/plugins/sonata/plugins/transcription", id: "apps.sonata.transcription", loader: () => import("@plugins/apps/plugins/sonata/plugins/transcription/deps"), dependsOn: [] },
   { pluginPath: "apps/plugins/website/plugins/promo-film", id: "apps.website.promo-film", loader: () => import("@plugins/apps/plugins/website/plugins/promo-film/deps"), dependsOn: [] },
   { pluginPath: "companions/plugins/menu-bar", id: "companions.menu-bar", loader: () => import("@plugins/companions/plugins/menu-bar/deps"), dependsOn: [] },
+  { pluginPath: "database/plugins/client-tools/plugins/binaries", id: "database.client-tools.binaries", loader: () => import("@plugins/database/plugins/client-tools/plugins/binaries/deps"), dependsOn: [] },
   { pluginPath: "database/plugins/embedded/plugins/binaries", id: "database.embedded.binaries", loader: () => import("@plugins/database/plugins/embedded/plugins/binaries/deps"), dependsOn: [] },
   { pluginPath: "database/plugins/pgbouncer/plugins/binary", id: "database.pgbouncer.binary", loader: () => import("@plugins/database/plugins/pgbouncer/plugins/binary/deps"), dependsOn: [] },
   { pluginPath: "framework/plugins/tooling/plugins/web-artifacts/plugins/blocker-scan", id: "framework.tooling.web-artifacts.blocker-scan", loader: () => import("@plugins/framework/plugins/tooling/plugins/web-artifacts/plugins/blocker-scan/deps"), dependsOn: [] },

@@ -3,7 +3,7 @@
 // `deps-npm:*` checks (core-only) and the updater share one reading of the
 // workspace. Never import it from `web/`.
 
-export { rangeAt } from "./internal/spec";
+export { exactAt, rangeAt } from "./internal/spec";
 export { patchTouchedFiles } from "./internal/patch-files";
 export type { Workspace } from "./internal/workspace";
 export {

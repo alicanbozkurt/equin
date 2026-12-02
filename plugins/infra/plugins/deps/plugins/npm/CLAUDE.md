@@ -32,6 +32,15 @@ self-publishing wrappers and the `awaiting` arm:
   `regen-generated` again, so `node_modules` and the generated files leave the
   candidate releases too. A group's moves share a `unit` (its first member), so
   the runner's narrowing never splits a group.
+- **npm aliases** (`"name": "npm:<package>@^x.y.z"`) are ranges too: two
+  majors of one package side by side (the embedded server's previous-major
+  binaries beside the current ones). The alias is its own dependency — its own
+  lock entry, groups and holds name it by the alias — moved along its target's
+  releases (the packument is fetched by the target), its spec rewritten as
+  `npm:<package>@^to`. An alias of a package in an `ownScopes` scope is ours, so
+  its group needs `wraps` too. One declared name is one registry package across
+  every manifest (`installedVersions` throws otherwise). An alias pinned to an
+  older major stays there by a hold of its own, reviewed like every hold.
 - Only **direct** dependencies are planned; a transitive one moves when its
   parent's new release asks for it.
 
@@ -159,6 +168,7 @@ functions in `core/internal/coherence.ts` over `readWorkspace(files)` (a check r
     - `Plan`
     - `Workspace`
   - Exports (values):
+    - `exactAt`
     - `groupProblems`
     - `installedVersions`
     - `newestTag`

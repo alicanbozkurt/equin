@@ -28,6 +28,8 @@ import {
 } from "./package-copy";
 
 const PKG = "@demo/native-thing";
+/** An npm alias of PKG: `"native-thing-previous": "npm:@demo/native-thing@^1.0.0"`. */
+const ALIAS = "native-thing-previous";
 const WORKSPACE = "workspaces/demo";
 
 let base: string;
@@ -35,35 +37,43 @@ let root: AppPath;
 let store: { cacheRoot: AppPath; locksRoot: AppPath };
 const exec = execContextForTests();
 
-/** bun.lock naming `version` (and an unrelated package at `other`). */
-function writeLock(version: string, other = "1.0.0"): void {
+/**
+ * bun.lock naming `version` (and an unrelated package at `other`), and PKG
+ * at `aliased` under ALIAS when given (an alias's key is its declared name,
+ * its ident the package it installs).
+ */
+function writeLock(version: string, other = "1.0.0", aliased?: string): void {
   const lock = {
     lockfileVersion: 1,
     workspaces: { "": { name: "root" }, [WORKSPACE]: { name: "demo" } },
     packages: {
       [PKG]: [`${PKG}@${version}`, "", {}, `sha512-${version}`],
       unrelated: [`unrelated@${other}`, "", {}, `sha512-${other}`],
+      ...(aliased === undefined
+        ? {}
+        : { [ALIAS]: [`${PKG}@${aliased}`, "", {}, `sha512-${aliased}`] }),
     },
   };
   writeFileSync(join(root, "bun.lock"), JSON.stringify(lock, null, 2));
 }
 
 /**
- * The package as bun lays it out: a store dir holding `version`, linked from
- * the workspace's node_modules.
+ * The package as bun lays it out: a store dir holding `name@version`, linked
+ * from the workspace's node_modules under `as` (an alias's declared name).
  */
-function installPackage(version: string): void {
-  const storeDir = join(base, "bun-store", `${PKG}@${version}`);
+function installPackage(version: string, as = PKG, name = PKG): void {
+  const storeDir = join(base, "bun-store", `${name}@${version}`);
+  rmSync(storeDir, { recursive: true, force: true });
   mkdirSync(join(storeDir, "native", "bin"), { recursive: true });
   writeFileSync(
     join(storeDir, "package.json"),
-    JSON.stringify({ name: PKG, version }),
+    JSON.stringify({ name, version }),
   );
   writeFileSync(join(storeDir, "native", "bin", "daemon"), "#!/bin/sh\n", {
     mode: 0o755,
   });
   symlinkSync("daemon", join(storeDir, "native", "bin", "daemon-alias"));
-  const link = join(root, WORKSPACE, "node_modules", PKG);
+  const link = join(root, WORKSPACE, "node_modules", as);
   rmSync(link, { force: true });
   mkdirSync(join(link, ".."), { recursive: true });
   symlinkSync(storeDir, link);
@@ -121,7 +131,7 @@ describe("npmPackageCopy", () => {
     writeLock("1.2.4");
     installPackage("1.2.3");
     expect(ensureDep(dep, exec, { store, root })).rejects.toThrow(
-      /holds @demo\/native-thing@1\.2\.3, but bun\.lock names 1\.2\.4/,
+      /holds @demo\/native-thing@1\.2\.3, but bun\.lock names @demo\/native-thing@1\.2\.4/,
     );
   });
 
@@ -151,6 +161,47 @@ describe("npmPackageCopy", () => {
     );
     const now = await readyNow(dep, { store, root });
     expect(now.kind === "failed" && now.message).toMatch(/depends on lib/);
+  });
+
+  describe("an npm alias", () => {
+    const aliasDep = defineDep({
+      id: "package-copy-alias-test",
+      owner: "infra/deps/package-copy",
+      description: "",
+      sizeHint: "",
+      source: npmPackageCopy({ workspace: WORKSPACE, package: () => ALIAS }),
+    });
+
+    test("copies the package the alias installs, beside the package's own version", async () => {
+      writeLock("2.0.0", "1.0.0", "1.4.0");
+      installPackage("2.0.0");
+      installPackage("1.4.0", ALIAS);
+      const ready = await ensureDep(aliasDep, exec, { store, root });
+      expect(await packageCopyVersion(ready)).toBe("1.4.0");
+      expect(
+        JSON.parse(
+          readFileSync(join(packageCopyDir(ready), "package.json"), "utf8"),
+        ).name,
+      ).toBe(PKG);
+      expect(await aliasDep.source.version?.declared(root)).toBe("1.4.0");
+    });
+
+    test("its identity moves with the alias's entry, not with the package's own", async () => {
+      writeLock("2.0.0", "1.0.0", "1.4.0");
+      const a = await aliasDep.source.identityInputs(root);
+      writeLock("2.0.1", "1.0.0", "1.4.0");
+      expect(await aliasDep.source.identityInputs(root)).toEqual(a);
+      writeLock("2.0.1", "1.0.0", "1.4.1");
+      expect(await aliasDep.source.identityInputs(root)).not.toEqual(a);
+    });
+
+    test("refuses node_modules holding another package under the alias", async () => {
+      writeLock("2.0.0", "1.0.0", "1.4.0");
+      installPackage("1.4.0", ALIAS, "@other/thing");
+      expect(ensureDep(aliasDep, exec, { store, root })).rejects.toThrow(
+        /holds @other\/thing@1\.4\.0, but bun\.lock names @demo\/native-thing@1\.4\.0/,
+      );
+    });
   });
 
   test("losing the copy reads as absent", async () => {

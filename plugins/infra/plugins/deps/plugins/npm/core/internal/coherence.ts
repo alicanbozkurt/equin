@@ -3,7 +3,7 @@
 // every lockstep group resolves to versions its members agree on.
 
 import { holdProblems } from "@plugins/infra/plugins/deps/plugins/hold/core";
-import { agreeKey } from "./spec";
+import { agreeKey, registryName } from "./spec";
 import { patternProblem } from "./upstream";
 import type { Declared, DeclaredPolicy, Lock, PolicyError } from "./workspace";
 
@@ -83,7 +83,8 @@ export function policyProblems(args: {
 /**
  * Dependencies in a scope we publish ourselves (the root's `ownScopes`) that
  * no group declares the upstream of (`wraps`): nothing would ever notice that
- * upstream shipping a release we have not wrapped.
+ * upstream shipping a release we have not wrapped. The scope is the registry
+ * package's — an npm alias of one of ours is ours, whatever it is named.
  */
 export function wrappersUndeclared(
   policies: readonly DeclaredPolicy[],
@@ -100,7 +101,8 @@ export function wrappersUndeclared(
   return declared
     .filter(
       (d) =>
-        scopes.some((s) => d.name.startsWith(`${s}/`)) && !wrapped.has(d.name),
+        scopes.some((s) => registryName(d.name, d.spec).startsWith(`${s}/`)) &&
+        !wrapped.has(d.name),
     )
     .map(
       (d) =>

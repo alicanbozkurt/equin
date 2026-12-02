@@ -2932,7 +2932,15 @@
         "@equin/pg-client-darwin-x64": "^18.7.1",
         "@equin/pg-client-linux-arm64": "^18.7.1",
         "@equin/pg-client-linux-x64": "^18.7.1",
+        "pg-client-previous-darwin-arm64": "npm:@equin/pg-client-darwin-arm64@^18.7.1",
+        "pg-client-previous-darwin-x64": "npm:@equin/pg-client-darwin-x64@^18.7.1",
+        "pg-client-previous-linux-arm64": "npm:@equin/pg-client-linux-arm64@^18.7.1",
+        "pg-client-previous-linux-x64": "npm:@equin/pg-client-linux-x64@^18.7.1",
       },
+    },
+    "plugins/database/plugins/client-tools/plugins/binaries": {
+      "name": "@equin/plugin-database-client-tools-binaries",
+      "version": "0.0.1",
     },
     "plugins/database/plugins/client-tools/plugins/publish-watch": {
       "name": "@equin/plugin-database-client-tools-publish-watch",
@@ -2982,6 +2990,10 @@
         "@embedded-postgres/darwin-x64": "^18.7.0-beta.19",
         "@embedded-postgres/linux-arm64": "^18.7.0-beta.19",
         "@embedded-postgres/linux-x64": "^18.7.0-beta.19",
+        "embedded-postgres-previous-darwin-arm64": "npm:@embedded-postgres/darwin-arm64@^18.7.0-beta.19",
+        "embedded-postgres-previous-darwin-x64": "npm:@embedded-postgres/darwin-x64@^18.7.0-beta.19",
+        "embedded-postgres-previous-linux-arm64": "npm:@embedded-postgres/linux-arm64@^18.7.0-beta.19",
+        "embedded-postgres-previous-linux-x64": "npm:@embedded-postgres/linux-x64@^18.7.0-beta.19",
       },
     },
     "plugins/database/plugins/embedded/plugins/binaries": {
@@ -10197,6 +10209,8 @@
 
     "@equin/plugin-database-client-tools": ["@equin/plugin-database-client-tools@workspace:plugins/database/plugins/client-tools"],
 
+    "@equin/plugin-database-client-tools-binaries": ["@equin/plugin-database-client-tools-binaries@workspace:plugins/database/plugins/client-tools/plugins/binaries"],
+
     "@equin/plugin-database-client-tools-publish-watch": ["@equin/plugin-database-client-tools-publish-watch@workspace:plugins/database/plugins/client-tools/plugins/publish-watch"],
 
     "@equin/plugin-database-connection": ["@equin/plugin-database-connection@workspace:plugins/database/plugins/connection"],
@@ -13949,6 +13963,14 @@
 
     "elkjs": ["elkjs@0.12.1", "", {}, "sha512-IhMYKHE4S2vtx0QrhBP3lYOIKDeIiJXBrdq9MGYkuB8ZHqhrBnHNfSUndjXFewrX1CPK8chwq+2NA0K0hliYuw=="],
 
+    "embedded-postgres-previous-darwin-arm64": ["@embedded-postgres/darwin-arm64@18.7.0-beta.19", "", { "os": "darwin", "cpu": "arm64", "hasInstallScript": true }, "sha512-cUehAUPzwxweDYLrzYDvAQSV7Ie9+19RbT7m+jhOCQoykjjWFInPu0FB+58k/nlyQ8xIkjEzFg/OTMQg4wgRdw=="],
+
+    "embedded-postgres-previous-darwin-x64": ["@embedded-postgres/darwin-x64@18.7.0-beta.19", "", { "os": "darwin", "cpu": "x64", "hasInstallScript": true }, "sha512-Je4cD+On7Pn78jsMMmtYifYr1GAx+VakJgrEuhjeePwWCFRm+p97UIIlQajBV+fbG2gLhLzp2YurJ8625LgB0w=="],
+
+    "embedded-postgres-previous-linux-arm64": ["@embedded-postgres/linux-arm64@18.7.0-beta.19", "", { "os": "linux", "cpu": "arm64", "hasInstallScript": true }, "sha512-8Vf8dz6zlaU6KkohjHbMWN4T7/ptHfRIcWP0kh7PTpnXUxAgPGOZAMvud9MFWloM9cEqpHkCYyhWTaXrQodaig=="],
+
+    "embedded-postgres-previous-linux-x64": ["@embedded-postgres/linux-x64@18.7.0-beta.19", "", { "os": "linux", "cpu": "x64", "hasInstallScript": true }, "sha512-AtioykrKVZ5N+LNJWnxt1GW3p7yol7/s5nfcvnIpYR6jlCk+c3hHyHgc2c4tK5yeXC/+0uS1Wt53giu22C2yOA=="],
+
     "emoji-regex": ["emoji-regex@9.2.2", "", {}, "sha512-L18DaJsXSUk2+42pv8mLs5jJT2hqFkFE4j21wOmgbUqsZ2hL72NsUU785g9RXgo3s0ZNgVl42TiHp3ZtOv/Vyg=="],
 
     "encodeurl": ["encodeurl@2.0.0", "", {}, "sha512-Q0n9HRi4m6JuGIV1eFlmvJB7ZEVxu93IrMyiMsGC0lrMJMWzRgx6WGquyfQgZVb31vhGgXnfmPNNXmxnOkRBrg=="],
@@ -14614,6 +14636,14 @@
     "path-type": ["path-type@4.0.0", "", {}, "sha512-gDKb8aZMDeD/tZWs9P6+q0J9Mwkdl6xMV8TjnGP3qJVJ06bdMgkbBlLU8IdfOsIsFz2BW1rNVT3XuNEl8zPAvw=="],
 
     "pg": ["pg@8.23.1", "", { "dependencies": { "pg-connection-string": "^2.14.1", "pg-pool": "^3.14.0", "pg-protocol": "^1.16.1", "pg-types": "2.2.0", "pgpass": "1.0.5" }, "optionalDependencies": { "pg-cloudflare": "^1.4.1" }, "peerDependencies": { "pg-native": ">=3.0.1" }, "optionalPeers": ["pg-native"] }, "sha512-aL96AHANtWjPLDOLqnhx+ngp9+UK7ETEU8VJrDCGvsSSi/mGLcWYsS6Herg7lmaBJe4uwrfqsa7gTEFaSizDoQ=="],
+
+    "pg-client-previous-darwin-arm64": ["@equin/pg-client-darwin-arm64@18.7.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-gm3x1YeXmQzEdGyDkKdoprRUIyf+cbtiz5o+mmJ4Eyun/Fhwrfg69UcY99R3kmm67W1m6YEokg2npNvm2kD6mg=="],
+
+    "pg-client-previous-darwin-x64": ["@equin/pg-client-darwin-x64@18.7.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-Jg/GQaDFNzauHV0qPh+hvBK6JFuR0a44I7U8egrlSdWE0v0HaiabWAscDlzDhZYXOxqQbrN1/8T328rG167BHQ=="],
+
+    "pg-client-previous-linux-arm64": ["@equin/pg-client-linux-arm64@18.7.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-vozPxGZyVp1LCZ6iG9dyKPAIn8QiMu6KDdTwkCyOyXGKSmvh6DQtQbZz0PbZEZ9h4djKPpPmOp9ygIwU0iUAmw=="],
+
+    "pg-client-previous-linux-x64": ["@equin/pg-client-linux-x64@18.7.1", "", { "os": "linux", "cpu": "x64" }, "sha512-suJzFOdzSHfKjCEFU5GrdD+WKVXouu5R8lL3VAFwckq3MiOeD621uY4ZERgv3rW+7O5MMZhtRY/rsNYSmnA/0w=="],
 
     "pg-cloudflare": ["pg-cloudflare@1.4.1", "", {}, "sha512-6PQbsFWZcp9EmJEwy5cGQ2La+AMWpP46lgbb8X+U/XsHIUweYDNCpeuKck5RxL2MdVFi7krbbEi5nX4Zh7JhrQ=="],
 

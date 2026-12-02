@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { RepoFiles } from "@plugins/framework/plugins/tooling/core";
 import { foldRepoFiles } from "@plugins/plugin-meta/plugins/plugin-records/core";
 import { PolicySchema, type Policy } from "./policy";
-import { parseSpec, type Spec } from "./spec";
+import { parseSpec, registryName, type Spec } from "./spec";
 import { manifestsFold, SECTIONS } from "./manifests.scan";
 
 export { SECTIONS };
@@ -41,6 +41,12 @@ export interface DeclaredPolicy {
 export interface Lock {
   /** The version the workspace named `workspace` gets for `name`. */
   resolved(workspace: string, name: string): string | undefined;
+  /**
+   * The registry package it got there: `name` itself, or an npm alias's
+   * target (the lock keys an alias by its declared name, its ident by the
+   * package it installs).
+   */
+  resolvedPackage(workspace: string, name: string): string | undefined;
   /** Every version of `name` anywhere in the lock: more than one is two copies. */
   copies(name: string): Set<string>;
   /** Packages under `patchedDependencies`: name → the patched version and its patch file. */
@@ -86,6 +92,11 @@ function identVersion(ident: string): string {
   return ident.slice(ident.lastIndexOf("@") + 1);
 }
 
+/** The package name in a lock entry's `<name>@<version>` ident. */
+function identName(ident: string): string {
+  return ident.slice(0, ident.lastIndexOf("@"));
+}
+
 /** The package name a lock key ends in: `a/b/@s/p` → `@s/p`, `x/p` → `p`. */
 function keyName(key: string): string {
   const parts = key.split("/");
@@ -103,11 +114,15 @@ export function parseLock(text: string): Lock {
     );
   }
   const lock = LockSchema.parse(raw);
-  const versionAt = (key: string): string | undefined => {
+  const identAt = (key: string): string | undefined => {
     const ident = lock.packages[key]?.[0];
     if (typeof ident !== "string" || ident.includes("@workspace:"))
       return undefined;
-    return identVersion(ident);
+    return ident;
+  };
+  const versionAt = (key: string): string | undefined => {
+    const ident = identAt(key);
+    return ident === undefined ? undefined : identVersion(ident);
   };
   const copies = new Map<string, Set<string>>();
   for (const key of Object.keys(lock.packages)) {
@@ -126,6 +141,10 @@ export function parseLock(text: string): Lock {
   return {
     resolved: (workspace, name) =>
       versionAt(`${workspace}/${name}`) ?? versionAt(name),
+    resolvedPackage: (workspace, name) => {
+      const ident = identAt(`${workspace}/${name}`) ?? identAt(name);
+      return ident === undefined ? undefined : identName(ident);
+    },
     copies: (name) => copies.get(name) ?? new Set(),
     patched,
   };
@@ -193,22 +212,36 @@ async function readMember(files: RepoFiles, path: string): Promise<string> {
 /**
  * Every directly declared registry package (workspace links skipped) with the
  * version the lock gives it — the newest across the workspaces declaring it,
- * since a move rewrites all of their specs at once.
+ * since a move rewrites all of their specs at once — and the registry package
+ * whose releases it moves along (`registry`: an npm alias's target, else
+ * `name`). One declared name is one registry package everywhere: an alias in
+ * one manifest and another package (or the plain name) in a second would make
+ * one move rewrite two different things, so it throws.
  */
 export function installedVersions(
   ws: Workspace,
-): { name: string; current: string }[] {
-  const current = new Map<string, string>();
+): { name: string; current: string; registry: string }[] {
+  const current = new Map<string, { current: string; registry: string }>();
   for (const d of ws.declared) {
     if (d.spec.kind === "workspace") continue;
+    const registry = registryName(d.name, d.spec);
     const v = ws.lock.resolved(d.workspace, d.name);
     if (v === undefined)
       throw new Error(
         `bun.lock resolves nothing for ${d.name} (${d.manifest}) — run \`bun install\`.`,
       );
+    const got = ws.lock.resolvedPackage(d.workspace, d.name);
+    if (got !== registry)
+      throw new Error(
+        `bun.lock installs ${got} as ${d.name} (${d.manifest}), but its spec "${d.raw}" names ${registry} — run \`bun install\`.`,
+      );
     const seen = current.get(d.name);
-    if (seen === undefined || Bun.semver.order(v, seen) > 0)
-      current.set(d.name, v);
+    if (seen !== undefined && seen.registry !== registry)
+      throw new Error(
+        `${d.name} names ${seen.registry} in one package.json and ${registry} in ${d.manifest}: one declared name is one registry package.`,
+      );
+    if (seen === undefined || Bun.semver.order(v, seen.current) > 0)
+      current.set(d.name, { current: v, registry });
   }
-  return [...current].map(([name, v]) => ({ name, current: v }));
+  return [...current].map(([name, c]) => ({ name, ...c }));
 }

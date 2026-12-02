@@ -30,13 +30,20 @@ const MINUTE = 60_000;
 export interface PackageCopySource extends DepSource<"package-copy"> {
   /** The repo-relative workspace whose `node_modules` holds the package. */
   readonly workspace: string;
-  /** The package's name, for the host's target (`@embedded-postgres/darwin-arm64`). */
+  /**
+   * The name the workspace declares the package under, for the host's target
+   * (`@embedded-postgres/darwin-arm64`): its `node_modules` dir and its
+   * `bun.lock` key. An npm alias's own name
+   * (`"embedded-postgres-previous-darwin-arm64": "npm:@embedded-postgres/darwin-arm64@^18.7.0-beta.19"`)
+   * is one too: the registry package it installs is read from the lock entry,
+   * never restated.
+   */
   readonly packageName: (target: DepTarget) => string;
   readonly updater: typeof NPM_UPDATER;
   readonly movedAs: (target: DepTarget) => string;
 }
 
-const PackageJsonSchema = z.object({ version: z.string() });
+const PackageJsonSchema = z.object({ name: z.string(), version: z.string() });
 
 /**
  * The installer kind for an npm package something OUTSIDE the checkout runs —
@@ -55,6 +62,9 @@ const PackageJsonSchema = z.object({ version: z.string() });
  *   wrong bytes under the right identity.
  * - **Staying current**: the npm updater moves the package's version in
  *   `bun.lock`; that is a new identity, installed when someone asks for it.
+ * - **npm aliases**: `package` may name an alias (two majors of one package
+ *   side by side); the lock entry says which registry package it installs,
+ *   and the copy must be that package at that version.
  * - Host only: the copy is of what this host's `bun install` fetched.
  */
 export function npmPackageCopy(opts: {
@@ -70,7 +80,8 @@ export function npmPackageCopy(opts: {
     workspace,
     packageName,
     updater: NPM_UPDATER,
-    // The npm updater moves the package under its own name.
+    // The npm updater moves the package under the name it is declared as (an
+    // alias under the alias).
     movedAs: packageName,
     ...(opts.admission === undefined ? {} : { admission: opts.admission }),
 
@@ -88,7 +99,8 @@ export function npmPackageCopy(opts: {
 
     async install(ctx) {
       const name = packageName(hostTarget());
-      const { version } = await lockEntry(ctx.root, name);
+      const { version, installs } = await lockEntry(ctx.root, name);
+      const expected = { name: installs, version };
       const linked = join(ctx.root, workspace, "node_modules", name);
       if (!(await exists(linked))) {
         throw new Error(
@@ -96,10 +108,10 @@ export function npmPackageCopy(opts: {
         );
       }
       const source = await realpath(linked);
-      const found = await readVersion(source);
-      if (found !== version) {
+      const found = await readManifest(source);
+      if (!sameRelease(found, expected)) {
         throw new Error(
-          `${linked} holds ${name}@${found}, but bun.lock names ${version}: run \`bun install\` in ${ctx.root}`,
+          `${linked} holds ${found.name}@${found.version}, but bun.lock names ${installs}@${version}: run \`bun install\` in ${ctx.root}`,
         );
       }
       await mkdir(ctx.dir, { recursive: true });
@@ -111,13 +123,15 @@ export function npmPackageCopy(opts: {
         env: { ...process.env },
         timeoutMs: 10 * MINUTE,
       });
-      const copied = await readVersion(dest);
-      if (copied !== version) {
+      const copied = await readManifest(dest);
+      if (!sameRelease(copied, expected)) {
         throw new Error(
-          `the copy at ${dest} reads ${name}@${copied}, not ${version}: ${source} changed while it was copied`,
+          `the copy at ${dest} reads ${copied.name}@${copied.version}, not ${installs}@${version}: ${source} changed while it was copied`,
         );
       }
-      ctx.log(`copied ${name}@${version} from ${source}`);
+      ctx.log(
+        `copied ${installs}@${version}${installs === name ? "" : ` (as ${name})`} from ${source}`,
+      );
     },
 
     isIntact: (dir) => exists(join(dir, PACKAGE_DIR, "package.json")),
@@ -127,7 +141,8 @@ export function npmPackageCopy(opts: {
     version: {
       declared: async (root) =>
         (await lockEntry(root, packageName(hostTarget()))).version,
-      installed: (dir) => readVersion(join(dir, PACKAGE_DIR)),
+      installed: async (dir) =>
+        (await readManifest(join(dir, PACKAGE_DIR))).version,
     },
   };
 }
@@ -146,15 +161,17 @@ const InfoSchema = z
   .passthrough();
 
 /**
- * The package's `bun.lock` entry (canonical JSON, for the identity) and the
- * version it names. Read here rather than through the npm updater's lock
- * reader: this kind is imported by the database plugins every composition
- * loads, and the updater's subtree is not one they may drag in.
+ * The package's `bun.lock` entry (canonical JSON, for the identity), the
+ * registry package it installs (`installs`: `name` itself, or an npm alias's
+ * target — the lock keys an alias by its declared name and its ident by the
+ * package) and the version it names. Read here rather than through the npm
+ * updater's lock reader: this kind is imported by the database plugins every
+ * composition loads, and the updater's subtree is not one they may drag in.
  */
 async function lockEntry(
   root: string,
   name: string,
-): Promise<{ entries: string[]; version: string }> {
+): Promise<{ entries: string[]; installs: string; version: string }> {
   const errors: ParseError[] = [];
   const raw: unknown = parse(
     await readFile(join(root, "bun.lock"), "utf-8"),
@@ -167,12 +184,15 @@ async function lockEntry(
     );
   }
   const entry = LockSchema.parse(raw).packages[name];
-  const spec = entry?.[0];
-  const prefix = `${name}@`;
+  const ident = entry?.[0];
+  // `<package>@<version>` — the version after the LAST `@` (a scoped name
+  // carries its own first); a workspace link (`@workspace:`) is not a package.
+  const at = typeof ident === "string" ? ident.lastIndexOf("@") : -1;
   if (
     entry === undefined ||
-    typeof spec !== "string" ||
-    !spec.startsWith(prefix)
+    typeof ident !== "string" ||
+    at <= 0 ||
+    ident.includes("@workspace:")
   ) {
     throw new Error(
       `bun.lock in ${root} has no entry for ${name}: declare it in its workspace's package.json and run \`bun install\``,
@@ -193,14 +213,21 @@ async function lockEntry(
   }
   return {
     entries: [JSON.stringify(entry)],
-    version: spec.slice(prefix.length),
+    installs: ident.slice(0, at),
+    version: ident.slice(at + 1),
   };
 }
 
-async function readVersion(packageDir: string): Promise<string> {
+type Release = z.infer<typeof PackageJsonSchema>;
+
+function sameRelease(a: Release, b: Release): boolean {
+  return a.name === b.name && a.version === b.version;
+}
+
+async function readManifest(packageDir: string): Promise<Release> {
   return PackageJsonSchema.parse(
     JSON.parse(await readFile(join(packageDir, "package.json"), "utf-8")),
-  ).version;
+  );
 }
 
 /** The copied package's root (its `package.json` sits there). */
@@ -212,5 +239,5 @@ export function packageCopyDir(ready: Ready<PackageCopySource>): AppPath {
 export async function packageCopyVersion(
   ready: Ready<PackageCopySource>,
 ): Promise<string> {
-  return readVersion(packageCopyDir(ready));
+  return (await readManifest(packageCopyDir(ready))).version;
 }

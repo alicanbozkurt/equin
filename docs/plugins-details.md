@@ -27815,6 +27815,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types): `PgClientTool`
         - Exports (values): `PG_CLIENT_TOOLS`
       - Plugins:
+        - **`binaries`** — The pg-client-previous dependency: the previous Postgres major's client tools (pg_controldata, pg_resetwal, for a cluster not yet upgraded), an infra/deps package copy of this platform's @equin/pg-client package installed under an npm alias. A child of its own so no composition's closure reaches the deps engine through the database plugins.
+          - Deps:
+            - Uses:
+              - `infra/deps.defineDep`
+              - `infra/deps/package-copy.npmPackageCopy`
+            - Exports (values): `pgClientPrevious`
         - **`publish-watch`** — Watches the daily Build and Publish workflow of equinai/pg-client-embedded on GitHub (GitHubEvents.Watch): a failed publish of the @equin/pg-client-* packages client-tools vendors files a github-run-failed report — the next Postgres upgrade would have nothing to pin.
           - Server:
             - Contributes: `github-events.watch` "equinai/pg-client-embedded build-and-publish.yml"
@@ -28197,7 +28203,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `infra/deps.defineDep`
               - `infra/deps/package-copy.npmPackageCopy`
-            - Exports (values): `postgresBinaries`
+            - Exports (values):
+              - `postgresBinaries`
+              - `postgresBinariesPrevious`
     - **`fork`** — Durable, self-healing worktree DB fork: a graphile job that forks the base DB per worktree (idempotent, atomic), plus a scheduled sweep of orphaned temp forks.
       - Server:
         - Contributes:
@@ -40566,13 +40574,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 44 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
+        - Imported by: 45 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
           - `infra` ×17
           - `framework` ×6
           - `apps` ×5
           - `companions` ×3
+          - `database` ×3
           - `conversations` ×2
-          - `database` ×2
           - `installer` ×2
           - `integrations` ×2
           - `media` ×2
@@ -40821,6 +40829,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Plan`
               - `Workspace`
             - Exports (values):
+              - `exactAt`
               - `groupProblems`
               - `installedVersions`
               - `newestTag`
@@ -40873,6 +40882,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packageCopyVersion`
           - Cross-plugin:
             - Imported by:
+              - `database/client-tools/binaries`
               - `database/embedded/binaries`
               - `database/pgbouncer/binary`
         - **`playwright-browser`** — The playwright-browser installer kind of infra/deps: playwrightBrowser({ browser: "chromium" }) (its deps barrel) declares the browser build the workspace's playwright-core pins — identity = that version (resolved through this plugin's module graph) plus the platform — installed by the workspace's own playwright CLI with PLAYWRIGHT_BROWSERS_PATH = the install's env/, which then records the headed and headless-shell executables as Playwright reports them in env/executables.json (what isIntact checks); launchChromium(ready, opts) launches the recorded binary for the mode.
