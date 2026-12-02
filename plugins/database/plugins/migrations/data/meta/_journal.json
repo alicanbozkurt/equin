@@ -3725,6 +3725,13 @@
       "tag": "20261202_040250_bbb610e7__merged_20261202_0402",
       "hash": "bbb610e7",
       "breakpoints": true
+    },
+    {
+      "version": "7",
+      "when": 1796214678000,
+      "tag": "20261202_123118_5350e263__seed_browser_bookmarks",
+      "hash": "5350e263",
+      "breakpoints": true
     }
   ]
 }

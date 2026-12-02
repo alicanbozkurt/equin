@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: Browser start page: the empty-state landing shown in the viewport when no URL is loaded — a centered hero (time-of-day greeting + pill search), a grid of pins (curated quick links, then the live bookmarks), and the recently visited pages.
+- Description: Browser start page: the empty-state landing shown in the viewport when no URL is loaded — a centered hero (time-of-day greeting + pill search), a grid of pins (the live bookmarks — the default sites are seeded as bookmarks), and the recently visited pages.
 - Web:
   - Contributes: `Browser.StartPage` "Start page" → `StartPage`
   - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)

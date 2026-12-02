@@ -10,7 +10,7 @@ import "./start-page.css";
 /**
  * The browser start page: the empty-state landing shown in the viewport when no
  * URL is loaded. A centered, max-width column: the hero (greeting + search),
- * the pins (curated quick links, then the live bookmarks), and the recently
+ * the pins (the live bookmarks), and the recently
  * visited pages. The webview already provides the scroll container, so this
  * only lays out content — it never owns a second scroll region.
  */
