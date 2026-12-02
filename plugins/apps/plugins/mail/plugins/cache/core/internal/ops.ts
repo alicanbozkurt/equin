@@ -145,14 +145,19 @@ export type MailPrimaryAction = {
  * The one action a thread offers first (the row's trailing button, the
  * reader's, the `e` key): Done in the inbox, Restore (to the inbox) in the
  * trash, Not spam in spam, Move to Inbox anywhere else.
+ *
+ * A thread's mailboxes are its messages' union, so one thread can be in
+ * several: the Inbox wins. A thread with a message in the Inbox is in the
+ * Inbox (listed there, pinnable, counted by Done all) even when a later reply
+ * went to spam or one message was deleted — Done takes it out.
  */
 export function primaryMailAction(
   mailboxes: readonly string[],
 ): MailPrimaryAction {
+  if (mailboxes.includes(INBOX)) return { op: "archive", label: "Done" };
   if (mailboxes.includes(TRASH))
     return { op: "move-to-inbox", label: "Restore" };
   if (mailboxes.includes(SPAM)) return { op: "not-spam", label: "Not spam" };
-  if (mailboxes.includes(INBOX)) return { op: "archive", label: "Done" };
   return { op: "move-to-inbox", label: "Move to Inbox" };
 }
 

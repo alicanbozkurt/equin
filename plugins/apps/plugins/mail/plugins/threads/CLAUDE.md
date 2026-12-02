@@ -72,6 +72,10 @@ overlay start), as the prototype's `.pane` does.
   `MailHostProps` hands every source the mailboxes, the active view, the
   open thread and the link that opens one.
 - The action name "Done" is `DONE_LABEL`, spelled once.
+- **A thread's primary action** is `primaryMailAction` (cache/core) over its
+  messages' mailbox union: the Inbox wins, so a thread with one message in
+  the Inbox and a reply in spam (or the trash) is Done, pinnable and in Done
+  all like any Inbox thread.
 
 ## The surface (`web/components`)
 

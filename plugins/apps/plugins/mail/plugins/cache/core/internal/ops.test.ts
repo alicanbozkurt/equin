@@ -44,6 +44,14 @@ describe("mail ops", () => {
     ]);
   });
 
+  test("a thread with a message in the inbox is Done, whatever else its messages are in", () => {
+    // One message in the inbox, a later reply filed as spam (or deleted).
+    for (const other of ["role:spam", TRASH]) {
+      expect(primaryMailAction([INBOX, other]).op).toBe("archive");
+    }
+    expect(primaryMailAction(["role:spam"]).op).toBe("not-spam");
+  });
+
   test("undo restores each thread as it was, grouped, and skips what did not move", () => {
     const undo = undoMailOp({ kind: "archive" }, [
       { id: "a", facts: { mailboxes: [INBOX], unread: false } },
