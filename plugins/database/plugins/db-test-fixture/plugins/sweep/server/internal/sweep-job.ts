@@ -5,8 +5,10 @@ import {
   listDatabases,
   dropDatabase,
   countActiveConnections,
-  databaseSizeBytes,
+  inspectDatabase,
+  type DatabaseState,
 } from "@plugins/database/plugins/admin/server";
+import type { LeakedTestDbPayload } from "../../core";
 import {
   parseTestDbName,
   parseTestPoolDbName,
@@ -74,21 +76,70 @@ export const testDbSweepJob = defineJob({
 
       // Measured BEFORE the drop — afterwards there is nothing left to measure,
       // and "how much was this costing" is half of why anyone reads the report.
-      const bytes = await databaseSizeBytes(name);
+      const found = await foundState(name);
+      // Dropped since the listing (its own run's late `afterAll`): nothing to
+      // reclaim, nothing to report.
+      if (found === "absent") continue;
       await dropDatabase({
         unserved: name,
         reason:
-          "a killed test run's throwaway database: no backend boots on it",
+          found.state === "half-dropped"
+            ? "a killed test run's half-dropped database: finishing its interrupted drop"
+            : "a killed test run's throwaway database: no backend boots on it",
       });
       await recordReport({
         kind: "test-database-leaked",
         source: "server-caught",
-        message: `A killed ${minted.prefix} run left database ${name} on the cluster`,
-        data: { name, ...minted, ageMs, bytes },
+        message:
+          found.state === "half-dropped"
+            ? `A ${minted.prefix} run was killed while dropping database ${name}; the sweep finished the drop`
+            : `A killed ${minted.prefix} run left database ${name} on the cluster`,
+        data: { name, ...minted, ageMs, ...found },
       });
     }
   },
 });
+
+type Found =
+  | Pick<Extract<LeakedTestDbPayload, { state: "leaked" }>, "state" | "bytes">
+  | Pick<
+      Extract<LeakedTestDbPayload, { state: "half-dropped" }>,
+      "state" | "filesLeft"
+    >;
+
+/**
+ * What the sweep is reclaiming, from the catalog's state and the files on
+ * disk, read together. A half-dropped database (an interrupted `DROP
+ * DATABASE`: the run was killed in its own `afterAll`) may have lost any or
+ * all of its files — `pg_database_size` answers NULL once the directory is
+ * gone, which killed every sweep from 2026-12-02 05:23 UTC on
+ * (report-1796188980-9eyvcc). A READY database with no directory is read once
+ * more (a drop may have started between the row and the size); still ready, it
+ * is not a sweep case but a cluster that lost files, and it throws.
+ */
+async function foundState(name: string): Promise<Found | "absent"> {
+  for (let read = 0; ; read++) {
+    const db = await inspectDatabase(name);
+    if (db.state === "absent") return "absent";
+    if (db.state === "half-dropped") {
+      return {
+        state: db.state,
+        filesLeft:
+          db.size.kind === "measured"
+            ? { kind: "measured", bytes: db.size.bytes }
+            : { kind: "none" },
+      };
+    }
+    if (db.size.kind === "measured") {
+      return { state: "leaked", bytes: db.size.bytes };
+    }
+    if (read > 0) {
+      throw new Error(
+        `[db-test-fixture] database ${name} is valid in pg_database but has no files on disk — not an interrupted drop (datconnlimit is not -2); the cluster lost its directory`,
+      );
+    }
+  }
+}
 
 /**
  * Drops test-pool members nobody leased for `TEST_POOL_IDLE_TTL_MS`: built for
@@ -96,35 +147,51 @@ export const testDbSweepJob = defineJob({
  * suites that ended. Taken under the member's lease, so no suite can be
  * leasing it meanwhile. No report: an idle member is the pool shrinking, not a
  * leak.
+ *
+ * A half-dropped member (a run killed inside the fixture's recreate drop)
+ * refuses every connection, so every lease of it would fail: it is dropped at
+ * once, under its lease, however recently it was leased — the lease is what
+ * tells it from a drop still running (that holder keeps the lease).
  */
 async function reclaimIdlePoolMembers(now: number): Promise<void> {
   const members = await queryRows(await getAdminPool(), {
-    sql: `SELECT datname::text AS name, shobj_description(oid, 'pg_database') AS comment FROM pg_database`,
-    row: z.object({ name: z.string(), comment: z.string().nullable() }),
+    sql: `SELECT datname::text AS name, shobj_description(oid, 'pg_database') AS comment, datconnlimit = -2 AS invalid FROM pg_database`,
+    row: z.object({
+      name: z.string(),
+      comment: z.string().nullable(),
+      invalid: z.boolean(),
+    }),
   });
-  for (const { name, comment } of members) {
+  const stateOf = (invalid: boolean): DatabaseState =>
+    invalid ? "half-dropped" : "ready";
+  const reclaimable = (state: DatabaseState, comment: string | null) =>
+    state === "half-dropped" ||
+    now - (parseTestPoolRecord(comment)?.leasedAt ?? 0) >=
+      TEST_POOL_IDLE_TTL_MS;
+  for (const { name, comment, invalid } of members) {
     if (parseTestPoolDbName(name) === null) continue;
+    if (!reclaimable(stateOf(invalid), comment)) continue;
     // A member with no record yet is being built by its first lease: the
     // lease below refuses it, or (a killed first lease) it is dropped.
-    const leasedAt = parseTestPoolRecord(comment)?.leasedAt ?? 0;
-    if (now - leasedAt < TEST_POOL_IDLE_TTL_MS) continue;
     const lease = await tryLeaseTestPoolDb(name);
     if (lease === null) continue;
     try {
-      // Read again under the lease: a suite may have leased and released it
-      // since the listing.
+      // Read under the lease: a suite may have leased and released it since
+      // the listing, and an interrupted drop marks it half-dropped.
       const [current] = await queryRows(await getAdminPool(), {
-        sql: `SELECT shobj_description(oid, 'pg_database') AS comment FROM pg_database WHERE datname = $1`,
+        sql: `SELECT shobj_description(oid, 'pg_database') AS comment, datconnlimit = -2 AS invalid FROM pg_database WHERE datname = $1`,
         params: [name],
-        row: z.object({ comment: z.string().nullable() }),
+        row: z.object({ comment: z.string().nullable(), invalid: z.boolean() }),
       });
       if (current === undefined) continue;
-      const leasedNow = parseTestPoolRecord(current.comment)?.leasedAt ?? 0;
-      if (now - leasedNow < TEST_POOL_IDLE_TTL_MS) continue;
+      const state = stateOf(current.invalid);
+      if (!reclaimable(state, current.comment)) continue;
       await dropDatabase({
         unserved: name,
         reason:
-          "a test-pool member nobody leased for a day: no backend boots on it",
+          state === "half-dropped"
+            ? "a half-dropped test-pool member: finishing its interrupted drop"
+            : "a test-pool member nobody leased for a day: no backend boots on it",
       });
     } finally {
       await lease.release();

@@ -33,6 +33,20 @@ keeping (which suite, which pid) live in the name the drop destroys — so the
 report is both the receipt and the only surviving evidence. Deduped per suite
 prefix, since "this suite's runs keep being killed" is the unit anyone acts on.
 
+**A half-dropped database is a case of its own, not a failure.** A run killed
+*during* its `afterAll` drop leaves the database marked invalid
+(`datconnlimit = -2`, every Postgres since the Nov 2023 minors): it refuses every connection, may have lost
+some or all of its files (`pg_database_size` then answers NULL), and only a
+second `DROP DATABASE` removes it. `admin`'s `inspectDatabase` reads the state and size in one statement:
+`half-dropped`, size `no-files`; the sweep finishes the drop
+and files the report with `state: "half-dropped"` and `filesLeft`. Before
+2026-12-02 the NULL failed the size parse and killed every sweep
+(report-1796188980-9eyvcc). A half-dropped pool member (a run killed in the
+fixture's recreate drop) is dropped at once under its lease, not after 24 h,
+and the fixture's own lease finishes the drop and recreates it empty (`databaseState`).
+A READY database with no files throws: that is a cluster that lost a
+directory, not an interrupted drop.
+
 Main-runtime only and `singleton` — databases are a global cluster resource, so
 one sweep covers every worktree (same shape as `database.fork-temp-sweep`).
 
@@ -50,9 +64,10 @@ would close an import cycle. Same split, same reason, as its sibling
   - Contributes: `report-kind` "test-database-leaked"
   - Uses:
     - `database/admin.countActiveConnections`
-    - `database/admin.databaseSizeBytes`
+    - `database/admin.DatabaseState`
     - `database/admin.dropDatabase`
     - `database/admin.getAdminPool`
+    - `database/admin.inspectDatabase`
     - `database/admin.listDatabases`
     - `database/db-test-fixture.tryLeaseTestPoolDb`
     - `infra/jobs.defineJob`

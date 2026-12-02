@@ -1,8 +1,8 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { databaseState } from "@plugins/database/plugins/admin/server/testing";
 import {
-  databaseExists,
   dropDatabase,
   ensureDatabase,
   getAdminPool,
@@ -262,7 +262,26 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
     if (lease === null) continue;
     // The sweep drops a member only under its lease, so it may have dropped
     // this one between the listing and the lock.
-    if (await databaseExists(m.name)) return lease;
+    const state = await databaseState(m.name);
+    if (state === "ready") return lease;
+    if (state === "half-dropped") {
+      // A run killed inside a recreate's drop left it invalid: it refuses
+      // every connection. Held by our lease, nobody else is dropping it, so
+      // finish the drop and start the member over empty (it records nothing
+      // now: the drop took its comment, and the reset builds the baseline).
+      try {
+        await dropDatabase({
+          unserved: m.name,
+          reason:
+            "a half-dropped test-pool member: finishing its interrupted drop",
+        });
+        await ensureDatabase(m.name);
+      } catch (err) {
+        await lease.release();
+        throw err;
+      }
+      return lease;
+    }
     await lease.release();
   }
   // Every existing index is taken: leased, or kept for its own baseline.

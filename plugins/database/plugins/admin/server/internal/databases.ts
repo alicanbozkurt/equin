@@ -165,20 +165,77 @@ export async function recreateDatabase(held: HeldBackend): Promise<void> {
   });
 }
 
-// On-disk size of `name` in bytes. For a sweep that is about to DROP a database
-// this is the last moment the number exists, and "how much was this costing" is
-// most of why anyone reads the report afterwards.
-export async function databaseSizeBytes(name: string): Promise<number> {
+/**
+ * A database as the catalog lists it: `ready`, or `half-dropped` — a `DROP
+ * DATABASE` that was interrupted (its client killed or cancelled mid-drop)
+ * after it marked the database invalid (`datconnlimit = -2`, written by every
+ * Postgres release since the November 2023 minors). A half-dropped database
+ * refuses every connection, may have lost some or all of its files, and the
+ * only thing Postgres lets anyone do with it is drop it again (`DROP DATABASE
+ * IF EXISTS` finishes the job). The mark is an in-place write, so a drop
+ * still running shows it too: only who holds the database (a lease, a TTL)
+ * tells the two apart.
+ */
+export type DatabaseState = "ready" | "half-dropped";
+
+/**
+ * What a database's files on disk come to, as `pg_database_size` answers:
+ * `measured` bytes, or `no-files` — the catalog lists the database but its
+ * directory is gone. `pg_database_size` answers NULL then (not an error: it
+ * sums a missing directory to 0 and turns 0 into NULL), which is what a
+ * half-dropped database leaves once its drop removed the files.
+ */
+export type DatabaseSize =
+  | { readonly kind: "measured"; readonly bytes: number }
+  | { readonly kind: "no-files" };
+
+const stateOf = (invalid: boolean): DatabaseState =>
+  invalid ? "half-dropped" : "ready";
+
+/** `name`'s state, or `absent` when the catalog does not list it. */
+export async function databaseState(
+  name: string,
+): Promise<DatabaseState | "absent"> {
   assertSafeName(name);
-  // `pg_database_size` errors on a missing database rather than returning null,
-  // which is the right shape: a caller asking the size of something that is not
-  // there has a broken assumption, not a zero-byte database.
-  const { bytes } = await queryOne(await getAdminPool(), {
-    sql: "SELECT pg_database_size($1)::bigint::double precision AS bytes",
+  const rows = await queryRows(await getAdminPool(), {
+    sql: "SELECT datconnlimit = -2 AS invalid FROM pg_database WHERE datname = $1",
     params: [name],
-    row: z.object({ bytes: z.number() }),
+    row: z.object({ invalid: z.boolean() }),
   });
-  return bytes;
+  const [row] = rows;
+  return row === undefined ? "absent" : stateOf(row.invalid);
+}
+
+/**
+ * `name`'s state and its files' size, read in one statement so the size is
+ * judged against the state it was read with — or `absent` when the catalog no
+ * longer lists it (dropped since the caller listed it). For a sweep about to DROP a database this is the last moment the number
+ * exists, and "how much was this costing" is most of why anyone reads the
+ * report afterwards.
+ */
+export async function inspectDatabase(
+  name: string,
+): Promise<
+  | { readonly state: "absent" }
+  | { readonly state: DatabaseState; readonly size: DatabaseSize }
+> {
+  assertSafeName(name);
+  const rows = await queryRows(await getAdminPool(), {
+    sql: `SELECT datconnlimit = -2 AS invalid,
+            pg_database_size(oid)::bigint::double precision AS bytes
+          FROM pg_database WHERE datname = $1`,
+    params: [name],
+    row: z.object({ invalid: z.boolean(), bytes: z.number().nullable() }),
+  });
+  const [row] = rows;
+  if (row === undefined) return { state: "absent" };
+  return {
+    state: stateOf(row.invalid),
+    size:
+      row.bytes === null
+        ? { kind: "no-files" }
+        : { kind: "measured", bytes: row.bytes },
+  };
 }
 
 // Number of active backend connections to `name` (via pg_stat_activity). Used

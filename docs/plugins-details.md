@@ -27878,6 +27878,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `BackupInfo`
           - `BackupPlan`
           - `CatalogForeignKey`
+          - `DatabaseSize`
+          - `DatabaseState`
           - `DatabaseToDrop`
           - `ForkExclusions`
           - `ForkOutcome`
@@ -27897,7 +27899,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `connectionString`
           - `countActiveConnections`
           - `databaseExists`
-          - `databaseSizeBytes`
           - `describeKeptLinks`
           - `describeLeftOutForLink`
           - `describeUndeclaredSchema`
@@ -27914,6 +27915,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `forkTempPrefix`
           - `getAdminPool`
           - `inspectBackup`
+          - `inspectDatabase`
           - `isForkTempName`
           - `keptLinksToLeftOut`
           - `listDatabases`
@@ -27939,6 +27941,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Test helpers:
         - Server: `@plugins/database/plugins/admin/server/testing`
           - `assertExclusionsClosed` — Check a plugin's `ExcludeFromBackup` / `ExcludeFromFork` declarations against its own drizzle tables, without a database: no kept table may have a foreign key to a table whose rows are left out (pg_restore would fail re-adding it).
+          - `databaseState` — `name`'s state, or `absent` when the catalog does not list it.
     - **`client-tools`** — Postgres client tools (pg_dump, pg_restore, psql, pg_upgrade, …) built from the same release as the embedded server: pgClientBin resolves the vendored binary, never the PATH.
       - Cross-plugin:
         - Imported by:
@@ -28085,9 +28088,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `report-kind` "test-database-leaked"
             - Uses:
               - `database/admin.countActiveConnections`
-              - `database/admin.databaseSizeBytes`
+              - `database/admin.DatabaseState`
               - `database/admin.dropDatabase`
               - `database/admin.getAdminPool`
+              - `database/admin.inspectDatabase`
               - `database/admin.listDatabases`
               - `database/db-test-fixture.tryLeaseTestPoolDb`
               - `infra/jobs.defineJob`

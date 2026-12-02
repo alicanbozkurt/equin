@@ -65,21 +65,43 @@ function formatBytes(b: number): string {
     : `${Math.round(b / (1 << 20))} MB`;
 }
 
+function reclaimed(d: LeakedTestDbPayload): string {
+  if (d.state === "leaked") return formatBytes(d.bytes);
+  return d.filesLeft.kind === "measured"
+    ? formatBytes(d.filesLeft.bytes)
+    : "nothing (the interrupted drop had already removed its files)";
+}
+
 function render(row: ReportRow, d: LeakedTestDbPayload): string {
   const lines: string[] = [];
-  lines.push(
+  const found =
     `The throwaway database \`${d.name}\` was minted by the \`${d.prefix}\` ` +
-      `suite (pid ${d.pid}) at ${new Date(d.mintedAt).toISOString()} and was ` +
-      `still on the cluster ${formatMs(d.ageMs)} later, holding ` +
-      `${formatBytes(d.bytes)}. **The sweep has dropped it.**`,
-  );
-  lines.push("");
-  lines.push(
-    "**Nothing is wrong with the fixture.** `createTestDb().drop()` runs in the " +
-      "suite's `afterAll`, which reclaims the database on every path the test " +
-      "process survives. Reaching this report means the process did NOT survive " +
-      "— it was killed before `afterAll` could run.",
-  );
+    `suite (pid ${d.pid}) at ${new Date(d.mintedAt).toISOString()}`;
+  if (d.state === "leaked") {
+    lines.push(
+      `${found} and was still on the cluster ${formatMs(d.ageMs)} later, ` +
+        `holding ${formatBytes(d.bytes)}. **The sweep has dropped it.**`,
+    );
+    lines.push("");
+    lines.push(
+      "**Nothing is wrong with the fixture.** `createTestDb().drop()` runs in the " +
+        "suite's `afterAll`, which reclaims the database on every path the test " +
+        "process survives. Reaching this report means the process did NOT survive " +
+        "— it was killed before `afterAll` could run.",
+    );
+  } else {
+    lines.push(
+      `${found} and was found half-dropped ${formatMs(d.ageMs)} later: a ` +
+        "`DROP DATABASE` of it was interrupted after Postgres marked it invalid " +
+        "(`datconnlimit = -2`), so it refused every connection and only a " +
+        "second drop could remove it. **The sweep has finished the drop.**",
+    );
+    lines.push("");
+    lines.push(
+      "**The run was killed while dropping it** — inside the suite's `afterAll`, " +
+        "the one window where its own drop was running.",
+    );
+  }
   lines.push("");
   lines.push(
     "**So the thing to look at is the test run, not the database.** Ctrl+C on a " +
@@ -93,7 +115,7 @@ function render(row: ReportRow, d: LeakedTestDbPayload): string {
   lines.push(`**Database:** \`${d.name}\` (dropped)`);
   lines.push(`**Minted by pid:** ${d.pid}`);
   lines.push(`**Age at sweep:** ${formatMs(d.ageMs)}`);
-  lines.push(`**Reclaimed:** ${formatBytes(d.bytes)}`);
+  lines.push(`**Reclaimed:** ${reclaimed(d)}`);
   lines.push("");
   lines.push(
     "The sweep only drops a database that is BOTH past its 6h TTL and has zero " +
