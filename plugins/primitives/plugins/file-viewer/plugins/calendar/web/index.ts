@@ -5,7 +5,7 @@ import { supportsCalendar } from "./internal/supports";
 
 export default {
   description:
-    "Calendar preview for .ics files in any file system, and for a part declared text/calendar whatever its name (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes. Read-only: no RSVP, no calendar sync.",
+    "Calendar preview for .ics files in any file system, and for a part declared text/calendar whatever its name (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes, and Add to Google Calendar (the event as Google Calendar's prefilled new event, in a new tab). No RSVP.",
   contributions: [
     FileViewer.Renderer({
       id: "calendar",

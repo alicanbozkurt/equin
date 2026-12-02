@@ -9,6 +9,8 @@ import { parseTime, type IcsTime, type ZoneTable } from "./time";
 export type Recurrence =
   | {
       kind: "rule";
+      /** The rule as written (the RRULE value). */
+      rule: string;
       freq: Freq;
       interval: number;
       /** BYDAY: a weekday (0 = Sunday), with an ordinal in the month or year (`-1` the last) or none. */
@@ -109,6 +111,7 @@ export function parseRecurrence(rule: string, zones: ZoneTable): Recurrence {
   }
   return {
     kind: "rule",
+    rule,
     freq: freq as Freq,
     interval,
     byDay,

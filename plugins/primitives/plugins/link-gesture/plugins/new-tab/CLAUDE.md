@@ -52,11 +52,11 @@ the forms above — or, if the control does not open a browser tab, another glyp
     - `NewTabLink`
     - `NewTabMenuItem`
 - Cross-plugin:
-  - Imported by: 25 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×15
     - `conversations` ×3
+    - `primitives` ×3
     - `page` ×2
-    - `primitives` ×2
     - `hints/help-menu`
     - `integrations/youtube`
     - `tasks/task-events`

@@ -1,4 +1,9 @@
 import type { MailFact } from "@plugins/apps/plugins/mail/plugins/sorting/core";
+import {
+  googleCalendarEventUrl,
+  type GoogleCalendarDay,
+  type GoogleCalendarSpan,
+} from "@plugins/integrations/plugins/google-calendar/core";
 
 // "Add to calendar" and "Add a reminder" (the reader's cards): the event as
 // a Google Calendar event-template link — Google Calendar opens on its
@@ -46,21 +51,9 @@ export function calendarEntryOf(fact: MailFact): CalendarEntry | null {
   }
 }
 
-function utc(d: Date): string {
-  return d
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d{3}/, "");
-}
-
-function day(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
-}
-
 /** Google Calendar's prefilled new-event page for the entry. */
 export function googleCalendarUrlOf(e: CalendarEntry): string {
-  let dates: string;
+  let span: GoogleCalendarSpan;
   if (e.allDay) {
     // A whole day's end is exclusive: the day after the last.
     const last = e.end ?? e.start;
@@ -69,16 +62,18 @@ export function googleCalendarUrlOf(e: CalendarEntry): string {
       last.getMonth(),
       last.getDate() + 1,
     );
-    dates = `${day(e.start)}/${day(after)}`;
+    span = { kind: "days", start: localDay(e.start), end: localDay(after) };
   } else {
     const end = e.end ?? new Date(e.start.getTime() + 60 * 60_000);
-    dates = `${utc(e.start)}/${utc(end)}`;
+    span = { kind: "instants", start: e.start, end };
   }
-  const params = new URLSearchParams({
-    action: "TEMPLATE",
-    text: e.title,
-    dates,
+  return googleCalendarEventUrl({
+    title: e.title,
+    span,
+    ...(e.place !== null ? { location: e.place } : {}),
   });
-  if (e.place !== null) params.set("location", e.place);
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function localDay(d: Date): GoogleCalendarDay {
+  return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() };
 }

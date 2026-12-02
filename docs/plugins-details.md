@@ -7946,6 +7946,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ReaderSortedChip`
               - `SortingMark`
               - `ThreadFactMarks`
+          - Core:
+            - Uses:
+              - `integrations/google-calendar.GoogleCalendarDay`
+              - `integrations/google-calendar.googleCalendarEventUrl`
+              - `integrations/google-calendar.GoogleCalendarSpan`
+            - Exports (types):
+              - `CalendarEntry`
+              - `FactMark`
+            - Exports (values):
+              - `calendarEntryOf`
+              - `codeInUse`
+              - `dayText`
+              - `DELIVERY_STEPS`
+              - `googleCalendarUrlOf`
+              - `money`
+              - `rowFactMarks`
+              - `timeLeft`
+              - `whenText`
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/chart --chart-3`
@@ -7971,20 +7989,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/mail/threads`
               - `apps/mail/upcoming`
-          - Core:
-            - Exports (types):
-              - `CalendarEntry`
-              - `FactMark`
-            - Exports (values):
-              - `calendarEntryOf`
-              - `codeInUse`
-              - `dayText`
-              - `DELIVERY_STEPS`
-              - `googleCalendarUrlOf`
-              - `money`
-              - `rowFactMarks`
-              - `timeLeft`
-              - `whenText`
         - **`fixtures`** (excluded — cascade) — Mail fixtures, server half: writeMailFixture writes a MailFixture into the local mail provider through its real write paths — the account (setAccount), each label through the provider's own mailbox writes (created level by level, coloured from its palette — never through the Mail cache, which a seed leaves empty), each message through deliver, the inbound write, threaded by In-Reply-To / References in thread order, attachments' data/ files read by the caller's readData. Derives nothing else.
           - Server:
             - Uses:
@@ -46711,6 +46715,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ThreadRefSchema`
               - `ThreadSchema`
               - `WatchResponseSchema`
+    - **`google-calendar`** — Google Calendar's prefilled new-event page as a link: googleCalendarEventUrl({ title, span, zone, location, details, recurrence }) builds the calendar.google.com/calendar/render?action=TEMPLATE URL — a span of whole days (end exclusive), of instants (UTC) or of floating wall times. Nothing is written until the user saves the event there, so no calendar scope is needed on the Google connection.
+      - Cross-plugin:
+        - Imported by:
+          - `apps/mail/facts`
+          - `primitives/file-viewer/calendar`
+      - Core:
+        - Exports (types):
+          - `GoogleCalendarDay`
+          - `GoogleCalendarEvent`
+          - `GoogleCalendarSpan`
+        - Exports (values): `googleCalendarEventUrl`
     - **`google-maps`** — Google Maps Platform access broker (web): per-capability readiness (Places lookups vs the live map), the public browser config read, the 'set up Google Maps' / 'set up the live map' affordances consumers render in place of routing the user to Settings, and the Live map setup — the Google Maps 'Live map' row of Settings → Accounts, rendered inline in its account pane — (browser key, plus the optional vector-map Map ID, checked live by a preview map the renderer plugin draws into the setup's LiveMapSetup.MapIdPreview slot).
       - Web:
         - Slots: `LiveMapSetup.MapIdPreview`
@@ -60846,7 +60861,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/file-viewer/media`
           - `primitives/file-viewer/pdf`
       - Plugins:
-        - **`calendar`** — Calendar preview for .ics files in any file system, and for a part declared text/calendar whatever its name (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes. Read-only: no RSVP, no calendar sync.
+        - **`calendar`** — Calendar preview for .ics files in any file system, and for a part declared text/calendar whatever its name (a mail's meeting invite, a downloaded event): each event as a card — title, when in the reader's time zone (and the event's own when it differs), recurrence in words, location, organizer, guests with their answers, notes, and Add to Google Calendar (the event as Google Calendar's prefilled new event, in a new tab). No RSVP.
           - Web:
             - Contributes: `FileViewer.Renderer` "Event" → `CalendarView`
             - Uses:
@@ -60863,16 +60878,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/yield.yieldClass`
               - `primitives/file-viewer.FileRendererProps`
               - `primitives/file-viewer.FileViewer`
+              - `primitives/link-gesture/new-tab.NewTabButton`
               - `primitives/loading.Loading`
               - `primitives/pane.PaneMessage`
               - `ui/icons.Icon`
           - Core:
             - Uses:
+              - `integrations/google-calendar.googleCalendarEventUrl`
+              - `integrations/google-calendar.GoogleCalendarSpan`
               - `packages/wall-clock.isRealWallClock`
               - `packages/wall-clock.WallClock`
               - `packages/wall-clock.wallClockToInstant`
               - `packages/wall-clock.zoneOffsetMs`
             - Exports (types):
+              - `GoogleCalendarLink`
               - `IcsCalendar`
               - `IcsDate`
               - `IcsEvent`
@@ -60885,6 +60904,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `describeDay`
               - `describeRecurrence`
               - `describeWhen`
+              - `googleCalendarLinkOf`
               - `parseIcs`
         - **`code`** — Code renderer: the file's text as a syntax-highlighted, line-numbered listing. The fallback tab for any file not known to be binary.
           - Web:
@@ -61622,11 +61642,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `NewTabLink`
               - `NewTabMenuItem`
           - Cross-plugin:
-            - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md)
+            - Imported by: 26 plugins — full list in [`plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md)
               - `apps` ×15
               - `conversations` ×3
+              - `primitives` ×3
               - `page` ×2
-              - `primitives` ×2
               - `hints/help-menu`
               - `integrations/youtube`
               - `tasks/task-events`

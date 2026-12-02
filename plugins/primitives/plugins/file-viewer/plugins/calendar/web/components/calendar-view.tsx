@@ -22,8 +22,10 @@ import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/core";
+import { NewTabButton } from "@plugins/primitives/plugins/link-gesture/plugins/new-tab/web";
 import {
   describeDay,
+  googleCalendarLinkOf,
   describeRecurrence,
   describeWhen,
   parseIcs,
@@ -43,8 +45,8 @@ const notesIcon = symbol("notes");
  * An iCalendar file as the events in it: one card per event — its title,
  * when (in the reader's zone, and in the event's own when that reads
  * differently), how often, where, who organises it and who is invited, and
- * its notes. Read-only: no RSVP, nothing added to a calendar. The Code tab
- * is the file as written.
+ * its notes, and Add to Google Calendar (its prefilled new event, saved by
+ * the user there). No RSVP. The Code tab is the file as written.
  */
 export function CalendarView({ file }: FileRendererProps) {
   const state = useFileText(file);
@@ -200,8 +202,33 @@ function EventCard({
             </Text>
           </Row>
         )}
+        {kind !== "Cancelled" && kind !== "Reply" && (
+          <AddToGoogleCalendar event={event} />
+        )}
       </Stack>
     </Card>
+  );
+}
+
+/**
+ * The event as Google Calendar's prefilled new event, in a new tab — nothing
+ * is written until the user saves it there. Not offered for a cancellation
+ * or a reply (nothing to add), and disabled, saying why, when its time
+ * cannot be said exactly.
+ */
+function AddToGoogleCalendar({ event }: { event: IcsEvent }) {
+  const link = googleCalendarLinkOf(event);
+  return (
+    <Stack direction="row" gap="sm" align="center" wrap>
+      <NewTabButton variant="outline" href={link.ok ? link.url : undefined}>
+        Add to Google Calendar
+      </NewTabButton>
+      {!link.ok && (
+        <Text variant="caption" tone="muted">
+          Can't add it: {link.reason}.
+        </Text>
+      )}
+    </Stack>
   );
 }
 
