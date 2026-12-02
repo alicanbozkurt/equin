@@ -3,6 +3,8 @@ import { useSwipe } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
 import { settleIndex } from "@plugins/primitives/plugins/dom/plugins/gestures/core";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
+import { useReserveBottom } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
+import { afterLayout } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { SURFACE_LEVELS } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/theme/surface";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
@@ -115,6 +117,37 @@ export function DetentSheet({
   React.useEffect(() => {
     if (cover !== null) latestCover.current?.(cover);
   }, [cover, latestCover]);
+
+  // Standing on the viewport's bottom edge (a phone's full-screen map), the
+  // sheet at rest reserves what it covers there, so a control floating over
+  // the edge (the phone action button) rests above its first row. Read at
+  // rest from the layout box (offsetTop ignores the translate), and only when
+  // its containing box ends at the viewport's bottom: a sheet in a box ending
+  // elsewhere (an embed in a page) does not stand on the screen's edge. No
+  // box (a keep-alive tab behind another): nothing.
+  const [floor, setFloor] = React.useState(0);
+  React.useEffect(
+    () =>
+      afterLayout(() => {
+        const sheet = sheetRef.current;
+        const parent = sheet?.offsetParent;
+        if (y === null || !sheet || !(parent instanceof HTMLElement)) {
+          setFloor(0);
+          return;
+        }
+        const box = parent.getBoundingClientRect();
+        const vh = window.innerHeight;
+        setFloor(
+          Math.abs(box.bottom - vh) > 1
+            ? 0
+            : Math.ceil(
+                vh - (box.top + parent.clientTop + sheet.offsetTop + y),
+              ),
+        );
+      }),
+    [y, top],
+  );
+  useReserveBottom("surface", floor);
 
   // Lowered from full, the sheet shows its start again: below full its body
   // does not scroll (a touch moves the sheet), so a peek left scrolled to the

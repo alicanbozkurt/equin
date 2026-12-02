@@ -26,9 +26,10 @@ export function ConsentPrompt() {
   const consent = useAnalyticsConsent();
   const path = usePathname();
   const openPane = useOpenPane();
-  // A control floating over the screen's bottom (a phone's ⋯ button)
-  // reserves what it covers: the card sits above it (privacy.css).
-  const floating = useBottomReserve();
+  // What stands on or floats over the screen's bottom (a bottom sheet, a
+  // phone's ⋯ button) reserves what it covers: the card sits above it
+  // (privacy.css).
+  const floating = useBottomReserve("all");
   if (consent !== "undecided" || path === privacyPage.path) return null;
   return (
     <aside

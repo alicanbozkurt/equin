@@ -96,16 +96,25 @@ background are the caller's.
 - `float`: fixed across the viewport's bottom on the keyboard's top edge — a
   toolbar not in any column (Pages' format toolbar, in its own task).
 
-## Floating controls over the bottom edge
+## What stands on, or floats over, the bottom edge
 
-A control floating over the viewport's bottom edge (the phone action button,
-`apps-core/phone-actions`) is not an inset of the screen, but a stack anchored
-to the bottom (the toasts) must still clear it. `useReserveBottom(px)` reserves
-the bottom `px` of the viewport (from its bottom edge, the home bar included)
-while mounted — `0` while the control rests in the top half, or hides —
-and `useBottomReserve()` reads the largest reservation, so the stack lifts
-itself above it without naming who floats there. A page-wide module store (a
-JS value, not a CSS variable: its one reader positions a fixed element by it).
+Two kinds of things cover the viewport's bottom edge without being an inset
+of the screen, and what must clear them reads the largest reservation
+without naming anyone. `useReserveBottom(kind, px)` reserves the bottom `px`
+of the viewport (from its bottom edge, the home bar included) while mounted
+(`0`: nothing); `useBottomReserve(scope)` reads the largest one. A page-wide
+module store (a JS value, not a CSS variable: its readers position fixed
+elements by it).
+
+| `kind` | Is | Who |
+|---|---|---|
+| `surface` | a panel standing on the bottom edge, part of the page | ui-kit's `DetentSheet` at rest (when its box ends at the viewport's bottom), a non-modal `BottomSheet` while open |
+| `control` | a control floating over the edge | the phone action button (`apps-core/phone-actions`), while it rests in the bottom half |
+
+| `scope` | Clears | Who reads it |
+|---|---|---|
+| `surface` | the surfaces alone | a floating control: the ⋯ rests above a sheet's first row |
+| `all` | both | a stack anchored to the bottom: the toasts |
 
 ## Simulated keyboard
 
@@ -139,13 +148,16 @@ the privacy page's stylesheets read the variables).
 
 ## Plugin reference
 
-- Description: Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. useReserveBottom(px) / useBottomReserve(): a floating control resting over the bottom edge (the phone action button) reserves what it covers, and a bottom-anchored stack (the toasts) sits above the largest reservation without naming it. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
+- Description: Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. useReserveBottom(kind, px) / useBottomReserve(scope): a surface standing on the bottom edge (a bottom sheet) or a control floating over it (the phone action button) reserves what it covers; a floating control rests above the surfaces, and a bottom-anchored stack (the toasts) above both, without naming them. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
 - Web:
   - Contributes: `Core.Root` → `KeyboardInsetVar`
   - Uses:
     - `primitives/dom/render-mode.useBrowserValue`
     - `primitives/dom/web-storage.defineStore`
-  - Exports (types): `KeyboardDockProps`
+  - Exports (types):
+    - `BottomReserver`
+    - `BottomReserveScope`
+    - `KeyboardDockProps`
   - Exports (values):
     - `KeyboardDock`
     - `setKeyboardSimulation`

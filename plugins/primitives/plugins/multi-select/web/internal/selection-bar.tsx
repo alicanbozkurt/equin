@@ -119,10 +119,10 @@ function BottomBar({
 }): ReactElement {
   const { selectedCount, isActive, clearAll } = useMultiSelect();
   const slotRef = useSelectionSlotRef();
-  // A floating control resting over the screen's bottom (the phone action
-  // button) reserves what it covers: the pill rises above it, as the toasts
-  // do, so its ✕ and actions are never under it.
-  const reserve = useBottomReserve();
+  // What stands on or floats over the screen's bottom (a bottom sheet, the
+  // phone action button) reserves what it covers: the pill rises above it,
+  // as the toasts do, so its ✕ and actions are never under it.
+  const reserve = useBottomReserve("all");
   return (
     <Sticky edge="bottom" layer="float" className="h-0 w-full">
       <Pin

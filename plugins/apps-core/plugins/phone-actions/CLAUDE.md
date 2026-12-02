@@ -99,6 +99,12 @@ nothing sits in the top-right corner over an app's header.
   screen's bottom up to its top edge (`viewport-insets`' `useReserveBottom`),
   and the toast stack sits above the largest reservation. Docked, it
   reserves up to the tab bar's top.
+- **It clears a bottom sheet** — a surface standing on the bottom edge (a
+  `DetentSheet` at rest, a non-modal `BottomSheet`: `viewport-insets`'
+  `surface` reservations) lifts the ⋯ to 12px above it, so it never covers
+  the sheet's first row; it follows the sheet as it settles and goes back
+  down with it (the stored place is untouched). With no room left above
+  (a sheet at full), it keeps its own place, over the sheet's lower rows.
 - **Opened from elsewhere** — `PhoneActions.Action` `open` (`{ subscribe,
   isOpen, setOpen, present }`): the sheet's open state lives outside the
   button, so code that opens the thing the action stands for opens its sheet
@@ -144,9 +150,9 @@ nothing sits in the top-right corner over an app's header.
   - Contributes:
     - `Apps.Overlay` "Overlay" → `PhoneActionButton`
     - `ThemeEngine.FixedTheme` "Phone action button"
-  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/dom/viewport-insets` ×4
     - `primitives/slot-render` ×4
-    - `primitives/dom/viewport-insets` ×3
     - `primitives/css/coords` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2

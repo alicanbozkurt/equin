@@ -49,7 +49,7 @@ function Toasts() {
   // A control floating over the bottom edge (a phone's ⋯ button) covers the
   // bottom `floating` px, home bar included: the stack and its strip sit
   // above whichever is higher, it or the home bar / keyboard.
-  const floating = useBottomReserve();
+  const floating = useBottomReserve("all");
   const above = (gap: number) =>
     floating > 0
       ? `max(calc(${gap}px + var(--inset-bottom)), ${floating + STACK_GAP + gap - VIEWPORT_OFFSET}px)`

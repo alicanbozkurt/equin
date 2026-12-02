@@ -12,6 +12,8 @@ const MIN_TOP = 64;
 const BOTTOM_GAP = 20;
 /** Where it starts, before it was ever moved: this far above the bottom (px). */
 const FIRST_BOTTOM_GAP = 28;
+/** The gap kept between the button and a surface standing under it (px). */
+const SURFACE_GAP = 12;
 
 const placeSchema = z.object({
   side: z.enum(["left", "right"]),
@@ -104,15 +106,35 @@ export function sideLeft(side: FabPlace["side"], vp: Viewport): number {
 
 /**
  * Where a stored place puts the button in this viewport: on its side edge,
- * its height kept on screen — so a window that shrank never loses it.
+ * its height kept on screen — so a window that shrank never loses it — and
+ * above `floor`, the bottom px a surface standing on the bottom edge covers
+ * (a bottom sheet: its first row stays reachable). Lifted only while there is
+ * room above the surface; a surface standing nearly as tall as the screen (a
+ * sheet at full) keeps the button at its own place, over the sheet's lower
+ * rows rather than its header. The stored place is never changed: the button
+ * goes back down when the surface does.
  */
 export function restingPoint(
   place: FabPlace | null,
   vp: Viewport,
-): { left: number; top: number; side: FabPlace["side"] } {
+  floor: number,
+): {
+  left: number;
+  top: number;
+  side: FabPlace["side"];
+  /** Raised above a surface: it still belongs to the bottom edge. */
+  lifted: boolean;
+} {
   const side = place?.side ?? "right";
-  const top = place?.top ?? vp.h - FAB_SIZE - FIRST_BOTTOM_GAP;
-  return { left: sideLeft(side, vp), top: clampTop(top, vp), side };
+  const own = clampTop(place?.top ?? vp.h - FAB_SIZE - FIRST_BOTTOM_GAP, vp);
+  const aboveFloor = vp.h - floor - SURFACE_GAP - FAB_SIZE;
+  const lifted = floor > 0 && own > aboveFloor && aboveFloor >= MIN_TOP;
+  return {
+    left: sideLeft(side, vp),
+    top: lifted ? aboveFloor : own,
+    side,
+    lifted,
+  };
 }
 
 /** The place a drop at (`left`, `top`) snaps to: the nearer side edge. */

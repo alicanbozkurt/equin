@@ -416,7 +416,10 @@ follows. `web/components/sheet-form.tsx` is the one definition:
 - **`BottomSheet`** is the same sheet used directly, for an app panel with no
   anchor: the phone action button's sheets, Sonata's Song sections, the
   Places card. `modal={false}` is a panel the page stays live behind: no
-  scrim, no outside-press close, no focus taken on open.
+  scrim, no outside-press close, no focus taken on open. Open, it stands on the
+  bottom edge like part of the page: it reserves its height there
+  (`viewport-insets`' `useReserveBottom("surface", …)`), so the phone
+  action button rests above it.
 
 - **`DetentSheet`** (`web/components/ui/detent-sheet.tsx`) is the other
   phone sheet: not a dialog but a sheet STANDING on its containing box's
@@ -429,7 +432,10 @@ follows. `web/components/sheet-form.tsx` is the one definition:
   it lowers the sheet once the list under the finger is at its top. `onDismiss` lets a drag
   below the peek close it; `onCoverChange` reports the height it rests at —
   never during a drag — for a view behind it to keep clear of (a map's
-  padding). The detent is the caller's (a selection raises it). A maps app's
+  padding). The detent is the caller's (a selection raises it). At rest,
+  when its containing box ends at the viewport's bottom, it reserves what it
+  covers (`useReserveBottom("surface", …)`): the phone action button rests
+  above its first row and the toasts above it. A maps app's
   results sheet: Places on a phone.
 
 Not converted: `Tooltip` (a label), `floating-surface` (caret menus, which
@@ -512,7 +518,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
 - Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
 - Web:
   - Contributes: `Core.Root` → `InputModalityTracker`
-  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/overlay/popup-open` ×4
     - `primitives/dom/gestures` ×3
     - `primitives/dom/element-size` ×2
@@ -527,6 +533,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `primitives/dom/after-layout.afterLayout`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/input-mode.useIsPhone`
+    - `primitives/dom/viewport-insets.useReserveBottom`
     - `primitives/kept-state.useTransient`
     - `primitives/overlay/overlay-boundary.OverlayBoundary`
     - `primitives/overlay/portal-host.usePortalContainer`

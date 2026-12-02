@@ -12,6 +12,8 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sheet-form";
 import type { PopoverPadding } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/theme/popover-width";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
+import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import { useReserveBottom } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
 import { usePortalContainer } from "@plugins/primitives/plugins/overlay/plugins/portal-host/web";
 
 /**
@@ -70,6 +72,12 @@ export function BottomSheet({
     () => ({ open: isOpen, close: () => closeVia(actionsRef) }),
     [isOpen],
   );
+  // A panel the page stays live behind stands on the bottom edge like part of
+  // the page: it reserves its height there, so a control floating over the
+  // edge (the phone action button) rests above it rather than over its top.
+  // A modal sheet covers the page (and the button) with its scrim instead.
+  const [measureRef, height] = useElementSize((s) => s.height);
+  useReserveBottom("surface", !modal && open ? Math.ceil(height) : 0);
   const forwarded = usePortalForwardedAttrs();
   const container = usePortalContainer();
   return (
@@ -91,6 +99,7 @@ export function BottomSheet({
               />
             )}
             <DialogPrimitive.Popup
+              ref={measureRef}
               data-slot="bottom-sheet-content"
               {...forwarded}
               {...(finalFocus === undefined ? {} : { finalFocus })}

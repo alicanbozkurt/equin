@@ -20,6 +20,7 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
+  useBottomReserve,
   useKeyboardInset,
   useReserveBottom,
 } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/web";
@@ -473,17 +474,28 @@ function Fab({
     setHolding(false);
   };
 
+  // A surface standing on the bottom edge (a bottom sheet at rest): the
+  // button rests above it, so it never covers the sheet's first row.
+  const floor = useBottomReserve("surface");
   const rest = dock
     ? { left: dock.left + DOCK_INSET.x, top: dock.top + DOCK_INSET.y }
-    : restingPoint(place, vp);
+    : restingPoint(place, vp, floor);
   const at = drag ?? rest;
+  // Lifted above a sheet, the button still belongs to the bottom edge, even
+  // when a tall sheet lifts it into the top half: its menu fans up (never
+  // down over the sheet) and it keeps reserving the bottom it rests over.
+  const lifted = !drag && "lifted" in rest && rest.lifted;
   const onRight = at.left + FAB_SIZE / 2 > vp.w / 2;
-  const goDown = at.top < vp.h / 2;
+  const goDown = at.top < vp.h / 2 && !lifted;
   const cx = at.left + FAB_SIZE / 2;
   const cy = at.top + FAB_SIZE / 2;
-  // Resting over the bottom half, the button covers the screen's bottom up
-  // to its top edge: what rises from the bottom (the toasts) stays above it.
-  useReserveBottom(!away && !drag && !goDown ? Math.ceil(vp.h - rest.top) : 0);
+  // Resting over the bottom half (or lifted above a sheet), the button covers
+  // the screen's bottom up to its top edge: what rises from the bottom (the
+  // toasts) stays above it.
+  useReserveBottom(
+    "control",
+    !away && !drag && !goDown ? Math.ceil(vp.h - rest.top) : 0,
+  );
 
   // A tap toggles the menu — on a `held` button it only says how to open it.
   const tap = () => {

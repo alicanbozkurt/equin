@@ -16785,9 +16785,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Apps.Overlay` "Overlay" → `PhoneActionButton`
           - `ThemeEngine.FixedTheme` "Phone action button"
-        - Uses: 32 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
+        - Uses: 33 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
+          - `primitives/dom/viewport-insets` ×4
           - `primitives/slot-render` ×4
-          - `primitives/dom/viewport-insets` ×3
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
@@ -57421,7 +57421,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 29 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses: 30 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `primitives/overlay/popup-open` ×4
               - `primitives/dom/gestures` ×3
               - `primitives/dom/element-size` ×2
@@ -57436,6 +57436,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/after-layout.afterLayout`
               - `primitives/dom/box-presence.generatesBox`
               - `primitives/dom/input-mode.useIsPhone`
+              - `primitives/dom/viewport-insets.useReserveBottom`
               - `primitives/kept-state.useTransient`
               - `primitives/overlay/overlay-boundary.OverlayBoundary`
               - `primitives/overlay/portal-host.usePortalContainer`
@@ -59919,13 +59920,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Exports (types): `TreeFocus`
             - Exports (values): `useTreeFocus`
-        - **`viewport-insets`** — Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. useReserveBottom(px) / useBottomReserve(): a floating control resting over the bottom edge (the phone action button) reserves what it covers, and a bottom-anchored stack (the toasts) sits above the largest reservation without naming it. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
+        - **`viewport-insets`** — Viewport insets as one concept: the safe areas (notch, rounded corners, home bar — the safe-area env() insets under viewport-fit=cover) and the on-screen keyboard (one visualViewport subscription, published as --keyboard-inset through an adopted stylesheet on #root and on elements wearing VIEWPORT_INSETS_CLASS, never on <html>), as CSS variables (--safe-top/right/bottom/left, --keyboard-inset, --inset-bottom, --dock-bottom; declared in ui-kit's app.css) so #root pads the safe areas and ends at the keyboard's top edge. KeyboardDock keeps a composer or toolbar just above the keyboard and clear of the home bar (in a column's flow, or floating); useKeyboardInset() for a JS reader. useReserveBottom(kind, px) / useBottomReserve(scope): a surface standing on the bottom edge (a bottom sheet) or a control floating over it (the phone action button) reserves what it covers; a floating control rests above the surfaces, and a bottom-anchored stack (the toasts) above both, without naming them. A simulated keyboard (useKeyboardSimulation / setKeyboardSimulation, per browser) stands in for one on a laptop or in headless tests. The viewport-insets/no-raw-viewport-inset lint sends visualViewport and the safe-area env() insets here.
           - Web:
             - Contributes: `Core.Root` → `KeyboardInsetVar`
             - Uses:
               - `primitives/dom/render-mode.useBrowserValue`
               - `primitives/dom/web-storage.defineStore`
-            - Exports (types): `KeyboardDockProps`
+            - Exports (types):
+              - `BottomReserver`
+              - `BottomReserveScope`
+              - `KeyboardDockProps`
             - Exports (values):
               - `KeyboardDock`
               - `setKeyboardSimulation`
