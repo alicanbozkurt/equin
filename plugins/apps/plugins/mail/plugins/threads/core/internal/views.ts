@@ -326,9 +326,12 @@ export const MAIL_BUNDLE_VIEWS: readonly MailBuiltInView[] =
 
 /**
  * The built-ins the sidebar folds under More until asked for (Gmail's "More"):
- * Spam and Trash — shown while one of them is the active view.
+ * Pending (hidden by default: the user's call — its mail keeps its own
+ * "sorting…" row in the Inbox anyway), Spam and Trash — shown while one of
+ * them is the active view.
  */
 export const MAIL_TUCKED_VIEWS: ReadonlySet<string> = new Set([
+  MAIL_PENDING_VIEW.id,
   "spam",
   "trash",
 ]);
