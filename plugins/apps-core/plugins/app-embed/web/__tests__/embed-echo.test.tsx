@@ -76,7 +76,7 @@ const RUNAWAY = 40;
  * notices it owes the embed — handed over when the test says (`late`), or at
  * once.
  */
-function host(seed: string, late: boolean) {
+function host(seed: string | undefined, late: boolean) {
   let held: string | undefined = seed;
   const writes: string[] = [];
   const listeners = new Set<() => void>();
@@ -122,7 +122,7 @@ function host(seed: string, late: boolean) {
   };
 }
 
-function mount(seed: string, late: boolean) {
+function mount(seed: string | undefined, late: boolean) {
   const h = host(seed, late);
   render(
     <PluginProvider
@@ -194,5 +194,24 @@ describe("an embed's report names the mode it moves into", () => {
     const h = mount("/desk/one/a", false);
     move("/two/b");
     expect(h.writes).toEqual(["/desk/two/b"]);
+  });
+});
+
+describe("an embed opened where its host keeps no place", () => {
+  // The website's live demo on bare /about/demo: nothing is written while
+  // the embed stays where it opened, and the user's first move is. An app
+  // switch lands on the app's index, the empty route a fresh tab's store
+  // already holds; that move was dropped as "already there", so the demo's
+  // URL stayed /about/demo when the user opened Sonata.
+  it("writes nothing at mount", () => {
+    const h = mount(undefined, false);
+    expect(h.writes).toEqual([]);
+  });
+
+  it("an app switch to another app's index is written", () => {
+    const h = mount(undefined, false);
+    move("/two");
+    expect(h.writes).toEqual(["/two"]);
+    expect(at()).toBe("/two");
   });
 });

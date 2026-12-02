@@ -169,6 +169,23 @@ describe("a navigation to where the store already is", () => {
     expect(notified).toBe(1);
     expect(store.getRoute()).toEqual([]);
   });
+
+  // A background store (an embedded tab set's) has no URL: its place is the
+  // entry it last wrote. A fresh one, on its default empty route, is nowhere
+  // yet — an app switch to an app's index builds one and navigates it to
+  // `[]`, and that move must still be written, or the live demo never tells
+  // its page where it is.
+  it("is a move for a fresh background store, which no entry names yet", () => {
+    const store = createPaneStore({ live: false });
+    expect(store.lastHistoryWrite()).toBeUndefined();
+
+    store.setRoute([]);
+    const first = store.lastHistoryWrite();
+    expect(first?.mode).toBe("push");
+
+    store.setRoute([]);
+    expect(store.lastHistoryWrite()).toEqual(first);
+  });
 });
 
 describe("commit intents — mode + url + state per the push/replace matrix", () => {

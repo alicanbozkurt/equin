@@ -1451,11 +1451,22 @@ function createPaneStore(opts: { live: boolean } = { live: false }): PaneStore {
     // clickable after the store has left it: a second "Back to Library" during
     // the hold used to push one more entry per click (Back then had to undo
     // each) and restart the background render each time.
+    //
+    // "Where the store already is" needs an entry naming it: the address bar
+    // for a live store; for a background one (an embedded tab set's, which
+    // has no URL) its own last history write. A fresh background store sits
+    // on its default empty route, which no entry names yet, so its first
+    // navigation writes one even to that same route: an app switch to an
+    // app's index (Home → Sonata's Library) builds a fresh store and
+    // navigates it to `[]`, and the website's live demo reports its place to
+    // the page only once such a write exists.
     if (
       currentState.kind === "resolved" &&
       routesEqual(currentState.slots, route) &&
       sameParams(currentIndex, index) &&
-      (fullUrl === undefined || fullUrl === currentRoutePath())
+      (fullUrl === undefined
+        ? lastHistoryWrite !== undefined
+        : fullUrl === currentRoutePath())
     ) {
       return;
     }

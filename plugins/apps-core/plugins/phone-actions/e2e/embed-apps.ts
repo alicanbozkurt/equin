@@ -1,7 +1,8 @@
 // The phone ⋯ menu on a page, at the Phone size with touch: which bubbles it
 // fans out, and — where an embedded app set (the demo) sits under equin's own
 // frame — that its "<label> Apps" bubble opens the embed's app grid, a tile
-// there switches the embed's app (the page's URL stays), and the page's own
+// there switches the embed's app (the page stays; only its embed tail, the
+// demo's place, follows), and the page's own
 // "Apps" lists the page's apps.
 //
 // Usage:
@@ -137,8 +138,9 @@ await withBrowser(async (h) => {
       String(await embedApp()),
     );
     r.ok(
-      "the page stayed where it was",
-      new URL(page.url()).pathname === path,
+      "the page stayed where it was (only its embed tail moved)",
+      new URL(page.url()).pathname === path ||
+        new URL(page.url()).pathname.startsWith(`${path}/at/`),
       page.url(),
     );
     r.ok(
