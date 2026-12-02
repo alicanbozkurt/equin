@@ -108,7 +108,18 @@ Agents run the tests they think of; nothing ran the tests the change reached.
    Such a file runs alone up to `INTERMITTENT_RERUNS` (3) more times, stopping
    at the first pass:
    - one pass → warned as a known flake, not refused;
-   - all runs fail → refused ("main knows it as flaky, but it failed all N").
+   - all runs fail → **the merge base runs it as many times too** (alone, in
+     a new scratch checkout, stopping at its first failure). One base run
+     failing a case that fails here (for a `casesOnlyHere` suspect: one of
+     those cases, never one the base already failed) → warned as a known
+     flake, not refused.
+     Every base run passing → refused ("failed all N here, passed all N at
+     the merge base"). One passing base run against N failing ones was not
+     a comparison: on 2026-12-02, enrichment.test.ts (a race failing ~80 %
+     of runs in every checkout, main's included, its report open) failed 5
+     of 5 here, passed its one base run, and refused a change to a function
+     it never calls (report-1796171001-alfjwi). Symmetric, a flake failing
+     with any rate p refuses at most p⁵(1−p)⁵ ≤ 1/1024 of the time.
    A rerun with no verdict, or a pass that ran no case, does not count. A
    base failure naming no case (a load error) is no evidence; the gate's own
    scratch run failing at the base (a `casesOnlyHere` suspect) is. Only
@@ -131,7 +142,8 @@ a cap would let exactly the wide changes through untested.
 - A file this change makes leak state into OTHER files in a batch shows as a
   batch-only failure of those files: warned, not refused.
 - A change that makes a known-flaky file fail MORE often passes when one
-  rerun passes (warned); the flake's report task owns it.
+  rerun passes, or the base fails once in as many runs (warned); the flake's
+  report task owns it.
 - Only migrations are compared. The derived layer (views, rollups,
   triggers) a restart also rebuilds is not checked on its own: a worktree
   whose ledger matches HEAD but whose views are an older build's (main

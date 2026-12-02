@@ -7,7 +7,10 @@ import type { ReportFixState } from "@plugins/reports/core";
  * waives it. Stops at the first pass. A file this change breaks for real fails
  * every one (2 + 3 runs); a flake failing half its runs refuses an unrelated
  * change 1 time in 32 instead of 1 in 4 (batch + alone, the 2026-12-01
- * incident: task-1796165227-mq9h3x).
+ * incident: task-1796165227-mq9h3x). A file that fails all of them then runs
+ * at the merge base as many times: a flake failing most of its runs fails
+ * all five here often, and is told from a break only by the base failing
+ * too (2026-12-02, report-1796171001-alfjwi).
  */
 export const INTERMITTENT_RERUNS = 3;
 

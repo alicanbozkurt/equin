@@ -132,20 +132,98 @@ async function runAtCommit(
   commit: string,
   files: readonly string[],
 ): Promise<{ ran: true; slug: string } | { ran: false; why: string }> {
+  return inCommitCheckout(root, commit, async (dir, slug) => {
+    const r = await runTests(dir, files);
+    return r.ran ? { ran: true, slug } : r;
+  });
+}
+
+/**
+ * `fn` in a scratch checkout of `commit` (see {@link runAtCommit}), given its
+ * namespace — unless its database lacks the commit's migrations, which makes
+ * no run there evidence of the commit's code.
+ */
+async function inCommitCheckout<T>(
+  root: AppPath,
+  commit: string,
+  fn: (dir: AppPath, slug: string) => Promise<T | { ran: false; why: string }>,
+): Promise<T | { ran: false; why: string }> {
   return withScratchCheckout(root, commit, async (dir) => {
     const slug = await checkoutNamespace(dir);
     const schema = await schemaStateOf(dir);
     if (schema.kind === "behind")
       return {
-        ran: false,
+        ran: false as const,
         why:
           `the merge base's checkout got a fork of main's database, which lacks ${describePending(schema.pending)} ` +
           `of the merge base's code — main's build has not applied them (still running, or failed: see the Deploy app), ` +
           `so a run there cannot tell whether these tests already failed. Re-run ./${CLI_NAME} push once main's build has succeeded.`,
       };
-    const r = await runTests(dir, files);
-    return r.ran ? { ran: true, slug } : r;
+    return fn(dir, slug);
   });
+}
+
+/**
+ * Each file run alone at `commit`, up to `runsOf(file)` times, stopping at the
+ * first run that fails one of `casesOf(file)` — the base matching HEAD's
+ * evidence run for run. Answers, per file, the runs that gave a verdict and
+ * whether one failed those cases.
+ */
+async function rerunAtCommit(
+  root: AppPath,
+  commit: string,
+  files: readonly string[],
+  runsOf: (file: string) => number,
+  casesOf: (file: string) => readonly string[],
+): Promise<
+  { ran: true; byFile: Map<string, BaseReruns> } | { ran: false; why: string }
+> {
+  return inCommitCheckout(root, commit, async (dir, slug) => {
+    const byFile = new Map<string, BaseReruns>();
+    for (const f of files) {
+      const wanted = new Set(casesOf(f));
+      const out: BaseReruns = { runs: 0, failedCases: false };
+      for (let i = 0; i < runsOf(f); i++) {
+        const before = opIdsOf(await readTestRunRecords());
+        const r = await runTests(dir, [f]);
+        if (!r.ran) return r;
+        const v = (await readTestRunRecords())
+          .filter((rec) => rec.slug === slug && !before.has(rec.opId))
+          .flatMap((rec) => {
+            const file = rec.files.find((x) => x.path === f);
+            return file === undefined
+              ? []
+              : [
+                  {
+                    outcome: file.outcome,
+                    cases: file.cases,
+                    failed: rec.failures
+                      .filter((x) => x.path === f)
+                      .map((x) => x.caseId),
+                  },
+                ];
+          })[0];
+        // Nothing learned (no verdict, or a pass that ran no case).
+        if (v === undefined || v.outcome === "not-loaded") continue;
+        if (v.outcome === "passed" && v.cases === 0) continue;
+        out.runs++;
+        if (v.outcome !== "passed" && v.failed.some((c) => wanted.has(c))) {
+          out.failedCases = true;
+          break;
+        }
+      }
+      byFile.set(f, out);
+    }
+    return { ran: true as const, byFile };
+  });
+}
+
+/** A known-flaky file's extra runs at the merge base ({@link rerunAtCommit}). */
+interface BaseReruns {
+  /** Runs that gave a verdict. */
+  runs: number;
+  /** One of them failed a case that fails at HEAD. */
+  failedCases: boolean;
 }
 
 /**
@@ -190,7 +268,16 @@ interface Failing {
    * it as intermittent: its runs here (batch, alone and the reruns) and that
    * evidence.
    */
-  repeated?: { failed: number; runs: number; known: readonly Intermittence[] };
+  repeated?: {
+    failed: number;
+    runs: number;
+    known: readonly Intermittence[];
+    /**
+     * Set once it failed every run here: its runs at the merge base (the one
+     * that passed included), and whether one failed a case failing here.
+     */
+    base?: { runs: number; failed: boolean };
+  };
 }
 
 /**
@@ -415,6 +502,51 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
       console.error(
         `Test gate: main's test reports could not be read (${flaky.reportsError}) — a failing file is taken as flaky only on failures recorded at the merge base.`,
       );
+
+    // A known flake that failed EVERY run here is weighed against as many
+    // runs at the merge base, not against the base's one pass: a flake
+    // failing 80 % of its runs fails 5 in a row one time in three, while its
+    // single base run passes one time in five (2026-12-02, enrichment.test.ts
+    // refused a change to a function it never calls: report-1796171001-alfjwi).
+    // The base failing one of the cases failing here settles the file as
+    // already failing; a change that breaks it for real fails all its runs
+    // while the base passes all of its own.
+    const allFailed = confirmed.filter((c) => c.repeated !== undefined);
+    if (allFailed.length > 0) {
+      console.log(
+        `\nTest gate: ${allFailed.length} known-flaky file(s) failed every run here — running each at the merge base ${mergeBase.slice(0, 10)} ` +
+          `as many times (stopping at the first failure there), to tell a flake from a break.`,
+      );
+      const atBase = await rerunAtCommit(
+        root,
+        mergeBase,
+        allFailed.map((c) => c.file),
+        // The gate's first base run passed (a `new` suspect) — counted as one
+        // of them — or failed only cases that do not count here.
+        (f) => {
+          const c = allFailed.find((x) => x.file === f)!;
+          return c.repeated!.runs - (c.casesOnlyHere === undefined ? 1 : 0);
+        },
+        // Only cases the base was not already seen failing: a break of a
+        // case beside one the base always fails must not be waived by it.
+        (f) => {
+          const c = allFailed.find((x) => x.file === f)!;
+          return c.casesOnlyHere ?? c.headCases;
+        },
+      );
+      if (!atBase.ran) return refuseUnrun(atBase.why);
+      for (const c of allFailed) {
+        const b = atBase.byFile.get(c.file)!;
+        c.repeated!.base = {
+          runs: b.runs + (c.casesOnlyHere === undefined ? 1 : 0),
+          failed: b.failedCases,
+        };
+        if (b.failedCases) {
+          confirmed.splice(confirmed.indexOf(c), 1);
+          intermittent.push(c);
+        }
+      }
+    }
   }
 
   console.log("");
@@ -435,11 +567,13 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
   if (intermittent.length > 0)
     console.error(
       [
-        "WARNING — known flaky: failed here, then passed on a rerun, and main already knows it fails intermittently. Not blocking,",
+        "WARNING — known flaky: failed here, then passed on a rerun or failed at the merge base too, and main already knows it fails intermittently. Not blocking,",
         "but if this change made it fail more often, the reruns could not tell — its report's task owns the flake:",
         ...intermittent.map((i) =>
           [
-            `  ${i.file} — failed ${i.repeated!.failed} of ${i.repeated!.runs} runs here`,
+            i.repeated!.base?.failed === true
+              ? `  ${i.file} — failed all ${i.repeated!.runs} runs here, and fails at the merge base too (${i.repeated!.base.runs} run(s) there, the last failing a case that fails here)`
+              : `  ${i.file} — failed ${i.repeated!.failed} of ${i.repeated!.runs} runs here`,
             ...i.repeated!.known.map((k) => `    ${describeIntermittence(k)}`),
             ...newFlakeCases(i).map(
               (k) => `    a case no run at the merge base saw fail: ${k}`,
@@ -478,7 +612,11 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
               ? []
               : [
                   `    main knows it failing at times (${c.repeated.known.map(describeIntermittence).join("; ")}),`,
-                  `    but it failed all ${c.repeated.runs} of its runs here (no pass on ${INTERMITTENT_RERUNS} reruns alone) — this change most likely makes it fail.`,
+                  `    but it failed all ${c.repeated.runs} of its runs here (no pass on ${INTERMITTENT_RERUNS} reruns alone)` +
+                    (c.repeated.base === undefined
+                      ? ""
+                      : `, and none of its ${c.repeated.base.runs} run(s) at the merge base failed those cases`) +
+                    ` — this change most likely makes it fail.`,
                 ]),
           ].join("\n"),
         ),
