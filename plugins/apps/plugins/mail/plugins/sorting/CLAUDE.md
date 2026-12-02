@@ -53,8 +53,11 @@ bundle is one entry. Set by the user's hand check (V18, 2026-12-01):
   never folds either.
 - **Promotional** (marketing, sales, trips for sale, charities' and
   organisations' promoting newsletters) is split from **Reading**
-  (newsletters read for their content). A venue's or organiser's offer is
-  still Going out.
+  (newsletters read for their content). An outing's promotion (shows,
+  exhibitions, visits, activities, bars and restaurants: a programme, a
+  discount, a gift card, dated or not) is Going out whoever sends it — a
+  venue, an organiser, a ticketing site or an outings app (the user's
+  tuning, 2026-12-02).
 - **Updates** is no longer the catch-all: automated notices from a tool or
   service the user uses, about their use of it, selling nothing.
 - **Other** is the catch-all: mail no bundle fits. It is the signal that

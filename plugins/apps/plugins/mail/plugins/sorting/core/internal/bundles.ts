@@ -59,7 +59,7 @@ export const MAIL_BUNDLES: readonly MailBundle[] = [
     id: "going-out",
     label: "Going out",
     description:
-      "Shows, classes, ticketing, venues and social events: offers, programmes, reminders.",
+      "Outings in person: shows, exhibitions, visits, classes, activities, bars and restaurants, ticketing and social events, including their promotions, programmes, offers and reminders, whoever sends them.",
     icon: symbol("celebration"),
     folds: true,
   },
@@ -75,7 +75,7 @@ export const MAIL_BUNDLES: readonly MailBundle[] = [
     id: "promotional",
     label: "Promotional",
     description:
-      "Marketing and ads: a brand or organisation selling, promoting a sale, a trip or a product, or asking for donations or sign-ups, even when written as a story.",
+      "Marketing and ads: a brand or organisation selling, promoting a sale, a trip or a product, or asking for donations or sign-ups, even when written as a story. An outing's promotion is Going out.",
     icon: symbol("campaign"),
     folds: true,
   },
