@@ -221,6 +221,8 @@ export type {
   ItemActionFilter,
   ItemActionEntry,
   ItemActionsDescriptor,
+  ItemActionItem,
+  ItemActionItemsRead,
   ItemActionZone,
   CoverContent,
 } from "./internal/types";

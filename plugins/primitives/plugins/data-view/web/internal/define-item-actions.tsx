@@ -1,12 +1,17 @@
 import { useMemo, type ComponentType, type ReactNode } from "react";
 import type { Hook } from "@plugins/framework/plugins/hook-value/core";
+import type { Contribution } from "@plugins/framework/plugins/web-sdk/core";
+import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   defineRenderSlot,
+  renderAsContribution,
+  useSlotOrder,
   type RenderSlot,
 } from "@plugins/primitives/plugins/slot-render/web";
 import type {
-  ItemActionEntry,
   ItemActionFilter,
+  ItemActionItem,
+  ItemActionItemsRead,
   ItemActionProps,
   ItemActionsDescriptor,
   ItemActionZone,
@@ -80,53 +85,70 @@ function ItemActionCell<TRow>({
 /**
  * Mint a per-consumer item-action slot. The returned value is **callable for
  * contributions** (`PageActions({ id, component })`, like any `defineRenderSlot`
- * result) and carries `.Row`, the `ItemActionsDescriptor` views consume. Each
- * consumer calls this once with a stable id; contributors register an action
- * once; every `<DataView>` view renders all contributions in its own trailing
+ * result) and carries `useItems`, the `ItemActionsDescriptor` views consume.
+ * Each consumer calls this once with a stable id; contributors register an
+ * action once; every `<DataView>` view draws them in its own trailing
  * affordance.
+ *
+ * The slot is never `.Render`ed per row: the views read its contributions in
+ * the slot's committed layout order ONCE (`useSlotOrder` — hidden ones left
+ * out, `loading` until the layout is known), and each row draws only the
+ * actions its arm holds, each through `renderAsContribution` (the slot's item
+ * middlewares, as `.Render` would give it). A `.Render` per row and arm
+ * mounted the reorder layout middleware and a host-axis measurement each time
+ * (four per Sonata library card).
  */
 export function defineItemActions<TRow>(): ItemActions<TRow> {
   const slot = defineRenderSlot<ItemActionContribution<TRow>>({
     docLabel: (p) => p.id,
   });
-  const Row = ({
-    row,
-    hasChildren,
-    placement,
-    zones,
-    rest,
-    demotePrimary,
-  }: ItemActionProps<TRow> & ItemActionFilter): ReactNode => (
-    <slot.Render>
-      {(item) => {
-        // Filtering happens INSIDE the existing render callback (rather than over
-        // a pre-filtered contribution list) so the slot keeps owning ordering and
-        // per-item isolation. The zone filter is static; the rest filter needs
-        // the row's `useActive`, so the cell applies it.
-        if (zones !== undefined && !zones.includes(item.zone ?? "revealed"))
-          return null;
-        return (
-          <ItemActionCell
-            item={item}
-            props={{ row, hasChildren, placement }}
-            filter={{ rest, demotePrimary }}
-          />
-        );
-      }}
-    </slot.Render>
-  );
-  const useEntries = (): readonly ItemActionEntry[] => {
-    const items = slot.useContributions();
-    return useMemo(
-      () =>
-        items.map((item) => ({
+  // A module-level hook handed the slot: a hook defined in this factory and
+  // closing over `slot` is compiled by the React Compiler on its own, which
+  // takes `slot` for a module global and hoists the callbacks naming it out
+  // of the factory, where it is undefined.
+  const useItems = (): ItemActionItemsRead<TRow> => useItemsOf(slot);
+  // `slot` is a callable function-object (like every defineRenderSlot result);
+  // attach `useItems` the same way `.Render`/`.useContributions` are attached.
+  return Object.assign(slot, { useItems }) as ItemActions<TRow>;
+}
+
+const LOADING = { status: "loading" } as const;
+
+/** The slot's actions in its committed layout order, as views draw them. */
+function useItemsOf<TRow>(
+  slot: RenderSlot<ItemActionContribution<TRow>>,
+): ItemActionItemsRead<TRow> {
+  const order = useSlotOrder(slot);
+  // The layout's last known answer survives a failed re-read; with none,
+  // there is no order to draw — loudly.
+  const items = foldResource(order, {
+    ready: (list) => list,
+    loading: () => null,
+    error: (error, stale) => {
+      if (stale === undefined) throw error;
+      return stale;
+    },
+  });
+  return useMemo((): ItemActionItemsRead<TRow> => {
+    if (items === null) return LOADING;
+    return {
+      status: "ready",
+      items: items.map((sealed): ItemActionItem<TRow> => {
+        const item = sealed as unknown as ItemActionContribution<TRow>;
+        return {
+          // Unique in the slot even when two plugins contribute one id (the
+          // key `.Render` gives a contribution).
+          key: `${(sealed as unknown as Contribution)._pluginId}:${item.id}`,
           zone: item.zone ?? "revealed",
           hasActive: item.useActive !== undefined,
-        })),
-      [items],
-    );
-  };
-  // `slot` is a callable function-object (like every defineRenderSlot result);
-  // attach `Row`/`useEntries` the same way `.Render`/`.useContributions` are attached.
-  return Object.assign(slot, { Row, useEntries }) as ItemActions<TRow>;
+          draw: (props, filter) =>
+            renderAsContribution(
+              slot,
+              sealed,
+              <ItemActionCell item={item} props={props} filter={filter} />,
+            ),
+        };
+      }),
+    };
+  }, [items, slot]);
 }

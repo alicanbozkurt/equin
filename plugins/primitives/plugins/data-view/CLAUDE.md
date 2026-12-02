@@ -2148,8 +2148,17 @@ Contribute an action once; every view draws it in its trailing affordance.
   per-consumer slots, not a global one, because row types are disjoint (a global
   slot would need `unknown` + a runtime discriminator).
 - The result is callable for contributions (`MyActions({ id, component })`) and
-  carries `.Row`; pass `<DataView itemActions={MyActions} />`.
+  carries `useItems`; pass `<DataView itemActions={MyActions} />`.
 - Components receive `ItemActionProps<Row>` = `{ row, hasChildren, placement }`.
+- **Read once per view, drawn per row.** `useItems()` (called by
+  `useItemActionZones`) reads the slot's contributions in its committed
+  layout order (`useSlotOrder`: hidden ones left out, no arm drawn while the
+  layout loads); each arm keeps only the actions that can land in it, and a
+  row draws each through `renderAsContribution` (error boundary, picker
+  lineage). The slot is never `.Render`ed per row: a `.Render` per row and
+  arm mounted the reorder layout middleware and a host-axis measurement each
+  time — on Sonata's library, item actions were about half of a return's
+  card mount (~250 ms).
 
 ### The zone axis: does this action live at rest?
 
@@ -2787,12 +2796,12 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 159 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 160 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×24
     - `primitives/css/ui-kit` ×17
     - `primitives/data-view/view-core` ×11
     - `network/live/live-state` ×7
-    - `primitives/slot-render` ×5
+    - `primitives/slot-render` ×6
     - `primitives/css/control-panel` ×4
     - `primitives/css/sticky/stack` ×4
     - `primitives/rank-reorder` ×4
@@ -3195,6 +3204,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `HostedToolbarParts`
     - `ItemActionEntry`
     - `ItemActionFilter`
+    - `ItemActionItem`
+    - `ItemActionItemsRead`
     - `ItemActionPlacement`
     - `ItemActionProps`
     - `ItemActionsDescriptor`

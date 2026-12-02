@@ -57911,12 +57911,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 159 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 160 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
           - `network/live/live-state` ×7
-          - `primitives/slot-render` ×5
+          - `primitives/slot-render` ×6
           - `primitives/css/control-panel` ×4
           - `primitives/css/sticky/stack` ×4
           - `primitives/rank-reorder` ×4
@@ -58319,6 +58319,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `HostedToolbarParts`
           - `ItemActionEntry`
           - `ItemActionFilter`
+          - `ItemActionItem`
+          - `ItemActionItemsRead`
           - `ItemActionPlacement`
           - `ItemActionProps`
           - `ItemActionsDescriptor`

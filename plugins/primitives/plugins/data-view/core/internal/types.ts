@@ -562,16 +562,15 @@ export interface ItemActionProps<TRow> extends ItemActionTarget<TRow> {
 export type ItemActionZone = "revealed" | "persistent" | "primary";
 
 /**
- * Which of an item-action set's contributions a `Row` draws:
+ * Which of an arm's actions a row draws, by the rest rule (which ZONES an arm
+ * holds is decided once per view by `useItemActionZones`, never per row):
  *
- * - `zones` — only contributions in these zones (omitted ⇒ every zone).
  * - `rest` — `true` ⇒ only those resting at rest for this row, `false` ⇒ only
  *   those NOT resting (the hover arm); omitted ⇒ no rest filter.
  * - `demotePrimary` — the view has no primary slot, so a `"primary"` action
  *   always rests.
  */
 export interface ItemActionFilter {
-  zones?: readonly ItemActionZone[];
   rest?: boolean;
   demotePrimary?: boolean;
 }
@@ -584,16 +583,34 @@ export interface ItemActionEntry {
 }
 
 /**
+ * One action of an item-action set, as a view draws it: its zone rule
+ * (`ItemActionEntry`), a key unique in the set, and `draw` — the action for
+ * one row, isolated (its contribution's item middlewares: error boundary,
+ * element-picker lineage) with the rest filter applied.
+ */
+export interface ItemActionItem<TRow> extends ItemActionEntry {
+  key: string;
+  draw: (props: ItemActionProps<TRow>, filter: ItemActionFilter) => ReactNode;
+}
+
+/** An item-action set's actions in their layout order — not known until the
+ *  slot's layout is (a read, never an empty list standing in for it). */
+export type ItemActionItemsRead<TRow> =
+  | Exclude<ResourceReadiness, { status: "ready" }>
+  | { status: "ready"; items: readonly ItemActionItem<TRow>[] };
+
+/**
  * Minimal item-actions surface the views consume. `defineItemActions` (web)
  * returns a value satisfying this PLUS the callable contribution-registrar.
+ *
+ * ONE read per view (`useItemActionZones` calls it), never per row: the set's
+ * order is the same on every row, so a row draws only the actions its arm
+ * can hold — each in its own isolated box — with no per-row slot render,
+ * layout middleware or host measurement (the Sonata library's cards mounted
+ * four full slot renders each, ~half of their mount).
  */
 export interface ItemActionsDescriptor<TRow> {
-  /** Renders the contributed actions the filter selects for one row, each
-   *  error-boundary-isolated. No filter ⇒ every contribution. */
-  Row: ComponentType<ItemActionProps<TRow> & ItemActionFilter>;
-  /** Every contribution's zone and whether it is row-dependent — so a view
-   *  never paints an empty cluster for an arm nothing can land in. */
-  useEntries: Hook<() => readonly ItemActionEntry[]>;
+  useItems: Hook<() => ItemActionItemsRead<TRow>>;
 }
 
 /**
@@ -1861,8 +1878,9 @@ export interface DataViewRenderProps<TRow> {
    *  matches" state (with Clear search / Clear filter), never the surface's
    *  `emptyState` — which claims the data itself is empty. */
   emptyState?: ReactNode;
-  /** Per-item action slot descriptor; views render `<itemActions.Row …/>` in
-   *  their own trailing affordance (type-erased; views re-cast at the boundary). */
+  /** Per-item action slot descriptor; views draw it through
+   *  `useItemActionZones` in their own trailing affordance (type-erased; views
+   *  re-cast at the boundary). */
   itemActions?: ItemActionsDescriptor<TRow>;
   /** The surface's cover accessor, threaded from `DataViewProps.cover`. Views
    *  resolve the effective cover with `resolveCover(fields, cover)`. */

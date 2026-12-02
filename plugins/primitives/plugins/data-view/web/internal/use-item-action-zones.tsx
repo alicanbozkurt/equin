@@ -1,9 +1,13 @@
-import { useMemo, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { RowActionsMenu } from "@plugins/primitives/plugins/row-actions/web";
 import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import type {
   FieldDef,
-  ItemActionEntry,
+  ItemActionFilter,
+  ItemActionItem,
+  ItemActionItemsRead,
+  ItemActionPlacement,
+  ItemActionProps,
   ItemActionsDescriptor,
   ItemActionTarget,
   ItemActionZone,
@@ -36,8 +40,12 @@ export interface ItemActionZones<TRow> {
 /** No-op entries hook so `useItemActionZones` always calls a hook
  *  unconditionally (rules-of-hooks), whether or not the consumer supplied
  *  `itemActions`. Frozen module constant so it never churns the memo below. */
-const NO_ENTRIES: readonly ItemActionEntry[] = [];
-const useNoEntries = (): readonly ItemActionEntry[] => NO_ENTRIES;
+const NO_ITEMS: readonly ItemActionItem<never>[] = [];
+const READY_NONE: ItemActionItemsRead<never> = {
+  status: "ready",
+  items: NO_ITEMS,
+};
+const useNoItems = (): ItemActionItemsRead<never> => READY_NONE;
 
 const CLUSTER_ZONES: readonly ItemActionZone[] = ["persistent", "revealed"];
 const CLUSTER_ZONES_WITH_PRIMARY: readonly ItemActionZone[] = [
@@ -99,8 +107,13 @@ export function useItemActionZones<TRow>(
     [touch, allEditFields, resolveEditor],
   );
   const hasEdits = editFields.length > 0;
-  const useEntries = itemActions?.useEntries ?? useNoEntries;
-  const entries = useEntries();
+  const useItems = itemActions?.useItems ?? useNoItems;
+  const read = useItems();
+  // A producer that answers a failure with nothing to show: loudly.
+  if (read.status === "error") throw read.error;
+  // Not known yet (the slot's layout is loading): no arm draws anything — a
+  // row never paints its actions in an order that then changes.
+  const entries = read.status === "ready" ? read.items : NO_ITEMS;
 
   const primaries = entries.filter((e) => e.zone === "primary");
   if (primaries.length > 1) {
@@ -109,22 +122,7 @@ export function useItemActionZones<TRow>(
     );
   }
   const demote = !hasPrimarySlot;
-  const clusterEntries = demote
-    ? entries
-    : entries.filter((e) => e.zone !== "primary");
-  // Plain booleans as the memo's inputs, so a fresh entries array of the same
-  // shape never re-mints the arms.
-  const clusterAny = clusterEntries.length > 0;
-  const clusterCanRest = clusterEntries.some((e) =>
-    itemActionCanRest(e, true, demote),
-  );
-  const clusterCanReveal = clusterEntries.some((e) =>
-    itemActionCanRest(e, false, demote),
-  );
   const primary = hasPrimarySlot ? primaries[0] : undefined;
-  const hasPrimary = primary !== undefined;
-  const primaryCanRest =
-    primary !== undefined && itemActionCanRest(primary, true, false);
 
   return useMemo((): ItemActionZones<TRow> => {
     // The touch-only "Edit <field>" entries, drawn after the row's own
@@ -144,79 +142,70 @@ export function useItemActionZones<TRow>(
         </>
       );
     };
-    if (!itemActions) {
-      return {
-        cluster: { atRest: null, revealed: withEdits(null) },
-        primary: null,
-      };
-    }
-    const Row = itemActions.Row;
+    const items = entries as readonly ItemActionItem<TRow>[];
+    // One arm: the actions of `zones` that can land in it for SOME row (the
+    // zone rule, decided here once for every row), each drawn per row under
+    // the row-dependent rest filter. `null` when none can.
+    const arm = (
+      zones: readonly ItemActionZone[],
+      placement: ItemActionPlacement,
+      filter: ItemActionFilter,
+    ): ItemActionRender<TRow> | null => {
+      const drawn = items.filter(
+        (item) =>
+          zones.includes(item.zone) &&
+          (filter.rest === undefined ||
+            itemActionCanRest(
+              item,
+              filter.rest,
+              filter.demotePrimary ?? false,
+            )),
+      );
+      if (drawn.length === 0) return null;
+      return (p) => (
+        <ItemActionsRow
+          items={drawn}
+          props={{ row: p.row, hasChildren: p.hasChildren, placement }}
+          filter={filter}
+        />
+      );
+    };
     const zones = demote ? CLUSTER_ZONES_WITH_PRIMARY : CLUSTER_ZONES;
     const cluster: ItemActionArms<TRow> = !hasPersistentSlot
       ? {
           atRest: null,
-          revealed: withEdits(
-            clusterAny
-              ? (p) => <Row {...p} placement="cluster" zones={zones} />
-              : null,
-          ),
+          revealed: withEdits(arm(zones, "cluster", {})),
         }
       : {
-          atRest: clusterCanRest
-            ? (p) => (
-                <Row
-                  {...p}
-                  placement="cluster"
-                  zones={zones}
-                  rest
-                  demotePrimary={demote}
-                />
-              )
-            : null,
+          atRest: arm(zones, "cluster", { rest: true, demotePrimary: demote }),
           revealed: withEdits(
-            clusterCanReveal
-              ? (p) => (
-                  <Row
-                    {...p}
-                    placement="cluster"
-                    zones={zones}
-                    rest={false}
-                    demotePrimary={demote}
-                  />
-                )
-              : null,
+            arm(zones, "cluster", { rest: false, demotePrimary: demote }),
           ),
         };
     return {
       cluster,
-      primary: hasPrimary
-        ? {
-            atRest: primaryCanRest
-              ? (p) => (
-                  <Row {...p} placement="primary" zones={PRIMARY_ZONES} rest />
-                )
-              : null,
-            revealed: (p) => (
-              <Row
-                {...p}
-                placement="primary"
-                zones={PRIMARY_ZONES}
-                rest={false}
-              />
-            ),
-          }
-        : null,
+      primary:
+        primary !== undefined
+          ? {
+              atRest: arm(PRIMARY_ZONES, "primary", { rest: true }),
+              revealed: arm(PRIMARY_ZONES, "primary", { rest: false }),
+            }
+          : null,
     };
-  }, [
-    itemActions,
-    hasPersistentSlot,
-    demote,
-    clusterAny,
-    clusterCanRest,
-    clusterCanReveal,
-    hasPrimary,
-    primaryCanRest,
-    hasEdits,
-    editFields,
-  ]);
+  }, [entries, hasPersistentSlot, demote, primary, hasEdits, editFields]);
+}
+
+/** One row's actions of one arm, each in its own isolated box. */
+function ItemActionsRow<TRow>({
+  items,
+  props,
+  filter,
+}: {
+  items: readonly ItemActionItem<TRow>[];
+  props: ItemActionProps<TRow>;
+  filter: ItemActionFilter;
+}): ReactNode {
+  return items.map((item) => (
+    <Fragment key={item.key}>{item.draw(props, filter)}</Fragment>
+  ));
 }
