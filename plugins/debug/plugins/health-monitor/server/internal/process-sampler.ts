@@ -12,7 +12,10 @@ import { monitorEventLoopDelay, PerformanceObserver } from "node:perf_hooks";
 import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
 import { procMemory } from "@plugins/framework/plugins/server-core/core";
 import { heavyReadQueueDepth } from "@plugins/infra/plugins/host/plugins/host-read-pool/server";
-import { getSelfMeter } from "@plugins/infra/plugins/runtime-profiler/core";
+import {
+  getSelfMeter,
+  runTracked,
+} from "@plugins/infra/plugins/runtime-profiler/core";
 import { worktreeDataDir } from "@plugins/infra/plugins/paths/server";
 import { defineTimer } from "@plugins/infra/plugins/background/plugins/timer/server";
 import type { HealthSample } from "../../core";
@@ -81,7 +84,10 @@ export const processSamplerTimer = defineTimer({
   description:
     "Samples this backend's event-loop lag, memory and garbage-collection pressure every 10 seconds into its health log, which Debug → Health reads.",
   everyMs: SAMPLE_INTERVAL_MS,
-  profile: "invisible",
+  profile: {
+    invisible:
+      "it drains the JSC stall profiler and reads the profiler's own self-meter: spanning it would re-feed what it measures",
+  },
   run: tick,
 });
 // Declared exactly once at module eval (not in start): the sampler can be stopped
@@ -223,8 +229,10 @@ async function tick(): Promise<void> {
   lastMonitorMs = meter.totalMs;
   channel.publish(JSON.stringify(sample));
   for (const observer of sampleObservers) observer(sample);
-  // Last: the sample is out before the (rare) rotation touches the disk.
-  await rotateIfNeeded();
+  // Last: the sample is out before the (rare) rotation touches the disk. Its
+  // own span: it measures nothing, and a slow disk call under the invisible
+  // tick would have no op around it — filed as a wait someone sat through.
+  await runTracked("health.process-sampler:rotate", rotateIfNeeded);
 }
 
 export function startProcessSampler(): void {

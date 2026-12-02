@@ -94,7 +94,7 @@ describe("defineTimerIn", () => {
         description: "Fails.",
         everyMs: 60_000,
         immediate: true,
-        profile: "invisible",
+        profile: { invisible: "the test asserts no span is opened" },
         run: () => {
           throw boom;
         },
@@ -125,7 +125,7 @@ describe("defineTimerIn", () => {
         description: "Fails late.",
         everyMs: 60_000,
         immediate: true,
-        profile: "invisible",
+        profile: { invisible: "the test asserts no span is opened" },
         run: async () => {
           await gate;
           throw boom;

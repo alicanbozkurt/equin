@@ -15,19 +15,20 @@ import { defineTimer } from "@plugins/infra/plugins/background/plugins/timer/ser
 
 // Host-level sampler. Runs only on the main backend (the host is a shared
 // resource — one sampler suffices). Appends to the main worktree's
-// health-host.jsonl. Same timer rationale as process-sampler.ts.
+// health-host.jsonl.
 
 const SAMPLE_INTERVAL_MS = 10_000;
 
-// Main-only (host metrics are the machine's, not this backend's), and
-// profiler-invisible like the process sampler.
+// Main-only (host metrics are the machine's, not this backend's). A tracked
+// tick, unlike the process sampler: it reads the machine (vm_stat, load), not
+// the profiler, so its span re-feeds nothing — and its `vm_stat` child is
+// known to be background work, never filed as a wait someone sat through.
 export const hostSamplerTimer = defineTimer({
   name: "health.host-sampler",
   description:
     "Samples the machine's memory, swap, compression and load every 10 seconds into the host health log, which the sentinel and Debug → Health read.",
   everyMs: SAMPLE_INTERVAL_MS,
   mainOnly: true,
-  profile: "invisible",
   run: tick,
 });
 // Declared once at module eval (not in start): the sampler can be stopped and

@@ -151,14 +151,17 @@ async function publishFleetReading({
   });
 }
 
-// Main-only: the machine is one, so one sampler suffices.
+// Main-only: the machine is one, so one sampler suffices. A tracked tick (a
+// `bg` op): it measures other processes, not the profiler, and its awaits —
+// `ps`, the fork-memory worker's walk — are background work nobody waits on.
+// Declared invisible until 2026-12-02, its worker wait had no op around it and
+// was filed as "a person waited" (report-1796172379-d4ts04).
 export const ownerSamplerTimer = defineTimer({
   name: "machine-usage.owner-sampler",
   description:
     "Samples where the machine's CPU and memory go, by owner (Chrome, agent ops, agent browser, agents, backends, Postgres, other), every 30 seconds into the health-owners log that Debug → Health charts, and hands host admission the fleet memory reading (agent ops' footprint, everyone else's, kernel wired memory, cpu slots held) every cpu grant is sized from.",
   everyMs: SAMPLE_INTERVAL_MS,
   mainOnly: true,
-  profile: "invisible",
   run: tick,
 });
 

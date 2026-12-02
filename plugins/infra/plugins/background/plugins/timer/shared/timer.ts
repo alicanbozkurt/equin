@@ -29,11 +29,16 @@ export interface TimerSpec {
   /** Do not keep the process alive for this timer. */
   unref?: boolean;
   /**
-   * `span` (default): each tick is a `runTracked("timer:<name>")` span.
-   * `invisible`: no span at all — ONLY for a sampler that measures the
-   * profiler's own host (spanning it would re-feed what it measures).
+   * `span` (default): each tick is a `runTracked("timer:<name>")` span — a
+   * `bg` op, so whatever it awaits is known to be background work nobody
+   * waits on.
+   * `{ invisible: "<why>" }`: no span at all — ONLY for a sampler that
+   * measures the profiler itself (its self-meter, the event loop's turns,
+   * the stall profiler), where spanning it would re-feed what it measures.
+   * The reason is prose on purpose: a reviewer reads why, per call site. An invisible tick's waits reach the profiler with no op around
+   * them, so a slow one is filed as if someone had waited on it.
    */
-  profile?: "span" | "invisible";
+  profile?: "span" | { invisible: string };
 }
 
 /** A declared timer: mount it in `register: [...]`, then `start()` it where the
@@ -152,7 +157,7 @@ export function defineTimerIn(spec: TimerSpec, runtime: TimerRuntime): Timer {
   const fire = (): void => {
     // The one sanctioned interval body in the repo: every tick is a span
     // (or, for a declared self-measuring sampler, deliberately none).
-    if (spec.profile === "invisible") {
+    if (typeof spec.profile === "object") {
       void tick();
     } else {
       void runTracked(`timer:${spec.name}`, tick);

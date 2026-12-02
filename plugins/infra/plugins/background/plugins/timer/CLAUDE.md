@@ -23,8 +23,13 @@ export const sweeperTimer = defineTimer({
   it after `stop()` before tearing down what the ticks use (a worker, a pool),
   so no tick outlives its resources and fails the shutdown as a crash. A
   failed tick is still surfaced. Never await it from inside a tick.
-- **Tracked.** Each tick is a `timer:<name>` span (`profile: "invisible"` only
-  for a sampler of the profiler's own host). Runs are recorded in memory — last
+- **Tracked.** Each tick is a `timer:<name>` span — a `bg` op, so what it
+  awaits (a child, a worker) is known to be background work nobody waits on.
+  `profile: { invisible: "<why>" }` drops the span, only for a sampler that
+  measures the profiler itself (its self-meter, the loop's turns, the stall
+  profiler); the reason is prose a reviewer reads. Work in such a tick that measures nothing (a log rotation) gets its own `runTracked`. An invisible
+  tick's waits have no op around them, so a slow one is filed as if a person
+  had waited. Runs are recorded in memory — last
   run, runs/failures, a ring of `RECENT_RUNS_MAX` — and listed under **Timers**
   in Debug → Background activity (kind `timer` on a worktree backend,
   `central-timer` on central). The catalog is pushed when a run's outcome

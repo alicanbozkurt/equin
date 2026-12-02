@@ -18,7 +18,10 @@ export const loopProbeTimer = defineTimer({
   description:
     "Notes each turn of this backend's event loop every 100 ms, so a database call that finished while the loop was blocked is charged the block as an event-loop wait instead of as its own time, and a 0.5–3 s block is traced with the stacks sampled during it.",
   everyMs: PROBE_PERIOD_MS,
-  profile: "invisible",
+  profile: {
+    invisible:
+      "it notes the event loop's own turns for the profiler: a span per 100 ms tick would be the loop work it measures",
+  },
   run: () => {
     const stall = noteLoopTurn(PROBE_PERIOD_MS, PROBE_TOLERANCE_MS);
     if (stall) noteRegisteredStall(stall, PROBE_PERIOD_MS);
