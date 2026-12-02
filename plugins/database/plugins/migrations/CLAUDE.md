@@ -242,7 +242,9 @@ the derived layer.
   The wait takes the exclusive lock on every held generation that does not know
   the group (`generationsKnowing`), so it ends when the last such session does —
   the draining backend, and any child it spawned. A newer deploy never waits on
-  it. PGlite (one process) holds and waits on nothing.
+  it. PGlite (one process) holds and waits on nothing. The lock waits are
+  metered as `queue` waits (`older-schema-generations`, `older-processes`):
+  the time is the draining code's, never the waiter's own.
 - **Only the last group defers.** An earlier group's contract must run before a
   later group's expand (a table one contract drops and the next expand
   recreates), so a plan with several groups contracts all but the last inline,

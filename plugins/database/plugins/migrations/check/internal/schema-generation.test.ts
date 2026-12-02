@@ -9,7 +9,15 @@
  * Requires the running embedded cluster (`./equin build` first).
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import {
+  installSpanContextRuntime,
+  onSlowSpan,
+  recordEntrySpan,
+  type EntryContext,
+  type SlowSpan,
+} from "@plugins/infra/plugins/runtime-profiler/core";
 import {
   createTestDb,
   type TestDb,
@@ -22,6 +30,14 @@ import {
 const OLD = 0xaaaaaaaa;
 const NEW = 0xbbbbbbbb;
 const NEWER = 0xcccccccc;
+
+// The recorder's ambient context, as runtime-profiler/server installs it at
+// boot: a wait is charged to the entry it runs under.
+const als = new AsyncLocalStorage<EntryContext>();
+installSpanContextRuntime({
+  run: (ctx, fn) => als.run(ctx, fn),
+  current: () => als.getStore(),
+});
 
 let t: TestDb;
 // Every session a test opens, ended after it.
@@ -162,4 +178,33 @@ test("awaitOlderProcessesGone: nothing older connected resolves at once", async 
   await locks.hold(NEW);
   await processOf(NEW);
   await locks.awaitOlderProcessesGone();
+});
+
+test("the wait on older code is metered as a queue wait, never the waiter's own time", async () => {
+  // report-1795697586-8da8x9: unmetered, the deferred contract's ~17.7 s on
+  // this lock was filed as 14.1 s of its "own" time.
+  const exitOld = await processOf(OLD);
+  const locks = createSchemaGenerationLocks({
+    connectionString: () => t.connectionString,
+    log: () => {},
+  });
+  await locks.hold(NEW);
+  const seen: SlowSpan[] = [];
+  const sub = onSlowSpan((span) => seen.push(span), { thresholdMs: 0 });
+  try {
+    const waited = recordEntrySpan("bg", "schema-gen-wait-test", async () => {
+      const release = await locks.awaitGenerationsGone([NEW]);
+      await release();
+    });
+    await Bun.sleep(1000);
+    await exitOld();
+    await waited;
+  } finally {
+    sub.dispose();
+  }
+  const span = seen.find((s) => s.label === "schema-gen-wait-test");
+  expect(span).toBeDefined();
+  const waitMs = span!.waits?.["older-schema-generations"] ?? 0;
+  expect(waitMs).toBeGreaterThanOrEqual(800);
+  expect(span!.durationMs - span!.excludedMs).toBeLessThan(500);
 });

@@ -1,4 +1,5 @@
 import { reportServerError } from "@plugins/framework/plugins/server-core/core";
+import { beginWait } from "@plugins/infra/plugins/runtime-profiler/core";
 import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
 import { queryRows } from "@plugins/database/plugins/sql-rows/core";
 import { z } from "zod";
@@ -49,6 +50,33 @@ const PROCESS_CLASS = 1835103861;
 // wait resumes. The renewal is what lets a dead socket still be noticed.
 const LOCK_WAIT = "45s";
 const LOCK_NOT_AVAILABLE = "55P03";
+
+// The wait layers the two waits below are metered as. Both wait for OTHER
+// processes to leave — the previous backend draining after a swap, a child it
+// spawned — so the time is theirs, not the waiter's: a `queue` wait (the lock
+// is the gate, its holders the older code). Unmetered, a lock wait on this
+// standalone session read as its caller's own time, capped only by the
+// thread's CPU over the window — every op's: `bg database:deferred-contract`
+// was filed at 14.1 s "own" of 18.1 s on main (2026-12-02 23:07 UTC) while it
+// sat ~17.7 s on this lock beside the boot's replay, and ran ~0.3 s of its own
+// (report-1795697586-8da8x9).
+const OLDER_GENERATIONS_LAYER = "older-schema-generations";
+const OLDER_PROCESSES_LAYER = "older-processes";
+
+// One lock request on `c`, metered as a `layer` wait for its holders.
+async function waitForLock(
+  c: DbClient,
+  layer: string,
+  sql: string,
+  params: readonly number[],
+): Promise<void> {
+  const end = beginWait(layer, "queue");
+  try {
+    await c.query(sql, [...params]);
+  } finally {
+    end();
+  }
+}
 
 // int4 key ↔ the unsigned generation (`pg_locks.objid` is an oid, unsigned).
 const asInt4 = (generation: number): number => generation | 0;
@@ -183,10 +211,12 @@ export function createSchemaGenerationLocks({
         );
         for (const pid of older) {
           try {
-            await c.query("SELECT pg_advisory_lock_shared($1, $2)", [
-              PROCESS_CLASS,
-              pid,
-            ]);
+            await waitForLock(
+              c,
+              OLDER_PROCESSES_LAYER,
+              "SELECT pg_advisory_lock_shared($1, $2)",
+              [PROCESS_CLASS, pid],
+            );
             await c.query("SELECT pg_advisory_unlock_shared($1, $2)", [
               PROCESS_CLASS,
               pid,
@@ -225,10 +255,12 @@ export function createSchemaGenerationLocks({
         );
         for (const g of old) {
           try {
-            await c.query("SELECT pg_advisory_lock($1, $2)", [
-              GENERATION_CLASS,
-              g,
-            ]);
+            await waitForLock(
+              c,
+              OLDER_GENERATIONS_LAYER,
+              "SELECT pg_advisory_lock($1, $2)",
+              [GENERATION_CLASS, g],
+            );
             taken.add(g);
           } catch (err) {
             if ((err as { code?: string }).code !== LOCK_NOT_AVAILABLE) {
