@@ -1,6 +1,6 @@
 /**
  * The Machine watcher health row's verdict: never green before it is read, loud
- * when main's watcher is down or its process is gone, pulsing while it restarts.
+ * when main's watcher is down or its process is gone, grey while it starts, restarts or stops.
  */
 
 import { describe, expect, it } from "vitest";
@@ -198,7 +198,16 @@ describe("Machine watcher health row", () => {
       }),
       FMT,
     );
-    expect(verdict.state).toBe("attention");
+    expect(verdict.state).toBe("info");
+  });
+
+  it("is grey, not critical, once main stopped it on its way out", () => {
+    expect(
+      machineWatcherVerdict(
+        recorded({ state: "stopped", since: Date.now() }, false),
+        FMT,
+      ),
+    ).toEqual({ state: "info", summary: "Stopped while main restarts" });
   });
 
   it("is critical when down, carrying the last error", () => {
@@ -233,7 +242,7 @@ describe("Machine watcher health row", () => {
     });
   });
 
-  it("pulses attention while restarting", () => {
+  it("is grey while restarting: routine, it asks nothing of you", () => {
     expect(
       machineWatcherVerdict(
         recorded({
@@ -245,10 +254,15 @@ describe("Machine watcher health row", () => {
         FMT,
       ),
     ).toEqual({
-      state: "attention",
+      state: "info",
       summary: "Restarting after 2 crashes",
-      transitioning: true,
     });
+    expect(
+      machineWatcherVerdict(
+        recorded({ state: "starting", since: Date.now() }),
+        FMT,
+      ),
+    ).toEqual({ state: "info", summary: "Starting…" });
   });
 
   it("is attention when turned off, even with main gone", () => {

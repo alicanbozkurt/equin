@@ -6,7 +6,7 @@ import { useMachineWatcherHealth } from "./internal/use-machine-watcher-health";
 
 export default {
   description:
-    "The health report's Machine watcher row: critical while main's watcher is down or its process is gone or the disk is nearly full, attention while it restarts, the machine is under duress or the disk is low or filling fast (read from the sentinel.status push resource), with its stats — load per core, available memory, free disk and builds at a glance, and, when expanded, each signal that can trip duress against its limit (the sentinel.vitals push resource) and where the machine's CPU and memory go (machine-usage).",
+    "The health report's Machine watcher row: critical while main's watcher is down or its process is gone or the disk is nearly full, grey (info) while it starts, restarts or stops with main, attention while the machine is under duress or the disk is low or filling fast (read from the sentinel.status push resource), with its stats — load per core, available memory, free disk and builds at a glance, and, when expanded, each signal that can trip duress against its limit (the sentinel.vitals push resource) and where the machine's CPU and memory go (machine-usage).",
   contributions: [
     HealthReport.Row({
       kind: "status",

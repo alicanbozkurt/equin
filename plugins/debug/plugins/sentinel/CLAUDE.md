@@ -119,8 +119,10 @@ worker `error` event's message (also logged to the `sentinel` channel).
   running. No placeholder: until the first read lands the row is `unknown`.
 
 The web half is the health report's **Machine watcher** row: `critical` when
-`down` or the owner process is gone, `attention` (pulsing) while starting,
-restarting or stopping, `attention` when disabled, `ok` while running, `unknown`
+`down` or the owner process is gone, `info` (grey) while starting,
+restarting or stopping — routine, it recovers on its own; `stopped` stays grey
+with its owner gone, since main writes it on its way out —, `attention` when
+disabled, `ok` while running, `unknown`
 with a reason when no status was ever recorded or the file is unreadable.
 Tests: `worker-host.test.ts` (a worker that throws at load → 5 deaths → `down`
 → one report + the status file; the real worker reaches `ready`).
@@ -453,7 +455,7 @@ pane's `GenericEventLane` fallback; a dedicated `Trace.Lane`
     - `boundaries/no-platform-api` — `server/internal/status-resource.ts`, `server/internal/worker-host.ts`, `server/internal/worker/pg.ts`, `server/internal/worker/sample.ts` (debt)
     - `user-path/no-unproven-claim` — `server/internal/worker/sample.ts` (sanctioned)
 - Sub-plugins:
-  - **`health-row`** — The health report's Machine watcher row: critical while main's watcher is down or its process is gone or the disk is nearly full, attention while it restarts, the machine is under duress or the disk…
+  - **`health-row`** — The health report's Machine watcher row: critical while main's watcher is down or its process is gone or the disk is nearly full, grey (info) while it starts, restarts or stops with main, attention…
   - **`machine-usage`** [exempt] — The Machine watcher card's "Where it goes" block (MachineUsageBreakdown): the machine's CPU and memory as two bars split into your Chrome, agent ops, the agent browser, the agents, the backends…
   - **`status-file`** [exempt] — The machine watcher's (cluster sentinel's) host-global status files (one per watcher host, the newest claim reported): their schemas, the writer main's watcher host uses, the per-tick vitals file…
 

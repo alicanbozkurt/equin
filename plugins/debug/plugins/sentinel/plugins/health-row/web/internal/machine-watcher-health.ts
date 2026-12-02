@@ -91,10 +91,14 @@ export function clockTime(at: number, fmt: DateFormatter): string {
  * - still loading → `unknown` with no summary (never green before it is read);
  * - no status recorded, or an unreadable file → `unknown` with the reason;
  * - turned off in config → `attention`;
- * - the process that wrote the status is gone → `critical`, whatever it said;
- * - `down` → `critical`; `starting` / `respawning` / `stopped` → `attention`,
- *   pulsing; `running` → `ok`, or steady `attention` while the duress latch is
- *   up. Red means the watcher is broken and needs you; duress is the machine
+ * - `stopped` → `info` (grey): main stopped it on its way out, so its process
+ *   being gone is expected — the restart's next host writes `starting`;
+ * - otherwise the process that wrote the status is gone → `critical`, whatever
+ *   it said;
+ * - `down` → `critical`; `starting` / `respawning` → `info` (grey): a restart
+ *   is routine and the watcher recovers on its own, it asks nothing of you —
+ *   five crashes in a row turn it `down`, which does; `running` → `ok`, or
+ *   steady `attention` while the duress latch is up. Red means the watcher is broken and needs you; duress is the machine
  *   under load with the watcher already handling it (builds held back), so it
  *   asks for a look, not an intervention. Duress held by memory alone is
  *   ambient: the dot stays green with a memory mark (`duressMarks`).
@@ -139,6 +143,9 @@ export function machineWatcherVerdict(
       summary: `The machine watcher is turned off in config — ${CONSEQUENCE}`,
     };
   }
+  if (status.state === "stopped") {
+    return { state: "info", summary: "Stopped while main restarts" };
+  }
   if (!watch.ownerAlive) {
     return {
       state: "critical",
@@ -173,17 +180,16 @@ export function machineWatcherVerdict(
       };
     }
     case "starting":
-      return { state: "attention", summary: "Starting…", transitioning: true };
+      return { state: "info", summary: "Starting…" };
     case "respawning":
       return {
-        state: "attention",
+        state: "info",
         summary: withError(
           status.deaths === 1
             ? "Restarting after a crash"
             : `Restarting after ${String(status.deaths)} crashes`,
           status.lastError,
         ),
-        transitioning: true,
       };
     case "down":
       return {
@@ -192,12 +198,6 @@ export function machineWatcherVerdict(
           `The machine watcher is not running — ${CONSEQUENCE}`,
           status.lastError,
         ),
-      };
-    case "stopped":
-      return {
-        state: "attention",
-        summary: "Stopped while main restarts",
-        transitioning: true,
       };
   }
 }
