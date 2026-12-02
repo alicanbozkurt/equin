@@ -644,6 +644,10 @@ function reportTupleSettled(
       startedAt === null
         ? 0
         : notifications.answerJoinedMs(key, params, origin, startedAt),
+    serverWaitMs:
+      startedAt === null
+        ? 0
+        : notifications.answerWaitedMs(key, params, origin, startedAt),
   });
 }
 

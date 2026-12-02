@@ -5,6 +5,7 @@ import type { HostBootInfo } from "@plugins/framework/plugins/browser-server/web
 import type { slowOpConfig } from "../../core";
 import {
   SERVER_JOIN_LAYER,
+  SERVER_WAIT_LAYER,
   TRANSPORT_LAYER,
   WAIT_KIND,
   type SlowOpClientItem,
@@ -27,6 +28,14 @@ type Thresholds = ConfigValues<(typeof slowOpConfig)["fields"]>;
  *   run is judged on its own server span (a watcher pass, a `deliver:<key>`),
  *   so counting it here filed one slowness again from the browser. Kept in
  *   `waits` as `server-join`.
+ * - Nor a wait the server declared (`serverWaitMs`: its `waiting` frames — a
+ *   provider's quota). The server op that waited files it (`wait
+ *   gmail-quota` / `wait gmail-rate-pause`); counted here, one Gmail
+ *   quota wait came back as a 32 s "own" Mail element, read as possible CPU
+ *   on main (report-1795714342-5fya2r, 2026-12-02). Kept in `waits` as
+ *   `server-wait`. A join and a declared wait may overlap (a sub that
+ *   joined a flight waiting on the quota is told both), so the larger of
+ *   the two comes off, never their sum.
  * - `operation` is the resource key alone, so one resource stays one row (one
  *   report, one toast) however many tuples of it settle slowly; which tuple ran
  *   is the `variant` (`canonicalJson(params)`), merged into the row's
@@ -39,7 +48,15 @@ export function elementSlowOp(
 ): SlowOpClientItem | null {
   const thresholdMs = thresholds.elementMs;
   const ownMs = Math.round(
-    Math.max(0, info.durationMs - info.transportWaitMs - info.serverJoinedMs),
+    Math.max(
+      0,
+      info.durationMs -
+        info.transportWaitMs -
+        // A sub that joined another read's flight is told that flight's
+        // waits too: its join and its declared wait can be the same time,
+        // and they come as totals, so only the larger is taken off.
+        Math.max(info.serverJoinedMs, info.serverWaitMs),
+    ),
   );
   if (ownMs <= thresholdMs) return null;
   return {
@@ -53,7 +70,9 @@ export function elementSlowOp(
     caller: { kind: "route", label: route },
     detail: { variant: canonicalJson(info.params) },
     transportColdStart: info.transportColdStart,
-    ...(info.transportWaitMs > 0 || info.serverJoinedMs > 0
+    ...(info.transportWaitMs > 0 ||
+    info.serverJoinedMs > 0 ||
+    info.serverWaitMs > 0
       ? {
           waits: {
             ...(info.transportWaitMs > 0
@@ -61,6 +80,9 @@ export function elementSlowOp(
               : {}),
             ...(info.serverJoinedMs > 0
               ? { [SERVER_JOIN_LAYER]: info.serverJoinedMs }
+              : {}),
+            ...(info.serverWaitMs > 0
+              ? { [SERVER_WAIT_LAYER]: info.serverWaitMs }
               : {}),
           },
         }

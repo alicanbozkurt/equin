@@ -27,6 +27,14 @@ export interface SlowResourceInfo {
    */
   serverJoinedMs: number;
   /**
+   * Milliseconds of the settle window the server said this tuple's read was
+   * waiting on something outside it (its `waiting` frames: a provider's
+   * per-minute quota, `LiveSourceRead.wait`). The server op that waited
+   * files that wait itself (`wait gmail-quota`, naming who spent the
+   * quota), so it is not the resource's own here. 0 when none.
+   */
+  serverWaitMs: number;
+  /**
    * `performance.now()` the transport FIRST became ready (null: not yet). With
    * `transportStartedAtMs` it is the pipeline's whole bring-up wait, which the
    * consumer files once per transport, against the transport, rather than

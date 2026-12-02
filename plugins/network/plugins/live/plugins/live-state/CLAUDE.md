@@ -805,7 +805,12 @@ CLAUDE.md, *Data arriving*, for what that costs. Pinned by
   their first page). The deadline leaves a waiting sub alone; `on: null`
   restarts its clock. Cleared by an applied value, a `sub-error` or a
   resend; ignored for a tuple already holding a value. Pinned by
-  `notifications-unanswered.test.ts` (*a known wait*).
+  `notifications-unanswered.test.ts` (*a known wait*). The tab also times
+  those waits (`ActiveSub.waited`): `answerWaitedMs(key, params, origin,
+  since)` is how long since a read's mount the server said it waited, so the
+  mount → first data report (`SlowResourceInfo.serverWaitMs`) does not charge
+  a provider's quota to the resource (`debug/slow-ops`, *Own time*). Pinned
+  by `notifications-answer-joined.test.ts`.
 - **Update latency sample** (`clientLatencySink`, signal `update`): one sample
   per applied pushed frame carrying `timing`
   (`{ changedAt, sentAt, deliverMs }`).

@@ -110,4 +110,56 @@ describe("NotificationsClient — answerJoinedMs", () => {
     expect(client.answerJoinedMs("k", params, undefined, mountedAt)).toBe(0);
     expect(client.answerJoinedMs("other", {}, undefined, mountedAt)).toBe(0);
   });
+
+  const waiting = (on: string | null) => ({
+    kind: "waiting",
+    key: "k",
+    params,
+    on,
+    since: 1,
+  });
+
+  test("answerWaitedMs: the server's declared waits since the mount, an open one to now", async () => {
+    const { client, socket } = await setup();
+    const mountedAt = performance.now();
+    expect(client.answerWaitedMs("k", params, undefined, mountedAt)).toBe(0);
+    await vi.advanceTimersByTimeAsync(100);
+    socket.serverSend(waiting("Waiting on Gmail's per-minute quota"));
+    await flush();
+    await vi.advanceTimersByTimeAsync(3000);
+    // Still open: counted to now.
+    expect(client.answerWaitedMs("k", params, undefined, mountedAt)).toBe(3000);
+    // Another wait replacing it keeps the one span.
+    socket.serverSend(waiting("Waiting on Gmail's rate limit"));
+    await flush();
+    await vi.advanceTimersByTimeAsync(1000);
+    socket.serverSend(waiting(null));
+    await flush();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(client.answerWaitedMs("k", params, undefined, mountedAt)).toBe(4000);
+    // A read mounted after part of the wait counts only its share.
+    expect(
+      client.answerWaitedMs("k", params, undefined, mountedAt + 1100),
+    ).toBe(3000);
+    // The value lands: a later wait frame is ignored, the total stands.
+    socket.serverSend(subAck(1));
+    await flush();
+    socket.serverSend(waiting("Waiting on Gmail's per-minute quota"));
+    await flush();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(client.answerWaitedMs("k", params, undefined, mountedAt)).toBe(4000);
+    expect(client.answerWaitedMs("other", {}, undefined, mountedAt)).toBe(0);
+  });
+
+  test("answerWaitedMs: a socket drop ends the wait's timing", async () => {
+    const { client, socket } = await setup();
+    const mountedAt = performance.now();
+    socket.serverSend(waiting("Waiting on Gmail's per-minute quota"));
+    await flush();
+    await vi.advanceTimersByTimeAsync(2000);
+    socket.serverClose();
+    await flush();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(client.answerWaitedMs("k", params, undefined, mountedAt)).toBe(2000);
+  });
 });

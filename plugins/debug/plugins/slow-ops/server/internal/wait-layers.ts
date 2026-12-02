@@ -4,6 +4,7 @@ import {
   DARK_WAKE_LAYER,
   HIDDEN_LAYER,
   SERVER_JOIN_LAYER,
+  SERVER_WAIT_LAYER,
   UNATTRIBUTED_LAYER,
   SLEEP_LAYER,
   STALL_LAYER,
@@ -26,6 +27,8 @@ const WAIT_LAYER_HINTS: Readonly<Record<string, string>> = {
     "The machine was in a dark (maintenance) wake — lid shut, awake only for Power Nap upkeep with no person to wait on it — not counted against this op.",
   [SERVER_JOIN_LAYER]:
     "The server's answer waited on another run already in flight (a push it joined, a shared memo's pass) — not counted against this op; that run is judged on its own server span (a `bg` watcher pass, a `deliver:<key>`, a loader).",
+  [SERVER_WAIT_LAYER]:
+    "The server said its read was waiting on something outside it (a provider's per-minute quota) — not counted against this op; the server op that waited files it itself (`wait gmail-quota` / `wait gmail-rate-pause`).",
   [HIDDEN_LAYER]:
     "The tab was hidden or frozen, where the browser throttles it — not counted against this op.",
   [UNATTRIBUTED_LAYER]:

@@ -596,6 +596,14 @@ interface ActiveSub {
    */
   waiting?: LoadWait;
   /**
+   * When this tuple's known waits held its read, on `performance.now()`:
+   * the one still open (`openSince`) and the last few closed ones. Read by
+   * the mount → first data report (`answerWaitedMs`): a wait the server
+   * declared (a provider's quota) is the provider's, filed server-side by
+   * the op that waited on it (`wait gmail-quota`), not the resource's own.
+   */
+  waited?: { openSince: number | null; spans: { from: number; to: number }[] };
+  /**
    * The request `awaiting` named while the server's answer trail for its
    * deadline's batch is being asked (`reportUnanswered`): set when it stops
    * awaiting, cleared by an answer to it (`noteAnswered`), a resend
@@ -856,6 +864,26 @@ interface FrameReceipt {
   readonly receivedAt: number;
 }
 
+/** The closed known waits a sub keeps for `answerWaitedMs`: a settle reads only those since its mount. */
+const WAITED_SPANS_MAX = 8;
+
+/**
+ * Track a sub's known waits on `performance.now()` (`ActiveSub.waited`): a
+ * wait starting opens a span (another wait replacing it keeps it open), the
+ * wait ending closes it.
+ */
+function noteWaited(sub: ActiveSub, waiting: boolean, now: number): void {
+  const w = (sub.waited ??= { openSince: null, spans: [] });
+  if (waiting) {
+    w.openSince ??= now;
+    return;
+  }
+  if (w.openSince === null) return;
+  w.spans.push({ from: w.openSince, to: now });
+  if (w.spans.length > WAITED_SPANS_MAX) w.spans.shift();
+  w.openSince = null;
+}
+
 function nowReceipt(): FrameReceipt {
   const now = Date.now();
   return { arrivedAt: now, receivedAt: now };
@@ -1077,7 +1105,16 @@ export class NotificationsClient {
       }
       // A socket that was open and no longer is: its reads are stale from now
       // until its next open's replay is answered (`getRecoveries`).
-      if (prev === "open" && status !== "open") this.recovery.noteDrop(kind);
+      if (prev === "open" && status !== "open") {
+        this.recovery.noteDrop(kind);
+        // A known wait's timing stops with the socket: the server it was
+        // waiting in is no longer heard, so the gap is the link's, not a
+        // provider's (`answerWaitedMs`). The wait shown stays until the
+        // reopen's replay resends the sub.
+        const now = performance.now();
+        for (const sub of this.channels[kind]?.subs.values() ?? [])
+          noteWaited(sub, false, now);
+      }
       this.channelStatuses.set(url, status);
       // Stamp the first instant THIS channel reached "open" (per-origin cold-
       // start latch; see `firstReadyByKind`). Written once per kind, never
@@ -1233,6 +1270,34 @@ export class NotificationsClient {
     const joined = sub?.joined;
     if (!sub || !joined) return 0;
     return joined.seq === sub.appliedSeq && joined.at >= since ? joined.ms : 0;
+  }
+
+  /**
+   * How long since `since` (`performance.now()`: the asking read's mount)
+   * the server said (key, params)'s read was waiting on something outside
+   * it (`waiting` frames: a provider's quota) — the union of those waits
+   * inside [since, now], a wait still open counted to now. `0` when none.
+   * That wait is filed by the server op that waited on it, so the mount →
+   * first data report takes it off the resource's own time.
+   */
+  answerWaitedMs(
+    key: string,
+    params: ResourceParams,
+    origin: ResourceOrigin | undefined,
+    since: number,
+  ): number {
+    const waited = this.channels[socketKindFor(origin)]?.subs.get(
+      `${key}\0${paramsKey(params)}`,
+    )?.waited;
+    if (!waited) return 0;
+    const now = performance.now();
+    const spans =
+      waited.openSince === null
+        ? waited.spans
+        : [...waited.spans, { from: waited.openSince, to: now }];
+    let ms = 0;
+    for (const s of spans) ms += Math.max(0, s.to - Math.max(s.from, since));
+    return ms;
   }
 
   subscribeStatus(fn: (s: WsStatus) => void): () => void {
@@ -2916,6 +2981,7 @@ export class NotificationsClient {
 
   private setWaiting(sub: ActiveSub, waiting: LoadWait | undefined): void {
     if (sub.waiting === waiting) return;
+    noteWaited(sub, waiting !== undefined, performance.now());
     if (waiting === undefined) {
       delete sub.waiting;
       // A request still owed is judged afresh from the wait's end: the

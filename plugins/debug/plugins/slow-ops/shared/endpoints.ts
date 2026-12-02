@@ -18,6 +18,12 @@ export const TRANSPORT_LAYER = "notifications-transport";
 // which that run's own server span is judged on.
 export const SERVER_JOIN_LAYER = "server-join";
 
+// The wait layer an `element` settle charges a wait the server DECLARED to:
+// its read waited on something outside it (a provider's quota — the
+// `waiting` frames of `LiveSourceRead.wait`), which the server op that
+// waited files itself (`wait gmail-quota`).
+export const SERVER_WAIT_LAYER = "server-wait";
+
 // The op kind a wait charged to its OWN op files under — a server gate's queue
 // (`wait read-admit`) or the page's transport bring-up (`wait
 // notifications-transport`): the time an op spent waiting is judged against

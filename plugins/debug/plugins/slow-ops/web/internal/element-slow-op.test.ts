@@ -27,6 +27,7 @@ const settle = (over: Partial<SlowResourceInfo> = {}): SlowResourceInfo => ({
   transportColdStart: false,
   transportWaitMs: 0,
   serverJoinedMs: 0,
+  serverWaitMs: 0,
   transportReadyAtMs: null,
   transportStartedAtMs: null,
   transportId: "/ws/notifications",
@@ -67,6 +68,31 @@ describe("elementSlowOp", () => {
     expect(item?.detail?.variant).toBe(
       '{"conversationId":"conv-1","page":"b"}',
     );
+  });
+
+  test("a wait the server declared (a provider's quota) is off its own time, on server-wait", () => {
+    // report-1795714342-5fya2r: 55.2 s wall, 22.9 s hidden, 54.9 s of it a
+    // Gmail quota wait the server declared — filed as 32 s "own".
+    const item = elementSlowOp(
+      settle({ key: "mail.threads", durationMs: 55227, serverWaitMs: 54892 }),
+      thresholds,
+      "/mail",
+    );
+    expect(item).toBeNull();
+    const slow = elementSlowOp(
+      settle({ durationMs: 5000, serverWaitMs: 3000 }),
+      thresholds,
+      "/",
+    );
+    expect(slow?.ownMs).toBe(2000);
+    expect(slow?.waits).toEqual({ "server-wait": 3000 });
+    // A joined flight's wait is told as both: taken off once.
+    const joined = elementSlowOp(
+      settle({ durationMs: 5000, serverJoinedMs: 3000, serverWaitMs: 2900 }),
+      thresholds,
+      "/",
+    );
+    expect(joined?.ownMs).toBe(2000);
   });
 
   test("charges a transport bring-up wait to its own layer, off its own time", () => {
