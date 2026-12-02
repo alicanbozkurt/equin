@@ -71,7 +71,7 @@ inserted (direct after code, promotional after going-out, other last).
 
 - **`mail_message_sorts`** (account, message): `state` (`held` | `sorting` |
   `sorted` | `failed`), `bundle` (a candidate while sorting), `needs` (null
-  while sorting), `by` (`rule` | `memo` | `model`), `rule` (`user` or a
+  while sorting), `by` (`rule` | `memo` | `model` | `user` | `given`), `rule` (`user` or a
   built-in rule id), `sender_key`, `sorted_at`; stage 2's `queued_at`,
   `attempts`, `error`, `model`, `kind`, `fact` (`MailFact`), `links`,
   `needs_until`; the hold's `held_until` (set once: it also marks new mail).
@@ -89,6 +89,16 @@ The cache calls every `MailRowDerivers.Deriver` with each summary it writes
 (cache `upsertSummaries`: where new message ids first appear). For each
 sortable message with no sort yet, in order, the first that decides:
 
+0. a sort GIVEN with the mail (`mail_given_sorts`, `server/internal/given.ts`,
+   written by `giveSorts` — `apps/mail/fixtures` for a message's `sort`):
+   how a host with no model (the website's demo) sorts its mail — sorted,
+   `by: given`, its bundle, needs-you, fact and card links. The fact's times
+   are days after the message's own day (`MailGivenFact`, `factOfGiven`),
+   made instants in the user's zone when it is sorted: a demo snapshot's
+   time shift moves the message, and its dates move with it (a jsonb instant
+   would not). A code's expiry schedules its re-filing as stage 2's does.
+   Never stale (`resortStale` re-does rule, memo and model sorts only).
+   Nothing on the computer writes these;
 1. the user's rule for its sender (`mail_sender_rules`, "Always for this
    sender", written by a later step) — sorted, bundle and needs;
 2. the most specific built-in rule (`MailSorting.Rule`, data; an address
@@ -320,15 +330,18 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
   - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
   - Exports (types):
     - `BatchItem`
+    - `MailGivenSort`
     - `QueuedSort`
     - `SortOutcome`
   - Exports (values):
+    - `_mailGivenSorts`
     - `_mailMessageSorts`
     - `_mailSenderMemo`
     - `_mailSenderRules`
     - `_mailSortCorrections`
     - `accountAddress`
     - `batchItems`
+    - `giveSorts`
     - `MailSorting`
     - `MODEL_BATCH_MAX`
     - `outcomeOf`
@@ -377,15 +390,18 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `network/live.LiveRowsCollection`
     - `network/live.liveValue`
     - `packages/wall-clock.wallClockToInstant`
+    - `packages/wall-clock.zoneWallClock`
     - `ui/icons.IconRef`
     - `ui/icons.symbol`
   - Exports (types):
+    - `GivenWhen`
     - `MailBundle`
     - `MailBundleId`
     - `MailBundleSettings`
     - `MailFact`
     - `MailFactKind`
     - `MailFactLink`
+    - `MailGivenFact`
     - `MailLinkAction`
     - `MailMessageSort`
     - `MailMoney`
@@ -406,7 +422,9 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
   - Exports (values):
     - `bundleFolds`
     - `factNeedsUntil`
+    - `factOfGiven`
     - `factWhen`
+    - `GivenWhenSchema`
     - `heldOnArrival`
     - `instantOfWhen`
     - `isSortable`
@@ -429,6 +447,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MailFactLinkSchema`
     - `MailFactSchema`
     - `MailFactTimeError`
+    - `MailGivenFactSchema`
     - `mailSortCorrectionIdKind`
     - `mailSortingConfig`
     - `mailSortingStatus`
@@ -457,6 +476,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
 - Cross-plugin:
   - Imported by:
     - `apps/mail/facts`
+    - `apps/mail/fixtures`
     - `apps/mail/sorting/check`
     - `apps/mail/sorting/rules`
     - `apps/mail/threads`

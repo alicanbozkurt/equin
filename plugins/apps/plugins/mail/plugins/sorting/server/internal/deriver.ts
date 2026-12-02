@@ -31,8 +31,16 @@ import {
 } from "../../core";
 import { MailSorting } from "./rules-slot";
 import { memoFingerprint } from "./model-input";
-import { _mailMessageSorts, _mailSenderMemo, _mailSenderRules } from "./tables";
+import {
+  _mailGivenSorts,
+  _mailMessageSorts,
+  _mailSenderMemo,
+  _mailSenderRules,
+} from "./tables";
 import { notifySortsQueued, scheduleHoldDeadline } from "./hold";
+import { givenSortsOf } from "./given";
+import { scheduleNeedsUntil } from "./move";
+import { userZone } from "./zone";
 
 /**
  * What a sort is made under (`mail_message_sorts.sorted_under`): the
@@ -61,9 +69,10 @@ export function sortingEnabled(): boolean {
 /**
  * Stage 1 (design §1): every received message the cache sees for the first
  * time — in the summaries it just read from the provider — is sorted from
- * the user's rule for its sender, the built-in rules and the sender memo,
- * with no I/O beyond three batched reads and one insert. A message already
- * sorted keeps its sort (a sort is made once).
+ * a sort given with it (`mail_given_sorts`: a host with no model, the
+ * website's demo), else the user's rule for its sender, the built-in rules
+ * and the sender memo, with no I/O beyond four batched reads and one insert.
+ * A message already sorted keeps its sort (a sort is made once).
  */
 export async function sortNew(
   accountId: string,
@@ -124,6 +133,11 @@ export async function sortNew(
       ))
       memos.set(r.senderKey, r);
   }
+  const given = await givenSortsOf(
+    accountId,
+    fresh.map((c) => ({ id: c.m.id as string, date: c.m.date })),
+    userZone(),
+  );
   const rules = MailSorting.Rule.getContributions();
   const under = sortFingerprint();
   const now = new Date();
@@ -132,8 +146,32 @@ export async function sortNew(
   // Two summaries of one batch may name the same message (a thread listed
   // twice): one sort each.
   const rows = new Map<string, typeof _mailMessageSorts.$inferInsert>();
+  // A code given as needing the user is re-filed when it expires.
+  const needsUntil: { at: Date; threadId: string }[] = [];
   for (const { thread, m } of fresh) {
     const key = senderKeyOf(m);
+    const g = given.get(m.id as string);
+    if (g !== undefined) {
+      rows.set(m.id as string, {
+        accountId,
+        messageId: m.id as string,
+        threadId: thread,
+        state: "sorted",
+        bundle: g.bundle,
+        needs: g.needs,
+        by: "given",
+        kind: g.fact?.kind ?? null,
+        fact: g.fact,
+        links: g.links,
+        needsUntil: g.needsUntil,
+        senderKey: key,
+        sortedAt: now,
+        sortedUnder: under,
+      });
+      if (g.needsUntil !== null && g.needsUntil > now)
+        needsUntil.push({ at: g.needsUntil, threadId: thread });
+      continue;
+    }
     const sort = stage1(m, {
       userRule: key === null ? null : (userRules.get(key) ?? null),
       memo: key === null ? null : (memos.get(key) ?? null),
@@ -169,6 +207,8 @@ export async function sortNew(
       .returning({ state: _mailMessageSorts.state });
     const some = held && inserted.some((r) => r.state === "held");
     if (some) await scheduleHoldDeadline(heldUntil, tx);
+    for (const { at, threadId } of needsUntil)
+      await scheduleNeedsUntil(at, [threadId], tx);
     return some;
   });
   if (anyHeld) notifySortsQueued("new");
@@ -279,7 +319,12 @@ export const sortingDeriver = defineMailRowDeriver({
   id: "sorting",
   label: "Sorting",
   reads: {
-    tables: [_mailMessageSorts, _mailSenderMemo, _mailSenderRules],
+    tables: [
+      _mailMessageSorts,
+      _mailSenderMemo,
+      _mailSenderRules,
+      _mailGivenSorts,
+    ],
     reason:
       "a sort, memo or rule moves only through stage 1 (inside the summary write the cache notifies), stage 2's answers and corrections, which notify the threads they moved (mailCache.derivedChanged)",
   },

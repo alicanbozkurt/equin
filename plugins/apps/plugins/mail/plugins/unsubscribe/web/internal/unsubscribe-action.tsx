@@ -72,18 +72,9 @@ export function RowUnsubscribe({
   const toast = useToast();
   const offer = offerOf(row.unsubscribe);
   if (!showsUnsubscribe(row, offer)) return null;
-  const unavailable = (message: string) =>
-    toast({
-      type: "mail-unsubscribe-failed",
-      title: `Can't unsubscribe from ${offer.senderName} here`,
-      description: message,
-      category: "other",
-      variant: "error",
-    });
   const undo = (id: string) =>
     fetchEndpoint(undoMailUnsubscribe, { id }).then((r) => {
-      if (r.kind === "unavailable") return unavailable(r.message);
-      if (r.value.kind === "too-late")
+      if (r.kind === "too-late")
         toast({
           type: "mail-unsubscribe",
           title: `Too late: already unsubscribing from ${offer.senderName}`,
@@ -106,8 +97,7 @@ export function RowUnsubscribe({
       {},
       { body: { threadId: row.id } },
     ).then((r) => {
-      if (r.kind === "unavailable") return unavailable(r.message);
-      const { id } = r.value;
+      const { id } = r;
       toast({
         type: "mail-unsubscribe",
         title: `Unsubscribed from ${offer.senderName}`,

@@ -2,6 +2,8 @@ import { threadIdKind } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { MAIL_BUNDLE_IDS } from "@plugins/apps/plugins/mail/plugins/sorting/core";
+import { unsubscribeMethod } from "@plugins/apps/plugins/mail/plugins/unsubscribe/core";
 import { DEMO_MAIL } from "./mail";
 
 const { account, labels, threads } = DEMO_MAIL;
@@ -99,4 +101,56 @@ test("three weeks of mail, the newest today", () => {
   const agos = messages.map((m) => minutesAgo(m.ago));
   expect(Math.min(...agos)).toBeLessThan(6 * 60);
   expect(Math.max(...agos)).toBeLessThanOrEqual(21 * 1440);
+});
+
+/** Received mail Mail sorts: not sent, not a draft, not in Spam or Trash. */
+const sortable = messages.filter((m) => {
+  const boxes = m.mailboxes ?? [m.draft ? "drafts" : "inbox"];
+  return !m.draft && !["sent", "spam", "trash"].some((b) => boxes.includes(b));
+});
+
+test("every received message is sorted with the mail: the demo has no model to ask", () => {
+  // One left out would read "sorting…" for good in the demo's Inbox.
+  expect(sortable.filter((m) => m.sort === undefined).map((m) => m.id)).toEqual(
+    [],
+  );
+  expect(
+    messages
+      .filter((m) => !sortable.includes(m) && m.sort !== undefined)
+      .map((m) => m.id),
+  ).toEqual([]);
+});
+
+test("the Inbox shows every bundle", () => {
+  const inInbox = sortable.filter((m) =>
+    (m.mailboxes ?? ["inbox"]).includes("inbox"),
+  );
+  const shown = new Set(inInbox.map((m) => m.sort!.bundle));
+  expect(MAIL_BUNDLE_IDS.filter((b) => !shown.has(b))).toEqual([]);
+});
+
+test("every unsubscribe is a mail, which the demo's provider delivers nowhere", () => {
+  // A one-click POST would reach a server; the demo's host has no way to make one.
+  const methods = messages.flatMap((m) =>
+    m.list?.unsubscribe == null
+      ? []
+      : [
+          [
+            m.id,
+            unsubscribeMethod({
+              unsubscribe: m.list.unsubscribe,
+              unsubscribePost: m.list.unsubscribePost ?? null,
+            })?.via,
+          ],
+        ],
+  );
+  expect(methods.length).toBeGreaterThan(0);
+  expect(methods.filter(([, via]) => via !== "mailto")).toEqual([]);
+});
+
+test("every card link is on a .example domain", () => {
+  const urls = messages.flatMap((m) => (m.sort?.links ?? []).map((l) => l.url));
+  expect(
+    urls.filter((u) => !/^https:\/\/[a-z0-9.-]+\.example\//.test(u)),
+  ).toEqual([]);
 });

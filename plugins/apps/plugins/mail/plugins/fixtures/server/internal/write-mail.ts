@@ -12,6 +12,13 @@ import {
   LOCAL_MAILBOX_COLORS,
   localMail,
 } from "@plugins/apps/plugins/mail/plugins/providers/plugins/local/server";
+import { setConfig } from "@plugins/config_v2/server";
+import { systemOrigin } from "@plugins/infra/plugins/request-origin/core";
+import { mailBundlesConfig } from "@plugins/apps/plugins/mail/plugins/sorting/core";
+import {
+  giveSorts,
+  type MailGivenSort,
+} from "@plugins/apps/plugins/mail/plugins/sorting/server";
 import type {
   MailFixture,
   MailFixtureAttachment,
@@ -38,7 +45,10 @@ export interface WriteMailFixtureOptions {
  * seed leaves the Mail cache empty and it fills on first open), and each
  * message through `localMail.deliver`, the inbound write (mail arriving), in
  * thread order — a reply In-Reply-To the message before it, its References
- * every earlier one. Derives nothing else.
+ * every earlier one. A message's `sort` is given to Mail's sorting
+ * (`giveSorts`, applied when the cache first reads it), and a label's
+ * `bundle` switch is written to the `mail-bundles` setting, as its menu's
+ * "Show as a bundle" writes it. Derives nothing else.
  */
 export async function writeMailFixture(
   fixture: MailFixture,
@@ -54,6 +64,7 @@ export async function writeMailFixture(
   const provider = localMail.definition.open(LOCAL_ACCOUNT_ID);
   const labels = await writeLabels(provider, fixture.labels);
   const domain = address.slice(address.indexOf("@") + 1);
+  const sorts: MailGivenSort[] = [];
   for (const thread of fixture.threads) {
     const rfcIds: string[] = [];
     let previousAt = -Infinity;
@@ -83,6 +94,7 @@ export async function writeMailFixture(
         rfc822MessageId: rfc,
         inReplyTo: rfcIds.at(-1) ?? null,
         references: [...rfcIds],
+        ...(message.list === undefined ? {} : { list: message.list }),
         attachments: (message.attachments ?? []).map((a) => ({
           filename: a.filename,
           mimeType: a.mimeType,
@@ -91,8 +103,46 @@ export async function writeMailFixture(
         })),
       });
       rfcIds.push(rfc);
+      if (message.sort !== undefined)
+        sorts.push({
+          messageId: message.id,
+          bundle: message.sort.bundle,
+          needs: message.sort.needsYou,
+          ...(message.sort.fact === undefined
+            ? {}
+            : { fact: message.sort.fact }),
+          ...(message.sort.links === undefined
+            ? {}
+            : { links: message.sort.links }),
+        });
     }
   }
+  await giveSorts(LOCAL_ACCOUNT_ID, sorts);
+  const switches = fixture.labels.flatMap((l) =>
+    l.bundle === undefined
+      ? []
+      : [[labelId(labels, l.path), l.bundle] as const],
+  );
+  if (switches.length > 0)
+    await setConfig(mailBundlesConfig, "labels", Object.fromEntries(switches), {
+      writer: systemOrigin("mail-fixture"),
+    });
+}
+
+/** The id `writeLabels` gave a label path (its levels trimmed, as it keys them). */
+function labelId(
+  labels: ReadonlyMap<string, MailboxId>,
+  path: string,
+): MailboxId {
+  const id = labels.get(
+    path
+      .split("/")
+      .map((n) => n.trim())
+      .join("/"),
+  );
+  if (id === undefined)
+    throw new Error(`[mail fixture] label "${path}" was not written`);
+  return id;
 }
 
 function agoMs(m: MailFixtureMessage): number {

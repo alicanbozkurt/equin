@@ -19,7 +19,10 @@ export {
 } from "./internal/rules";
 export {
   factNeedsUntil,
+  factOfGiven,
   factWhen,
+  GivenWhenSchema,
+  MailGivenFactSchema,
   instantOfWhen,
   MAIL_FACT_LINKS_MAX,
   MAIL_LINK_ACTIONS,
@@ -30,7 +33,9 @@ export {
   ModelWhenSchema,
   storedFactOf,
   type MailFact,
+  type GivenWhen,
   type MailFactLink,
+  type MailGivenFact,
   type MailLinkAction,
   type MailMoney,
   type ModelFact,

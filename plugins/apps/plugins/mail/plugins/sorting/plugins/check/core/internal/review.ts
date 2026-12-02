@@ -76,6 +76,7 @@ export const sortReviewFields = {
       memo: { label: "Sender memo" },
       model: { label: "Model" },
       user: { label: "You" },
+      given: { label: "Given with the mail" },
     },
   }),
   sortRule: nullable(textField({ label: "Rule" })),

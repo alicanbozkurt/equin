@@ -7971,6 +7971,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/providers/local.LOCAL_ACCOUNT_ID`
               - `apps/mail/providers/local.LOCAL_MAILBOX_COLORS`
               - `apps/mail/providers/local.localMail`
+              - `apps/mail/sorting.giveSorts`
+              - `apps/mail/sorting.MailGivenSort`
+              - `config_v2.setConfig`
             - Exports (types): `WriteMailFixtureOptions`
             - Exports (values): `writeMailFixture`
           - Core:
@@ -7980,6 +7983,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailFixtureLabel`
               - `MailFixtureMessage`
               - `MailFixtureParticipant`
+              - `MailFixtureSort`
               - `MailFixtureThread`
         - **`health`** — The health report's Email row, drawn as the path a mail takes (EMAIL_HOP_IDS: the site, Resend, the MX record, Cloudflare Email Routing, Gmail, the Mail app): one dot per step, the rail green up to the first step that is not ok, the diagnosis (the step's own Callout) on the step that caused the failure — the last broken step before the first unreadable one, else the first broken — and who it affects. Owns the EmailFlow.Hop slot (each step contributed by the plugin that owns its facts, its verdict read by an always-mounted probe at the page root into a page store, a step not reported yet pending, never green) and EmailFlow.Lead (a line above the path). Knows no step's owner.
           - Web:
@@ -8510,15 +8514,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - DB schema: `plugins/apps/plugins/mail/plugins/sorting/server/internal/tables.ts`
             - Exports (types):
               - `BatchItem`
+              - `MailGivenSort`
               - `QueuedSort`
               - `SortOutcome`
             - Exports (values):
+              - `_mailGivenSorts`
               - `_mailMessageSorts`
               - `_mailSenderMemo`
               - `_mailSenderRules`
               - `_mailSortCorrections`
               - `accountAddress`
               - `batchItems`
+              - `giveSorts`
               - `MailSorting`
               - `MODEL_BATCH_MAX`
               - `outcomeOf`
@@ -8567,15 +8574,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.LiveRowsCollection`
               - `network/live.liveValue`
               - `packages/wall-clock.wallClockToInstant`
+              - `packages/wall-clock.zoneWallClock`
               - `ui/icons.IconRef`
               - `ui/icons.symbol`
             - Exports (types):
+              - `GivenWhen`
               - `MailBundle`
               - `MailBundleId`
               - `MailBundleSettings`
               - `MailFact`
               - `MailFactKind`
               - `MailFactLink`
+              - `MailGivenFact`
               - `MailLinkAction`
               - `MailMessageSort`
               - `MailMoney`
@@ -8596,7 +8606,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `bundleFolds`
               - `factNeedsUntil`
+              - `factOfGiven`
               - `factWhen`
+              - `GivenWhenSchema`
               - `heldOnArrival`
               - `instantOfWhen`
               - `isSortable`
@@ -8619,6 +8631,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailFactLinkSchema`
               - `MailFactSchema`
               - `MailFactTimeError`
+              - `MailGivenFactSchema`
               - `mailSortCorrectionIdKind`
               - `mailSortingConfig`
               - `mailSortingStatus`
@@ -8647,6 +8660,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `apps/mail/facts`
+              - `apps/mail/fixtures`
               - `apps/mail/sorting/check`
               - `apps/mail/sorting/rules`
               - `apps/mail/threads`
@@ -8931,7 +8945,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/thread-chip`
               - `apps/mail/unsubscribe`
               - `apps/mail/upcoming`
-        - **`unsubscribe`** — Mail's Unsubscribe, web half: the thread row's Unsubscribe hover action, before Label, Delete and Done (an Inbox thread whose newest received message offers List-Unsubscribe; never on mail carrying a code or a security alert) — one click and a toast with Undo, the request made by the server only once the undo window is over; a sender with no one-click way opens their page in a new tab; once asked a check (Undo while it waits, then Unsubscribed); the rarely-opened hint (≥ 90% unread over ≥ 10 seen: "you opened 1 of 26") in its tooltip only. Mail's Unsubscribe, server half: the mail_unsubscribes (each request: its sender, how — RFC 8058 one-click POST or an unsubscribe mail — and where it stands) and mail_sender_opens (each received message carrying List-Unsubscribe, read or not: the rarely-opened hint's counts) tables, and the Mail cache's row deriver answering every thread's carried unsubscribe column — how its newest received message's sender can be left (one-click, mailto, or only their page), the sender's seen / opened counts and its latest request's state.
+        - **`unsubscribe`** — Mail's Unsubscribe, web half: the thread row's Unsubscribe hover action, before Label, Delete and Done (an Inbox thread whose newest received message offers List-Unsubscribe; never on mail carrying a code or a security alert) — one click and a toast with Undo, the request made by the server only once the undo window is over; a sender with no one-click way opens their page in a new tab; once asked a check (Undo while it waits, then Unsubscribed); the rarely-opened hint (≥ 90% unread over ≥ 10 seen: "you opened 1 of 26") in its tooltip only. Mail's Unsubscribe, server half: the mail_unsubscribes (each request: its sender, how — RFC 8058 one-click POST or an unsubscribe mail — and where it stands) and mail_sender_opens (each received message carrying List-Unsubscribe, read or not: the rarely-opened hint's counts) tables, and the Mail cache's row deriver answering every thread's carried unsubscribe column — how its newest received message's sender can be left (one-click, mailto, or only their page), the sender's seen / opened counts and its latest request's state. POST /api/mail/unsubscribe (a thread's sender left after the undo window — compose's undo-send delay — one standing request per sender) and its undo, and the mail.unsubscribe job that makes it: the one-click POST through this host's MailUnsubscribe.OneClick transport (the computer's; refused up front on a host with none, such as the website's demo), or an unsubscribe mail sent from the account through the provider (unsigned, looked up before any resend); given up, the row says why and a notification links the thread.
           - Web:
             - Contributes:
               - `IdKinds.Kind` "munsub"
@@ -8946,26 +8960,33 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `ids.kind` "munsub"
               - `mail.row-deriver` "Unsubscribe"
+              - `mail.unsubscribe-one-click` "safe-fetch"
               - `fork-data-exclusion` "mail_unsubscribes"
             - Uses:
               - `apps/mail/cache.defineMailRowDeriver`
+              - `apps/mail/cache.mailCache`
               - `apps/mail/cache.MailRowDerivers`
+              - `config_v2.getConfig`
               - `database.db`
               - `database/sql-column.parsedText`
               - `ids.idColumn`
               - `ids.IdKinds`
               - `infra/endpoints.HttpError`
+              - `infra/endpoints.implement`
+              - `infra/jobs.defineJob`
+              - `infra/jobs.NonRetryableError`
+              - `shell/notifications.recordNotification`
             - DB schema: `plugins/apps/plugins/mail/plugins/unsubscribe/server/internal/tables.ts`
             - Exports (types):
+              - `MailOneClickTransport`
               - `Unsubscriber`
               - `UnsubscriberDeps`
             - Exports (values):
               - `_mailSenderOpens`
               - `_mailUnsubscribes`
               - `createUnsubscriber`
+              - `MailUnsubscribe`
               - `UnsubscribeRefusedError`
-          - Machine:
-            - Uses: `infra/endpoints.implementMachine`
             - Register: `defineJob('mail.unsubscribe')`
             - Routes:
               - `POST /api/mail/unsubscribe`
@@ -19902,8 +19923,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withOverrideLegend`
       - `withValueAtMergePath`
   - Cross-plugin:
-    - Imported by: 172 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `apps` ×49
+    - Imported by: 173 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `apps` ×50
       - `debug` ×18
       - `conversations` ×15
       - `tasks` ×13
@@ -37137,9 +37158,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withNotifyBatch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 139 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 140 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
-          - `apps` ×18
+          - `apps` ×19
           - `debug` ×16
           - `tasks` ×16
           - `conversations` ×14
@@ -45226,8 +45247,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `systemOrigin`
           - `UNREVERTED_WRITE_HEADER`
       - Cross-plugin:
-        - Imported by: 21 plugins — full list in [`plugins/infra/plugins/request-origin/REFERENCE.md`](../plugins/infra/plugins/request-origin/REFERENCE.md)
-          - `apps` ×6
+        - Imported by: 22 plugins — full list in [`plugins/infra/plugins/request-origin/REFERENCE.md`](../plugins/infra/plugins/request-origin/REFERENCE.md)
+          - `apps` ×7
           - `infra` ×4
           - `config_v2` ×3
           - `tasks` ×3

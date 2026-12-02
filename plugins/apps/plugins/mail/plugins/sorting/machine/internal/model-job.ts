@@ -33,6 +33,7 @@ import {
   type QueuedSort,
 } from "../../server/internal/stage2";
 import { askFingerprint } from "../../server/internal/model-input";
+import { userZone } from "../../server/internal/zone";
 import { callModel } from "./model-call";
 import {
   blockReason,
@@ -51,11 +52,6 @@ import {
 /** How long the queue may sit still before a batch goes, and at most since its first message. */
 const SETTLE_QUIET_MS = 3_000;
 const SETTLE_MAX_WAIT_MS = 15_000;
-
-/** The user's own zone: the backend runs on their computer. A mail naming no zone means theirs. */
-export function userZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
 
 export const mailSortingModelJob = defineJob({
   name: "mail-sorting.model",

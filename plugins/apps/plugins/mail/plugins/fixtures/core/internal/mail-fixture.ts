@@ -1,3 +1,10 @@
+import type { MessageListHeaders } from "@plugins/apps/plugins/mail/plugins/provider/core";
+import type {
+  MailBundleId,
+  MailFactLink,
+  MailGivenFact,
+} from "@plugins/apps/plugins/mail/plugins/sorting/core";
+
 // A mailbox, in Mail's own terms: the account, its labels and its threads of
 // messages. Every id is the caller's; times are relative to the writer's now.
 
@@ -35,6 +42,26 @@ export interface MailFixtureMessage {
   starred?: boolean;
   draft?: boolean;
   attachments?: MailFixtureAttachment[];
+  /** Its mailing-list headers (a newsletter's `List-Id`, `List-Unsubscribe`); absent: none. */
+  list?: Partial<MessageListHeaders>;
+  /**
+   * How Mail sorts it, given with the mail (`mail/sorting`'s given sorts) —
+   * for a host with no model to ask (the website's demo). Absent: sorted
+   * as any mail is (stage 1, then the model where there is one).
+   */
+  sort?: MailFixtureSort;
+}
+
+/**
+ * A received message's sort: its bundle, whether it needs the user, the one
+ * fact it carries — its times as days after the MESSAGE's own day
+ * (`MailGivenFact`), so they move with it — and its card's links.
+ */
+export interface MailFixtureSort {
+  bundle: MailBundleId;
+  needsYou: boolean;
+  fact?: MailGivenFact;
+  links?: MailFactLink[];
 }
 
 /** One conversation, its messages oldest first. */
@@ -47,6 +74,8 @@ export interface MailFixtureThread {
 export interface MailFixtureLabel {
   path: string;
   color?: string;
+  /** Whether it acts as a bundle in the Inbox (`mail-bundles`); absent: the setting's default (it does). */
+  bundle?: boolean;
 }
 
 export interface MailFixture {

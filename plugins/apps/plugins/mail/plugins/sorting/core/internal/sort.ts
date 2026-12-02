@@ -39,11 +39,13 @@ export type MailSortState = (typeof MAIL_SORT_STATES)[number];
 
 /**
  * What decided: a rule (the user's "Always for this sender" — `rule` =
- * `user` — or a built-in one), the sender memo, the model (stage 2), or the
+ * `user` — or a built-in one), the sender memo, the model (stage 2), the
  * user moving the message itself ("Move to another bundle"; `rule` =
- * `user` too, so a re-sort keeps it).
+ * `user` too, so a re-sort keeps it), or a sort GIVEN with the mail
+ * (`mail_given_sorts`: a host with no model, the website's demo, whose
+ * fixture says how each message is sorted).
  */
-export const MAIL_SORT_BY = ["rule", "memo", "model", "user"] as const;
+export const MAIL_SORT_BY = ["rule", "memo", "model", "user", "given"] as const;
 export type MailSortBy = (typeof MAIL_SORT_BY)[number];
 
 /** One message's sort, as stored. */

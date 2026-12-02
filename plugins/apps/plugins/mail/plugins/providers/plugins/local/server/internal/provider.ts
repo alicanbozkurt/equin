@@ -44,6 +44,7 @@ import {
   type MailboxId,
   type MailboxRole,
   type MailChanges,
+  type MessageListHeaders,
   type MailProvider,
   type MailPush,
   type MailQueryColumn,
@@ -156,6 +157,8 @@ export type LocalDelivery = {
   rfc822MessageId: string;
   inReplyTo?: string | null;
   references?: readonly string[];
+  /** Its mailing-list headers (a newsletter's `List-Id`, `List-Unsubscribe`); absent: none. */
+  list?: Partial<MessageListHeaders>;
   attachments?: readonly {
     filename: string;
     mimeType: string;
@@ -165,6 +168,17 @@ export type LocalDelivery = {
     inline?: boolean;
   }[];
 };
+
+/** A delivery's list headers, every one it leaves out (or gives as undefined) null. */
+function listHeadersOf(l: Partial<MessageListHeaders>): MessageListHeaders {
+  return {
+    unsubscribe: l.unsubscribe ?? null,
+    unsubscribePost: l.unsubscribePost ?? null,
+    listId: l.listId ?? null,
+    autoSubmitted: l.autoSubmitted ?? null,
+    precedence: l.precedence ?? null,
+  };
+}
 
 const m = _mailLocalMessages;
 const att = _mailLocalAttachments;
@@ -419,6 +433,7 @@ export function createLocalMail({ db }: { db: Db }) {
         rfc822MessageId: d.rfc822MessageId,
         inReplyTo: d.inReplyTo ?? null,
         references: [...(d.references ?? [])],
+        list: d.list === undefined ? null : listHeadersOf(d.list),
       }),
       d.attachments === undefined || d.attachments.length === 0
         ? null
@@ -575,6 +590,7 @@ export function createLocalMail({ db }: { db: Db }) {
               unread: m.unread,
               starred: m.starred,
               isDraft: m.isDraft,
+              list: m.list,
               hasAttachments: QUERY_TARGETS.hasAttachment.mapWith(Boolean),
             })
             .from(m)
@@ -613,8 +629,7 @@ export function createLocalMail({ db }: { db: Db }) {
               starred: r.starred,
               isDraft: r.isDraft,
               hasAttachments: r.hasAttachments,
-              // The demo mailbox keeps no list headers.
-              list: NO_LIST_HEADERS,
+              list: r.list ?? NO_LIST_HEADERS,
             })),
           }),
         };

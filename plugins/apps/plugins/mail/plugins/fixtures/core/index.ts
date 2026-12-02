@@ -4,5 +4,6 @@ export type {
   MailFixtureLabel,
   MailFixtureMessage,
   MailFixtureParticipant,
+  MailFixtureSort,
   MailFixtureThread,
 } from "./internal/mail-fixture";

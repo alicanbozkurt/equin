@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { wallClockToInstant } from "@plugins/packages/plugins/wall-clock/core";
+import {
+  wallClockToInstant,
+  zoneWallClock,
+} from "@plugins/packages/plugins/wall-clock/core";
 import type { MailFactKind } from "./rules";
 
 // The facts stage 2 extracts (Mail v2 design §4): one per message at most,
@@ -217,53 +220,126 @@ function offsetMs(offset: string): number {
   return (offset[0] === "-" ? -1 : 1) * (h * 60 + min) * 60_000;
 }
 
-/** The model's fact with its clock faces turned into instants. Throws {@link MailFactTimeError}. */
-export function storedFactOf(f: ModelFact, defaultZone: string): MailFact {
-  const t = (w: ModelWhen) => instantOfWhen(w, defaultZone);
-  const opt = (w: ModelWhen | undefined) =>
-    w === undefined ? undefined : t(w);
-  let out: MailFact;
-  switch (f.kind) {
+/** A fact whose time fields are `W` (the model's clock faces, a given sort's days, the stored instants). */
+type FactOver<W> = z.infer<ReturnType<typeof factSchemaOf<z.ZodType<W>>>>;
+
+/**
+ * `f` with every time field mapped by `t` — the one walk over the kinds'
+ * time fields, so a kind's new time field is mapped wherever facts move
+ * between time forms.
+ */
+function mapFactWhen<A, B>(f: FactOver<A>, t: (w: A) => B): FactOver<B> {
+  const opt = (w: A | undefined) => (w === undefined ? undefined : t(w));
+  // The same union over another time type: each branch keeps its own
+  // fields and maps only the times.
+  const g = f as Record<string, unknown> & { kind: MailFact["kind"] };
+  const at = (k: string) => t(g[k] as A);
+  const optAt = (k: string) => opt(g[k] as A | undefined);
+  let out: Record<string, unknown>;
+  switch (g.kind) {
     case "code":
-      out = { ...f, expiresAt: opt(f.expiresAt) };
+      out = { ...g, expiresAt: optAt("expiresAt") };
       break;
     case "bill":
-      out = { ...f, dueAt: opt(f.dueAt) };
+      out = { ...g, dueAt: optAt("dueAt") };
       break;
     case "renewal":
-      out = { ...f, renewsAt: t(f.renewsAt) };
+      out = { ...g, renewsAt: at("renewsAt") };
       break;
     case "deadline":
-      out = { ...f, dueAt: t(f.dueAt) };
+      out = { ...g, dueAt: at("dueAt") };
       break;
     case "event":
-      out = { ...f, startsAt: t(f.startsAt), endsAt: opt(f.endsAt) };
+      out = { ...g, startsAt: at("startsAt"), endsAt: optAt("endsAt") };
       break;
-    case "booking":
+    case "booking": {
+      const balance = g.balanceDue as
+        { amount: MailMoney; dueAt: A } | undefined;
       out = {
-        ...f,
-        startsAt: t(f.startsAt),
-        endsAt: opt(f.endsAt),
+        ...g,
+        startsAt: at("startsAt"),
+        endsAt: optAt("endsAt"),
         balanceDue:
-          f.balanceDue === undefined
+          balance === undefined
             ? undefined
-            : { amount: f.balanceDue.amount, dueAt: t(f.balanceDue.dueAt) },
+            : { amount: balance.amount, dueAt: t(balance.dueAt) },
       };
       break;
+    }
     case "offer":
-      out = { ...f, startsAt: opt(f.startsAt) };
+      out = { ...g, startsAt: optAt("startsAt") };
       break;
     case "delivery":
-      out = { ...f, eta: opt(f.eta) };
+      out = { ...g, eta: optAt("eta") };
       break;
     case "receipt":
     case "pr":
     case "alert":
-      out = f;
+      out = g;
       break;
   }
+  return out as FactOver<B>;
+}
+
+/** The model's fact with its clock faces turned into instants. Throws {@link MailFactTimeError}. */
+export function storedFactOf(f: ModelFact, defaultZone: string): MailFact {
+  const out = mapFactWhen<ModelWhen, string>(f, (w) =>
+    instantOfWhen(w, defaultZone),
+  );
   // Drop the `undefined`s the spreads left: the stored jsonb has no such keys.
   return MailFactSchema.parse(JSON.parse(JSON.stringify(out)));
+}
+
+/**
+ * A time of a GIVEN sort (`MailGivenFact`, `mail_given_sorts`): the
+ * calendar day `days` after the message's own day, at `time` (none: the
+ * whole day), in the user's zone when it is sorted. Relative, so mail
+ * written ahead of time — the website demo's mailbox, in a snapshot whose
+ * times are shifted to the visit — keeps its dates as far from the message
+ * as they were written.
+ */
+export const GivenWhenSchema = z.object({
+  days: z.number().int(),
+  time: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .optional(),
+});
+export type GivenWhen = z.infer<typeof GivenWhenSchema>;
+
+/** A given sort's fact: its times relative to the message's day (`GivenWhen`). */
+export const MailGivenFactSchema = factSchemaOf(GivenWhenSchema);
+export type MailGivenFact = z.infer<typeof MailGivenFactSchema>;
+
+/**
+ * A given sort's fact as stored: each time on the day `days` after
+ * `messageDate`'s own day in `zone`, at its time there. Throws
+ * {@link MailFactTimeError}.
+ */
+export function factOfGiven(
+  f: MailGivenFact,
+  messageDate: Date,
+  zone: string,
+): MailFact {
+  const day = dayIn(messageDate, zone);
+  const faces = mapFactWhen<GivenWhen, ModelWhen>(f, (w) => ({
+    date: addDays(day, w.days),
+    ...(w.time === undefined ? {} : { time: w.time }),
+  }));
+  return storedFactOf(faces, zone);
+}
+
+/** `at`'s calendar day in `zone`, `YYYY-MM-DD`. */
+function dayIn(at: Date, zone: string): string {
+  const { year, month, day } = zoneWallClock(at, zone);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${year}-${two(month)}-${two(day)}`;
+}
+
+/** `day` (`YYYY-MM-DD`) plus `n` calendar days. */
+function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
 /**

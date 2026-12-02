@@ -24,6 +24,15 @@ export const ParticipantSchema = z.object({
 const ParticipantsSchema = z.array(ParticipantSchema);
 const StringsSchema = z.array(z.string());
 
+/** A message's mailing-list headers (`MessageListHeaders`), raw as it carries them. */
+export const ListHeadersSchema = z.object({
+  unsubscribe: z.string().nullable(),
+  unsubscribePost: z.string().nullable(),
+  listId: z.string().nullable(),
+  autoSubmitted: z.string().nullable(),
+  precedence: z.string().nullable(),
+});
+
 /** The one account (v1: one row, id `local`): its address, the name it writes as, and its signature. */
 export const _mailLocalAccounts = pgTable("mail_local_accounts", {
   id: externalIdColumn("id", {
@@ -79,6 +88,8 @@ export const _mailLocalMessages = pgTable(
     rfc822MessageId: text("rfc822_message_id").notNull(),
     inReplyTo: text("in_reply_to"),
     references: parsedJson("references", StringsSchema).notNull(),
+    /** Its mailing-list headers (`List-Id`, `List-Unsubscribe`, …); null: none. */
+    list: parsedJson("list_headers", ListHeadersSchema.nullable()),
   },
   (t) => [
     index("mail_local_messages_date_idx").on(t.date, t.id),

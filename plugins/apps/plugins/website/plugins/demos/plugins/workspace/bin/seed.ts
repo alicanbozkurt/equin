@@ -38,6 +38,11 @@ import { writePlacesFixture } from "@plugins/apps/plugins/places/plugins/fixture
 import { writeMailFixture } from "@plugins/apps/plugins/mail/plugins/fixtures/server";
 import { writeBrowserHomeFiles } from "@plugins/infra/plugins/paths/plugins/data-files/plugins/memory/server";
 import { systemOrigin } from "@plugins/infra/plugins/request-origin/core";
+import {
+  getConfig,
+  getDescriptorByStorePath,
+  setConfigByPath,
+} from "@plugins/config_v2/server";
 import { settleJobQueue } from "@plugins/infra/plugins/jobs/plugins/in-process/server";
 import { registerBeforeAfterPair } from "@plugins/conversations/plugins/before-after/server";
 import { registeredPairText } from "@plugins/conversations/plugins/before-after/core";
@@ -122,7 +127,9 @@ import {
  *    (`writeMailFixture`) into the local mail provider: the account, its
  *    labels through the provider's own mailbox writes, each message through
  *    its inbound `deliver` (attachments read from `../data/`) — never the
- *    Mail cache, which fills on the visitor's first open.
+ *    Mail cache, which fills on the visitor's first open. Each received
+ *    message's sort is given with it (the demo has no model to ask);
+ * 11. Demo's app order: Mail right after Pages ({@link arrangeDemoApps}).
  */
 /** The seed's input: the demo's `data/` folder, split by what each writer takes. */
 export interface DemoSeedData {
@@ -277,6 +284,43 @@ export async function seed(
     readData: (path) => demoDataFile(data, path),
   });
   await settleJobQueue();
+  await arrangeDemoApps();
+}
+
+/** The app rail's order (`config/apps-core/app.jsonc`): the launcher, the gallery and the rail all read it. */
+const APP_ORDER_STORE = "apps-core/app.jsonc";
+/** Demo's own order: Mail moved up, right after Pages. */
+const DEMO_APP_MOVES = [
+  { item: "apps.mail.shell:mail", after: "apps.pages.shell:pages" },
+] as const;
+
+/**
+ * 11. Demo's app order: the committed arrangement with Mail right after
+ * Pages — Agent Manager, Pages, Mail first — written as Demo's own
+ * (`setConfigByPath`, the user layer the Config pane's reorder field writes),
+ * so the launcher, the Apps gallery and the rail all list it so. Only the
+ * demo's: the committed order is everyone's.
+ */
+async function arrangeDemoApps(): Promise<void> {
+  const descriptor = getDescriptorByStorePath(APP_ORDER_STORE);
+  if (descriptor === undefined)
+    throw new Error(`[demo seed] no config registered at ${APP_ORDER_STORE}`);
+  const values = getConfig(descriptor) as { items?: unknown };
+  if (!Array.isArray(values.items))
+    throw new Error(`[demo seed] ${APP_ORDER_STORE} holds no items tree`);
+  const items: unknown[] = [...values.items];
+  for (const { item, after } of DEMO_APP_MOVES) {
+    const from = items.indexOf(item);
+    if (from < 0 || !items.includes(after))
+      throw new Error(
+        `[demo seed] ${APP_ORDER_STORE} does not list ${from < 0 ? item : after}`,
+      );
+    items.splice(from, 1);
+    items.splice(items.indexOf(after) + 1, 0, item);
+  }
+  await setConfigByPath(APP_ORDER_STORE, "items", items, {
+    writer: systemOrigin("demo seed"),
+  });
 }
 
 /** A file of the demo's `data/` folder by its path there, from what the seed was given. */

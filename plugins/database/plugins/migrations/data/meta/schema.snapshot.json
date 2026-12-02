@@ -1,6 +1,6 @@
 {
-  "id": "fe174900-ac7b-46f3-82bb-998190341710",
-  "prevId": "3dc15678-0408-45db-9f24-edafaf377919",
+  "id": "084a549a-a2ac-45c7-a73b-a78233d3492a",
+  "prevId": "fe174900-ac7b-46f3-82bb-998190341710",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6100,6 +6100,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "list_headers": {
+          "name": "list_headers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -6418,6 +6424,63 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mail_given_sorts": {
+      "name": "mail_given_sorts",
+      "schema": "",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bundle": {
+          "name": "bundle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "needs": {
+          "name": "needs",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fact": {
+          "name": "fact",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "links": {
+          "name": "links",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "mail_given_sorts_account_id_message_id_pk": {
+          "name": "mail_given_sorts_account_id_message_id_pk",
+          "columns": [
+            "account_id",
+            "message_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

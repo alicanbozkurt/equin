@@ -3,7 +3,6 @@ import {
   defineJob,
   NonRetryableError,
 } from "@plugins/infra/plugins/jobs/server";
-import { safeFetch, SsrfError } from "@plugins/infra/plugins/safe-fetch/server";
 import { recordNotification } from "@plugins/shell/plugins/notifications/server";
 import { mailCache } from "@plugins/apps/plugins/mail/plugins/cache/server";
 import { mailComposeConfig } from "@plugins/apps/plugins/mail/plugins/compose/core";
@@ -12,30 +11,8 @@ import {
   mailThreadRoute,
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
 import { z } from "zod";
-import { createUnsubscriber, UnsubscribeRefusedError } from "../../server";
-
-/** RFC 8058's POST: the one body it defines, nothing else sent (no cookies, no credentials). */
-async function oneClickPost(url: string): Promise<number> {
-  let res: Response;
-  try {
-    res = await safeFetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: "List-Unsubscribe=One-Click",
-      timeoutMs: 30_000,
-    });
-  } catch (err) {
-    // A target that is not a public address never becomes one: no retry.
-    if (err instanceof SsrfError)
-      throw new UnsubscribeRefusedError(
-        `The sender's unsubscribe address is not public: ${err.message}`,
-      );
-    throw err;
-  }
-  // Its body says nothing we act on; read it so the connection is freed.
-  await res.arrayBuffer();
-  return res.status;
-}
+import { createUnsubscriber, UnsubscribeRefusedError } from "./requests";
+import { oneClickTransport } from "./one-click";
 
 export const unsubscriber = createUnsubscriber({
   threadSummary: (id) => mailCache.threadSummary(id),
@@ -48,7 +25,17 @@ export const unsubscriber = createUnsubscriber({
     );
   },
   changed: () => mailCache.derivedChanged(),
-  oneClickPost,
+  canOneClick: () => oneClickTransport() !== null,
+  oneClickPost: (url) => {
+    const t = oneClickTransport();
+    // `request` refused it on a host with no transport; one queued on a host
+    // that lost its transport since is refused as asked.
+    if (t === null)
+      throw new UnsubscribeRefusedError(
+        "One-click unsubscribe is sent from the equin app on your computer.",
+      );
+    return t.post(url);
+  },
   sender: (accountId) => mailCache.sender(accountId),
 });
 

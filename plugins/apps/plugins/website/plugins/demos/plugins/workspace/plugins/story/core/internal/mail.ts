@@ -239,6 +239,13 @@ const HALL = {
   name: "Salle Garance",
   address: "newsletter@salle-garance.example",
 };
+/** The hall's newsletter list: an unsubscribe by mail (a demo sends it to nobody). */
+const hallList = {
+  listId: "Salle Garance members <members.salle-garance.example>",
+  unsubscribe:
+    "<mailto:unsubscribe@salle-garance.example?subject=unsubscribe>, <https://salle-garance.example/newsletter>",
+  precedence: "bulk",
+};
 const HALL_IMAGE_CID = "alfama-dusk@salle-garance.example";
 
 const HALL_HTML = `<div style="background:#1b1b2f;padding:24px 0;${FONT}">
@@ -335,6 +342,15 @@ ${rows([
   footer: "Atelier Lumière · orders@atelier-lumiere.example",
 });
 
+// ── The code forge's notifications ──
+
+const FORGE = { name: "Gitforge", address: "notifications@gitforge.example" };
+const forgeList = {
+  listId: "demo/practice-timer <practice-timer.demo.gitforge.example>",
+  unsubscribe: "<mailto:unsubscribe@gitforge.example?subject=practice-timer>",
+  precedence: "list",
+};
+
 // ── The mailbox ──
 
 const THREADS: MailFixtureThread[] = [
@@ -342,6 +358,21 @@ const THREADS: MailFixtureThread[] = [
   thread(1, [
     {
       id: msgId(1, "a"),
+      sort: {
+        bundle: "going-out",
+        needsYou: false,
+        fact: {
+          kind: "offer",
+          title: "Saudade: an evening of fado",
+          startsAt: { days: 15, time: "20:00" },
+          place: "Salle Garance, Grande salle",
+          price: "Seats from €18",
+        },
+        links: [
+          { action: "book", url: "https://salle-garance.example/saudade" },
+        ],
+      },
+      list: hallList,
       ago: { minutes: 35 },
       from: HALL,
       to: [DEMO],
@@ -362,6 +393,7 @@ const THREADS: MailFixtureThread[] = [
   thread(2, [
     {
       id: msgId(2, "a"),
+      sort: { bundle: "direct", needsYou: true },
       ago: { hours: 1, minutes: 45 },
       from: KENJI,
       to: [DEMO],
@@ -374,6 +406,15 @@ const THREADS: MailFixtureThread[] = [
   thread(3, [
     {
       id: msgId(3, "a"),
+      sort: {
+        bundle: "updates",
+        needsYou: true,
+        fact: {
+          kind: "deadline",
+          title: "Collect Lisbon on Foot at the library",
+          dueAt: { days: 3, time: "18:00" },
+        },
+      },
       ago: { hours: 4, minutes: 10 },
       from: {
         name: "Bibliothèque du Faubourg",
@@ -388,6 +429,7 @@ const THREADS: MailFixtureThread[] = [
   thread(4, [
     {
       id: msgId(4, "a"),
+      sort: { bundle: "direct", needsYou: false },
       ago: { hours: 7, minutes: 20 },
       from: LEA,
       to: [DEMO],
@@ -409,6 +451,7 @@ const THREADS: MailFixtureThread[] = [
   thread(5, [
     {
       id: msgId(5, "a"),
+      sort: { bundle: "direct", needsYou: true },
       ago: { hours: 20 },
       from: AGNES,
       to: [DEMO],
@@ -444,6 +487,7 @@ const THREADS: MailFixtureThread[] = [
   thread(7, [
     {
       id: msgId(7, "a"),
+      sort: { bundle: "direct", needsYou: true },
       ago: { days: 1, hours: 9 },
       from: HELENE,
       to: [DEMO],
@@ -462,6 +506,17 @@ const THREADS: MailFixtureThread[] = [
     },
     {
       id: msgId(7, "c"),
+      sort: {
+        bundle: "direct",
+        needsYou: false,
+        fact: {
+          kind: "event",
+          title: "Piano lesson with Hélène",
+          startsAt: { days: 4, time: "10:30" },
+          endsAt: { days: 4, time: "11:30" },
+          allDay: false,
+        },
+      },
       ago: { days: 1, hours: 5 },
       from: HELENE,
       to: [DEMO],
@@ -473,6 +528,22 @@ const THREADS: MailFixtureThread[] = [
   thread(8, [
     {
       id: msgId(8, "a"),
+      sort: {
+        bundle: "social",
+        needsYou: false,
+        fact: {
+          kind: "event",
+          title: "Canal loop run, 8 km",
+          startsAt: { days: 6, time: "08:30" },
+          allDay: false,
+          place: "Jaurès steps, Canal Saint-Martin",
+        },
+      },
+      list: {
+        listId: "Canal Runners <runs.canal-runners.example>",
+        unsubscribe: "<mailto:leave@canal-runners.example?subject=leave>",
+        precedence: "list",
+      },
       ago: { days: 1, hours: 20 },
       from: { name: "Canal Runners", address: "hello@canal-runners.example" },
       to: [DEMO],
@@ -485,6 +556,13 @@ const THREADS: MailFixtureThread[] = [
   thread(9, [
     {
       id: msgId(9, "a"),
+      sort: { bundle: "promotional", needsYou: false },
+      list: {
+        listId: "Nihon Rail Rover news <news.rail-rover.example>",
+        unsubscribe:
+          "<mailto:unsubscribe@rail-rover.example?subject=unsubscribe>, <https://rail-rover.example/unsubscribe>",
+        precedence: "bulk",
+      },
       ago: { days: 2, hours: 3 },
       from: RAIL,
       to: [DEMO],
@@ -497,6 +575,7 @@ const THREADS: MailFixtureThread[] = [
   thread(10, [
     {
       id: msgId(10, "a"),
+      sort: { bundle: "direct", needsYou: true },
       ago: { days: 2, hours: 6 },
       from: MUM,
       to: [DEMO],
@@ -516,6 +595,17 @@ const THREADS: MailFixtureThread[] = [
   thread(11, [
     {
       id: msgId(11, "a"),
+      sort: {
+        bundle: "going-out",
+        needsYou: true,
+        fact: {
+          kind: "event",
+          title: "Winter Recital",
+          startsAt: { days: 21, time: "16:00" },
+          allDay: false,
+          place: "14 quai de Jemmapes, Paris 10",
+        },
+      },
       ago: { days: 3, hours: 1 },
       from: SCHOOL,
       to: [DEMO],
@@ -528,6 +618,15 @@ const THREADS: MailFixtureThread[] = [
   thread(12, [
     {
       id: msgId(12, "a"),
+      sort: {
+        bundle: "purchases",
+        needsYou: false,
+        fact: {
+          kind: "receipt",
+          amount: { amount: 10.9, currency: "EUR" },
+          text: "Bike share, November",
+        },
+      },
       ago: { days: 3, hours: 4 },
       from: { name: "Vélo Vert", address: "receipts@velo-vert.example" },
       to: [DEMO],
@@ -550,6 +649,7 @@ const THREADS: MailFixtureThread[] = [
   thread(13, [
     {
       id: msgId(13, "a"),
+      sort: { bundle: "direct", needsYou: true },
       ago: { days: 4, hours: 2 },
       from: LEA,
       to: [DEMO],
@@ -569,6 +669,7 @@ const THREADS: MailFixtureThread[] = [
     },
     {
       id: msgId(13, "c"),
+      sort: { bundle: "direct", needsYou: false },
       ago: { days: 3, hours: 20 },
       from: TOM,
       to: [DEMO],
@@ -580,6 +681,28 @@ const THREADS: MailFixtureThread[] = [
   thread(14, [
     {
       id: msgId(14, "a"),
+      sort: {
+        bundle: "going-out",
+        needsYou: false,
+        fact: {
+          kind: "booking",
+          title: "Casa do Beco, 4 nights",
+          startsAt: { days: 17, time: "13:00" },
+          endsAt: { days: 21, time: "11:00" },
+          allDay: false,
+          place: "Beco das Flores 7, Alfama, Lisbon",
+          balanceDue: {
+            amount: { amount: 392, currency: "EUR" },
+            dueAt: { days: 17 },
+          },
+        },
+        links: [
+          {
+            action: "manage",
+            url: "https://casadobeco.example/booking/CB-2412-118",
+          },
+        ],
+      },
       ago: { days: 8 },
       from: GUESTHOUSE,
       to: [DEMO],
@@ -598,6 +721,18 @@ const THREADS: MailFixtureThread[] = [
     },
     {
       id: msgId(14, "c"),
+      sort: {
+        bundle: "direct",
+        needsYou: false,
+        fact: {
+          kind: "booking",
+          title: "Fado at Tasca da Lua, 2 seats",
+          startsAt: { days: 14, time: "21:30" },
+          allDay: false,
+          place: "Rua da Rosa 41, Bairro Alto, Lisbon",
+          note: "Table 6, doors at 21:00",
+        },
+      },
       ago: { days: 4, hours: 5 },
       from: GUESTHOUSE,
       to: [DEMO],
@@ -622,6 +757,18 @@ const THREADS: MailFixtureThread[] = [
   thread(15, [
     {
       id: msgId(15, "a"),
+      sort: {
+        bundle: "updates",
+        needsYou: false,
+        fact: {
+          kind: "event",
+          title: "Dental check-up with Dr. Lefort",
+          startsAt: { days: 11, time: "09:15" },
+          endsAt: { days: 11, time: "10:00" },
+          allDay: false,
+          place: "12 boulevard Voltaire, Paris 11",
+        },
+      },
       ago: { days: 5, hours: 3 },
       from: {
         name: "Cabinet dentaire Voltaire",
@@ -653,6 +800,7 @@ const THREADS: MailFixtureThread[] = [
     },
     {
       id: msgId(16, "b"),
+      sort: { bundle: "direct", needsYou: false },
       ago: { days: 5, hours: 20 },
       from: ANA,
       to: [DEMO],
@@ -674,6 +822,7 @@ const THREADS: MailFixtureThread[] = [
   thread(17, [
     {
       id: msgId(17, "a"),
+      sort: { bundle: "money", needsYou: false },
       ago: { days: 6, hours: 9 },
       from: {
         name: "Banque du Faubourg",
@@ -688,6 +837,16 @@ const THREADS: MailFixtureThread[] = [
   thread(18, [
     {
       id: msgId(18, "a"),
+      sort: {
+        bundle: "purchases",
+        needsYou: false,
+        fact: {
+          kind: "delivery",
+          item: "Photo book: Rome & New York",
+          carrier: "Colis Rapide",
+          step: 4,
+        },
+      },
       ago: { days: 7, hours: 6 },
       from: {
         name: "Atelier Lumière",
@@ -702,6 +861,24 @@ const THREADS: MailFixtureThread[] = [
   thread(19, [
     {
       id: msgId(19, "a"),
+      sort: {
+        bundle: "going-out",
+        needsYou: false,
+        fact: {
+          kind: "booking",
+          title: "Flight AT 1235, Paris → Lisbon",
+          startsAt: { days: 18, time: "07:40" },
+          allDay: false,
+          place: "Paris Orly (ORY)",
+          note: "Return AT 1238, Tue 15 Dec, 18:55",
+        },
+        links: [
+          {
+            action: "manage",
+            url: "https://atlantica-air.example/manage/K7QZ4M",
+          },
+        ],
+      },
       ago: { days: 9 },
       from: {
         name: "Atlantica Air",
@@ -717,6 +894,15 @@ const THREADS: MailFixtureThread[] = [
   thread(20, [
     {
       id: msgId(20, "a"),
+      sort: {
+        bundle: "going-out",
+        needsYou: false,
+        fact: {
+          kind: "receipt",
+          amount: { amount: 19.5, currency: "EUR" },
+          text: "Cinema, 2 seats",
+        },
+      },
       ago: { days: 9, hours: 5 },
       from: {
         name: "Cinéma du Canal",
@@ -741,6 +927,15 @@ const THREADS: MailFixtureThread[] = [
   thread(21, [
     {
       id: msgId(21, "a"),
+      sort: {
+        bundle: "purchases",
+        needsYou: false,
+        fact: {
+          kind: "receipt",
+          amount: { amount: 32.6, currency: "EUR" },
+          text: "Sheet music order PC-58213",
+        },
+      },
       ago: { days: 10, hours: 2 },
       from: {
         name: "Partition & Co",
@@ -766,6 +961,7 @@ const THREADS: MailFixtureThread[] = [
   thread(22, [
     {
       id: msgId(22, "a"),
+      sort: { bundle: "other", needsYou: false },
       ago: { days: 11, hours: 4 },
       from: {
         name: "Syndic Saint-Maur",
@@ -780,6 +976,15 @@ const THREADS: MailFixtureThread[] = [
   thread(23, [
     {
       id: msgId(23, "a"),
+      sort: {
+        bundle: "purchases",
+        needsYou: false,
+        fact: {
+          kind: "receipt",
+          amount: { amount: 19.29, currency: "EUR" },
+          text: "Groceries, delivered",
+        },
+      },
       ago: { days: 12, hours: 3 },
       from: {
         name: "Marché Oberkampf",
@@ -816,6 +1021,7 @@ const THREADS: MailFixtureThread[] = [
     },
     {
       id: msgId(24, "b"),
+      sort: { bundle: "direct", needsYou: false },
       ago: { days: 12, hours: 18 },
       from: KENJI,
       to: [DEMO],
@@ -829,6 +1035,7 @@ const THREADS: MailFixtureThread[] = [
   thread(25, [
     {
       id: msgId(25, "a"),
+      sort: { bundle: "updates", needsYou: false },
       ago: { days: 14, hours: 2 },
       from: {
         name: "Bibliothèque du Faubourg",
@@ -857,6 +1064,7 @@ const THREADS: MailFixtureThread[] = [
   thread(27, [
     {
       id: msgId(27, "a"),
+      sort: { bundle: "updates", needsYou: false },
       ago: { days: 16, hours: 3 },
       from: {
         name: "Accord Parfait",
@@ -871,6 +1079,8 @@ const THREADS: MailFixtureThread[] = [
   thread(28, [
     {
       id: msgId(28, "a"),
+      sort: { bundle: "going-out", needsYou: false },
+      list: hallList,
       ago: { days: 17, hours: 5 },
       from: HALL,
       to: [DEMO],
@@ -881,6 +1091,7 @@ const THREADS: MailFixtureThread[] = [
   thread(29, [
     {
       id: msgId(29, "a"),
+      sort: { bundle: "direct", needsYou: false },
       ago: { days: 19, hours: 8 },
       from: ANA,
       to: [DEMO],
@@ -901,6 +1112,12 @@ const THREADS: MailFixtureThread[] = [
   thread(30, [
     {
       id: msgId(30, "a"),
+      sort: { bundle: "promotional", needsYou: false },
+      list: {
+        listId: "Atlantica Air offers <offers.atlantica-air.example>",
+        unsubscribe: "<mailto:offers-stop@atlantica-air.example>",
+        precedence: "bulk",
+      },
       ago: { days: 20, hours: 4 },
       from: {
         name: "Atlantica Air",
@@ -910,6 +1127,498 @@ const THREADS: MailFixtureThread[] = [
       subject: "Winter sun from €39: Lisbon, Porto, Madeira",
       text: "Escape the grey: one-way fares from Paris Orly to Lisbon from €39, Porto from €45 and Madeira from €69. Book by 15 November for travel until 28 February.",
       mailboxes: ["Travel"],
+    },
+  ]),
+  // ── Mail v2's bundles: what Demo's everyday mail is made of, each sorted
+  // (given with the mail: the demo has no model to ask) ──
+
+  // Code: the practice-timer repository (Documents/Code in Files).
+  thread(31, [
+    {
+      id: msgId(31, "a"),
+      ago: { hours: 2, minutes: 5 },
+      from: FORGE,
+      to: [DEMO],
+      subject: "Re: [demo/practice-timer] Count down in the tab title (#14)",
+      text: "noor-h requested changes on this pull request.\n\n> I'd keep the old behaviour behind a setting: some people practise with the tab hidden and want silence.\n\nCan you add the setting, then I'll approve.\n\n—\nReply to this email directly or view it on Gitforge:\nhttps://gitforge.example/demo/practice-timer/pull/14",
+      unread: true,
+      sort: {
+        bundle: "code",
+        needsYou: true,
+        fact: {
+          kind: "pr",
+          repo: "demo/practice-timer",
+          number: 14,
+          title: "Count down in the tab title",
+          isIssue: false,
+          state: "changes",
+          waitingOnYou: true,
+        },
+        links: [
+          {
+            action: "open",
+            url: "https://gitforge.example/demo/practice-timer/pull/14",
+          },
+        ],
+      },
+      list: forgeList,
+    },
+  ]),
+  thread(32, [
+    {
+      id: msgId(32, "a"),
+      ago: { hours: 9 },
+      from: FORGE,
+      to: [DEMO],
+      subject:
+        "Re: [demo/practice-timer] Metronome clicks drift after 10 minutes (#11)",
+      text: "kai-lindqvist merged #13 into main: fix the drift by scheduling clicks on the audio clock.\n\nClosed #11 as completed.",
+      sort: {
+        bundle: "code",
+        needsYou: false,
+        fact: {
+          kind: "pr",
+          repo: "demo/practice-timer",
+          number: 13,
+          title: "Schedule clicks on the audio clock",
+          isIssue: false,
+          state: "merged",
+          waitingOnYou: false,
+        },
+      },
+      list: forgeList,
+    },
+  ]),
+  thread(33, [
+    {
+      id: msgId(33, "a"),
+      ago: { days: 1, hours: 4 },
+      from: FORGE,
+      to: [DEMO],
+      subject: "[demo/practice-timer] Release v0.4.0",
+      text: "v0.4.0 is out: the session log now exports to CSV, and the big start button works with a foot pedal.",
+      sort: { bundle: "code", needsYou: false },
+      list: forgeList,
+    },
+  ]),
+
+  // Account & security: a code still in use, one expired, a sign-in alert.
+  thread(34, [
+    {
+      id: msgId(34, "a"),
+      ago: { minutes: 12 },
+      from: {
+        name: "Consigne Express",
+        address: "pickup@consigne-express.example",
+      },
+      to: [DEMO],
+      subject: "Your parcel is in locker 27 — pickup code inside",
+      text: "Hello,\n\nYour parcel from Papeterie Rive is waiting in locker 27 at Consigne Express, 41 rue Oberkampf.\n\nPickup code: 731 064\n\nThe code works until Saturday, 20:00. After that the parcel goes back to the sender.",
+      unread: true,
+      sort: {
+        bundle: "purchases",
+        needsYou: true,
+        fact: {
+          kind: "code",
+          code: "731 064",
+          expiresAt: { days: 3, time: "20:00" },
+        },
+      },
+    },
+  ]),
+  thread(35, [
+    {
+      id: msgId(35, "a"),
+      ago: { hours: 3 },
+      from: { name: "Cloud Nine", address: "security@cloudnine.example" },
+      to: [DEMO],
+      subject: "New sign-in to your Cloud Nine account",
+      text: "We noticed a new sign-in to your account.\n\nDevice: Windows laptop, Chrome\nPlace: near Lyon, France\nTime: today, 07:12\n\nIf this was you, there is nothing to do. If not, change your password now.",
+      unread: true,
+      sort: {
+        bundle: "account",
+        needsYou: true,
+        fact: {
+          kind: "alert",
+          title: "New sign-in to Cloud Nine",
+          text: "Windows laptop · near Lyon, France · today 07:12",
+        },
+        links: [
+          {
+            action: "check",
+            url: "https://cloudnine.example/security/activity",
+          },
+        ],
+      },
+    },
+  ]),
+  thread(36, [
+    {
+      id: msgId(36, "a"),
+      ago: { days: 1, hours: 7 },
+      from: {
+        name: "Impôts en ligne",
+        address: "code@impots-en-ligne.example",
+      },
+      to: [DEMO],
+      subject: "Your security code",
+      text: "Your security code is 482 913. It is valid for 15 minutes.",
+      sort: {
+        bundle: "account",
+        needsYou: false,
+        fact: {
+          kind: "code",
+          code: "482 913",
+          expiresAt: { days: 0, time: "08:00" },
+        },
+      },
+    },
+  ]),
+  thread(37, [
+    {
+      id: msgId(37, "a"),
+      ago: { days: 2, hours: 2 },
+      from: { name: "Cloud Nine", address: "billing@cloudnine.example" },
+      to: [DEMO],
+      subject: "Your Cloud Nine plan renews soon",
+      text: "Your 2 TB plan renews automatically in four weeks, for €99.99 a year. Nothing to do if you want to keep it.",
+      sort: {
+        bundle: "account",
+        needsYou: false,
+        fact: {
+          kind: "renewal",
+          title: "Cloud Nine 2 TB plan",
+          amount: { amount: 99.99, currency: "EUR" },
+          renewsAt: { days: 26 },
+        },
+        links: [{ action: "manage", url: "https://cloudnine.example/plan" }],
+      },
+    },
+  ]),
+
+  // Money: a bill paid by direct debit, an overdraft to settle, a weekly summary.
+  thread(38, [
+    {
+      id: msgId(38, "a"),
+      ago: { hours: 5, minutes: 30 },
+      from: {
+        name: "Banque du Faubourg",
+        address: "alertes@banque-faubourg.example",
+      },
+      to: [DEMO],
+      subject: "Your account is overdrawn",
+      text: "Hello,\n\nYour current account ending 4417 shows a balance of −€84.20. Please bring it back above zero by Monday to avoid fees.\n\nBanque du Faubourg",
+      unread: true,
+      sort: {
+        bundle: "money",
+        needsYou: true,
+        fact: {
+          kind: "bill",
+          title: "Overdraft to settle",
+          amount: { amount: -84.2, currency: "EUR" },
+          dueAt: { days: 5 },
+          autopay: false,
+        },
+        links: [
+          { action: "open", url: "https://banque-faubourg.example/accounts" },
+        ],
+      },
+    },
+  ]),
+  thread(39, [
+    {
+      id: msgId(39, "a"),
+      ago: { days: 2, hours: 5 },
+      from: {
+        name: "Lumière Énergie",
+        address: "factures@lumiere-energie.example",
+      },
+      to: [DEMO],
+      subject: "Your November electricity bill",
+      text: "Your November bill is €64.20. It will be taken by direct debit on Saturday.",
+      sort: {
+        bundle: "money",
+        needsYou: false,
+        fact: {
+          kind: "bill",
+          title: "Electricity, November",
+          amount: { amount: 64.2, currency: "EUR" },
+          dueAt: { days: 5 },
+          autopay: true,
+        },
+      },
+    },
+  ]),
+  thread(40, [
+    {
+      id: msgId(40, "a"),
+      ago: { hours: 6 },
+      from: { name: "Budgie", address: "weekly@budgie.example" },
+      to: [DEMO],
+      subject: "Your week: €412 spent",
+      text: "23–29 November: €412 spent, most of it on travel (€148.60) and groceries (€96). Total balance across your accounts: €3,240.",
+      sort: { bundle: "money", needsYou: false },
+      list: {
+        listId: "Budgie weekly <weekly.budgie.example>",
+        unsubscribe: "<mailto:weekly-off@budgie.example>",
+      },
+    },
+  ]),
+
+  // Purchases: two parcels on their way, a ride receipt.
+  thread(41, [
+    {
+      id: msgId(41, "a"),
+      ago: { hours: 1, minutes: 10 },
+      from: {
+        name: "Papeterie Rive",
+        address: "orders@papeterie-rive.example",
+      },
+      to: [DEMO],
+      subject: "Out for delivery: your metronome",
+      text: "Your Wittner metronome is out for delivery today with Colis Rapide. Expected before 18:00.",
+      unread: true,
+      sort: {
+        bundle: "purchases",
+        needsYou: false,
+        fact: {
+          kind: "delivery",
+          item: "Wittner metronome",
+          carrier: "Colis Rapide",
+          step: 3,
+          eta: { days: 0, time: "18:00" },
+        },
+        links: [
+          {
+            action: "track",
+            url: "https://colis-rapide.example/track/CR44710932",
+          },
+        ],
+      },
+    },
+  ]),
+  thread(42, [
+    {
+      id: msgId(42, "a"),
+      ago: { days: 1, hours: 3 },
+      from: { name: "Le Bon Voyageur", address: "shop@bon-voyageur.example" },
+      to: [DEMO],
+      subject: "Shipped: cabin bag, 40 L",
+      text: "Good news: your cabin bag has shipped. It should reach you on Friday.",
+      sort: {
+        bundle: "purchases",
+        needsYou: false,
+        fact: {
+          kind: "delivery",
+          item: "Cabin bag, 40 L",
+          carrier: "Poste Express",
+          step: 2,
+          eta: { days: 3 },
+        },
+        links: [
+          {
+            action: "track",
+            url: "https://poste-express.example/suivi/PX9921",
+          },
+        ],
+      },
+    },
+  ]),
+  thread(43, [
+    {
+      id: msgId(43, "a"),
+      ago: { hours: 8 },
+      from: { name: "Taxi Lune", address: "receipts@taxi-lune.example" },
+      to: [DEMO],
+      subject: "Your ride this morning",
+      text: "Oberkampf → Gare de Lyon, 18 min. Total €21.40.",
+      sort: {
+        bundle: "purchases",
+        needsYou: false,
+        fact: {
+          kind: "receipt",
+          amount: { amount: 21.4, currency: "EUR" },
+          text: "Ride to Gare de Lyon",
+        },
+      },
+    },
+  ]),
+
+  // Reading: newsletters read for what they say.
+  thread(44, [
+    {
+      id: msgId(44, "a"),
+      ago: { hours: 4 },
+      from: {
+        name: "The Slow Pianist",
+        address: "letters@slowpianist.example",
+      },
+      to: [DEMO],
+      subject: "Practising less, hearing more",
+      text: "This week: why ten slow minutes beat an hour at tempo, and a left-hand exercise for Mendelssohn's Songs without Words.",
+      unread: true,
+      sort: { bundle: "reading", needsYou: false },
+      list: {
+        listId: "The Slow Pianist <letters.slowpianist.example>",
+        unsubscribe:
+          "<mailto:unsubscribe@slowpianist.example?subject=unsubscribe>",
+        precedence: "list",
+      },
+    },
+  ]),
+  thread(45, [
+    {
+      id: msgId(45, "a"),
+      ago: { days: 1, hours: 1 },
+      from: { name: "Le Petit Atlas", address: "hello@petit-atlas.example" },
+      to: [DEMO],
+      subject: "Lisbon's seven hills, one walk at a time",
+      text: "From Graça to Santa Catarina: seven viewpoints, the stairs between them and where to stop for coffee.",
+      unread: true,
+      sort: { bundle: "reading", needsYou: false },
+      list: {
+        listId: "Le Petit Atlas <letters.petit-atlas.example>",
+        unsubscribe: "<mailto:unsubscribe@petit-atlas.example>",
+        precedence: "list",
+      },
+    },
+  ]),
+
+  // Promotional: shops and sales.
+  thread(46, [
+    {
+      id: msgId(46, "a"),
+      ago: { hours: 2, minutes: 40 },
+      from: { name: "La Boîte à Jeux", address: "news@boite-a-jeux.example" },
+      to: [DEMO],
+      subject: "Winter sale: 30% off board games with WINTER30",
+      text: "Board games and puzzles, 30% off until Monday midnight.",
+      unread: true,
+      sort: { bundle: "promotional", needsYou: false },
+      list: {
+        listId: "La Boîte à Jeux <news.boite-a-jeux.example>",
+        unsubscribe: "<mailto:stop@boite-a-jeux.example?subject=stop>",
+        precedence: "bulk",
+      },
+    },
+  ]),
+  thread(47, [
+    {
+      id: msgId(47, "a"),
+      ago: { days: 1, hours: 6 },
+      from: { name: "Partition & Co", address: "news@partition-co.example" },
+      to: [DEMO],
+      subject: "Musicians, this one is for you: up to 50% off print music",
+      text: "Cyber week at Partition & Co: urtext editions up to 50% off.",
+      unread: true,
+      sort: { bundle: "promotional", needsYou: false },
+      list: {
+        listId: "Partition & Co news <news.partition-co.example>",
+        unsubscribe: "<mailto:unsubscribe@partition-co.example>",
+        precedence: "bulk",
+      },
+    },
+  ]),
+
+  // Going out: a show to book.
+  thread(48, [
+    {
+      id: msgId(48, "a"),
+      ago: { hours: 6, minutes: 30 },
+      from: {
+        name: "Théâtre du Canal",
+        address: "billetterie@theatre-du-canal.example",
+      },
+      to: [DEMO],
+      subject: "Last seats: La Traviata in concert, a week on Saturday",
+      text: "A few seats left for La Traviata in concert, a week on Saturday at 20:00. From €29.",
+      unread: true,
+      sort: {
+        bundle: "going-out",
+        needsYou: false,
+        fact: {
+          kind: "offer",
+          title: "La Traviata in concert",
+          startsAt: { days: 17, time: "20:00" },
+          place: "Théâtre du Canal, Paris 10",
+          price: "From €29",
+          deadline: "Last seats",
+        },
+        links: [
+          { action: "book", url: "https://theatre-du-canal.example/traviata" },
+        ],
+      },
+      list: {
+        listId: "Théâtre du Canal <news.theatre-du-canal.example>",
+        unsubscribe: "<mailto:desabonnement@theatre-du-canal.example>",
+        precedence: "bulk",
+      },
+    },
+  ]),
+
+  // Social: networks and games.
+  thread(49, [
+    {
+      id: msgId(49, "a"),
+      ago: { hours: 10 },
+      from: { name: "Pixgram", address: "notify@pixgram.example" },
+      to: [DEMO],
+      subject: "Léa Martin tagged you in 3 photos",
+      text: "Léa added photos to the album “Lisbon, the first time”.",
+      sort: { bundle: "social", needsYou: false },
+      list: {
+        unsubscribe: "<mailto:notifications-off@pixgram.example>",
+        autoSubmitted: "auto-generated",
+      },
+    },
+  ]),
+  thread(50, [
+    {
+      id: msgId(50, "a"),
+      ago: { days: 1, hours: 8 },
+      from: { name: "Échecs.club", address: "moves@echecs-club.example" },
+      to: [DEMO],
+      subject: "Your opponent made a move",
+      text: "It's your turn against lucas_92.",
+      unread: true,
+      sort: { bundle: "social", needsYou: false },
+      list: {
+        unsubscribe: "<mailto:moves-off@echecs-club.example>",
+        autoSubmitted: "auto-generated",
+      },
+    },
+  ]),
+
+  // Updates: services Demo uses, telling about their use of them.
+  thread(51, [
+    {
+      id: msgId(51, "a"),
+      ago: { hours: 11 },
+      from: {
+        name: "Agenda Commun",
+        address: "no-reply@agenda-commun.example",
+      },
+      to: [DEMO],
+      subject: "Your calendar export is ready",
+      text: "The export you asked for is ready to download for 7 days.",
+      sort: { bundle: "updates", needsYou: false },
+    },
+  ]),
+
+  // Other: mail no bundle fits.
+  thread(52, [
+    {
+      id: msgId(52, "a"),
+      ago: { days: 1, hours: 10 },
+      from: {
+        name: "Mairie du 11e",
+        address: "participation@mairie11.example",
+      },
+      to: [DEMO],
+      subject: "Have your say: the new place Léon-Blum",
+      text: "Three designs for the square are on show at the town hall until 15 January. Vote online or in person.",
+      unread: true,
+      sort: { bundle: "other", needsYou: false },
     },
   ]),
 ];
@@ -922,11 +1631,13 @@ export const DEMO_MAIL: MailFixture = {
   },
   // Colours from the providers' label palette (Gmail's pairs, the ones Mail offers).
   labels: [
-    { path: "Travel", color: "#4a86e8" },
+    // Normal labels, not bundles: a trip's or the piano's mail stays where
+    // its sort puts it (a person's own row, Going out…), as the prototype's.
+    { path: "Travel", color: "#4a86e8", bundle: false },
     { path: LISBON, color: "#ffad47" },
     { path: TOKYO, color: "#f691b3" },
-    { path: PIANO, color: "#a479e2" },
-    { path: RECEIPTS, color: "#16a766" },
+    { path: PIANO, color: "#a479e2", bundle: false },
+    { path: RECEIPTS, color: "#16a766", bundle: false },
   ],
   threads: THREADS,
 };

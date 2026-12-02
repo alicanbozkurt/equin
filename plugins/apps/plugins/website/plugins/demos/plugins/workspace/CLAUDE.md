@@ -72,8 +72,14 @@ never name it. Rendered by `<DemoScope scenario><AppEmbed app route/></DemoScope
   ticket, a Chopin nocturne; real files, path → bytes, kept small), and Demo's
   mailbox (`story`'s `core/internal/mail.ts`, `DEMO_MAIL`, a Mail fixture:
   three weeks of mail that fits the rest of the demo — the Lisbon trip, Tokyo,
-  piano, everyday mail, a draft in progress — every correspondent on a
-  `.example` domain, attachments from `data/home/`). How each app's data is written is that
+  piano, everyday mail, a draft in progress — and the everyday mail Mail v2
+  sorts: a pull request on Demo's practice timer, a parcel locker's code, a
+  sign-in alert, bills, parcels on their way, newsletters, sales, a town
+  hall consultation — every received message carrying its sort (bundle,
+  needs you, fact, card links: the demo has no model to ask, so Mail's
+  `mail_given_sorts` take its place), newsletters their `List-Unsubscribe`
+  by mail, every correspondent on a `.example` domain, attachments from
+  `data/home/`). How each app's data is written is that
   app's fixture writer: `apps/pages/fixtures`' `writePageTree`,
   `apps/prototypes/fixtures`' `writePrototypeFixture`,
   `apps/sonata/fixtures`' `writeSongFixtures` and `apps/places/fixtures`'
@@ -127,7 +133,10 @@ never name it. Rendered by `<DemoScope scenario><AppEmbed app route/></DemoScope
   the page header's own `PATCH` sent to the host's router (`seed`'s `host`
   argument) — an agent's tools cannot set an icon, a person can — → the
   agents' before / after pairs → settle → the transcripts → the prototypes fixture → settle → the songs → settle →
-  Places → settle → the home folder → settle → the mailbox → settle. (Sonata's MIDI starters are not the demo's: the MIDI source seeds
+  Places → settle → the home folder → settle → the mailbox → settle → Demo's app order (Mail
+  right after Pages: the committed `apps-core/app` arrangement with Mail moved,
+  written as Demo's own through `setConfigByPath` — the demo's only, the
+  committed order stays everyone's). (Sonata's MIDI starters are not the demo's: the MIDI source seeds
   them itself, as on a fresh install.)
 - **Every id carries `demo`, and is a real id of its kind** (`task-1760000000-demo02`,
   `att-…`, `conv-…`, the agents, the pages and the blocks a record names —

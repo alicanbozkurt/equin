@@ -33,7 +33,9 @@ export {
   type SortOutcome,
 } from "./internal/stage2";
 export { MODEL_BATCH_MAX } from "./internal/model-input";
+export { giveSorts, type MailGivenSort } from "./internal/given";
 export {
+  _mailGivenSorts,
   _mailMessageSorts,
   _mailSenderMemo,
   _mailSenderRules,

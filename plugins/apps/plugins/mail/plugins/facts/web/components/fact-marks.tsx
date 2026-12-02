@@ -46,7 +46,13 @@ export function ThreadFactMarks({
   sortState: "sorting" | "failed" | "sorted" | null;
   needsYou: boolean | null;
 }): ReactNode {
-  if (sortState === "sorting") return <SortingMark />;
+  // Its tooltip only needs the hover: the row's island, its press the row's.
+  if (sortState === "sorting")
+    return (
+      <RowIsland presses="row">
+        <SortingMark />
+      </RowIsland>
+    );
   if (sortState === "failed") {
     return (
       <RowIsland presses="row">
@@ -103,23 +109,25 @@ function Marks({
   );
 }
 
-/** The prototype's "sorting…": a pulsing dot and the word, faint. */
+/**
+ * The prototype's "sorting…": a pulsing dot and the word, faint. Plain
+ * content: a row places it in its own `RowIsland` (the reader's chip draws it
+ * outside any row).
+ */
 export function SortingMark(): ReactNode {
   return (
-    <RowIsland presses="row">
-      <Line
-        className="gap-xsm whitespace-nowrap"
-        title="Not sorted yet: it moves to its bundle, or stays here, once it is"
-      >
-        <span
-          aria-hidden
-          className="size-1.75 animate-pulse rounded-full bg-primary"
-        />
-        <Text variant="caption" tone="faint">
-          sorting…
-        </Text>
-      </Line>
-    </RowIsland>
+    <Line
+      className="gap-xsm whitespace-nowrap"
+      title="Not sorted yet: it moves to its bundle, or stays here, once it is"
+    >
+      <span
+        aria-hidden
+        className="size-1.75 animate-pulse rounded-full bg-primary"
+      />
+      <Text variant="caption" tone="faint">
+        sorting…
+      </Text>
+    </Line>
   );
 }
 

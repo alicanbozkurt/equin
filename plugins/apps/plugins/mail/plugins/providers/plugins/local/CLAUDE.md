@@ -20,6 +20,8 @@ from the browser's PGlite. Design:
   id `local`), `mail_local_mailboxes` (labels only: role mailboxes are the
   provider's constants), `mail_local_messages` (participants and
   `mailboxes` as jsonb, the filter language's `stringArray`),
+  `list_headers` (jsonb `MessageListHeaders`, null: none — a delivery's
+  `list`, so a demo's newsletters carry `List-Id` / `List-Unsubscribe`),
   `mail_local_attachments` (bytes in `bytea`), `mail_local_changes` (the
   change log). Every time is a `timestamptz`, so a demo snapshot's time shift
   moves them all.

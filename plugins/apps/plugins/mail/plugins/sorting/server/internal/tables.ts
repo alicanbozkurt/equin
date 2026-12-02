@@ -20,6 +20,7 @@ import {
   MAIL_SORT_STATES,
   MailFactLinkSchema,
   MailFactSchema,
+  MailGivenFactSchema,
   mailSortCorrectionIdKind,
 } from "../../core";
 import {
@@ -157,6 +158,30 @@ export const _mailSenderRules = pgTable(
       .notNull(),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.senderKey] })],
+);
+
+/**
+ * Sorts GIVEN with the mail, ahead of it being read (`giveSorts`): how a host
+ * with no model — the website's demo, whose fixture writes its mailbox —
+ * sorts each message. Stage 1 takes one first, as `by: given`, so nothing
+ * there waits for a model call that will never come. The fact's times are
+ * days after the message's own day (`MailGivenFact`): a snapshot's time
+ * shift moves the message, and the fact moves with it when it is sorted.
+ */
+export const _mailGivenSorts = pgTable(
+  "mail_given_sorts",
+  {
+    accountId: text("account_id").notNull(),
+    messageId: text("message_id").notNull(),
+    bundle: text("bundle").notNull(),
+    needs: boolean("needs").notNull(),
+    fact: parsedJson("fact", MailGivenFactSchema.nullable()),
+    links: parsedJson(
+      "links",
+      cappedList(MailFactLinkSchema, { max: MAIL_FACT_LINKS_MAX }),
+    ).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.messageId] })],
 );
 
 /**

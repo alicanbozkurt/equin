@@ -10,7 +10,8 @@ import { mailSortingStatusServed } from "./internal/status";
 import { startStage2 } from "./internal/lifecycle";
 
 export { callModel } from "./internal/model-call";
-export { kickModel, userZone } from "./internal/model-job";
+export { kickModel } from "./internal/model-job";
+export { userZone } from "../server/internal/zone";
 
 export default {
   description:

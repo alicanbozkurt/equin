@@ -39,6 +39,8 @@ export type UnsubscriberDeps = {
   changed: () => void;
   /** RFC 8058's POST (`List-Unsubscribe=One-Click`), SSRF-guarded: the answer's status. */
   oneClickPost: (url: string) => Promise<number>;
+  /** Whether this host can make a one-click POST at all (default: yes); no: a one-click sender is refused up front. */
+  canOneClick?: () => boolean;
   /** The account the mail is sent from — refused when Mail has moved to another (`mailCache.sender`). */
   sender: (
     accountId: string,
@@ -86,6 +88,11 @@ export function createUnsubscriber(deps: UnsubscriberDeps) {
       throw new HttpError(
         400,
         "This sender has no one-click unsubscribe: open their page to unsubscribe.",
+      );
+    if (method.via === "one-click" && !(deps.canOneClick?.() ?? true))
+      throw new HttpError(
+        400,
+        "One-click unsubscribe is sent from the equin app on your computer.",
       );
     const standing = async () => {
       const [r] = await db
