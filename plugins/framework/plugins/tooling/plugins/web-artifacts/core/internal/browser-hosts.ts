@@ -46,9 +46,11 @@ import type { Plugin as VitePlugin } from "vite";
 import {
   BROWSER_HOST_SPECIFIER_PREFIX,
   BROWSER_HOST_WORKER_SPECIFIER_PREFIX,
+  isBrowserHostSpecifier,
 } from "@plugins/framework/plugins/import-map-names/core";
 import { globRootsOf } from "./own-files";
 import {
+  allStaticImports,
   artifactDirName,
   artifactStorePath,
   artifactTmpDir,
@@ -57,6 +59,7 @@ import {
   listArtifacts,
   publishArtifact,
   touchArtifact,
+  type ArtifactEdges,
   type ArtifactMeta,
 } from "./store";
 
@@ -308,27 +311,55 @@ function hostIdentity(identityHash: string, hostSource: string): string {
 }
 
 /**
- * The hosts the fleet carries — one per fleet plugin with a
- * `bin/browser-host.ts` — each at the stored address whose recorded inputs this
- * tree still hashes to, or to build when none does.
+ * The browser hosts the page names: every `@browser-host/<pluginPath>` its
+ * emitted modules import (static or dynamic), read off the same edges the
+ * import map is checked against, so a host the page imports always gets its
+ * entry. Never from the fleet's web plugins: the page reaches a host's
+ * `core/` through plugins no web entry lists (the exhibits registry plans
+ * every plugin's exhibits, and a demo's exhibit imports its host's scenario).
+ */
+export function hostPluginPathsOf(
+  pageEdges: Iterable<ArtifactEdges>,
+): string[] {
+  const paths = new Set<string>();
+  for (const meta of pageEdges) {
+    for (const spec of [...allStaticImports(meta), ...meta.dynamicImports]) {
+      if (isBrowserHostSpecifier(spec)) {
+        paths.add(spec.slice(BROWSER_HOST_SPECIFIER_PREFIX.length));
+      }
+    }
+  }
+  return [...paths].sort();
+}
+
+/**
+ * The hosts the page imports ({@link hostPluginPathsOf}) — each at the stored
+ * address whose recorded inputs this tree still hashes to, or to build when
+ * none does. A named host without a `bin/browser-host.ts` throws: nothing
+ * could serve its specifier.
  */
 export function planBrowserHosts(opts: {
   root: AppPath;
   /**
-   * The pass's file set: which fleet plugin has a host entry is asked of it,
-   * never the disk — one `stat` per web plugin (~1.2k) on every plan.
+   * The pass's file set: whether a host's entry exists is asked of it, never
+   * the disk.
    */
   files: RepoFiles;
-  pluginPaths: readonly string[];
+  /** The emitted edges of every page artifact (web, barrel closure, entry, registry). */
+  pageEdges: Iterable<ArtifactEdges>;
   identityHash: string;
   /** Which stored builds to try; defaults to every one ({@link storedHostRecords}). */
   records?: HostRecordSource;
 }): BrowserHostPlan[] {
   const records = opts.records ?? storedHostRecords;
   const plans: BrowserHostPlan[] = [];
-  for (const pluginPath of opts.pluginPaths) {
+  for (const pluginPath of hostPluginPathsOf(opts.pageEdges)) {
     const entryRel = `plugins/${pluginPath}/${HOST_ENTRY_REL}`;
-    if (!opts.files.has(entryRel)) continue;
+    if (!opts.files.has(entryRel)) {
+      throw new Error(
+        `browser hosts: the page imports "${BROWSER_HOST_SPECIFIER_PREFIX}${pluginPath}", but ${entryRel} does not exist — no host can serve it.`,
+      );
+    }
     const entryFile = joinAppPath(opts.root, entryRel);
     const hostSource = hostModuleSource(pluginPath);
     const match = matchHostRecord(

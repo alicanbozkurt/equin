@@ -61,7 +61,11 @@ import {
   unionCandidates,
 } from "./global-css";
 import { openBuildLease, type BuildLease } from "./lease";
-import { ensureBrowserHost } from "./browser-hosts";
+import {
+  ensureBrowserHost,
+  planBrowserHosts,
+  type BrowserHostPlan,
+} from "./browser-hosts";
 import {
   ensureHostSnapshot,
   ensurePgliteCluster,
@@ -430,17 +434,27 @@ async function runPipeline(
   ];
   const hosts = await stage(
     "artifacts:browser-hosts",
-    `browser hosts (${plan.hosts.length})`,
+    "browser hosts",
     async () => {
+      // The hosts are the ones the page imports — read off the same emitted
+      // edges compose checks against the map, so the two cannot disagree.
+      const hostPlans = planBrowserHosts({
+        root,
+        files: sources.snapshot,
+        pageEdges: [...pageTargets, plan.registryTarget].map((t) =>
+          buildOut.metas.get(t.dirName)!,
+        ),
+        identityHash: plan.identity.identityHash,
+      });
       const before = { ...counts };
       const out: Array<{
-        plan: (typeof plan.hosts)[number];
+        plan: BrowserHostPlan;
         dirName: string;
         entry: PlannedTarget;
         added: PlannedTarget[];
       }> = [];
       const served = servedSpecsOf(pageTargets);
-      for (const host of plan.hosts) {
+      for (const host of hostPlans) {
         const { entry, added } = await planHostClosure({
           pluginsRoot,
           host,

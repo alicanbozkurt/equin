@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RepoFiles } from "@plugins/framework/plugins/tooling/core";
 import {
   hostInputsHash,
   hostInputsHasher,
+  hostPluginPathsOf,
   matchHostRecord,
+  planBrowserHosts,
   type HostInputs,
   type HostInputsRecord,
 } from "./browser-hosts";
@@ -110,5 +113,65 @@ describe("matchHostRecord", () => {
   test("another builder identity matches nothing", () => {
     const ra = builtInA();
     expect(matchHostRecord([ra], hostInputsHasher(a, "other"))).toBeNull();
+  });
+});
+
+describe("planBrowserHosts", () => {
+  const HOST = "apps/plugins/site/plugins/demo";
+  const edges = (dynamicImports: string[], staticImports: string[] = []) => ({
+    staticImportsByFile: { "index.js": staticImports },
+    dynamicImports,
+  });
+  const filesOf = (paths: string[]) =>
+    ({ has: (p: string) => paths.includes(p) }) as unknown as RepoFiles;
+
+  test("the hosts are the ones the page's edges import, static or dynamic", () => {
+    expect(
+      hostPluginPathsOf([
+        edges([`@browser-host/${HOST}`, "@plugins/x/core"]),
+        edges([], ["@browser-host/b/plugins/c", "react"]),
+        edges([`@browser-host/${HOST}`]),
+      ]),
+    ).toEqual([HOST, "b/plugins/c"]);
+  });
+
+  // agent-manager-demo (2026-12-02): a host's `core/` reached through a
+  // module no web entry lists (an exhibit the exhibits registry planned) got
+  // no map entry, because hosts were planned from the fleet's web plugins.
+  test("a host imported by any page artifact is planned, whatever the fleet lists", () => {
+    const plans = planBrowserHosts({
+      root: asAppPath(tmpdir()),
+      files: filesOf([`plugins/${HOST}/bin/browser-host.ts`]),
+      pageEdges: [edges([`@browser-host/${HOST}`])],
+      identityHash: "id",
+      records: () => [],
+    });
+    expect(plans.map((p) => [p.specifier, p.needsBuild])).toEqual([
+      [`@browser-host/${HOST}`, true],
+    ]);
+  });
+
+  test("an imported host without a bin/browser-host.ts throws", () => {
+    expect(() =>
+      planBrowserHosts({
+        root: asAppPath(tmpdir()),
+        files: filesOf([]),
+        pageEdges: [edges([`@browser-host/${HOST}`])],
+        identityHash: "id",
+        records: () => [],
+      }),
+    ).toThrow(/does not exist/);
+  });
+
+  test("no page import, no host", () => {
+    expect(
+      planBrowserHosts({
+        root: asAppPath(tmpdir()),
+        files: filesOf([`plugins/${HOST}/bin/browser-host.ts`]),
+        pageEdges: [edges(["@plugins/x/core"])],
+        identityHash: "id",
+        records: () => [],
+      }),
+    ).toEqual([]);
   });
 });

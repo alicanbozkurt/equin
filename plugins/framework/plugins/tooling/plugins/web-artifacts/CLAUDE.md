@@ -260,8 +260,15 @@ Key invariants:
   is load a module the page names at run time (another plugin's contribution):
   that needs the worker link tree below, which only browser hosts have.
 - **A browser host's worker loads the page's own per-plugin artifacts,
-  through a link tree.** A fleet plugin with a `bin/browser-host.ts` (a Web
-  Worker booting a portable server graph — `server-core`'s `bootBrowserHost`)
+  through a link tree.** The hosts a dist carries are the ones its page
+  imports: every `@browser-host/<pluginPath>` in the emitted edges of the page
+  artifacts (web, barrel closure, entry, registry), read after the barrel
+  closure by the pipeline and `map-in-sync` alike (`planBrowserHosts`) — never
+  the fleet's web plugins: the closure reaches plugins the fleet does not list
+  (the exhibits registry's every exhibit). A named host without a
+  `bin/browser-host.ts` fails planning.
+  Each host (a Web Worker booting a portable server graph — `server-core`'s
+  `bootBrowserHost`)
   gets its worker graph planned as artifacts (`planHostClosure`, `plan.ts`): the
   host's `bin/` (kind `bin`) and the barrel closure it reaches — one `server`
   artifact per graph member, the page's own `core` artifacts reused as they

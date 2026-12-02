@@ -14,6 +14,7 @@ import { buildImportMap } from "../import-map";
 import { BROWSER_HOST_SPECIFIER_PREFIX } from "@plugins/framework/plugins/import-map-names/core";
 import {
   hostWorkerSpecifier,
+  planBrowserHosts,
   readHostRecord,
   storedHostRecords,
   type BrowserHostPlan,
@@ -207,7 +208,6 @@ export async function planExpectedFleet(opts: {
     minify: opts.minify,
     sources,
     source: opts.source,
-    hostRecords: reads.hostRecords,
   });
 
   const readEdges = reads.edges;
@@ -252,9 +252,22 @@ export async function planExpectedFleet(opts: {
   // none of their addresses) is missing until a build of this tree stores one.
   // A matched record was read out of its store dir, so the build is there.
   // Its worker closure is planned exactly as the pipeline plans it.
+  // The hosts are the ones the page imports, read off its edges exactly as the
+  // pipeline reads them. A page artifact the store lacks hides its edges, but
+  // it is already `missing`, so the verdict is missing either way.
+  const hostPlans = planBrowserHosts({
+    root,
+    files: sources.snapshot,
+    pageEdges: [...pageTargets, plan.registryTarget].flatMap((t) => {
+      const meta = metas.get(t.dirName);
+      return meta === undefined ? [] : [meta];
+    }),
+    identityHash: plan.identity.identityHash,
+    records: reads.hostRecords,
+  });
   const hosts: ExpectedHost[] = [];
   const served = servedSpecsOf(pageTargets);
-  for (const host of plan.hosts) {
+  for (const host of hostPlans) {
     const { entry, added } = await planHostClosure({
       pluginsRoot,
       host,

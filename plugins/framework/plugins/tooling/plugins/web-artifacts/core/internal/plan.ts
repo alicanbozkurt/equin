@@ -6,12 +6,7 @@
 // how a target's meta is obtained: the pipeline builds-or-reads, the check
 // reads-or-bails — injected via `ensure`.
 
-import {
-  BROWSER_HOST_FILE,
-  planBrowserHosts,
-  type BrowserHostPlan,
-  type HostRecordSource,
-} from "./browser-hosts";
+import { BROWSER_HOST_FILE, type BrowserHostPlan } from "./browser-hosts";
 import {
   asAppPath,
   joinAppPath,
@@ -201,8 +196,6 @@ export interface RegistryTargetPlan {
 
 export interface FleetPlan {
   webEntries: RegistryEntryRecord[];
-  /** The fleet's browser hosts (`./browser-hosts.ts`). */
-  hosts: BrowserHostPlan[];
   deferredPaths: ReadonlySet<string>;
   appCodeHosts: ReadonlyMap<string, string>;
   identity: BuilderIdentity;
@@ -292,12 +285,11 @@ export async function planFleet(opts: {
   /** Which registry + entry set to plan; defaults to the committed full registry. */
   source?: FleetSource;
   /**
-   * Wraps each planning step (`source`, `identity`, `targets`, `registry`,
-   * `browser-hosts`) — the pipeline times them as `detect`'s sub-steps.
+   * Wraps each planning step (`source`, `identity`, `targets`, `registry`)
+   * — the pipeline times them as `detect`'s sub-steps. Browser hosts are
+   * planned later, from the page's emitted edges (`planBrowserHosts`).
    */
   step?: PlanStep;
-  /** Which stored builds of each browser host to try (`browser-hosts.ts`); defaults to all. */
-  hostRecords?: HostRecordSource;
 }): Promise<FleetPlan> {
   const { root, sources } = opts;
   const step: PlanStep = opts.step ?? ((_id, run) => run());
@@ -330,10 +322,10 @@ export async function planFleet(opts: {
       : webSrcDir;
     const { ownHash, globRoots, ownFiles, globFiles, workerFiles } =
       await ownHashFor({
-      pluginDir,
-      kind,
-      sources,
-    });
+        pluginDir,
+        kind,
+        sources,
+      });
     const inputsHash = computeInputsHash({
       ownHash,
       kind,
@@ -407,19 +399,8 @@ export async function planFleet(opts: {
     },
   );
 
-  const hosts = await step("browser-hosts", async () =>
-    planBrowserHosts({
-      root,
-      files: sources.snapshot,
-      pluginPaths: webEntries.map((e) => e.pluginPath),
-      identityHash: identity.identityHash,
-      records: opts.hostRecords,
-    }),
-  );
-
   return {
     webEntries,
-    hosts,
     // Never in the boot's preload closure: the deferred tier, and every
     // on-demand plugin (loaded only when its scope asks).
     deferredPaths: new Set([
@@ -552,10 +533,10 @@ export async function planBarrelTarget(opts: {
   const pluginDir = joinAppPath(opts.pluginsRoot, pluginPath);
   const { ownHash, globRoots, ownFiles, globFiles, workerFiles } =
     await ownHashFor({
-    pluginDir,
-    kind,
-    sources: opts.sources,
-  });
+      pluginDir,
+      kind,
+      sources: opts.sources,
+    });
   const inputsHash = computeInputsHash({
     ownHash,
     kind,

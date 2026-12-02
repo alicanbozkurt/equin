@@ -1,5 +1,9 @@
 import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { asPath, asPluginId } from "@plugins/framework/plugins/plugin-id/core";
+import {
+  asPath,
+  asPluginId,
+  parseHosts,
+} from "@plugins/framework/plugins/plugin-id/core";
 import { configDir } from "@plugins/config_v2/data-dirs";
 import {
   readEffectiveConfigFromDiskSync,
@@ -163,6 +167,22 @@ export async function resolveBuildTargets(opts: {
     seen.add(composition);
 
     assertCompositionId(composition);
+    // A deploy serves the composition from a Bun backend on this computer —
+    // the desktop host. A row not declared for it has no closure there (its
+    // host services' providers live elsewhere: a browser row's in the page's
+    // worker), so it would fail only at the backend's boot, minutes later.
+    // The dual of the browser-host generator's refusal of a row not declared
+    // for `browser`.
+    const item = byId.get(composition)!; // non-null by the `unknown` check above
+    const hosts = parseHosts(item.hosts, `composition "${composition}"`);
+    if (!hosts.includes("desktop")) {
+      throw new Error(
+        `composition "${composition}" is declared for ${hosts.join(", ")}, not for the desktop — ` +
+          `\`./equin build --composition\` serves a composition from this computer's backend, so it builds only a row whose \`hosts\` include "desktop" ` +
+          `(plugins/plugin-meta/plugins/composition/core/config.ts). A browser row runs inside the page that carries its browser host ` +
+          `(agent-manager-demo: the website demo, \`./equin build --composition website\`, at /about/demo).`,
+      );
+    }
     const namespace = namespaceFor(composition, checkout);
     const isMainComposition = composition === MAIN_COMPOSITION_ID;
 
@@ -185,8 +205,7 @@ export async function resolveBuildTargets(opts: {
     targets.push({
       composition,
       namespace,
-      // Non-null by the `unknown` check above.
-      item: byId.get(composition)!,
+      item,
       isMainComposition,
     });
   }
