@@ -51,9 +51,10 @@ export interface SiteLivePart {
  * The deployed-site row's extension points (`box-link/site-row`), each a
  * render slot ordered by its reorder config — never a number on the part:
  *
- * - `Glance` — the end of the row's one line, the row collapsed or not:
- *   what the site is doing at a glance ("7 visitors now") and its next step
- *   (Deploy, Restart site) — as the releases row draws Release.
+ * - `Glance` — a line of its own under the row's summary, the row collapsed
+ *   or not: what the site is doing at a glance ("7 visitors now").
+ * - `Step` — the end of the row's title line, the row collapsed or not: its
+ *   next step (Deploy, Restart site) — as the releases row draws Release.
  * - `Section` — a block of the row's body (Visitors, Server, a deploy in
  *   progress), top to bottom.
  * - `Action` — a control of the row's footer (Deploy, Investigate, Retry now,
@@ -61,6 +62,7 @@ export interface SiteLivePart {
  */
 export const SiteLive = {
   Glance: defineRenderSlot<SiteLivePart>({ docLabel: (p) => p.id }),
+  Step: defineRenderSlot<SiteLivePart>({ docLabel: (p) => p.id }),
   Section: defineRenderSlot<SiteLivePart>({ docLabel: (p) => p.id }),
   Action: defineRenderSlot<SiteLivePart>({ docLabel: (p) => p.id }),
 };

@@ -37,7 +37,7 @@ close that loop — this child sits beside it, importing both.
 - Web:
   - Contributes:
     - `SiteLive.Section` "deploying" → `DeployingSection`
-    - `SiteLive.Glance` "deploy" → `SiteDeployAction`
+    - `SiteLive.Step` "deploy" → `SiteDeployAction`
   - Uses:
     - `apps/deploy/box-link/site-row.SiteLive`
     - `apps/deploy/deployments.useBlockedReason`

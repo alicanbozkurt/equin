@@ -1,4 +1,4 @@
-// @hash 26de885befbf
+// @hash bb8a39a23d8d
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -6,11 +6,10 @@
 //   Divider (rule): { "type": "divider", "id": "<unique-id>" } — a hairline rule between the items either side of it, turned to the slot's flow (flat in a column such as a sidebar's footer rows, upright in a row such as a toolbar).
 //   Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
 //   Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
-// The end of the deployed-site row's one line, left to right: what the site
-// is doing at a glance, then its next step (Deploy / Restart site).
+// The deployed-site row's glance line, under its summary: what the site is
+// doing at a glance.
 {
   "items": [
-    "apps.deploy.analytics.dashboard:visitors-now",
-    "apps.deploy.remote-deploy.site-live:deploy"
+    "apps.deploy.analytics.dashboard:visitors-now"
   ]
 }

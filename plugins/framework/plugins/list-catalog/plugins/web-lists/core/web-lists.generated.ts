@@ -47,6 +47,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps.deploy.box-link.site-row.action","plugin":"apps.deploy.box-link.site-row","key":"action","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.deploy.box-link.site-row.glance","plugin":"apps.deploy.box-link.site-row","key":"glance","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.deploy.box-link.site-row.section","plugin":"apps.deploy.box-link.site-row","key":"section","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
+  {"id":"apps.deploy.box-link.site-row.step","plugin":"apps.deploy.box-link.site-row","key":"step","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.deploy.deploy-history.deploy-activity.actions","plugin":"apps.deploy.deploy-history","key":"deploy-activity.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.deploy.deploy-history.item-actions","plugin":"apps.deploy.deploy-history","key":"item-actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.deploy.deploy-secrets.approvals.item-actions","plugin":"apps.deploy.deploy-secrets.approvals","key":"item-actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},

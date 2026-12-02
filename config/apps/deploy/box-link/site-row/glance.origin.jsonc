@@ -1,4 +1,4 @@
-// @hash 26de885befbf
+// @hash bb8a39a23d8d
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -7,7 +7,6 @@
   // Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
-    "apps.deploy.analytics.dashboard:visitors-now",
-    "apps.deploy.remote-deploy.site-live:deploy"
+    "apps.deploy.analytics.dashboard:visitors-now"
   ]
 }

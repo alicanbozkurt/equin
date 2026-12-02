@@ -2332,7 +2332,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Test helpers:
                 - Core: `@plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/core/testing`
                   - `ZERO_METRICS`
-            - **`dashboard`** — Analytics tab of a site's page, shown only when the deployment's composition ships the collect plugin: range and comparison controls, KPI tiles choosing a trend line with a dashed previous period, ranked Pages / Sources / Locations / Devices / Events panels whose rows filter the whole dashboard (one filter on ranges past the raw window), and what one visit records. In the health report's deployed-site row: visitors now on its title line and the Visitors block (today with its SiteVisitors.Note notes, the last hour as a sparkline with its freshness). Reads the report computed from this computer's copy of the site's tables (pushed as the copy syncs), under the copy's freshness line; loading until a first copy is in place, an explicit state for a refusal or a failed read. Serves a deployment's analytics report: collect's own runAnalyticsQuery run on this computer's copy of the site's analytics tables (site-mirror's readSiteMirror, as of the box's clock at the last page synced), pushed on each page the copy applies — report, refused, or not-copied while no whole first copy is in place (rendered as loading); and its pulse (deploy-analytics.pulse: visitors now, today and the last hour per minute, collect's readVisitorPulse on the same copy, as of the same clock).
+            - **`dashboard`** — Analytics tab of a site's page, shown only when the deployment's composition ships the collect plugin: range and comparison controls, KPI tiles choosing a trend line with a dashed previous period, ranked Pages / Sources / Locations / Devices / Events panels whose rows filter the whole dashboard (one filter on ranges past the raw window), and what one visit records. In the health report's deployed-site row: visitors now on a line of its own under the summary and the Visitors block (today with its SiteVisitors.Note notes, the last hour as a sparkline with its freshness). Reads the report computed from this computer's copy of the site's tables (pushed as the copy syncs), under the copy's freshness line; loading until a first copy is in place, an explicit state for a refusal or a failed read. Serves a deployment's analytics report: collect's own runAnalyticsQuery run on this computer's copy of the site's analytics tables (site-mirror's readSiteMirror, as of the box's clock at the last page synced), pushed on each page the copy applies — report, refused, or not-copied while no whole first copy is in place (rendered as loading); and its pulse (deploy-analytics.pulse: visitors now, today and the last hour per minute, collect's readVisitorPulse on the same copy, as of the same clock).
               - Web:
                 - Slots: `SiteVisitors.Note`
                 - Slot contributors: `SiteVisitors.Note` ← `apps.deploy.site-messages.inbox`
@@ -2430,6 +2430,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/density --space-sm`
                   - `ui/tokens/shape --radius`
                   - `ui/tokens/shape --spacing`
+                  - `ui/tokens/type-scale --font-weight-medium`
                   - `ui/tokens/type-scale --font-weight-semibold`
                 - Imported by: `apps/deploy/site-messages/inbox`
               - Test helpers:
@@ -2760,15 +2761,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by:
                   - `apps/deploy/box-link/site-row`
                   - `apps/deploy/site-mirror/pull`
-            - **`site-row`** — The health report's deployed-site rows: one row per deployment from deploy.site-health (titled by its hostname; ok while live (up to date or behind main — the summary names the commits), info and transitioning while deploying, attention while reconnecting, after a failed deploy or with a release too old for the link, critical while down, unreachable or refused), and its body — the alert (what is wrong, in one sentence) over blocks — drawn from three render slots the owning plugins contribute to — SiteLive.Glance (the end of the row's line, collapsed or not: its figure and its next step — Deploy, Restart site), SiteLive.Section (body blocks) and SiteLive.Action (the footer's controls), each told the deployment and its health. Contributes its own Server block (CPU / memory / disk from the last heartbeat, uptime or last heard, dimmed when stale), Retry now and Open site.
+            - **`site-row`** — The health report's deployed-site rows: one row per deployment from deploy.site-health (titled by its hostname; ok while live (up to date or behind main — the summary names the commits), info and transitioning while deploying, attention while reconnecting, after a failed deploy or with a release too old for the link, critical while down, unreachable or refused), and its body — the alert (what is wrong, in one sentence) over blocks — drawn from four render slots the owning plugins contribute to — SiteLive.Glance (a line of its own under the summary, collapsed or not: its figure — visitors now), SiteLive.Step (the end of the title line: its next step — Deploy, Restart site), SiteLive.Section (body blocks) and SiteLive.Action (the footer's controls), each told the deployment and its health. Contributes its own Server block (CPU / memory / disk from the last heartbeat, uptime or last heard, dimmed when stale), Retry now and Open site.
               - Web:
                 - Slots:
                   - `SiteLive.Glance`
+                  - `SiteLive.Step`
                   - `SiteLive.Section`
                   - `SiteLive.Action`
                 - Slot contributors:
                   - `SiteLive.Glance` ← `apps.deploy.analytics.dashboard`
-                  - `SiteLive.Glance` ← `apps.deploy.remote-deploy.site-live`
+                  - `SiteLive.Step` ← `apps.deploy.remote-deploy.site-live`
                   - `SiteLive.Section` ← `apps.deploy.analytics.dashboard`
                   - `SiteLive.Section` ← `apps.deploy.box-link.site-row`
                   - `SiteLive.Section` ← `apps.deploy.remote-deploy.site-live`
@@ -3670,7 +3672,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Web:
                 - Contributes:
                   - `SiteLive.Section` "deploying" → `DeployingSection`
-                  - `SiteLive.Glance` "deploy" → `SiteDeployAction`
+                  - `SiteLive.Step` "deploy" → `SiteDeployAction`
                 - Uses:
                   - `apps/deploy/box-link/site-row.SiteLive`
                   - `apps/deploy/deployments.useBlockedReason`
@@ -65864,8 +65866,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 324 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×324
+    - Contributes: 325 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×325
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -65889,8 +65891,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useLayoutOrder`
       - `useReorderedEntries`
   - Server:
-    - Contributes: 323 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×323
+    - Contributes: 324 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×324
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:

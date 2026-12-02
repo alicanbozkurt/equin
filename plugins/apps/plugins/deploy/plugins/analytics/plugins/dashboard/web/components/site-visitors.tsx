@@ -210,7 +210,7 @@ function answering(site: SiteHealth): boolean {
   }
 }
 
-/** "7 visitors now" — the title line's figure, dimmed once the link is stale. */
+/** "7 visitors now" — the row glance line's figure, dimmed once the link is stale. */
 export function VisitorsNowView({
   now,
   site,
@@ -221,14 +221,10 @@ export function VisitorsNowView({
   const stale = siteFreshness(site).kind === "stale";
   const shown = answering(site) ? String(now) : "—";
   return (
-    <Stack gap="none" align="end" className={cn(stale && "opacity-50")}>
-      <Text variant="subheading" className="font-semibold tabular-nums">
-        {shown}
-      </Text>
-      <Text variant="caption" tone="faint">
-        {now === 1 ? "visitor now" : "visitors now"}
-      </Text>
-    </Stack>
+    <Text variant="caption" tone="muted" className={cn(stale && "opacity-50")}>
+      <span className="font-medium text-foreground tabular-nums">{shown}</span>
+      {now === 1 ? " visitor now" : " visitors now"}
+    </Text>
   );
 }
 

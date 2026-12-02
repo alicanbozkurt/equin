@@ -136,7 +136,7 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/analytics/plugins/das
 
 ## Plugin reference
 
-- Description: Analytics tab of a site's page, shown only when the deployment's composition ships the collect plugin: range and comparison controls, KPI tiles choosing a trend line with a dashed previous period, ranked Pages / Sources / Locations / Devices / Events panels whose rows filter the whole dashboard (one filter on ranges past the raw window), and what one visit records. In the health report's deployed-site row: visitors now on its title line and the Visitors block (today with its SiteVisitors.Note notes, the last hour as a sparkline with its freshness). Reads the report computed from this computer's copy of the site's tables (pushed as the copy syncs), under the copy's freshness line; loading until a first copy is in place, an explicit state for a refusal or a failed read. Serves a deployment's analytics report: collect's own runAnalyticsQuery run on this computer's copy of the site's analytics tables (site-mirror's readSiteMirror, as of the box's clock at the last page synced), pushed on each page the copy applies — report, refused, or not-copied while no whole first copy is in place (rendered as loading); and its pulse (deploy-analytics.pulse: visitors now, today and the last hour per minute, collect's readVisitorPulse on the same copy, as of the same clock).
+- Description: Analytics tab of a site's page, shown only when the deployment's composition ships the collect plugin: range and comparison controls, KPI tiles choosing a trend line with a dashed previous period, ranked Pages / Sources / Locations / Devices / Events panels whose rows filter the whole dashboard (one filter on ranges past the raw window), and what one visit records. In the health report's deployed-site row: visitors now on a line of its own under the summary and the Visitors block (today with its SiteVisitors.Note notes, the last hour as a sparkline with its freshness). Reads the report computed from this computer's copy of the site's tables (pushed as the copy syncs), under the copy's freshness line; loading until a first copy is in place, an explicit state for a refusal or a failed read. Serves a deployment's analytics report: collect's own runAnalyticsQuery run on this computer's copy of the site's analytics tables (site-mirror's readSiteMirror, as of the box's clock at the last page synced), pushed on each page the copy applies — report, refused, or not-copied while no whole first copy is in place (rendered as loading); and its pulse (deploy-analytics.pulse: visitors now, today and the last hour per minute, collect's readVisitorPulse on the same copy, as of the same clock).
 - Web:
   - Slots: `SiteVisitors.Note`
   - Slot contributors: `SiteVisitors.Note` ← `apps.deploy.site-messages.inbox`
@@ -234,6 +234,7 @@ Run with `./equin test plugins/apps/plugins/deploy/plugins/analytics/plugins/das
     - `ui/tokens/density --space-sm`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
+    - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by: `apps/deploy/site-messages/inbox`
 - Test helpers:

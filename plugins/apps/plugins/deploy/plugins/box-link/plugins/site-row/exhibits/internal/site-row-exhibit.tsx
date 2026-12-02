@@ -2,7 +2,11 @@ import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { HealthLineView } from "@plugins/shell/plugins/health-report/web";
 import type { SiteHealth } from "@plugins/apps/plugins/deploy/plugins/box-link/plugins/link/core";
-import { SiteBodyView, SiteGlanceView } from "../../web/components/site-row";
+import {
+  SiteBodyView,
+  SiteGlanceView,
+  SiteStepView,
+} from "../../web/components/site-row";
 import { siteStatus, siteTitle } from "../../web/internal/status";
 import type { SiteExhibitState } from "../../web/slots";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
@@ -23,7 +27,8 @@ function SiteLine({
     <HealthLineView
       status={siteStatus(site, fmt)}
       title={siteTitle(site)}
-      actions={<SiteGlanceView site={site} exhibit={state} />}
+      glance={<SiteGlanceView site={site} exhibit={state} />}
+      actions={<SiteStepView site={site} exhibit={state} />}
       detail={() => <SiteBodyView site={site} exhibit={state} />}
       defaultOpen={open}
     />

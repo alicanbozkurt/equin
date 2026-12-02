@@ -61,8 +61,9 @@ function renderPart(
 }
 
 /**
- * The end of the row's one line — `SiteLive.Glance`, right-aligned: the
- * figure and the site's next step, the row collapsed or not.
+ * The row's glance — `SiteLive.Glance`, a line of its own under the summary:
+ * what the site is doing at a glance ("7 visitors now"), the row collapsed or
+ * not. Hidden while no part has anything to say, so it takes no gap.
  */
 export function SiteGlanceView({
   site,
@@ -72,10 +73,33 @@ export function SiteGlanceView({
   exhibit?: SiteExhibitState;
 }) {
   return (
-    <Inline gap="sm">
+    <Inline
+      gap="sm"
+      className="[&:not(:has(>:not(:empty)))]:hidden [&>:empty]:hidden"
+    >
       <SiteLive.Glance.Render>
         {(part) => renderPart(part, site, exhibit)}
       </SiteLive.Glance.Render>
+    </Inline>
+  );
+}
+
+/**
+ * The end of the row's title line — `SiteLive.Step`, right-aligned: the
+ * site's next step (Deploy, Restart site), the row collapsed or not.
+ */
+export function SiteStepView({
+  site,
+  exhibit,
+}: {
+  site: SiteHealth;
+  exhibit?: SiteExhibitState;
+}) {
+  return (
+    <Inline gap="sm">
+      <SiteLive.Step.Render>
+        {(part) => renderPart(part, site, exhibit)}
+      </SiteLive.Step.Render>
     </Inline>
   );
 }
@@ -156,11 +180,20 @@ function KnownSite({
   }
 }
 
-/** The set's `actions`: the glance figure and the next step, per site. */
+/** The set's `glance`: the line under the summary, per site. */
 export function SiteGlance({ rowKey }: SetItemProps) {
   return (
     <KnownSite rowKey={rowKey}>
       {(site) => <SiteGlanceView site={site} />}
+    </KnownSite>
+  );
+}
+
+/** The set's `actions`: the next step, per site. */
+export function SiteStep({ rowKey }: SetItemProps) {
+  return (
+    <KnownSite rowKey={rowKey}>
+      {(site) => <SiteStepView site={site} />}
     </KnownSite>
   );
 }
