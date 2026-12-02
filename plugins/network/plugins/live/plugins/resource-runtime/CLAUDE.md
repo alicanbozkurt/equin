@@ -903,6 +903,15 @@ mismatched tuple — typically a tab on the previous bundle.
   (`deploy-skew`, judged client-side: resource-protocol's `reloadVerdict`).
 - **Backstop**: a `ResourceContractError` from a registered tuple's loader evicts
   it everywhere (`evictOnContractError`) and always reports.
+- **Params unknown to this build — `ResourceUnknownToBuild`**: a loader (or
+  `revalidate`) throws it when the params name something the build does not
+  have and only the loader can tell (a domain that is data, filled after
+  subscriptions open: config-v2's document paths, so a tab still on the build
+  that declared a config a newer build removed). Evicted like the backstop,
+  but judged by the ASKING read's build (`rejectContract`): `skew` warned only,
+  the tab told it is out of date; `same-build` / `unknown` reported. A
+  revalidate throwing it is silent (the loader judges). A push-path rerun has
+  no asker: reported, `unknown`. Pinned by `runtime-contract-mismatch.test.ts`.
 - Declaration-time and encode failures stay plain `Error`s (programmer errors).
 
 ## Who reads — `access`
@@ -1064,8 +1073,8 @@ Out of reach at this seam (DB-backed harness instead):
 ## Plugin reference
 
 - Core:
-  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `network/live/resource-protocol` ×20
+  - Uses: 53 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live/resource-protocol` ×21
     - `network/live/resource-runtime/routing` ×19
     - `packages/semaphore` ×3
     - `packages/string-hash` ×2

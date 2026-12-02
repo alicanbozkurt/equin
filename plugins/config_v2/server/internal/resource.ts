@@ -37,6 +37,7 @@ import { ConfigGitLayer, ConfigStore } from "./host-services";
 import { hasFieldStorageProvider } from "./field-storage-providers";
 import { computeFieldTiers } from "./field-tiers";
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
+import { ResourceUnknownToBuild } from "@plugins/network/plugins/live/plugins/resource-protocol/core";
 
 type ConfigGetter = <F extends FieldsRecord>(
   d: ConfigDescriptor<F>,
@@ -117,6 +118,29 @@ function whenRegistryReady<A, R>(
   };
 }
 
+// `whenRegistryReady` for a loader whose tuple names one document by `path`:
+// once the registry is whole, a path it does not hold is refused as unknown TO
+// THIS BUILD — a tab still on the build that registered a config this one
+// removed (the burst of 12 crash reports every time a config is deleted). The
+// resource runtime judges it by the asking tab's build: skew is that tab told
+// it is out of date, never reported; the same build (a page reading a path its
+// own server never registered) is a real bug, reported loudly.
+function forRegisteredPath<A extends { path: string }, R>(
+  resource: { key: string },
+  fn: (arg: A, descriptor: ConfigDescriptor) => R | Promise<R>,
+): (arg: A) => Promise<R> {
+  return whenRegistryReady(async (arg: A) => {
+    const descriptor = descriptorByPath.get(arg.path);
+    if (!descriptor) {
+      throw new ResourceUnknownToBuild(
+        resource.key,
+        `[config-v2] no descriptor registered for resource path "${arg.path}"`,
+      );
+    }
+    return fn(arg, descriptor);
+  });
+}
+
 // Resolve a descriptor's effective values for a scope, with storage-provider
 // (secret) fields redacted to their defaults before leaving the server — the one
 // place a config document is made fit for the browser.
@@ -190,32 +214,18 @@ export const configValuesServed = serveValue(configValues, {
   // tab's hundreds of config tuples never queue behind git reads.
   readCost: "memory",
   visitorTuple: visitorReadsDocument,
-  loader: whenRegistryReady(({ path, scopeId }) => {
-    const descriptor = descriptorByPath.get(path);
-    if (!descriptor || !configGetter) {
-      // After readiness, an unregistered path is a genuine bug (unknown descriptor)
-      // — fail loudly rather than emit an empty config that breaks consumers.
-      throw new Error(
-        `[config-v2] no descriptor registered for resource path "${path}"`,
-      );
-    }
-    return resolveRedactedConfig(descriptor, scopeId);
-  }),
+  loader: forRegisteredPath(configValues, ({ scopeId }, descriptor) =>
+    resolveRedactedConfig(descriptor, scopeId),
+  ),
   // The ETag is the resolved document itself (the runtime hashes it): restart-
   // stable, and exact — a moved default, a file edit or a new resolve rule all
   // change it. A tab replaying its hundreds of config tuples after a backend
   // restart is then answered `up-to-date` per tuple, with no value re-sent and
   // re-applied. Within one boot the version counter stays the authority (a
   // `notified` value — see resource-runtime's `versionIsComplete`).
-  revalidate: whenRegistryReady(({ path, scopeId }) => {
-    const descriptor = descriptorByPath.get(path);
-    if (!descriptor) {
-      throw new Error(
-        `[config-v2] no descriptor registered for resource path "${path}"`,
-      );
-    }
-    return JSON.stringify(resolveRedactedConfig(descriptor, scopeId));
-  }),
+  revalidate: forRegisteredPath(configValues, ({ scopeId }, descriptor) =>
+    JSON.stringify(resolveRedactedConfig(descriptor, scopeId)),
+  ),
   preloadParams: async () => {
     await registryReady;
     const tuples: ComposedEntry<{ path: string; scopeId?: string }>[] = [];
@@ -274,7 +284,7 @@ async function resolveGitDocument(
 export const configGitValuesServed = serveValue(configGitValues, {
   source: "external",
   changes: "notified",
-  loader: whenRegistryReady(({ path, scopeId }) =>
+  loader: forRegisteredPath(configGitValues, ({ path, scopeId }) =>
     resolveGitDocument(path, scopeId),
   ),
   whileSubscribed: ({ path }, notify) =>
@@ -464,7 +474,7 @@ export const configConflictServed = serveValue(configConflict, {
   // beside it) — its origin and override are that document's committed and
   // stored values, no more than the document itself.
   visitorTuple: visitorReadsDocument,
-  loader: whenRegistryReady(({ path, scopeId }) =>
+  loader: forRegisteredPath(configConflict, ({ path, scopeId }) =>
     derivedDescriptorConflict(path, scopeId),
   ),
 });
@@ -852,7 +862,9 @@ async function computeTiers(
 export const configTiersServed = serveValue(configTiers, {
   source: "external",
   changes: "notified",
-  loader: whenRegistryReady(({ path, scopeId }) => computeTiers(path, scopeId)),
+  loader: forRegisteredPath(configTiers, ({ path, scopeId }) =>
+    computeTiers(path, scopeId),
+  ),
 });
 
 export function getAllDescriptors(): [string, ConfigDescriptor][] {

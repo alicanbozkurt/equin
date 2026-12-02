@@ -88,6 +88,27 @@ export class ResourceContractError extends Error {
 }
 
 /**
+ * The params name something THIS build does not know — a config document a
+ * newer build removed, an id kind it no longer declares — where the set of
+ * known values is data the server only has once it is ready (a registry filled
+ * after subscriptions open), so the synchronous params gate cannot decide it
+ * and the LOADER (or revalidate signature) throws it instead.
+ *
+ * The runtime judges it exactly like a gate refusal — `contract-mismatch` with
+ * the asking client's build verdict: `skew` (a tab still on the build that
+ * declared it) is warned, never reported, and the tab is told it is out of
+ * date; `same-build` / `unknown` is a real bug and reported loudly. Unlike a
+ * plain `ResourceContractError` from a loader (a gate gap, always reported),
+ * it is the declared way to refuse a data-defined domain.
+ */
+export class ResourceUnknownToBuild extends ResourceContractError {
+  constructor(key: string, detail: string) {
+    super(key, detail);
+    this.name = "ResourceUnknownToBuild";
+  }
+}
+
+/**
  * An EXPECTED, caller-caused refusal a loader throws: the params are well
  * formed, but the question cannot be answered as asked (a file that is not
  * there, a metric id no source contributes, an interval that ends before it

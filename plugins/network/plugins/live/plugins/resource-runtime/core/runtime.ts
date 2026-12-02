@@ -23,6 +23,7 @@ import {
   PROTOCOL,
   ResourceContractError,
   ResourceRefusal,
+  ResourceUnknownToBuild,
   contractVerdict,
   resourceBytesHeaders,
   type AnswerTrail,
@@ -3922,33 +3923,49 @@ export function createResourceRuntime(
    * the loader refuses. Left registered, every push would rerun it and fail
    * again, so the tuple is dropped from every socket holding it, each holder
    * is told `contract-mismatch`, and it is ALWAYS reported (it is a bug in the
-   * gate, whatever the client's build). Returns false for any other error, so
-   * the caller's own failure handling runs. `asker`: the sub whose read hit
+   * gate, whatever the client's build). Returns the verdict sent, or false for
+   * any other error, so the caller's own failure handling runs. `asker`: the sub whose read hit
    * it — its socket's copy names that request, since this broadcast is also
    * its answer.
+   *
+   * A `ResourceUnknownToBuild` is no gate gap: the loader is the first place
+   * the params' data-defined domain is known (a registry filled after
+   * subscriptions open). It is judged like a gate refusal, by the build of
+   * the read that hit it (`asker.build`) — `skew` warned only, anything else
+   * reported — and every holder is told that verdict. With no asking read (a
+   * push-path rerun) there is no build to judge by: reported, `unknown`.
    */
   function evictOnContractError(
     entry: RegistryEntry,
     params: ResourceParams,
     err: unknown,
-    asker?: { state: SocketState; req: SubRequest },
-  ): boolean {
+    asker?: {
+      state?: SocketState;
+      req?: SubRequest;
+      build: string | undefined;
+    },
+  ): ContractVerdict | false {
     if (!(err instanceof ResourceContractError)) return false;
-    reportLoaderError(
-      `contract mismatch past the params gate for ${entry.key} (validateParams accepted params the loader refuses)`,
-      err,
-    );
+    let verdict: ContractVerdict = "unknown";
+    if (err instanceof ResourceUnknownToBuild && asker !== undefined) {
+      verdict = rejectContract(entry.key, params, err, asker.build);
+    } else {
+      reportLoaderError(
+        `contract mismatch past the params gate for ${entry.key} (validateParams accepted params the loader refuses)`,
+        err,
+      );
+    }
     unregisterTupleEverywhere(entry.key, params, (state) =>
       sendJson(state.ws, {
         kind: "sub-error",
-        ...(asker?.state === state ? asker.req : {}),
+        ...(asker?.state === state && asker.req ? asker.req : {}),
         key: entry.key,
         params,
         reason: "contract-mismatch",
-        verdict: "unknown",
+        verdict,
       }),
     );
-    return true;
+    return verdict;
   }
 
   // One recompute's cost meter (`RecomputeCost`): each `push` origin its drain
@@ -5482,6 +5499,10 @@ export function createResourceRuntime(
       return normalizeEtag(raw);
     } catch (err) {
       if (err instanceof ReadAbandoned) throw err;
+      // Params this build does not know: no signature, and nothing to report
+      // here — the loader runs next, meets the same, and is judged by the
+      // asking client's build there (`evictOnContractError`).
+      if (err instanceof ResourceUnknownToBuild) return undefined;
       reportLoaderError(`revalidate failed for ${entry.key}`, err);
       return undefined;
     }
@@ -10491,6 +10512,7 @@ export function createResourceRuntime(
       clientEtag,
       firstGlobal,
       arrivedAt,
+      build,
     );
   }
 
@@ -10542,6 +10564,7 @@ export function createResourceRuntime(
     clientEtag: string | undefined,
     opensSpan: boolean,
     arrivedAt: number,
+    build: string | undefined,
   ): Promise<void> {
     // Report the CURRENT version without bumping: a sub-ack (or an `up-to-date`)
     // delivers existing state, it is not a state change. Bumping here made the
@@ -10690,7 +10713,8 @@ export function createResourceRuntime(
       }
       // A gate gap: the tuple is registered, so evict it everywhere (which
       // tells this socket too) rather than leave every push re-failing.
-      if (evictOnContractError(entry, params, err, { state, req })) return;
+      if (evictOnContractError(entry, params, err, { state, req, build }))
+        return;
       reportLoaderError(`loader failed for ${key}`, err);
       noteRead(entry, pk, undefined); // D8: this holder now sits on an error
       sendJson(
@@ -10963,6 +10987,7 @@ export function createResourceRuntime(
           p.etag,
           p.firstGlobal,
           arrivedAt,
+          build,
         );
       })();
     }
@@ -11011,6 +11036,7 @@ export function createResourceRuntime(
             c.etag,
             c.firstGlobal,
             arrivedAt,
+            build,
           );
         }
         if (answered.length > 0) {
@@ -11463,12 +11489,14 @@ export function createResourceRuntime(
         freshEtag,
       ));
     } catch (err) {
-      if (err instanceof ResourceContractError) {
-        evictOnContractError(entry, resourceParams, err);
+      const evicted = evictOnContractError(entry, resourceParams, err, {
+        build,
+      });
+      if (evicted !== false) {
         return httpError(409, {
           reason: "contract-mismatch",
-          verdict: "unknown",
-          detail: err.message,
+          verdict: evicted,
+          detail: (err as Error).message,
         });
       }
       reportLoaderError(`loader failed for ${key}`, err);

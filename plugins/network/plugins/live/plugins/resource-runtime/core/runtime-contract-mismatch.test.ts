@@ -13,7 +13,11 @@
  *   - a sub-batch leaves refused entries out (served the valid ones);
  *   - HTTP answers 404 / 409 / 500 with typed JSON bodies;
  *   - the backstop: a loader throwing `ResourceContractError` for a registered
- *     tuple evicts it everywhere and always reports.
+ *     tuple evicts it everywhere and always reports;
+ *   - a loader (or revalidate) throwing `ResourceUnknownToBuild` — params whose
+ *     domain is data only the loader knows (a config path a newer build
+ *     removed) — is judged by the asking client's build like the gate: skew is
+ *     warned and the tab told it is out of date, same-build is reported.
  */
 
 import {
@@ -26,7 +30,10 @@ import {
   test,
 } from "bun:test";
 import { z } from "zod";
-import { ResourceContractError } from "@plugins/network/plugins/live/plugins/resource-protocol/core";
+import {
+  ResourceContractError,
+  ResourceUnknownToBuild,
+} from "@plugins/network/plugins/live/plugins/resource-protocol/core";
 import { createHarness, tick } from "./test-support";
 import type { ResourceRuntimeOptions } from "./runtime";
 import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
@@ -295,5 +302,105 @@ describe("contract mismatch — the backstop for a gate gap", () => {
     await tick();
     expect(loader.mock.calls.length).toBe(calls);
     expect(reported).toHaveLength(1);
+  });
+});
+
+describe("contract mismatch — params unknown to this build", () => {
+  // A config-v2-like value: the params gate cannot know which paths exist
+  // (the registry fills after subscriptions open), the loader can.
+  function setupUnknown(serverGraph: string | null = "g1") {
+    const reported: Array<{ context: string; err: unknown }> = [];
+    const h = createHarness({
+      serverBuildGraph: () => serverGraph,
+      reportError: (context, err) => reported.push({ context, err }),
+    });
+    const known = new Set(["a.jsonc"]);
+    const unknown = (path: string) =>
+      new ResourceUnknownToBuild("cfg", `no descriptor for "${path}"`);
+    const loader = mock(async (p: Record<string, string>) => {
+      if (!known.has(p.path!)) throw unknown(p.path!);
+      return `value of ${p.path}`;
+    });
+    const revalidate = mock(async (p: Record<string, string>) => {
+      if (!known.has(p.path!)) throw unknown(p.path!);
+      return `etag-${p.path}`;
+    });
+    const r = h.runtime.defineExternalResource(
+      { key: "cfg", schema: z.string(), validateParams: () => {} },
+      { mode: "push", loader, revalidate },
+    );
+    return { h, r, loader, reported };
+  }
+
+  test("a tab on another build: contract-mismatch skew, warned, never reported — revalidate included", async () => {
+    const { h, r, loader, reported } = setupUnknown();
+    await h.subscribe("cfg", { path: "removed.jsonc" }, { build: "g0" });
+    expect(h.frames).toHaveLength(1);
+    expect(h.frames[0]).toMatchObject({
+      kind: "sub-error",
+      key: "cfg",
+      reason: "contract-mismatch",
+      verdict: "skew",
+    });
+    expect(reported).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    // Evicted: a later notify reruns nothing.
+    const calls = loader.mock.calls.length;
+    r.notify({ path: "removed.jsonc" });
+    await tick();
+    await tick();
+    expect(loader.mock.calls.length).toBe(calls);
+    expect(reported).toHaveLength(0);
+  });
+
+  test("a tab on the same build (or one that cannot say): reported loudly", async () => {
+    for (const [build, verdict] of [
+      ["g1", "same-build"],
+      ["dev", "unknown"],
+    ] as const) {
+      const { h, reported } = setupUnknown();
+      await h.subscribe("cfg", { path: "removed.jsonc" }, { build });
+      expect(h.frames[0]).toMatchObject({
+        kind: "sub-error",
+        reason: "contract-mismatch",
+        verdict,
+      });
+      expect(reported).toHaveLength(1);
+      expect(reported[0]!.err).toBeInstanceOf(ResourceUnknownToBuild);
+    }
+  });
+
+  test("HTTP: a 409 with the asking build's verdict, never a 500", async () => {
+    const { h, reported } = setupUnknown();
+    const get = (build: string) =>
+      h.runtime.handleResourceHttp(
+        new Request(`http://x/api/resources/cfg?path=removed.jsonc`, {
+          headers: { [`${LEGACY_IDS.headerPrefix}build-graph`]: build },
+        }),
+        { key: "cfg" },
+      );
+    const stale = await get("g0");
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({
+      reason: "contract-mismatch",
+      verdict: "skew",
+    });
+    expect(reported).toHaveLength(0);
+
+    const same = await get("g1");
+    expect(same.status).toBe(409);
+    expect(await same.json()).toMatchObject({ verdict: "same-build" });
+    expect(reported).toHaveLength(1);
+  });
+
+  test("a known path serves as before", async () => {
+    const { h, reported } = setupUnknown();
+    await h.subscribe("cfg", { path: "a.jsonc" }, { build: "g0" });
+    expect(h.frames[0]).toMatchObject({
+      kind: "sub-ack",
+      value: "value of a.jsonc",
+    });
+    expect(reported).toHaveLength(0);
   });
 });

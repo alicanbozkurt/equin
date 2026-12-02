@@ -48628,9 +48628,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resourceBytesHeaders`
               - `ResourceContractError`
               - `ResourceRefusal`
+              - `ResourceUnknownToBuild`
           - Cross-plugin:
             - Imported by:
               - `apps/mail/cache`
+              - `config_v2`
               - `conversations/conversation-view/code`
               - `conversations/conversation-view/jsonl-viewer`
               - `framework/server-core`
@@ -48643,8 +48645,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/metrics`
         - **`resource-runtime`**
           - Core:
-            - Uses: 52 symbols — full list in [`plugins/network/plugins/live/plugins/resource-runtime/REFERENCE.md`](../plugins/network/plugins/live/plugins/resource-runtime/REFERENCE.md)
-              - `network/live/resource-protocol` ×20
+            - Uses: 53 symbols — full list in [`plugins/network/plugins/live/plugins/resource-runtime/REFERENCE.md`](../plugins/network/plugins/live/plugins/resource-runtime/REFERENCE.md)
+              - `network/live/resource-protocol` ×21
               - `network/live/resource-runtime/routing` ×19
               - `packages/semaphore` ×3
               - `packages/string-hash` ×2

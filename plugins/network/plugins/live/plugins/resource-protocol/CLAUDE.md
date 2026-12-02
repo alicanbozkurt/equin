@@ -128,6 +128,11 @@ live-state asks it when a sub goes unanswered. An HTTP body, not a frame:
   plain `Error`s: those are programmer errors and must crash loudly. The runtime
   refuses such a sub before registering it; see
   `plugins/network/plugins/live/plugins/resource-runtime/CLAUDE.md`.
+- `ResourceUnknownToBuild` (a `ResourceContractError`) — thrown by a LOADER
+  when the params name something this build does not know and the sync gate
+  cannot tell (a registry filled after subscriptions open — a config path a
+  newer build removed). The runtime answers `contract-mismatch` judged by the
+  asking client's build, like a gate refusal: skew is never reported.
 - `ResourceRefusal(code, message)` — an EXPECTED, caller-caused refusal a
   LOADER throws (well formed params, but a question that cannot be answered as
   asked: a missing file, an unknown id, an empty range). `code` is one of the
@@ -189,9 +194,11 @@ live-state asks it when a sub goes unanswered. An HTTP body, not a frame:
     - `resourceBytesHeaders`
     - `ResourceContractError`
     - `ResourceRefusal`
+    - `ResourceUnknownToBuild`
 - Cross-plugin:
   - Imported by:
     - `apps/mail/cache`
+    - `config_v2`
     - `conversations/conversation-view/code`
     - `conversations/conversation-view/jsonl-viewer`
     - `framework/server-core`

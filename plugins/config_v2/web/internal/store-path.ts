@@ -17,8 +17,9 @@ import type { ConfigDescriptor } from "@plugins/config_v2/core";
  * store layout is slash, so the path is built via `asPath(id)`
  * (`${asPath(id)}/<name>.jsonc`) — byte-identical to the server's storePath in
  * registry.ts, which converts the same dot id with the same `asPath`. A drift
- * surfaces as a loud "no descriptor registered for resource path" crash from the
- * config-v2 resource loader.
+ * surfaces as a loud "no descriptor registered for resource path" report from
+ * the config-v2 resource loader (judged same-build: a tab on an older build
+ * naming a path this one removed is skew, told to update, never reported).
  */
 export function storePluginId(reg: Contribution): PluginId | undefined {
   return (reg.pluginId as PluginId | undefined) ?? reg._pluginId;

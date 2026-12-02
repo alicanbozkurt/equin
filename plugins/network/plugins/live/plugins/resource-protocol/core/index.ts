@@ -5,6 +5,7 @@ export {
   RESOURCE_BYTES_HEADERS,
   ResourceContractError,
   ResourceRefusal,
+  ResourceUnknownToBuild,
   contractVerdict,
   reloadVerdict,
   parseResourceBytesHeaders,
