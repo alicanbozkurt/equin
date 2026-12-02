@@ -1,6 +1,9 @@
 import { transformSync } from "@babel/core";
 import reactCompiler from "babel-plugin-react-compiler";
-import type { FileFold } from "@plugins/plugin-meta/plugins/plugin-records/core";
+import type {
+  FileFold,
+  FoldContext,
+} from "@plugins/plugin-meta/plugins/plugin-records/core";
 
 // The per-file half of `react-compiler:no-silent-skips`, as a fold kept along
 // the directory tree: each module compiled on its own bytes with the build's
@@ -11,7 +14,7 @@ import type { FileFold } from "@plugins/plugin-meta/plugins/plugin-records/core"
 /** The build's compiler options, read off react-compiler's `vite/index.ts`. */
 // A type alias, not an interface: the fold context must be plain JSON data.
 export type SkipsContext = {
-  readonly options: { readonly [key: string]: string };
+  readonly options: { readonly [key: string]: FoldContext };
 };
 
 /** One component or hook the compiler leaves uncompiled. */

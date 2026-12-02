@@ -172,9 +172,10 @@ export function lazyComponent<P extends object>(
     // promise a microtask late) and wait out React's 300 ms Suspense reveal
     // throttle. Chosen once per instance, so an instance never switches trees.
     //
-    // `readLoaded`, not an inline `() => loaded`: the React Compiler outlines a
-    // closure it thinks captures nothing to module scope, where the factory's
-    // `loaded` does not exist.
+    // `readLoaded`, a module-level reader: this component is defined in a
+    // factory, and the React Compiler (with outlining on, off in our build —
+    // react-compiler's CLAUDE.md) moved an inline `() => loaded` to module
+    // scope, where the factory's `loaded` does not exist.
     const [Loaded] = useState(readLoaded);
     if (Loaded) return <Loaded {...props} />;
     // A static render (one render to HTML, never hydrated — `dom/render-mode`)

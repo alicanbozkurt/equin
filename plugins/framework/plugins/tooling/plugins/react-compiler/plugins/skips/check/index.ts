@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { defineFoldCheck } from "@plugins/framework/plugins/tooling/plugins/checks/core";
+import type { FoldContext } from "@plugins/plugin-meta/plugins/plugin-records/core";
 import {
   compilerSkipsFold,
   type CompilerSkip,
@@ -85,16 +86,26 @@ async function buildContext(): Promise<SkipsContext> {
       `${CHECK_ID}: the build compiles with ${built} but this check with ${checked} — align the two package.json ranges (react-compiler and react-compiler/skips).`,
     );
   }
-  const plain: Record<string, string> = {};
+  // The fold context must be plain JSON: an option that is not (a function,
+  // a logger) cannot key the fold's records.
   for (const [k, v] of Object.entries(options)) {
-    if (typeof v !== "string") {
+    if (!isCompilerOption(v)) {
       throw new Error(
-        `${CHECK_ID}: compiler option ${k} is not a string (${JSON.stringify(v)}); the fold context holds plain strings — extend SkipsContext.`,
+        `${CHECK_ID}: compiler option ${k} is not plain JSON; the fold context holds plain data — extend SkipsContext.`,
       );
     }
-    plain[k] = v;
   }
-  return { options: plain };
+  return { options: options as SkipsContext["options"] };
+}
+
+function isCompilerOption(v: unknown): v is FoldContext {
+  if (typeof v === "number") return Number.isFinite(v);
+  if (v === null || typeof v === "string" || typeof v === "boolean")
+    return true;
+  if (Array.isArray(v)) return v.every(isCompilerOption);
+  if (typeof v !== "object" || Object.getPrototypeOf(v) !== Object.prototype)
+    return false;
+  return Object.values(v).every(isCompilerOption);
 }
 
 function describe(s: CompilerSkip): string {

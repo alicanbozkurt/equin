@@ -71,8 +71,9 @@ name). So forgetting to keep a scroller cannot be written; opting out is
   `PopupSurface`) a call site keeps nothing: a reload never reopens a popup,
   and a picker's list restored to an old offset fought its search box. A
   written name still keeps.
-- The stamp runs **before the React Compiler** (`order: -200`): the compiler
-  outlines a capture-free `rows.map((r) => <Scroll/>)` callback into a
+- The stamp runs **before the React Compiler** (`order: -200`): with function
+  outlining on (off in our build, see react-compiler's CLAUDE.md), the
+  compiler moves a capture-free `rows.map((r) => <Scroll/>)` callback into a
   module-level `_temp`, where the component it was written in is gone.
 
 - Only the vertical offset is kept, so an `axis="x"` scroller keeps nothing

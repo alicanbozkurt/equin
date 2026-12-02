@@ -66,6 +66,8 @@ describe("scroll site stamp", () => {
   it("runs before the React Compiler, so an outlined .map callback keeps its component", async () => {
     const contribution = scrollSiteBabelPlugin({ repoRoot: ROOT });
     // The artifact builder runs contributions in `order`; the compiler's is -100.
+    // Outlining on (the compiler's default, off in our build): the harder case,
+    // where the callback leaves the component it was written in.
     expect(contribution.order).toBeLessThan(-100);
     const compiler = [
       createRequire(import.meta.url).resolve("babel-plugin-react-compiler"),

@@ -16,6 +16,19 @@ memoization via the compiler's `preserve-manual-memoization` rule.
 > `Cannot read properties of null (reading 'useMemoCache')`. `"infer"` only touches
 > functions named like components/hooks, which is exactly the intended coverage.
 
+## Function outlining is off
+
+The compiler's outlining pass moves a callback that captures nothing to module
+scope (`_temp`), judging "captures nothing" from the compiled function alone.
+`infer` compiles a hook defined inside a factory on its own, so a callback in
+it naming a factory local was moved out of the factory and threw `x is not
+defined` in the browser (data-view's `defineItemActions`, task-1796178253-dkubsc;
+upstream bug in 1.0.0 and the 2026-05-07 experimental). With
+`environment.enableFunctionOutlining: false` every callback stays where it is
+written and is memoized in place. `skips/check/scope.test.ts` pins it: it
+compiles a factory-defined hook with the build's options and fails on any name
+the output leaves unbound that the source had bound.
+
 ## Nothing the compiler skips goes unnoticed
 
 A function the compiler cannot compile is emitted unmemoized, silently. The

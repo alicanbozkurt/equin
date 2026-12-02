@@ -165,9 +165,10 @@ export default function scrollSiteBabelPlugin({
       visitor: {
         // All the stamping happens on entering the program, in a walk of its
         // own: the React Compiler (ordered after this, see `order`) rewrites
-        // the whole program on ITS program entry, outlining a capture-free
-        // `rows.map((r) => <Scroll/>)` callback into a module-level `_temp`,
-        // where the component it was written in is gone.
+        // the whole program on ITS program entry; with function outlining on
+        // (off in our build, react-compiler's CLAUDE.md) it moves a
+        // capture-free `rows.map((r) => <Scroll/>)` callback into a
+        // module-level `_temp`, where the component it was written in is gone.
         Program(program: NodePath, state: PluginPass) {
           const filename = state.filename;
           if (!filename) return;

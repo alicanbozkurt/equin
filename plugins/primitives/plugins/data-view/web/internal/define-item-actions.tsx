@@ -102,10 +102,6 @@ export function defineItemActions<TRow>(): ItemActions<TRow> {
   const slot = defineRenderSlot<ItemActionContribution<TRow>>({
     docLabel: (p) => p.id,
   });
-  // A module-level hook handed the slot: a hook defined in this factory and
-  // closing over `slot` is compiled by the React Compiler on its own, which
-  // takes `slot` for a module global and hoists the callbacks naming it out
-  // of the factory, where it is undefined.
   const useItems = (): ItemActionItemsRead<TRow> => useItemsOf(slot);
   // `slot` is a callable function-object (like every defineRenderSlot result);
   // attach `useItems` the same way `.Render`/`.useContributions` are attached.

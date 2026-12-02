@@ -26,7 +26,7 @@
 // `order: 0` contributions, regardless of filesystem discovery order. The one
 // contribution ordered before it, css/scroll's call-site `keep` stamp (-200),
 // must read the component a JSX element is WRITTEN in, which the compiler's
-// outlining (`.map` callbacks into a module-level `_temp`) loses; it only adds a
+// restructuring of a component body can lose; it only adds a
 // constant attribute, which the compiler then memoizes like any other.
 //
 // React 19 (react/react-dom ^19.1.0) has NATIVE compiler support: `target: "19"`
@@ -89,6 +89,28 @@ export default function reactCompilerVitePlugin(_opts: { repoRoot: string }) {
   return {
     order: -100,
     appliesTo: mayDefineComponentOrHook,
-    plugin: [pluginPath, { target: "19", compilationMode: "infer" }] as const,
+    plugin: [
+      pluginPath,
+      {
+        target: "19",
+        compilationMode: "infer",
+        // No function outlining: the compiler moves a callback that captures
+        // nothing to module scope (`_temp`), judging "captures nothing" from
+        // the compiled function alone. A hook defined inside a factory is
+        // compiled on its own, so a callback naming a factory local is moved
+        // out of the factory and throws "x is not defined" at runtime
+        // (upstream bug, babel-plugin-react-compiler 1.0.0 and the
+        // 2026-05-07 experimental; react/react#34901, fix proposed in
+        // react/react#36736). Off, the callback stays where it is
+        // written and is memoized in place. Pinned by
+        // `react-compiler/skips/check/scope.test.ts`.
+        // JSX outlining moves code out the same way; off by default, kept
+        // off here so a default flip cannot reopen it.
+        environment: {
+          enableFunctionOutlining: false,
+          enableJsxOutlining: false,
+        },
+      },
+    ] as const,
   };
 }
