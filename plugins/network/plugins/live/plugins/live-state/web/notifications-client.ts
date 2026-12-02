@@ -24,6 +24,7 @@ import {
 import { getTabId } from "@plugins/primitives/plugins/scope/plugins/tab-id/web";
 import type { LoadWait, ResourceDescriptor, ResourceOrigin } from "../core";
 import { mergeKeyedDelta } from "./keyed-delta-merge";
+import { markDataArrived } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
 import { applyValuePatch } from "@plugins/packages/plugins/value-patch/core";
 import { createInflight } from "@plugins/packages/plugins/inflight/core";
 import { rootWatermarks, type WatermarkRegistry } from "./watermark-registry";
@@ -2297,7 +2298,7 @@ export class NotificationsClient {
     // describes — same load-bearing order as the WS paths.
     if (body.watermark !== undefined)
       this.registries.watermarks.note(key, params, body.watermark);
-    this.queryClient.setQueryData(queryKeyFor(key, params), parsed);
+    this.writeValue(key, params, parsed);
     if (entry) {
       // Read apart from the server's snapshot of the tuple: no derivation may
       // be cut from it (see `ActiveSub.socketValue`).
@@ -3740,7 +3741,7 @@ export class NotificationsClient {
       this.registries.watermarks.note(key, params, watermark);
     if (ackTx !== undefined && ackTx.length > 0)
       this.registries.txAcks.note(key, params, ackTx);
-    this.queryClient.setQueryData(queryKeyFor(key, params), parsed);
+    this.writeValue(key, params, parsed);
     entry.socketValue = true;
     this.markApplied(entry, key);
   }
@@ -3761,9 +3762,40 @@ export class NotificationsClient {
     trace(
       `derived key=${key} params=${paramsKey(params)} version=${entry.version} rows=${rows.length}`,
     );
-    this.queryClient.setQueryData(queryKeyFor(key, params), [...rows]);
+    this.writeValue(key, params, [...rows]);
     entry.socketValue = true;
     this.markApplied(entry, key);
+  }
+
+  /**
+   * Write a value the server sent into the tuple's cache entry — the one cache
+   * write of every apply path (WS update and patch, keyed delta, derived page,
+   * HTTP body). When a reader holds the entry and the value it holds changed
+   * (a new object after the readers' structural sharing, or the first value),
+   * the page is about to show data that arrived: marked for the render-loop
+   * detector's idle gate (`activity` core `markDataArrived`), so a surface
+   * re-rendering because data arrived — a streaming reply, the pages a reader
+   * asked for — is never filed as a loop. An identical frame, or a value no
+   * reader holds, redraws nothing and marks nothing.
+   */
+  private writeValue(
+    key: string,
+    params: ResourceParams | undefined,
+    value: unknown,
+  ): void {
+    const query = cachedQuery(this.queryClient, key, params);
+    const before = query?.state.data;
+    const hadValue = query !== undefined && query.state.dataUpdatedAt > 0;
+    const after = this.queryClient.setQueryData(
+      queryKeyFor(key, params),
+      value,
+    );
+    if (
+      query !== undefined &&
+      query.getObserversCount() > 0 &&
+      (!hadValue || after !== before)
+    )
+      markDataArrived();
   }
 
   /** Stamp the apply time, fire debug listeners, and emit the verbose-gated apply
@@ -3891,7 +3923,7 @@ export class NotificationsClient {
       this.registries.watermarks.note(key, params, watermark);
     if (ackTx !== undefined && ackTx.length > 0)
       this.registries.txAcks.note(key, params, ackTx);
-    this.queryClient.setQueryData(queryKey, result.rows);
+    this.writeValue(key, params, result.rows);
     entry.socketValue = true;
     this.markApplied(entry, key);
     return "applied";

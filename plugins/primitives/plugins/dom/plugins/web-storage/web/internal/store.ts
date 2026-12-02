@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { hash53 } from "@plugins/packages/plugins/string-hash/core";
 import { defineReportSink } from "@plugins/primitives/plugins/report-sink/core";
-import { markRemoteInput } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
+import { markDataArrived } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
 import {
   AREA_BUDGET,
   entryBytes,
@@ -559,8 +559,8 @@ function installCrossTabListener(): void {
       });
     }
     // Another tab's write handed to this page's readers: what they redraw is
-    // that tab's input (a draft typed there), not a loop here.
-    if (listenersOf(state, e.key)) markRemoteInput();
+    // data arriving (a draft typed there), not a loop here.
+    if (listenersOf(state, e.key)) markDataArrived();
     notifyChanged();
   });
 }

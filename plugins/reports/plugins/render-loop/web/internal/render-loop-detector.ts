@@ -10,9 +10,9 @@
  * filed when ALL gates hold:
  *   1. Sustained — one signature stays above its class threshold for SUSTAINED_MS.
  *   2. Idle — no pointer/keyboard/scroll input within IDLE_MS, no playback
- *      timeline held (`activity` core `holdPlayback`), no other tab's input delivered
- *      here (`activity` core `markRemoteInput`) and no list asked for more rows
- *      (`activity` core `markLoadMore`) within it.
+ *      timeline held (`activity` core `holdPlayback`) and no data arriving for
+ *      this page's readers — from the server or another tab (`activity` core
+ *      `markDataArrived`) — within it.
  *   3. Visible — `document.visibilityState === "visible"`.
  *   4. Wasted-work — no-op/oscillating attribute writes (4a) or an identical
  *      childList rebuild whose tag+marker multisets match (4b).
@@ -70,8 +70,7 @@ import {
   type RenderProfilerWindow,
 } from "@plugins/debug/plugins/render-profiler/core";
 import {
-  lastLoadMoreAt,
-  lastRemoteInputAt,
+  lastDataArrivedAt,
   playbackHeld,
 } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
 import {
@@ -279,15 +278,13 @@ export function installRenderLoopDetector(): () => void {
   }
 
   // A running playback timeline is activity like input (`activity` core `holdPlayback`):
-  // idleness is measured from the last moment one was held. Another tab's
-  // input delivered here (`activity` core `markRemoteInput`) counts the same,
-  // and so does a list asked for more rows (`markLoadMore`): the pages landing
-  // are the reader's request being answered.
+  // idleness is measured from the last moment one was held. Data arriving
+  // for this page's readers (`activity` core `markDataArrived`: a live read's
+  // changed value, another tab's storage write) counts the same: what
+  // re-renders is the page showing what arrived.
   function msIdle(now: number): number {
     if (playbackHeld()) lastInteractionAt = now;
-    return (
-      now - Math.max(lastInteractionAt, lastRemoteInputAt(), lastLoadMoreAt())
-    );
+    return now - Math.max(lastInteractionAt, lastDataArrivedAt());
   }
 
   /**

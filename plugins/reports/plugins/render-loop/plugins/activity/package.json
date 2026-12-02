@@ -2,5 +2,5 @@
   "name": "@equin/plugin-reports-render-loop-activity",
   "private": true,
   "version": "0.0.1",
-  "description": "Page activity the render-loop detector's idle gate counts besides this tab's own input: holdPlayback() while a playback timeline runs (a player rendering on its clock), and markRemoteInput() where another tab's write is handed to a reader in this page (a draft typed there, redrawn here), and markLoadMore() where a paged read is asked for more rows (the pages landing answer the reader). A leaf library, so any primitive can mark activity without depending on the detector."
+  "description": "Page activity the render-loop detector's idle gate counts besides this tab's own input: holdPlayback() while a playback timeline runs (a player rendering on its clock), and markDataArrived() where data from outside this tab is handed to a reader in this page — a live read's changed value from the server (live-state's cache write: pushed frames, pages a reader asked for, a streaming reply) or another tab's storage write. A leaf library, so any primitive can mark activity without depending on the detector."
 }

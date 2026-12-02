@@ -445,7 +445,8 @@ Same version guard as WS frames; returns the effective cached value. Pinned by
 - **Stale-drop sink**: every drop emits `HttpStaleDropReport` (with
   `consecutiveDrops`, reset in `markApplied`) to `httpStaleDropReportSink`.
   - Policy lives in `reports/live-state-stale-drop`. live-state must never
-    import `reports`.
+    import `reports` — save the leaf library `reports/render-loop/activity`
+    (no imports of its own), below.
 
 ## Commit watermarks (`LiveRegistries.watermarks` / `compareTxWatermark`)
 
@@ -732,6 +733,19 @@ Details:
   for every resource's cache write and select output): positional first, then by
   reference to an element the previous array held elsewhere — so a keyed `order`
   delta keeps row identity.
+
+## Data arriving is activity — `markDataArrived`
+
+Every value the server sends lands through ONE cache write
+(`NotificationsClient.writeValue`: WS update and patch, keyed delta, derived
+page, HTTP body). When a reader (a QueryObserver) holds the tuple and the value
+it holds changed — the first value, or a new object after the readers'
+structural sharing — it calls `markDataArrived()` (`reports/render-loop/activity`
+core), so the render-loop detector counts the re-render it causes as activity,
+not a loop (a streaming reply, the pages `loadMore()` asked for). An identical
+frame or an unread value marks nothing. The mark is page-wide: see render-loop's
+CLAUDE.md, *Data arriving*, for what that costs. Pinned by
+`notifications-data-arrived.test.ts`.
 
 ## Debugging
 

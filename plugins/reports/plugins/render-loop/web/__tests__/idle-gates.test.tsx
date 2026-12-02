@@ -11,10 +11,7 @@ import {
   RENDER_PROFILER_GLOBAL,
   type RenderProfilerWindow,
 } from "@plugins/debug/plugins/render-profiler/core";
-import {
-  markLoadMore,
-  markRemoteInput,
-} from "@plugins/reports/plugins/render-loop/plugins/activity/core";
+import { markDataArrived } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
 import { installRenderLoopDetector } from "../internal/render-loop-detector";
 
 vi.mock("@plugins/reports/web", async (importOriginal) => ({
@@ -122,7 +119,7 @@ describe("render-loop idle gates", () => {
     expect(reportMock).toHaveBeenCalledTimes(1);
   });
 
-  it("files nothing while another tab's input keeps arriving", async () => {
+  it("files nothing while data keeps arriving, and files the loop once nothing arrives", async () => {
     const flip = flipper();
     (window as RenderProfilerWindow)[RENDER_PROFILER_GLOBAL] = {
       isRunning: () => false,
@@ -131,42 +128,33 @@ describe("render-loop idle gates", () => {
       getReport: () => ({ commitsPerSec: 0, initiators: [] }),
       componentsAbove: () => [],
     } as unknown as RenderProfilerWindow[typeof RENDER_PROFILER_GLOBAL];
-    // A draft typed in another tab, redrawn here at the typist's pace. Last in
-    // the file: the mark is module state, and every test restarts the mocked clock.
-    for (let i = 0; i < 6 * 60; i += 1)
-      await frame(() => {
-        if (i % 6 === 0) markRemoteInput();
-        flip(i);
-      }, 1000 / 60);
-    await new Promise((r) => setTimeout(r, 1600));
-    await settle();
-    expect(reportMock).not.toHaveBeenCalled();
-  });
-  it("files nothing while a list keeps loading the rows a reader asked for, and files the loop once it stops", async () => {
-    const flip = flipper();
-    (window as RenderProfilerWindow)[RENDER_PROFILER_GLOBAL] = {
-      isRunning: () => false,
-      start: () => {},
-      stop: () => {},
-      getReport: () => ({ commitsPerSec: 0, initiators: [] }),
-      componentsAbove: () => [],
-    } as unknown as RenderProfilerWindow[typeof RENDER_PROFILER_GLOBAL];
-    // The marks are module state and outlive a test, so this one runs on a
+    // The mark is module state and outlives a test, so this one runs on a
     // clock past every earlier test's marks.
     now = 1_000_000;
-    // A transcript loading a long turn back to its prompt: a page asked for
-    // every ~300 ms, each landing rebuilding the rows.
+    // An agent's reply streaming in: a frame every ~50 ms (20/s), the page
+    // redrawing on every animation frame while nobody touches it.
     let i = 0;
     for (; i < 6 * 60; i += 1)
       await frame(() => {
-        if (i % 18 === 0) markLoadMore();
+        if (i % 3 === 0) markDataArrived();
         flip(i);
       }, 1000 / 60);
     await new Promise((r) => setTimeout(r, 1600));
     await settle();
     expect(reportMock).not.toHaveBeenCalled();
-    // The list stops growing and the writes go on: that is a loop.
-    for (; i < 12 * 60; i += 1) await frame(() => flip(i), 1000 / 60);
+    // A pause between frames shorter than IDLE_MS is still the stream.
+    for (; i < 7 * 60; i += 1) await frame(() => flip(i), 1000 / 60);
+    markDataArrived();
+    for (; i < 9 * 60; i += 1)
+      await frame(() => {
+        if (i % 3 === 0) markDataArrived();
+        flip(i);
+      }, 1000 / 60);
+    await new Promise((r) => setTimeout(r, 1600));
+    await settle();
+    expect(reportMock).not.toHaveBeenCalled();
+    // Nothing arrives any more and the writes go on: that is a loop.
+    for (; i < 15 * 60; i += 1) await frame(() => flip(i), 1000 / 60);
     await new Promise((r) => setTimeout(r, 1600));
     await settle();
     expect(reportMock).toHaveBeenCalledTimes(1);

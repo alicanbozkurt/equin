@@ -10,7 +10,7 @@ import {
 } from "../internal/store";
 import { scanArea } from "../internal/scan";
 import { schemaStamp } from "../../core";
-import { lastRemoteInputAt } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
+import { lastDataArrivedAt } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
 import { installStorage, QuotaStorage, storageScopeOf } from "../testing";
 
 /** The page's own scope: these suites test a store's behaviour, not scoping. */
@@ -411,12 +411,12 @@ describe("defineStore", () => {
       Object.defineProperty(event, "storageArea", { value: local });
       window.dispatchEvent(event);
     };
-    const before = lastRemoteInputAt();
+    const before = lastDataArrivedAt();
     otherTabWrites("a"); // nothing here reads "a"
-    expect(lastRemoteInputAt()).toBe(before);
+    expect(lastDataArrivedAt()).toBe(before);
     const stop = s.subscribe("a", () => {});
     otherTabWrites("a");
-    expect(lastRemoteInputAt()).toBeGreaterThan(before);
+    expect(lastDataArrivedAt()).toBeGreaterThan(before);
     stop();
   });
 
