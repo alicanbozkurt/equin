@@ -144,7 +144,10 @@ export type RuntimeFolder = (typeof RUNTIME_FOLDERS)[number];
  *  `standalone-page/` holds a page that no app serves — its HTML and the
  *  entry a build bundles into ONE self-contained file — which a native shell
  *  compiles in and loads with no server (the installer window,
- *  `installer/window`).
+ *  `installer/window`); `pg-upgrade-fixup/` holds the per-database SQL a
+ *  plugin needs run after a Postgres major upgrade (`defineMajorUpgradeFixup`),
+ *  collected by `database/embedded/major-upgrade` and run on every database
+ *  of the upgraded cluster before the backends come back.
  *
  *  Together with `RUNTIME_FOLDERS` this is the whole folder vocabulary a
  *  plugin may contain (plus `plugins/`, which holds child plugins, not code).
@@ -167,6 +170,7 @@ export const LEAF_FOLDERS = [
   "browser-extension",
   "build-step",
   "standalone-page",
+  "pg-upgrade-fixup",
 ] as const;
 export type LeafFolder = (typeof LEAF_FOLDERS)[number];
 

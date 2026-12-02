@@ -325,6 +325,7 @@ runtimes read, not a slot:
 | `box-link-targets` | the box link's LISTEN for a change of what it links (deployments, servers, pinned host keys, stand-in boxes) | `DatabaseDriver.listen("box-link-targets", …)`, from `apps/deploy/box-link/link`'s `targets-notify.ts` |
 | `events-test` | the events-test harness's stand-in worker sessions | `infra/events-test` `crash-recovery.ts`, `superseded.ts`, `queue-lock-no-steal.ts` |
 | `cluster-start` | the embedded cluster's start script's one session (base database, cluster settings), on every start the gateway's supervisor runs — the bound is what lets a wedged-but-bound postmaster fail the start instead of hanging it | `database/embedded` `scripts/start.ts` `ensureClusterState` |
+| `major-upgrade` | a Postgres major upgrade's per-database fixup sessions on the upgraded cluster, while the backends are held | `database/embedded/major-upgrade` `machine/internal/fixups.ts` |
 
 Whole-database DDL on `admin` (`CREATE` / `DROP` / `RENAME DATABASE`) runs under
 a 10 min bound through `database/admin`'s `runDatabaseDdl`.
@@ -417,6 +418,7 @@ deadline sees it go silent. That needs a heartbeat.
     - `database`
     - `database/admin`
     - `database/db-test-fixture`
+    - `database/embedded/major-upgrade`
     - `database/lock-watch`
     - `database/query-deadline`
     - `infra/events-test`

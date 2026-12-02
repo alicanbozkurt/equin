@@ -11,7 +11,18 @@ export {
   PG_SOCKET_DIR,
   PG_USER,
   pgPostmasterPidFile,
+  PG_BASE_DATABASE,
+  PG_MAJOR,
+  dataDirName,
+  ensureSymlinks,
+  postmasterPidFileOf,
+  readClusterMajor,
+  resolveClusterDir,
+  serverMajor,
+  takeClusterLifecycleLock,
+  writeClusterPointer,
   type ClusterDir,
+  type ClusterLifecycleLock,
 } from "../shared";
 
 // Server side has nothing to register — the embedded PG cluster is owned

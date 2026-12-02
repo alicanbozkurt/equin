@@ -27716,15 +27716,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 203 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+    - Imported by: 204 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×59
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
       - `page` ×14
       - `debug` ×12
+      - `database` ×9
       - `active-data` ×8
-      - `database` ×8
       - `primitives` ×4
       - `build` ×3
       - `network` ×3
@@ -27840,6 +27840,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `database/admin`
+          - `database/embedded/major-upgrade`
           - `framework/cli/release`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `server/internal/bin.ts` (debt)
@@ -27858,6 +27859,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/deps.defineDep`
               - `infra/deps/package-copy.npmPackageCopy`
             - Exports (values): `pgClientPrevious`
+          - Cross-plugin:
+            - Imported by: `database/embedded/major-upgrade`
         - **`publish-watch`** — Watches the daily Build and Publish workflow of equinai/pg-client-embedded on GitHub (GitHubEvents.Watch): a failed publish of the @equin/pg-client-* packages client-tools vendors files a github-run-failed report — the next Postgres upgrade would have nothing to pin.
           - Server:
             - Contributes: `github-events.watch` "equinai/pg-client-embedded build-and-publish.yml"
@@ -27889,6 +27892,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database`
           - `database/admin`
           - `database/db-test-fixture`
+          - `database/embedded/major-upgrade`
           - `database/lock-watch`
           - `database/query-deadline`
           - `infra/events-test`
@@ -28176,27 +28180,41 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`embedded`** — Embedded Postgres binaries for the gateway-owned cluster. Provides shared connection constants used by every worktree backend.
       - Cross-plugin:
         - Imported by:
+          - `database/embedded/major-upgrade`
           - `database/pgbouncer`
           - `database/query-deadline`
           - `debug/sentinel`
           - `framework/cli/build`
+          - `framework/cli/db`
           - `infra/launcher`
           - `infra/paths/root-migration`
       - Exemptions:
-        - Exempts itself from: `boundaries/no-platform-api` — `shared/internal/paths.ts`, `shared/internal/cluster-dir.ts`, `shared/internal/lifecycle-lock.ts` (debt)
+        - Exempts itself from: `boundaries/no-platform-api` — `shared/internal/paths.ts`, `shared/internal/cluster-dir.ts`, `shared/internal/lifecycle-lock.ts`, `shared/internal/server-binaries.ts` (debt)
       - Server:
-        - Exports (types): `ClusterDir`
+        - Exports (types):
+          - `ClusterDir`
+          - `ClusterLifecycleLock`
         - Exports (values):
           - `clusterDir`
           - `clusterMajor`
+          - `dataDirName`
+          - `ensureSymlinks`
           - `MAX_CONNECTIONS`
+          - `PG_BASE_DATABASE`
           - `PG_DIR`
           - `PG_LOG_FILE`
+          - `PG_MAJOR`
           - `PG_PORT`
           - `PG_SERVICE_NAME`
           - `PG_SOCKET_DIR`
           - `PG_USER`
           - `pgPostmasterPidFile`
+          - `postmasterPidFileOf`
+          - `readClusterMajor`
+          - `resolveClusterDir`
+          - `serverMajor`
+          - `takeClusterLifecycleLock`
+          - `writeClusterPointer`
       - Shared:
         - Exports (types):
           - `ClusterDir`
@@ -28213,6 +28231,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `clusterMajor`
           - `clusterServerSettings`
           - `dataDirName`
+          - `ensureSymlinks`
           - `IDLE_IN_TRANSACTION_TIMEOUT_MS`
           - `lifecycleLockBusyMessage`
           - `MAX_CONNECTIONS`
@@ -28231,6 +28250,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readClusterMajor`
           - `resolveClusterDir`
           - `RETIRED_CLUSTER_SETTINGS`
+          - `serverMajor`
           - `sharedBuffersBytes`
           - `takeClusterLifecycleLock`
           - `writeClusterPointer`
@@ -28243,6 +28263,79 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `postgresBinaries`
               - `postgresBinariesPrevious`
+          - Cross-plugin:
+            - Imported by: `database/embedded/major-upgrade`
+        - **`major-upgrade`** — The pg-major-upgrade-failed report kind: filed through the report outbox by whatever ran the PostgreSQL major upgrader when its window failed and rolled back (still on the old major, or down when the rollback could not start it) or the upgrade is blocked.
+          - Server:
+            - Contributes: `report-kind` "pg-major-upgrade-failed"
+            - Uses: `reports.ReportKind`
+          - Core:
+            - Uses: `framework/tooling/collected-dir.defineCollectedDir`
+            - Exports (types):
+              - `CopyMode`
+              - `FailureMark`
+              - `FixupSession`
+              - `MajorUpgradeFixup`
+              - `PgMajorUpgradeFailed`
+              - `PlanFacts`
+              - `Recovery`
+              - `UpgradePlan`
+              - `UpgradeStatus`
+              - `UpgradeStep`
+            - Exports (values):
+              - `cloneSpaceNeeded`
+              - `COMMIT_STEP`
+              - `copySpaceNeeded`
+              - `defineMajorUpgradeFixup`
+              - `describeDowntime`
+              - `describeUpgradeFailure`
+              - `estimateWindowSeconds`
+              - `FailureMarkSchema`
+              - `fixupsFor`
+              - `formatBytes`
+              - `isBeforeCommit`
+              - `isMajorUpgradeFixup`
+              - `MAX_WINDOW_ATTEMPTS`
+              - `OLD_DIR_RETENTION_MS`
+              - `PG_MAJOR_UPGRADE_FAILED_KIND`
+              - `pgMajorUpgradeFailedReport`
+              - `PgMajorUpgradeFailedSchema`
+              - `planMajorUpgrade`
+              - `recoveryFor`
+              - `UPGRADE_STEPS`
+              - `UpgradeStatusSchema`
+          - Cross-plugin:
+            - Imported by: `framework/cli/db`
+          - Exemptions:
+            - Exempts itself from: `imperative-create-table-allowlisted` — `machine/internal/upgrade.test.ts` (sanctioned)
+          - Machine:
+            - Exports (types):
+              - `CheckOutcome`
+              - `ClusterControl`
+              - `PlannedUpgrade`
+              - `ResolvedSides`
+              - `ResolveSides`
+              - `RevertOutcome`
+              - `UpgradeHost`
+              - `UpgradeOptions`
+              - `UpgradeOutcome`
+              - `UpgradeSide`
+              - `WindowOutcome`
+            - Exports (values):
+              - `analyzeAfterUpgrade`
+              - `checkUpgrade`
+              - `declaredFixups`
+              - `gatewayControl`
+              - `migratingReason`
+              - `planUpgrade`
+              - `readStatus`
+              - `resolveDeclaredSides`
+              - `retryUpgrade`
+              - `revertUpgrade`
+              - `runUpgrade`
+              - `sweepRetainedDirs`
+              - `upgradePaths`
+            - Register: `defineJob('major-upgrade.old-dir-retention')`
     - **`fork`** — Durable, self-healing worktree DB fork: a graphile job that forks the base DB per worktree (idempotent, atomic), plus a scheduled sweep of orphaned temp forks.
       - Server:
         - Contributes:
@@ -28518,6 +28611,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `blocking-fs/sync-named` — `core/internal/drizzle-stage.ts`, `core/internal/schema-snapshot.ts` (sanctioned)
           - `sql-writes:fit:hand-written` — `server/internal/runner.ts`, `server/internal/layer-stamp.ts` (sanctioned)
         - Exempted by:
+          - `database/embedded/major-upgrade` (0 debt)
           - `database/migrations` (0 debt)
           - `database/table-mirror/replica` (0 debt)
           - `framework/cli/migrations` (0 debt)
@@ -28597,6 +28691,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `database`
           - `database/admin`
+          - `database/embedded/major-upgrade`
           - `database/query-deadline`
           - `infra/launcher`
           - `infra/paths/root-migration`
@@ -28799,8 +28894,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `toMapper`
     - **`sql-rows`** — Parsed raw-SQL row reads: queryRows / executeRows parse every row against a zod schema and throw a SqlRowError naming the column, the value and its Postgres type OID — closing the pool.query<T>() assertion hole.
       - Cross-plugin:
-        - Imported by: 65 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
-          - `database` ×18
+        - Imported by: 66 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
+          - `database` ×19
           - `apps` ×11
           - `debug` ×7
           - `tasks` ×7
@@ -36030,9 +36125,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/layout-harness`
               - `release`
               - `upstream`
-        - **`db`** — `./equin db` — worktree database operations; today just `db fork`, which gives a hand-made `git worktree add` checkout the DB fork it never got.
+        - **`db`** — `./equin db` — database operations: `db fork`, which gives a hand-made `git worktree add` checkout the DB fork it never got, and `db upgrade`, which moves the machine's embedded cluster to the PostgreSQL major main declares.
           - Cli:
-            - Uses: `framework/server-core.installDeclaredListEntries`
+            - Uses:
+              - `framework/server-core.installDeclaredListEntries`
+              - `infra/jobs/supervised-job.cliExecContext`
         - **`deploy`** — `./equin deploy converge|ship|restart|check-edge` — converge a host to serve a composition (run user, dirs, env, Caddy, systemd, firewall), ship release bundles to it behind a health gate, restart its installed service behind the same gate, and check a live site's caches against the code.
         - **`doctor`** — The prerequisite doctor: doctor.sh names every missing prerequisite (Xcode CLT/git, mise active, the locked toolchain) in one run, with its fix, and advises on Claude Code (installed and signed in) without failing on it. Run as `mise run doctor` and at the end of every `mise install`; assertPrerequisites() runs it as the first step of `start` and `build`.
           - Cross-plugin:
@@ -37136,7 +37233,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database/admin` (4 debt)
               - `database/client-tools` (1 debt)
               - `database/connection` (2 debt)
-              - `database/embedded` (3 debt)
+              - `database/embedded` (4 debt)
               - `database/migrations` (7 debt)
               - `database/pgbouncer` (1 debt)
               - `database/query` (1 debt)
@@ -37898,6 +37995,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`collected-dir`** — Generic loader for build-time collected-dir registries (loadCollectedDir).
           - Cross-plugin:
             - Imported by:
+              - `database/embedded/major-upgrade`
               - `framework/central-core`
               - `framework/cli`
               - `framework/cli/build/build-steps`
@@ -40598,12 +40696,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 45 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
+        - Imported by: 46 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
           - `infra` ×17
           - `framework` ×6
           - `apps` ×5
+          - `database` ×4
           - `companions` ×3
-          - `database` ×3
           - `conversations` ×2
           - `installer` ×2
           - `integrations` ×2
@@ -40908,6 +41006,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `database/client-tools/binaries`
               - `database/embedded/binaries`
+              - `database/embedded/major-upgrade`
               - `database/pgbouncer/binary`
         - **`playwright-browser`** — The playwright-browser installer kind of infra/deps: playwrightBrowser({ browser: "chromium" }) (its deps barrel) declares the browser build the workspace's playwright-core pins — identity = that version (resolved through this plugin's module graph) plus the platform — installed by the workspace's own playwright CLI with PLAYWRIGHT_BROWSERS_PATH = the install's env/, which then records the headed and headless-shell executables as Playwright reports them in env/executables.json (what isIntact checks); launchChromium(ready, opts) launches the recorded binary for the mode.
           - Core:
@@ -43287,13 +43386,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 107 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+        - Imported by: 108 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
           - `apps` ×31
           - `conversations` ×19
           - `infra` ×16
           - `debug` ×13
           - `tasks` ×12
-          - `database` ×4
+          - `database` ×5
           - `page` ×3
           - `backup`
           - `build`
@@ -43551,8 +43650,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `takeRunErrorPath`
               - `writeRunErrorSync`
           - Cross-plugin:
-            - Imported by: 38 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
-              - `framework` ×11
+            - Imported by: 39 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
+              - `framework` ×12
               - `infra` ×8
               - `apps` ×5
               - `build` ×3
@@ -43853,7 +43952,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `renderGatewayPortRecord`
               - `servedGatewayPort`
           - Cross-plugin:
-            - Imported by: 41 plugins — full list in [`plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md)
+            - Imported by: 42 plugins — full list in [`plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md)
               - `debug` ×7
               - `framework` ×7
               - `apps` ×6
@@ -43864,6 +43963,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `companions` ×2
               - `integrations` ×2
               - `primitives` ×2
+              - `database/embedded/major-upgrade`
               - `map/google`
               - `reports/live-state-stale-drop`
               - `tasks/proposals`
@@ -44252,15 +44352,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 94 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+        - Imported by: 95 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
           - `framework` ×18
           - `apps` ×15
           - `debug` ×12
           - `infra` ×12
           - `conversations` ×7
           - `build` ×6
+          - `database` ×4
           - `tasks` ×4
-          - `database` ×3
           - `plugin-meta` ×3
           - `primitives` ×3
           - `companions` ×2
@@ -45366,11 +45466,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `spawnToFile`
           - `watchChildKills`
       - Cross-plugin:
-        - Imported by: 117 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
+        - Imported by: 119 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
           - `infra` ×35
           - `framework` ×33
           - `apps` ×11
-          - `database` ×5
+          - `database` ×7
           - `debug` ×5
           - `build` ×2
           - `code-explorer` ×2
@@ -45807,6 +45907,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `build/serve-composition`
+              - `database/embedded/major-upgrade`
               - `debug/worktree-cleanup`
               - `framework/cli/db`
               - `framework/cli/push/test-gate`
@@ -48910,14 +49011,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 96 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 97 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×25
           - `apps` ×16
           - `debug` ×14
           - `framework` ×13
           - `conversations` ×6
+          - `database` ×4
           - `packages` ×4
-          - `database` ×3
           - `network` ×3
           - `integrations` ×2
           - `tasks` ×2
@@ -48989,11 +49090,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `holdParentLifeline`
           - `waitForFlock`
       - Cross-plugin:
-        - Imported by: 33 plugins — full list in [`plugins/packages/plugins/flock/REFERENCE.md`](../plugins/packages/plugins/flock/REFERENCE.md)
+        - Imported by: 34 plugins — full list in [`plugins/packages/plugins/flock/REFERENCE.md`](../plugins/packages/plugins/flock/REFERENCE.md)
           - `infra` ×13
           - `framework` ×8
           - `packages` ×4
-          - `database` ×2
+          - `database` ×3
           - `apps/chord/song-index`
           - `config_v2`
           - `debug/browser-recordings/writer`
@@ -50011,7 +50112,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 204 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+        - Imported by: 205 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
           - `infra` ×60
           - `framework` ×33
           - `apps` ×19
@@ -50019,8 +50120,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations` ×13
           - `backup` ×11
           - `build` ×7
+          - `database` ×7
           - `packages` ×7
-          - `database` ×6
           - `plugin-meta` ×5
           - `reports` ×4
           - `integrations` ×3
@@ -61387,13 +61488,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
-        - Imported by: 85 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
+        - Imported by: 86 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
           - `debug` ×15
           - `apps` ×13
           - `infra` ×13
+          - `database` ×7
           - `framework` ×7
           - `conversations` ×6
-          - `database` ×6
           - `network` ×4
           - `plugin-meta` ×3
           - `build` ×2
@@ -65897,14 +65998,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewCode`
       - `versionSkewExplains`
   - Cross-plugin:
-    - Imported by: 100 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+    - Imported by: 101 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×34
       - `debug` ×23
       - `conversations` ×7
       - `infra` ×7
       - `apps` ×6
+      - `database` ×5
       - `build` ×4
-      - `database` ×4
       - `framework` ×3
       - `tasks` ×2
       - `active-data/report`
@@ -66603,8 +66704,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `OutboxEntrySchema`
               - `repositoryOf`
           - Cross-plugin:
-            - Imported by: 21 plugins — full list in [`plugins/reports/plugins/outbox/plugins/file/REFERENCE.md`](../plugins/reports/plugins/outbox/plugins/file/REFERENCE.md)
-              - `framework` ×6
+            - Imported by: 22 plugins — full list in [`plugins/reports/plugins/outbox/plugins/file/REFERENCE.md`](../plugins/reports/plugins/outbox/plugins/file/REFERENCE.md)
+              - `framework` ×7
               - `infra` ×5
               - `debug` ×3
               - `reports` ×2

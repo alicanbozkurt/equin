@@ -25,8 +25,13 @@ import { ensureDep } from "@plugins/infra/plugins/deps/deps";
 import { cliExecContext } from "@plugins/infra/plugins/jobs/plugins/supervised-job/cli";
 import { packageCopyDir } from "@plugins/infra/plugins/deps/plugins/package-copy/deps";
 import { postgresBinaries } from "@plugins/database/plugins/embedded/plugins/binaries/deps";
-import { PG_MAJOR, PG_PORT, PG_USER } from "../shared";
-import { ensureSymlinks, serverMajor } from "./server-binaries";
+import {
+  ensureSymlinks,
+  PG_MAJOR,
+  PG_PORT,
+  PG_USER,
+  serverMajor,
+} from "../shared";
 
 const READY_TIMEOUT_SEC = 30;
 
@@ -47,8 +52,8 @@ async function main(): Promise<void> {
     log: (line) => console.log(`smoke: ${line}`),
   });
   const binDir = join(packageCopyDir(ready), "native", "bin");
-  ensureSymlinks(binDir);
-  const major = serverMajor(binDir);
+  await ensureSymlinks(binDir);
+  const major = await serverMajor(binDir);
   if (major !== PG_MAJOR) {
     throw new Error(
       `smoke: ${postgresBinaries.id} is PostgreSQL ${major}, but the cluster is PostgreSQL ${PG_MAJOR}: ` +

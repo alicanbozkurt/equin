@@ -7,6 +7,7 @@ export default [
       "shared/internal/paths.ts",
       "shared/internal/cluster-dir.ts",
       "shared/internal/lifecycle-lock.ts",
+      "shared/internal/server-binaries.ts",
     ],
     kind: "debt",
     task: "task-1792338443-riwqev",

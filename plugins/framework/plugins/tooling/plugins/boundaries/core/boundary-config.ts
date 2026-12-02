@@ -168,6 +168,11 @@ export default defineBoundaries({
     // webview like `web`, but outside the app — no slots, no live state, no
     // endpoints. It reaches `core` only (the protocol it draws).
     "standalone-page": ["core"],
+    // Per-database SQL a plugin needs run after a Postgres major upgrade
+    // (`database/embedded/major-upgrade`'s `defineMajorUpgradeFixup`): plain
+    // statements over a session the upgrader hands it, typed by that plugin's
+    // `core` and naming its own tables from its own `core`.
+    "pg-upgrade-fixup": ["core"],
   },
 
   // Which folders may import a platform API (a Node builtin, `bun`, `pg`,
@@ -211,6 +216,8 @@ export default defineBoundaries({
     "build-step": "allowed",
     // Runs in a webview, like `web`.
     "standalone-page": "forbidden",
+    // Statements only: the upgrader owns the connection it runs them on.
+    "pg-upgrade-fixup": "forbidden",
   },
 
   runtimeExceptions: [

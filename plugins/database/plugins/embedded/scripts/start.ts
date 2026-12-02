@@ -68,8 +68,10 @@ import {
   clusterLogSettings,
   clusterServerSettings,
   pendingServerSettings,
+  ensureSymlinks,
+  serverMajor,
 } from "../shared";
-import { ensureSymlinks, serverMajor } from "./server-binaries";
+
 import { totalmem } from "node:os";
 
 /**
@@ -207,8 +209,11 @@ async function markReattachedGood(clusterMajor: number): Promise<void> {
  * declared major never initdb an EMPTY cluster beside the real one: a major
  * upgrade is a deliberate migration that moves the pointer.
  */
-function assertBinariesMajor(binDir: string, cluster: Cluster): void {
-  const major = serverMajor(binDir);
+async function assertBinariesMajor(
+  binDir: string,
+  cluster: Cluster,
+): Promise<void> {
+  const major = await serverMajor(binDir);
   if (major !== cluster.major) {
     throw new Error(
       `pg: the server binaries at ${binDir} are PostgreSQL ${major}, but this cluster is PostgreSQL ${cluster.major} (${cluster.dataDir}). ` +
@@ -568,8 +573,8 @@ async function ensureClusterState(): Promise<void> {
 async function freshStart(cluster: Cluster): Promise<void> {
   preparePostmasterLog();
   await runOnBinaries(cluster.major, async (binDir) => {
-    ensureSymlinks(binDir);
-    assertBinariesMajor(binDir, cluster);
+    await ensureSymlinks(binDir);
+    await assertBinariesMajor(binDir, cluster);
     await startPostmaster(binDir, cluster);
   });
 }

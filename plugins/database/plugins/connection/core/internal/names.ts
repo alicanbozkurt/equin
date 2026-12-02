@@ -83,6 +83,12 @@ export const DB_POOL_NAMES = [
    * every start the gateway's supervisor runs, reattach included.
    */
   "cluster-start",
+  /**
+   * A Postgres major upgrade's sessions on the upgraded cluster
+   * (`database/embedded/major-upgrade`): its per-database fixups, one session
+   * per database while the backends are held.
+   */
+  "major-upgrade",
 ] as const;
 
 export type DbPoolName = (typeof DB_POOL_NAMES)[number];

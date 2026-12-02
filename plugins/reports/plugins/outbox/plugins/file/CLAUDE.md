@@ -49,8 +49,8 @@ is documented in the parent's CLAUDE.md.
     - `OutboxEntrySchema`
     - `repositoryOf`
 - Cross-plugin:
-  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `framework` ×6
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `framework` ×7
     - `infra` ×5
     - `debug` ×3
     - `reports` ×2

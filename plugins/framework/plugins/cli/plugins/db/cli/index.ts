@@ -6,16 +6,15 @@ import { defineCliCommand } from "@plugins/framework/plugins/cli/core";
  * `./equin db` printing its own help rather than doing something is a
  * property of the shape, not of a runtime check.
  *
- * One subcommand today. It stays a group because the verb it reserves is
- * "worktree database operations", and the next one (drop, list, backup — the
- * operations `database/plugins/admin/server` already exports) is a file beside
- * `fork.ts` plus a line here. `fork --replace` is the supported way back for a
- * worktree database the migrations on disk can no longer apply to (the
- * runner names it when it refuses to boot).
+ * `fork --replace` is the supported way back for a worktree database the
+ * migrations on disk can no longer apply to (the runner names it when it
+ * refuses to boot). `upgrade` moves the machine's embedded cluster to the
+ * PostgreSQL major main declares (`database/embedded/major-upgrade`).
  */
 export default defineCliCommand({
   name: "db",
-  description: "Worktree database operations",
+  description:
+    "Database operations: worktree forks, the cluster's major upgrade",
   subcommands: [
     defineCliCommand<[string | undefined], { replace?: boolean }>({
       name: "fork",
@@ -41,6 +40,38 @@ export default defineCliCommand({
         },
       ],
       run: () => import("./fork"),
+    }),
+    defineCliCommand<
+      [],
+      { check?: boolean; retry?: boolean; revert?: boolean }
+    >({
+      name: "upgrade",
+      description:
+        "Move this machine's embedded Postgres cluster to the major main " +
+        "declares (pg_upgrade). Without a flag it runs NOW: equin is offline " +
+        "for the window it prints first (a few seconds per database). Does " +
+        "nothing when the cluster is already on that major.",
+      options: [
+        {
+          flags: "--check",
+          description:
+            "Print the plan and the expected downtime, and run pg_upgrade --check " +
+            "against the live cluster. No downtime; nothing is kept.",
+        },
+        {
+          flags: "--retry",
+          description:
+            "Clear a failed (or reverted) upgrade's mark, which stops automatic " +
+            "runs, and run the upgrade now.",
+        },
+        {
+          flags: "--revert",
+          description:
+            "Go back to the cluster the last upgrade started from (kept 30 days). " +
+            "Every write made since the upgrade is LOST.",
+        },
+      ],
+      run: () => import("./upgrade"),
     }),
   ],
 });

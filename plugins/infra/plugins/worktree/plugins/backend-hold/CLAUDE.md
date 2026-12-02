@@ -39,6 +39,7 @@ Callers: composition reset (`build/serve-composition`), namespace reclaim
 - Cross-plugin:
   - Imported by:
     - `build/serve-composition`
+    - `database/embedded/major-upgrade`
     - `debug/worktree-cleanup`
     - `framework/cli/db`
     - `framework/cli/push/test-gate`

@@ -3000,6 +3000,10 @@
       "name": "@equin/plugin-database-embedded-binaries",
       "version": "0.0.1",
     },
+    "plugins/database/plugins/embedded/plugins/major-upgrade": {
+      "name": "@equin/plugin-database-embedded-major-upgrade",
+      "version": "0.0.1",
+    },
     "plugins/database/plugins/fork": {
       "name": "@equin/plugin-database-fork",
       "version": "0.0.1",
@@ -10234,6 +10238,8 @@
     "@equin/plugin-database-embedded": ["@equin/plugin-database-embedded@workspace:plugins/database/plugins/embedded"],
 
     "@equin/plugin-database-embedded-binaries": ["@equin/plugin-database-embedded-binaries@workspace:plugins/database/plugins/embedded/plugins/binaries"],
+
+    "@equin/plugin-database-embedded-major-upgrade": ["@equin/plugin-database-embedded-major-upgrade@workspace:plugins/database/plugins/embedded/plugins/major-upgrade"],
 
     "@equin/plugin-database-fork": ["@equin/plugin-database-fork@workspace:plugins/database/plugins/fork"],
 

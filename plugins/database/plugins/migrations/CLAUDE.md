@@ -862,6 +862,7 @@ only agreement that matters.
     - `blocking-fs/sync-named` — `core/internal/drizzle-stage.ts`, `core/internal/schema-snapshot.ts` (sanctioned)
     - `sql-writes:fit:hand-written` — `server/internal/runner.ts`, `server/internal/layer-stamp.ts` (sanctioned)
   - Exempted by:
+    - `database/embedded/major-upgrade` (0 debt)
     - `database/migrations` (0 debt)
     - `database/table-mirror/replica` (0 debt)
     - `framework/cli/migrations` (0 debt)

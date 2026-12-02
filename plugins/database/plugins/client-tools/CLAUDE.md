@@ -34,6 +34,7 @@ This plugin ships:
 - Cross-plugin:
   - Imported by:
     - `database/admin`
+    - `database/embedded/major-upgrade`
     - `framework/cli/release`
 - Exemptions:
   - Exempts itself from: `boundaries/no-platform-api` — `server/internal/bin.ts` (debt)

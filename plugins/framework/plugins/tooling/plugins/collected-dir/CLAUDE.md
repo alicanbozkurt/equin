@@ -53,6 +53,7 @@ relative specifier inside this leaf would resolve against the wrong module.
 - Description: Generic loader for build-time collected-dir registries (loadCollectedDir).
 - Cross-plugin:
   - Imported by:
+    - `database/embedded/major-upgrade`
     - `framework/central-core`
     - `framework/cli`
     - `framework/cli/build/build-steps`

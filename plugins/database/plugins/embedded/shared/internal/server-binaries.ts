@@ -1,24 +1,25 @@
-// The server binaries' own facts, shared by the start script and the smoke
-// test (`smoke.ts`): their major version and the library aliases they load.
-import { symlinkSync } from "node:fs";
+// The server binaries' own facts, shared by the start script, the smoke test
+// (`smoke.ts`) and the major upgrade (`major-upgrade`): their major version and
+// the library aliases they load.
+import { symlink } from "node:fs/promises";
 import {
-  existsSync,
-  lstatSync,
-  readFileSync,
+  exists,
+  lstat,
+  readFile,
 } from "@plugins/packages/plugins/timed-fs/core";
 import { basename, dirname, join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 
 /** The major version of the server at `binDir`, as `postgres --version` says. */
-export function serverMajor(binDir: string): number {
-  const result = spawnSync(join(binDir, "postgres"), ["--version"], {
-    encoding: "utf8",
+export async function serverMajor(binDir: string): Promise<number> {
+  const postgres = join(binDir, "postgres");
+  const result = await spawnCaptured([postgres, "--version"], {
+    timeoutMs: 30_000,
   });
-  if (result.error) throw result.error;
   const m = /\(PostgreSQL\) (\d+)/.exec(result.stdout);
-  if (result.status !== 0 || m === null) {
+  if (result.exitCode !== 0 || m === null) {
     throw new Error(
-      `pg: \`${join(binDir, "postgres")} --version\` did not name a version (exit ${result.status}): ${result.stdout}${result.stderr}`,
+      `pg: \`${postgres} --version\` did not name a version (${result.ended}): ${result.stdout}${result.stderr}`,
     );
   }
   return Number(m[1]);
@@ -40,10 +41,10 @@ export function serverMajor(binDir: string): number {
  * a missing-shared-library error naming a file nobody ever asked for; here we can
  * still name the real cause.
  */
-export function ensureSymlinks(binDir: string): void {
+export async function ensureSymlinks(binDir: string): Promise<void> {
   const pkgRoot = dirname(dirname(binDir)); // native/bin -> package root
   const manifestPath = join(pkgRoot, "native", "pg-symlinks.json");
-  if (!existsSync(manifestPath)) {
+  if (!(await exists(manifestPath))) {
     throw new Error(
       [
         `pg: symlink manifest not found at ${manifestPath}`,
@@ -59,17 +60,17 @@ export function ensureSymlinks(binDir: string): void {
   }
 
   const entries: Array<{ source: string; target: string }> = JSON.parse(
-    readFileSync(manifestPath, "utf-8"),
+    await readFile(manifestPath, "utf-8"),
   );
   for (const { source, target } of entries) {
     const linkPath = join(pkgRoot, target);
     try {
-      lstatSync(linkPath);
+      await lstat(linkPath);
       continue; // already exists
       // eslint-disable-next-line promise-safety/no-bare-catch
     } catch {}
     try {
-      symlinkSync(basename(source), linkPath);
+      await symlink(basename(source), linkPath);
     } catch (err: any) {
       if (err.code !== "EEXIST") throw err;
     }

@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-database-embedded-major-upgrade",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The PostgreSQL major upgrader: moves the embedded cluster's data dir to the major main declares (data-pg<from> → data-pg<to>) with pg_upgrade --swap on a parallel copy-on-write clone, the old data dir never modified and kept 30 days as the rollback; the pure plan (current / blocked / upgrade, space check, downtime estimate from the database count), the live pre-check, the window with its rollback, interrupted-window recovery, the failure mark and the pg-major-upgrade-failed report, the per-database fixups other plugins declare in pg-upgrade-fixup/, revert, and the retention job."
+}

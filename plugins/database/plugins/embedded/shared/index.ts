@@ -42,3 +42,4 @@ export {
   sharedBuffersBytes,
   type PendingServerSetting,
 } from "./internal/server-settings";
+export { ensureSymlinks, serverMajor } from "./internal/server-binaries";
