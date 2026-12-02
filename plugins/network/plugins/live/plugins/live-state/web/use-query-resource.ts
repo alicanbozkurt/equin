@@ -49,6 +49,25 @@ export interface ResourcePaging {
   growing: boolean;
   /** Load the next page (or grow the window by one). */
   loadMore: () => void;
+  /**
+   * Load at least `rows` more in one step — one page sized to them (never
+   * under a step, never past the read's `maxLimit`) — for a reader that knows
+   * how far it has to go (to a row before the loaded ones it was sent to), so
+   * it asks once instead of chaining a page per step. `rows` is a positive
+   * integer (anything else throws). A separate method from `loadMore`, which
+   * takes nothing, so a `loadMore` passed as a click handler can never be
+   * handed an event as its row count.
+   */
+  loadRows: (rows: number) => void;
+}
+
+/** `rows` for `loadRows`: a positive integer, or a loud failure. */
+export function assertRowCount(rows: number): void {
+  if (!Number.isInteger(rows) || rows < 1) {
+    throw new Error(
+      `loadRows(${String(rows)}): rows must be a positive integer`,
+    );
+  }
 }
 
 /**

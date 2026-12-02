@@ -1674,6 +1674,7 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `FieldPresentation.Register` ×43
     - `ClientFields.Resolve` ×4
   - Uses:
+    - `network/live/live-state.assertRowCount`
     - `network/live/live-state.LoadWait`
     - `network/live/live-state.PagedResourceResult`
     - `network/live/live-state.ResourceDerivation`

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  assertRowCount,
   useResources,
   type LoadWait,
   type PagedResourceResult,
@@ -164,6 +165,8 @@ export type LivePagesResult<Row, C extends string = string> =
       /** A `loadMore()` is in flight; the rows shown are the previous ones. */
       growing: boolean;
       loadMore: () => void;
+      /** See `ResourcePaging.loadRows`. */
+      loadRows: (rows: number) => void;
       /** The last page is full and cannot be paged past (an over-long sort key). */
       truncated: false | { reason: PagesTruncation };
       pageErrors: readonly LivePageError<C>[];
@@ -500,6 +503,7 @@ function listResultOf<Row>(read: PagesRead<Row>): PagedResourceResult<Row> {
         canGrow: pages.canGrow,
         growing: pages.growing,
         loadMore: pages.loadMore,
+        loadRows: pages.loadRows,
       };
     }
   }
@@ -892,18 +896,18 @@ function usePages<Row, Q, P extends Record<string, string>>(
 
   // Pages past the last page of the plan this render read — a no-op if it
   // moved on since.
-  const loadMore = useCallback(() => {
-    setHook((prev) => {
+  const loadRows = useCallback(
+    (rows: number) => {
+      assertRowCount(rows);
+      setHook((prev) => {
       if (prev.current === null || prev.current !== readCurrent) return prev;
       const plan = prev.current;
       const observe = observeIn(plan);
-      if (
-        capped &&
-        !fits(assemble(plan.state, observe).entries.length, limits)
-      ) {
-        return prev;
-      }
-      const next = loadMorePages(plan.state, observe, limits);
+        const held = assemble(plan.state, observe).entries.length;
+        if (capped && !fits(held, limits)) return prev;
+        // A capped read never asks past `maxLimit` rows in all.
+        const asked = capped ? Math.min(rows, limits.maxLimit - held) : rows;
+        const next = loadMorePages(plan.state, observe, limits, asked);
       if (next === plan.state) return prev;
       // The reader asked for more rows and a page is on its way: what lands
       // answers the reader, not a loop. Only a page that will load is marked —
@@ -911,8 +915,14 @@ function usePages<Row, Q, P extends Record<string, string>>(
       // updater React may run twice.
       markLoadMore();
       return { ...prev, current: { ...plan, state: next } };
-    });
-  }, [readCurrent, observeIn, limits, capped]);
+      });
+    },
+    [readCurrent, observeIn, limits, capped],
+  );
+  const loadMore = useCallback(
+    () => loadRows(limits.step),
+    [loadRows, limits.step],
+  );
 
   const { result, segments } = useMemo((): {
     result: LivePagesResult<Row>;
@@ -993,6 +1003,7 @@ function usePages<Row, Q, P extends Record<string, string>>(
           !handoff && a.canGrow && (!capped || fits(rows.length, limits)),
         growing: !handoff && a.growing,
         loadMore,
+        loadRows,
         truncated:
           !handoff && a.truncated !== null ? { reason: a.truncated } : false,
         pageErrors,
@@ -1007,6 +1018,7 @@ function usePages<Row, Q, P extends Record<string, string>>(
     read,
     observeIn,
     loadMore,
+    loadRows,
     capped,
     limits,
     patches,

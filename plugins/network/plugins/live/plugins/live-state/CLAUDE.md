@@ -931,6 +931,7 @@ Pinned by `on-screen-pending.test.tsx`.
     - `WindowResourceDescriptor`
     - `WindowSelector`
   - Exports (values):
+    - `assertRowCount`
     - `cachedQuery`
     - `combineResources`
     - `describeUnansweredTrail`

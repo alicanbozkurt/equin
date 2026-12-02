@@ -209,6 +209,49 @@ describe("page plan — loadMore is a split of the last page", () => {
     }
   });
 
+  test("loadMore with rows asks for them in one page, and the page past it keeps them all", () => {
+    const limits: PageLimits = { step: 2, maxLimit: 20, staleRows: 1_000_000 };
+    const server = new Server(range(0, 30));
+    let { plan } = settle(server, startPages(limits), MEASURING, limits);
+    // The reader needs 7 more rows: one page of 7, not four of a step.
+    plan = settle(
+      server,
+      loadMore(plan, server.observe, limits, 7),
+      MEASURING,
+      limits,
+    ).plan;
+    const cut = Server.keyOf(server.rows[1]!);
+    expect(pagesOf(plan)).toEqual([
+      { after: null, until: cut, limit: 4 },
+      { after: cut, until: null, limit: 7 },
+    ]);
+    expect(ids(server, plan)).toEqual(truth(server, 9));
+
+    // Paged past, the 7-row page keeps its rows with a step of headroom:
+    // not full, so never overflow-split into step-sized pieces.
+    plan = settle(
+      server,
+      loadMore(plan, server.observe, limits),
+      MEASURING,
+      limits,
+    ).plan;
+    const cut2 = Server.keyOf(server.rows[8]!);
+    expect(pagesOf(plan)).toEqual([
+      { after: null, until: cut, limit: 4 },
+      { after: cut, until: cut2, limit: 9 },
+      { after: cut2, until: null, limit: 2 },
+    ]);
+    expect(ids(server, plan)).toEqual(truth(server, 11));
+
+    // Never under a step, never past maxLimit.
+    expect(
+      pagesOf(loadMore(plan, server.observe, limits, 1)).at(-1)!.limit,
+    ).toBe(2);
+    expect(
+      pagesOf(loadMore(plan, server.observe, limits, 500)).at(-1)!.limit,
+    ).toBe(20);
+  });
+
   test("a last page that comes back empty merges into its predecessor", () => {
     const server = new Server(range(0, 2));
     let { plan } = settle(server, startPages(LIMITS));

@@ -42,6 +42,12 @@ import {
   type TranscriptEventRow,
 } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/core";
 
+/**
+ * The most events one request toward a window's opening prompt brings: one
+ * landing mounts them all in one commit (~1.1 ms a row measured, 2026-12-02).
+ */
+const OPENING_GAP_ROWS = 300;
+
 /** The anchor's change key while seeking: constant, so nothing is anchored. */
 const SEEKING = Symbol("seeking");
 
@@ -50,6 +56,8 @@ interface OpeningPrompt {
   event: JsonlEvent;
   /** Its row id — the one its own row carries once older events load it. */
   id: string;
+  /** Its seq: the window's `firstSeq` minus it is how many events lie between. */
+  seq: number;
 }
 
 const FOLD_LABEL: Record<ContextFoldPhase, string> = {
@@ -62,6 +70,7 @@ function EventSections({
   idOf,
   isNew,
   opening,
+  onOpeningScrolledPast,
   answeredBefore,
 }: {
   events: JsonlEvent[];
@@ -75,6 +84,8 @@ function EventSections({
    * prompt's own row, that row takes the same place and nothing remounts.
    */
   opening: OpeningPrompt | null;
+  /** The opening prompt's start was read scrolled past (or not). */
+  onOpeningScrolledPast: (id: string, past: boolean) => void;
   answeredBefore: boolean;
 }) {
   const items = useContextRuns(events, answeredBefore);
@@ -159,6 +170,7 @@ function EventSections({
           return (
             <TurnSection
               key={opening.id}
+              onScrolledPast={(past) => onOpeningScrolledPast(opening.id, past)}
               header={
                 <Arrival key={opening.id} arrived={false}>
                   <EventRow event={opening.event} beforeWindow />
@@ -201,6 +213,8 @@ export interface TranscriptOlder {
   /** Older events are loading. */
   growing: boolean;
   loadMore: () => void;
+  /** At least `rows` more events, in one page. */
+  loadRows: (rows: number) => void;
   /**
    * The agent had already answered before the first loaded event, so a fold of
    * harness context in the window is an update, never the session's opening.
@@ -309,7 +323,7 @@ function TranscriptViewInner({
     const first = visibleEvents[0];
     if (!lastPriorPrompt || !first || first.kind === "user-text") return null;
     const row = older?.prompts.find((r) => r.event === lastPriorPrompt);
-    return row ? { event: row.event, id: row.id } : null;
+    return row ? { event: row.event, id: row.id, seq: row.seq } : null;
   }, [lastPriorPrompt, visibleEvents, older?.prompts]);
 
   // Row identity: the caller's ids, else the event's position (a whole
@@ -377,16 +391,51 @@ function TranscriptViewInner({
   // (`deps`) — that is what keeps loading while the reader stays at the top.
   const topSentinel = useRef<HTMLDivElement>(null);
   const scrollRoot = useRef<HTMLElement | null>(null);
+  //
+  // A reader AT the prompt of a turn the window opens inside (a jump to it,
+  // or a scroll to the top) holds it as the anchor, so each page of that turn
+  // lands below it and the sentinel stays in view: the reader asked for the
+  // turn from its start, and the tail window can only reach it by loading
+  // every event between. That is asked once, sized to the gap, rather than
+  // chained a page at a time — each landing re-renders and lays out every
+  // row already drawn (a ~1,000-event turn: ~20 pages, 8.5 s of long tasks).
+  // Anywhere else (the prompt pinned over rows scrolled past) one page per
+  // approach, as before.
+  //
+  // One request is still one commit that mounts every row it brings (the
+  // transcript does not window its rows): a whole 725-event gap landing at
+  // once was one 835 ms task. So a request carries at most
+  // `OPENING_GAP_ROWS` and a longer gap goes in a few — still each sized to
+  // what is left of it, never a page per step.
+  const [openingAt, setOpeningAt] = useState<string | null>(null);
+  // What was read for one opening prompt says nothing about the next: a new
+  // section reports its own state once it is observed.
+  const [openingSeen, setOpeningSeen] = useState(opening?.id ?? null);
+  if ((opening?.id ?? null) !== openingSeen) {
+    setOpeningSeen(opening?.id ?? null);
+    setOpeningAt(null);
+  }
+  const onOpeningScrolledPast = useCallback(
+    (id: string, past: boolean) =>
+      setOpeningAt((at) => (past ? (at === id ? null : at) : id)),
+    [],
+  );
+  const gapToOpening =
+    opening !== null && openingAt === opening.id
+      ? Math.min(firstSeq - opening.seq, OPENING_GAP_ROWS)
+      : null;
   const canLoadOlder = !!older && older.canGrow && !older.growing;
   useInView(
     topSentinel,
     (entry) => {
-      if (entry.isIntersecting && canLoadOlder) older.loadMore();
+      if (!entry.isIntersecting || !canLoadOlder) return;
+      if (gapToOpening === null) older.loadMore();
+      else older.loadRows(gapToOpening);
     },
     {
       root: scrollRoot,
       rootMargin: "1500px 0px 0px 0px",
-      deps: [canLoadOlder, events.length],
+      deps: [canLoadOlder, events.length, gapToOpening],
     },
   );
 
@@ -446,6 +495,7 @@ function TranscriptViewInner({
                 idOf={idOf}
                 isNew={isNew}
                 opening={opening}
+                onOpeningScrolledPast={onOpeningScrolledPast}
                 answeredBefore={older?.answeredBefore ?? false}
               />
             )}

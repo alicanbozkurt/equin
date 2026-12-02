@@ -16,7 +16,7 @@ export {
   useLiveSocketKindOf,
   useLiveRecoveries,
 } from "./use-resource";
-export { useQueryResource } from "./use-query-resource";
+export { useQueryResource, assertRowCount } from "./use-query-resource";
 export type {
   QueryResourceOptions,
   PagedResourceResult,

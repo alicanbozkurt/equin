@@ -31,9 +31,16 @@ import { useTranscriptDrawn } from "./transcript-events-context";
 export function TurnSection({
   header,
   children,
+  onScrolledPast,
 }: {
   header: ReactNode;
   children?: ReactNode;
+  /**
+   * Told whether the prompt's start is scrolled past, each time that is read —
+   * for a section whose prompt lies before the window: while the reader sits
+   * at it, the transcript loads the rest of its turn in one page.
+   */
+  onScrolledPast?: (past: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -83,11 +90,12 @@ export function TurnSection({
     () => (root === null ? null : startRef.current),
     (entry) => {
       const bounds = entry.rootBounds;
-      setScrolledPast(
+      const past =
         !entry.isIntersecting &&
-          bounds !== null &&
-          entry.boundingClientRect.bottom <= bounds.top,
-      );
+        bounds !== null &&
+        entry.boundingClientRect.bottom <= bounds.top;
+      setScrolledPast(past);
+      onScrolledPast?.(past);
     },
     { root, deps: [root] },
   );

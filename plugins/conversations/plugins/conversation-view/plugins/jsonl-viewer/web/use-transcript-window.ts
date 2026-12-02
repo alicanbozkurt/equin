@@ -25,7 +25,10 @@ export interface TranscriptWindow {
   older: TranscriptOlder;
 }
 
-type Paging = Pick<TranscriptOlder, "canGrow" | "growing" | "loadMore">;
+type Paging = Pick<
+  TranscriptOlder,
+  "canGrow" | "growing" | "loadMore" | "loadRows"
+>;
 
 /** A paged read's handles — only its ready arm has any. */
 function pagingOf(rows: PagedResourceResult<TranscriptEventRow>): Paging {
@@ -34,7 +37,12 @@ function pagingOf(rows: PagedResourceResult<TranscriptEventRow>): Paging {
       return rows;
     case "loading":
     case "error":
-      return { canGrow: false, growing: false, loadMore: () => {} };
+      return {
+        canGrow: false,
+        growing: false,
+        loadMore: () => {},
+        loadRows: () => {},
+      };
   }
 }
 
@@ -65,6 +73,7 @@ export function transcriptWindowOf(
       canGrow: paging.canGrow,
       growing: paging.growing,
       loadMore: paging.loadMore,
+      loadRows: paging.loadRows,
       answeredBefore:
         firstAssistantSeq !== null && firstAssistantSeq < firstSeq,
       prompts: before,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { markLoadMore } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
 import { canonicalParams } from "@plugins/network/plugins/live/plugins/canonical-params/core";
 import {
+  assertRowCount,
   useResource,
   useResources,
   type PagedResourceResult,
@@ -1839,13 +1840,20 @@ function useCollection<Row, F, S extends string>(
   const base = shape?.base ?? null;
   const step = shape?.step ?? 0;
   const maxLimit = shape?.maxLimit ?? 0;
-  const loadMore = useCallback(() => {
-    const next = Math.min(limit + step, maxLimit);
-    if (base === null || next === limit) return;
-    // The reader asked for more rows: the rows landing answer it, not a loop.
-    markLoadMore();
-    setGrown({ base, from: limit, limit: next });
-  }, [base, limit, step, maxLimit, setGrown]);
+  const loadRows = useCallback(
+    (rows: number) => {
+      // An id set never grows (no step, `canGrow` false): nothing to load.
+      if (base === null) return;
+      assertRowCount(rows);
+      const next = Math.min(limit + Math.max(step, rows), maxLimit);
+      if (next === limit) return;
+      // The reader asked for more rows: the rows landing answer it, not a loop.
+      markLoadMore();
+      setGrown({ base, from: limit, limit: next });
+    },
+    [base, limit, step, maxLimit, setGrown],
+  );
+  const loadMore = useCallback(() => loadRows(step), [loadRows, step]);
   const list = useMemo((): LiveListResult<unknown> => {
     switch (current.status) {
       case "ready": {
@@ -1856,6 +1864,7 @@ function useCollection<Row, F, S extends string>(
           canGrow: data.length === limit && limit < maxLimit,
           growing: false,
           loadMore,
+          loadRows,
         };
       }
       case "loading":
@@ -1870,6 +1879,7 @@ function useCollection<Row, F, S extends string>(
             canGrow: false,
             growing: true,
             loadMore,
+            loadRows,
           };
         }
         return current as LiveListResult<unknown>;
@@ -1890,7 +1900,7 @@ function useCollection<Row, F, S extends string>(
         }
         return current as LiveListResult<unknown>;
     }
-  }, [growUnsettled, previous, current, limit, maxLimit, loadMore]);
+  }, [growUnsettled, previous, current, limit, maxLimit, loadMore, loadRows]);
 
   // An id set draws the writes predicted on its rows (`./row-overlay`): no
   // filter, so a row is only ever changed, never left out.

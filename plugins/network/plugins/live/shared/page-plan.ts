@@ -303,12 +303,24 @@ function split<R extends PageEntry>(
   appliedSeq: number,
   j: number,
   limits: PageLimits,
+  /** The new last page's limit, when the split pages past the end (`loadMore`'s `rows`). */
+  tailLimit: number = limits.step,
 ): PlanPage<R>[] {
   const source = pages[i]!.page;
   const { after, until } = source;
   const cut = entries[j]!.key!;
   const head: PlanPage<R> = {
-    page: { after, until: cut, limit: first(limits) },
+    // Headroom over the rows it keeps (as `merge` leaves it): a last page
+    // loaded larger than a step (`loadMore({ rows })`) keeps all its rows
+    // when it is paged past, instead of coming out full and overflow-split.
+    page: {
+      after,
+      until: cut,
+      limit: Math.min(
+        limits.maxLimit,
+        Math.max(first(limits), j + 1 + limits.step),
+      ),
+    },
     live: true,
     held: {
       kind: "rows",
@@ -326,7 +338,7 @@ function split<R extends PageEntry>(
     page: {
       after: cut,
       until,
-      limit: until === null ? limits.step : first(limits),
+      limit: until === null ? tailLimit : first(limits),
     },
     live: true,
     held: {
@@ -825,15 +837,18 @@ function winningPages<R extends PageEntry>(
 /**
  * Page past the last page (`loadMore()`): split the full last page at its
  * last cuttable row — `(a, k]` keeps the rows it showed (with headroom), and
- * `(k, ∞)` at one step is the new page. A released last page is re-subscribed
- * first (a stale page never pages: what it holds may be out of date). Nothing
- * otherwise, unless the last page is live, cleanly settled and full, and has
- * a row to cut at.
+ * `(k, ∞)` at one step is the new page — or at `rows`, when the reader knows
+ * how many more it needs (never under a step, never past `maxLimit`), so it
+ * asks once instead of chaining a page per step. A released last page is
+ * re-subscribed first (a stale page never pages: what it holds may be out of
+ * date). Nothing otherwise, unless the last page is live, cleanly settled and
+ * full, and has a row to cut at.
  */
 export function loadMore<R extends PageEntry, E extends Error>(
   plan: PagePlan<R>,
   observe: Observe<R, E>,
   limits: PageLimits,
+  rows: number = limits.step,
 ): PagePlan<R> {
   const K = plan.pages.length;
   const last = plan.pages[K - 1]!;
@@ -849,7 +864,16 @@ export function loadMore<R extends PageEntry, E extends Error>(
   const j = tailCut(entries);
   if (j === null) return plan;
   const appliedSeq = o.kind === "settled" ? o.appliedSeq : 0;
-  const pages = split(plan.pages, K - 1, entries, appliedSeq, j, limits);
+  const tailLimit = Math.min(limits.maxLimit, Math.max(limits.step, rows));
+  const pages = split(
+    plan.pages,
+    K - 1,
+    entries,
+    appliedSeq,
+    j,
+    limits,
+    tailLimit,
+  );
   return { pages, grown: pages[pages.length - 1]!.page };
 }
 
