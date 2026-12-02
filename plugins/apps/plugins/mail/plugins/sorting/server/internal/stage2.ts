@@ -277,6 +277,8 @@ export async function writeOutcomes(
   items: readonly { item: BatchItem; outcome: SortOutcome }[],
   model: string,
   ask: string,
+  /** `sortFingerprint` now: what the sorts it writes are made under. */
+  sortedUnder: string,
 ): Promise<string[]> {
   const now = new Date();
   const threads = new Set<string>();
@@ -322,6 +324,7 @@ export async function writeOutcomes(
           links: outcome.links,
           needsUntil: outcome.needsUntil,
           sortedAt: now,
+          sortedUnder,
           error: null,
           failure: null,
           failedAsk: null,

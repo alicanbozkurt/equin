@@ -41,10 +41,14 @@ import {
   labelOfView,
   labelView,
   MAIL_BUILT_IN_VIEWS,
+  MAIL_BUNDLE_VIEWS,
   MAIL_INBOX_VIEW,
+  MAIL_INBOX_VIEW_SORTED,
   MAIL_THREADS_SOURCE,
   MAIL_UPCOMING_VIEW,
 } from "../../core";
+import { BundleActions, BundleSummary, BundleTime } from "./bundle-row";
+import type { DataViewFoldGroup } from "@plugins/primitives/plugins/data-view/core";
 import {
   threadIdKind,
   type Mailbox,
@@ -96,11 +100,21 @@ const BUILT_IN_VIEWS: readonly DataViewLockedView[] = MAIL_BUILT_IN_VIEWS.map(
   ({ count: _count, ...view }) => view,
 );
 
-/** The same while Mail sorting is on: Upcoming joins, right after the Inbox. */
+const withoutCount = ({
+  count: _count,
+  ...view
+}: (typeof MAIL_BUILT_IN_VIEWS)[number]): DataViewLockedView => view;
+
+/**
+ * The same while Mail sorting is on: the Inbox folds into bundles,
+ * Upcoming joins right after it, and each built-in bundle is a view of its
+ * own (the sidebar's Bundles).
+ */
 const BUILT_IN_VIEWS_SORTING: readonly DataViewLockedView[] = [
-  BUILT_IN_VIEWS[0]!,
-  (({ count: _count, ...view }) => view)(MAIL_UPCOMING_VIEW),
+  withoutCount(MAIL_INBOX_VIEW_SORTED),
+  withoutCount(MAIL_UPCOMING_VIEW),
   ...BUILT_IN_VIEWS.slice(1),
+  ...MAIL_BUNDLE_VIEWS.map(withoutCount),
 ];
 
 /** The fields the list draws besides the collection's: each row's files. */
@@ -131,7 +145,9 @@ export function MailScreen(): ReactNode {
   });
   // The active view, as the pane URL names it (absent: the Inbox, the
   // surface's default) — the URL is derived from what is on screen.
-  const viewParam = usePaneViewParam(THREADS_VIEW)?.value;
+  const viewParamRead = usePaneViewParam(THREADS_VIEW);
+  const viewParam = viewParamRead?.value;
+  const setViewParam = viewParamRead?.set;
   // The thread open beside the list is the selected row; a row opens its thread.
   const openPane = useOpenPane();
   const openParam = mailThreadPane.useRouteEntry()?.params.threadId;
@@ -161,8 +177,25 @@ export function MailScreen(): ReactNode {
       openThreadId,
       threadLink: (threadId) =>
         openPane.to(mailThreadPane, { threadId }, { mode: "push" }),
+      sorting: sorting === true,
+      openView: (viewId) => {
+        if (setViewParam === undefined) {
+          throw new Error(
+            "MailScreen: the Mail list is outside a pane, so it has no view address to switch",
+          );
+        }
+        setViewParam(viewId, "push");
+      },
     }),
-    [mailboxes, options, activeViewId, openThreadId, openPane],
+    [
+      mailboxes,
+      options,
+      activeViewId,
+      openThreadId,
+      openPane,
+      sorting,
+      setViewParam,
+    ],
   );
 
   // /: the search box (e and # are the open thread's: its pane's).
@@ -231,8 +264,15 @@ export function ThreadsSource({
   hostProps,
   render,
 }: DataViewSourceProps<MailHostProps>): ReactNode {
-  const { mailboxes, labelOptions, activeViewId, openThreadId, threadLink } =
-    hostProps;
+  const {
+    mailboxes,
+    labelOptions,
+    activeViewId,
+    openThreadId,
+    threadLink,
+    sorting,
+    openView,
+  } = hostProps;
   const { run } = useMailActions();
   const sortFields = useSortFieldOverrides(mailboxes);
   const now = useMemo(() => new Date(), []);
@@ -309,8 +349,33 @@ export function ThreadsSource({
     [inTrash],
   );
 
+  // The Inbox's bundle rows (the fold by Bundle): who wrote, how many are
+  // new, the newest mail's time, and their own actions.
+  const foldBy = useMemo(
+    () =>
+      sorting
+        ? {
+            renderSummary: (group: DataViewFoldGroup<unknown>) => (
+              <BundleSummary group={group} />
+            ),
+            renderTrailing: (group: DataViewFoldGroup<unknown>) => (
+              <BundleTime group={group} now={now} />
+            ),
+            renderActions: (group: DataViewFoldGroup<unknown>) => (
+              <BundleActions
+                group={group}
+                mailboxes={mailboxes}
+                openView={openView}
+              />
+            ),
+          }
+        : undefined,
+    [sorting, now, mailboxes, openView],
+  );
+
   return render<MailThreadRow>({
     source: threadsSource,
+    ...(foldBy === undefined ? {} : { foldBy }),
     overrides,
     extraFields: EXTRA_FIELDS,
     viewOptions,

@@ -743,7 +743,8 @@ interface GroupByRule {
 
 `groupable: true` on a type without groupings uses **the identity grouping**
 (`web/internal/identity-grouping.ts`, `{ id: "value" }`: one section per distinct
-value, ordered by `compareValues`) — also what a legacy `groupBy: "<fieldId>"`
+value, ordered by `compareValues`, a value the field has an option for — `options`
+or a ready `optionsResult` — labelled by it with its icon / tint / swatch) — also what a legacy `groupBy: "<fieldId>"`
 reads as (`readGroupBy`).
 
 ### A declared value order is read everywhere
@@ -1093,7 +1094,17 @@ fold line.
   `openAsView(group)` — the "Open <value> as a view" row at the end of an open
   fold row while its count is a lower bound (absent: not offered);
   `renderActions(group)` — the fold row's own hover cluster (Mail's bundle
-  Done all), `null` for a group with nothing to offer.
+  Done all), `null` for a group with nothing to offer; `renderTrailing(group)`
+  — its end, in place of the newest member's trailing fields (a surface
+  drawing its rows by `renderRow` has none: Mail's time).
+- **A closed fold row holds its members' pages**: it carries its first
+  member's `data-row-key` and every other member's in `data-held-row-keys`
+  (`HELD_ROW_KEYS_ATTR`, `heldRowKeysProps`, core), which the viewport
+  measurement keeps live for paging with it (`RowsOnScreen.pagingKeys`) — so
+  an older member's page is not released while the row counting it shows (it
+  left the fold row before, its count dropping). They are never "on screen"
+  for a row read (`rowRead` reads `keys` only): a closed bundle of 80 would
+  read all 80.
 - **The setting**: the Fold rows section's "One row per" row (a pushed radio
   list of groupable fields, "Every row" first) — offered on a `foldsBy` view;
   picking a field drops `limit`, and "Show first" hides while `by` is set.
@@ -3288,6 +3299,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `foldGroupExpandKey`
     - `foldGroupKey`
     - `formatSectionCount`
+    - `HELD_ROW_KEYS_ATTR`
+    - `heldRowKeysProps`
     - `IDENTITY_CODEC`
     - `isFoldLimit`
     - `isHostedToolbar`

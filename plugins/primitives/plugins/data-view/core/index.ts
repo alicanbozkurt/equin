@@ -40,6 +40,8 @@ export {
   UNGROUPED_FOLD_KEY,
   foldGroupKey,
   foldGroupExpandKey,
+  HELD_ROW_KEYS_ATTR,
+  heldRowKeysProps,
   isFoldLimit,
 } from "./internal/types";
 export { RECIPES, SLOTS, SLOT_RANK } from "./internal/placement";

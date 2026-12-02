@@ -33,6 +33,7 @@ import type {
   MailboxId,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
+  bundleOfView,
   labelOfView,
   labelViewId,
   MAIL_BUILT_IN_VIEWS,
@@ -45,6 +46,9 @@ import { mailAccountStatus } from "@plugins/apps/plugins/mail/plugins/cache/core
 import { useLive } from "@plugins/network/plugins/live/web";
 import { avatarColor } from "@plugins/apps/plugins/mail/plugins/shell/core";
 import { AppShellBrand } from "@plugins/primitives/plugins/app-shell/web";
+import { useConfig } from "@plugins/config_v2/web";
+import { mailSortingConfig } from "@plugins/apps/plugins/mail/plugins/sorting/core";
+import { LabelBundleToggle } from "./bundle-row";
 
 const copyIcon = symbol("content-copy");
 const expandIcon = symbol("expand-more");
@@ -90,9 +94,18 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
     },
     [mailboxes],
   );
+  // The label views are the label tree; the bundle views their own section.
   const include = useCallback(
-    (v: { id: string }) => labelOfView(v.id) === null,
+    (v: { id: string }) =>
+      labelOfView(v.id) === null && bundleOfView(v.id) === null,
     [],
+  );
+  const includeBundles = useCallback(
+    (v: { id: string }) => bundleOfView(v.id) !== null,
+    [],
+  );
+  const hasBundles = instances.some(
+    (r) => bundleOfView(r.instance.id) !== null,
   );
   // Spam and Trash: listed last, folded under More until asked for.
   const tucked = useMemo(
@@ -166,6 +179,14 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
               {more ? "Less" : "More"}
             </Text>
           </Row>
+          {hasBundles ? (
+            <>
+              {/* The Bundles: each built-in bundle as a view of the Inbox's
+                  mail in it — Other too, to review what fits none. */}
+              <SectionHeading>Bundles</SectionHeading>
+              <DataViewViewList include={includeBundles} />
+            </>
+          ) : null}
           {/* The Labels heading; in the rail, a hairline. */}
           <Line className="px-sidebar-row pt-lg pb-xs rail:hidden">
             <Text
@@ -185,6 +206,22 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
       </Scroll>
       <AccountFooter />
     </Stack>
+  );
+}
+
+/** A sidebar section's heading (Bundles); in the rail, a hairline. */
+function SectionHeading({ children }: { children: string }) {
+  return (
+    <>
+      <Line className="px-sidebar-row pt-lg pb-xs rail:hidden">
+        <Text as="h2" variant="caption" tone="faint" className="font-medium">
+          {children}
+        </Text>
+      </Line>
+      <Inset y="sm" className="hidden rail:block">
+        <Separator />
+      </Inset>
+    </>
   );
 }
 
@@ -237,7 +274,7 @@ function Labels({ mailboxes }: { mailboxes: MailboxesState }) {
         />
       );
     case "ready":
-      return <LabelTree mailboxes={mailboxes.mailboxes} />;
+      return <LabelTree mailboxes={mailboxes.mailboxes} state={mailboxes} />;
   }
 }
 
@@ -250,8 +287,15 @@ function Labels({ mailboxes }: { mailboxes: MailboxesState }) {
  * label's own unread count beside it — a folded one's, the total under it
  * (the prototype's). Every label wears a full dot of its colour.
  */
-function LabelTree({ mailboxes }: { mailboxes: readonly Mailbox[] }) {
+function LabelTree({
+  mailboxes,
+  state,
+}: {
+  mailboxes: readonly Mailbox[];
+  state: MailboxesState;
+}) {
   const { viewModel, activeViewId } = useDataViewControls();
+  const { enabled: sorting } = useConfig(mailSortingConfig);
   const source = useMailLabelSource();
   const active = labelOfView(activeViewId);
   const selected = useMemo(() => (active === null ? [] : [active]), [active]);
@@ -290,14 +334,19 @@ function LabelTree({ mailboxes }: { mailboxes: readonly Mailbox[] }) {
       fadeEmpty={false}
       selected={selected}
       rowMenuExtra={(tag) => (
-        <DropdownMenuItem
-          onClick={() =>
-            viewModel.actions.duplicateView(labelViewId(tag.id as MailboxId))
-          }
-        >
-          <Icon icon={copyIcon} className="size-4" />
-          Duplicate view
-        </DropdownMenuItem>
+        <>
+          {sorting ? (
+            <LabelBundleToggle label={tag.id} mailboxes={state} />
+          ) : null}
+          <DropdownMenuItem
+            onClick={() =>
+              viewModel.actions.duplicateView(labelViewId(tag.id as MailboxId))
+            }
+          >
+            <Icon icon={copyIcon} className="size-4" />
+            Duplicate view
+          </DropdownMenuItem>
+        </>
       )}
       onPick={(id) => {
         if (id !== null) viewModel.setActiveView(labelViewId(id as MailboxId));

@@ -7,12 +7,36 @@ needs you. Design:
 [`research/2026-12-01-apps-mail-v2-sorting-bundles.md`](../../../../../../research/2026-12-01-apps-mail-v2-sorting-bundles.md).
 Built so far: design tasks 1 (the sort store and stage 1), 3 (stage 2:
 the full read, the Haiku call, the facts, the health row), 4 (the 45 s
-hold) and 8's data (`mail.upcoming`). The Inbox fold and the cards are
-later tasks.
+hold), 6 (the Inbox fold, `mail/threads`) and 8's data (`mail.upcoming`).
+The cards are a later task.
 
-**Behind a switch**: Settings → Config → `mail-sorting` › enabled (off).
-While off nothing is sorted and the thread fields are null and not offered
-by the list, so Mail is unchanged.
+**Behind a switch**: Settings → Config → `mail-sorting` › enabled (on by
+default since the Inbox's bundles, design task 6). Off, nothing is sorted,
+the thread fields are null and not offered by the list, and the Inbox lists
+every conversation.
+
+## Sorts made under other rules are re-done (`server/internal/resort.ts`)
+
+Every sort a rule, the memo or the model makes records `sorted_under`
+(`sortFingerprint`: the memo fingerprint — prompt and answer schema, so the
+bundle set — and the built-in rules). At boot and when the switch turns on,
+`resortStale` drops every sorted message made under another one (the
+user's own rule's and moves kept) and puts its CACHED thread through stage 1
+and, for what stage 1 leaves, the model drain — only mail that was loaded,
+never a backfill; a stale sort whose thread is no longer cached is just
+dropped. Meanwhile its thread reads `sorting` and keeps its own Inbox row.
+So the Inbox never folds by a bundle set that is gone: the sorts made
+before the hand check's new bundles (Promotional, Other, Direct, a stricter
+needs-you) — ~240 on main — are re-done on the first boot of this code.
+
+## Candidates of a residual (the deriver's `candidates`)
+
+A `bundle = X` / `bundle in […]` (built-in bundles) or `needsYou = true`
+conjunct names its candidates: the threads with a SORTED message saying so.
+The cache reads on from the provider only while one of them may still be
+below the base query's coverage (cache CLAUDE.md, "A residual's fill is
+bounded by its candidates") — so a bundle view never pages the Inbox for a
+bundle it already holds whole.
 
 ## The bundles (`core/internal/bundles.ts`)
 
@@ -253,7 +277,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
 
 ## Plugin reference
 
-- Description: Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
+- Description: Mail v2 sorting, browser half: registers the mail-sorting switch (on by default) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
 - Web:
   - Contributes:
     - `ConfigV2.WebRegister` "mail-bundles"
@@ -278,6 +302,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `apps/mail/cache._mailMailboxes`
     - `apps/mail/cache._mailThreads`
     - `apps/mail/cache.defineMailRowDeriver`
+    - `apps/mail/cache.loadSummary`
     - `apps/mail/cache.mailCache`
     - `apps/mail/cache.MailRowDerivers`
     - `apps/mail/cache.onMailThreadsChanged`

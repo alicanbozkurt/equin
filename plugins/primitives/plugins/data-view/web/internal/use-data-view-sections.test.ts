@@ -712,11 +712,11 @@ describe("the identity grouping (the built-in fallback)", () => {
       rowKey,
       stubOpts(),
     );
-    // Value-sorted (the pre-grouping default for a non-enum field), labelled by
-    // the stored value — an enum's option labels/order now come from the enum
-    // type's own contribution, not from here.
+    // Value-sorted (the pre-grouping default for a non-enum field); a value
+    // the field has an option for is labelled by it (the order stays the
+    // value's — an enum's option order comes from the enum type's grouping).
     expect(sections.map((s) => s.key)).toEqual(["doing", "done", "todo"]);
-    expect(sections.map((s) => s.label)).toEqual(["doing", "done", "todo"]);
+    expect(sections.map((s) => s.label)).toEqual(["Doing", "Done", "To do"]);
     expect(sections.map((s) => s.count.n)).toEqual([1, 1, 2]);
     expect(sections[2]!.entries.map((e) => e.key)).toEqual(["1", "3"]);
   });

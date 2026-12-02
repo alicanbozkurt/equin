@@ -130,8 +130,11 @@ afterEach(async () => {
   for (const h of open.splice(0)) await h.settle();
 });
 
-/** 30 one-message Inbox threads, t0 oldest; every third one's sender is a list. */
-function mailbox() {
+/**
+ * 30 one-message Inbox threads, t0 oldest; every third one's sender is a
+ * list. The `archived` ones are in no mailbox (out of the Inbox).
+ */
+function mailbox(archived: readonly string[] = []) {
   return Array.from({ length: 30 }, (_, i) => ({
     id: `t${i}`,
     messages: [
@@ -142,16 +145,22 @@ function mailbox() {
         subject: `s${i}`,
         text: "hi",
         list: i % 3 === 0 ? { listId: `<n${i}.x.test>` } : {},
+        ...(archived.includes(`t${i}`) ? { mailboxes: [] } : {}),
       },
     ],
   }));
 }
 
-function harness(held: ReadonlySet<string> = new Set()) {
-  const f = createFakeMailProvider({ threads: mailbox() });
+function harness(
+  held: ReadonlySet<string> = new Set(),
+  candidates?: readonly string[],
+  archived: readonly string[] = [],
+) {
+  const f = createFakeMailProvider({ threads: mailbox(archived) });
   const heard: ThreadSummary[] = [];
   const learned: string[] = [];
-  // The test deriver: a thread whose message carries a List-Id is in "code".
+  // The test deriver: a thread whose message carries a List-Id is in "code"
+  // — with `candidates`, exactly those threads are (and it names them).
   const deriver = defineMailRowDeriver({
     id: "test",
     reads: { tables: [], reason: "test: in memory" },
@@ -165,7 +174,11 @@ function harness(held: ReadonlySet<string> = new Set()) {
         summaries.map((s) => [
           s.id,
           {
-            ...(s.messages.some((m) => m.list.listId !== null)
+            ...((
+              candidates === undefined
+                ? s.messages.some((m) => m.list.listId !== null)
+                : candidates.includes(s.id)
+            )
               ? { bundle: "code", needsYou: false, sortState: "sorted" }
               : { bundle: null, needsYou: true, sortState: "sorted" }),
             // t15 is pinned: a span op leaves it.
@@ -174,6 +187,7 @@ function harness(held: ReadonlySet<string> = new Set()) {
           },
         ]),
       ),
+    ...(candidates === undefined ? {} : { candidates: async () => candidates }),
   });
   const cache = createMailCache({
     db: t.db,
@@ -223,6 +237,49 @@ describe("mail cache: row derivers and the residual", () => {
     const all = await h.cache.window(win(inbox, 10));
     expect(all.map((r) => r.id)[0]).toBe("t29");
     expect(all[0]!.needsYou).toBe(true);
+    expect(
+      h.f.calls.slice(calls).filter((c) => c.method === "listMessages"),
+    ).toEqual([]);
+  });
+
+  test("a residual its deriver names the candidates of is not filled past them: answered short, whole", async () => {
+    // Only t27 can be in "code" (the deriver says so); t3 too, but it was
+    // never cached — no window can show it until a listing brings it back.
+    const h = harness(new Set(), ["t27", "t3"]);
+    await h.cache.window(win(inbox, 5));
+    const calls = h.f.calls.length;
+    const rows = await h.cache.window(win(fAnd(inbox, code) as Filter, 5));
+    expect(rows.map((r) => r.id)).toEqual(["t27"]);
+    // Nothing more can pass: the provider is not paged for it.
+    expect(
+      h.f.calls.slice(calls).filter((c) => c.method === "listMessages"),
+    ).toEqual([]);
+  });
+
+  test("a cached candidate below the floor is filled down to", async () => {
+    const h = harness(new Set(), ["t27"]);
+    await h.cache.window(win(inbox, 5));
+    // t2 cached by a read of its own (an open): below the Inbox's floor.
+    await h.cache.thread("t2" as never);
+    const rows = await h.cache.window(win(fAnd(inbox, code) as Filter, 5));
+    expect(rows.map((r) => r.id)).toEqual(["t27"]);
+    const h2 = harness(new Set(), ["t27", "t3"]);
+    await h2.cache.window(win(inbox, 5));
+    await h2.cache.thread("t3" as never);
+    const rows2 = await h2.cache.window(win(fAnd(inbox, code) as Filter, 5));
+    expect(rows2.map((r) => r.id)).toEqual(["t27", "t3"]);
+  });
+
+  test("a cached candidate that has left the Inbox is not filled down to", async () => {
+    // t3 was in "code" and is cached, but archived (a Done all): reading the
+    // Inbox further down can never bring it back, so the provider is not
+    // paged for it.
+    const h = harness(new Set(), ["t27", "t3"], ["t3"]);
+    await h.cache.window(win(inbox, 5));
+    await h.cache.thread("t3" as never);
+    const calls = h.f.calls.length;
+    const rows = await h.cache.window(win(fAnd(inbox, code) as Filter, 5));
+    expect(rows.map((r) => r.id)).toEqual(["t27"]);
     expect(
       h.f.calls.slice(calls).filter((c) => c.method === "listMessages"),
     ).toEqual([]);

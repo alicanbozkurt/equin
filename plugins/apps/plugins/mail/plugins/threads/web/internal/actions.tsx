@@ -179,9 +179,10 @@ export function useMailActions(): {
         toast({
           type: "mail-op",
           title:
-            kept > 0
-              ? `Nothing to mark done · ${kept} pinned kept`
-              : "Nothing to mark done",
+            (op.kind === "archive"
+              ? "Nothing to mark done"
+              : "Nothing to change") +
+            (kept > 0 ? ` · ${kept} pinned kept` : ""),
           description: "",
           category: "confirmations",
           replaces: "mail-op",

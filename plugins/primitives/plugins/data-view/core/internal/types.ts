@@ -1389,6 +1389,26 @@ export function foldGroupKey(fieldId: string, valueKey: string): string {
   return `\u0000fold:${fieldId}:${valueKey}`;
 }
 
+/**
+ * The attribute a drawn element carries for rows it stands for beside its
+ * own `data-row-key`: a JSON array of row keys. While the element is on
+ * screen, those rows count as on screen too (the viewport measurement,
+ * `useVisibleRowKeys`), so their pages stay held. A closed fold row stands
+ * for every member it counts: without it, an older member's page was
+ * released once that page scrolled away, and the member left the fold row
+ * (its count dropping under the user's eyes).
+ */
+export const HELD_ROW_KEYS_ATTR = "data-held-row-keys";
+
+/** The {@link HELD_ROW_KEYS_ATTR} props for `keys` (none when empty). */
+export function heldRowKeysProps(
+  keys: readonly string[],
+): Record<string, string> {
+  return keys.length === 0
+    ? {}
+    : { [HELD_ROW_KEYS_ATTR]: JSON.stringify(keys) };
+}
+
 /** The expand-map key of a fold row's members (the view's expand map, like
  *  `attach`): keyed by the field and value, so it outlives the rows. */
 export function foldGroupExpandKey(fieldId: string, valueKey: string): string {
@@ -1418,6 +1438,13 @@ export interface DataViewFoldByConfig<TRow> {
    * (the read's `where` ∧ `by` = the value).
    */
   renderActions?: (group: DataViewFoldGroup<TRow>) => ReactNode;
+  /**
+   * What the fold row draws at its end, in place of its newest member's
+   * trailing fields — for a surface whose rows draw themselves
+   * (`renderRow`: Mail's time of the bundle's newest mail), so there are
+   * none to borrow. Absent: the member's trailing fields.
+   */
+  renderTrailing?: (group: DataViewFoldGroup<TRow>) => ReactNode;
 }
 
 /**

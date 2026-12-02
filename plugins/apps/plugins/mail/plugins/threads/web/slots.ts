@@ -23,6 +23,10 @@ export interface MailHostProps {
   openThreadId: ThreadId | undefined;
   /** A thread opened in the reader beside the list: a link (⌘-click: a tab). */
   threadLink: (threadId: string) => Activation;
+  /** Mail sorting is on: the Inbox folds into bundles. */
+  sorting: boolean;
+  /** Switch the surface to another of its views (a bundle row's "Open as a view"). */
+  openView: (viewId: string) => void;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { defineServerContribution } from "@plugins/framework/plugins/server-core/core";
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import type { PgTable } from "drizzle-orm/pg-core";
+import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
 import type { MailDerivedRow } from "../../core";
 
 // Row derivers: what the cache shows of a thread beyond its summary and its
@@ -56,6 +57,20 @@ export type MailRowDeriver = {
     accountId: string,
     summaries: readonly ThreadSummary[],
   ) => Promise<ReadonlyMap<string, Partial<MailDerivedRow>>>;
+  /**
+   * Every thread that can pass `residual` (a window's filter over the
+   * derived columns), when this deriver can say: its columns hold a value
+   * only for threads its own tables name (sorting's `bundle = money` only
+   * for threads with a sort in Money). `null`: any thread may pass. The
+   * cache then fills a residual window from the provider only while such a
+   * thread may still lie below its base query's coverage — never "until the
+   * limit passes", which paged most of a 3,397-thread Inbox for a bundle of
+   * two (Mail v2 design §3, "Built (task 1)").
+   */
+  candidates?: (
+    accountId: string,
+    residual: Filter,
+  ) => Promise<readonly string[] | null>;
 };
 
 export function defineMailRowDeriver(d: MailRowDeriver): MailRowDeriver {

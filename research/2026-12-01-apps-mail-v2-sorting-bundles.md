@@ -437,6 +437,15 @@ sort's columns come from the row deriver instead.)
   live API gains a partial window answer (a bounded number of base pages per read, `canGrow`
   kept) or the memo-narrowed provider query lands. Not exercised on the real account.
 
+- **Built (task 6): the bounded fill is by candidates, not a partial window.** A row
+  deriver may name every thread its columns pass a residual for
+  (`MailRowDeriver.candidates`; sorting: the threads with a sorted message in
+  the bundle). The fill reads on only while a cached candidate may still lie
+  below the base query's floor; otherwise the window answers short and
+  whole. Exact for what a bundle can show (only sorted, so cached, mail is in
+  one), with no change to the live protocol. A thread evicted from the cache
+  is in no bundle view until a listing brings it back.
+
 **View side (DataView): a generic primitive, "fold by a field".** This is the missing piece. It
 generalises today's `fold` (`ViewState.fold = { keep, limit }`, which turns unkept rows into
 "… N more" per section) and today's `aggregate` (×N, per section, no expansion):
@@ -732,6 +741,15 @@ Changed:
      and Settings.
    - Turn `mail-sorting.enabled` on.
    - Deps: 1, 2, 4, 5 (targets met).
+   - Built: the Inbox's fold keeps needs you, sorting / failed, pinned and
+     Direct rows (`MAIL_INBOX_FOLD`); a closed fold row holds every member's
+     page live (data-view `HELD_ROW_KEYS_ATTR`); the bundle row's Done all is
+     an `apply-span` over Inbox ∧ bundle; bundle views are locked views
+     (`bundle-<id>`) in a sidebar Bundles section, Other included; sorts made
+     under another `sortFingerprint` (prompt, schema, built-in rules) are
+     re-done for cached mail at boot (`resortStale`); `mail-sorting` is on by
+     default. The user waived the targets gate ("We can fine-tune after
+     deployment").
 7. **Facts on rows and cards in the reader.** Row fact chips (code with time left and Copy,
    amounts, dates, delivery steps, PR waiting), the 8 reader cards with their actions, the
    reader's sorted chip with Move to another bundle and Always for this sender (corrections,

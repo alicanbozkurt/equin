@@ -7614,6 +7614,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CACHE_TABLES`
               - `defineMailEnricher`
               - `defineMailRowDeriver`
+              - `loadSummary`
               - `mailCache`
               - `mailCacheReads`
               - `MailEnrichers`
@@ -8400,7 +8401,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/threads`
               - `apps/mail/unsubscribe`
               - `apps/mail/upcoming`
-        - **`sorting`** — Mail v2 sorting, browser half: registers the mail-sorting switch (off until the Inbox's bundles land) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
+        - **`sorting`** — Mail v2 sorting, browser half: registers the mail-sorting switch (on by default) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
           - Web:
             - Contributes:
               - `ConfigV2.WebRegister` "mail-bundles"
@@ -8425,6 +8426,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/cache._mailMailboxes`
               - `apps/mail/cache._mailThreads`
               - `apps/mail/cache.defineMailRowDeriver`
+              - `apps/mail/cache.loadSummary`
               - `apps/mail/cache.mailCache`
               - `apps/mail/cache.MailRowDerivers`
               - `apps/mail/cache.onMailThreadsChanged`
@@ -8752,14 +8754,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-threads"
               - `ThreadItemActions` "triage" → `RowTriage`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 70 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 75 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×13
+              - `primitives/css/ui-kit` ×9
               - `network/live/live-state` ×5
-              - `primitives/css/ui-kit` ×5
               - `primitives/pane` ×4
               - `apps/mail/compose` ×3
+              - `config_v2` ×3
               - `apps/mail/reader` ×2
-              - `config_v2` ×2
               - `infra/endpoints` ×2
               - `network/live` ×2
               - `primitives/css/fill` ×2
@@ -8802,24 +8804,34 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/provider.MailboxId`
               - `apps/mail/provider.MailboxRole`
               - `apps/mail/provider.roleMailboxId`
+              - `apps/mail/sorting.MAIL_BUNDLES`
+              - `apps/mail/sorting.MailBundleId`
+              - `network/live/filter.and`
+              - `network/live/filter.Filter`
               - `ui/icons.IconRef`
               - `ui/icons.symbol`
             - Exports (types):
               - `MailBuiltInView`
               - `MailViewCount`
             - Exports (values):
+              - `bundleOfView`
+              - `bundleViewId`
               - `DONE_LABEL`
               - `labelColor`
               - `labelOfView`
               - `labelView`
               - `labelViewId`
               - `MAIL_BUILT_IN_VIEWS`
+              - `MAIL_BUNDLE_VIEWS`
+              - `MAIL_INBOX_FOLD`
               - `MAIL_INBOX_MAILBOXES`
               - `MAIL_INBOX_VIEW`
+              - `MAIL_INBOX_VIEW_SORTED`
               - `MAIL_THREADS_SOURCE`
               - `MAIL_TUCKED_VIEWS`
               - `MAIL_UPCOMING_SOURCE`
               - `MAIL_UPCOMING_VIEW`
+              - `mailBundleFolded`
           - Cross-plugin:
             - Uses tokens: 29 vars — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `ui/tokens/density` ×10
@@ -45121,10 +45133,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SPAN_MEASURES`
           - `waitSplit`
       - Cross-plugin:
-        - Imported by: 85 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
+        - Imported by: 86 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
           - `infra` ×25
           - `debug` ×23
-          - `apps` ×10
+          - `apps` ×11
           - `conversations` ×6
           - `database` ×4
           - `packages` ×3
@@ -48089,8 +48101,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Types: `TestChangeFeedListenerOptions`
         - **`filter`** — The filter language's SQL half: renderOpSql renders one op's dialect-free template over a rendered target (operands as params cast to the domain's SQL type, lists as ONE array param), and filterSql compiles a whole and/or Filter tree over a column → rendered-SQL target map.
           - Cross-plugin:
-            - Imported by: 21 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
-              - `apps` ×9
+            - Imported by: 22 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
+              - `apps` ×10
               - `fields` ×7
               - `infra/jobs`
               - `network/live`
@@ -58403,6 +58415,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `foldGroupExpandKey`
           - `foldGroupKey`
           - `formatSectionCount`
+          - `HELD_ROW_KEYS_ATTR`
+          - `heldRowKeysProps`
           - `IDENTITY_CODEC`
           - `isFoldLimit`
           - `isHostedToolbar`

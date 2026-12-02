@@ -20,6 +20,7 @@ import {
 import {
   dataPart,
   formatSectionCount,
+  heldRowKeysProps,
 } from "@plugins/primitives/plugins/data-view/core";
 
 const chevronIcon = symbol("chevron-right");
@@ -32,7 +33,7 @@ const openViewIcon = symbol("filter-list");
  * glyph place, its quieter label and its count (`n+` while the read can
  * grow), then the surface's summary (`foldBy.renderSummary`), the newest
  * member's trailing fields (`trailing`, drawn by the list so they sit in the
- * aligned slots) and a chevron. A press opens it in place onto its members,
+ * aligned slots — or the surface's `foldBy.renderTrailing`) and a chevron. A press opens it in place onto its members,
  * indented beneath it like attached rows; open while the read can grow, it
  * ends in "Open <value> as a view" when the surface says where that goes.
  * The surface's `foldBy.renderActions` are its hover cluster.
@@ -69,6 +70,9 @@ export function FoldRow({
         // (`[data-row-key]`) holds the member's page while the fold row shows.
         // Open, the member draws itself (one element per key).
         data-row-key={open ? undefined : (members[0]?.key ?? undefined)}
+        // …and every other member's, so the pages of the rows it counts stay
+        // held while it shows — not only its newest member's.
+        {...(open ? {} : heldRowKeysProps(memberKeys(members).slice(1)))}
         {...dataPart("dv.fold-row")}
         size={size}
         onClick={onToggle}
@@ -96,7 +100,9 @@ export function FoldRow({
           </Text>
         ) : null}
         <Fill />
-        {trailing}
+        {foldBy?.renderTrailing !== undefined
+          ? foldBy.renderTrailing(group)
+          : trailing}
         <Icon
           icon={chevronIcon}
           aria-hidden
@@ -128,4 +134,9 @@ export function FoldRow({
       </FoldMotion>
     </Stack>
   );
+}
+
+/** Every member entry's key, in order, attached rows after their parent. */
+function memberKeys(entries: readonly DataViewRowEntry<unknown>[]): string[] {
+  return entries.flatMap((e) => [e.key, ...memberKeys(e.children ?? [])]);
 }

@@ -4,19 +4,19 @@ import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
 import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
 
 /**
- * Mail v2 sorting's switch (Settings → Config → mail-sorting). Off until
- * the Inbox's new shape lands (design task 6): while off, nothing is sorted
- * and the thread fields (Bundle, Needs you, Sorting) stay empty, so Mail is
- * unchanged.
+ * Mail v2 sorting's switch (Settings → Config → mail-sorting). On by default
+ * since the Inbox's bundles landed (design task 6). Off, nothing is sorted,
+ * the thread fields (Bundle, Needs you, Sorting) stay empty and the Inbox
+ * lists every conversation, as before.
  */
 export const mailSortingConfig = defineConfig({
   name: "mail-sorting",
   fields: {
     enabled: boolField({
-      default: false,
+      default: true,
       label: "Sort mail into bundles",
       description:
-        "Sort each received message once into a bundle (Code, Going out, Reading, …) or as needing you, from your labels, your rules and known senders. Off until the Inbox's bundles are ready.",
+        "Sort each received message once into a bundle (Code, Going out, Reading, …) or as needing you, from your labels, your rules and known senders. The Inbox then shows what needs you and people's own mail, and one row per bundle. Off: the Inbox lists every conversation.",
     }),
   },
 });

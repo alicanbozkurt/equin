@@ -51,6 +51,15 @@ export const _mailMessageSorts = pgTable(
     /** The sender key the sort was made under (`list:<id>` / `from:<address>`). */
     senderKey: text("sender_key"),
     sortedAt: timestamp("sorted_at", { withTimezone: true }),
+    /**
+     * `sortFingerprint` when it was sorted (by a rule, the memo or the
+     * model): the prompt, the answer schema and the built-in rules it was
+     * sorted under. A sort made under another one is re-done for the mail
+     * the cache holds (`resortStale`): the bundles it chose from may be gone
+     * or split since (Promotional, Other, Direct — the user's hand check).
+     * Null: sorted before this existed (stale), or not sorted yet.
+     */
+    sortedUnder: text("sorted_under"),
     // ── stage 2 (the full read and the model, design §1) ──
     /**
      * When stage 2 had the message's body and handed it to the model (the

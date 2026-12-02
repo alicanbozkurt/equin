@@ -1,5 +1,5 @@
-// @hash 6e322ece5c0c
+// @hash 293a7e80a4ef
 {
-  // Sort each received message once into a bundle (Code, Going out, Reading, …) or as needing you, from your labels, your rules and known senders. Off until the Inbox's bundles are ready.
-  "enabled": false
+  // Sort each received message once into a bundle (Code, Going out, Reading, …) or as needing you, from your labels, your rules and known senders. The Inbox then shows what needs you and people's own mail, and one row per bundle. Off: the Inbox lists every conversation.
+  "enabled": true
 }

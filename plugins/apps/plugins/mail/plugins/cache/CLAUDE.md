@@ -371,6 +371,19 @@ message processed once by an AI model").
   ≥ 100), derived, kept when they pass the residual (`matchesFilter`),
   until `limit` pass or the covered range ends; `missing` counts passing
   members, so a fill pages the provider part until enough pass.
+- **A residual's fill is bounded by its candidates**
+  (`MailRowDeriver.candidates(account, residual)`): a deriver that can say
+  names every thread its columns pass the residual for (sorting: the threads
+  with a sorted message in that bundle, or needing you). The fill then reads
+  on only while a CACHED candidate that is no member of the base query has a
+  message at or below its floor (`candidateBelowFloor`, 5 min margin) —
+  for a locally maintained base query (the Inbox), a message that matches
+  it: a candidate that left it (archived by a Done all) cannot come back by
+  reading further down; otherwise the window is answered short — whole: nothing listed further
+  down can pass. A bundle of two in a 3,397-thread Inbox paged most of it at
+  ~1,085 units a page before (Mail v2 design §3). A thread evicted from the
+  cache is in no residual window until a listing brings it back (no
+  backfill).
 - **Held threads** (`MailDerivedRow.held`): a thread a deriver holds back
   (Mail sorting's new mail while it is sorted, at most ~45 s) is no row of
   any window — `pick` skips it and reads on down the covered range so the
@@ -556,6 +569,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `CACHE_TABLES`
     - `defineMailEnricher`
     - `defineMailRowDeriver`
+    - `loadSummary`
     - `mailCache`
     - `mailCacheReads`
     - `MailEnrichers`

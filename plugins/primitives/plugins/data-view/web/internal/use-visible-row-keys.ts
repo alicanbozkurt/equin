@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createInViewWatcher } from "@plugins/primitives/plugins/dom/plugins/in-view/web";
-import type { DataViewVisibleRows } from "../../core";
+import { HELD_ROW_KEYS_ATTR, type DataViewVisibleRows } from "../../core";
 
 /**
  * The keys of the rows a DataView has on screen: `measuring` until a settled
@@ -12,7 +12,15 @@ export type VisibleRowKeys = "measuring" | ReadonlySet<string>;
 
 /** What the rows on screen say: which they are, and how much room each takes. */
 export interface RowsOnScreen {
+  /** The rows on screen: what a row read reads (`rowRead`). */
   keys: VisibleRowKeys;
+  /**
+   * The rows whose pages must stay live: `keys`, plus every row a row on
+   * screen holds (a closed fold row's members, `HELD_ROW_KEYS_ATTR`) —
+   * counted for paging only, never as on screen (a closed bundle of 80
+   * members would read every one of them).
+   */
+  pagingKeys: VisibleRowKeys;
   /**
    * Each row's ADVANCE, by key, in px: the distance from its top to the top
    * of the next entry of its read (a row or a placeholder), measured whenever
@@ -58,6 +66,8 @@ const ROW_SELECTOR = "[data-row-key]";
 interface Measured {
   epoch: string;
   keys: ReadonlySet<string>;
+  /** `keys` and the rows they hold. */
+  paging: ReadonlySet<string>;
 }
 
 /**
@@ -121,6 +131,7 @@ export function useVisibleRowKeys(
       if (container.querySelector(ROW_SELECTOR) === null) return;
       pendingSince = null;
       const next = new Set<string>();
+      const held = new Set<string>();
       for (const el of intersecting) {
         // A row unmounted since it was seen: gone from the screen.
         if (!el.isConnected) {
@@ -129,11 +140,19 @@ export function useVisibleRowKeys(
         }
         const key = el.getAttribute("data-row-key");
         if (key !== null) next.add(key);
+        // The rows it stands for (a closed fold row's members): their
+        // pages stay live with it.
+        for (const k of heldKeysOf(el)) held.add(k);
       }
+      const paging =
+        held.size === 0 ? next : new Set<string>([...next, ...held]);
       setMeasured((prev) =>
-        prev !== null && prev.epoch === ep && sameKeys(prev.keys, next)
+        prev !== null &&
+        prev.epoch === ep &&
+        sameKeys(prev.keys, next) &&
+        sameKeys(prev.paging, paging)
           ? prev
-          : { epoch: ep, keys: next },
+          : { epoch: ep, keys: next, paging },
       );
       const reads = readsRef.current;
       // No read's keys (a row read alone asked for the measurement): no
@@ -189,7 +208,7 @@ export function useVisibleRowKeys(
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["data-row-key"],
+      attributeFilter: ["data-row-key", HELD_ROW_KEYS_ATTR],
     });
     settleRef.current = settle;
     settle();
@@ -209,14 +228,16 @@ export function useVisibleRowKeys(
   useLayoutEffect(() => {
     readsRef.current = reads;
   }, [reads]);
-  const keys =
+  const current =
     measured !== null && epoch !== null && measured.epoch === epoch
-      ? measured.keys
-      : "measuring";
+      ? measured
+      : null;
+  const keys = current === null ? "measuring" : current.keys;
+  const pagingKeys = current === null ? "measuring" : current.paging;
   const { advances, rowPitch } = sizes;
   return useMemo(
-    () => ({ keys, advances, rowPitch }),
-    [keys, advances, rowPitch],
+    () => ({ keys, pagingKeys, advances, rowPitch }),
+    [keys, pagingKeys, advances, rowPitch],
   );
 }
 
@@ -294,6 +315,19 @@ function sameAdvances(
   if (a.size !== b.size) return false;
   for (const [k, v] of a) if (b.get(k) !== v) return false;
   return true;
+}
+
+/** The keys an element holds beside its own ({@link HELD_ROW_KEYS_ATTR}). */
+function heldKeysOf(el: Element): readonly string[] {
+  const raw = el.getAttribute(HELD_ROW_KEYS_ATTR);
+  if (raw === null) return [];
+  const keys: unknown = JSON.parse(raw);
+  if (!Array.isArray(keys) || keys.some((k) => typeof k !== "string")) {
+    throw new Error(
+      `[data-view] ${HELD_ROW_KEYS_ATTR} must be a JSON array of row keys, got ${raw}`,
+    );
+  }
+  return keys as string[];
 }
 
 function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {

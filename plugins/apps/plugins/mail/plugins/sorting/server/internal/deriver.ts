@@ -1,5 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
+import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
 import { db } from "@plugins/database/server";
+import { candidateClause } from "./candidate-clause";
+import { hashHex } from "@plugins/packages/plugins/string-hash/core";
 import { getConfig } from "@plugins/config_v2/server";
 import {
   _mailMailboxes,
@@ -30,6 +33,25 @@ import { MailSorting } from "./rules-slot";
 import { memoFingerprint } from "./model-input";
 import { _mailMessageSorts, _mailSenderMemo, _mailSenderRules } from "./tables";
 import { notifySortsQueued, scheduleHoldDeadline } from "./hold";
+
+/**
+ * What a sort is made under (`mail_message_sorts.sorted_under`): the
+ * memo's fingerprint (the system prompt and the answer schema, so the
+ * bundle set) and the built-in rules. A sort made under another one is
+ * re-done for the mail the cache holds (`resortStale`). Not the model id:
+ * a new Haiku does not make every sort stale.
+ */
+export function sortFingerprint(): string {
+  const rules = MailSorting.Rule.getContributions();
+  if (sortPrint === null || sortPrint.rules !== rules) {
+    sortPrint = {
+      rules,
+      print: hashHex(JSON.stringify([memoFingerprint(), rules])),
+    };
+  }
+  return sortPrint.print;
+}
+let sortPrint: { rules: unknown; print: string } | null = null;
 
 /** Sorting is on (Settings → Config → mail-sorting), read per use. */
 export function sortingEnabled(): boolean {
@@ -103,6 +125,7 @@ export async function sortNew(
       memos.set(r.senderKey, r);
   }
   const rules = MailSorting.Rule.getContributions();
+  const under = sortFingerprint();
   const now = new Date();
   const heldUntil = new Date(now.getTime() + MAIL_HOLD_MS);
   let held = false;
@@ -133,6 +156,7 @@ export async function sortNew(
       rule: sort.rule,
       senderKey: key,
       sortedAt: sort.state === "sorted" ? now : null,
+      sortedUnder: sort.state === "sorted" ? under : null,
     });
   }
   // The held rows and their deadline run commit together: a hold with no
@@ -213,6 +237,43 @@ async function rowsOf(
   return out;
 }
 
+/**
+ * The threads that can pass a residual (`MailRowDeriver.candidates`): a
+ * thread is in a built-in bundle, or needs you, only through a SORTED
+ * message saying so — so a root conjunct `bundle = X` / `bundle in [X…]`
+ * (built-in bundles) or `needsYou = true` names its candidates in
+ * `mail_message_sorts`. A bundled label's value (read from the thread's
+ * labels, not stored) and every other residual: `null`, any thread may.
+ */
+async function candidatesOf(
+  accountId: string,
+  residual: Filter,
+): Promise<readonly string[] | null> {
+  const named = candidateClause(residual);
+  if (named === null) return null;
+  // Sorting off: no row has a needs-you or a bundle to pass.
+  if (!sortingEnabled()) return [];
+  const s = _mailMessageSorts;
+  return threadIdsWhere(
+    accountId,
+    named.kind === "needs"
+      ? eq(s.needs, true)
+      : inArray(s.bundle, named.values),
+  );
+}
+
+async function threadIdsWhere(
+  accountId: string,
+  cond: ReturnType<typeof eq>,
+): Promise<string[]> {
+  const s = _mailMessageSorts;
+  const rows = await db
+    .selectDistinct({ threadId: s.threadId })
+    .from(s)
+    .where(and(eq(s.accountId, accountId), eq(s.state, "sorted"), cond));
+  return rows.map((r) => r.threadId);
+}
+
 /** Sorting's row deriver: stage 1 on every summary the cache writes, the Bundle / Needs you / Sorting columns on every row. */
 export const sortingDeriver = defineMailRowDeriver({
   id: "sorting",
@@ -224,6 +285,7 @@ export const sortingDeriver = defineMailRowDeriver({
   },
   summarized: sortNew,
   rows: rowsOf,
+  candidates: candidatesOf,
 });
 
 /**

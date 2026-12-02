@@ -2,7 +2,12 @@ import type {
   DataViewLockedView,
   FilterGroup,
   FilterRule,
+  FoldByRule,
 } from "@plugins/primitives/plugins/data-view/core";
+import {
+  MAIL_BUNDLES,
+  type MailBundleId,
+} from "@plugins/apps/plugins/mail/plugins/sorting/core";
 import {
   roleMailboxId,
   type Mailbox,
@@ -14,6 +19,10 @@ import {
   mailInboxView,
 } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
+import {
+  and,
+  type Filter,
+} from "@plugins/network/plugins/live/plugins/filter/core";
 
 /**
  * The name of the action that takes a thread out of the Inbox — and so of
@@ -120,6 +129,74 @@ function roleView(
   );
 }
 
+/**
+ * The Inbox's fold while Mail sorting is on (Mail v2 design §3, the user's
+ * prototype `proto-1795656296-rtsmk5`): mail that needs you, mail still being
+ * sorted or that could not be, a pinned thread and a person's own mail
+ * (Direct: "no bundle") keep their own rows; everything else gathers into ONE
+ * row per bundle, at its newest mail's place (DataView's fold by a field). A
+ * mail is in the Inbox OR its bundle, never both: one row set, folded or not.
+ * A bundled label wins over a built-in bundle (the thread's `bundle` field),
+ * but mail that needs you keeps its own row under it.
+ */
+export const MAIL_INBOX_FOLD: FoldByRule = {
+  by: "bundle",
+  keep: {
+    kind: "group",
+    id: "inbox-keep",
+    conjunction: "or",
+    children: [
+      {
+        kind: "rule",
+        id: "keep-needs-you",
+        fieldId: "needsYou",
+        operatorId: "is",
+        value: true,
+      },
+      {
+        kind: "rule",
+        id: "keep-unsorted",
+        fieldId: "sortState",
+        operatorId: "is-any-of",
+        value: ["sorting", "failed"],
+      },
+      {
+        kind: "rule",
+        id: "keep-pinned",
+        fieldId: "pinned",
+        operatorId: "is",
+        value: true,
+      },
+      ...MAIL_BUNDLES.filter((b) => !b.folds).map((b): FilterRule => ({
+        kind: "rule",
+        id: `keep-${b.id}`,
+        fieldId: "bundle",
+        operatorId: "is",
+        value: b.id,
+      })),
+    ],
+  },
+};
+
+/**
+ * The Inbox mail {@link MAIL_INBOX_FOLD} folds into bundle `value`'s row,
+ * as the cache reads it (a live filter over the derived columns): the
+ * Inbox's filter and the bundle, minus everything `keep` draws as its own
+ * row — needs-you, still sorting or failed, pinned. (The non-folding
+ * bundles never equal a folding `value`.) What a bundle row's Done all and
+ * Mark all as read act on, loaded or not, so they never touch a row drawn
+ * outside the bundle. Kept in step with `keep` by `views.test.ts`.
+ */
+export function mailBundleFolded(value: string): Filter {
+  return and(
+    mailInboxView.where,
+    { column: "bundle", op: "eq", operand: value },
+    { column: "needsYou", op: "ne", operand: true },
+    { column: "sortState", op: "notIn", operand: ["sorting", "failed"] },
+    { column: "pinned", op: "ne", operand: true },
+  );
+}
+
 /** The Inbox view: {@link MAIL_INBOX_MAILBOXES}, and nothing else. */
 export const MAIL_INBOX_VIEW: MailBuiltInView = builtIn(
   "inbox",
@@ -193,6 +270,55 @@ export const MAIL_UPCOMING_VIEW: MailBuiltInView = {
   },
   count: null,
 };
+
+/** The Inbox while Mail sorting is on: the same window, folded into bundles. */
+export const MAIL_INBOX_VIEW_SORTED: MailBuiltInView = {
+  ...MAIL_INBOX_VIEW,
+  view: { ...MAIL_INBOX_VIEW.view, fold: MAIL_INBOX_FOLD },
+};
+
+/** The view id of a built-in bundle's view: `bundle-<id>`. */
+export function bundleViewId(bundle: MailBundleId): string {
+  return `bundle-${bundle}`;
+}
+
+/** The built-in bundle a view id names, or `null` for any other view. */
+export function bundleOfView(viewId: string): MailBundleId | null {
+  if (!viewId.startsWith("bundle-")) return null;
+  const id = viewId.slice("bundle-".length);
+  return MAIL_BUNDLES.some((b) => b.id === id) ? (id as MailBundleId) : null;
+}
+
+/**
+ * One built-in bundle's view (the sidebar's Bundles; a bundle row's "Open as
+ * a view"): the Inbox's mail in that bundle — the Inbox's own filter and the
+ * bundle, so it is the Inbox's coverage read locally (cache: a residual
+ * window), never a second listing of the mailbox. Direct folds nothing, so
+ * it has none. Other is listed too: what no bundle fits, to review.
+ */
+function bundleView(b: (typeof MAIL_BUNDLES)[number]): MailBuiltInView {
+  return builtIn(
+    bundleViewId(b.id),
+    b.label,
+    b.icon,
+    group(`${b.id}-root`, [
+      rule(`${b.id}-in`, "contains-any-of", MAIL_INBOX_MAILBOXES),
+      {
+        kind: "rule",
+        id: `${b.id}-bundle`,
+        fieldId: "bundle",
+        operatorId: "is",
+        value: b.id,
+        locked: true,
+      },
+    ]),
+    null,
+  );
+}
+
+/** The built-in bundles' views, in the bundles' order (Direct has none). */
+export const MAIL_BUNDLE_VIEWS: readonly MailBuiltInView[] =
+  MAIL_BUNDLES.filter((b) => b.folds).map(bundleView);
 
 /**
  * The built-ins the sidebar folds under More until asked for (Gmail's "More"):

@@ -30,6 +30,31 @@ overlay start), as the prototype's `.pane` does.
 - **The sort's fields** (Bundle, Needs you, Sorting; `web/internal/sort-fields.tsx`)
   are hidden by default, and neither filterable nor groupable while
   `mail-sorting` is off.
+- **The Inbox's bundles** (Mail v2 design step 6, while `mail-sorting` is
+  on: `MAIL_INBOX_VIEW_SORTED`): the same window, folded by Bundle
+  (`MAIL_INBOX_FOLD`, DataView's `fold.by`) — needs you, sorting / could not
+  sort, pinned and Direct mail keep their own rows; everything else is ONE
+  row per bundle at its newest mail's place inside the date sections,
+  opening in place. A mail is in the Inbox OR its bundle (one row set).
+  A bundled label is a bundle value (`l:<id>`, the thread's `bundle`), and
+  wins over a built-in one; mail needing you keeps its own row under it. The
+  Bundle field's options (`sort-fields.tsx`) name each value (a built-in's
+  name and glyph, a label's name and colour). The bundle row
+  (`components/bundle-row.tsx`, `foldBy`): name, "N new" and who wrote,
+  its newest mail's time; hover — ⋯ (Show as a bundle for a label, Mark all
+  as read, Open as a view / Open label) and **Done all** (✓✓): Done on
+  every conversation folded into the bundle's row, loaded or not, with
+  Undo — `runSpan` over `mailBundleFolded(bundle)` (core: the Inbox ∧ the
+  bundle minus what the fold's `keep` draws as its own row — needs-you,
+  sorting / failed, pinned; `views.test.ts` keeps the two in step) through
+  `apply-span`, ending just past its newest drawn mail. Mark all as read
+  acts on the same set.
+- **Bundle views** (`MAIL_BUNDLE_VIEWS`, `bundle-<id>`): one locked view per
+  built-in bundle but Direct — the Inbox's rule and the bundle (locked), a
+  residual window over the Inbox's coverage (cache) — listed in the
+  sidebar's **Bundles** section (Other included, to review what fits none).
+  A label's "Show as a bundle" is in its ⋯ menu (sidebar, bundle row);
+  Settings → Config → mail-bundles holds them all.
 - **Labels**: one locked view per user label (`labelView`), a parent's
   including its sub-labels (`mailboxViewIds`), coloured by its nearest
   coloured ancestor; drawn as the sidebar's tree, not in the views list.
@@ -147,14 +172,14 @@ overlay start), as the prototype's `.pane` does.
     - `Pane.Register` "mail-threads"
     - `ThreadItemActions` "triage" → `RowTriage`
     - `MailSources` "Mail" → `ThreadsSource`
-  - Uses: 70 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 75 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×13
+    - `primitives/css/ui-kit` ×9
     - `network/live/live-state` ×5
-    - `primitives/css/ui-kit` ×5
     - `primitives/pane` ×4
     - `apps/mail/compose` ×3
+    - `config_v2` ×3
     - `apps/mail/reader` ×2
-    - `config_v2` ×2
     - `infra/endpoints` ×2
     - `network/live` ×2
     - `primitives/css/fill` ×2
@@ -197,24 +222,34 @@ overlay start), as the prototype's `.pane` does.
     - `apps/mail/provider.MailboxId`
     - `apps/mail/provider.MailboxRole`
     - `apps/mail/provider.roleMailboxId`
+    - `apps/mail/sorting.MAIL_BUNDLES`
+    - `apps/mail/sorting.MailBundleId`
+    - `network/live/filter.and`
+    - `network/live/filter.Filter`
     - `ui/icons.IconRef`
     - `ui/icons.symbol`
   - Exports (types):
     - `MailBuiltInView`
     - `MailViewCount`
   - Exports (values):
+    - `bundleOfView`
+    - `bundleViewId`
     - `DONE_LABEL`
     - `labelColor`
     - `labelOfView`
     - `labelView`
     - `labelViewId`
     - `MAIL_BUILT_IN_VIEWS`
+    - `MAIL_BUNDLE_VIEWS`
+    - `MAIL_INBOX_FOLD`
     - `MAIL_INBOX_MAILBOXES`
     - `MAIL_INBOX_VIEW`
+    - `MAIL_INBOX_VIEW_SORTED`
     - `MAIL_THREADS_SOURCE`
     - `MAIL_TUCKED_VIEWS`
     - `MAIL_UPCOMING_SOURCE`
     - `MAIL_UPCOMING_VIEW`
+    - `mailBundleFolded`
 - Cross-plugin:
   - Uses tokens: 29 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/density` ×10

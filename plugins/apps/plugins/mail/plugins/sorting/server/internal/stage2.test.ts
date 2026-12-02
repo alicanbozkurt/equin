@@ -149,6 +149,7 @@ test("an answer sorts the message; the memo agrees after two sorts of one sender
       ],
       "claude-haiku-test",
       "ask-1",
+      "sorted-under-1",
     );
     expect(moved.sort()).toEqual(["t-c1", "t-c2"]);
     const rows = await t.db.execute(
@@ -217,6 +218,7 @@ test("a disagreeing sort starts the memo over; a rule's bundle teaches only need
       ],
       "m",
       "ask-1",
+      "sorted-under-1",
     );
     const memos = await t.db.execute(
       sql`select sender_key, bundle, agree_count, ever_needs from mail_sender_memo order by sender_key`,
@@ -262,6 +264,7 @@ test("a memo learnt under another prompt starts over from the next answer", asyn
       ],
       "m",
       "ask-1",
+      "sorted-under-1",
     );
     const memos = await t.db.execute(
       sql`select bundle, agree_count, ever_needs, ever_fact, taught_under from mail_sender_memo where sender_key = 'list:promo.example.com'`,
@@ -355,6 +358,7 @@ test("a whole batch's unusable answer fails no one; each of its messages is then
       ],
       "haiku",
       "ask-1",
+      "sorted-under-1",
     );
     expect((await nextBatch("old")).map((b) => b.messageId)).toEqual(["f3"]);
     const rows = await t.db.execute(
@@ -401,6 +405,7 @@ test("held new mail is its own lane, sorted while held; a hold that runs out tur
         ],
         "haiku",
         "ask-1",
+        "sorted-under-1",
       ),
     ).toEqual(["t-h1"]);
     // Before the deadline nothing is released; at it, h2 shows sorting.

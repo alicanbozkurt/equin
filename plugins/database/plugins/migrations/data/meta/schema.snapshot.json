@@ -1,6 +1,6 @@
 {
-  "id": "b54a1ccc-c411-4617-b944-55221924a93b",
-  "prevId": "443a5074-5ceb-47ce-8e9a-9938f6aea62e",
+  "id": "3dc15678-0408-45db-9f24-edafaf377919",
+  "prevId": "b54a1ccc-c411-4617-b944-55221924a93b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6484,6 +6484,12 @@
         "sorted_at": {
           "name": "sorted_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sorted_under": {
+          "name": "sorted_under",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

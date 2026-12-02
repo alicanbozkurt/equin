@@ -1574,6 +1574,7 @@ function DataViewBodyInner<TRow>(
   );
   const {
     keys: visibleKeys,
+    pagingKeys,
     advances,
     rowPitch,
   } = useVisibleRowKeys(
@@ -1593,11 +1594,11 @@ function DataViewBodyInner<TRow>(
   // loads, so the page never shrinks under a reader scrolled down.
   const heldHeight = useHeldHeight(rowsHost, bodyState.kind === "view");
   useEffect(() => {
-    if (visibleKeys === "measuring") return;
+    if (pagingKeys === "measuring") return;
     for (const t of viewportTargets) {
-      t.sink.report(visibleRowsOf(t.keys, visibleKeys));
+      t.sink.report(visibleRowsOf(t.keys, pagingKeys));
     }
-  }, [visibleKeys, viewportTargets]);
+  }, [pagingKeys, viewportTargets]);
   // Every placeholder drawn at exactly the room its rows took when they were
   // released — so a page turning into one changes no layout.
   const placeholderHeight = usePlaceholderHeights(

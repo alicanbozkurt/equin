@@ -13,7 +13,8 @@ import { useViewRowCounts } from "../internal/use-view-row-counts";
  * The surface's views as a vertical list, for its `aside` (a sidebar of saved
  * filters): icon, name, row count (`useViewRowCounts`), dirty dot, a ⋯ menu
  * (Rename / Duplicate / Delete — none on the home view), drag to reorder (the
- * home view pinned first), and a trailing "+ {newLabel}" row. Reads everything
+ * home view pinned first), and a trailing "+ {newLabel}" row (none without a
+ * `newLabel`: a second list of some views, a sidebar's section). Reads everything
  * from the controls context, so it renders inside the DataView (`aside`,
  * `asideEnd`, the band) — typically beside `switcherForm="none"`.
  *
@@ -21,7 +22,7 @@ import { useViewRowCounts } from "../internal/use-view-row-counts";
  * active view).
  */
 export function DataViewViewList(props: {
-  newLabel: string;
+  newLabel?: string;
   onNew?: () => void;
   /**
    * Which views are listed — default every one. A surface drawing some of its
@@ -112,7 +113,9 @@ export function DataViewViewList(props: {
       countFor={countFor}
       dirtyFor={viewModel.dirtyFor}
       renaming={{ id: viewModel.renamingId, set: viewModel.setRenamingId }}
-      create={{ label: newLabel, onCreate: create }}
+      {...(newLabel === undefined
+        ? {}
+        : { create: { label: newLabel, onCreate: create } })}
       form="nav"
       folded={folded}
     />

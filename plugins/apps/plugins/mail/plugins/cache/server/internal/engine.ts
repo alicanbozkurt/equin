@@ -173,6 +173,14 @@ const PREFETCH_INBOX_PAGE = 25;
  * query (the Inbox) are in other bundles.
  */
 const RESIDUAL_CHUNK_FACTOR = 4;
+/**
+ * How far above a query's floor a residual candidate's message still counts
+ * as possibly below it (`candidateBelowFloor`): wider than any provider's
+ * list-order slack (Gmail: 60 s), so a skewed message is never left out.
+ */
+const CANDIDATE_FLOOR_MARGIN_MS = 5 * 60 * 1000;
+/** Candidate summaries `candidateBelowFloor` reads per statement. */
+const CANDIDATE_SCAN_PAGE = 200;
 const RESIDUAL_CHUNK_MIN = 100;
 /** Threads shown and still to enrich, kept per account (most recently shown first). */
 const ENRICH_WANTED_MAX = 200;
@@ -959,7 +967,11 @@ export function createMailCache(deps: MailCacheDeps) {
     // the rows `pick` answers, not the members.
     if (residual !== undefined || derivers().length > 0) {
       const picked = await pick(qr.accountId, qr, w, residual);
-      return Math.max(0, w.limit - picked.length);
+      const short = Math.max(0, w.limit - picked.length);
+      if (short === 0 || residual === undefined) return short;
+      // Short of rows passing the residual: reading on down the provider
+      // only helps while a thread that can pass it may still be below.
+      return (await candidateBelowFloor(qr, residual)) ? short : 0;
     }
     const [r] = await db.select({ n: sql`count(*)::int`.mapWith(Number) }).from(
       db
@@ -970,6 +982,86 @@ export function createMailCache(deps: MailCacheDeps) {
         .as("w"),
     );
     return Math.max(0, w.limit - r!.n);
+  }
+
+  /**
+   * Whether a thread that can pass `residual` may still be missing from
+   * `qr`'s coverage. The derivers that can say name every thread their
+   * columns pass it for (`MailRowDeriver.candidates`; several: a thread
+   * must be in each); none can say → true (read on as for any window). A
+   * candidate missing from coverage is one not a member of the query whose
+   * summary holds a message at or below the floor (coverage is complete for
+   * every thread whose latest matching message is above it — a candidate
+   * with every message above the floor that is no member does not match).
+   * For a locally maintained query (the Inbox) that message must also match
+   * the query's own filter: a candidate that has left the query (archived
+   * by a Done all, read from the Done view) can never come back by reading
+   * further down, so it must not send the fill paging the whole mailbox.
+   * Only CACHED candidates count: derived columns are read from cached
+   * summaries, so a thread evicted from the cache is in no window until a
+   * listing brings it back (no backfill). With none below, the window is
+   * answered short — whole: nothing the provider lists further down can pass.
+   */
+  async function candidateBelowFloor(
+    qr: QueryRow,
+    residual: Filter,
+  ): Promise<boolean> {
+    if (qr.floorAt === null) return true;
+    let ids: Set<string> | null = null;
+    for (const d of derivers()) {
+      if (d.candidates === undefined) continue;
+      const named = await d.candidates(qr.accountId, residual);
+      if (named === null) continue;
+      ids =
+        ids === null
+          ? new Set(named)
+          : new Set(named.filter((id) => ids!.has(id)));
+    }
+    if (ids === null) return true;
+    if (ids.size === 0) return false;
+    const t = _mailThreads;
+    const m = _mailQueryMembers;
+    // The floor, widened: a message dated a little above it (the provider's
+    // list clock is not the message's date) still counts as below.
+    const below = new Date(qr.floorAt.getTime() + CANDIDATE_FLOOR_MARGIN_MS);
+    // One array parameter, however many candidates (no bind-parameter cap).
+    const where = and(
+      eq(t.accountId, qr.accountId),
+      sql`${t.threadId} = any(${sql.param([...ids])}::text[])`,
+      sql`not exists (select 1 from ${m} where ${m.queryId} = ${qr.queryId} and ${m.threadId} = ${t.threadId})`,
+      sql`exists (select 1 from jsonb_array_elements(${t.summary}->'messages') msg where (msg->>'date')::timestamptz <= ${below.toISOString()}::timestamptz)`,
+    );
+    if (!qr.locallyMaintained) {
+      const [hit] = await db
+        .select({ one: sql`1` })
+        .from(t)
+        .where(where)
+        .limit(1);
+      return hit !== undefined;
+    }
+    const filter =
+      qr.filter === null
+        ? undefined
+        : (decodeFilter(qr.filter, MAIL_QUERY_COLUMNS) as Filter);
+    let after: string | null = null;
+    for (;;) {
+      const rows = await db
+        .select({ threadId: t.threadId, summary: t.summary })
+        .from(t)
+        .where(
+          after === null
+            ? where
+            : and(where, sql`${collateC(t.threadId)} > ${after}`),
+        )
+        .orderBy(collateC(t.threadId))
+        .limit(CANDIDATE_SCAN_PAGE);
+      for (const r of rows) {
+        const at = localMatchAt(loadSummary(r.summary), filter);
+        if (at !== null && at.getTime() <= below.getTime()) return true;
+      }
+      if (rows.length < CANDIDATE_SCAN_PAGE) return false;
+      after = rows.at(-1)!.threadId;
+    }
   }
 
   /** One member of a window, its summary loaded. */

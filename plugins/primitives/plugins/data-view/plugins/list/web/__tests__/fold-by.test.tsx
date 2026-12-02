@@ -6,6 +6,7 @@ import {
 } from "@plugins/framework/plugins/web-sdk/core";
 import {
   foldGroupExpandKey,
+  HELD_ROW_KEYS_ATTR,
   type ViewState,
 } from "@plugins/primitives/plugins/data-view/core";
 import {
@@ -106,6 +107,19 @@ describe("data-view list: fold by a field", () => {
     // Closed, it stands for its first member on screen (a paged read's
     // viewport measures `[data-row-key]`).
     expect(code.getAttribute("data-row-key")).toBe("a");
+    // …and for every other member it counts, so their pages stay held too
+    // (an older member's page released would take it out of the fold row).
+    expect(JSON.parse(code.getAttribute(HELD_ROW_KEYS_ATTR)!)).toEqual([
+      "c",
+      "e",
+    ]);
+  });
+
+  it("open, it holds no member's key: each member draws its own", () => {
+    renderList({ expanded: { [foldGroupExpandKey("bundle", "code")]: true } });
+    const code = document.querySelector('[data-fold-row="code"]')!;
+    expect(code.hasAttribute("data-row-key")).toBe(false);
+    expect(code.hasAttribute(HELD_ROW_KEYS_ATTR)).toBe(false);
   });
 
   it("a press writes the fold row's own expand key", () => {

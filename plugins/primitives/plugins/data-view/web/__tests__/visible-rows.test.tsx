@@ -21,6 +21,7 @@ import {
   visibleRowsOf,
 } from "../internal/use-visible-row-keys";
 import { usePagesViewport } from "../internal/pages-viewport";
+import { heldRowKeysProps } from "../../core";
 
 class FakeIntersectionObserver {
   static live: FakeIntersectionObserver | null = null;
@@ -109,6 +110,40 @@ describe("useVisibleRowKeys", () => {
     });
     expect(seen).not.toBe("measuring");
     expect([...(seen as ReadonlySet<string>)].sort()).toEqual(["a", "b"]);
+  });
+
+  it("a row holding other rows' keys (a closed fold row) keeps their pages live, without putting them on screen", async () => {
+    type Seen = ReturnType<typeof useVisibleRowKeys>;
+    let seen: Pick<Seen, "keys" | "pagingKeys"> = {
+      keys: "measuring",
+      pagingKeys: "measuring",
+    };
+    function Held(props: { onSeen: (s: Seen) => void }) {
+      const [host, setHost] = useState<HTMLElement | null>(null);
+      props.onSeen(useVisibleRowKeys(host, [["a", "b", "c", "d"]]));
+      return (
+        <div ref={setHost} style={{ display: "contents" }}>
+          <div data-row-key="a" {...heldRowKeysProps(["c", "d"])}>
+            fold
+          </div>
+          <div data-row-key="b">b</div>
+        </div>
+      );
+    }
+    render(<Held onSeen={(s) => (seen = s)} />);
+    const io = FakeIntersectionObserver.live!;
+    act(() => io.show(["a"]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    // On screen (what a row read reads): the fold row alone.
+    expect([...(seen.keys as ReadonlySet<string>)]).toEqual(["a"]);
+    // Kept live for paging: its members too.
+    expect([...(seen.pagingKeys as ReadonlySet<string>)].sort()).toEqual([
+      "a",
+      "c",
+      "d",
+    ]);
   });
 
   it("a fling settles once: changes inside the window publish only the last", async () => {

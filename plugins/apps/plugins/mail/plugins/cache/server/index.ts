@@ -44,6 +44,7 @@ import {
 } from "./internal/retention";
 
 export { CACHE_TABLES } from "./internal/declarations";
+export { loadSummary } from "./internal/stored-summary";
 export {
   defineMailEnricher,
   MailEnrichers,

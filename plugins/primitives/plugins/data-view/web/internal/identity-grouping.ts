@@ -16,6 +16,9 @@ import type { FieldGrouping, FieldGroupingSet } from "../../core";
  * ordinals then have gaps but stay monotonic, which is all `GroupBucket.order`
  * promises.
  *
+ * A value the field declares an option for (`options`, or a ready
+ * `optionsResult`) is labelled by it, with its glyph and colour.
+ *
  * An ordinal field (`valueOrder`) orders its sections by each value's declared
  * position instead (`valuePosition` — the sort's own reading), the values it
  * does not list after every listed one, in `compareValues` order.
@@ -36,11 +39,24 @@ export const IDENTITY_GROUPING: FieldGrouping = {
         orderByKey.set(key, declared?.(value) ?? listed + index);
       }
     });
+    // A value the field names an option for reads as that option (its
+    // label, glyph and colour) — a text column whose values a list presents
+    // (Mail's Bundle: `promotional` reads "Promotional" with its icon).
+    const options =
+      field.options ??
+      (field.optionsResult?.status === "ready"
+        ? field.optionsResult.options
+        : undefined);
+    const byValue = new Map((options ?? []).map((o) => [o.value, o]));
     return (value) => {
       const key = String(value);
+      const option = byValue.get(key);
       return {
         key,
-        label: key,
+        label: option?.label ?? key,
+        ...(option?.icon === undefined ? {} : { icon: option.icon }),
+        ...(option?.tint === undefined ? {} : { tint: option.tint }),
+        ...(option?.swatch === undefined ? {} : { swatch: option.swatch }),
         // A value absent from `values` cannot happen (the planner is handed
         // every non-null value), so this is a floor, not a policy.
         order: orderByKey.get(key) ?? Number.MAX_SAFE_INTEGER,
