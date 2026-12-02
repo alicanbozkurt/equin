@@ -45,7 +45,6 @@ import {
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { registeredDerivedUpdatedAt } from "@plugins/database/plugins/derived-updated-at/server";
-import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import {
   compileCollection,
@@ -152,22 +151,23 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "page_blocks_oracle",
     persisted: [],
+    // The derived `updated_at` trigger, as a backend installs it at boot: a
+    // content write moves the row's `updatedAt` in the same statement.
+    derived: {
+      updatedAtSpecs: registeredDerivedUpdatedAt().filter(
+        (spec) => spec.table === "page_blocks",
+      ),
+    },
+    register(r, db) {
+      r.registerAll(
+        pageBlocks,
+        compileCollection(pageBlocks, {
+          ...pageBlocksServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+    },
   });
-  // The derived `updated_at` trigger, as a backend installs it at boot: a
-  // content write moves the row's `updatedAt` in the same statement.
-  await installDbTriggers(
-    oracle.db,
-    registeredDerivedUpdatedAt()
-      .filter((spec) => spec.table === "page_blocks")
-      .map((spec) => spec.triggerSet),
-  );
-  oracle.registerAll(
-    pageBlocks,
-    compileCollection(pageBlocks, {
-      ...pageBlocksServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
   for (const row of [
     { id: W, parentId: null, pageId: null, type: "page", rank: "a0" },
     { id: X, parentId: null, pageId: null, type: "page", rank: "a1" },

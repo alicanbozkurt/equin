@@ -19,6 +19,7 @@ export type {
   TreeLoad,
   TreeOracle,
   TreeOracleOptions,
+  TreeRegistrar,
   TreeStep,
   TreeStepCost,
 } from "./tree-oracle";

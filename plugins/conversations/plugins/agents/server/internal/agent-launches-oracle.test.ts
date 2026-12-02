@@ -211,14 +211,16 @@ beforeAll(async () => {
     prefix: "agent_launches_oracle",
     persisted: [KEY],
     rollups: [taskLatestConversation],
+    register(r, db) {
+      r.registerAll(
+        agentLaunchRows,
+        compileCollection(agentLaunchRows, {
+          ...agentLaunchRowsServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+    },
   });
-  oracle.registerAll(
-    agentLaunchRows,
-    compileCollection(agentLaunchRows, {
-      ...agentLaunchRowsServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
   await oracle.start();
 });
 

@@ -26,17 +26,20 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   createChangeFeedListener,
   createChangeRouter,
-  rebuildTriggers,
+  changeFeedLayer,
+  routedRequirements,
 } from "@plugins/network/plugins/live/plugins/change-feed/server/testing";
 import {
   createResourceRuntime,
   type ResourceParams,
+  type ResourceRuntime,
 } from "@plugins/network/plugins/live/plugins/resource-runtime/core";
 import {
   makeClientView,
@@ -128,19 +131,17 @@ async function insertSource(id: string): Promise<void> {
   } as typeof _eventSources.$inferInsert);
 }
 
-beforeAll(async () => {
-  testDb = await createMigratedTestDb({
-    prefix: "events_runs_oracle",
-    changesSchema:
-      "installs the change feed's triggers from the routes it registers after the lease (task-1796191297-492o5k)",
-  });
-  // The collection's resources, compiled from the REAL declaration with the
-  // options `resources.ts` serves it with, against this database — registered
-  // on the suite's runtime `routeChange` feeds, every loader run recorded.
-  // (No custom-column sets: none are contributed here.)
+/**
+ * The collection's resources, compiled from the REAL declaration with the
+ * options `resources.ts` serves it with, against `db` — registered on `rt`,
+ * every loader run recorded. (No custom-column sets: none are contributed
+ * here.) Run once on a scratch runtime for its routes (`routedRequirements`),
+ * then on the suite's runtime with the leased database.
+ */
+function register(rt: ResourceRuntime, db: NodePgDatabase) {
   const specs = compileCollection(eventSourceRuns, {
     from: _eventSourceRuns,
-    db: testDb.db as unknown as QueryDb,
+    db: db as unknown as QueryDb,
   });
   const record =
     <P extends ResourceParams, R>(
@@ -163,26 +164,30 @@ beforeAll(async () => {
     eventSourceRuns.rows,
     specs.rows,
   ).serverOpts;
-  runtime.defineResource(eventSourceRuns.window, {
+  rt.defineResource(eventSourceRuns.window, {
     ...windowOpts,
     loader: record(eventSourceRuns.key, windowOpts.loader),
   });
-  runtime.defineResource(eventSourceRuns.rows, {
+  rt.defineResource(eventSourceRuns.rows, {
     ...rowsOpts,
     loader: record(eventSourceRuns.rows.key, rowsOpts.loader),
   });
+  return { windowOpts, rowsOpts };
+}
+
+beforeAll(async () => {
+  testDb = await createMigratedTestDb({
+    prefix: "events_runs_oracle",
+    // The feed, installed with the baseline from the routes `register`
+    // declares — the first routed layout on `event_source_runs`.
+    layers: [changeFeedLayer({ requirements: routedRequirements(register) })],
+  });
+  const { windowOpts, rowsOpts } = register(runtime, testDb.db);
   truth.set(eventSourceRuns.key, (p) => windowOpts.loader(p as never));
   truth.set(eventSourceRuns.rows.key, (p) => rowsOpts.loader(p as never));
 
   for (const id of SOURCES) await insertSource(id);
 
-  // The feed, installed from the routes just registered — the first routed
-  // layout on `event_source_runs`.
-  await rebuildTriggers(
-    testDb.db,
-    { feedExempt: new Set(), optedOut: new Set(), produced: new Set() },
-    runtime.routedTableRequirements(),
-  );
   listener = createChangeFeedListener({
     connectionString: () => testDb.connectionString,
     route: (change) => {

@@ -6,13 +6,15 @@ import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import {
   createMigratedTestDb,
   mergeDerived,
+  type DerivedLayer,
 } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { snapshotWatermark } from "@plugins/database/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   createChangeFeedListener,
   createChangeRouter,
-  rebuildTriggers,
+  changeFeedLayer,
+  routedRequirements,
 } from "@plugins/network/plugins/live/plugins/change-feed/server/testing";
 import {
   createResourceRuntime,
@@ -42,11 +44,13 @@ import { taskDerivedLayer, taskUpdatedAtLayer } from "./derived-layer";
 // The TREE ORACLE harness (P8 v3, steps 18–22; v2 *Verification*: "real
 // triggers; at quiescence every client view equals a fresh FULL"). One
 // throwaway database with the real migration chain and this plugin's derived
-// layer (rollups, views and the derived `updated_at` triggers), the change-feed's routed triggers installed from the routes the
-// registered entries declared, its LISTEN consumer, the feed's own routing
-// (`createChangeRouter`) and a resource runtime with L2 hooks for the
-// persisted keys — so an `all` set behaves exactly as it ships: a persisted
-// routed alias, its `{}` snapshot kept current with nobody subscribed.
+// layer (rollups, views and the derived `updated_at` triggers), the
+// change-feed's routed triggers installed from the routes the suite's entries
+// declare (both part of the leased baseline: the entries are declared up
+// front, in `register`, so their routes are known before the lease), its
+// LISTEN consumer, the feed's own routing (`createChangeRouter`) and a
+// resource runtime with L2 hooks for the persisted keys — so an `all` set
+// behaves exactly as it ships: a persisted routed alias, its `{}` snapshot kept current with nobody subscribed.
 //
 // The runtime is the harness's OWN (`createResourceRuntime`), never
 // server-core's process-global one: `./equin test` runs every bun suite
@@ -58,7 +62,7 @@ import { taskDerivedLayer, taskUpdatedAtLayer } from "./derived-layer";
 // subscribes and reads its kept snapshots on a runtime nothing else can reach.
 //
 // A suite registers the REAL declarations compiled against the throwaway
-// (`compileCollection(c, { ...realServeOptions, db: oracle.queryDb })` —
+// (`register(r, db)`: `compileCollection(c, { ...realServeOptions, db })` —
 // network/live's `server/testing`), subscribes the tuples its surfaces read,
 // and drives the tree workload (`treeSeed` / `treeSteps`, extended with its
 // own statements through `withSteps`). After every step `converged()` holds
@@ -108,6 +112,44 @@ interface Subscribed {
   from: number;
 }
 
+/**
+ * What a suite's `register` declares its entries through. Called twice: once
+ * on a scratch runtime with a db that throws on any use (the routes alone are
+ * read, to key the leased database's change-feed layer), then on the
+ * harness's runtime with the leased database — so compile against the `db`
+ * handed in, and do nothing else.
+ */
+export interface TreeRegistrar {
+  /**
+   * Register an `all` collection's compiled specs (its `key` and `key:rows`)
+   * on the harness's runtime, with their loads and `orderOf` calls counted —
+   * a scoped one (`all: { by }`) too, each subscribed tuple's truth then a
+   * fresh FULL load of its scope.
+   */
+  registerAll<Row, B extends string = never>(
+    collection: LiveAllCollection<Row, B>,
+    specs: AllCollectionSpecs<Row, B>,
+  ): void;
+  /**
+   * Register a lookup-only collection's compiled `key:rows` point spec, its
+   * loads counted — the per-id read beside an `all` set (`taskDescriptions`).
+   */
+  registerLookup<Row>(
+    collection: LiveLookupCollection<Row>,
+    specs: LookupCollectionSpecs,
+  ): void;
+  /**
+   * Register a WINDOW collection's compiled window spec (`key`) and its
+   * `key:rows` point spec, their loads counted — a bounded list beside the
+   * `all` sets (`conversationsGone`). A window tuple's truth is a fresh FULL
+   * load of its params, compared in order.
+   */
+  registerWindow<Row, F, S extends string>(
+    collection: LiveCollection<Row, F, S>,
+    specs: CollectionSpecs,
+  ): void;
+}
+
 export interface TreeOracle {
   readonly db: NodePgDatabase;
   /** The drizzle handle compiled entries load through (`compileCollection`'s `db`). */
@@ -118,38 +160,7 @@ export interface TreeOracle {
    * `oracle.runtime.notificationsWsHandler`).
    */
   readonly runtime: ResourceRuntime;
-  /**
-   * Register an `all` collection's compiled specs (its `key` and `key:rows`)
-   * on the harness's runtime, with their loads and `orderOf` calls counted —
-   * a scoped one (`all: { by }`) too, each subscribed tuple's truth then a
-   * fresh FULL load of its scope. Before `start()`: the triggers are
-   * installed from the routes registered by then.
-   */
-  registerAll<Row, B extends string = never>(
-    collection: LiveAllCollection<Row, B>,
-    specs: AllCollectionSpecs<Row, B>,
-  ): void;
-  /**
-   * Register a lookup-only collection's compiled `key:rows` point spec, its
-   * loads counted — the per-id read beside an `all` set (`taskDescriptions`).
-   * Before `start()`, like `registerAll`.
-   */
-  registerLookup<Row>(
-    collection: LiveLookupCollection<Row>,
-    specs: LookupCollectionSpecs,
-  ): void;
-  /**
-   * Register a WINDOW collection's compiled window spec (`key`) and its
-   * `key:rows` point spec, their loads counted — a bounded list beside the
-   * `all` sets (`conversationsGone`). A window tuple's truth is a fresh FULL
-   * load of its params, compared in order. Before `start()`, like
-   * `registerAll`.
-   */
-  registerWindow<Row, F, S extends string>(
-    collection: LiveCollection<Row, F, S>,
-    specs: CollectionSpecs,
-  ): void;
-  /** Install the triggers, start the feed, open the socket. */
+  /** Start the feed, open the socket (the triggers are already in the leased baseline). */
   start(): Promise<void>;
   subscribe(key: string, params?: Record<string, string>): Promise<void>;
   unsubscribe(key: string, params?: Record<string, string>): void;
@@ -193,6 +204,20 @@ export interface TreeOracleOptions {
    * them: their sources carry the routes.
    */
   rollups?: readonly Rollup[];
+  /**
+   * Further derived objects the suite's entries read (a page rollup ON the
+   * feed, an entity's derived `updated_at` trigger, a view rebuilt from
+   * source), installed by the boot schema layer beside this plugin's own —
+   * part of the leased baseline, never DDL run by the suite.
+   */
+  derived?: DerivedLayer;
+  /**
+   * The suite's entries: the REAL declarations compiled against `db`
+   * (`compileCollection(c, { ...realServeOptions, db })`), registered through
+   * `r`. Its routes decide the change feed's triggers, installed with the
+   * baseline before the suite runs (see `TreeRegistrar`).
+   */
+  register(r: TreeRegistrar, db: NodePgDatabase): void;
 }
 
 /** JSON with sorted keys, so a row compares by content whatever its key order. */
@@ -220,10 +245,159 @@ async function until(cond: () => boolean, what: () => string): Promise<void> {
   }
 }
 
+/** Where a registrar records what it registered (the harness's, or a scratch one for the dry pass). */
+interface RegistrarBook {
+  registered: Map<string, Registered>;
+  loads: Map<string, TreeLoad[]>;
+  orderOf: Map<string, number>;
+}
+
+/** A registrar defining each entry on `runtime`, its loads and `orderOf` calls counted in `book`. */
+function registrarOn(
+  runtime: ResourceRuntime,
+  { registered, loads, orderOf }: RegistrarBook,
+): TreeRegistrar {
+  const counted = (key: string) => {
+    loads.set(key, []);
+    return (ctx: { affectedIds: Iterable<string> } | undefined) =>
+      loads.get(key)!.push({ ids: ctx ? [...ctx.affectedIds].sort() : "FULL" });
+  };
+
+  /** A collection's `:rows` point spec, its loads counted; its row key. */
+  function registerRows<Row>(
+    collection: {
+      key: string;
+      rows: LiveAllCollection<Row>["rows"];
+    },
+    rows: AllCollectionSpecs<Row>["rows"],
+  ): (row: unknown) => string {
+    const rowsKey = collection.rows.key;
+    const rowsLoad = counted(rowsKey);
+    runtime.defineResource(collection.rows, {
+      ...rows,
+      loader: (p, ctx) => {
+        rowsLoad(ctx);
+        return rows.loader(p, ctx);
+      },
+    } as typeof rows);
+    const keyOf = collection.rows.keyed.keyOf;
+    registered.set(rowsKey, {
+      key: rowsKey,
+      full: async (p) => {
+        const ids = p.ids;
+        if (ids === undefined) {
+          throw new Error(`tree oracle: a ${rowsKey} tuple without ids`);
+        }
+        return collection.rows.schema.parse(await rows.loader({ ids }));
+      },
+      keyOf,
+      point: true,
+    });
+    return keyOf;
+  }
+
+  return {
+    registerAll(collection, specs) {
+      const all = specs.all;
+      const membership = all.scopedMembership;
+      if (membership === undefined) {
+        throw new Error(
+          `tree oracle: ${collection.key} is not a routed alias (no scopedMembership)`,
+        );
+      }
+      const key = collection.key;
+      const allLoad = counted(key);
+      orderOf.set(key, 0);
+      // The compiled options with the loader and `orderOf` counted — the same
+      // policy arm (`routes` + `scopedMembership`), so the cast only restates it.
+      runtime.defineResource(collection.all, {
+        ...all,
+        loader: (p, ctx) => {
+          allLoad(ctx);
+          return all.loader(p, ctx);
+        },
+        scopedMembership: {
+          ...membership,
+          orderOf: (p) => {
+            orderOf.set(key, orderOf.get(key)! + 1);
+            return membership.orderOf(p);
+          },
+        },
+      } as typeof all);
+      const keyOf = registerRows(collection, specs.rows);
+      registered.set(key, {
+        key,
+        // The whole set has one tuple, `{}`; a scoped set one per scope.
+        full: async (p) =>
+          collection.all.schema.parse(
+            await all.loader(p as Parameters<typeof all.loader>[0]),
+          ),
+        keyOf,
+        point: false,
+      });
+    },
+
+    registerLookup(collection, specs) {
+      // A lookup's `:rows` is a point SPEC (what `serveCollection` hands
+      // `windowQueryResource`), compiled here to the runtime options.
+      registerRows(
+        collection,
+        compileWindowQuery(collection.rows, specs.rows).serverOpts,
+      );
+    },
+
+    registerWindow(collection, specs) {
+      // Its specs as `serveCollection` hands them to `windowQueryResource`,
+      // compiled here to the runtime options.
+      const window = compileWindowQuery(
+        collection.window,
+        specs.window,
+      ).serverOpts;
+      const key = collection.key;
+      const windowLoad = counted(key);
+      runtime.defineResource(collection.window, {
+        ...window,
+        loader: (p, ctx) => {
+          windowLoad(ctx);
+          return window.loader(p, ctx);
+        },
+      } as typeof window);
+      const keyOf = registerRows(
+        collection,
+        compileWindowQuery(collection.rows, specs.rows).serverOpts,
+      );
+      registered.set(key, {
+        key,
+        full: async (p) =>
+          collection.window.schema.parse(await window.loader(p as never)),
+        keyOf,
+        point: false,
+      });
+    },
+  };
+}
+
+const emptyBook = (): RegistrarBook => ({
+  registered: new Map(),
+  loads: new Map(),
+  orderOf: new Map(),
+});
+
 export async function createTreeOracle(
   options: TreeOracleOptions,
 ): Promise<TreeOracle> {
   const extraRollups = options.rollups ?? [];
+  // Rollup tables are derived (feed-exempt in production): their sources
+  // carry the routes.
+  const feedExempt = [attemptConvAgg, attemptPushAgg, ...extraRollups].map(
+    (r) => getTableName(r.handle),
+  );
+  // The routes the suite's entries declare, read before the lease (a dry
+  // pass on a scratch runtime): the feed's triggers they decide are part of
+  // the baseline, so the leased member is reused with only its rows cleared.
+  const requirements = routedRequirements((scratch, dryDb) =>
+    options.register(registrarOn(scratch, emptyBook()), dryDb),
+  );
   const testDb: TestDb = await createMigratedTestDb({
     prefix: options.prefix,
     // This plugin's derived layer, the owner's rollups beside it (one boot
@@ -231,30 +405,29 @@ export async function createTreeOracle(
     // cover them all), and the derived `updated_at` triggers, as a backend
     // installs them at boot: a write a row field does not read can still
     // move `updatedAt` (a task's description), and the oracle must cost it
-    // as production does.
+    // as production does. Then the suite's own derived objects.
     derived: mergeDerived(
       taskDerivedLayer,
       { derivedTables: extraRollups },
       taskUpdatedAtLayer,
+      options.derived ?? {},
     ),
-    changesSchema:
-      "start() installs the change feed's triggers from the routes registered after the lease (task-1796191297-492o5k)",
+    // Last: it feeds every table the layers before it left.
+    layers: [changeFeedLayer({ requirements, feedExempt })],
   });
   const client = new Client({ connectionString: testDb.connectionString });
   await client.connect();
   const db = drizzle(client);
 
   const persisted = new Set(options.persisted);
-  const registered = new Map<string, Registered>();
-  const loads = new Map<string, TreeLoad[]>();
-  const orderOf = new Map<string, number>();
+  const book = emptyBook();
+  const { registered, loads, orderOf } = book;
   const persists = new Map<string, { value: unknown; meta: PersistMeta }[]>();
   const routed: FeedChange[] = [];
   const frames: RecordedFrame[] = [];
   const subscribed = new Map<string, Subscribed>();
   let seq = 0;
   let listener: ReturnType<typeof createChangeFeedListener> | null = null;
-  let started = false;
 
   // A persisted key once subscribed must keep a snapshot from then on.
   const expectKept = new Set<string>();
@@ -277,6 +450,15 @@ export async function createTreeOracle(
     },
   });
   const routeChange = createChangeRouter(runtime);
+  options.register(registrarOn(runtime, book), db);
+  // The layer was keyed by the dry pass's routes: a `register` that declared
+  // others with the real db would serve routes its triggers do not carry.
+  const served = JSON.stringify(runtime.routedTableRequirements());
+  if (served !== JSON.stringify(requirements)) {
+    throw new Error(
+      `tree oracle: ${options.prefix}'s register declared other routes with the leased db than in its dry pass — it must only compile against the db it is handed`,
+    );
+  }
 
   const handler = runtime.notificationsWsHandler as unknown as {
     open(ws: unknown): void;
@@ -289,12 +471,6 @@ export async function createTreeOracle(
       if (frame.kind !== "ping")
         frames.push({ ...frame, seq: seq++, socket: 0 });
     },
-  };
-
-  const counted = (key: string) => {
-    loads.set(key, []);
-    return (ctx: { affectedIds: Iterable<string> } | undefined) =>
-      loads.get(key)!.push({ ids: ctx ? [...ctx.affectedIds].sort() : "FULL" });
   };
 
   const tupleId = (key: string, params: Record<string, string>) =>
@@ -349,139 +525,12 @@ export async function createTreeOracle(
     }
   }
 
-  /** A collection's `:rows` point spec, its loads counted; its row key. */
-  function registerRows<Row>(
-    collection: {
-      key: string;
-      rows: LiveAllCollection<Row>["rows"];
-    },
-    rows: AllCollectionSpecs<Row>["rows"],
-  ): (row: unknown) => string {
-    const rowsKey = collection.rows.key;
-    const rowsLoad = counted(rowsKey);
-    runtime.defineResource(collection.rows, {
-      ...rows,
-      loader: (p, ctx) => {
-        rowsLoad(ctx);
-        return rows.loader(p, ctx);
-      },
-    } as typeof rows);
-    const keyOf = collection.rows.keyed.keyOf;
-    registered.set(rowsKey, {
-      key: rowsKey,
-      full: async (p) => {
-        const ids = p.ids;
-        if (ids === undefined) {
-          throw new Error(`tree oracle: a ${rowsKey} tuple without ids`);
-        }
-        return collection.rows.schema.parse(await rows.loader({ ids }));
-      },
-      keyOf,
-      point: true,
-    });
-    return keyOf;
-  }
-
   return {
     db,
     queryDb: db,
     runtime,
 
-    registerAll(collection, specs) {
-      if (started) throw new Error("tree oracle: register before start()");
-      const all = specs.all;
-      const membership = all.scopedMembership;
-      if (membership === undefined) {
-        throw new Error(
-          `tree oracle: ${collection.key} is not a routed alias (no scopedMembership)`,
-        );
-      }
-      const key = collection.key;
-      const allLoad = counted(key);
-      orderOf.set(key, 0);
-      // The compiled options with the loader and `orderOf` counted — the same
-      // policy arm (`routes` + `scopedMembership`), so the cast only restates it.
-      runtime.defineResource(collection.all, {
-        ...all,
-        loader: (p, ctx) => {
-          allLoad(ctx);
-          return all.loader(p, ctx);
-        },
-        scopedMembership: {
-          ...membership,
-          orderOf: (p) => {
-            orderOf.set(key, orderOf.get(key)! + 1);
-            return membership.orderOf(p);
-          },
-        },
-      } as typeof all);
-      const keyOf = registerRows(collection, specs.rows);
-      registered.set(key, {
-        key,
-        // The whole set has one tuple, `{}`; a scoped set one per scope.
-        full: async (p) =>
-          collection.all.schema.parse(
-            await all.loader(p as Parameters<typeof all.loader>[0]),
-          ),
-        keyOf,
-        point: false,
-      });
-    },
-
-    registerLookup(collection, specs) {
-      if (started) throw new Error("tree oracle: register before start()");
-      // A lookup's `:rows` is a point SPEC (what `serveCollection` hands
-      // `windowQueryResource`), compiled here to the runtime options.
-      registerRows(
-        collection,
-        compileWindowQuery(collection.rows, specs.rows).serverOpts,
-      );
-    },
-
-    registerWindow(collection, specs) {
-      if (started) throw new Error("tree oracle: register before start()");
-      // Its specs as `serveCollection` hands them to `windowQueryResource`,
-      // compiled here to the runtime options.
-      const window = compileWindowQuery(
-        collection.window,
-        specs.window,
-      ).serverOpts;
-      const key = collection.key;
-      const windowLoad = counted(key);
-      runtime.defineResource(collection.window, {
-        ...window,
-        loader: (p, ctx) => {
-          windowLoad(ctx);
-          return window.loader(p, ctx);
-        },
-      } as typeof window);
-      const keyOf = registerRows(
-        collection,
-        compileWindowQuery(collection.rows, specs.rows).serverOpts,
-      );
-      registered.set(key, {
-        key,
-        full: async (p) =>
-          collection.window.schema.parse(await window.loader(p as never)),
-        keyOf,
-        point: false,
-      });
-    },
-
     async start() {
-      started = true;
-      // Rollup tables are derived (feed-exempt in production): their sources
-      // carry the routes.
-      const feedExempt = new Set(
-        [attemptConvAgg, attemptPushAgg, ...extraRollups].map((r) =>
-          getTableName(r.handle),
-        ),
-      );
-      await rebuildTriggers(
-        testDb.db,
-        { feedExempt, optedOut: new Set(), produced: new Set() },
-        runtime.routedTableRequirements(),
-      );
       const tables = (
         await testDb.db.execute<{ t: string }>(
           sql`SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public'`,

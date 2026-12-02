@@ -29,17 +29,20 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   createChangeFeedListener,
   createChangeRouter,
-  rebuildTriggers,
+  changeFeedLayer,
+  routedRequirements,
 } from "@plugins/network/plugins/live/plugins/change-feed/server/testing";
 import {
   createResourceRuntime,
   type ResourceParams,
+  type ResourceRuntime,
 } from "@plugins/network/plugins/live/plugins/resource-runtime/core";
 import {
   makeClientView,
@@ -122,21 +125,20 @@ const NS = "oracle-ns";
 const FOREIGN_NS = "foreign-ns";
 const COMPOSITIONS = ["comp-a", "comp-b"] as const;
 
-beforeAll(async () => {
-  testDb = await createMigratedTestDb({
-    prefix: "release_latest_oracle",
-    changesSchema:
-      "installs the change feed's triggers from the routes it registers after the lease (task-1796191297-492o5k)",
-  });
-  // The collection's resources, compiled from the REAL declaration with the
-  // options `release-runs-resource.ts` serves it with (its base predicate over
-  // a fixed namespace: a test process declares none) — registered on the
-  // suite's runtime `routeChange` feeds, every loader run recorded. No
-  // custom-column sets: none are contributed here.
+/**
+ * The collection's resources, compiled from the REAL declaration with the
+ * options `release-runs-resource.ts` serves it with (its base predicate over
+ * a fixed namespace: a test process declares none) against `db` — registered
+ * on `rt`, every loader run recorded. No custom-column sets: none are
+ * contributed here. Run once on a scratch runtime for its routes
+ * (`routedRequirements`), then on the suite's runtime with the leased
+ * database.
+ */
+function register(rt: ResourceRuntime, db: NodePgDatabase) {
   const specs = compileCollection(releaseHistory, {
     from: _releaseRuns,
     where: (j) => eq(j.base.namespace, NS),
-    db: testDb.db as unknown as QueryDb,
+    db: db as unknown as QueryDb,
   });
   const record =
     <P extends ResourceParams, R>(
@@ -155,17 +157,22 @@ beforeAll(async () => {
     releaseHistory.window,
     specs.window,
   ).serverOpts;
-  runtime.defineResource(releaseHistory.window, {
+  rt.defineResource(releaseHistory.window, {
     ...windowOpts,
     loader: record(releaseHistory.key, windowOpts.loader),
   });
+  return windowOpts;
+}
+
+beforeAll(async () => {
+  testDb = await createMigratedTestDb({
+    prefix: "release_latest_oracle",
+    // The feed, installed with the baseline from the routes `register` declares.
+    layers: [changeFeedLayer({ requirements: routedRequirements(register) })],
+  });
+  const windowOpts = register(runtime, testDb.db);
   truth.set(releaseHistory.key, (p) => windowOpts.loader(p as never));
 
-  await rebuildTriggers(
-    testDb.db,
-    { feedExempt: new Set(), optedOut: new Set(), produced: new Set() },
-    runtime.routedTableRequirements(),
-  );
   listener = createChangeFeedListener({
     connectionString: () => testDb.connectionString,
     route: (change) => {

@@ -34,11 +34,9 @@ import {
   setDefaultTimeout,
   test,
 } from "bun:test";
-import { asc, sql } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { z } from "zod";
-import { compileCreateView } from "@plugins/database/plugins/derived-views/core";
 import { registeredDerivedUpdatedAt } from "@plugins/database/plugins/derived-updated-at/server";
-import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import {
   compileCollection,
@@ -205,30 +203,26 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "agents_roster_oracle",
     persisted: [KEY],
+    derived: {
+      // The agents' derived `updated_at` trigger, as a backend installs it at
+      // boot: a rename moves `updatedAt` in the same row, as in production.
+      updatedAtSpecs: registeredDerivedUpdatedAt().filter(
+        (spec) => spec.table === "agents",
+      ),
+      // `agents_v`, rebuilt from source as boot does (the migration chain
+      // still holds a historical CREATE VIEW).
+      views: [{ view: agents }],
+    },
+    register(r, db) {
+      r.registerAll(
+        agentRows,
+        compileCollection(agentRows, {
+          ...agentRowsServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+    },
   });
-  // The agents' derived `updated_at` trigger, as a backend installs it at
-  // boot: a rename moves `updatedAt` in the same row, as in production.
-  await installDbTriggers(
-    oracle.db,
-    registeredDerivedUpdatedAt()
-      .filter((spec) => spec.table === "agents")
-      .map((spec) => spec.triggerSet),
-  );
-  // `agents_v`, rebuilt from source as boot does (the migration chain still
-  // holds a historical CREATE VIEW).
-  await oracle.db.execute(sql.raw(`DROP VIEW IF EXISTS "agents_v"`));
-  await oracle.db.execute(
-    sql.raw(
-      compileCreateView({ name: "agents_v", view: agents, dependsOn: [] }),
-    ),
-  );
-  oracle.registerAll(
-    agentRows,
-    compileCollection(agentRows, {
-      ...agentRowsServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
   await oracle.start();
 });
 

@@ -201,51 +201,56 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "follow_targets_oracle",
     persisted: [],
+    register(r, pgDb) {
+      const db = pgDb as unknown as QueryDb;
+      r.registerLookup(
+        attemptWorkspaces,
+        compileCollection(attemptWorkspaces, { from: _attempts, db }),
+      );
+      r.registerAll(
+        attemptConversationIds,
+        compileCollection(attemptConversationIds, {
+          ...attemptConversationIdsServeOptions,
+          db,
+        }),
+      );
+      r.registerAll(
+        attemptPushIds,
+        compileCollection(attemptPushIds, {
+          ...attemptPushIdsServeOptions,
+          db,
+        }),
+      );
+      r.registerLookup(
+        attemptDeliveries,
+        compileCollection(attemptDeliveries, {
+          ...attemptDeliveriesServeOptions,
+          db,
+        }),
+      );
+      r.registerLookup(
+        conversationWorkspaces,
+        compileCollection(conversationWorkspaces, {
+          ...conversationWorkspacesServeOptions,
+          db,
+        }),
+      );
+      r.registerLookup(
+        conversationSessionTails,
+        compileCollection(conversationSessionTails, {
+          ...conversationSessionTailsServeOptions,
+          db,
+        }),
+      );
+      r.registerLookup(
+        conversationRuntimes,
+        compileCollection(conversationRuntimes, {
+          ...conversationRuntimesServeOptions,
+          db,
+        }),
+      );
+    },
   });
-  const db = oracle.queryDb as unknown as QueryDb;
-  oracle.registerLookup(
-    attemptWorkspaces,
-    compileCollection(attemptWorkspaces, { from: _attempts, db }),
-  );
-  oracle.registerAll(
-    attemptConversationIds,
-    compileCollection(attemptConversationIds, {
-      ...attemptConversationIdsServeOptions,
-      db,
-    }),
-  );
-  oracle.registerAll(
-    attemptPushIds,
-    compileCollection(attemptPushIds, { ...attemptPushIdsServeOptions, db }),
-  );
-  oracle.registerLookup(
-    attemptDeliveries,
-    compileCollection(attemptDeliveries, {
-      ...attemptDeliveriesServeOptions,
-      db,
-    }),
-  );
-  oracle.registerLookup(
-    conversationWorkspaces,
-    compileCollection(conversationWorkspaces, {
-      ...conversationWorkspacesServeOptions,
-      db,
-    }),
-  );
-  oracle.registerLookup(
-    conversationSessionTails,
-    compileCollection(conversationSessionTails, {
-      ...conversationSessionTailsServeOptions,
-      db,
-    }),
-  );
-  oracle.registerLookup(
-    conversationRuntimes,
-    compileCollection(conversationRuntimes, {
-      ...conversationRuntimesServeOptions,
-      db,
-    }),
-  );
   await oracle.start();
 });
 

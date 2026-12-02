@@ -16,6 +16,14 @@ export { createChangeRouter } from "../internal/route-change";
 // The feed's triggers on a suite's own throwaway database (with the suite's
 // own exclusions — nothing is contributed in an un-booted process).
 export { rebuildTriggers } from "../internal/triggers";
+// The same install as the LAST layer of a pooled test database's baseline
+// (`createMigratedTestDb({ layers: [changeFeedLayer(…)] })`), keyed by the
+// routes a suite registers — read before the lease by `routedRequirements`.
+export {
+  changeFeedLayer,
+  routedRequirements,
+  type ChangeFeedLayerOptions,
+} from "./feed-layer";
 // A change producer live in a suite that never booted the plugin graph (its
 // changes routed through the suite's `route`, the real `routeChange` by
 // default), and its coalescing window flushed by hand.

@@ -109,14 +109,16 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "task_tree_oracle",
     persisted: [],
+    register(r, db) {
+      r.registerWindow(
+        taskWindow,
+        compileCollection(taskWindow, {
+          ...taskWindowServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+    },
   });
-  oracle.registerWindow(
-    taskWindow,
-    compileCollection(taskWindow, {
-      ...taskWindowServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
   await oracle.start();
 });
 

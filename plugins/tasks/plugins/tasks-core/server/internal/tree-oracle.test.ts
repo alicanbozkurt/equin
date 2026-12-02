@@ -146,81 +146,83 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "tree_oracle",
     persisted: [PROBE, ACTIVE, SYSTEM],
-  });
-  const queryDb = oracle.queryDb as unknown as QueryDb;
-  oracle.registerAll(
-    conversationsActive,
-    compileCollection(conversationsActive, {
-      ...conversationsActiveServeOptions,
-      db: queryDb,
-    }),
-  );
-  oracle.registerAll(
-    conversationsSystem,
-    compileCollection(conversationsSystem, {
-      ...conversationsSystemServeOptions,
-      db: queryDb,
-    }),
-  );
-  oracle.registerWindow(
-    conversationsGone,
-    compileCollection(conversationsGone, {
-      ...conversationsGoneServeOptions,
-      db: queryDb,
-    }),
-  );
-  oracle.registerLookup(
-    conversationsById,
-    compileCollection(conversationsById, {
-      ...conversationsByIdServeOptions,
-      db: queryDb,
-    }),
-  );
-  oracle.registerWindow(
-    taskRows,
-    compileCollection(taskRows, {
-      ...taskRowsServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
-  oracle.registerAll(
-    attemptRows,
-    compileCollection(attemptRows, {
-      ...attemptRowsServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
-  oracle.registerLookup(
-    taskDescriptions,
-    compileCollection(taskDescriptions, {
-      from: _tasks,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
-  oracle.registerAll(
-    probe,
-    compileCollection(probe, {
-      from: _tasks,
-      joins: [
-        childrenJoin({
-          alias: "att",
-          table: _attempts,
-          fk: _attempts.taskId,
-          aggregates: (c) => ({
-            count: aggregate(sql`count(${c.att.id})::int`, {
-              decoder: Number,
-              sqlType: "integer",
-              notNull: true,
-              ifNone: sql`0`,
-            }),
-          }),
+    register(r, db) {
+      const queryDb = db as unknown as QueryDb;
+      r.registerAll(
+        conversationsActive,
+        compileCollection(conversationsActive, {
+          ...conversationsActiveServeOptions,
+          db: queryDb,
         }),
-      ],
-      columns: { attempts: (j) => j.att.count },
-      where: (j) => sql`${j.base.droppedAt} IS NULL`,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
+      );
+      r.registerAll(
+        conversationsSystem,
+        compileCollection(conversationsSystem, {
+          ...conversationsSystemServeOptions,
+          db: queryDb,
+        }),
+      );
+      r.registerWindow(
+        conversationsGone,
+        compileCollection(conversationsGone, {
+          ...conversationsGoneServeOptions,
+          db: queryDb,
+        }),
+      );
+      r.registerLookup(
+        conversationsById,
+        compileCollection(conversationsById, {
+          ...conversationsByIdServeOptions,
+          db: queryDb,
+        }),
+      );
+      r.registerWindow(
+        taskRows,
+        compileCollection(taskRows, {
+          ...taskRowsServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+      r.registerAll(
+        attemptRows,
+        compileCollection(attemptRows, {
+          ...attemptRowsServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+      r.registerLookup(
+        taskDescriptions,
+        compileCollection(taskDescriptions, {
+          from: _tasks,
+          db: db as unknown as QueryDb,
+        }),
+      );
+      r.registerAll(
+        probe,
+        compileCollection(probe, {
+          from: _tasks,
+          joins: [
+            childrenJoin({
+              alias: "att",
+              table: _attempts,
+              fk: _attempts.taskId,
+              aggregates: (c) => ({
+                count: aggregate(sql`count(${c.att.id})::int`, {
+                  decoder: Number,
+                  sqlType: "integer",
+                  notNull: true,
+                  ifNone: sql`0`,
+                }),
+              }),
+            }),
+          ],
+          columns: { attempts: (j) => j.att.count },
+          where: (j) => sql`${j.base.droppedAt} IS NULL`,
+          db: db as unknown as QueryDb,
+        }),
+      );
+    },
+  });
   await oracle.start();
 });
 

@@ -48398,6 +48398,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `assertRouteTablesCovered` — Throw loudly (blocking boot) if any resource depends on a table with no change source: no trigger the change-feed installed, and no change producer.
               - `assertUnfedTablesOptedOut` — A reach plan's `unfed` tables are read outside the change feed BY DECLARATION, so each must be one the feed was told to skip (`ExcludeFromChangeFeed`).
               - `buildViewDeps` — Each public view → the relations it directly reads (sorted).
+              - `changeFeedLayer` — The change feed's triggers as a test-database layer: `rebuildTriggers` itself, over every public table the layers before it left, with the routed layouts given.
               - `createChangeFeedListener` — An isolated LISTEN consumer on a suite's own database: the real listener over the desktop driver's session (`openListenSession`, the one `DatabaseDriver.listen` opens), pointed at the suite's connection string rather than the worktree's.
               - `createChangeRouter` — The routing above, into ANY runtime's router — `routeChange` is it bound to server-core's process-global runtime.
               - `createRelationBases` — The memoized relation → bases function over `graph`.
@@ -48409,7 +48410,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mountProducersForTest` — Mount `producers` without a booted plugin graph: each is live (A12 passes), runs as boot mode `mode` (default `"serve"`; pass `"exec"` to see A13), and routes through `route` (default the real `routeChange`).
               - `readInstalledTriggers` — Every installed `live_state_*` trigger on the given tables.
               - `rebuildTriggers`
-              - Types: `TestChangeFeedListenerOptions`
+              - `routedRequirements` — The routed layouts a suite's registrations need, read before it has a database: `register` runs on a scratch runtime with a db that throws on any use (a compiled entry only queries it when a loader runs).
+              - Types: `ChangeFeedLayerOptions`, `TestChangeFeedListenerOptions`
         - **`filter`** — The filter language's SQL half: renderOpSql renders one op's dialect-free template over a rendered target (operands as params cast to the domain's SQL type, lists as ONE array param), and filterSql compiles a whole and/or Filter tree over a column → rendered-SQL target map.
           - Cross-plugin:
             - Imported by: 22 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
@@ -73158,7 +73160,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `treeSeed` — The seed: five tasks, three edges, two attempts, two conversations, a push.
           - `treeSteps` — The scripted tree writes, in order: every kind of write the app makes to the tree — an insert, a rename, a status flip, an edge added and removed, a drag reorder, an attempt, a conversation and a push landing, a poller write, an attempt moved between tasks, cascade deletes of an attempt and a task, a drop.
           - `withSteps` — The script with a suite's own steps spliced in: each `after[label]` runs right after the step of that label (an unknown label throws, so a renamed step cannot silently drop a suite's case).
-          - Types: `TreeLoad`, `TreeOracle`, `TreeOracleOptions`, `TreeStep`, `TreeStepCost`
+          - Types: `TreeLoad`, `TreeOracle`, `TreeOracleOptions`, `TreeRegistrar`, `TreeStep`, `TreeStepCost`
       - Plugins:
         - **`seeded-push-ledger`** (excluded) — The push ledger of a host without git: provides the PushLedger host service as nothing to do — there is no main history to project, so the `pushes` rows the database was seeded with ARE the ledger (the browser composition, the portable boot test). Never booted by the desktop.
           - Server:

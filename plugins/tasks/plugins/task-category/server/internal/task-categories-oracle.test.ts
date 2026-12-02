@@ -98,14 +98,16 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "task_categories_oracle",
     persisted: [],
+    register(r, db) {
+      r.registerLookup(
+        taskCategories,
+        compileCollection(taskCategories, {
+          ...taskCategoriesServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+    },
   });
-  oracle.registerLookup(
-    taskCategories,
-    compileCollection(taskCategories, {
-      ...taskCategoriesServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
   await oracle.start();
 });
 

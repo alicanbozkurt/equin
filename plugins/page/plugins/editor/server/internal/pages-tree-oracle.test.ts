@@ -60,13 +60,12 @@ import {
   test,
 } from "bun:test";
 import { eq, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { registeredDerivedUpdatedAt } from "@plugins/database/plugins/derived-updated-at/server";
-import { installDbTriggers } from "@plugins/database/plugins/db-triggers/server";
 import { collectContributions } from "@plugins/framework/plugins/server-core/core";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import { compileWindowQuery } from "@plugins/network/plugins/live/plugins/query-resource/server/testing";
-import { installRollups } from "@plugins/database/plugins/derived-tables/server/testing";
 import {
   compileCollection,
   subscribeAsOldDescriptor,
@@ -125,13 +124,12 @@ const [W, X, P, T, A, B, D, E] = [
 ] as const;
 
 let oracle: TreeOracle;
-let specs: ReturnType<typeof compilePagesTree>;
 
-/** The real declaration and serve options, compiled against the throwaway. */
-function compilePagesTree() {
+/** The real declaration and serve options, compiled against `db`. */
+function compilePagesTree(db: NodePgDatabase) {
   return compileCollection(pagesTree, {
     ...pageRowsServeOptions,
-    db: oracle.queryDb as unknown as QueryDb,
+    db: db as unknown as QueryDb,
   });
 }
 
@@ -362,21 +360,22 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "pages_tree_oracle",
     persisted: [],
+    derived: {
+      // The materialized joins the rows read, installed through the boot
+      // path. Not the oracle's `rollups` (those are feed-exempt, routed by
+      // their sources): these are ON the feed — readers are routed by their
+      // own rows.
+      derivedTables: PAGE_ROLLUPS,
+      // The derived `updated_at` trigger, as a backend installs it at boot: a
+      // rename moves `updatedAt` in the same row, as in production.
+      updatedAtSpecs: registeredDerivedUpdatedAt().filter(
+        (spec) => spec.table === "page_blocks",
+      ),
+    },
+    register(r, db) {
+      r.registerWindow(pagesTree, compilePagesTree(db));
+    },
   });
-  // The materialized joins the rows read, installed through the boot path.
-  // Not the oracle's `rollups` (those are feed-exempt, routed by their
-  // sources): these are ON the feed — readers are routed by their own rows.
-  await installRollups(oracle.db, PAGE_ROLLUPS);
-  // The derived `updated_at` trigger, as a backend installs it at boot: a
-  // rename moves `updatedAt` in the same row, as in production.
-  await installDbTriggers(
-    oracle.db,
-    registeredDerivedUpdatedAt()
-      .filter((spec) => spec.table === "page_blocks")
-      .map((spec) => spec.triggerSet),
-  );
-  specs = compilePagesTree();
-  oracle.registerWindow(pagesTree, specs);
   // The seed, through the real writers (before the feed starts: nothing is
   // subscribed yet).
   await seed({ id: W, parentId: null, pageId: null, type: "page", rank: "a0" });
@@ -606,7 +605,7 @@ describe("pages.tree.v2 — a tree window on the tree oracle", () => {
     );
     const { loader } = compileWindowQuery(
       pagesTree.window,
-      specs.window,
+      compilePagesTree(oracle.queryDb).window,
     ).serverOpts;
     const rows = await loader(W_LEVEL as never);
     expect(() => pagesTree.window.schema.parse(rows)).toThrow();

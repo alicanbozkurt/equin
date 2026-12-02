@@ -19,18 +19,22 @@
  * Run: `./equin test plugins/tasks/plugins/tasks-core`.
  */
 
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import {
+  type TestDb,
+  type TestDbLayer,
+} from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   buildViewDeps,
   createChangeFeedListener,
   createChangeRouter,
+  changeFeedLayer,
   createRelationBases,
-  rebuildTriggers,
 } from "@plugins/network/plugins/live/plugins/change-feed/server/testing";
 import { createResourceRuntime } from "@plugins/network/plugins/live/plugins/resource-runtime/core";
 import {
@@ -108,16 +112,32 @@ async function write(statement: string): Promise<Record<string, number>> {
   return out;
 }
 
+/** A table no view reads: the negative control's, and its own reader's. */
+const UNRELATED_DDL =
+  "CREATE TABLE lf_unrelated (id text PRIMARY KEY, n integer NOT NULL)";
+const unrelatedTableLayer: TestDbLayer = {
+  id: "tasks-core.lf-unrelated",
+  digest: createHash("sha256").update(UNRELATED_DDL).digest("hex").slice(0, 16),
+  code: { none: "the DDL is the digest" },
+  build: async ({ db }) => {
+    await db.execute(sql.raw(UNRELATED_DDL));
+  },
+};
+
 beforeAll(async () => {
   testDb = await createMigratedTestDb({
     prefix: "tc_view_reads",
     derived: taskDerivedLayer,
-    changesSchema:
-      "creates an unrelated table and installs the change feed's triggers after the lease (task-1796191297-492o5k)",
+    layers: [
+      unrelatedTableLayer,
+      // The feed, last (it feeds every table above): no routed reader here,
+      // and the rollups feed-exempt, as at boot.
+      changeFeedLayer({
+        requirements: [],
+        feedExempt: TASK_ROLLUPS.filter((r) => !r.fed).map((r) => r.table),
+      }),
+    ],
   });
-  await testDb.db.execute(
-    sql`CREATE TABLE lf_unrelated (id text PRIMARY KEY, n integer NOT NULL)`,
-  );
   await testDb.db.execute(sql`INSERT INTO lf_unrelated VALUES ('u', 1)`);
   for (const step of treeSeed()) {
     for (const statement of step.statements) {
@@ -194,18 +214,6 @@ beforeAll(async () => {
   }
   await until(() => KEYS.every((k) => acked.has(k)), "every sub-ack");
 
-  // The feed: rollups are feed-exempt, as at boot.
-  await rebuildTriggers(
-    testDb.db,
-    {
-      feedExempt: new Set(
-        TASK_ROLLUPS.filter((r) => !r.fed).map((r) => r.table),
-      ),
-      optedOut: new Set(),
-      produced: new Set(),
-    },
-    [],
-  );
   const tables = (
     await testDb.db.execute<{ t: string }>(
       sql`SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public'`,

@@ -42,7 +42,6 @@ import {
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { Rank } from "@plugins/primitives/plugins/rank/core";
 import { z } from "zod";
-import { installRollups } from "@plugins/database/plugins/derived-tables/server/testing";
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import {
   compileCollection,
@@ -190,21 +189,21 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "page_link_targets_oracle",
     persisted: [],
+    // The materialized join, installed through the boot path (ON the feed:
+    // readers are routed by its own rows), and the target liveness it nests.
+    derived: {
+      derivedTables: [pageLive, pageTreeRank, pageLinkTargetsJoin.rollup],
+    },
+    register(r, db) {
+      r.registerLookup(
+        pageLinkTargets,
+        compileCollection(pageLinkTargets, {
+          ...linkTargetRowsServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+    },
   });
-  // The materialized join, installed through the boot path (ON the feed:
-  // readers are routed by its own rows), and the target liveness it nests.
-  await installRollups(oracle.db, [
-    pageLive,
-    pageTreeRank,
-    pageLinkTargetsJoin.rollup,
-  ]);
-  oracle.registerLookup(
-    pageLinkTargets,
-    compileCollection(pageLinkTargets, {
-      ...linkTargetRowsServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
   // The seed, before the feed starts (nothing is subscribed yet).
   await oracle.db.execute(
     sql.raw(

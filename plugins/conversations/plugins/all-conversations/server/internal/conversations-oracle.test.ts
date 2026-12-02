@@ -43,17 +43,20 @@
 import { defineMandate } from "@plugins/tasks/plugins/orchestration/plugins/mandate/plugins/policy/core";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import type { FeedChange } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   createChangeFeedListener,
   createChangeRouter,
-  rebuildTriggers,
+  changeFeedLayer,
+  routedRequirements,
 } from "@plugins/network/plugins/live/plugins/change-feed/server/testing";
 import {
   createResourceRuntime,
   type ResourceParams,
+  type ResourceRuntime,
 } from "@plugins/network/plugins/live/plugins/resource-runtime/core";
 import {
   makeClientView,
@@ -156,17 +159,16 @@ const registeredHere: { descriptor: unknown; opts: unknown }[] = [];
 const tupleKey = (key: string, params: ResourceParams) =>
   `${key} ${JSON.stringify(params)}`;
 
-beforeAll(async () => {
-  testDb = await createMigratedTestDb({
-    prefix: "conv_lists_oracle",
-    changesSchema:
-      "installs the change feed's triggers from the routes it registers after the lease (task-1796191297-492o5k)",
-  });
-  const db = testDb.db as unknown as QueryDb;
-  // Both collections, compiled from the REAL declarations with the options
-  // `collection.ts` serves them with, against this database — registered on
-  // the suite's runtime `routeChange` feeds, every loader run recorded.
-  // (No custom-column sets: none are contributed here.)
+/**
+ * Both collections, compiled from the REAL declarations with the options
+ * `collection.ts` serves them with, against `pgDb` — registered on `rt`,
+ * every loader run recorded. (No custom-column sets: none are contributed
+ * here.) Run once on a scratch runtime for its routes (`routedRequirements`),
+ * then on the suite's runtime with the leased database. Answers what it
+ * registered: each descriptor, its options and its key's unwrapped loader.
+ */
+function register(rt: ResourceRuntime, pgDb: NodePgDatabase) {
+  const db = pgDb as unknown as QueryDb;
   const record =
     <P extends ResourceParams, R>(
       key: string,
@@ -193,6 +195,12 @@ beforeAll(async () => {
     columns: conversationOwnerColumns,
     db,
   });
+  const registered: {
+    key: string;
+    descriptor: unknown;
+    opts: unknown;
+    loader: (p: ResourceParams) => unknown;
+  }[] = [];
   for (const [collection, specs] of [
     [allConversations, all],
     [conversationHistory, history],
@@ -201,30 +209,48 @@ beforeAll(async () => {
       collection.window,
       specs.window,
     ).serverOpts;
-    runtime.defineResource(collection.window, {
+    rt.defineResource(collection.window, {
       ...windowOpts,
       loader: record(collection.key, windowOpts.loader),
     });
-    registeredHere.push({ descriptor: collection.window, opts: windowOpts });
-    truth.set(collection.key, (p) => windowOpts.loader(p as never));
+    registered.push({
+      key: collection.key,
+      descriptor: collection.window,
+      opts: windowOpts,
+      loader: (p) => windowOpts.loader(p as never),
+    });
   }
   const rowsOpts = compileWindowQuery(
     allConversations.rows,
     all.rows,
   ).serverOpts;
-  runtime.defineResource(allConversations.rows, {
+  rt.defineResource(allConversations.rows, {
     ...rowsOpts,
     loader: record(allConversations.rows.key, rowsOpts.loader),
   });
-  registeredHere.push({ descriptor: allConversations.rows, opts: rowsOpts });
-  truth.set(allConversations.rows.key, (p) => rowsOpts.loader(p as never));
+  registered.push({
+    key: allConversations.rows.key,
+    descriptor: allConversations.rows,
+    opts: rowsOpts,
+    loader: (p) => rowsOpts.loader(p as never),
+  });
+  return registered;
+}
 
-  // The feed, installed from the routes just registered.
-  await rebuildTriggers(
+beforeAll(async () => {
+  testDb = await createMigratedTestDb({
+    prefix: "conv_lists_oracle",
+    // The feed, installed with the baseline from the routes `register` declares.
+    layers: [changeFeedLayer({ requirements: routedRequirements(register) })],
+  });
+  for (const { key, descriptor, opts, loader } of register(
+    runtime,
     testDb.db,
-    { feedExempt: new Set(), optedOut: new Set(), produced: new Set() },
-    runtime.routedTableRequirements(),
-  );
+  )) {
+    registeredHere.push({ descriptor, opts });
+    truth.set(key, loader);
+  }
+
   listener = createChangeFeedListener({
     connectionString: () => testDb.connectionString,
     route: (change) => {

@@ -75,14 +75,16 @@ beforeAll(async () => {
   oracle = await createTreeOracle({
     prefix: "conversation_sessions_oracle",
     persisted: [],
+    register(r, db) {
+      r.registerAll(
+        conversationSessions,
+        compileCollection(conversationSessions, {
+          ...conversationSessionsServeOptions,
+          db: db as unknown as QueryDb,
+        }),
+      );
+    },
   });
-  oracle.registerAll(
-    conversationSessions,
-    compileCollection(conversationSessions, {
-      ...conversationSessionsServeOptions,
-      db: oracle.queryDb as unknown as QueryDb,
-    }),
-  );
   await oracle.start();
 });
 

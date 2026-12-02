@@ -895,7 +895,7 @@ serves them.
     - `treeSeed` — The seed: five tasks, three edges, two attempts, two conversations, a push.
     - `treeSteps` — The scripted tree writes, in order: every kind of write the app makes to the tree — an insert, a rename, a status flip, an edge added and removed, a drag reorder, an attempt, a conversation and a push landing, a poller write, an attempt moved between tasks, cascade deletes of an attempt and a task, a drop.
     - `withSteps` — The script with a suite's own steps spliced in: each `after[label]` runs right after the step of that label (an unknown label throws, so a renamed step cannot silently drop a suite's case).
-    - Types: `TreeLoad`, `TreeOracle`, `TreeOracleOptions`, `TreeStep`, `TreeStepCost`
+    - Types: `TreeLoad`, `TreeOracle`, `TreeOracleOptions`, `TreeRegistrar`, `TreeStep`, `TreeStepCost`
 - Sub-plugins:
   - **`seeded-push-ledger`** (excluded) — The push ledger of a host without git: provides the PushLedger host service as nothing to do — there is no main history to project, so the `pushes` rows the database was seeded with ARE the ledger…
 
