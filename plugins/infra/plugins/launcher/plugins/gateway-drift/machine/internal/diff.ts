@@ -93,3 +93,14 @@ function describeChange(flag: string, before: string, after: string): string {
   }
   return `${flag} changed`;
 }
+
+/**
+ * The listen addresses a launch names, as one comparable string: what the
+ * keeper holds, which a handover cannot change. A launch without `-listen` is
+ * from before it was required — its default. A launch from before 2026-12-02
+ * may name `-legacy-listen` too (the port an install moved off, served during
+ * the move): its keeper holds those sockets, so dropping it is a restart.
+ */
+export function listenSetOf(flags: readonly string[]): string {
+  return `${flagValue(flags, "-listen") ?? `loopback:${LEGACY_GATEWAY_PORT}`} ${flagValue(flags, "-legacy-listen") ?? "-"}`;
+}

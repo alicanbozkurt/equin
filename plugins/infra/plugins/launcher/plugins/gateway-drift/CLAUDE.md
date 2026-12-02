@@ -13,7 +13,20 @@ main — and when it is not, make it so. Two halves over one comparison
 ## Following main (`cli/internal/follow.ts`)
 
 `./equin build --allow-main --converge` (`framework/cli/build`,
-`cli/internal/converge.ts`) runs it on main's checkout after every build pass:
+`cli/internal/converge.ts`) runs it on main's checkout after every build pass,
+**as a process of its own started from the slot main serves**
+(`followMainGatewayInServedMain`, `bin/follow.ts`; the slot held shared while
+it runs). The binary is built from the served slot's Go source and its flags
+are derived by the code that runs the follow, so the two must be one tree: the
+convergence run itself started from the slot main served BEFORE its builds,
+and run in-process its follow handed the next commit's binary the previous
+commit's flags (2026-12-02, report-1796185272-0qio4r: c48b565c06 dropped
+`-legacy-listen`, the old code still passed it, saw no listen-set change, and
+the handover's new gateway exited on its argv). `followMainGateway` refuses to
+act (not-applicable) when the code it runs is not the served slot's — only
+main moving on again since the spawn reaches that, and that commit's own
+deploy run follows it. The switch helper waits for the convergence run (its
+pid passed down), not for the follow process.
 
 1. Under a machine-wide flock (`state/gateway-follow/follow.lock`,
    `withGatewayFollowLock`): the run that replaced the gateway, the
@@ -23,9 +36,11 @@ main — and when it is not, make it so. Two halves over one comparison
    gateway) and `compareGatewayLaunch` compares (a login service `start`
    registered, not a release, this data root).
 3. `prepareMainGateway` builds main's `gateway-binary` (`ensureDep`; a hash
-   when unchanged) from the Go source of the slot main serves — the commit
-   just deployed, held shared while read (`withServedMainRoot`), never the
-   repo root a push may be rewriting; compared again, plus the whole rendered job
+   when unchanged) from the tree its caller holds (`gatewaySource`): for the
+   follow, the slot main serves — the commit just deployed, the follow's own
+   code — never the repo root a push may be rewriting (`start` passes the
+   served slot too, under `withServedMainRoot`, while its flags are its own
+   checkout's); compared again, plus the whole rendered job
    (`isCurrent` — the environment, which this run inherits from the gateway's
    declared one) — current is a no-op.
 4. The launch key (a hash of the build and the rendered definition with its
@@ -176,6 +191,7 @@ ok, so the row still folds into the quiet card while current.
     - `dialAddressOf`
     - `flagValue`
     - `listenPortOf`
+    - `listenSetOf`
   - Register: `defineRefReaction('launcher.gateway-drift (refs/heads/main)')`
 - Core:
   - Uses:
@@ -194,12 +210,14 @@ ok, so the row still folds into the quiet card while current.
 - Cli:
   - Uses: `infra/jobs/supervised-job.cliExecContext`
   - Exports (types):
+    - `FollowResult`
     - `GatewayFollowOutcome`
     - `PreparedGateway`
   - Exports (values):
     - `adoptGatewayLaunch`
     - `completeGatewaySwitch`
     - `followMainGateway`
+    - `followMainGatewayInServedMain`
     - `holdGatewayBuild`
     - `prepareMainGateway`
     - `withGatewayFollowLock`

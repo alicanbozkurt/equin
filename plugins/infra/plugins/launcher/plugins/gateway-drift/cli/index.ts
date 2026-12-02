@@ -6,7 +6,8 @@ export {
   followMainGateway,
   withGatewayFollowLock,
 } from "./internal/follow";
-export type { GatewayFollowOutcome } from "./internal/follow";
+export type { FollowResult, GatewayFollowOutcome } from "./internal/follow";
+export { followMainGatewayInServedMain } from "./internal/served-follow";
 export {
   adoptGatewayLaunch,
   holdGatewayBuild,

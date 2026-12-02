@@ -415,6 +415,7 @@ a normal wait:
     - `conversations/runtime-sdk`
     - `conversations/stop-gate`
     - `framework/cli/build`
+    - `framework/cli/start`
     - `infra/git/main-slots/reclaim`
     - `infra/launcher`
     - `infra/launcher/gateway-drift`

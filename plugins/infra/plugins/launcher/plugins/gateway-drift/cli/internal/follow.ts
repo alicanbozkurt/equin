@@ -9,6 +9,9 @@ import {
   realpath,
 } from "@plugins/packages/plugins/timed-fs/core";
 import { waitForFlock } from "@plugins/packages/plugins/flock/core";
+import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
+import { withServedMainRoot } from "@plugins/infra/plugins/git/plugins/main-slots/core";
 import { heldDep, readyNow } from "@plugins/infra/plugins/deps/deps";
 import { openOwnedFd } from "@plugins/packages/plugins/owned-fd/core";
 import {
@@ -56,8 +59,8 @@ import { fileReportFromProcess } from "@plugins/reports/plugins/outbox/plugins/f
 import {
   compareGatewayLaunch,
   dialAddressOf,
-  flagValue,
   listenPortOf,
+  listenSetOf,
 } from "../../machine";
 import {
   describeGatewayRestartFailed,
@@ -78,37 +81,64 @@ import {
   prepareMainGateway,
 } from "./main-gateway";
 
-/** What {@link followMainGateway} did. */
-export type GatewayFollowOutcome =
-  | { kind: "not-applicable"; reason: string }
-  | { kind: "current" }
-  | { kind: "already-attempted"; at: string; outcome: AttemptOutcome }
-  | {
-      kind: "restarted";
-      pid: number;
-      remaining: string[];
-      /** handover: no backend stopped (a restart is a `switching`). */
-      via: "handover";
-    }
-  | {
-      /**
-       * The service restart (a changed listen set, a gateway with no keeper)
-       * was handed to the switch helper, which outlives this run: its outcome
-       * is in its log, a failure filed as a report.
-       */
-      kind: "switching";
-      helperPid: number;
-    }
-  | { kind: "refused"; reason: string }
-  | { kind: "failed"; rolledBack: boolean };
+const AttemptOutcomeSchema = z.enum([
+  "started",
+  "restarted",
+  "refused",
+  "failed",
+]);
+type AttemptOutcome = z.infer<typeof AttemptOutcomeSchema>;
 
-type AttemptOutcome = "started" | "restarted" | "refused" | "failed";
+/**
+ * What {@link followMainGateway} did — a schema, because the follow runs in a
+ * process of its own (`bin/follow.ts`, {@link followMainGatewayInServedMain})
+ * and hands it back as a file.
+ */
+export const GatewayFollowOutcomeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("not-applicable"), reason: z.string() }),
+  z.object({ kind: z.literal("current") }),
+  z.object({
+    kind: z.literal("already-attempted"),
+    at: z.string(),
+    outcome: AttemptOutcomeSchema,
+  }),
+  z.object({
+    kind: z.literal("restarted"),
+    pid: z.number().int(),
+    remaining: z.array(z.string()),
+    /** handover: no backend stopped (a restart is a `switching`). */
+    via: z.literal("handover"),
+  }),
+  /**
+   * The service restart (a changed listen set, a gateway with no keeper)
+   * was handed to the switch helper, which outlives this run: its outcome
+   * is in its log, a failure filed as a report.
+   */
+  z.object({ kind: z.literal("switching"), helperPid: z.number().int() }),
+  z.object({ kind: z.literal("refused"), reason: z.string() }),
+  z.object({ kind: z.literal("failed"), rolledBack: z.boolean() }),
+]);
+export type GatewayFollowOutcome = z.infer<typeof GatewayFollowOutcomeSchema>;
+
+/**
+ * What the follow's process (`bin/follow.ts`) hands back: its outcome, or the
+ * error it threw (its lines, as `errorLines` gives them), so the convergence
+ * run's record names the cause rather than an exit code.
+ */
+export const FollowResultSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("followed"),
+    outcome: GatewayFollowOutcomeSchema,
+  }),
+  z.object({ kind: z.literal("threw"), error: z.array(z.string()) }),
+]);
+export type FollowResult = z.infer<typeof FollowResultSchema>;
 
 /** The launch last tried, so a launch is tried once (see {@link followMainGateway}). */
 const LastAttemptSchema = z.object({
   key: z.string(),
   at: z.string(),
-  outcome: z.enum(["started", "restarted", "refused", "failed"]),
+  outcome: AttemptOutcomeSchema,
 });
 type LastAttempt = z.infer<typeof LastAttemptSchema>;
 
@@ -151,10 +181,31 @@ type LastAttempt = z.infer<typeof LastAttemptSchema>;
 export async function followMainGateway(opts: {
   /** The checkout this convergence run deploys. */
   checkout: string;
+  /**
+   * The convergence run this follow is a step of: a service restart (the
+   * switch helper) waits for it to end, since the restart stops every child
+   * of the keeper — that run included.
+   */
+  deployRunPid: number;
   log: (line: string) => void;
 }): Promise<GatewayFollowOutcome> {
-  const { log } = opts;
-  return withGatewayFollowLock(() => followLocked(opts.checkout, log));
+  return withGatewayFollowLock(() =>
+    withServedMainRoot("exec-child", "gateway-follow", async (served) => {
+      // The binary is built from `served`, its flags derived by this code:
+      // one tree, or the new binary may be handed flags it does not know
+      // (2026-12-02, `-legacy-listen`). The convergence run starts this
+      // follow from the served slot (`followMainGatewayInServedMain`); only
+      // main moving on since then reaches this, and that commit's own
+      // deploy run follows it.
+      if (!(await samePath(served, REPO_ROOT))) {
+        return {
+          kind: "not-applicable",
+          reason: `this follow runs the code of ${REPO_ROOT}, but main now serves ${served}: that deploy's own follow brings the gateway onto it`,
+        };
+      }
+      return followLocked(opts.checkout, served, opts.deployRunPid, opts.log);
+    }),
+  );
 }
 
 /**
@@ -178,6 +229,8 @@ export async function withGatewayFollowLock<T>(
 
 async function followLocked(
   checkout: string,
+  gatewaySource: AppPath,
+  deployRunPid: number,
   log: (line: string) => void,
 ): Promise<GatewayFollowOutcome> {
   const before = await compareGatewayLaunch();
@@ -227,6 +280,7 @@ async function followLocked(
   const prepared = await prepareMainGateway({
     logLevel: before.logLevel,
     port,
+    gatewaySource,
     app,
     log,
   });
@@ -316,7 +370,7 @@ async function followLocked(
       // A restart rewrites the record too: one written before 2026-12-02
       // still names the legacy port this restart stops listening on.
       record: portMove ?? (portRead.kind === "set" ? portRead.record : null),
-      runPid: process.pid,
+      runPid: deployRunPid,
       stdioLog: spec.stdioLog,
     };
     // A changed listen set cannot be handed over: the keeper holds the
@@ -387,17 +441,6 @@ async function followLocked(
     await report("failed", error, rollback);
     return { kind: "failed", rolledBack: rollback.kind === "restored" };
   }
-}
-
-/**
- * The listen addresses a launch names, as one comparable string: what the
- * keeper holds, which a handover cannot change. A launch without `-listen` is
- * from before it was required — its default. A launch from before 2026-12-02
- * may name `-legacy-listen` too (the port an install moved off, served during
- * the move): its keeper holds those sockets, so dropping it is a restart.
- */
-function listenSetOf(flags: readonly string[]): string {
-  return `${flagValue(flags, "-listen") ?? `loopback:${LEGACY_GATEWAY_PORT}`} ${flagValue(flags, "-legacy-listen") ?? "-"}`;
 }
 
 /**

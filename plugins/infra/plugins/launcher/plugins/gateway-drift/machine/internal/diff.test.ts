@@ -5,6 +5,7 @@ import {
   diffGatewayFlags,
   flagValue,
   listenPortOf,
+  listenSetOf,
 } from "./diff";
 
 describe("diffGatewayFlags", () => {
@@ -72,4 +73,23 @@ test("a launch's port is its -listen's; none is the old default, 9000", () => {
   expect(listenPortOf(["-log-level", "info"])).toBe(9000);
   expect(dialAddressOf(["-listen", "loopback:8702"])).toBe("127.0.0.1:8702");
   expect(() => listenPortOf(["-listen", "loopback:"])).toThrow(/names no port/);
+});
+
+test("dropping -legacy-listen changes the listen set: a restart, never a handover", () => {
+  const before = [
+    "-listen",
+    "loopback:8700",
+    "-log-level",
+    "info",
+    "-legacy-listen",
+    "loopback:9000",
+  ];
+  const after = ["-listen", "loopback:8700", "-log-level", "info"];
+  expect(listenSetOf(before)).not.toBe(listenSetOf(after));
+  // Only the listen addresses count: another flag's change is a handover.
+  expect(listenSetOf(after)).toBe(
+    listenSetOf(["-log-level", "debug", "-listen", "loopback:8700"]),
+  );
+  // No -listen at all is the old default, 9000.
+  expect(listenSetOf(["-log-level", "info"])).not.toBe(listenSetOf(after));
 });

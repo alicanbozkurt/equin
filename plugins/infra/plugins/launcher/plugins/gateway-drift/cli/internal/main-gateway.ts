@@ -1,7 +1,9 @@
-import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import {
+  asAppPath,
+  type AppPath,
+} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { getMainRepoRoot } from "@plugins/infra/plugins/spawn/core";
-import { withServedMainRoot } from "@plugins/infra/plugins/git/plugins/main-slots/core";
 import {
   ensureDep,
   holdDep,
@@ -38,10 +40,18 @@ export interface PreparedGateway {
  * Ensure main's gateway binary and derive the launch options — every input to
  * a launch, nothing applied yet: the executable is where the build WOULD run
  * (inside the equin app bundle on macOS), not installed there. Built only when
- * main's gateway source (or Go) changed since the last build (the identity is
+ * the gateway source (or Go) changed since the last build (the identity is
  * the source hash), so an unchanged one costs a hash. Shared by `./equin
  * start` and main's follow-main restart ({@link followMainGateway}), so both
  * install the one launch the health report's Gateway row compares against.
+ *
+ * The binary is built from `gatewaySource`, while the flags it will be given
+ * are derived by THIS process's code (`devGatewayLaunchOptions`). The two
+ * agree only when they are one tree: the follow passes its own code's root,
+ * which it runs from main's served slot (`followMainGatewayInServedMain`).
+ * 2026-12-02: a follow run by the previous commit's code built the next
+ * commit's binary, which no longer had `-legacy-listen`, and handed it the
+ * old flags — the new gateway exited on its argv.
  */
 export async function prepareMainGateway(opts: {
   logLevel: string;
@@ -51,25 +61,22 @@ export async function prepareMainGateway(opts: {
    * off 9000), never here: only a caller knows whether it may choose.
    */
   port: number;
+  /**
+   * The checkout whose Go source the binary is built from, held by the
+   * caller while this runs — main's served slot (`infra/git/main-slots`),
+   * never the repo root a push may be rewriting.
+   */
+  gatewaySource: AppPath;
   app: MacosAppHost;
   log: (line: string) => void;
 }): Promise<PreparedGateway> {
-  // The machine's gateway is MAIN's: built from the Go source of the code
-  // main SERVES (its slot, `infra/git/main-slots` — the commit just
-  // deployed; the repo's checkout before any slot exists), held while it is
-  // read, whichever checkout asks — never from the repo root a push may be
-  // rewriting. The launch still names the repo's checkout (`-main-checkout`:
-  // the git store whose refs/heads/main the gateway watches).
+  // The launch still names the repo's checkout (`-main-checkout`: the git
+  // store whose refs/heads/main the gateway watches).
   const repoRoot = await getMainRepoRoot();
-  const gateway = await withServedMainRoot(
-    "exec-child",
-    "gateway-build",
-    (source) =>
-      ensureDep(gatewayBinary, cliExecContext(), {
-        root: source,
-        log: opts.log,
-      }),
-  );
+  const gateway = await ensureDep(gatewayBinary, cliExecContext(), {
+    root: opts.gatewaySource,
+    log: opts.log,
+  });
   opts.log(`Gateway binary: ${gateway.dir} (${gateway.identity})`);
   return {
     gateway,

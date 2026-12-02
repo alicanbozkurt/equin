@@ -42343,6 +42343,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/runtime-sdk`
               - `conversations/stop-gate`
               - `framework/cli/build`
+              - `framework/cli/start`
               - `infra/git/main-slots/reclaim`
               - `infra/launcher`
               - `infra/launcher/gateway-drift`
@@ -43979,6 +43980,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `dialAddressOf`
               - `flagValue`
               - `listenPortOf`
+              - `listenSetOf`
             - Register: `defineRefReaction('launcher.gateway-drift (refs/heads/main)')`
           - Core:
             - Uses:
@@ -43997,12 +43999,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cli:
             - Uses: `infra/jobs/supervised-job.cliExecContext`
             - Exports (types):
+              - `FollowResult`
               - `GatewayFollowOutcome`
               - `PreparedGateway`
             - Exports (values):
               - `adoptGatewayLaunch`
               - `completeGatewaySwitch`
               - `followMainGateway`
+              - `followMainGatewayInServedMain`
               - `holdGatewayBuild`
               - `prepareMainGateway`
               - `withGatewayFollowLock`
@@ -45087,9 +45091,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `REPO_ROOT_MODULE`
               - `scriptPath`
           - Cross-plugin:
-            - Imported by: 66 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
+            - Imported by: 67 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
               - `framework` ×15
-              - `infra` ×13
+              - `infra` ×14
               - `apps` ×7
               - `build` ×6
               - `packages` ×4

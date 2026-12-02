@@ -34,6 +34,7 @@ import {
 import { assertThisInstance } from "@plugins/infra/plugins/launcher/plugins/instance-owner/cli";
 import { gatewayLogs } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/data-dirs";
 import { startLogs } from "../data-dirs";
+import { withServedMainRoot } from "@plugins/infra/plugins/git/plugins/main-slots/core";
 import { GATEWAY_SERVICE } from "@plugins/infra/plugins/launcher/core";
 import {
   GATEWAY_PORT_RANGE,
@@ -901,17 +902,27 @@ async function startDetached(opts: Opts, steps: Steps): Promise<void> {
   );
 }
 
-/** Main's gateway build and the launch that would run it (`gateway-drift/cli`). */
+/**
+ * Main's gateway build and the launch that would run it (`gateway-drift/cli`):
+ * the binary from the Go source of the code main serves (its slot, held while
+ * it is read), whichever checkout runs `start`. The flags are this checkout's
+ * code's — the same tree as main's only when this checkout is on main's
+ * commit; main's follow, which runs from the served slot itself, is the path
+ * that guarantees the two agree.
+ */
 function prepareGateway(
   opts: Opts,
   { app, log, port }: Steps,
 ): Promise<PreparedGateway> {
-  return prepareMainGateway({
-    logLevel: opts.logLevel,
-    port: port.record.port,
-    app,
-    log,
-  });
+  return withServedMainRoot("exec-child", "gateway-build", (gatewaySource) =>
+    prepareMainGateway({
+      logLevel: opts.logLevel,
+      port: port.record.port,
+      gatewaySource,
+      app,
+      log,
+    }),
+  );
 }
 
 /**

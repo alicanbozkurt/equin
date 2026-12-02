@@ -53,14 +53,14 @@ import {
 } from "@plugins/build/plugins/converge/core";
 import type {
   GatewayFollowOutcome,
-  followMainGateway,
+  followMainGatewayInServedMain,
 } from "@plugins/infra/plugins/launcher/plugins/gateway-drift/cli";
 
 /** The follow step's barrel — imported at its call (see `runConvergence`). */
 const GATEWAY_FOLLOW_MODULE =
   "@plugins/infra/plugins/launcher/plugins/gateway-drift/cli";
 interface GatewayFollowModule {
-  followMainGateway: typeof followMainGateway;
+  followMainGatewayInServedMain: typeof followMainGatewayInServedMain;
 }
 import { finishBuildSubSteps, requestFollow } from "@plugins/installer/cli";
 import { reportLockWait } from "@plugins/installer/plugins/waits/cli";
@@ -323,15 +323,17 @@ async function convergeAndFollow(
     // convergence run regenerates nothing itself (its builds are child
     // processes), so loading them here, after its builds, freezes nothing.
     const followModule: string = GATEWAY_FOLLOW_MODULE;
-    const { followMainGateway } = (await import(
+    const { followMainGatewayInServedMain } = (await import(
       followModule
     )) as GatewayFollowModule;
-    // The checkout the machine's gateway deploys (`-main-checkout`) is the
-    // repo's own — the git store whose `refs/heads/main` it watches — not the
-    // slot this run happens to run from.
-    followed = await followMainGateway({
+    // Run by the code main serves now — the commit these builds deployed —
+    // not by this run's, which is the previous commit's when main moved: the
+    // gateway binary comes from the served slot, and its flags must come
+    // from the same tree (report-1796185272-0qio4r). The checkout the
+    // machine's gateway deploys (`-main-checkout`) is the repo's own — the
+    // git store whose `refs/heads/main` it watches — not either slot.
+    followed = await followMainGatewayInServedMain({
       checkout: await getMainRepoRoot(root),
-      log,
     });
   } catch (error) {
     if (builds.ok) throw error;
