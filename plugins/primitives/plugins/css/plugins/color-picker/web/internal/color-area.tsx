@@ -122,7 +122,7 @@ export function ColorArea({
       }}
       className={cn(
         "relative aspect-[16/11] cursor-crosshair touch-none rounded-md outline-none",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+        "focus-ring",
         className,
       )}
     >

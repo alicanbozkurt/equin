@@ -57,7 +57,7 @@ function MailToolbar({
         <Line className="h-12">
           <div className={cn(MAIL_COLUMN, MAIL_ROW)}>
             <ControlSizeProvider size="sm">
-              <Line className="@container/mail-search h-8.5 gap-smd rounded-lg bg-card pr-xs pl-md focus-within:ring-1 focus-within:ring-input">
+              <Line className="@container/mail-search h-8.5 gap-smd rounded-lg border border-transparent bg-card pr-xs pl-md focus-border-within">
                 <Fill className="h-full" data-mail-search>
                   {search}
                 </Fill>

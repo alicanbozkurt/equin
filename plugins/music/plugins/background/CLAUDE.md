@@ -47,6 +47,7 @@
   - Uses: `config_v2.ConfigV2`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --ring`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
   - Imported by:

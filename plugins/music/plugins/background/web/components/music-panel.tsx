@@ -117,7 +117,7 @@ function NowPlayingCard({
           }}
           aria-label={title ? `Open ${title}` : `Open ${source.app.name}`}
           title={title ? `Open ${title}` : `Open ${source.app.name}`}
-          className="rounded-md transition-transform hover:scale-105 focus-visible:outline-2"
+          className="rounded-md transition-transform hover:scale-105 focus-ring"
         >
           <AppIconTile
             icon={tileOf(source)}

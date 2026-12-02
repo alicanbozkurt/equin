@@ -58,10 +58,7 @@ export function AvatarPicker({
         <button
           type="button"
           aria-label={triggerLabel ?? "Pick avatar"}
-          className={cn(
-            "rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            triggerClassName,
-          )}
+          className={cn("rounded-full focus-ring", triggerClassName)}
         >
           {children}
         </button>

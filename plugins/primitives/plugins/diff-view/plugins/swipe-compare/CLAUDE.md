@@ -114,7 +114,6 @@ Exhibits: `swipe-compare/images` (swipe), `swipe-compare/side`,
     - `useCompareZoom`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --background`
     - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted`

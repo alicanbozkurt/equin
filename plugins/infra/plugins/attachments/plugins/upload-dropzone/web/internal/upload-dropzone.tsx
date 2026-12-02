@@ -276,8 +276,7 @@ export function UploadDropzone({
         }}
         className={cn(
           "cursor-pointer rounded-md border border-dashed border-border px-md py-lg text-body text-muted-foreground transition-colors hover:bg-muted",
-          ownsFocus &&
-            "outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring",
+          ownsFocus && "focus-ring",
           dragOver && "border-primary bg-muted",
         )}
       >

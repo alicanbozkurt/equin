@@ -44,27 +44,12 @@
   - Resources: `broadcasts.entries` (push, notified, whole: one hand-written broadcasts.json — the few messages a maintainer is broadcasting to stale worktrees, whole: a subset of the op kinds — a closed vocabulary of a handful)
   - Routes: `PUT /api/debug/broadcasts`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/color-palette --background`
-    - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --info`
-    - `ui/tokens/color-palette --muted`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --ring`
-    - `ui/tokens/color-palette --warning`
-    - `ui/tokens/density --space-lg`
-    - `ui/tokens/density --space-md`
-    - `ui/tokens/density --space-sm`
-    - `ui/tokens/density --space-xs`
+  - Uses tokens: 21 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×8
+    - `ui/tokens/type-scale` ×6
+    - `ui/tokens/density` ×4
+    - `ui/tokens/shape` ×2
     - `ui/tokens/font-family --font-mono`
-    - `ui/tokens/shape --radius`
-    - `ui/tokens/shape --spacing`
-    - `ui/tokens/type-scale --font-scale`
-    - `ui/tokens/type-scale --font-size-3xs`
-    - `ui/tokens/type-scale --font-size-caption`
-    - `ui/tokens/type-scale --font-weight-normal`
-    - `ui/tokens/type-scale --line-height-3xs`
-    - `ui/tokens/type-scale --line-height-caption`
 - Exemptions:
   - Exempts itself from:
     - `boundaries/no-platform-api` — `server/internal/broadcasts-file.ts`, `server/internal/entries-served.ts`, `server/internal/handle-write.ts` (debt)

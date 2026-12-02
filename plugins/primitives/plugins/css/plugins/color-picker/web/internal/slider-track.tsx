@@ -98,7 +98,7 @@ export function SliderTrack({
       }}
       className={cn(
         "relative h-4 cursor-pointer touch-none rounded-full outline-none",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+        "focus-ring",
         className,
       )}
       style={background}

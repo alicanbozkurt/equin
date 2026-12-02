@@ -251,6 +251,7 @@ export type ExemptableRuleId =
   | "type-scale:closed-role-ladder:raw-vars"
   | "ui-kit/class-field-must-be-branded"
   | "ui-kit/no-button-shadow"
+  | "ui-kit/no-focus-halo"
   | "ui-kit/no-groupless-dropdown-menu-label"
   | "user-path/no-sync-fs"
   | "user-path/no-unproven-claim"

@@ -29,7 +29,7 @@ const SCRUB_PX_PER_STEP = 2;
 
 const BOX = cn(
   "relative h-7 rounded-md border border-input bg-background",
-  "focus-within:ring-1 focus-within:ring-ring",
+  "focus-border-within",
 );
 const INPUT = cn(
   fillClasses("x"),

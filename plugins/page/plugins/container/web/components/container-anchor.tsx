@@ -75,5 +75,4 @@ export function ContainerAnchor(props: ContainerAnchorProps) {
 }
 
 /** The glyph's own chrome. */
-const TRIGGER_CLASS =
-  "hover:bg-accent size-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const TRIGGER_CLASS = "hover:bg-accent size-full rounded-md focus-ring";

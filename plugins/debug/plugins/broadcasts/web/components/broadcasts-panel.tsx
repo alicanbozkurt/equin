@@ -307,7 +307,7 @@ export function BroadcastsPanel() {
               keep={transient(
                 "debug tool: a broadcast composed and sent on the spot",
               )}
-              className="w-full resize-none rounded-md border bg-background px-sm py-xs text-caption focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-full resize-none rounded-md border bg-background px-sm py-xs text-caption focus-border"
               rows={2}
               placeholder="Rebase required: breaking DB changes landed in abc1234"
               value={form.message}
@@ -331,7 +331,7 @@ export function BroadcastsPanel() {
               keep={transient(
                 "debug tool: a broadcast composed and sent on the spot",
               )}
-              className="w-28 rounded-md border bg-background px-sm py-xs font-mono text-caption focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-28 rounded-md border bg-background px-sm py-xs font-mono text-caption focus-border"
               placeholder="abc1234"
               value={form.since}
               onChange={(e) =>
@@ -346,7 +346,7 @@ export function BroadcastsPanel() {
               keep={transient(
                 "debug tool: a broadcast composed and sent on the spot",
               )}
-              className="w-28 rounded-md border bg-background px-sm py-xs font-mono text-caption focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-28 rounded-md border bg-background px-sm py-xs font-mono text-caption focus-border"
               placeholder="def5678"
               value={form.until}
               onChange={(e) =>

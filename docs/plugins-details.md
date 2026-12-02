@@ -29443,27 +29443,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Resources: `broadcasts.entries` (push, notified, whole: one hand-written broadcasts.json — the few messages a maintainer is broadcasting to stale worktrees, whole: a subset of the op kinds — a closed vocabulary of a handful)
         - Routes: `PUT /api/debug/broadcasts`
       - Cross-plugin:
-        - Uses tokens:
-          - `ui/tokens/color-palette --background`
-          - `ui/tokens/color-palette --destructive`
-          - `ui/tokens/color-palette --info`
-          - `ui/tokens/color-palette --muted`
-          - `ui/tokens/color-palette --muted-foreground`
-          - `ui/tokens/color-palette --ring`
-          - `ui/tokens/color-palette --warning`
-          - `ui/tokens/density --space-lg`
-          - `ui/tokens/density --space-md`
-          - `ui/tokens/density --space-sm`
-          - `ui/tokens/density --space-xs`
+        - Uses tokens: 21 vars — full list in [`plugins/debug/plugins/broadcasts/REFERENCE.md`](../plugins/debug/plugins/broadcasts/REFERENCE.md)
+          - `ui/tokens/color-palette` ×8
+          - `ui/tokens/type-scale` ×6
+          - `ui/tokens/density` ×4
+          - `ui/tokens/shape` ×2
           - `ui/tokens/font-family --font-mono`
-          - `ui/tokens/shape --radius`
-          - `ui/tokens/shape --spacing`
-          - `ui/tokens/type-scale --font-scale`
-          - `ui/tokens/type-scale --font-size-3xs`
-          - `ui/tokens/type-scale --font-size-caption`
-          - `ui/tokens/type-scale --font-weight-normal`
-          - `ui/tokens/type-scale --line-height-3xs`
-          - `ui/tokens/type-scale --line-height-caption`
       - Exemptions:
         - Exempts itself from:
           - `boundaries/no-platform-api` — `server/internal/broadcasts-file.ts`, `server/internal/entries-served.ts`, `server/internal/handle-write.ts` (debt)
@@ -47427,6 +47412,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses: `config_v2.ConfigV2`
       - Cross-plugin:
         - Uses tokens:
+          - `ui/tokens/color-palette --ring`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
         - Imported by:
@@ -59228,7 +59214,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useCompareZoom`
           - Cross-plugin:
             - Uses tokens:
-              - `ui/tokens/color-palette --background`
               - `ui/tokens/color-palette --border`
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --muted`
@@ -74361,7 +74346,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 579 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 580 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×131
               - `conversations` ×92
               - `primitives` ×87
@@ -74387,6 +74372,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `code-explorer` ×2
               - `config_v2` ×2
               - `integrations` ×2
+              - `music` ×2
               - `screenshot` ×2
               - `search` ×2
               - `audience/developer-mark`
@@ -74395,7 +74381,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `layouts/miller`
               - `map`
               - `media/player`
-              - `music/chord-box`
               - `network/live/live-state`
               - `release/runs-arm`
               - `runs`
@@ -75669,9 +75654,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Uses tokens:
       - `ui/tokens/color-palette --foreground`
       - `ui/tokens/color-palette --muted-foreground`
-      - `ui/tokens/color-palette --ring`
       - `ui/tokens/color-palette --success`
-      - `ui/tokens/shape --radius-card`
       - `ui/tokens/shape --spacing`
     - Imported by:
       - `apps/home/tour`

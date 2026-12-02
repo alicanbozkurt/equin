@@ -158,17 +158,17 @@ export function WishField({
       const result = await submitKept(choicesKept, () =>
         submitKept(textKept, () =>
           submitChain(fetchEndpoint, {
-        cards: [
-          {
-            localId: "wish-field",
-            text: trimmed,
+            cards: [
+              {
+                localId: "wish-field",
+                text: trimmed,
                 options: choices.options,
                 linkedToPrev: false,
-          },
-        ],
-        target: { kind: "category", categoryId: WISHES_CATEGORY_ID },
-        filedFrom,
-        relate: undefined,
+              },
+            ],
+            target: { kind: "category", categoryId: WISHES_CATEGORY_ID },
+            filedFrom,
+            relate: undefined,
             url: page.readUrl?.() ?? null,
             options: launchOptions,
           }),
@@ -194,30 +194,26 @@ export function WishField({
       gap="2xs"
       className={insetClass({ x: "xs", b: "xs" })}
     >
-      {/* The ring is the field's focus — the accent's ring token, as the
-          companion prototypes draw it around the whole box. */}
-      <div className="rounded-card focus-within:ring-2 focus-within:ring-ring">
-        <TaskDraftComposer
-          cardId="wish-field"
-          keep={textBinding}
-          insertRef={insertRef}
-          launchOptions={choices.options}
-          autoFocus
-          disabled={submitting}
-          onTextChange={() => {
-            if (outcome.kind !== "idle") setOutcome({ kind: "idle" });
-          }}
-          onLaunchOptionsChange={(options) =>
-            setChoices((prev) => ({ ...prev, options }))
-          }
-          onSubmitChord={() => void submit()}
-          isHead
-          placeholder="Fix, change or build anything…"
-          submit={{ pending: submitting }}
-          submitRef={sendAnchorRef}
-          relate={null}
-        />
-      </div>
+      <TaskDraftComposer
+        cardId="wish-field"
+        keep={textBinding}
+        insertRef={insertRef}
+        launchOptions={choices.options}
+        autoFocus
+        disabled={submitting}
+        onTextChange={() => {
+          if (outcome.kind !== "idle") setOutcome({ kind: "idle" });
+        }}
+        onLaunchOptionsChange={(options) =>
+          setChoices((prev) => ({ ...prev, options }))
+        }
+        onSubmitChord={() => void submit()}
+        isHead
+        placeholder="Fix, change or build anything…"
+        submit={{ pending: submitting }}
+        submitRef={sendAnchorRef}
+        relate={null}
+      />
       {outcome.kind === "filed" && (
         <Stack
           direction="row"

@@ -72,9 +72,7 @@
   - Uses tokens:
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --ring`
     - `ui/tokens/color-palette --success`
-    - `ui/tokens/shape --radius-card`
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `apps/home/tour`

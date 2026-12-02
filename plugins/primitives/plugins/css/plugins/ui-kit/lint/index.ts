@@ -1,6 +1,7 @@
 import classFieldMustBeBranded from "./class-field-must-be-branded";
 import noGrouplessDropdownMenuLabel from "./no-groupless-dropdown-menu-label";
 import noButtonShadow from "./no-button-shadow";
+import noFocusHalo from "./no-focus-halo";
 
 /**
  * Lint barrel for ui-kit. The root `eslint.config.ts` auto-discovers this default
@@ -22,6 +23,11 @@ import noButtonShadow from "./no-button-shadow";
  * see-through there (`outline` is `input/30` in dark mode), so the content
  * shows behind the label. `variant="floating"` is the solid one. It reads
  * class tokens, so it is a `classRules` factory taking the shared walk.
+ *
+ * `no-focus-halo` bans a focus indicator hand-written from `ring-*` /
+ * `outline-*` under a focus variant: both paint outside the box, so a
+ * scroller or any clipping ancestor cuts them. The `focus-ring*` /
+ * `focus-border*` utilities (app.css) draw inside the box.
  */
 export default {
   name: "ui-kit",
@@ -31,5 +37,6 @@ export default {
   },
   classRules: {
     "no-button-shadow": noButtonShadow,
+    "no-focus-halo": noFocusHalo,
   },
 };

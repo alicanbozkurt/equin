@@ -95,8 +95,9 @@ const GridTile = memo(function GridTile({
         <Clip
           className={cn(
             "relative aspect-[4/3] w-full rounded-md bg-foreground/5 ring-offset-2 ring-offset-background transition-[background-color,box-shadow] group-hover/tile:bg-foreground/10",
+            // Focus selects the tile (onFocus), so this ring is the focus
+            // indicator too.
             current && "ring-2 ring-primary",
-            "group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-primary",
           )}
         >
           <ThumbImg

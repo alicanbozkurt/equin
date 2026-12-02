@@ -63,7 +63,7 @@ function tagLine(editor: PageTagsEditor): ReactElement {
   return (
     <button
       type="button"
-      className="group/tags block rounded-md pb-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tags block rounded-md pb-xs text-left focus-ring"
     >
       <Inline gap="sm">
         <TagChipRow tags={editor.assigned} />

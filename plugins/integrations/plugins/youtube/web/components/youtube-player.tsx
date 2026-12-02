@@ -185,7 +185,7 @@ function OpenOnYouTube({
       className={cn(
         layerClasses(),
         hoverRevealGroup,
-        "cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        "cursor-pointer focus-ring",
       )}
       onPointerDown={readPlayhead}
       onKeyDown={readPlayhead}
