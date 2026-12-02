@@ -70,7 +70,8 @@ the main thread free to see EOF and exit, and process exit closes the fd.
 
 **The parent lifeline (`holdParentLifeline` / `exitWithParent`).** The one
 place this plugin opens a file in-process. `infra/spawn` holds an exclusive lock
-on a per-spawn `lifeline` file for as long as it waits on a child, and passes
+on a file private to one spawn (its child's stdout file, through a read-only
+descriptor of its own) for as long as it waits on a child, and passes
 the path in `EQUIN_PARENT_LIFELINE`. A child that calls `exitWithParent()`
 parks a worker thread (`scripts/lifeline-block.ts`) on a *shared* lock on that
 file. The lock is granted only once the parent's lock is gone, meaning the
@@ -93,8 +94,6 @@ coalescing; `checkout-lock.ts` builds a size-1 mutex.
 - Description: Kernel advisory file locking: flockTry/flockRelease over libc flock(2), and waitForFlock — a push-based blocking acquire run in a child so the event loop never freezes. The one lock ownership the kernel releases on process death (SIGKILL included) and that consults no pid.
 - Core:
   - Uses:
-    - `infra/host-fs/user-path.AppPath`
-    - `infra/host-fs/user-path.joinAppPath`
     - `infra/launcher/env-names.envEntries`
     - `infra/launcher/env-names.readEnv`
     - `infra/launcher/env-names.unsetEnv`

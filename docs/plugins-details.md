@@ -37455,7 +37455,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/request-origin/agent-write-ledger` (1 debt)
               - `infra/runtime-profiler` (1 debt)
               - `infra/safe-fetch` (1 debt)
-              - `infra/spawn` (5 debt)
+              - `infra/spawn` (4 debt)
               - `infra/spawn/daemon` (1 debt)
               - `infra/spawn/daemon/bundle` (1 debt)
               - `infra/ssh` (2 debt)
@@ -43278,12 +43278,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `boundaries/no-platform-api` — `server/internal/sweep.ts` (debt)
         - **`user-path`** — Which host paths a synchronous fs call may touch: AppPath (a path the app owns — its data dirs, its checkout; the only kind a sync fs call in runtime code may take) and UserPath (one the user or their config chose), with the type-aware lint that refuses a sync fs call on any path not proven app-owned — so a macOS Files & Folders prompt can never freeze a backend's JS thread, whether or not anyone marked the user's path.
           - Cross-plugin:
-            - Imported by: 120 plugins — full list in [`plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md`](../plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md)
+            - Imported by: 119 plugins — full list in [`plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md`](../plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md)
               - `infra` ×46
               - `framework` ×23
               - `apps` ×8
               - `debug` ×7
-              - `packages` ×7
+              - `packages` ×6
               - `plugin-meta` ×6
               - `database` ×3
               - `release` ×3
@@ -45618,13 +45618,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/host-fs/user-path.joinAppPath`
           - `packages/deadline.armAwakeDeadline`
           - `packages/deadline.awakeClock`
+          - `packages/flock.flockTry`
           - `packages/flock.holdParentLifeline`
+          - `packages/flock.ParentLifeline`
           - `packages/owned-fd.openOwnedFd`
           - `packages/owned-fd.OwnedFd`
           - `packages/proc-rusage.PeakFootprint`
           - `packages/proc-rusage.peakFootprintReportEnv`
           - `packages/proc-rusage.readPeakFootprintReport`
           - `packages/spawn-priority.spawnAtTier`
+          - `packages/timed-fs.readdir`
           - `packages/timed-fs.readFile`
         - Exports (types):
           - `ChildKillWatch`
@@ -45685,7 +45688,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from:
           - `spawn-safety/no-raw-bun-spawn` — `.` (sanctioned)
-          - `boundaries/no-platform-api` — `core/internal/git-roots.ts`, `core/internal/kill-watch.ts`, `core/internal/resource-usage.ts`, `core/internal/spawn-captured.ts`, `core/internal/spawn-passthrough.ts` (debt)
+          - `boundaries/no-platform-api` — `core/internal/git-roots.ts`, `core/internal/kill-watch.ts`, `core/internal/spawn-captured.ts`, `core/internal/spawn-scratch.ts` (debt)
           - `user-path/no-unproven-claim` — `core/internal/git-roots.ts` (sanctioned)
         - Exempted by:
           - `framework/cli/migrations` (0 debt)
@@ -49267,8 +49270,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`flock`** — Kernel advisory file locking: flockTry/flockRelease over libc flock(2), and waitForFlock — a push-based blocking acquire run in a child so the event loop never freezes. The one lock ownership the kernel releases on process death (SIGKILL included) and that consults no pid.
       - Core:
         - Uses:
-          - `infra/host-fs/user-path.AppPath`
-          - `infra/host-fs/user-path.joinAppPath`
           - `infra/launcher/env-names.envEntries`
           - `infra/launcher/env-names.readEnv`
           - `infra/launcher/env-names.unsetEnv`

@@ -1,12 +1,7 @@
-import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { mkdtemp, rm } from "node:fs/promises";
 import {
   openOwnedFd,
   type OwnedFd,
 } from "@plugins/packages/plugins/owned-fd/core";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { holdParentLifeline } from "@plugins/packages/plugins/flock/core";
 import { spawnAtTier } from "@plugins/packages/plugins/spawn-priority/core";
 import { noteChildEnded } from "./kill-watch";
 import { childEnv } from "./child-env";
@@ -15,6 +10,7 @@ import { killProcessGroup } from "./group-signal";
 import { endProcessGroup } from "./process-group";
 import { peakFootprintRequest, readResourceUsage } from "./resource-usage";
 import { signalName } from "./signal-code";
+import { claimSpawnFiles } from "./spawn-scratch";
 import type {
   SpawnGroupResult,
   SpawnPassthroughOptions,
@@ -98,60 +94,62 @@ async function runToCompletion(
   const ownGroup = opts.processGroup === "own";
   // The same two guarantees `spawnCaptured` gives: the child is SIGTERMed if
   // we exit first (live-children), and dies on its own if we are SIGKILLed and
-  // it called `exitWithParent()` (the lifeline, in a dir private to this spawn).
-  const dir = asAppPath(await mkdtemp(join(tmpdir(), "sg-spawn-")));
+  // it called `exitWithParent()` (the lifeline: a slot of the process's spawn
+  // scratch, whose out file nothing writes here — only its lock is used).
+  const files = await claimSpawnFiles();
+  files.out.close();
   try {
-    const lifeline = await holdParentLifeline(dir);
+    const lifeline = files.lifeline;
+    const peak = peakFootprintRequest(
+      files.peakPath,
+      opts.peakFootprint,
+      opts.env,
+    );
+    const proc = spawnAtTier(opts.tier ?? "inherit", argv, (tiered) =>
+      Bun.spawn(tiered, {
+        cwd: opts.cwd,
+        env: childEnv(opts.env, lifeline, undefined, peak.env),
+        stdin: opts.stdin ?? "ignore",
+        stdout: output === "inherit" ? output : output.fd,
+        stderr: output === "inherit" ? output : output.fd,
+        // A new process group led by the child (pgid = its pid).
+        detached: ownGroup,
+      }),
+    );
+    afterSpawn?.();
+    // An own-group child takes its group with it when we exit first:
+    // SIGKILL, because what it left in there is nobody's to wind down.
+    const untrack = trackLiveChild(
+      ownGroup ? { kill: () => killProcessGroup(proc.pid, "SIGKILL") } : proc,
+    );
+    let exitCode: number | null = null;
     try {
-      const peak = peakFootprintRequest(dir, opts.peakFootprint, opts.env);
-      const proc = spawnAtTier(opts.tier ?? "inherit", argv, (tiered) =>
-        Bun.spawn(tiered, {
-          cwd: opts.cwd,
-          env: childEnv(opts.env, lifeline, undefined, peak.env),
-          stdin: opts.stdin ?? "ignore",
-          stdout: output === "inherit" ? output : output.fd,
-          stderr: output === "inherit" ? output : output.fd,
-          // A new process group led by the child (pgid = its pid).
-          detached: ownGroup,
-        }),
-      );
-      afterSpawn?.();
-      // An own-group child takes its group with it when we exit first:
-      // SIGKILL, because what it left in there is nobody's to wind down.
-      const untrack = trackLiveChild(
-        ownGroup ? { kill: () => killProcessGroup(proc.pid, "SIGKILL") } : proc,
-      );
-      let exitCode: number | null = null;
-      try {
-        opts.onSpawn?.({ pid: proc.pid, kill: (signal) => proc.kill(signal) });
-        exitCode = await proc.exited;
-      } finally {
-        if (!ownGroup) untrack();
-        // Never reaped (`onSpawn` threw): the group dies now, not at our exit.
-        else if (exitCode === null) {
-          killProcessGroup(proc.pid, "SIGKILL");
-          untrack();
-        }
-        // Otherwise the exit reaper still covers the group until it is ended below.
-      }
-      const signalCode = signalName(proc.signalCode);
-      // No bound of ours ends a passthrough child: any signal is a kill.
-      noteChildEnded(argv, { signalCode, timedOut: false });
-      const result: SpawnPassthroughResult = {
-        exitCode,
-        signalCode,
-        resourceUsage: await readResourceUsage(proc, peak),
-      };
-      if (!ownGroup) return result;
-      try {
-        return { ...result, leftBehind: await endProcessGroup(proc.pid) };
-      } finally {
+      opts.onSpawn?.({ pid: proc.pid, kill: (signal) => proc.kill(signal) });
+      exitCode = await proc.exited;
+    } finally {
+      if (!ownGroup) untrack();
+      // Never reaped (`onSpawn` threw): the group dies now, not at our exit.
+      else if (exitCode === null) {
+        killProcessGroup(proc.pid, "SIGKILL");
         untrack();
       }
+      // Otherwise the exit reaper still covers the group until it is ended below.
+    }
+    const signalCode = signalName(proc.signalCode);
+    // No bound of ours ends a passthrough child: any signal is a kill.
+    noteChildEnded(argv, { signalCode, timedOut: false });
+    const result: SpawnPassthroughResult = {
+      exitCode,
+      signalCode,
+      resourceUsage: await readResourceUsage(proc, peak),
+    };
+    if (!ownGroup) return result;
+    try {
+      return { ...result, leftBehind: await endProcessGroup(proc.pid) };
     } finally {
-      lifeline.release();
+      untrack();
     }
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await files.release();
   }
 }

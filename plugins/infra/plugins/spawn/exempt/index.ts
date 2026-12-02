@@ -13,9 +13,8 @@ export default [
     paths: [
       "core/internal/git-roots.ts",
       "core/internal/kill-watch.ts",
-      "core/internal/resource-usage.ts",
       "core/internal/spawn-captured.ts",
-      "core/internal/spawn-passthrough.ts",
+      "core/internal/spawn-scratch.ts",
     ],
     kind: "debt",
     task: "task-1792338443-riwqev",

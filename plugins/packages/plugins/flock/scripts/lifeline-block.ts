@@ -16,19 +16,28 @@
  *
  * A missing lifeline file means the same thing as a granted lock: the parent
  * removes it only after this child exited, or never got to create it for us —
- * either way nobody is waiting on our result.
+ * either way nobody is waiting on our result. So does a file of another inode
+ * at the path: the parent reuses its file names (infra/spawn's scratch slots),
+ * so a late open can find a LATER spawn's file there, whose lock is not ours.
+ * The value is `<inode>:<path>` (`holdParentLifeline`).
  *
  * Imports nothing cross-plugin (only `node:*` + `bun:ffi`): it is loaded by
  * path as a Worker, like `flock-block.ts`.
  */
-import { openSync } from "node:fs";
+import { fstatSync, openSync } from "node:fs";
 import { workerData } from "node:worker_threads";
 import { dlopen } from "bun:ffi";
 
-const { file } = workerData as { file: string };
-if (typeof file !== "string" || file.length === 0) {
-  throw new Error("lifeline-block: workerData.file must be a non-empty string");
+const { lifeline } = workerData as { lifeline: string };
+const parsed =
+  typeof lifeline === "string" ? /^(\d+):(\/.*)$/.exec(lifeline) : null;
+if (parsed === null) {
+  throw new Error(
+    `lifeline-block: workerData.lifeline must be "<inode>:<absolute path>", got ${JSON.stringify(lifeline)}`,
+  );
 }
+const inode = BigInt(parsed[1]!);
+const file = parsed[2]!;
 
 const { symbols: ffi } = dlopen(
   process.platform === "darwin" ? "libc.dylib" : "libc.so.6",
@@ -49,6 +58,8 @@ try {
   if ((err as NodeJS.ErrnoException).code === "ENOENT") parentGone();
   throw err;
 }
+// Checked before the lock: a later spawn's file is not ours to wait on.
+if (fstatSync(fd, { bigint: true }).ino !== inode) parentGone();
 const rc = ffi.flock(fd, LOCK_SH);
 if (rc !== 0) {
   // A plain blocking flock on a valid fd does not fail; if it does, the

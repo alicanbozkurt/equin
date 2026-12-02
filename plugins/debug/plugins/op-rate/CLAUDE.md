@@ -90,8 +90,8 @@ only the module-level baseline maps and report emission.
   busiest (`topVariants`, three in the message): a watcher's folder, a
   loader's params. Added after report-1795708200-s5gx10 came back with only a
   count — the folder (a children watch of `/private/tmp`, where every
-  `spawnCaptured` makes and removes an `sg-spawn-*` dir, ~500 events a
-  minute) was found by hand in Background activity.
+  `spawnCaptured` made and removed an `sg-spawn-*` dir, ~500 events a
+  minute, until infra/spawn moved to one scratch folder per process) was found by hand in Background activity.
 - **A sampled label is not judged.** A latency leaf recorded with `sampled`
   (a throttled probe: the watch delivery-lag probe, one sample per instance
   every 5 s) marks its aggregate `sampled`; its count says how many probes

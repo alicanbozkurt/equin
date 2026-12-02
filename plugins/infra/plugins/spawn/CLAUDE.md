@@ -21,17 +21,56 @@ why the `spawn-safety/no-raw-bun-spawn` lint rule (contributed by this plugin's
 
 ## Mechanics
 
-`spawnCaptured` removes the stream instead of racing it: per call,
-`mkdtemp(os.tmpdir(), "sg-spawn-")` → write the stdin buffer to a file if
-given → `openOwnedFd` numeric fds for in/out/err (`mergeStderr` reuses the out
-fd) → `Bun.spawn(argv, { stdin: inFd ?? "ignore", stdout: outFd, stderr: errFd })`
-→ `await proc.exited` → capture rusage → close fds, read the files, `rm` in
-`finally`. Every file step is async: a spawn holds its caller's thread for
-none of them (`blocking-fs/no-sync-fs` — `spawnCaptured` runs on every
-backend). Raw numeric fds are a plain kernel dup2 — **zero JS stream
+`spawnCaptured` removes the stream instead of racing it: per call, claim a
+slot of the process's spawn scratch (below) → write the stdin buffer to a file
+if given → `openOwnedFd` numeric fds for in/out/err (`mergeStderr` reuses the
+out fd) → `Bun.spawn(argv, { stdin: inFd ?? "ignore", stdout: outFd, stderr: errFd })`
+→ `await proc.exited` → capture rusage → close fds, read the files, release
+the slot in `finally`. Every file step is async: a spawn holds its caller's
+thread for none of them (`blocking-fs/no-sync-fs` — `spawnCaptured` runs on
+every backend). Raw numeric fds are a plain kernel dup2 — **zero JS stream
 machinery in either direction**, so there is nothing for the exit-during-pull
-race to wedge. Temp files orphaned by a hard crash are reclaimed by the OS
-tmpdir sweep (repo convention).
+race to wedge.
+
+### The spawn scratch: one folder per process, not per spawn
+
+(`core/internal/spawn-scratch.ts`.) Each process (each JS realm: a worker
+thread has its own) makes ONE folder, `$TMPDIR/sg-spawns-<pid>-XXXXXX`, on its
+first spawn. A spawn claims a numbered slot in it — `<n>.out`, `<n>.err`,
+`<n>.in`, `<n>.peak-footprint.json` — and gives it back once its files are
+removed; the next spawn reuses the most recently freed slot's names.
+
+- **Why.** Until 2026-12-02 every spawn made and removed its own
+  `sg-spawn-XXXXXX` folder: ~500 folders a minute machine-wide (499 of
+  `/private/tmp`'s ~575 entry changes a minute), each a fresh set of paths for
+  fseventsd, whose event table stuck at its cap on 2026-11-30
+  (`research/2026-11-30-global-fseventsd-unique-path-churn.md`). Now a spawn
+  adds no entry to `/tmp` and no new path, only a create and a remove of its
+  out / err files under names already seen.
+- **Files are never reused in place.** Each spawn creates its files fresh
+  and removes them after: a grandchild the child left running (a detached
+  `git gc`) may still hold the child's stdout and must write into a removed
+  file, not into the next spawn's output.
+- **The lifeline is the out file**, locked through a read-only descriptor of
+  ours that the child does not inherit (a lock on a description the child
+  shares would outlive us in it). The child is handed `<inode>:<path>`: a
+  late child that opens the reused path and finds another inode there (a
+  later spawn's file) reads its own lifeline as gone, as it reads a missing
+  file (`lifeline-block.ts`).
+- **Crash-safe.** The folder's `owner` file is flock'ed for as long as the
+  process lives, and the folder takes its `sg-spawns-` name only once that
+  lock is held (made as `.sg-spawns-new-*`, renamed). Nothing removes it at
+  exit (only a synchronous exit hook could, and backends load this module):
+  a new scratch folder first sweeps every `sg-spawns-*` folder whose `owner`
+  lock is free (its process is gone), skipping another account's, so a dead
+  process's folder lasts until the next process on the machine spawns. A folder removed under a live process fails that spawn loudly and
+  the next spawn makes a new one.
+- **Not covered.** A worker thread that spawned leaves its folder (its
+  `owner` still locked by the process, so unswept) until the process dies. A
+  `peakFootprint: "report"` child writes its report through a
+  `<report>.<pid>.tmp` name of its own: one new path per measured spawn
+  (opt-in, rare), left behind if the child dies mid-write until the folder
+  goes.
 
 **Every child runs with `GIT_OPTIONAL_LOCKS=0`** (`core/internal/child-env.ts`),
 on top of whatever `env` it gets. Don't remove it: otherwise a `git status` in
@@ -73,8 +112,9 @@ both automatic for every `spawnCaptured` / `spawnPassthrough` call:
   plain exit gets there anyway. SIGTERM rather than SIGKILL so a child that is
   itself an op CLI runs its own exit hooks, and its own reaper, in turn.
 - **Child side: the lifeline** (`holdParentLifeline` / `exitWithParent`,
-  `packages/flock`). Each spawn holds an exclusive flock on `lifeline` in its
-  private tmpdir and hands the path down as `EQUIN_PARENT_LIFELINE`. The
+  `packages/flock`). Each spawn holds an exclusive flock on its slot's out
+  file (the spawn scratch, above) and hands the path down as
+  `EQUIN_PARENT_LIFELINE`. The
   kernel drops that lock when the parent dies, SIGKILL and OOM included, so a
   child that called `exitWithParent()` dies at that moment even while its main
   thread is busy. Opt-in, because only a child we wrote can call it. Today the
@@ -341,13 +381,16 @@ presence only — **no re-exports**; import from `core/`.
     - `infra/host-fs/user-path.joinAppPath`
     - `packages/deadline.armAwakeDeadline`
     - `packages/deadline.awakeClock`
+    - `packages/flock.flockTry`
     - `packages/flock.holdParentLifeline`
+    - `packages/flock.ParentLifeline`
     - `packages/owned-fd.openOwnedFd`
     - `packages/owned-fd.OwnedFd`
     - `packages/proc-rusage.PeakFootprint`
     - `packages/proc-rusage.peakFootprintReportEnv`
     - `packages/proc-rusage.readPeakFootprintReport`
     - `packages/spawn-priority.spawnAtTier`
+    - `packages/timed-fs.readdir`
     - `packages/timed-fs.readFile`
   - Exports (types):
     - `ChildKillWatch`
@@ -408,7 +451,7 @@ presence only — **no re-exports**; import from `core/`.
 - Exemptions:
   - Exempts itself from:
     - `spawn-safety/no-raw-bun-spawn` — `.` (sanctioned)
-    - `boundaries/no-platform-api` — `core/internal/git-roots.ts`, `core/internal/kill-watch.ts`, `core/internal/resource-usage.ts`, `core/internal/spawn-captured.ts`, `core/internal/spawn-passthrough.ts` (debt)
+    - `boundaries/no-platform-api` — `core/internal/git-roots.ts`, `core/internal/kill-watch.ts`, `core/internal/spawn-captured.ts`, `core/internal/spawn-scratch.ts` (debt)
     - `user-path/no-unproven-claim` — `core/internal/git-roots.ts` (sanctioned)
   - Exempted by:
     - `framework/cli/migrations` (0 debt)

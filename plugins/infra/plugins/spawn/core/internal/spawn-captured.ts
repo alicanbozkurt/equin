@@ -1,16 +1,9 @@
-import {
-  asAppPath,
-  joinAppPath,
-} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import {
   openOwnedFd,
   type OwnedFd,
 } from "@plugins/packages/plugins/owned-fd/core";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { holdParentLifeline } from "@plugins/packages/plugins/flock/core";
 import { spawnAtTier } from "@plugins/packages/plugins/spawn-priority/core";
 import {
   armAwakeDeadline,
@@ -26,6 +19,7 @@ import { peakFootprintRequest, readResourceUsage } from "./resource-usage";
 import { signalName } from "./signal-code";
 import { runSpawnUse } from "./spawn-use";
 import { beginSpawnWait } from "./spawn-wait";
+import { claimSpawnFiles } from "./spawn-scratch";
 import type {
   ChildResourceUsage,
   SpawnOptions,
@@ -218,12 +212,14 @@ async function spawnCapturedNow(
   // Before any side effect — the tmpdir AND the child. A caller that has already
   // been abandoned must not launch a fresh subprocess only to kill it a tick later.
   signal?.throwIfAborted();
-  const dir = asAppPath(await mkdtemp(join(tmpdir(), "sg-spawn-")));
+  // This spawn's files, in a slot of the process's one scratch folder
+  // (`spawn-scratch.ts`: no folder per spawn), its lifeline already held.
+  const files = await claimSpawnFiles();
   try {
-    const outPath = joinAppPath(dir, "out");
-    const errPath = joinAppPath(dir, "err");
+    const { outPath, errPath, lifeline } = files;
     let inFd: OwnedFd | undefined;
-    let outFd: OwnedFd | undefined;
+    // Created by the claim: closed in the `finally` below from here on.
+    let outFd: OwnedFd | undefined = files.out;
     let errFd: OwnedFd | undefined;
     let proc: ReturnType<typeof Bun.spawn>;
     let exitCode: number;
@@ -239,21 +235,18 @@ async function spawnCapturedNow(
     // See the doc comment: a bound has to reach the child's whole tree, and a
     // process group of its own is how. Nothing to fire for `unbounded`.
     const ownGroup = opts.timeoutMs !== undefined || opts.signal !== undefined;
-    // Held until the child is reaped; the kernel drops it if WE die first, and a
-    // child that called `exitWithParent()` dies with it. The tmpdir is private
-    // to this spawn, so the lock cannot be contended.
-    const lifeline = await holdParentLifeline(dir);
+    // The lifeline is held until the slot is released, after the child is
+    // reaped; the kernel drops it if WE die first, and a child that called
+    // `exitWithParent()` dies with it.
     let peak: ReturnType<typeof peakFootprintRequest>;
     try {
-      peak = peakFootprintRequest(dir, opts.peakFootprint, opts.env);
+      peak = peakFootprintRequest(files.peakPath, opts.peakFootprint, opts.env);
       if (opts.stdin !== undefined) {
-        const inPath = joinAppPath(dir, "in");
-        await writeFile(inPath, opts.stdin);
-        inFd = await openOwnedFd(inPath, "r");
+        await writeFile(files.inPath, opts.stdin);
+        inFd = await openOwnedFd(files.inPath, "r");
       }
       // `mergeStderr` aliases the two: ONE handle, so one close.
-      const out = await openOwnedFd(outPath, "w");
-      outFd = out;
+      const out = files.out;
       const err = opts.mergeStderr ? out : await openOwnedFd(errPath, "w");
       errFd = err;
       // Again, right before the child exists: the awaits above (tmpdir,
@@ -360,7 +353,6 @@ async function spawnCapturedNow(
       }
     } finally {
       untrack?.();
-      lifeline.release();
       if (onAbort !== undefined) signal?.removeEventListener("abort", onAbort);
       // Close our handles regardless of spawn/exit outcome; the child held its
       // own dups. mergeStderr aliases errFd to outFd: the ONE handle, closed
@@ -379,7 +371,7 @@ async function spawnCapturedNow(
       if (groupToEnd !== undefined) killProcessGroup(groupToEnd, "SIGKILL");
     }
     // AFTER the inner `finally` (fds closed, timers cleared, listener removed)
-    // and BEFORE the reads: the outer `finally` still removes the tmpdir, and we
+    // and BEFORE the reads: the outer `finally` still releases the slot, and we
     // skip two file reads whose result is about to be discarded anyway. An abort
     // wins over `timedOut` whichever fired first, and wins over a clean exit that
     // simply had not been returned yet.
@@ -404,7 +396,9 @@ async function spawnCapturedNow(
       opts.timeoutMs,
     );
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    // Drops the lifeline and removes this spawn's files. `out` is closed by now:
+    // the inner `finally` closes it whatever happened.
+    await files.release();
   }
 }
 

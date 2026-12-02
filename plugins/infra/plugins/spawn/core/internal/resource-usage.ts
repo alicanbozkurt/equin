@@ -4,7 +4,6 @@ import {
   readPeakFootprintReport,
   type PeakFootprint,
 } from "@plugins/packages/plugins/proc-rusage/core";
-import { join } from "node:path";
 import type { ChildResourceUsage } from "./types";
 
 /**
@@ -15,7 +14,7 @@ import type { ChildResourceUsage } from "./types";
  * already freed (`packages/proc-rusage`, `PeakFootprint`).
  */
 export function peakFootprintRequest(
-  dir: AppPath,
+  reportPath: AppPath,
   asked: "report" | undefined,
   env: Record<string, string | undefined> | undefined,
 ): {
@@ -28,7 +27,6 @@ export function peakFootprintRequest(
       read: async () => ({ kind: "unmeasured", why: "not-requested" }),
     };
   }
-  const reportPath = join(dir, "peak-footprint.json");
   return {
     env: peakFootprintReportEnv(reportPath, env ?? process.env),
     read: () => readPeakFootprintReport(reportPath),

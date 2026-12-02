@@ -1,14 +1,12 @@
 import { scriptPath } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
+import { fstat } from "node:fs";
 import { Worker } from "node:worker_threads";
 import {
   envEntries,
   readEnv,
   unsetEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
-import {
-  joinAppPath,
-  type AppPath,
-} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { openOwnedFd } from "@plugins/packages/plugins/owned-fd/core";
 import { flockTry } from "./flock";
 
@@ -25,26 +23,46 @@ export interface ParentLifeline {
 }
 
 /**
- * Parent half: create `<dir>/lifeline` and hold an EXCLUSIVE flock on it until
+ * Parent half: hold an EXCLUSIVE flock on the existing file at `path` until
  * `release()` — or until this process dies, SIGKILL included, when the kernel
  * drops it. A child that called `exitWithParent()` dies the moment it is gone.
  *
- * `dir` must be private to this one spawn (the caller's mkdtemp dir), so the
+ * The lock is taken through a descriptor of its own (opened read-only, so the
+ * file is never written), so `path` may be any file private to this one spawn —
+ * `infra/spawn` uses the child's own stdout file. Never a descriptor the child
+ * inherits: a lock on a description the child shares would outlive us in it.
+ *
+ * The handed-down value names the file's inode as well as its path
+ * (`<inode>:<path>`): a spawner reuses its file NAMES (infra/spawn's scratch
+ * slots), so a late child that opens the path after its own spawn's file was
+ * removed may find a later spawn's file there. `lifeline-block.ts` reads a
+ * different inode as "my parent's lifeline is gone", as it reads a missing file.
+ *
+ * `path` must be private to this spawn and freshly created, so the
  * non-blocking acquire cannot meet a competitor; failing it means the fd is
  * broken, and that throws rather than spawning an unguarded child.
  */
 export async function holdParentLifeline(
-  dir: AppPath,
+  path: AppPath,
 ): Promise<ParentLifeline> {
-  const path = joinAppPath(dir, "lifeline");
-  // "w" creates the file; the flock is the descriptor's, whatever its mode.
-  const lock = await openOwnedFd(path, "w");
+  const lock = await openOwnedFd(path, "r");
   if (!flockTry(lock.fd)) {
     lock.close();
     throw new Error(`holdParentLifeline: could not lock fresh file ${path}`);
   }
+  let inode: bigint;
+  try {
+    inode = await new Promise<bigint>((resolve, reject) =>
+      fstat(lock.fd, { bigint: true }, (err, st) =>
+        err ? reject(err) : resolve(st.ino),
+      ),
+    );
+  } catch (err) {
+    lock.close();
+    throw err;
+  }
   return {
-    env: envEntries({ PARENT_LIFELINE: path }),
+    env: envEntries({ PARENT_LIFELINE: `${inode}:${path}` }),
     release: () => lock.close(),
   };
 }
@@ -64,14 +82,14 @@ export async function holdParentLifeline(
  * with an explicit `process.exit()` rather than by draining the event loop.
  */
 export function exitWithParent(): void {
-  const file = readEnv("PARENT_LIFELINE");
-  if (!file) return;
+  const lifeline = readEnv("PARENT_LIFELINE");
+  if (!lifeline) return;
   // A grandchild must not inherit OUR parent's lifeline: it is guarded by its
   // own spawn's lifeline, or by nothing.
   unsetEnv("PARENT_LIFELINE");
   const worker = new Worker(
     scriptPath("plugins/packages/plugins/flock/scripts/lifeline-block.ts"),
-    { workerData: { file } },
+    { workerData: { lifeline } },
   );
   worker.unref();
   worker.on("error", (err) => {
