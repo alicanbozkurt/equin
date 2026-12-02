@@ -1,8 +1,8 @@
 # mail/pins
 
 Pins: the user's mark that keeps a conversation in the Inbox through a
-**Done all** (a day section's, and later a bundle's). Pinning never moves a
-row: the list stays newest first; a pinned row shows a quiet pin by its time.
+**Done all** (a day section's or a bundle's). Pinning never moves a
+row, nor takes it out of its bundle: the list stays newest first; a pinned row shows a quiet pin by its time.
 The workflow: read the list, pin what must stay, press Done all.
 
 - **Where pins live**: `mail_pins` (account, thread, `pinned_at`), Mail's own

@@ -33,7 +33,8 @@ overlay start), as the prototype's `.pane` does.
 - **The Inbox's bundles** (Mail v2 design step 6, while `mail-sorting` is
   on: `MAIL_INBOX_VIEW_SORTED`): the same window, folded by Bundle
   (`MAIL_INBOX_FOLD`, DataView's `fold.by`) — needs you, sorting / could not
-  sort, pinned and Direct mail keep their own rows; everything else is ONE
+  sort and Direct mail keep their own rows (a pinned mail stays in its
+  bundle; its Done all leaves it); everything else is ONE
   row per bundle at its newest mail's place inside the date sections,
   opening in place. A mail is in the Inbox OR its bundle (one row set).
   A bundled label is a bundle value (`l:<id>`, the thread's `bundle`), and
@@ -114,7 +115,7 @@ overlay start), as the prototype's `.pane` does.
   entries only.
 - **Pin** (`mail/pins`): the row's hover Pin / Unpin and the reader's, only
   where the thread's action is Done (the Inbox); pinned, a quiet pin by the
-  row's time. It never moves the row. A pin ends when the thread leaves the
+  row's time. It never moves the row, nor takes it out of its bundle. A pin ends when the thread leaves the
   Inbox.
 - **Where**: each row's hover cluster (`ThreadItemActions` "triage": Pin, Label,
   Delete — not in the trash — and the primary action), the reader's bar
