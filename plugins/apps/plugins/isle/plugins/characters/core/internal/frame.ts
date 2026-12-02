@@ -40,7 +40,7 @@ export const WALK_FRAMES = 16;
 export const IDLE_FRAMES = 8;
 /** The sprite box in world px; the origin (0, 0) of a pose is the feet. */
 export const CHARACTER_BOX = { w: 40, h: 58, ox: 20, oy: 52 } as const;
-/** Seconds a turn cross-fades between the old and the new view. */
+/** Seconds a turn on the spot cross-fades between the old and the new view (walking, a turn is at once). */
 export const TURN_SECONDS = 0.12;
 
 export type CharacterView = View;
@@ -160,7 +160,9 @@ export function characterFrame(s: CharacterState): CharacterFrame {
   const turn = s.turn;
   const k =
     turn && s.t - turn.at < TURN_SECONDS ? (s.t - turn.at) / TURN_SECONDS : 1;
-  if (turn && k < 1)
+  // walking, the new view shows at once: fading in from nothing, the figure was still the old
+  // view for the first frames of its new heading, and slid
+  if (turn && k < 1 && !s.walking)
     return {
       look,
       from: { pose: pick(turn.from.view), flip: turn.from.flip, alpha: 1 - k },

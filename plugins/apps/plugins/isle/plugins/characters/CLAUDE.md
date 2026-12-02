@@ -8,7 +8,7 @@ Two halves, so a renderer can cache:
 - **Decide** — `characterFrame(state)` is pure and deterministic. From a `CharacterState` (look, facing,
   walking, clock `t`, `phase` = px walked) it returns which pose(s) to show: a `CharacterPose`
   (`look`, `view` front/back/side/frontSide/backSide, `mode` walk/idle, `frame`, `blink`, `gaze`), whether to mirror it,
-  and while the view is changing a second, fading pose (`from`, alpha 1-k) under the new one (`to`, alpha k, over
+  and while the view is changing on the spot (walking, the new view shows at once) a second, fading pose (`from`, alpha 1-k) under the new one (`to`, alpha k, over
   `TURN_SECONDS`). The turn needs memory of the last view: `createTurnTracker().observe(look, facing, t)`
   returns the `TurnMemory` to pass back as `state.turn`.
 - **Paint** — `paintCharacterPose(g, pose)` draws one pose with the feet at the origin, in world px

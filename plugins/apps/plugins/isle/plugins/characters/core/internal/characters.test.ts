@@ -159,13 +159,33 @@ describe("characterFrame", () => {
     expect([...gazes].sort()).toEqual([-1, 0, 1]);
   });
 
-  test("a turn cross-fades over 0.12 s, then settles", () => {
+  test("walking, a turn shows the new view at once", () => {
     const tracker = createTurnTracker();
     const frameAt = (facing: number, t: number) =>
       characterFrame({
         look: "hero",
         facing,
         walking: true,
+        t,
+        turn: tracker.observe("hero", facing, t),
+      });
+    frameAt(Math.PI, 0);
+    const turned = frameAt((-3 * Math.PI) / 4, 1);
+    expect(turned.from).toBeNull();
+    expect(turned.to).toMatchObject({
+      alpha: 1,
+      flip: true,
+      pose: { view: "backSide" },
+    });
+  });
+
+  test("a turn on the spot cross-fades over 0.12 s, then settles", () => {
+    const tracker = createTurnTracker();
+    const frameAt = (facing: number, t: number) =>
+      characterFrame({
+        look: "hero",
+        facing,
+        walking: false,
         t,
         turn: tracker.observe("hero", facing, t),
       });
