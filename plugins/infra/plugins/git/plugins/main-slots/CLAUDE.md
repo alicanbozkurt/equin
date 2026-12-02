@@ -161,7 +161,8 @@ Who holds a slot:
 - **A build** — exclusive from its claim, shared from its handover, until it
   exits.
 - **Main's gateway build** — `withServedMainRoot` holds main's served slot
-  while `gateway-drift` compiles the gateway from it.
+  while `gateway-drift` compiles the gateway from it, and derives its launch
+  with the slot's own code (a process started there).
 - **Not the browser hosts.** The agent browser and the Browser app's engine
   outlive their backend by hours, so they never run from a slot: each launch
   bundles the host into a self-contained dir of its own and the host holds
@@ -415,7 +416,6 @@ a normal wait:
     - `conversations/runtime-sdk`
     - `conversations/stop-gate`
     - `framework/cli/build`
-    - `framework/cli/start`
     - `infra/git/main-slots/reclaim`
     - `infra/launcher`
     - `infra/launcher/gateway-drift`

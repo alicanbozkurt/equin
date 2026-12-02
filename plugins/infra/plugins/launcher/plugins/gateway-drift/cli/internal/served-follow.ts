@@ -1,13 +1,7 @@
-import { spawn } from "node:child_process";
-import { mkdir, rm } from "node:fs/promises";
-import {
-  joinAppPath,
-  type AppPath,
-} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { exists, readFile } from "@plugins/packages/plugins/timed-fs/core";
+import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { withServedMainRoot } from "@plugins/infra/plugins/git/plugins/main-slots/core";
-import { gatewayFollowState } from "../../data-dirs";
 import { FollowResultSchema, type GatewayFollowOutcome } from "./follow";
+import { runServedEntry } from "./served-entry";
 
 /**
  * The follow's entry (`bin/follow.ts`), repo-relative: joined onto the SERVED
@@ -50,52 +44,20 @@ async function runFollow(
   served: AppPath,
   checkout: string,
 ): Promise<GatewayFollowOutcome> {
-  const entry = joinAppPath(served, FOLLOW_ENTRY);
-  if (!(await exists(entry))) {
-    throw new Error(
-      `main's served slot ${served} has no gateway follow at ${FOLLOW_ENTRY} (moved?) — the gateway was not followed`,
-    );
-  }
-  await mkdir(gatewayFollowState.path, { recursive: true });
-  const outcomeFile = gatewayFollowState.file(
-    `follow-outcome.${process.pid}.json`,
-  );
-  await rm(outcomeFile, { force: true });
-  const child = spawn(
-    process.execPath,
-    [entry, checkout, String(process.pid), outcomeFile],
-    { cwd: served, stdio: "inherit" },
-  );
-  const exit = await new Promise<{
-    code: number | null;
-    signal: NodeJS.Signals | null;
-  }>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("exit", (code, signal) => resolve({ code, signal }));
+  const { result, exitedOk, how, entry } = await runServedEntry({
+    served,
+    entry: FOLLOW_ENTRY,
+    args: [checkout, String(process.pid)],
+    schema: FollowResultSchema,
+    output: "inherit",
   });
-  try {
-    const how = exit.signal ?? `with code ${exit.code}`;
-    // The child writes its outcome, or the error it threw, before it exits:
-    // no file means it died before either (a signal, a load error — its
-    // output above says which).
-    if (!(await exists(outcomeFile))) {
-      throw new Error(
-        `the gateway follow (${entry}) exited ${how} without an outcome`,
-      );
-    }
-    const result = FollowResultSchema.parse(
-      JSON.parse(await readFile(outcomeFile, "utf-8")),
+  if (result.kind === "threw") {
+    throw new Error(
+      `the gateway follow (${entry}) failed: ${result.error.join("\n")}`,
     );
-    if (result.kind === "threw") {
-      throw new Error(
-        `the gateway follow (${entry}) failed: ${result.error.join("\n")}`,
-      );
-    }
-    if (exit.code !== 0) {
-      throw new Error(`the gateway follow (${entry}) exited ${how}`);
-    }
-    return result.outcome;
-  } finally {
-    await rm(outcomeFile, { force: true });
   }
+  if (!exitedOk) {
+    throw new Error(`the gateway follow (${entry}) exited ${how}`);
+  }
+  return result.outcome;
 }

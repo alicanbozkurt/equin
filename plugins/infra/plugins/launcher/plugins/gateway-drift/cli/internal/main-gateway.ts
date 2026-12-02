@@ -4,6 +4,8 @@ import {
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { getMainRepoRoot } from "@plugins/infra/plugins/spawn/core";
+import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
+import { samePath } from "./same-path";
 import {
   ensureDep,
   holdDep,
@@ -45,13 +47,18 @@ export interface PreparedGateway {
  * start` and main's follow-main restart ({@link followMainGateway}), so both
  * install the one launch the health report's Gateway row compares against.
  *
- * The binary is built from `gatewaySource`, while the flags it will be given
- * are derived by THIS process's code (`devGatewayLaunchOptions`). The two
- * agree only when they are one tree: the follow passes its own code's root,
- * which it runs from main's served slot (`followMainGatewayInServedMain`).
- * 2026-12-02: a follow run by the previous commit's code built the next
- * commit's binary, which no longer had `-legacy-listen`, and handed it the
- * old flags — the new gateway exited on its argv.
+ * The binary is built from THIS code's own tree (`REPO_ROOT`), which must be
+ * the slot main serves that the caller holds (`servedHeld`, from
+ * `withServedMainRoot`) — so the binary and the flags this code derives for
+ * it (`devGatewayLaunchOptions`) are one tree's. There is no way to hand it
+ * another tree's source: run by any other checkout it throws. The held root
+ * is taken rather than the link read again: the link may move on while the
+ * caller holds its slot, and that slot is still the one leased. Every caller reaches it from the served slot's code —
+ * the follow through `followMainGatewayInServedMain`, `start` through
+ * `prepareMainGatewayInServedMain`. 2026-12-02 (report-1796185272-0qio4r): a
+ * follow run by the previous commit's code built the next commit's binary,
+ * which no longer had `-legacy-listen`, and handed it the old flags — the new
+ * gateway exited on its argv.
  */
 export async function prepareMainGateway(opts: {
   logLevel: string;
@@ -61,20 +68,22 @@ export async function prepareMainGateway(opts: {
    * off 9000), never here: only a caller knows whether it may choose.
    */
   port: number;
-  /**
-   * The checkout whose Go source the binary is built from, held by the
-   * caller while this runs — main's served slot (`infra/git/main-slots`),
-   * never the repo root a push may be rewriting.
-   */
-  gatewaySource: AppPath;
+  /** Main's served slot, held by the caller (`withServedMainRoot`). */
+  servedHeld: AppPath;
   app: MacosAppHost;
   log: (line: string) => void;
 }): Promise<PreparedGateway> {
+  const served = opts.servedHeld;
+  if (!(await samePath(served, REPO_ROOT))) {
+    throw new Error(
+      `prepareMainGateway runs the code of ${REPO_ROOT}, but main serves ${served}: main's gateway is prepared only by the code it is built from (run it through prepareMainGatewayInServedMain)`,
+    );
+  }
   // The launch still names the repo's checkout (`-main-checkout`: the git
   // store whose refs/heads/main the gateway watches).
   const repoRoot = await getMainRepoRoot();
   const gateway = await ensureDep(gatewayBinary, cliExecContext(), {
-    root: opts.gatewaySource,
+    root: served,
     log: opts.log,
   });
   opts.log(`Gateway binary: ${gateway.dir} (${gateway.identity})`);

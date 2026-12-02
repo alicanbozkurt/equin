@@ -25,16 +25,14 @@ import {
 } from "@plugins/infra/plugins/deps/deps";
 import { cliExecContext } from "@plugins/infra/plugins/jobs/plugins/supervised-job/cli";
 import {
-  adoptGatewayLaunch,
-  holdGatewayBuild,
-  prepareMainGateway,
+  prepareMainGatewayInServedMain,
   withGatewayFollowLock,
-  type PreparedGateway,
+  type StartLaunch,
+  type StartLaunchMode,
 } from "@plugins/infra/plugins/launcher/plugins/gateway-drift/cli";
 import { assertThisInstance } from "@plugins/infra/plugins/launcher/plugins/instance-owner/cli";
 import { gatewayLogs } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/data-dirs";
 import { startLogs } from "../data-dirs";
-import { withServedMainRoot } from "@plugins/infra/plugins/git/plugins/main-slots/core";
 import { GATEWAY_SERVICE } from "@plugins/infra/plugins/launcher/core";
 import {
   GATEWAY_PORT_RANGE,
@@ -60,10 +58,8 @@ import {
   assertSupportedHost,
   readPid,
   spawnGatewayDaemon,
-  gatewayLaunchSpec,
   awaitGatewayReady,
   gatewayServiceJob,
-  type GatewayLaunchOptions,
 } from "@plugins/infra/plugins/launcher/server";
 import {
   defineNotice,
@@ -616,9 +612,7 @@ async function startAsLoginService(
   }
 
   announcePrepare();
-  const prepared = await prepareGateway(opts, steps);
-  const launch = await adoptAndHold(prepared, steps);
-  const spec = gatewayLaunchSpec(launch);
+  const { spec } = await prepareGateway(opts, steps, "adopt");
   const written = await loginService.write(gatewayServiceJob(spec));
   console.log("Set equin to start by itself every time you log in.");
   details(`${loginService.id.label} registered with ${manager}`, written.path);
@@ -677,11 +671,8 @@ async function reportStaleGateway(
   steps: Steps,
 ): Promise<void> {
   console.log("Checking whether equin has an update ready...");
-  const { gateway, launch } = await prepareGateway(opts, steps);
-  if (
-    await loginService.isCurrent(gatewayServiceJob(gatewayLaunchSpec(launch)))
-  )
-    return;
+  const { gateway, spec } = await prepareGateway(opts, steps, "plan");
+  if (await loginService.isCurrent(gatewayServiceJob(spec))) return;
   console.log(
     `An update to equin is ready. To install it now (open apps reload), run \`./equin start --only ${loginService.id.label} --force\`.`,
   );
@@ -886,9 +877,9 @@ async function startDetached(opts: Opts, steps: Steps): Promise<void> {
   }
 
   announcePrepare();
-  const launch = await adoptAndHold(await prepareGateway(opts, steps), steps);
+  const { spec } = await prepareGateway(opts, steps, "adopt");
   // `.pid` only, and no `.ref()`: the gateway deliberately outlives `start`.
-  const { pid } = await spawnGatewayDaemon(launch);
+  const { pid } = await spawnGatewayDaemon(spec);
 
   // Wait for the gateway to actually serve before claiming success. It exits
   // when a managed service fails to start, so printing unconditionally
@@ -903,26 +894,26 @@ async function startDetached(opts: Opts, steps: Steps): Promise<void> {
 }
 
 /**
- * Main's gateway build and the launch that would run it (`gateway-drift/cli`):
- * the binary from the Go source of the code main serves (its slot, held while
- * it is read), whichever checkout runs `start`. The flags are this checkout's
- * code's — the same tree as main's only when this checkout is on main's
- * commit; main's follow, which runs from the served slot itself, is the path
- * that guarantees the two agree.
+ * Main's gateway launch (`gateway-drift/cli`): the binary built from the code
+ * main serves, and its flags, environment and `database.json` derived by that
+ * same code — run as a process of its own from main's served slot, whichever
+ * checkout runs `start`. This checkout's own launch code never pairs with
+ * main's binary (2026-12-02: a binary handed flags it no longer had exited on
+ * its argv). `adopt` applies it (the equin app, `database.json`) and holds
+ * its build at once: `start` has no way back to offer — a person runs it and
+ * reads its failure.
  */
 function prepareGateway(
   opts: Opts,
-  { app, log, port }: Steps,
-): Promise<PreparedGateway> {
-  return withServedMainRoot("exec-child", "gateway-build", (gatewaySource) =>
-    prepareMainGateway({
-      logLevel: opts.logLevel,
-      port: port.record.port,
-      gatewaySource,
-      app,
-      log,
-    }),
-  );
+  { log, port }: Steps,
+  mode: StartLaunchMode,
+): Promise<StartLaunch> {
+  return prepareMainGatewayInServedMain({
+    mode,
+    logLevel: opts.logLevel,
+    port: port.record.port,
+    log,
+  });
 }
 
 /**
@@ -1043,21 +1034,6 @@ function announcePrepare(): void {
   console.log(
     `Preparing ${GATEWAY_FOR_USER.name} (a few minutes the first time)...`,
   );
-}
-
-/**
- * Apply a prepared launch and hold its build: `start` has no way back to
- * offer (a person runs it, and reads its failure), so the hold moves at once —
- * unlike main's follow-main restart, which holds only once the new gateway
- * answers.
- */
-async function adoptAndHold(
-  prepared: PreparedGateway,
-  steps: Steps,
-): Promise<GatewayLaunchOptions> {
-  const launch = await adoptGatewayLaunch(prepared, steps.app, steps.log);
-  await holdGatewayBuild(prepared.gateway);
-  return launch;
 }
 
 function printRunning(headline: string, port: number, facts: string[]): void {

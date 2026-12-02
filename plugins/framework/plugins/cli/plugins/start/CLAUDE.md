@@ -14,6 +14,14 @@ rebuilds and restarts it whenever what this command would install differs
 `gateway/CLAUDE.md` § "The gateway follows main"). `start --force` stays the
 by-hand path.
 
+`start` never derives the gateway's launch itself: `prepareMainGatewayInServedMain`
+runs gateway-drift's `bin/start-launch.ts` from main's served slot, which
+builds the binary, derives its flags and environment, writes
+`database.json` and installs it into the equin app (`adopt`; `plan` only
+derives, to say whether a running gateway is stale), and hands back the launch
+spec this command writes as the job (or spawns). So a `start` run from a
+checkout behind or ahead of main cannot hand main's binary its own flags.
+
 ## Messages a person installing reads
 
 Every message here that stops the install, asks for a permission or leaves
@@ -22,7 +30,7 @@ something out follows the installer message rules —
 doing and why; why it was blocked; what to do now and what skipping costs; raw
 facts only as evidence). `start` runs inside `install.sh`, so its own output is a person's: each line says what they got ("equin is running", "Added the equin icon in your menu bar") in the services' `forUser` words, and the label, manager, PID and paths go on an indented `details:` line under it. An optional service the Mac refused is one `appsBlockedNotice` for all of them; the gateway refused stops `start` with the same notice, marked needed.
 
-The modules `start` drives — `ensureDep`, the macOS app bundle (`machineMacosAppHost`), `reconcileLoginService`, `prepareMainGateway` / `adoptGatewayLaunch` — narrate their steps in internal terms ("Installed gateway (<identity>) into …/equin.app", "Kept <dir>: still running …"). None of that reaches the terminal: `run.ts` hands every one of them the same `log` (`Steps`), which appends to the last run's start log (`startLogs`, this plugin's `data-dirs`, `~/.equin/logs/start/start.log`, emptied on every run) and is named on the last `details:` line however the run ends (done, refused or failed). `--verbose` echoes those lines too, for a developer. A new module `start` calls takes that `log`, never `console.log`.
+The modules `start` drives — `ensureDep`, the macOS app bundle (`machineMacosAppHost`), `reconcileLoginService`, the gateway's launch (`prepareMainGatewayInServedMain`: its child's output, line by line) — narrate their steps in internal terms ("Installed gateway (<identity>) into …/equin.app", "Kept <dir>: still running …"). None of that reaches the terminal: `run.ts` hands every one of them the same `log` (`Steps`), which appends to the last run's start log (`startLogs`, this plugin's `data-dirs`, `~/.equin/logs/start/start.log`, emptied on every run) and is named on the last `details:` line however the run ends (done, refused or failed). `--verbose` echoes those lines too, for a developer. A new module `start` calls takes that `log`, never `console.log`.
 
 ## One equin per account
 
@@ -220,10 +228,9 @@ There is nobody left for it to report to, and the daemon it spawned is unaffecte
   - Uses:
     - `framework/cli/doctor.assertPrerequisites`
     - `infra/jobs/supervised-job.cliExecContext`
-    - `infra/launcher/gateway-drift.adoptGatewayLaunch`
-    - `infra/launcher/gateway-drift.holdGatewayBuild`
-    - `infra/launcher/gateway-drift.PreparedGateway`
-    - `infra/launcher/gateway-drift.prepareMainGateway`
+    - `infra/launcher/gateway-drift.prepareMainGatewayInServedMain`
+    - `infra/launcher/gateway-drift.StartLaunch`
+    - `infra/launcher/gateway-drift.StartLaunchMode`
     - `infra/launcher/gateway-drift.withGatewayFollowLock`
     - `infra/launcher/instance-owner.assertThisInstance`
     - `installer.installEventsOn`

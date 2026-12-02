@@ -21,7 +21,7 @@ export {
   teardownSelfContainedApp,
   gatewayPidFile,
 } from "./internal/boot";
-export type { GatewayLaunchOptions } from "./internal/boot";
+export type { GatewayLaunchOptions, GatewayLaunchSpec } from "./internal/boot";
 export {
   releaseBackendSpec,
   releaseServedDist,

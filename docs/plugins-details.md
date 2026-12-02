@@ -36515,10 +36515,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `framework/cli/doctor.assertPrerequisites`
               - `infra/jobs/supervised-job.cliExecContext`
-              - `infra/launcher/gateway-drift.adoptGatewayLaunch`
-              - `infra/launcher/gateway-drift.holdGatewayBuild`
-              - `infra/launcher/gateway-drift.PreparedGateway`
-              - `infra/launcher/gateway-drift.prepareMainGateway`
+              - `infra/launcher/gateway-drift.prepareMainGatewayInServedMain`
+              - `infra/launcher/gateway-drift.StartLaunch`
+              - `infra/launcher/gateway-drift.StartLaunchMode`
               - `infra/launcher/gateway-drift.withGatewayFollowLock`
               - `infra/launcher/instance-owner.assertThisInstance`
               - `installer.installEventsOn`
@@ -42391,7 +42390,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/runtime-sdk`
               - `conversations/stop-gate`
               - `framework/cli/build`
-              - `framework/cli/start`
               - `infra/git/main-slots/reclaim`
               - `infra/launcher`
               - `infra/launcher/gateway-drift`
@@ -43884,6 +43882,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GatewayHandoverLaunch`
           - `GatewayHandoverOutcome`
           - `GatewayLaunchOptions`
+          - `GatewayLaunchSpec`
           - `HostGeneration`
           - `ListenAddress`
           - `ReleaseManifest`
@@ -44086,14 +44085,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `FollowResult`
               - `GatewayFollowOutcome`
-              - `PreparedGateway`
+              - `StartLaunch`
+              - `StartLaunchMode`
+              - `StartLaunchResult`
             - Exports (values):
-              - `adoptGatewayLaunch`
               - `completeGatewaySwitch`
+              - `deriveStartLaunch`
               - `followMainGateway`
               - `followMainGatewayInServedMain`
-              - `holdGatewayBuild`
-              - `prepareMainGateway`
+              - `prepareMainGatewayInServedMain`
+              - `StartLaunchModeSchema`
               - `withGatewayFollowLock`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`

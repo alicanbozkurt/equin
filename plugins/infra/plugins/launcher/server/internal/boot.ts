@@ -499,6 +499,16 @@ export function selfContainedGatewayOptions(opts: {
   };
 }
 
+/** A gateway launch as data: what {@link gatewayLaunchSpec} derives. */
+export interface GatewayLaunchSpec {
+  argv: string[];
+  cwd: string;
+  env: Record<string, string>;
+  /** The raw stdout/stderr capture (Go panics, pre-slog crashes). */
+  stdioLog: AppPath;
+  logsDir: string;
+}
+
 /**
  * How to run the gateway — argv, working dir, environment, and where its raw
  * stdio goes — as data. The ONE derivation of a gateway launch: the detached
@@ -524,14 +534,9 @@ export function selfContainedGatewayOptions(opts: {
  * dir and hands the rest to the supervised start binaries and the backend. The
  * `-listen <bindHost>:<port>` flag pins the listen address.
  */
-export function gatewayLaunchSpec(opts: GatewayLaunchOptions): {
-  argv: string[];
-  cwd: string;
-  env: Record<string, string>;
-  /** The raw stdout/stderr capture (Go panics, pre-slog crashes). */
-  stdioLog: AppPath;
-  logsDir: string;
-} {
+export function gatewayLaunchSpec(
+  opts: GatewayLaunchOptions,
+): GatewayLaunchSpec {
   // Every directory a flag names must exist before the gateway opens it. Here
   // and not in the flags: the health report's drift row derives the flags in
   // main's backend, which must neither create anything nor hold its thread.
@@ -641,12 +646,14 @@ export function gatewayLaunchFlags(
 
 /**
  * Daemonize the gateway: spawn it detached (`unref()`), write its pid to the pid
- * file, and return the handle. The launch itself is {@link gatewayLaunchSpec}.
+ * file, and return the handle. The launch itself is a {@link gatewayLaunchSpec}
+ * — taken as data, so the spec can come from the code the binary was built
+ * from (`./equin start` gets it from main's served slot, gateway-drift's
+ * `prepareMainGatewayInServedMain`).
  */
 export async function spawnGatewayDaemon(
-  opts: GatewayLaunchOptions,
+  spec: GatewayLaunchSpec,
 ): Promise<Bun.Subprocess> {
-  const spec = gatewayLaunchSpec(opts);
   // Truncate ("w"): only holds raw stdout/stderr until slog takes over, plus
   // any panic. The gateway writes its own rotating logs under -log-dir.
   const logFd = await openOwnedFd(spec.stdioLog, "w");
@@ -946,17 +953,19 @@ export async function bootSelfContainedApp(opts: {
   if (await exists(worktreeArtifacts.spec(name))) {
     await writeWorktreeSpec(spec);
   }
-  const gateway = await spawnGatewayDaemon({
-    // Where it was built: a self-contained app is not the machine's app bundle.
-    executable: unbundledExecutable(gatewayBuild(opts.gateway)),
-    cwd: repoRoot,
-    ...selfContainedGatewayOptions({
-      name,
-      listen: { host: bindHost, port },
-      publicHosts: opts.publicHosts ?? [],
-      logLevel,
+  const gateway = await spawnGatewayDaemon(
+    gatewayLaunchSpec({
+      // Where it was built: a self-contained app is not the machine's app bundle.
+      executable: unbundledExecutable(gatewayBuild(opts.gateway)),
+      cwd: repoRoot,
+      ...selfContainedGatewayOptions({
+        name,
+        listen: { host: bindHost, port },
+        publicHosts: opts.publicHosts ?? [],
+        logLevel,
+      }),
     }),
-  });
+  );
   const pid = gateway.pid;
   log(`Gateway started (PID ${pid}); waiting for it to serve...`);
 

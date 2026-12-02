@@ -374,6 +374,7 @@ Design: [`research/2026-09-15-global-declared-runtime-environment.md`](../../../
     - `GatewayHandoverLaunch`
     - `GatewayHandoverOutcome`
     - `GatewayLaunchOptions`
+    - `GatewayLaunchSpec`
     - `HostGeneration`
     - `ListenAddress`
     - `ReleaseManifest`

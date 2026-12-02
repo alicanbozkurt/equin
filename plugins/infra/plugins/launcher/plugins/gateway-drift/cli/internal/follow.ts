@@ -3,11 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import {
-  exists,
-  readFile,
-  realpath,
-} from "@plugins/packages/plugins/timed-fs/core";
+import { exists, readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { waitForFlock } from "@plugins/packages/plugins/flock/core";
 import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
@@ -74,6 +70,7 @@ import {
   SWITCH_LOG_FILENAME,
   SWITCH_PLAN_FILENAME,
 } from "../../data-dirs";
+import { samePath } from "./same-path";
 import {
   adoptGatewayLaunch,
   holdGatewayBuild,
@@ -229,7 +226,7 @@ export async function withGatewayFollowLock<T>(
 
 async function followLocked(
   checkout: string,
-  gatewaySource: AppPath,
+  served: AppPath,
   deployRunPid: number,
   log: (line: string) => void,
 ): Promise<GatewayFollowOutcome> {
@@ -280,7 +277,7 @@ async function followLocked(
   const prepared = await prepareMainGateway({
     logLevel: before.logLevel,
     port,
-    gatewaySource,
+    servedHeld: served,
     app,
     log,
   });
@@ -755,13 +752,6 @@ function launchKey(definitionShape: string, identity: string): string {
   return createHash("sha256")
     .update(JSON.stringify({ identity, definitionShape }))
     .digest("hex");
-}
-
-/** Whether two paths name the same directory (symlinks resolved). */
-async function samePath(a: string, b: string): Promise<boolean> {
-  if (a === b) return true;
-  if (!(await exists(a)) || !(await exists(b))) return false;
-  return (await realpath(a)) === (await realpath(b));
 }
 
 type LastAttemptRead = LastAttempt | null;

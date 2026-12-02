@@ -36,11 +36,10 @@ pid passed down), not for the follow process.
    gateway) and `compareGatewayLaunch` compares (a login service `start`
    registered, not a release, this data root).
 3. `prepareMainGateway` builds main's `gateway-binary` (`ensureDep`; a hash
-   when unchanged) from the tree its caller holds (`gatewaySource`): for the
-   follow, the slot main serves — the commit just deployed, the follow's own
-   code — never the repo root a push may be rewriting (`start` passes the
-   served slot too, under `withServedMainRoot`, while its flags are its own
-   checkout's); compared again, plus the whole rendered job
+   when unchanged) from its own code's tree, which must be the slot main
+   serves (it throws otherwise — there is no parameter naming another tree):
+   the commit just deployed, never the repo root a push may be rewriting;
+   compared again, plus the whole rendered job
    (`isCurrent` — the environment, which this run inherits from the gateway's
    declared one) — current is a no-op.
 4. The launch key (a hash of the build and the rendered definition with its
@@ -90,7 +89,16 @@ pid passed down), not for the follow process.
    that started it is gone.
 
 `start` shares `prepareMainGateway` / `adoptGatewayLaunch` /
-`holdGatewayBuild`, so both install the one launch the row compares against.
+`holdGatewayBuild`, so both install the one launch the row compares against —
+and, like the follow, runs them from the served slot:
+`prepareMainGatewayInServedMain` (`cli/internal/start-launch.ts`) runs
+`bin/start-launch.ts` there (`plan`: derive only; `adopt`: also install into
+the equin app, write `database.json`, hold the build) and gets back the launch
+spec (argv, cwd, env, stdio log) as data, which `start` writes as the job or
+spawns (`spawnGatewayDaemon` takes a spec). A refused write into the equin app
+comes back as the `BundleWriteRefusedError` it was. Both entries run through
+`runServedEntry` (`cli/internal/served-entry.ts`); their arguments and result
+files are a protocol between two commits' code, changed only by a new entry.
 The principal-stamp difference is the row's alone (it reads the backend's own
 argv); a CLI cannot ask it, and a gateway that predates the stamp is an old
 binary the identity comparison already catches.
@@ -212,14 +220,16 @@ ok, so the row still folds into the quiet card while current.
   - Exports (types):
     - `FollowResult`
     - `GatewayFollowOutcome`
-    - `PreparedGateway`
+    - `StartLaunch`
+    - `StartLaunchMode`
+    - `StartLaunchResult`
   - Exports (values):
-    - `adoptGatewayLaunch`
     - `completeGatewaySwitch`
+    - `deriveStartLaunch`
     - `followMainGateway`
     - `followMainGatewayInServedMain`
-    - `holdGatewayBuild`
-    - `prepareMainGateway`
+    - `prepareMainGatewayInServedMain`
+    - `StartLaunchModeSchema`
     - `withGatewayFollowLock`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/shape --spacing`
