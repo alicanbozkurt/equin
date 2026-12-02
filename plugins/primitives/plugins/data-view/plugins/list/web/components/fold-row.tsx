@@ -26,7 +26,9 @@ import {
   formatSectionCount,
   heldRowKeysProps,
 } from "@plugins/primitives/plugins/data-view/core";
+import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import { foldLiftClass, foldLiftStyle } from "./fold-lift";
+import { OPEN_ROW_TOP } from "./open-row-top";
 import { FOLD_GROUP_ATTR } from "./use-fold-dismiss";
 
 const chevronIcon = symbol("chevron-right");
@@ -45,7 +47,9 @@ const openViewIcon = symbol("filter-list");
  * with them. A press opens it in place onto its members: the group lifts off
  * the list as a card of its own (`fold-lift.ts`), its members beneath the
  * row, a hairline between each. Open while the read can grow, it ends in
- * "Open <value> as a view" when the surface says where that goes. The
+ * "Open <value> as a view" when the surface says where that goes. Open, the
+ * fold row stays pinned (under its section's header, else the toolbar) while
+ * its members scroll under it. The
  * surface's `foldBy.renderActions` are its hover cluster.
  *
  * `framed`: the list draws the card (`frame: "section"`, each entry a piece
@@ -109,27 +113,33 @@ export function FoldRow({
       }}
       {...dataPart("dv.fold-row-group")}
     >
-      <Row
-        data-fold-row={group.valueKey}
-        // Closed, the fold row is where its first member is drawn: it carries
-        // that row's key, so a paged read measuring the rows on screen
-        // (`[data-row-key]`) holds the member's page while the fold row shows.
-        // Open, the member draws itself (one element per key).
-        data-row-key={open ? undefined : (members[0]?.key ?? undefined)}
-        // …and every other member's, so the pages of the rows it counts stay
-        // held while it shows — not only its newest member's.
-        {...(open ? {} : heldRowKeysProps(memberKeys(members).slice(1)))}
-        {...dataPart("dv.fold-row")}
-        size={size}
-        onClick={onToggle}
-        aria-expanded={open}
-        {...(leadForm === "lead"
-          ? { lead: <Center as="span">{glyph}</Center>, leadAlign }
-          : { icon: glyph })}
-        {...(actions === null ? {} : { actions })}
-      >
-        {body}
-      </Row>
+      {/* Open, the fold row stays pinned — under its section's header, else
+        the toolbar — while its members scroll under it, until the group
+        scrolls past: the group's own box is its containing block. `active`
+        keeps the element (and the row) across open / close. */}
+      <Sticky active={open} mask layer="raised" style={OPEN_ROW_TOP}>
+        <Row
+          data-fold-row={group.valueKey}
+          // Closed, the fold row is where its first member is drawn: it carries
+          // that row's key, so a paged read measuring the rows on screen
+          // (`[data-row-key]`) holds the member's page while the fold row shows.
+          // Open, the member draws itself (one element per key).
+          data-row-key={open ? undefined : (members[0]?.key ?? undefined)}
+          // …and every other member's, so the pages of the rows it counts stay
+          // held while it shows — not only its newest member's.
+          {...(open ? {} : heldRowKeysProps(memberKeys(members).slice(1)))}
+          {...dataPart("dv.fold-row")}
+          size={size}
+          onClick={onToggle}
+          aria-expanded={open}
+          {...(leadForm === "lead"
+            ? { lead: <Center as="span">{glyph}</Center>, leadAlign }
+            : { icon: glyph })}
+          {...(actions === null ? {} : { actions })}
+        >
+          {body}
+        </Row>
+      </Sticky>
       <FoldMotion open={open}>
         <Stack gap="none">
           {members.map((member) => (
@@ -166,7 +176,8 @@ export function FoldRow({
       level="raised"
       style={foldLiftStyle(open)}
       className={cn(
-        clipClasses({ axis: "both", fill: false }),
+        // No scroll container of its own: the open row pins to the list's.
+        clipClasses({ axis: "both", fill: false, stickyThrough: true }),
         foldLiftClass(open),
         !open && "border-transparent bg-transparent shadow-none",
       )}

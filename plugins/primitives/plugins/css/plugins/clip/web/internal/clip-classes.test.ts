@@ -29,4 +29,12 @@ describe("clipClasses", () => {
       "overflow-x-hidden part-reset min-w-0 flex-1",
     );
   });
+  test("clips without a scroll container under stickyThrough", () => {
+    expect(
+      clipClasses({ axis: "both", fill: false, stickyThrough: true }),
+    ).toBe("overflow-clip part-reset");
+    expect(clipClasses({ axis: "y", fill: true, stickyThrough: true })).toBe(
+      "overflow-y-clip min-h-0 flex-1",
+    );
+  });
 });

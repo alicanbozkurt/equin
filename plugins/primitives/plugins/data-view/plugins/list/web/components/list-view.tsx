@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
   type RefCallback,
   type RefObject,
@@ -118,8 +117,6 @@ import { useIsHovered } from "@plugins/primitives/plugins/data-view/web";
 import {
   applySectionMove,
   applySectionMoves,
-  DATA_VIEW_HEADER_OFFSET_VAR,
-  DATA_VIEW_SECTION_OFFSET_VAR,
   dataPart,
   foldGroupExpandKey,
   type LinkedHover,
@@ -140,6 +137,7 @@ import type { ListDetailControls, ListViewOptions } from "../../core";
 import { slotWidthVar, useSlotWidths, type SlotRef } from "./use-slot-widths";
 import { stepOrder, useStepKeys } from "./use-step-keys";
 import { FoldRow } from "./fold-row";
+import { OPEN_ROW_TOP } from "./open-row-top";
 import { useFoldDismiss } from "./use-fold-dismiss";
 import { foldLiftClass, foldLiftStyle } from "./fold-lift";
 
@@ -1094,7 +1092,9 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
         level="raised"
         style={foldLiftStyle(lifted)}
         className={cn(
-          clipClasses({ axis: "both", fill: false }),
+          // Clipped without a scroll container of its own, so an open row
+          // inside (a fold row, a detail's row) pins to the list's scroller.
+          clipClasses({ axis: "both", fill: false, stickyThrough: true }),
           // The card's edge is the theme's (`sectionCardBorder`).
           "border-section-card-border",
           foldLiftClass(lifted),
@@ -2212,11 +2212,6 @@ function detailControls(
 ): ListDetailControls {
   return { openNext: () => config.openNextDetail(key) };
 }
-
-/** Where an open row pins: under its section's header, else the toolbar. */
-const OPEN_ROW_TOP: CSSProperties = {
-  top: `var(${DATA_VIEW_SECTION_OFFSET_VAR}, var(${DATA_VIEW_HEADER_OFFSET_VAR}, 0px))`,
-};
 
 /**
  * One entry as a card (`ListViewOptions.frame: "card"` / `"fold"`): the row

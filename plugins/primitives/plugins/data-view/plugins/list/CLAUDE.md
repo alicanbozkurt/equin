@@ -219,7 +219,13 @@ beneath it, indented, a hairline above each, folding with `FoldMotion` (no
 rank, no drag), ending in "Open <value> as a view" when `foldBy.openAsView`
 is given and the count is a lower bound. `foldBy.renderActions(group)` is its
 hover cluster (`Row`'s `actions`; a press on one never toggles the row). A
-fold row is no row to select, step to (j / k), rank or drop on.
+fold row is no row to select, step to (j / k), rank or drop on. **An open
+fold row stays pinned** while its members scroll under it — at the same
+`OPEN_ROW_TOP` as an open detail's row (under its section's header, else the
+toolbar) — until the group scrolls past (the group's box is its containing
+block). Its card (the group's own, or the section frame's piece) clips with
+`Clip`'s `stickyThrough` (`overflow: clip`, no scroll container), so the pin
+reaches the list's scroller.
 
 **Open, the group lifts** (the bundles of prototype proto-1790119804-gjtv,
 `web/components/fold-lift.ts`): it stands out of the list as a card of its
