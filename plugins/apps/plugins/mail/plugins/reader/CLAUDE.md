@@ -138,7 +138,7 @@ the painted body, prefetched vs cold.
   - Contributes:
     - `Pane.Register` "mail-attachment"
     - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 44 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/file-viewer` ×6
     - `primitives/pane` ×5
     - `network/live/live-state` ×3
@@ -152,6 +152,7 @@ the painted body, prefetched vs cold.
     - `fields/date/format.useDateFormatter`
     - `network/live.useLive`
     - `primitives/bar.Bar`
+    - `primitives/copy-to-clipboard.useCopyToClipboard`
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
     - `primitives/css/fill.Fill`

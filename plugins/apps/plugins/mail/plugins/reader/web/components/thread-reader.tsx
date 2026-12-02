@@ -30,6 +30,7 @@ import {
   cn,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
+import { useCopyToClipboard } from "@plugins/primitives/plugins/copy-to-clipboard/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import {
@@ -69,6 +70,8 @@ import {
 import { mailAttachmentPane } from "../panes";
 
 const closeIcon = symbol("close");
+const checkIcon = symbol("check");
+const contentCopyIcon = symbol("content-copy");
 const attachIcon = symbol("attach-file");
 const downloadIcon = symbol("download");
 
@@ -78,8 +81,8 @@ const downloadIcon = symbol("download");
  * and the unread ones open, the others folded to one line (a click opens
  * one). An HTML body is framed (`InlineFrame fit`: an opaque origin under the
  * mail policy, as tall as the message); a text body is text. Each message
- * lists its files (open in a tab, or download). The bar carries the caller's
- * `tools` (the thread's triage) at its end, then the close.
+ * lists its files (open in a tab, or download). The bar carries Copy thread
+ * ID, the caller's `tools` (the thread's triage) at its end, then the close.
  */
 export function ThreadReader({
   threadId,
@@ -126,6 +129,7 @@ export function ThreadReader({
     >
       <Bar className="h-11.5">
         <Fill />
+        <CopyThreadId threadId={threadId} />
         {tools}
         {onClose === null ? null : (
           <IconButton
@@ -140,6 +144,22 @@ export function ThreadReader({
         ? footer(read.data)
         : null}
     </Stack>
+  );
+}
+
+/**
+ * Copies the thread's id (`thread-…`, the one its URL and an agent prompt
+ * name it by). The button's own check-mark flash is the feedback; no toast.
+ */
+function CopyThreadId({ threadId }: { threadId: string }): ReactNode {
+  const { copy, copied } = useCopyToClipboard(threadId);
+  return (
+    <IconButton
+      icon={copied ? checkIcon : contentCopyIcon}
+      label="Copy thread ID"
+      tooltip={copied ? "Copied" : "Copy thread ID"}
+      onClick={copy}
+    />
   );
 }
 
