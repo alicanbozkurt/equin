@@ -70,12 +70,75 @@ export type UseSwipeOptions = SwipeBaseOptions &
   );
 
 /**
- * The `touchstart`s (and a finger-mouse's `pointerdown`s) a swipe took. One touch is one swipe: listeners run from
- * the touch's target outwards, so the innermost swipe that takes a touch has
- * it, and an outer one (the stack around an embedded app's own stack) stands
- * down — never two Backs on one finger.
+ * Which swipe holds each touch, by the event that began it (a `touchstart`,
+ * or a finger-mouse's `pointerdown`): the first swipe to lock onto its axis.
+ * Every swipe under the finger follows the touch until then, and stands down
+ * once another holds it. Moves reach the swipes from the target outwards, so
+ * of two that lock on the same move the innermost holds it (an app embedded
+ * in a pane runs its own Back, never both); a vertical sheet drag and an edge
+ * Back around it each get the touches that go their way.
  */
-const taken = new WeakSet<Event>();
+const holders = new WeakMap<Event, object>();
+
+/** What `holders` names for a touch the browser scrolls (`afterScroll`
+ *  let it go): no swipe takes it after that. */
+const SCROLL = {};
+
+/**
+ * The elements whose swipe took each touch at its start, by its start event.
+ * Their own `touch-action` (a grabber's `touch-none`) is there for that
+ * swipe, which competes for the touch by axis (`holders`), so a swipe around
+ * them does not read it as content that keeps its drags — on that touch
+ * only: where their swipe does not start (an edge swipe off its edge), their
+ * `touch-action` guards them as any element's does.
+ */
+const startedOn = new WeakMap<Event, Set<Element>>();
+
+/**
+ * Controls a finger drags by design: a range input, a slider, a scrollbar.
+ * A swipe never takes a touch that starts on one, whatever its
+ * `touch-action` (a native range input declares none) — the drag is the
+ * control's.
+ */
+const DRAGGED_CONTROL =
+  'input[type="range"], [role="slider"], [role="scrollbar"]';
+
+/**
+ * Whether the swipe on `el` may take a touch starting on `start`: nothing
+ * between them is a dragged control, or keeps the drags along `axis` for
+ * itself (its `touch-action`, skipping the elements of swipes that took
+ * this touch's start: `startedOn`).
+ */
+function swipeMayTake(e: Event, axis: "x" | "y", el: Element): boolean {
+  for (
+    let node = e.target instanceof Element ? e.target : null;
+    node !== null && node !== el;
+    node = node.parentElement
+  ) {
+    if (node.matches(DRAGGED_CONTROL)) return false;
+    if (startedOn.get(e)?.has(node)) continue;
+    if (!touchActionAllows(getComputedStyle(node).touchAction, axis))
+      return false;
+  }
+  return true;
+}
+
+/**
+ * Whether a mouse press landed on its target's scrollbar (outside the
+ * target's padding box, which `offsetX/Y` are measured from — before it on a
+ * right-to-left box's left scrollbar): dragging its thumb is a scroll, never a
+ * swipe. An overlay scrollbar takes no room and cannot be told apart; a press
+ * on the far border of a box that overflows reads as one too.
+ */
+function onScrollbar(e: PointerEvent): boolean {
+  const t = e.target;
+  if (!(t instanceof Element)) return false;
+  return (
+    (t.scrollHeight > t.clientHeight &&
+      (e.offsetX < 0 || e.offsetX >= t.clientWidth)) ||
+    (t.scrollWidth > t.clientWidth && e.offsetY >= t.clientHeight)
+  );
+}
 
 /**
  * Whether a touch on `start` may pan on `axis`: every element from it up to
@@ -105,6 +168,8 @@ export function touchMayPan(
  * scroll for a finger moving `toward` along `axis` (+1: down / right, which
  * brings in what is above / to the left). Only boxes that scroll by a finger
  * count (`overflow` auto or scroll); a hidden overflow is not a scroller.
+ * A box on the way whose `touch-action` keeps the axis ends the chain: the
+ * browser scrolls nothing above it for this touch.
  */
 function scrollChainCanScroll(
   start: EventTarget | null,
@@ -118,6 +183,9 @@ function scrollChainCanScroll(
     node = node.parentElement
   ) {
     const style = getComputedStyle(node);
+    // A box keeping this axis's drags (a grabber's `touch-none`): the browser
+    // pans nothing at or above it for this touch.
+    if (!touchActionAllows(style.touchAction, axis)) return false;
     const overflow = axis === "y" ? style.overflowY : style.overflowX;
     if (overflow === "auto" || overflow === "scroll") {
       const pos = axis === "y" ? node.scrollTop : node.scrollLeft;
@@ -165,6 +233,11 @@ function sample(t: Touch, time: number): SwipePoint {
  * scroller takes its touches); and Safari's own left-edge Back cannot be
  * cancelled — an edge swipe there competes with it.
  *
+ * One touch is one swipe: every swipe that took its start follows it, and the
+ * first to lock onto its axis holds it (`holders`) — the innermost when two
+ * lock on the same move — while the others stand down. A control a finger
+ * drags (a range input, a slider, a scrollbar) is never swiped over.
+ *
  * A mouse swipes only while Touch mode forces touch in this window (input-mode's
  * `isFingerPointer`: a laptop trying the touch layout), by pointer events with
  * its main button — the same recogniser, the same `touch-action` reading.
@@ -183,6 +256,8 @@ export function useSwipe(
     const el = ref.current;
     if (!enabled || !el) return;
     const tracker = createSwipeTracker({ axis, edge, edgeWidth });
+    /** This swipe, as `holders` names it. */
+    const me = {};
     const swipeAxis = swipeAxisOf({ axis, edge });
     let id: number | null = null;
     /** The mouse acting as a finger whose press is being read, if any. */
@@ -195,31 +270,54 @@ export function useSwipe(
     let decided = false;
 
     const begin = (e: Event, p: SwipePoint) => {
+      const started = startedOn.get(e) ?? new Set<Element>();
+      started.add(el);
+      startedOn.set(e, started);
       startEvent = e;
       origin = p;
       decided = false;
     };
 
+    /** Another swipe locked onto this touch first. */
+    const heldElsewhere = (): boolean => {
+      const holder = startEvent === null ? undefined : holders.get(startEvent);
+      return holder !== undefined && holder !== me;
+    };
+    /** Locks onto the touch: false when another swipe holds it already. */
+    const hold = (): boolean => {
+      if (startEvent === null || heldElsewhere()) return false;
+      holders.set(startEvent, me);
+      return true;
+    };
+
     /**
-     * Whether the finger, now at `p`, is no longer the swipe's: an item's
+     * Whether the finger, now at `p`, is no longer the swipe's: another
+     * swipe locked onto it first, an item's
      * hold picked it up (sortable-list's touch drag — the drag has it), or,
      * with `afterScroll`, its first move along the axis heads where the
      * content under it can still scroll.
      */
     const yields = (p: SwipePoint): boolean => {
       if (startEvent !== null && wasPickedUp(startEvent)) return true;
+      if (heldElsewhere()) return true;
       if (decided || !latest.current.afterScroll || origin === null)
         return false;
       const along = swipeAxis === "y" ? p.y - origin.y : p.x - origin.x;
       const across = swipeAxis === "y" ? p.x - origin.x : p.y - origin.y;
       if (along === 0 || Math.abs(along) <= Math.abs(across)) return false;
       decided = true;
-      return scrollChainCanScroll(
-        startEvent?.target ?? null,
-        swipeAxis,
-        along > 0 ? 1 : -1,
-        el,
-      );
+      if (
+        !scrollChainCanScroll(
+          startEvent?.target ?? null,
+          swipeAxis,
+          along > 0 ? 1 : -1,
+          el,
+        )
+      )
+        return false;
+      // The browser scrolls it: no swipe around takes it after that.
+      if (startEvent !== null) holders.set(startEvent, SCROLL);
+      return true;
     };
 
     /** The finger lifted at `point`, or (null) the touch was taken away — a
@@ -250,12 +348,11 @@ export function useSwipe(
       if (!tracker.start(sample(t, e.timeStamp), box)) return;
       // The swiped element's own `touch-action` is not asked: a grabber that
       // IS the swipe claims its touches for it.
-      if (taken.has(e) || !touchMayPan(e.target, swipeAxis, el)) {
+      if (!swipeMayTake(e, swipeAxis, el)) {
         // Not ours: forget the start, so the next move is not read against it.
         tracker.end(null);
         return;
       }
-      taken.add(e);
       id = t.identifier;
       begin(e, sample(t, e.timeStamp));
     };
@@ -282,6 +379,10 @@ export function useSwipe(
       }
       if (move.kind === "pending") {
         if (move.leaning && e.cancelable) e.preventDefault();
+        return;
+      }
+      if (!swiping && !hold()) {
+        finish(null);
         return;
       }
       swiping = true;
@@ -320,11 +421,10 @@ export function useSwipe(
         return;
       const box = (latest.current.measure?.() ?? el).getBoundingClientRect();
       if (!tracker.start(mouseSample(e), box)) return;
-      if (taken.has(e) || !touchMayPan(e.target, swipeAxis, el)) {
+      if (onScrollbar(e) || !swipeMayTake(e, swipeAxis, el)) {
         tracker.end(null);
         return;
       }
-      taken.add(e);
       mouse = e.pointerId;
       begin(e, mouseSample(e));
       window.addEventListener("pointermove", onMouseMove, true);
@@ -345,6 +445,10 @@ export function useSwipe(
         return;
       }
       if (move.kind === "pending") return;
+      if (!swiping && !hold()) {
+        finish(null);
+        return;
+      }
       if (!swiping) {
         // Ours now: what the press began selecting is let go, and nothing
         // more is selected until the release.

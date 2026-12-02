@@ -38157,9 +38157,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 222 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 223 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×70
-              - `primitives` ×32
+              - `primitives` ×33
               - `conversations` ×26
               - `page` ×26
               - `debug` ×11
@@ -59624,6 +59624,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/prototypes/files`
               - `debug/phone-audit`
               - `phone-window`
+              - `primitives/dom/gestures`
               - `primitives/dom/viewport-insets`
               - `primitives/pane/back-claim`
               - `primitives/row-actions`

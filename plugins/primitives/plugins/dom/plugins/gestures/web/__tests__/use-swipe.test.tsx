@@ -223,3 +223,165 @@ describe("useSwipe with afterScroll", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 });
+
+// A swipe holds a touch once it locks onto its axis, not at its start: an
+// edge Back around a vertical sheet drag gets the touches that go sideways,
+// the sheet the ones that go down.
+
+function SheetInPane({
+  onBack,
+  onSheet,
+}: {
+  onBack: () => void;
+  onSheet: (offset: number) => void;
+}) {
+  const pane = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  useSwipe(pane, { edge: "left", onSwipe: onBack });
+  useSwipe(sheet, { axis: "y", onMove: onSheet, onRelease: () => {} });
+  return (
+    <div ref={pane}>
+      {/* A grabber: `touch-none` for its own drag. */}
+      <div ref={sheet} style={{ touchAction: "none" }}>
+        <p data-testid="grabber">grabber</p>
+      </div>
+    </div>
+  );
+}
+
+function at(target: Element, type: string, x: number, y: number, t: number) {
+  const e = new Event(type, { bubbles: true, cancelable: true });
+  const point = { identifier: 1, clientX: x, clientY: y };
+  Object.defineProperties(e, {
+    touches: { value: type === "touchend" ? [] : [point] },
+    changedTouches: { value: [point] },
+    timeStamp: { value: t },
+  });
+  target.dispatchEvent(e);
+}
+
+describe("useSwipe: who holds a touch", () => {
+  it("sideways over an inner vertical swipe: the outer edge swipe runs", () => {
+    const onBack = vi.fn();
+    const onSheet = vi.fn();
+    const { getByTestId } = render(
+      <SheetInPane onBack={onBack} onSheet={onSheet} />,
+    );
+    swipeRight(getByTestId("grabber"));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onSheet).not.toHaveBeenCalled();
+  });
+
+  it("down over it: the inner swipe holds it, the outer stands down", () => {
+    const onBack = vi.fn();
+    const onSheet = vi.fn();
+    const { getByTestId } = render(
+      <SheetInPane onBack={onBack} onSheet={onSheet} />,
+    );
+    const g = getByTestId("grabber");
+    at(g, "touchstart", 5, 300, 0);
+    at(g, "touchmove", 6, 340, 50);
+    // Then sideways: the touch is the sheet's for good.
+    at(g, "touchmove", 200, 360, 100);
+    at(g, "touchend", 200, 360, 110);
+    expect(onSheet).toHaveBeenCalled();
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
+  it("a control a finger drags is never swiped over", () => {
+    const onSwipe = vi.fn();
+    const { getByTestId } = render(
+      <EdgeSwipe name="outer" onSwipe={onSwipe}>
+        <input type="range" data-testid="range" />
+        <div role="slider" aria-valuenow={0} data-testid="slider" />
+      </EdgeSwipe>,
+    );
+    swipeRight(getByTestId("range"));
+    swipeRight(getByTestId("slider"));
+    expect(onSwipe).not.toHaveBeenCalled();
+  });
+
+  it("a finger-mouse pressing a scrollbar scrolls, never swipes", () => {
+    setTouchMode("on");
+    const onSwipe = vi.fn();
+    const { getByTestId } = render(
+      <EdgeSwipe name="outer" onSwipe={onSwipe} />,
+    );
+    const el = getByTestId("outer");
+    Object.defineProperties(el, {
+      scrollHeight: { value: 2000, configurable: true },
+      clientHeight: { value: 800, configurable: true },
+      clientWidth: { value: 4, configurable: true },
+    });
+    // offsetX 5 ≥ clientWidth 4: on the scrollbar strip.
+    const down = new PointerEvent("pointerdown", {
+      bubbles: true,
+      pointerType: "mouse",
+      pointerId: 1,
+      button: 0,
+      clientX: 5,
+      clientY: 300,
+    });
+    Object.defineProperty(down, "offsetX", { value: 5 });
+    el.dispatchEvent(down);
+    mouse(window, "pointermove", 40, 50);
+    mouse(window, "pointermove", 200, 100);
+    mouse(window, "pointerup", 200, 110);
+    expect(onSwipe).not.toHaveBeenCalled();
+  });
+});
+
+// A sheet's grabber inside its scrolled panel: the panel's afterScroll swipe
+// must not hand the grabber's touch to a scroll the grabber's touch-none rules
+// out — the grabber drags the sheet.
+function SheetWithGrabber({ onGrab }: { onGrab: (offset: number) => void }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  useSwipe(panel, { axis: "y", afterScroll: true, onRelease: () => {} });
+  useSwipe(strip, { axis: "y", onMove: onGrab, onRelease: () => {} });
+  return (
+    <div ref={panel} data-testid="panel" style={{ overflowY: "auto" }}>
+      <div ref={strip} style={{ touchAction: "none" }}>
+        <p data-testid="grip">grip</p>
+      </div>
+    </div>
+  );
+}
+
+describe("useSwipe: a grabber in a scrolled panel", () => {
+  it("drags the sheet, the panel's scroll does not take it", () => {
+    const onGrab = vi.fn();
+    const { getByTestId } = render(<SheetWithGrabber onGrab={onGrab} />);
+    scrolled(getByTestId("panel"), 300);
+    const grip = getByTestId("grip");
+    vertical(grip, "touchstart", 300, 0);
+    vertical(grip, "touchmove", 304, 20);
+    vertical(grip, "touchmove", 400, 60);
+    expect(onGrab).toHaveBeenLastCalledWith(100);
+  });
+});
+
+// A scroll the browser runs is nobody's swipe: an outer swipe on the same
+// axis stands down once an inner afterScroll swipe let the touch scroll.
+function ListInVertical({ onOuter }: { onOuter: (offset: number) => void }) {
+  const outer = useRef<HTMLDivElement>(null);
+  useSwipe(outer, { axis: "y", onMove: onOuter, onRelease: () => {} });
+  return (
+    <div ref={outer}>
+      <ListSwipe onMove={() => {}} />
+    </div>
+  );
+}
+
+describe("useSwipe: the browser's scroll holds the touch", () => {
+  it("an outer same-axis swipe stands down", () => {
+    const onOuter = vi.fn();
+    const { getByTestId } = render(<ListInVertical onOuter={onOuter} />);
+    scrolled(getByTestId("list"), 300);
+    const row = getByTestId("row");
+    vertical(row, "touchstart", 300, 0);
+    vertical(row, "touchmove", 304, 20);
+    vertical(row, "touchmove", 400, 60);
+    expect(onOuter).not.toHaveBeenCalled();
+  });
+});

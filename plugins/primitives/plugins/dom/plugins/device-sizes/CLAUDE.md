@@ -14,6 +14,7 @@
     - `apps/prototypes/files`
     - `debug/phone-audit`
     - `phone-window`
+    - `primitives/dom/gestures`
     - `primitives/dom/viewport-insets`
     - `primitives/pane/back-claim`
     - `primitives/row-actions`

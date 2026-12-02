@@ -194,17 +194,50 @@ px/ms), and the surface settles itself — `settleIndex(rests, at, velocity)`
 (core, pure) picks the rest nearest to where the release, carried on for
 220ms, would land. The two are exclusive (tsc).
 
-One touch is one swipe: the innermost `useSwipe` whose start takes a touch
-has it, and every swipe around it stands down (an app embedded in a pane runs
-its own Back, never both). And a swipe never takes a touch that starts on
-something keeping its drags along the swipe's axis — its `touch-action`, read
-from the touch's target up to (not including) the swiped element:
-`touchMayPan(start, axis, within?)` over `touchActionAllows(value, axis)`
-(core), the one reading of `touch-action` (the overscroll hint reads it too).
-A map (Google's `greedy` gesture layer is `touch-action: none`), a canvas or
-a slider at a pane's edge keeps its drag; a grabber that IS the swiped
-element may be `touch-none` itself. The recogniser is pure
-(`core/swipe.ts`, `createSwipeTracker`) and unit-tested.
+One touch is one swipe, held by **the first swipe to lock onto its axis** —
+never at the touch's start, when nobody knows yet which way the finger goes.
+Every swipe that took the touch's start (an edge swipe only from its edge)
+follows it until then; once one locks, the others stand down for that touch.
+Moves reach the swipes from the target outwards, so of two that lock on the
+same move (nested swipes on one axis) the innermost holds it: an app
+embedded in a pane runs its own Back, never both. Swipes on different axes
+each get the touches that go their way: over a sheet's grabber or body (a
+vertical drag), a left-edge Back around it still runs when the finger goes
+sideways. A touch an `afterScroll` swipe left to the browser's scroll is
+held by that scroll: no swipe around takes it either.
+
+A swipe never takes a touch that starts on something keeping its drags:
+
+- **a control a finger drags** — `input[type=range]`, `[role=slider]`,
+  `[role=scrollbar]` — whatever its `touch-action` (a range input declares
+  none, so the sheet's drag took a vertical volume slider's);
+- **content keeping the drags along the swipe's axis** — its `touch-action`
+  (`touchActionAllows(value, axis)`, core), read from the touch's target up
+  to (not including) the swiped element. A map (Google's `greedy` gesture
+  layer is `touch-action: none`) or a canvas at a pane's edge keeps its drag.
+  A grabber that IS the swiped element may be `touch-none` itself, and an
+  outer swipe skips the elements of the swipes that took this touch's start:
+  their `touch-action` is for their own swipe, which competes by axis as
+  above. (`touchMayPan(start, axis, within?)` is the same reading for what
+  the browser pans, without those two swipe rules: the overscroll hint's.)
+- **a scrollbar, pressed by a finger-mouse** (Touch mode on a laptop): its
+  thumb drags the scroll. An overlay scrollbar takes no room and cannot be
+  told apart from the content under it.
+
+`afterScroll`'s "can the content still scroll" walk stops at a box whose
+`touch-action` keeps the axis: the browser pans nothing above it for that
+touch, so a sheet's `touch-none` grabber inside its scrolled panel drags the
+sheet rather than being handed to the panel's scroll.
+
+**Cost of the non-passive `touchmove`** (a swipe needs one to cancel the
+moves it takes, so a sheet panel carries one): measured on Places at the
+Phone size (`e2e/sheet-swipes.ts` lists every blocking touch listener), the
+page already carries dnd-kit's touch sensor's non-passive `touchmove` on
+the window (its iOS no-op, see sortable-list), so every touch already waits
+for the page; the panel's adds no wait there.
+
+The recogniser is pure (`core/swipe.ts`, `createSwipeTracker`) and
+unit-tested.
 
 ## Pinch and pan
 
