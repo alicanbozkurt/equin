@@ -23,7 +23,7 @@ import type {
 import {
   factNeedsUntil,
   isSortable,
-  MAIL_BUNDLE_SET,
+  MAIL_BUNDLE_IDS,
   MailFactTimeError,
   storedFactOf,
   type MailBundleId,
@@ -317,7 +317,6 @@ export async function writeOutcomes(
 ): Promise<string[]> {
   const now = new Date();
   const threads = new Set<string>();
-  const taughtUnder = MAIL_BUNDLE_SET;
   await db.transaction(async (tx) => {
     for (const { item, outcome } of items) {
       const s = item.sort;
@@ -359,7 +358,6 @@ export async function writeOutcomes(
           links: outcome.links,
           needsUntil: outcome.needsUntil,
           sortedAt: now,
-          sortedUnder: MAIL_BUNDLE_SET,
           error: null,
           failure: null,
           failedAsk: null,
@@ -380,8 +378,8 @@ export async function writeOutcomes(
       const needs = outcome.needs;
       const hasFact = outcome.fact !== null;
       const m = _mailSenderMemo;
-      // A memo learnt under another bundle set starts over from this sort.
-      const current = sql`${m.taughtUnder} is not distinct from ${taughtUnder}`;
+      // A memo naming a bundle that is gone starts over from this sort.
+      const current = sql`(${m.bundle} is null or ${inArray(m.bundle, [...MAIL_BUNDLE_IDS])})`;
       await tx
         .insert(m)
         .values({
@@ -391,7 +389,6 @@ export async function writeOutcomes(
           agreeCount: byRule ? 0 : 1,
           everNeeds: needs,
           everFact: hasFact,
-          taughtUnder,
         })
         .onConflictDoUpdate({
           target: [m.accountId, m.senderKey],
@@ -401,7 +398,6 @@ export async function writeOutcomes(
                 agreeCount: sql`case when ${current} then ${m.agreeCount} else 0 end`,
                 everNeeds: sql`(${current} and ${m.everNeeds}) or ${needs}`,
                 everFact: sql`(${current} and ${m.everFact}) or ${hasFact}`,
-                taughtUnder,
               }
             : {
                 // Agreeing with the memo's bundle adds one; disagreeing
@@ -410,7 +406,6 @@ export async function writeOutcomes(
                 bundle: outcome.bundle,
                 everNeeds: sql`(${current} and ${m.everNeeds}) or ${needs}`,
                 everFact: sql`(${current} and ${m.everFact}) or ${hasFact}`,
-                taughtUnder,
               },
         });
     }

@@ -11,7 +11,7 @@ import { withHostServices } from "@plugins/framework/plugins/server-core/core/te
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { resortStale } from "./resort";
 
-// Sorts made under another bundle set are re-done for the mail
+// Sorts whose bundle is gone are re-done for the mail
 // the cache holds — and only for it (no backfill); the user's own choices
 // stay.
 
@@ -84,21 +84,22 @@ beforeAll(async () => {
     message: string,
     thread: string,
     by: string,
-    under: string | null,
+    bundle: string,
     rule: string | null = null,
   ) =>
     t.db.execute(sql`
       insert into mail_message_sorts
-        (account_id, message_id, thread_id, state, bundle, needs, by, rule, sorted_under, sorted_at)
-      values ('acc', ${message}, ${thread}, 'sorted', 'reading', false, ${by}, ${rule}, ${under}, now())`);
-  // Sorted before the fingerprint existed: stale.
-  await sort("m-t1", "t1", "model", null);
-  // Sorted under today's: kept.
-  await sort("m-t2", "t2", "model", "today");
+        (account_id, message_id, thread_id, state, bundle, needs, by, rule, sorted_at)
+      values ('acc', ${message}, ${thread}, 'sorted', ${bundle}, false, ${by}, ${rule}, now())`);
+  // A bundle that is gone: stale.
+  await sort("m-t1", "t1", "model", "a-gone-bundle");
+  // A bundle that exists, however long ago it was sorted (another prompt,
+  // fewer bundles): kept.
+  await sort("m-t2", "t2", "model", "reading");
   // Stale, its thread not cached: dropped, never re-read.
-  await sort("m-t3", "t3", "memo", "old");
-  // The user's own rule: kept whatever it was sorted under.
-  await sort("m-t4", "t4", "rule", "old", "user");
+  await sort("m-t3", "t3", "memo", "a-gone-bundle");
+  // The user's own rule: kept whatever its bundle.
+  await sort("m-t4", "t4", "rule", "a-gone-bundle", "user");
 });
 afterAll(async () => {
   await t.drop();
@@ -111,7 +112,6 @@ test("stale sorts are dropped and their cached threads sorted again; current one
   const n = await inDb(() =>
     resortStale({
       enabled: () => true,
-      under: () => "today",
       requeue: async (_account, summaries: readonly ThreadSummary[]) => {
         requeued.push(...summaries.map((s) => s.id));
         return summaries.length;
@@ -128,11 +128,10 @@ test("stale sorts are dropped and their cached threads sorted again; current one
     sql`select message_id from mail_message_sorts order by message_id`,
   );
   expect(left.rows.map((r) => r.message_id)).toEqual(["m-t2", "m-t4"]);
-  // A second pass finds nothing: done once per fingerprint.
+  // A second pass finds nothing.
   const again = await inDb(() =>
     resortStale({
       enabled: () => true,
-      under: () => "today",
       requeue: async () => 0,
       changed: () => {},
       queued: () => {},

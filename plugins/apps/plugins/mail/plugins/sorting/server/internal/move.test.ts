@@ -102,7 +102,6 @@ function deps(log: {
           ]
         : [];
     },
-    under: () => "today",
     changed: (ids) => log.changed.push(...ids),
     queued: () => (log.queued += 1),
   };
@@ -117,8 +116,8 @@ const sortRow = (
 ) =>
   t.db.execute(sql`
     insert into mail_message_sorts
-      (account_id, message_id, thread_id, state, bundle, needs, by, rule, sender_key, sorted_under, sorted_at)
-    values ('acc', ${message}, ${thread}, 'sorted', ${bundle}, false, ${by}, ${rule}, 'from:news@shop.com', 'old', now())`);
+      (account_id, message_id, thread_id, state, bundle, needs, by, rule, sender_key, sorted_at)
+    values ('acc', ${message}, ${thread}, 'sorted', ${bundle}, false, ${by}, ${rule}, 'from:news@shop.com', now())`);
 
 beforeAll(async () => {
   t = await createMigratedTestDb({ prefix: "mail_sorting_move_test" });
@@ -129,8 +128,8 @@ beforeAll(async () => {
   await sortRow("m3", "t3", "memo", "promotional");
   await sortRow("m4", "t4", "user", "money", "user");
   await t.db.execute(sql`
-    insert into mail_sender_memo (account_id, sender_key, bundle, agree_count, ever_needs, ever_fact, taught_under)
-    values ('acc', 'from:news@shop.com', 'promotional', 5, false, false, 'x')`);
+    insert into mail_sender_memo (account_id, sender_key, bundle, agree_count, ever_needs, ever_fact)
+    values ('acc', 'from:news@shop.com', 'promotional', 5, false, false)`);
 });
 afterAll(async () => {
   await t.drop();

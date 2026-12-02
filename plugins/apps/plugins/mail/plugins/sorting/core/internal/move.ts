@@ -77,7 +77,6 @@ const SortBeforeSchema = z.object({
   by: z.enum(MAIL_SORT_BY).nullable(),
   rule: z.string().nullable(),
   sortedAt: z.iso.datetime().nullable(),
-  sortedUnder: z.string().nullable(),
 });
 
 /**

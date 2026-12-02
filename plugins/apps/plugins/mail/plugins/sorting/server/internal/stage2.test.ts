@@ -9,7 +9,6 @@ import type { TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
 import { type ModelSort } from "./model-input";
-import { MAIL_BUNDLE_SET } from "../../core";
 import { releaseExpiredHolds } from "./hold";
 import {
   nextBatch,
@@ -247,11 +246,11 @@ test("a disagreeing sort starts the memo over; a rule's bundle teaches only need
   });
 });
 
-test("a memo learnt under another bundle set starts over from the next answer", async () => {
+test("a memo naming a bundle that is gone starts over from the next answer", async () => {
   await inDb(async () => {
     await t.db.execute(
-      sql`insert into mail_sender_memo (account_id, sender_key, bundle, agree_count, ever_needs, ever_fact, taught_under)
-          values ('acc', 'list:promo.example.com', 'updates', 5, true, true, 'an-older-bundle-set')`,
+      sql`insert into mail_sender_memo (account_id, sender_key, bundle, agree_count, ever_needs, ever_fact)
+          values ('acc', 'list:promo.example.com', 'a-gone-bundle', 5, true, true)`,
     );
     await queued("f1", { sender: "list:promo.example.com", at: 5 });
     const [s] = await nextBatch("old");
@@ -266,18 +265,43 @@ test("a memo learnt under another bundle set starts over from the next answer", 
       "ask-1",
     );
     const memos = await t.db.execute(
-      sql`select bundle, agree_count, ever_needs, ever_fact, taught_under from mail_sender_memo where sender_key = 'list:promo.example.com'`,
+      sql`select bundle, agree_count, ever_needs, ever_fact from mail_sender_memo where sender_key = 'list:promo.example.com'`,
     );
-    // The same bundle as the old memo, yet one agreement: the old ones were
-    // answers to another question.
+    // Its agreements and flags were about a bundle that is no more.
     expect(memos.rows).toEqual([
       {
         bundle: "updates",
         agree_count: 1,
         ever_needs: false,
         ever_fact: false,
-        taught_under: MAIL_BUNDLE_SET,
       },
+    ]);
+  });
+});
+
+test("a memo learnt under another prompt keeps counting", async () => {
+  await inDb(async () => {
+    await t.db.execute(
+      sql`insert into mail_sender_memo (account_id, sender_key, bundle, agree_count, ever_needs, ever_fact)
+          values ('acc', 'list:kept.example.com', 'updates', 5, true, false)`,
+    );
+    await queued("k1", { sender: "list:kept.example.com", at: 6 });
+    const [s] = await nextBatch("old");
+    await writeOutcomes(
+      [
+        {
+          item: item(s!),
+          outcome: outcomeOf(item(s!), answer({ bundle: "updates" }), "UTC"),
+        },
+      ],
+      "m",
+      "ask-2",
+    );
+    const memos = await t.db.execute(
+      sql`select bundle, agree_count, ever_needs, ever_fact from mail_sender_memo where sender_key = 'list:kept.example.com'`,
+    );
+    expect(memos.rows).toEqual([
+      { bundle: "updates", agree_count: 6, ever_needs: true, ever_fact: false },
     ]);
   });
 });

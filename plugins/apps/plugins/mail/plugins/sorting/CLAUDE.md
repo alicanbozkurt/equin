@@ -15,25 +15,24 @@ default since the Inbox's bundles, design task 6). Off, nothing is sorted,
 the thread fields are null and not offered by the list, and the Inbox lists
 every conversation.
 
-## Sorts made under another bundle set are re-done (`server/internal/resort.ts`)
+## Past sorts stay (`server/internal/resort.ts`)
 
-Every sort a rule, the memo or the model makes records `sorted_under`: the
-bundle set it chose from (`MAIL_BUNDLE_SET`, the built-in bundle ids). Only
-a change to that set makes past sorts stale. **A change to the prompt, the
-answer schema or the built-in rules never does**: it applies to the mail
-sorted from then on (the user's call, 2026-12-02 — `b49dcccd5e`'s prompt
-tweak made 1,012 sorts stale, and ~900 already-sorted threads read
-"sorting…" while the model re-did them, a drain of an hour or more).
-Once per boot (the `mail-sorting.resort-stale` warm-up, after the restart
-replay settled) and when the switch turns on, `resortStale` drops every
-sorted message made under another bundle set (the user's own rule's and
-moves kept) and puts its CACHED thread through stage 1 and, for what stage 1
-leaves, the model drain — only mail that was loaded, never a backfill; a
-stale sort whose thread is no longer cached is just dropped. Meanwhile its
-thread reads `sorting` and keeps its own Inbox row. Each chunk (≤ 200 stale
-sorts) goes through stage 1 and the queue at once (`queueForModel` takes
-the chunk's summaries; a thread at a time was ~8 queries each). So the
-Inbox never folds by a bundle set that is gone.
+A sort, once made, is kept. Rewording the prompt, changing the answer
+schema or a built-in rule, and **adding a bundle** never re-sort past mail:
+they apply to the mail sorted from then on (the user's call, 2026-12-02 —
+a prompt tweak had made 1,012 sorts stale under the old `sorted_under`
+fingerprint, and ~900 already-sorted threads read "sorting…" for as long as
+the model drain took to re-do them). Bundle ids are stable
+(`MAIL_BUNDLE_IDS`).
+
+The one exception is a sort whose bundle is GONE from `MAIL_BUNDLE_IDS`: it
+would fold the Inbox into a bundle that no longer exists. Once per boot (the
+`mail-sorting.resort-stale` warm-up, after the restart replay settled) and
+when the switch turns on, `resortStale` drops those (the user's own rule's
+and moves kept) and puts their CACHED threads through stage 1 and the model
+drain, ≤ 200 at a time — only mail that was loaded, never a backfill.
+Meanwhile such a thread reads `sorting` and keeps its own Inbox row. In the
+normal course it finds nothing.
 
 ## Candidates of a residual (the deriver's `candidates`)
 
@@ -113,11 +112,9 @@ sortable message with no sort yet, in order, the first that decides:
    candidate;
 3. the sender memo (`mail_sender_memo`, written by stage 2) once
    `MEMO_AGREE_MIN` (2) model sorts agreed — sorted if the sender is plain
-   (never needed you, never carried a fact), else a candidate. Only a memo
-   learnt under the current bundle set (`taught_under` = `MAIL_BUNDLE_SET`)
-   is read, and the next answer starts an older one over: an Updates memo
-   from before Promotional existed is no answer to today's question. A
-   prompt change keeps the memos;
+   (never needed you, never carried a fact), else a candidate. A memo naming
+   a bundle that is gone is not read, and the next answer starts it over;
+   a prompt change or a new bundle keeps every memo;
 4. otherwise `sorting`, no candidate. A likely person is never decided here.
 
 A **label** is not stage 1's: the bundle a label gives is derived at read
@@ -456,7 +453,6 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `labelOfBundle`
     - `listIdOf`
     - `MAIL_BUNDLE_IDS`
-    - `MAIL_BUNDLE_SET`
     - `MAIL_BUNDLES`
     - `MAIL_FACT_KINDS`
     - `MAIL_FACT_LINKS_MAX`

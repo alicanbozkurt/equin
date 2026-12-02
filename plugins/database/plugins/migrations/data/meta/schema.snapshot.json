@@ -1,6 +1,6 @@
 {
-  "id": "46b5e0c0-1b7e-4315-968b-bbe4fb151e6b",
-  "prevId": "2fe49360-3cb3-4453-ba8f-c5ea46afebea",
+  "id": "957fe92e-acc9-44ca-8947-ef8d7a325b78",
+  "prevId": "46b5e0c0-1b7e-4315-968b-bbe4fb151e6b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6587,12 +6587,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sorted_under": {
-          "name": "sorted_under",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "queued_at": {
           "name": "queued_at",
           "type": "timestamp with time zone",
@@ -6769,12 +6763,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "taught_under": {
-          "name": "taught_under",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",

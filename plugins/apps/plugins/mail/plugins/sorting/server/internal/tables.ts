@@ -54,15 +54,6 @@ export const _mailMessageSorts = pgTable(
     /** The sender key the sort was made under (`list:<id>` / `from:<address>`). */
     senderKey: text("sender_key"),
     sortedAt: timestamp("sorted_at", { withTimezone: true }),
-    /**
-     * `MAIL_BUNDLE_SET` when it was sorted (by a rule, the memo or the
-     * model): the bundle set it chose from. A sort made under another one
-     * is re-done for the mail the cache holds (`resortStale`): its bundle
-     * may be gone or split since (Promotional, Other, Direct — the user's
-     * hand check). A prompt or rule change never makes a sort stale.
-     * Null: sorted before this existed (stale), or not sorted yet.
-     */
-    sortedUnder: text("sorted_under"),
     // ── stage 2 (the full read and the model, design §1) ──
     /**
      * When stage 2 had the message's body and handed it to the model (the
@@ -126,8 +117,6 @@ export const _mailSenderMemo = deriveUpdatedAt(
       agreeCount: integer("agree_count").notNull().default(0),
       everNeeds: boolean("ever_needs").notNull().default(false),
       everFact: boolean("ever_fact").notNull().default(false),
-      /** `MAIL_BUNDLE_SET` it was learnt under (null: before it existed); read only while current. */
-      taughtUnder: text("taught_under"),
       updatedAt: derivedUpdatedAt(),
     },
     (t) => [primaryKey({ columns: [t.accountId, t.senderKey] })],
@@ -140,7 +129,6 @@ export const _mailSenderMemo = deriveUpdatedAt(
       agreeCount: true,
       everNeeds: true,
       everFact: true,
-      taughtUnder: true,
     },
   },
 );

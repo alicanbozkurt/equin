@@ -25,8 +25,8 @@ export function watchSortingSettings(): void {
     mailSortingConfig,
     afterFirst(() => mailCache.derivedChanged()),
   );
-  // When the switch turns on: sorts made under other bundles, prompt or
-  // rules are re-done for the mail the cache holds. Not the watcher's first
+  // When the switch turns on: sorts whose bundle is gone are re-done for
+  // the mail the cache holds. Not the watcher's first
   // call (boot): the boot pass is `resortStaleWarmup`, after the restart
   // replay. A listener cannot await: a failure is an unhandled rejection,
   // reported as one.

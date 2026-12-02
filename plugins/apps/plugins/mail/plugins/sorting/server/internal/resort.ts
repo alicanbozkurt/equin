@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { db } from "@plugins/database/server";
 import { defineWarmup } from "@plugins/infra/plugins/warmup/server";
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
@@ -7,16 +7,15 @@ import {
   loadSummary,
   mailCache,
 } from "@plugins/apps/plugins/mail/plugins/cache/server";
-import { MAIL_BUNDLE_SET } from "../../core";
+import { MAIL_BUNDLE_IDS } from "../../core";
 import { sortingEnabled } from "./deriver";
 import { notifySortsQueued } from "./hold";
 import { queueForModel } from "./stage2";
 import { _mailMessageSorts } from "./tables";
 
-/** What `resortStale` reads and calls: the switch, today's fingerprint, the requeue (tests pass their own). */
+/** What `resortStale` reads and calls: the switch, the requeue (tests pass their own). */
 export type ResortDeps = {
   enabled: () => boolean;
-  under: () => string;
   /** Stage 1 and the model's queue for these cached threads, in one pass; answers how many were queued. */
   requeue: (
     accountId: string,
@@ -32,12 +31,13 @@ export type ResortDeps = {
 const RESORT_CHUNK = 200;
 
 /**
- * Re-does every sort made under another bundle set than today's
- * (`MAIL_BUNDLE_SET`: the user's hand check split Reading into Promotional
- * and added Other and Direct — a sort from before would fold the Inbox by
- * categories that are gone). A change to the prompt or the built-in rules
- * never gets here: it applies to the mail sorted from then on. Only the
- * user's own choices are kept (a user rule's sort, a move).
+ * Re-does every sort whose bundle is gone from `MAIL_BUNDLE_IDS` — it would
+ * fold the Inbox into a bundle that no longer exists. Bundle ids are stable,
+ * so this finds nothing in the normal course: adding a bundle, rewording the
+ * prompt or changing a built-in rule never re-sorts past mail, it applies
+ * to the mail sorted from then on (the user's call, 2026-12-02, after a
+ * prompt change turned ~900 sorted threads back to "sorting…"). Only the
+ * user's own choices are never touched (a user rule's sort, a move).
  *
  * Only mail the cache holds is sorted again — never a backfill: each stale
  * sort is dropped, and its cached thread goes through stage 1 and, for what
@@ -54,21 +54,19 @@ const RESORT_CHUNK = 200;
 export async function resortStale(
   deps: ResortDeps = {
     enabled: sortingEnabled,
-    under: () => MAIL_BUNDLE_SET,
     requeue: queueForModel,
     changed: (ids) => mailCache.derivedChanged(ids),
     queued: () => notifySortsQueued("old"),
   },
 ): Promise<number> {
   if (!deps.enabled()) return 0;
-  const under = deps.under();
   const s = _mailMessageSorts;
   const stale = and(
     eq(s.state, "sorted"),
     inArray(s.by, ["rule", "memo", "model"]),
     // A user rule's sort is the user's choice, whatever the rules say.
     or(isNull(s.rule), ne(s.rule, "user")),
-    sql`${s.sortedUnder} is distinct from ${under}`,
+    notInArray(s.bundle, [...MAIL_BUNDLE_IDS]),
   );
   let resorted = 0;
   let queued = false;
@@ -125,19 +123,17 @@ export async function resortStale(
 }
 
 /**
- * The boot pass: stale sorts exist only after a change to the prompt, the
- * bundle set or the built-in rules — that is, after a restart — so each boot
- * looks once (a select that finds nothing when nothing changed). A warm-up,
- * not `onReady` work: it runs after the tabs' restart replay has settled
- * instead of competing with it, and when there is work (≈240 sorts on main
- * after the bundles changed, 10 s) it is re-sorting and Haiku calls nobody
- * waits on. Until it runs, a stale sort folds by its old bundle for those
- * few seconds, as it did while the onReady pass was running.
+ * The boot pass: a sort's bundle can only disappear with a build that
+ * removes it — that is, after a restart — so each boot looks once (a
+ * select that finds nothing when nothing changed). A warm-up, not
+ * `onReady` work: it runs after the tabs' restart replay has settled
+ * instead of competing with it, and its re-sorting and Haiku calls are
+ * work nobody waits on.
  */
 export const resortStaleWarmup = defineWarmup({
   name: "mail-sorting.resort-stale",
   description:
-    "Re-sorts the cached mail that was sorted under older bundles, prompt or rules, so the Inbox never folds by a bundle set that is gone.",
+    "Re-sorts the cached mail whose bundle no longer exists, so the Inbox never folds into a bundle that is gone.",
   scope: "worktree",
   run: async () => {
     await resortStale();

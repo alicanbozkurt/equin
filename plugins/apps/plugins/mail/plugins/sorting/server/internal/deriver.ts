@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
 import { db } from "@plugins/database/server";
 import { candidateClause } from "./candidate-clause";
@@ -16,7 +16,7 @@ import type {
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
   heldOnArrival,
-  MAIL_BUNDLE_SET,
+  MAIL_BUNDLE_IDS,
   isSortable,
   MAIL_HOLD_MS,
   mailBundlesConfig,
@@ -107,8 +107,11 @@ export async function sortNew(
         and(
           eq(_mailSenderMemo.accountId, accountId),
           inArray(_mailSenderMemo.senderKey, keys),
-          // A memo learnt under another bundle set is not read.
-          eq(_mailSenderMemo.taughtUnder, MAIL_BUNDLE_SET),
+          // A memo naming a bundle that is gone is not read.
+          or(
+            isNull(_mailSenderMemo.bundle),
+            inArray(_mailSenderMemo.bundle, [...MAIL_BUNDLE_IDS]),
+          ),
         ),
       ))
       memos.set(r.senderKey, r);
@@ -119,7 +122,6 @@ export async function sortNew(
     userZone(),
   );
   const rules = MailSorting.Rule.getContributions();
-  const under = MAIL_BUNDLE_SET;
   const now = new Date();
   const heldUntil = new Date(now.getTime() + MAIL_HOLD_MS);
   let held = false;
@@ -146,7 +148,6 @@ export async function sortNew(
         needsUntil: g.needsUntil,
         senderKey: key,
         sortedAt: now,
-        sortedUnder: under,
       });
       if (g.needsUntil !== null && g.needsUntil > now)
         needsUntil.push({ at: g.needsUntil, threadId: thread });
@@ -174,7 +175,6 @@ export async function sortNew(
       rule: sort.rule,
       senderKey: key,
       sortedAt: sort.state === "sorted" ? now : null,
-      sortedUnder: sort.state === "sorted" ? under : null,
     });
   }
   // The held rows and their deadline run commit together: a hold with no

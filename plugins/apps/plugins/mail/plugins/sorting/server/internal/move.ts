@@ -17,7 +17,6 @@ import type {
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
   isSortable,
-  MAIL_BUNDLE_SET,
   mailSortCorrectionIdKind,
   mailThreadSort,
   senderKeyOf,
@@ -203,7 +202,6 @@ export type MoveDeps = {
     threadId: string,
   ) => Promise<{ accountId: string; summary: ThreadSummary }>;
   apply: (ids: readonly string[], op: MailThreadOp) => Promise<MailOpUndo[]>;
-  under: () => string;
   /** These threads' rows moved. */
   changed: (threadIds: readonly string[]) => void;
   /** Some messages wait for the model again. */
@@ -214,7 +212,6 @@ const MOVE_DEPS: MoveDeps = {
   enabled: sortingEnabled,
   summary: summaryOf,
   apply: (ids, op) => mailCache.apply(ids, op),
-  under: () => MAIL_BUNDLE_SET,
   changed: (ids) => mailCache.derivedChanged(ids),
   queued: () => notifySortsQueued("old"),
 };
@@ -236,7 +233,6 @@ const SORT_BEFORE = {
   by: _mailMessageSorts.by,
   rule: _mailMessageSorts.rule,
   sortedAt: _mailMessageSorts.sortedAt,
-  sortedUnder: _mailMessageSorts.sortedUnder,
 };
 
 type SortBefore = {
@@ -248,7 +244,6 @@ type SortBefore = {
   by: MailSortBy | null;
   rule: string | null;
   sortedAt: Date | null;
-  sortedUnder: string | null;
 };
 
 function beforeOf(r: SortBefore): MailSortUndo["sorts"][number] {
@@ -260,7 +255,6 @@ function beforeOf(r: SortBefore): MailSortUndo["sorts"][number] {
     by: r.by,
     rule: r.rule,
     sortedAt: r.sortedAt === null ? null : r.sortedAt.toISOString(),
-    sortedUnder: r.sortedUnder,
   };
 }
 
@@ -315,7 +309,6 @@ export async function moveSort(
           remove: [...req.removeLabels],
         });
   const now = new Date();
-  const under = deps.under();
   const result = await db.transaction(async (tx) => {
     const sorts: MailSortUndo["sorts"] = [];
     const threads = new Set<string>([req.threadId]);
@@ -330,7 +323,6 @@ export async function moveSort(
         by: null,
         rule: null,
         sortedAt: null,
-        sortedUnder: null,
       });
     const set = {
       state: "sorted" as const,
@@ -339,7 +331,6 @@ export async function moveSort(
       by: "user" as const,
       rule: "user",
       sortedAt: now,
-      sortedUnder: under,
       error: null,
       failure: null,
       failedAsk: null,
@@ -454,7 +445,6 @@ export async function undoMove(
           by: b.by,
           rule: b.rule,
           sortedAt: b.sortedAt === null ? null : new Date(b.sortedAt),
-          sortedUnder: b.sortedUnder,
         })
         .where(and(eq(s.accountId, u.accountId), eq(s.messageId, b.messageId))),
     ),

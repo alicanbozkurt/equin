@@ -2,7 +2,6 @@ export {
   labelBundle,
   labelOfBundle,
   MAIL_BUNDLE_IDS,
-  MAIL_BUNDLE_SET,
   MAIL_BUNDLES,
   bundleFolds,
   type MailBundle,
