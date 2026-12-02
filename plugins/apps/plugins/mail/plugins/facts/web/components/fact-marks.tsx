@@ -32,7 +32,7 @@ export function parseRowFact(
 /**
  * What a thread row shows of its sort and fact (the prototype's `factChip`),
  * in plain grey before its labels: "sorting…" while it is not sorted yet,
- * "Could not sort" once the model gave up, else its fact — a code in use
+ * "Could not sort" once the model gave up, else its fact — a code that still works
  * with its time left and Copy, an amount due, a deadline, a date, a
  * parcel's steps, a receipt's amount, a pull request waiting on the user.
  * Nothing when there is nothing to say.
@@ -40,11 +40,9 @@ export function parseRowFact(
 export function ThreadFactMarks({
   fact,
   sortState,
-  needsYou,
 }: {
   fact: Readonly<Record<string, unknown>> | null;
   sortState: "sorting" | "failed" | "sorted" | null;
-  needsYou: boolean | null;
 }): ReactNode {
   // Its tooltip only needs the hover: the row's island, its press the row's.
   if (sortState === "sorting")
@@ -71,34 +69,20 @@ export function ThreadFactMarks({
   if (parsed === null) return null;
   // A code's time left moves: only its row runs a clock.
   return parsed.kind === "code" ? (
-    <CodeMarks fact={parsed} needsYou={needsYou} />
+    <CodeMarks fact={parsed} />
   ) : (
-    <Marks fact={parsed} needsYou={needsYou} now={null} />
+    <Marks fact={parsed} now={null} />
   );
 }
 
-function CodeMarks({
-  fact,
-  needsYou,
-}: {
-  fact: MailFact;
-  needsYou: boolean | null;
-}): ReactNode {
+function CodeMarks({ fact }: { fact: MailFact }): ReactNode {
   const now = useNow(15_000);
-  return <Marks fact={fact} needsYou={needsYou} now={new Date(now)} />;
+  return <Marks fact={fact} now={new Date(now)} />;
 }
 
-function Marks({
-  fact,
-  needsYou,
-  now,
-}: {
-  fact: MailFact;
-  needsYou: boolean | null;
-  now: Date | null;
-}): ReactNode {
+function Marks({ fact, now }: { fact: MailFact; now: Date | null }): ReactNode {
   const fmt = useDateFormatter();
-  const marks = rowFactMarks(fact, needsYou, now ?? new Date(), fmt);
+  const marks = rowFactMarks(fact, now ?? new Date(), fmt);
   if (marks.length === 0) return null;
   return (
     <Line className="gap-sm">

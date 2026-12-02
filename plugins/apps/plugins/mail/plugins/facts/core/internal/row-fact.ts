@@ -6,7 +6,7 @@ import type {
 
 // What a thread row says of its fact (Mail v2 design §4, the prototype's
 // `factChip`), in plain grey: only what needs the user, or a plain date or
-// amount — a code in use, money due, a deadline, when an invitation or
+// amount — a code that still works, money due, a deadline, when an invitation or
 // one's own booking is (and its balance due), how far a parcel has got,
 // what a receipt cost, a pull request waiting on the user. Prices and
 // deadlines of offers, renewals, alerts and states for information say
@@ -85,28 +85,27 @@ export function timeLeft(
   return `until ${dayText(expiresAt, now, fmt)}`;
 }
 
-/** A code is in use: its thread needs the user and it has not expired. */
-export function codeInUse(
+/**
+ * A code still works: it has not expired. Whether its thread needs the user
+ * is the model's guess and says nothing of it — a code it marked as not
+ * needing them must still be there to copy.
+ */
+export function codeValid(
   fact: Extract<MailFact, { kind: "code" }>,
-  needsYou: boolean | null,
   now: Date,
 ): boolean {
-  return (
-    needsYou === true &&
-    (fact.expiresAt === undefined || new Date(fact.expiresAt) > now)
-  );
+  return fact.expiresAt === undefined || new Date(fact.expiresAt) > now;
 }
 
 /** What a thread row shows of `fact` (none: an empty list). */
 export function rowFactMarks(
   fact: MailFact,
-  needsYou: boolean | null,
   now: Date,
   fmt: DateFormatter,
 ): FactMark[] {
   switch (fact.kind) {
     case "code": {
-      if (!codeInUse(fact, needsYou, now)) return [];
+      if (!codeValid(fact, now)) return [];
       const marks: FactMark[] = [{ kind: "text", text: fact.code, mono: true }];
       if (fact.expiresAt !== undefined)
         marks.push({

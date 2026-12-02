@@ -14,8 +14,9 @@ row and in the reader; `mail/upcoming` shares `money` and `DeliverySteps`.
 Plain grey, before the labels: `sorting…` / `Could not sort`, else
 `rowFactMarks` — only what needs the user, or a plain date or amount:
 
-- a code **in use** (the thread needs the user and it has not expired):
-  the code, its time left (a 15 s clock on that row only) and Copy;
+- a code **that still works** (not expired), whether or not the thread
+  needs the user (the model's guess, which said no for real one-time
+  codes): the code, its time left (a 15 s clock on that row only) and Copy;
 - a bill's amount and due date unless paid by direct debit (an overdraft
   is a negative amount; past due: "Overdue since …");
 - a deadline ("By Tue 1 Dec"), an invitation's or booking's date (a booking
@@ -50,7 +51,7 @@ Plain grey, before the labels: `sorting…` / `Could not sort`, else
 
 ## Plugin reference
 
-- Description: Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code in use with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar in Google Calendar (its prefilled new event, in a new tab), Directions; an offer: its price and deadline, Book; a delivery: its steps, Track; a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user), Always for its sender, with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself.
+- Description: Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code that still works — whether or not the thread needs the user — with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar in Google Calendar (its prefilled new event, in a new tab), Directions; an offer: its price and deadline, Book; a delivery: its steps, Track; a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user), Always for its sender, with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself.
 - Web:
   - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×10
@@ -92,7 +93,7 @@ Plain grey, before the labels: `sorting…` / `Could not sort`, else
     - `FactMark`
   - Exports (values):
     - `calendarEntryOf`
-    - `codeInUse`
+    - `codeValid`
     - `dayText`
     - `DELIVERY_STEPS`
     - `googleCalendarUrlOf`

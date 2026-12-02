@@ -7914,7 +7914,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/unsubscribe`
           - Exemptions:
             - Exempts itself from: `no-db-backed-notify` — `server/internal/served.ts` (sanctioned)
-        - **`facts`** — Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code in use with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar in Google Calendar (its prefilled new event, in a new tab), Directions; an offer: its price and deadline, Book; a delivery: its steps, Track; a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user), Always for its sender, with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself.
+        - **`facts`** — Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code that still works — whether or not the thread needs the user — with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar in Google Calendar (its prefilled new event, in a new tab), Directions; an offer: its price and deadline, Book; a delivery: its steps, Track; a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user), Always for its sender, with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself.
           - Web:
             - Uses: 28 symbols — full list in [`plugins/apps/plugins/mail/plugins/facts/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/facts/REFERENCE.md)
               - `primitives/css/ui-kit` ×10
@@ -7956,7 +7956,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FactMark`
             - Exports (values):
               - `calendarEntryOf`
-              - `codeInUse`
+              - `codeValid`
               - `dayText`
               - `DELIVERY_STEPS`
               - `googleCalendarUrlOf`

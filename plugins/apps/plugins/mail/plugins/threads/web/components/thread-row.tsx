@@ -168,16 +168,12 @@ export function ThreadRow({
       <RowReadCell field={MAIL_FILES_FIELD} row={thread} />
     ) : null;
   // Its sort and fact in plain grey before the labels ("sorting…", a code
-  // in use, an amount due, a date, a parcel's steps…): `mail/facts`.
+  // that still works, an amount due, a date, a parcel's steps…): `mail/facts`.
   const fact =
     thread.sortState === "sorting" ||
     thread.sortState === "failed" ||
     thread.fact !== null ? (
-      <ThreadFactMarks
-        fact={thread.fact}
-        sortState={thread.sortState}
-        needsYou={thread.needsYou}
-      />
+      <ThreadFactMarks fact={thread.fact} sortState={thread.sortState} />
     ) : null;
   const marks =
     fact !== null || labels.length > 0 || files !== null ? (

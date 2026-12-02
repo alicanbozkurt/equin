@@ -4,14 +4,14 @@ import {
   DEFAULT_DATE_FORMAT_PREFS,
 } from "@plugins/fields/plugins/date/plugins/format/core/testing";
 import type { MailFact } from "@plugins/apps/plugins/mail/plugins/sorting/core";
-import { codeInUse, rowFactMarks, timeLeft } from "./row-fact";
+import { codeValid, rowFactMarks, timeLeft } from "./row-fact";
 
 const fmt = createDateFormatter({ ...DEFAULT_DATE_FORMAT_PREFS, clock: "h23" });
 const NOW = new Date(2026, 11, 1, 12, 0);
 const at = (d: number, h = 0, m = 0) =>
   new Date(2026, 11, d, h, m).toISOString();
-const texts = (f: MailFact, needs: boolean | null = false) =>
-  rowFactMarks(f, needs, NOW, fmt).map((m) =>
+const texts = (f: MailFact) =>
+  rowFactMarks(f, NOW, fmt).map((m) =>
     m.kind === "text"
       ? m.text
       : m.kind === "steps"
@@ -20,20 +20,29 @@ const texts = (f: MailFact, needs: boolean | null = false) =>
   );
 
 describe("rowFactMarks", () => {
-  test("a code in use: the code, its time left and Copy", () => {
+  test("a code that still works: the code, its time left and Copy", () => {
     const code: MailFact = {
       kind: "code",
       code: "482913",
       expiresAt: at(1, 12, 8),
     };
-    expect(texts(code, true)).toEqual(["482913", "8 min left", "copy:482913"]);
+    expect(texts(code)).toEqual(["482913", "8 min left", "copy:482913"]);
   });
 
-  test("a code not needing the user, or expired, says nothing", () => {
-    const code: MailFact = { kind: "code", code: "1", expiresAt: at(1, 11, 0) };
-    expect(texts(code, true)).toEqual([]);
-    expect(texts({ kind: "code", code: "1" }, false)).toEqual([]);
-    expect(codeInUse({ kind: "code", code: "1" }, true, NOW)).toBe(true);
+  test("a code with no expiry stays copyable, an expired one says nothing", () => {
+    // Whether the thread needs the user is the model's guess: a code it
+    // marked as not needing them is still there to copy.
+    expect(texts({ kind: "code", code: "675334" })).toEqual([
+      "675334",
+      "copy:675334",
+    ]);
+    const expired: MailFact = {
+      kind: "code",
+      code: "1",
+      expiresAt: at(1, 11, 0),
+    };
+    expect(texts(expired)).toEqual([]);
+    expect(codeValid({ kind: "code", code: "1" }, NOW)).toBe(true);
   });
 
   test("a bill: the amount and its due day, nothing under direct debit; overdue says so", () => {

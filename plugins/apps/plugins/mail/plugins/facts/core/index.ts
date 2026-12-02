@@ -1,5 +1,5 @@
 export {
-  codeInUse,
+  codeValid,
   dayText,
   DELIVERY_STEPS,
   money,
