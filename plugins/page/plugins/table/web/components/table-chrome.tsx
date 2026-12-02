@@ -94,7 +94,11 @@ export interface TableChromeProps {
   geometry: TableGeometry;
   state: ChromeState;
   setState: React.Dispatch<React.SetStateAction<ChromeState>>;
-  /** Write a change against the table's current data (the open cell's draft folded in). */
+  /**
+   * Write a change against the table's current data (the open cell's draft
+   * folded in) and LEAVE the open cell, so ⌘Z after the gesture reaches the
+   * page's undo stack rather than the cell's own history.
+   */
   write(change?: (d: TableData) => TableData): TableData;
   /** Open a cell for editing — after `change`, when the gesture also edits. */
   open(

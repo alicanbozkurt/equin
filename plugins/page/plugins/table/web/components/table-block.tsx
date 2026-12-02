@@ -208,6 +208,24 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
     getSelection()?.removeAllRanges();
   });
 
+  // A chrome gesture (resize, fit, move, a grip menu action) LEAVES the open
+  // cell: its draft written with the change, the cell closed, the keyboard on
+  // the grid. The chrome's presses `preventDefault()`, so focus would otherwise
+  // stay in the cell, whose field keeps its own history (`localUndoProps`) —
+  // and ⌘Z right after the gesture would land there, never reaching the
+  // page's stack the gesture was recorded on.
+  const writeFromChrome = useEventCallback(
+    (change?: (d: TableData) => TableData): TableData => {
+      const next = write(change);
+      if (active) {
+        setActive(null);
+        focusElement(hostRef.current, { reveal: false });
+        getSelection()?.removeAllRanges();
+      }
+      return next;
+    },
+  );
+
   // Paste a grid onto `b` (one write), then select what it covers.
   const pasteInto = (b: CellBounds, cells: RichText[][]) => {
     let landed = b;
@@ -629,7 +647,7 @@ export function TableBlock({ block, editor }: BlockRendererProps) {
               geometry={geometry}
               state={chrome}
               setState={setChrome}
-              write={write}
+              write={writeFromChrome}
               open={open}
               setPreviewWidths={setPreviewWidths}
               hostRef={hostRef}

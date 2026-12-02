@@ -28,6 +28,11 @@ replaces a stale list with the drawn widths.
   open cell undoes keystrokes). `write(change)` folds the pending draft in and
   computes against the block's CURRENT data, never a snapshot: a cell write
   replaces that cell only, so a concurrent edit to another cell survives.
+- **A chrome gesture leaves the cell** (resize, fit, move, a grip menu action):
+  the cell is written with the change, closed, and the keyboard put on the
+  grid's host. The chrome's presses `preventDefault()`, so focus would stay in
+  the cell — whose field owns ⌘Z (`localUndoProps`) — and ⌘Z right after a
+  resize would undo nothing.
 - **Keys** (`onKey`, given where the field's caret stands): Tab / Shift+Tab walk
   the cells (Tab on the last appends a row); Enter moves down (appending from
   the last row); ↑/↓ cross rows from a first/last line; ←/→ cross cells at a
