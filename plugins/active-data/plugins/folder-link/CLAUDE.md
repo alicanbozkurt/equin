@@ -12,6 +12,11 @@ must not full-match anything `FILE_PATH_RE` links as a file: a folder path ends
 in `/` or in a dotless segment that is not a well-known extensionless file name.
 `pattern.test.ts` pins the disjointness.
 
+**Spaces only in rooted paths.** `~/Documents/Justificatif de domicile/`
+links (single spaces between words; a word after a space never starts with
+`-` or `.`, so `/bin/ls -la /tmp` stays code). A relative path never holds a
+space — `cd plugins/apps` is a command, not a folder.
+
 **Claimed only when it is a folder.** `useFolderClaim` stats the path
 on the computer's disk (file-systems' `files.computer.stat`) and claims only an entry of kind `dir`, its value the resolved
 absolute path. A relative path is relative to the host's

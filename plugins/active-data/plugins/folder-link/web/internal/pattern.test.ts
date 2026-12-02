@@ -23,6 +23,9 @@ describe("FOLDER_PATH_RE", () => {
     "plugins/apps/",
     "plugins/apps/plugins/file-explorer",
     "~/.config/some-app/att-1793452783-x2zjfh",
+    "~/Documents/Justificatif de domicile/",
+    "~/Documents/Justificatif de domicile",
+    "/Volumes/My Drive/Photos 2024/",
   ])("matches %s", (text) => {
     expect(FOLDER_PATH_RE.test(text)).toBe(true);
   });
@@ -41,6 +44,13 @@ describe("FOLDER_PATH_RE", () => {
     "http://localhost:9000/agents",
     "a b/c",
     "foo.ts:148",
+    "/bin/ls -la /tmp",
+    "/opt/tool/run --verbose",
+    "~/Documents/ leading/",
+    "~/Documents/trailing /",
+    "~/Documents/two  spaces/",
+    "~/Documents/My file.pdf",
+    "cd plugins/apps",
   ])("does not match %s", (text) => {
     expect(FOLDER_PATH_RE.test(text)).toBe(false);
   });
