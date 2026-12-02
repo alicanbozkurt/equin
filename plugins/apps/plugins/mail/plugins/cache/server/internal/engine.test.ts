@@ -1024,3 +1024,115 @@ describe("mail cache: labels", () => {
     expect(after.get(child)?.parentId).toBeNull();
   });
 });
+
+describe("mail cache: fills and covered reads", () => {
+  /** 80 Inbox threads, t80 the newest. */
+  const covered = async () => {
+    const h = harness({ threads: inboxThreads(80) });
+    const head = await h.cache.window(win({ limit: 10 }));
+    await settle(h);
+    return { h, head };
+  };
+  /** `p`, or "blocked" when it has not answered within 2 s. */
+  async function within<T>(p: Promise<T>): Promise<T | "blocked"> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const r = await Promise.race([
+      p,
+      new Promise<"blocked">((res) => {
+        timer = setTimeout(() => res("blocked"), 2_000);
+      }),
+    ]);
+    clearTimeout(timer);
+    return r;
+  }
+
+  test("a read the coverage answers never waits on another read's fill held at the provider", async () => {
+    // report-1795721325-z5j6zz (main, 2026-12-02 16:30 UTC): a person's
+    // Inbox pages waited 15 s ×5 on the query's lock while a foreground fill
+    // of the same query held it across a 14 s Gmail quota wait.
+    const { h, head } = await covered();
+    // A person scrolls past the coverage: its fill's list call is held (the
+    // pacer's quota wait).
+    const held = h.f.holdNext("listMessages", "foreground");
+    const deeper = h.cache.window(
+      win({ limit: 60, after: keyOf(head.at(-1)!) }),
+    );
+    await held.reached;
+    // The covered head (a re-read after a notify, another tab) answers now.
+    const again = await within(h.cache.window(win({ limit: 10 })));
+    expect(again).not.toBe("blocked");
+    expect(ids(again as MailThreadRow[])).toEqual(ids(head));
+    // A covered range read (`until`) too.
+    const range = await within(
+      h.cache.window(win({ limit: 5, until: keyOf(head.at(-1)!) })),
+    );
+    expect(range).not.toBe("blocked");
+    expect((range as MailThreadRow[]).length).toBe(5);
+    // A second read short of the same coverage waits for the running fill
+    // (it needs its rows) and lists nothing twice.
+    const deeper2 = h.cache.window(
+      win({ limit: 30, after: keyOf(head.at(-1)!) }),
+    );
+    held.release();
+    const [rows, rows2] = await Promise.all([deeper, deeper2]);
+    expect(ids(rows)).toEqual(
+      Array.from({ length: 60 }, (_, i) => `t${70 - i}`),
+    );
+    expect(ids(rows2)).toEqual(ids(rows).slice(0, 30));
+    await settle(h);
+  });
+
+  test("a fill's batch listed before a sync step's re-check is not written over it", async () => {
+    // Opus review: a catch-up moves members without moving the floor; a
+    // batch committed after it re-added a thread archived meanwhile, under a
+    // query still marked verified (no re-list to correct it).
+    const { h, head } = await covered();
+    // The deeper fill has listed (t70 down) and waits on its summaries.
+    const held = h.f.holdNext("getThreads", "foreground");
+    const deeper = h.cache.window(
+      win({ limit: 20, after: keyOf(head.at(-1)!) }),
+    );
+    await held.reached;
+    // t65 is archived elsewhere; the sync step applies it meanwhile.
+    await h.f.provider.archive(h.f.targets([threadIdKind.key("t65")]));
+    await h.cache.catchUp();
+    held.release();
+    const rows = await deeper;
+    expect(ids(rows)).not.toContain("t65");
+    expect(ids(rows)).toEqual(
+      Array.from({ length: 21 }, (_, i) => `t${70 - i}`).filter(
+        (id) => id !== "t65",
+      ),
+    );
+    await settle(h);
+  });
+
+  test("a fill whose coverage is cut back while it waits on the provider writes nothing over the cut and starts again", async () => {
+    const { h, head } = await covered();
+    const held = h.f.holdNext("listMessages", "foreground");
+    const deeper = h.cache.window(
+      win({ limit: 20, after: keyOf(head.at(-1)!) }),
+    );
+    await held.reached;
+    // The summary cap cuts the coverage back meanwhile: floor raised just
+    // above t75, its members at or below it dropped.
+    const cut = new Date(Date.UTC(2026, 0, 1, 10, 74) + 1);
+    await t.db.execute(
+      sql`update mail_queries set floor_at = ${cut.toISOString()}, exhausted = false`,
+    );
+    await t.db.execute(
+      sql`delete from mail_query_members where at <= ${cut.toISOString()}`,
+    );
+    held.release();
+    const rows = await deeper;
+    expect(ids(rows)).toEqual(
+      Array.from({ length: 20 }, (_, i) => `t${70 - i}`),
+    );
+    // The coverage is whole again from the head down: no hole at the cut.
+    const all = await h.cache.window(win({ limit: 30 }));
+    expect(ids(all)).toEqual(
+      Array.from({ length: 30 }, (_, i) => `t${80 - i}`),
+    );
+    await settle(h);
+  });
+});

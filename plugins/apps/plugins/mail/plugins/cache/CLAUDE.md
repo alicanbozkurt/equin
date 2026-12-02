@@ -127,9 +127,20 @@ demo mailbox beside Gmail: promo-film did, 2026-11-27, and every
   the connection cannot be checked (`unreachable`: offline, a token refresh
   failed) the account the cache holds is served — covered windows answer,
   uncovered ones are refused `offline-not-cached`.
-- **Concurrency.** A fill, a re-list's write and a catch-up's re-check of
-  one query run under that query's lock. A re-list reads the provider OUTSIDE
-  it (its calls are background, paced behind every foreground one — under the
+- **Concurrency.** Two locks per query. The **coverage** lock
+  (`mutex:mail-cache-query`) is held only for database work, never across a
+  provider call: a window's answer from coverage, each batch a fill commits,
+  a re-list's write, a catch-up's re-check, the summary cap's cut. The
+  **fill** lock (`mutex:mail-cache-fill`) serialises fills across their
+  provider calls, and only a read short of coverage takes it. So a read the
+  coverage answers never waits on another read's fill: on main (2026-12-02
+  16:30 UTC) a person's covered Inbox pages waited 15 s ×5 behind a fill's
+  14 s Gmail quota wait when one lock did both. A fill commits a batch only
+  if the coverage is still where it left it — floor, exhausted and verified
+  cursor (else it restarts from the coverage as it stands: the summary cap
+  may have cut it back, a sync step or re-list re-checked its members). A re-list
+  reads the provider OUTSIDE
+  both (its calls are background, paced behind every foreground one — under the
   lock a person's read of the same query waited 27 s on it) and writes only
   if the query's coverage and verified cursor are as it found them (else its
   next read re-lists it), leaving a thread with a triage op still pending as
@@ -158,7 +169,8 @@ demo mailbox beside Gmail: promo-film did, 2026-11-27, and every
   the gate the sweep deletes in; nor one with a pending op, fetched in the
   last 10 minutes or shown in the last 10 (`last_used_at` is written at most
   hourly, so the grace is 70 minutes of it). A window is answered under its
-  query's lock, so a cut never lands between its fill and its rows. Open
+  query's coverage lock, and a cut landing between its fill and its answer
+  sends it to fill again (bounded: 5 rounds, then a loud error). Open
   windows are not notified.
 
 ## Background work is its own op

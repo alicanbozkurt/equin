@@ -145,6 +145,12 @@ const LIST_PAGE = 100;
 const SUMMARY_BATCH_MAX = 50;
 /** Threads a fill step reads past the rows it lacks: the slack's margin. */
 const SLACK_EXTRA_THREADS = 2;
+/**
+ * Fills a window read runs before it gives up loudly: more than one only when
+ * members left the query's coverage between a fill and its answer (the
+ * summary cap's cut, a triage op, a sync step).
+ */
+const FILL_ROUNDS_MAX = 5;
 /** Past this many changed threads in one catch-up, cached ones are marked stale (re-read when listed) instead of re-read now. */
 const CATCH_UP_REFETCH_MAX = 200;
 /** Past this many changed threads not cached, the queries are re-listed instead (unverified). */
@@ -512,7 +518,25 @@ function mailboxOfRow(r: typeof _mailMailboxes.$inferSelect): Mailbox {
 
 export function createMailCache(deps: MailCacheDeps) {
   const { db } = deps;
+  /**
+   * A query's COVERAGE lock: held while its coverage (floor, exhausted,
+   * members, verified cursor) is read to answer a window or written — by a
+   * fill's batch, a re-list, a catch-up or the summary cap — and only for
+   * that database work, never across a provider call. A provider call can
+   * wait a minute on Gmail's quota; under this lock every read of the query
+   * waited with it, a person's already-covered Inbox pages included (15 s ×5
+   * on main, 2026-12-02 16:30 UTC, report-1795721325-z5j6zz, behind a
+   * foreground fill's 14 s `gmail-quota` wait).
+   */
   const queryMutex = createKeyedMutex("mail-cache-query");
+  /**
+   * A query's FILL lock: held across a fill's provider calls, so two reads
+   * short of the same coverage never list it twice. Only a read that needs a
+   * fill takes it, and it needs the rows that fill is fetching anyway; a read
+   * the coverage answers never waits on it. Each batch the fill places is
+   * committed under `queryMutex`.
+   */
+  const fillMutex = createKeyedMutex("mail-cache-fill");
   const accountMutex = createKeyedMutex("mail-cache-account");
   /** `accountMutex`'s key for making an account row (never an account id). */
   const ACCOUNT_REPLACE_KEY = "\0replace";
@@ -2111,6 +2135,15 @@ export function createMailCache(deps: MailCacheDeps) {
    * window `missing()` nothing or the list ends. Each processed hit is committed with
    * the floor it allows, so a fill cut short (offline mid-way) keeps what it
    * placed and a later one resumes at its cut.
+   *
+   * Runs under the query's FILL lock (the caller's), its provider calls
+   * outside the coverage lock: each batch is committed under `queryMutex`,
+   * and only if the coverage is still where the fill left it. The summary cap
+   * may have cut it back meanwhile (a raised floor), a re-list or a
+   * catch-up re-checked its members (a new verified cursor), or a re-list
+   * marked it exhausted: the batch is dropped and the fill starts again from
+   * the coverage as it stands, so its older listing never overwrites a newer
+   * writer's.
    */
   async function fill(
     a: Account,
@@ -2131,19 +2164,56 @@ export function createMailCache(deps: MailCacheDeps) {
     const slack = a.definition.capabilities.listOrderSlackMs;
     let qr = await queryById(queryId);
     const pq = providerQuery(qr.providerQuery);
-    const olderThan =
-      qr.floorAt === null ? null : new Date(qr.floorAt.getTime() + slack);
+    let olderThan: Date | null = null;
     let cursor: Parameters<MailProvider["listMessages"]>[1]["cursor"] = null;
     let pending: { thread: ThreadId; message: string }[] = [];
     let listEnded = false;
+    /** (Re)starts the listing at `qr`'s cut. */
+    const startAt = (from: QueryRow) => {
+      qr = from;
+      olderThan =
+        qr.floorAt === null ? null : new Date(qr.floorAt.getTime() + slack);
+      cursor = null;
+      pending = [];
+      listEnded = false;
+    };
+    startAt(qr);
+    /**
+     * Runs `write` under the coverage lock if the coverage is still as this
+     * fill last saw it, answering the query after; moved by someone else, the
+     * listing restarts at its new cut and nothing is written.
+     */
+    const commit = (write: () => Promise<void>) =>
+      queryMutex.run(String(queryId), async () => {
+        const now = await queryById(queryId);
+        // The verified cursor too: a catch-up's re-check or a re-list moves
+        // members without moving the floor, and stamps the cursor it is
+        // current at. A batch listed before it would undo it (re-add a
+        // thread archived meanwhile) under a query that still looks verified.
+        const same =
+          now.exhausted === qr.exhausted &&
+          now.verifiedCursor === qr.verifiedCursor &&
+          (now.floorAt?.getTime() ?? null) === (qr.floorAt?.getTime() ?? null);
+        if (!same) {
+          startAt(now);
+          return;
+        }
+        await write();
+        qr = await queryById(queryId);
+      });
     for (let lack = await missingOf(qr); lack > 0; lack = await missingOf(qr)) {
       if (pending.length === 0) {
         if (listEnded) {
-          await db
-            .update(_mailQueries)
-            .set({ exhausted: true })
-            .where(eq(_mailQueries.queryId, queryId));
-          return queryById(queryId);
+          let ended = false;
+          await commit(async () => {
+            await db
+              .update(_mailQueries)
+              .set({ exhausted: true })
+              .where(eq(_mailQueries.queryId, queryId));
+            ended = true;
+          });
+          if (ended) return qr;
+          continue;
         }
         const page = await a.provider.listMessages(
           pq,
@@ -2179,33 +2249,37 @@ export function createMailCache(deps: MailCacheDeps) {
         placed.set(h.thread, Math.max(placed.get(h.thread) ?? -Infinity, at));
         floor = Math.min(floor, at + slack);
       }
-      await writeAtomically(db, [
-        placed.size === 0
-          ? null
-          : db
-              .insert(_mailQueryMembers)
-              .values(
-                [...placed].map(([threadId, at]) => ({
-                  queryId,
-                  accountId: a.id,
-                  threadId,
-                  at: new Date(at),
-                })),
-              )
-              .onConflictDoUpdate({
-                target: [_mailQueryMembers.queryId, _mailQueryMembers.threadId],
-                set: {
-                  at: sql`greatest(${_mailQueryMembers.at}, excluded.at)`,
-                },
-              }),
-        floor === Infinity
-          ? null
-          : db
-              .update(_mailQueries)
-              .set({ floorAt: new Date(floor) })
-              .where(eq(_mailQueries.queryId, queryId)),
-      ]);
-      qr = await queryById(queryId);
+      await commit(async () => {
+        await writeAtomically(db, [
+          placed.size === 0
+            ? null
+            : db
+                .insert(_mailQueryMembers)
+                .values(
+                  [...placed].map(([threadId, at]) => ({
+                    queryId,
+                    accountId: a.id,
+                    threadId,
+                    at: new Date(at),
+                  })),
+                )
+                .onConflictDoUpdate({
+                  target: [
+                    _mailQueryMembers.queryId,
+                    _mailQueryMembers.threadId,
+                  ],
+                  set: {
+                    at: sql`greatest(${_mailQueryMembers.at}, excluded.at)`,
+                  },
+                }),
+          floor === Infinity
+            ? null
+            : db
+                .update(_mailQueries)
+                .set({ floorAt: new Date(floor) })
+                .where(eq(_mailQueries.queryId, queryId)),
+        ]);
+      });
     }
     return qr;
   }
@@ -3239,43 +3313,69 @@ export function createMailCache(deps: MailCacheDeps) {
     }
     if (compiled.kind === "nothing") return [];
     const qr0 = await queryRow(a, compiled.providerQuery, canonical);
-    // Answered under the query's lock too: the coverage it reads is the
-    // coverage the fill left (the summary cap cuts coverage under this lock).
-    const { qr, rows } = await queryMutex.run(
-      String(qr0.queryId),
-      async () => {
-        const covered = await queryAnswered(qr0.queryId);
-        return { qr: covered, rows: await answer(a, covered, w, residual) };
-      },
-      signal === undefined ? undefined : { signal },
-    );
+    const queryId = qr0.queryId;
+    const lockOpts = signal === undefined ? undefined : { signal };
+    // Answered under the query's COVERAGE lock (the coverage it reads is the
+    // one its rows come from: the summary cap cuts coverage under this lock),
+    // never under its fill lock: a read the coverage answers does not wait on
+    // another read's fill, whose provider calls may wait on Gmail's quota
+    // (report-1795721325-z5j6zz). Short of rows, it fills, then answers
+    // again; the cap may cut the coverage between the two, so it is bounded.
+    let out = await answerCovered();
+    for (let round = 1; out === null; round++) {
+      if (round > FILL_ROUNDS_MAX) {
+        throw new Error(
+          `mail cache: query ${queryId} still short of the window after ${FILL_ROUNDS_MAX} fills (members left its coverage after each: the summary cap's cut, or triage and sync removing rows)`,
+        );
+      }
+      await fillMutex.run(String(queryId), fillShort, lockOpts);
+      out = await answerCovered();
+    }
+    const { qr, rows } = out;
     catchUps.trigger(a.id);
     prefetches.trigger(a.id);
     if (qr.verifiedCursor !== a.cursor) relists.trigger(qr.queryId);
     return rows;
 
-    /** The query's coverage once it answers `w` (filled from the provider if it did not). */
-    async function queryAnswered(queryId: number): Promise<QueryRow> {
+    /** The window from coverage, under its lock; null when coverage does not answer it whole. */
+    function answerCovered() {
+      return queryMutex.run(
+        String(queryId),
+        async () => {
+          const covered = await queryById(queryId);
+          if ((await missing(covered, w, residual)) > 0) return null;
+          return { qr: covered, rows: await answer(a, covered, w, residual) };
+        },
+        lockOpts,
+      );
+    }
+
+    /**
+     * The query filled until it answers `w`, under its fill lock: a fill
+     * another read ran meanwhile may have covered `w` already.
+     */
+    async function fillShort(): Promise<void> {
       const current = await queryById(queryId);
-      if ((await missing(current, w, residual)) === 0) return current;
-      // Left while it read the coverage: nothing to fill for.
+      if ((await missing(current, w, residual)) === 0) return;
+      // Left while it waited: nothing to fill for.
       signal?.throwIfAborted();
       const uncovered = current.floorAt === null && !current.exhausted;
-      const filled = await orRefuse("this view", () =>
+      await orRefuse("this view", () =>
         fill(a, queryId, (q) => missing(q, w, residual), {
           ...fg,
           signal,
           waiting,
         }),
       );
-      if (!uncovered) return filled;
+      if (!uncovered) return;
       // Listed from the head just now: the provider's answer as of (at least)
       // the cursor its summaries are current at.
-      await db
-        .update(_mailQueries)
-        .set({ verifiedCursor: a.cursor })
-        .where(eq(_mailQueries.queryId, queryId));
-      return queryById(queryId);
+      await queryMutex.run(String(queryId), async () => {
+        await db
+          .update(_mailQueries)
+          .set({ verifiedCursor: a.cursor })
+          .where(eq(_mailQueries.queryId, queryId));
+      });
     }
   }
 
@@ -3617,9 +3717,10 @@ export function createMailCache(deps: MailCacheDeps) {
         .set({ verifiedCursor: null })
         .where(inArray(_mailQueries.queryId, stale));
     }
-    // NOT under the query's lock: a fill holds it across provider calls
-    // (seconds, more when the pacer waits), and a click must not wait on a
-    // background fill. Each write below is one idempotent statement. The one
+    // NOT under the query's coverage lock: each write below is one
+    // idempotent statement, and a click must not queue behind a fill's
+    // batches (a click waited 43.6 s on a cold fill when the lock was held
+    // across its provider calls). The one
     // race left — a fill that read a thread's summary before the prediction
     // re-adding it after this — is undone by the provider's own report of
     // the write: the next sync step re-checks the thread under the lock.
