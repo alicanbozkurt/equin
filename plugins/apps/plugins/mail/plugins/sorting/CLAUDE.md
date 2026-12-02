@@ -26,6 +26,10 @@ under another one (the user's own rule's and moves kept) and puts its CACHED thr
 and, for what stage 1 leaves, the model drain — only mail that was loaded,
 never a backfill; a stale sort whose thread is no longer cached is just
 dropped. Meanwhile its thread reads `sorting` and keeps its own Inbox row.
+Each chunk (≤ 200 stale sorts) goes through stage 1 and the queue at once
+(`queueForModel` takes the chunk's summaries): a pass after a prompt change
+re-does the whole cache (1,012 sorts, 834 threads on 2026-12-02), and a
+thread at a time was ~8 queries each — 4.1–8.5 s of the backend's time.
 So the Inbox never folds by a bundle set that is gone: the sorts made
 before the hand check's new bundles (Promotional, Other, Direct, a stricter
 needs-you) — ~240 on main — are re-done on the first boot of this code.

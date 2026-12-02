@@ -114,7 +114,7 @@ async function drawStep(d: DrawKey & { pool: number | null }): Promise<void> {
       );
       return;
     }
-    queued += await queueForModel(d.accountId, read.summary);
+    queued += await queueForModel(d.accountId, [read.summary]);
     await recordRead(d, id, read.summary);
   }
   if (queued > 0) await kickModel();

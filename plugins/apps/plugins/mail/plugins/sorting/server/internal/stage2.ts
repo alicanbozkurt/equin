@@ -57,19 +57,26 @@ export const OUTPUT_FAILURES_MAX = 2;
 export const CALL_FAILURES_MAX = 3;
 
 /**
- * Stage 2 got `summary`'s thread in full (its body is in the cache's store):
- * every sortable message still `sorting` is queued for the model. A message
- * with no sort row yet (read before sorting was on, or before its summary
- * carried headers) gets its stage 1 first, from `summary` — it may settle it.
- * Answers how many were queued.
+ * Stage 2 got these threads in full (their bodies are in the cache's
+ * store): every sortable message still `sorting` is queued for the model. A
+ * message with no sort row yet (read before sorting was on, or before its
+ * summary carried headers) gets its stage 1 first, from its summary — it may
+ * settle it. Answers how many were queued.
+ *
+ * Takes many threads so a caller with many (`resortStale`: every cached
+ * thread after a prompt change, 834 on main) makes one stage 1 and one
+ * update, never ~8 queries per thread (6,700 sequential queries, 4.1 s of
+ * main's backend after the 2026-12-02 22:13 UTC boot).
  */
 export async function queueForModel(
   accountId: string,
-  summary: ThreadSummary,
+  summaries: readonly ThreadSummary[],
 ): Promise<number> {
   if (!sortingEnabled()) return 0;
-  await sortNew(accountId, [summary], { arrived: new Set() });
-  const ids = summary.messages.filter(isSortable).map((m) => m.id as string);
+  await sortNew(accountId, summaries, { arrived: new Set() });
+  const ids = summaries.flatMap((s) =>
+    s.messages.filter(isSortable).map((m) => m.id as string),
+  );
   if (ids.length === 0) return 0;
   const queued = await db
     .update(_mailMessageSorts)

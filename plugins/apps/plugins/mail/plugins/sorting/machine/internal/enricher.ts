@@ -26,7 +26,7 @@ export const sortingEnricher = defineMailEnricher({
   wants: (_summary, derived) =>
     sortingEnabled() && derived.sortState === "sorting",
   derive: async (_content, { accountId, summary }) => {
-    const queued = await queueForModel(accountId, summary);
+    const queued = await queueForModel(accountId, [summary]);
     if (queued > 0) await kickModel();
     return { data: { queued } };
   },

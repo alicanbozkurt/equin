@@ -112,9 +112,9 @@ test("stale sorts are dropped and their cached threads sorted again; current one
     resortStale({
       enabled: () => true,
       under: () => "today",
-      requeue: async (_account, summary: ThreadSummary) => {
-        requeued.push(summary.id);
-        return 1;
+      requeue: async (_account, summaries: readonly ThreadSummary[]) => {
+        requeued.push(...summaries.map((s) => s.id));
+        return summaries.length;
       },
       changed: (ids) => changed.push(...ids),
       queued: () => (queued += 1),

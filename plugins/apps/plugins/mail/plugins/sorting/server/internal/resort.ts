@@ -16,14 +16,18 @@ import { _mailMessageSorts } from "./tables";
 export type ResortDeps = {
   enabled: () => boolean;
   under: () => string;
-  requeue: (accountId: string, summary: ThreadSummary) => Promise<number>;
+  /** Stage 1 and the model's queue for these cached threads, in one pass; answers how many were queued. */
+  requeue: (
+    accountId: string,
+    summaries: readonly ThreadSummary[],
+  ) => Promise<number>;
   /** These threads' rows moved. */
   changed: (threadIds: readonly string[]) => void;
   /** Some messages wait for the model now. */
   queued: () => void;
 };
 
-/** Stale sorts re-done per pass (one delete, one summary read). */
+/** Stale sorts re-done per pass (one delete, one summary read, one stage 1 and requeue). */
 const RESORT_CHUNK = 200;
 
 /**
@@ -106,12 +110,10 @@ export async function resortStale(
             inArray(_mailThreads.threadId, threadIds),
           ),
         );
-      for (const { summary } of cached) {
-        // Stage 1 again (a message with no sort), then the model for the rest.
-        if ((await deps.requeue(accountId, loadSummary(summary))) > 0) {
-          queued = true;
-        }
-      }
+      // Stage 1 again (a message with no sort), then the model for the
+      // rest — the chunk's threads at once, never a thread at a time.
+      const summaries = cached.map((c) => loadSummary(c.summary));
+      if ((await deps.requeue(accountId, summaries)) > 0) queued = true;
       for (const id of threadIds) threads.add(id);
     }
     resorted += batch.length;
