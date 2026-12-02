@@ -9,6 +9,8 @@ import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popov
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
+  WEBSITE_WISH_LADDER,
+  WebsiteMenuRow,
   WebsiteNavLead,
   WebsiteNavLink,
 } from "@plugins/apps/plugins/website/plugins/shell/web";
@@ -47,9 +49,9 @@ const autoAwesomeIcon = symbol("auto-awesome");
  * exactly when the pick focuses the field (a focus that then fails silently).
  * `display` does not transition.
  *
- * On a narrow screen the header runs out of room and moves items into its "⋯"
- * menu. The call to action is the one item that must stay, so it pins itself
- * at full size; the page links give way instead.
+ * On a narrow screen the header runs out of room and moves items into its ☰
+ * menu. The page links give way first; Wish next, before the demo
+ * (`WEBSITE_WISH_LADDER`) — in the ☰ it is a row that opens the same panel.
  */
 /** The visitor's wish: work, kept across a reload until it is filed. */
 const improveDraft = defineKept<ImproveDraft>({
@@ -62,44 +64,48 @@ const improveDraft = defineKept<ImproveDraft>({
 });
 
 export function ImproveNavItem() {
-  useActionForm({ yields: "never" });
+  const form = useActionForm(WEBSITE_WISH_LADDER);
   const [open, setOpen] = useState(false);
   const draftBinding = useKept(improveDraft, EMPTY_DRAFT, {
     subject: "site",
   });
   const setDraft = draftBinding[1];
   const [picking, setPicking] = useState(false);
-  return (
-    <WebsiteNavLead>
-      <InlinePopover
-        resetOnClose
-        open={open}
-        onOpenChange={(next) => {
-          if (next && !open) track("improve_open");
-          setOpen(next);
-        }}
-        align="end"
-        width="2xl"
-        padding="lg"
-        contentClassName={picking ? cn("hidden") : undefined}
-        trigger={
+  const popover = (
+    <InlinePopover
+      resetOnClose
+      open={open}
+      onOpenChange={(next) => {
+        if (next && !open) track("improve_open");
+        setOpen(next);
+      }}
+      align="end"
+      width="2xl"
+      padding="lg"
+      contentClassName={picking ? cn("hidden") : undefined}
+      trigger={
+        form === "row" ? (
+          <WebsiteMenuRow label="Wish" />
+        ) : (
           <WebsiteNavLink
             label="Wish"
             emphasis="strong"
             icon={<Icon icon={autoAwesomeIcon} className="size-3.5" />}
           />
-        }
-      >
-        <ImprovePanel
-          draft={keptPart(draftBinding)}
-          picking={picking}
-          onPickingChange={setPicking}
-          onFiled={() => {
-            setOpen(false);
-            setDraft(EMPTY_DRAFT);
-          }}
-        />
-      </InlinePopover>
-    </WebsiteNavLead>
+        )
+      }
+    >
+      <ImprovePanel
+        draft={keptPart(draftBinding)}
+        picking={picking}
+        onPickingChange={setPicking}
+        onFiled={() => {
+          setOpen(false);
+          setDraft(EMPTY_DRAFT);
+        }}
+      />
+    </InlinePopover>
   );
+  // A ☰ row keeps the menu's own inset; the pill is spaced as a lead.
+  return form === "row" ? popover : <WebsiteNavLead>{popover}</WebsiteNavLead>;
 }

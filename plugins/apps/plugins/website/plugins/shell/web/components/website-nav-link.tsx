@@ -18,11 +18,13 @@ const IN_MENU = linkPlacement("menu");
 
 /**
  * Everything in the header a reader navigates BY — the pages, the Learn menu,
- * the download, the source and community links, the demo — leaves the row together (one cohort): on a
- * phone the header is the wordmark, Wish and the ☰, and the ☰ holds the whole
- * site. A menu with half the pages, beside a row holding the other half, reads
- * as two broken navigations. Wish is not in it: it is the one thing the site
- * asks a reader to do, so it stays in the row.
+ * the download, the source and community links — leaves the row together (one
+ * cohort): on a phone the header is the wordmark, the two actions and the ☰,
+ * and the ☰ holds the whole site. A menu with half the pages, beside a row
+ * holding the other half, reads as two broken navigations. The two actions
+ * (the demo and Wish) are not in it: they are what the site asks a reader to
+ * do, so they stay in the row while there is room for them
+ * ({@link WEBSITE_DEMO_LADDER}, {@link WEBSITE_WISH_LADDER}).
  *
  * In the ☰ each of them is a row (`"row"`), never the inline control relocated
  * as itself: a ghost link or a pill floating in a panel is a header out of
@@ -32,6 +34,27 @@ export const WEBSITE_NAV_LADDER: ShrinkLadder = {
   shrinksTo: ["row"],
   yields: "early",
   cohort: "website-nav",
+};
+
+/**
+ * The demo's ladder: it outlasts the pages and Wish (`late`). The demo is what
+ * a phone visitor can do on the spot — the real app, in this browser — while a
+ * wish is a paragraph to write, so when a phone header has room for one action
+ * it is the demo (asked by the user, task-1796228395-knx46u). It leaves only
+ * when the wordmark, the demo and the ☰ alone no longer fit, as a ☰ row.
+ */
+export const WEBSITE_DEMO_LADDER: ShrinkLadder = {
+  shrinksTo: ["row"],
+  yields: "late",
+};
+
+/**
+ * Wish's ladder: after the pages, before the demo ({@link WEBSITE_DEMO_LADDER}),
+ * as a ☰ row that opens the same Wish panel.
+ */
+export const WEBSITE_WISH_LADDER: ShrinkLadder = {
+  shrinksTo: ["row"],
+  yields: "normal",
 };
 
 type ButtonProps = Omit<
@@ -71,11 +94,12 @@ interface NavLinkProps extends ButtonProps {
  * the stronger.
  *
  * Each emphasis is its own component, because they leave the row differently:
- * a `quiet` link and an `outline` pill are in the header's navigation cohort
- * ({@link WEBSITE_NAV_LADDER}) and become a row of the ☰ menu (the outline's a
- * quieter one); the `strong` call to action declares nothing here — its item
- * (the Wish popover) says it never leaves, and a second declaration from the
- * button inside would replace that.
+ * a `quiet` link is in the header's navigation cohort ({@link WEBSITE_NAV_LADDER})
+ * and the `outline` pill leaves last ({@link WEBSITE_DEMO_LADDER}), each as a
+ * row of the ☰ menu (the outline's a quieter one); the `strong` call to action
+ * declares nothing here — its item (the Wish popover) declares its own ladder
+ * ({@link WEBSITE_WISH_LADDER}), and a second declaration from the button
+ * inside would replace that.
  */
 export function WebsiteNavLink({
   emphasis = "quiet",
@@ -124,7 +148,7 @@ function StrongNavLink({ label, icon, ...rest }: NavLinkProps) {
 }
 
 function OutlineNavLink({ label, icon, ...rest }: NavLinkProps) {
-  const form = useActionForm(WEBSITE_NAV_LADDER);
+  const form = useActionForm(WEBSITE_DEMO_LADDER);
   if (form === "row")
     return <WebsiteMenuRow label={label} tone="muted" {...rest} />;
   return (

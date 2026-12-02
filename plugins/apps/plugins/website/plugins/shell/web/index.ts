@@ -20,7 +20,12 @@ import {
 } from "./internal/theme";
 
 export { Website, WebsiteHeader } from "./slots";
-export { WebsiteNavLead, WebsiteNavLink } from "./components/website-nav-link";
+export {
+  WEBSITE_WISH_LADDER,
+  WebsiteMenuRow,
+  WebsiteNavLead,
+  WebsiteNavLink,
+} from "./components/website-nav-link";
 export { WebsiteLearnLink } from "./components/website-learn-menu";
 export { WebsiteArrow } from "./components/website-arrow";
 export { WebsiteBand } from "./components/website-band";

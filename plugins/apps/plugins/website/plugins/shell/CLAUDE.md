@@ -147,6 +147,7 @@ hover.
     - `landingPane`
     - `useWebsiteSectionReach`
     - `Website`
+    - `WEBSITE_WISH_LADDER`
     - `WebsiteArrow`
     - `WebsiteBand`
     - `WebsiteChrome`
@@ -154,6 +155,7 @@ hover.
     - `WebsiteHeader`
     - `WebsiteHero`
     - `WebsiteLearnLink`
+    - `WebsiteMenuRow`
     - `WebsiteNavLead`
     - `WebsiteNavLink`
     - `websitePagePart`
