@@ -395,3 +395,73 @@ describe("pinned", () => {
     ).toThrow(/pinned is an index pane's declaration/);
   });
 });
+
+describe("closing the route's head with no index beside it", () => {
+  // The agent manager's shape: two conversations side by side, no index pane
+  // to fall back to — closing the first keeps the second.
+  const appHead = defineApp({
+    id: "ai-head",
+    name: "App head close",
+    basePath: "/head",
+    icon: symbol("science"),
+  });
+  const convRoute = defineRoute({ id: "head-conv", segment: "c/:id" });
+  const conv = Pane.define({
+    route: convRoute,
+    app: appHead,
+    useResolve: false,
+    component: () => null,
+  });
+  const detail = Pane.define({
+    route: defineRoute({
+      id: "head-detail",
+      segment: "d/:did",
+      parent: convRoute,
+    }),
+    app: appHead,
+    useResolve: false,
+    component: () => null,
+  });
+
+  function renderMatch(id: string) {
+    return render(
+      <TestSurface
+        store={store}
+        basePath="/head"
+        plugins={[plugin(`head-${id}`, [conv, detail])]}
+      >
+        <MatchProbe />
+      </TestSurface>,
+    );
+  }
+
+  it("a plain close of the head keeps the pane right of it", () => {
+    store.restoreRoute([
+      { paneId: "head-conv", params: { id: "a" } },
+      { paneId: "head-conv", params: { id: "b" } },
+    ]);
+    const view = renderMatch("keep");
+    const first = store.getRoute()[0]!;
+    act(() =>
+      store.close(conv._internal, first.instanceId, { keepOthers: false }),
+    );
+    expect(store.getRoute().map((s) => s.params.id)).toEqual(["b"]);
+    expect(view.getByTestId("match").textContent).toBe("head-conv");
+  });
+
+  it("is a no-op when everything right of the head is addressed through it", () => {
+    store.restoreRoute([
+      { paneId: "head-conv", params: { id: "a" } },
+      { paneId: "head-detail", params: { id: "a", did: "x" } },
+    ]);
+    renderMatch("orphan");
+    const first = store.getRoute()[0]!;
+    act(() =>
+      store.close(conv._internal, first.instanceId, { keepOthers: false }),
+    );
+    expect(store.getRoute().map((s) => s.paneId)).toEqual([
+      "head-conv",
+      "head-detail",
+    ]);
+  });
+});
