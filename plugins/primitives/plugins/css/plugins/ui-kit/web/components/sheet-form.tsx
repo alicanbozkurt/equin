@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { useSwipe } from "@plugins/primitives/plugins/dom/plugins/gestures/web";
+import { useClaimBack } from "@plugins/primitives/plugins/pane/plugins/back-claim/web";
 import { VIEWPORT_INSETS_CLASS } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
 
@@ -154,7 +155,8 @@ function settle(sheet: HTMLElement | null): void {
  * back; past the threshold it closes from where the finger let go
  * (`sheet-exit` starts from the resting `--sheet-drag`) — and springs back
  * if its root refuses the close (a held popover). A touch gesture: a mouse
- * closes a sheet by its scrim, Escape or a close button.
+ * closes a sheet by its scrim, Escape or a close button. Back (Android's
+ * system Back, the browser's) closes the open sheet too (`back-claim`).
  */
 export function SheetTop({
   header,
@@ -170,6 +172,10 @@ export function SheetTop({
     );
   const ref = useRef<HTMLDivElement>(null);
   const { open } = host;
+  // An open sheet takes the next Back (Android's, the browser's): it closes
+  // rather than the page navigating away under it. Every sheet-form surface
+  // draws this strip, so every one claims it.
+  useClaimBack(open, () => host.close());
   // A sheet reopened (a kept-mounted popover) rests in place, whatever the
   // drag that closed it left on it.
   useLayoutEffect(() => {

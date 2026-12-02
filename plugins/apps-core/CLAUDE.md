@@ -201,7 +201,9 @@ so ⌘/middle-click opens a desktop in a new browser tab.
     - `shell/global-action-bar`
 - Exemptions:
   - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
-  - Exempted by: `apps-core/layout` (0 debt)
+  - Exempted by:
+    - `apps-core/layout` (0 debt)
+    - `primitives/pane/back-claim` (0 debt)
 - Server:
   - Exports (types): `DeclaredAppOf`
   - Exports (values):

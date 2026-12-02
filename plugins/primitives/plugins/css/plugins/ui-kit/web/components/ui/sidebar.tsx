@@ -1,5 +1,6 @@
 "use client";
 
+import { useClaimBack } from "@plugins/primitives/plugins/pane/plugins/back-claim/web";
 import * as React from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
@@ -202,6 +203,10 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  // The phone drawer closes on Back, as an Android navigation drawer does.
+  useClaimBack(collapsible !== "none" && isMobile && openMobile, () =>
+    setOpenMobile(false),
+  );
 
   if (collapsible === "none") {
     return (

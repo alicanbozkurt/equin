@@ -16281,7 +16281,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `shell/global-action-bar`
   - Exemptions:
     - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
-    - Exempted by: `apps-core/layout` (0 debt)
+    - Exempted by:
+      - `apps-core/layout` (0 debt)
+      - `primitives/pane/back-claim` (0 debt)
   - Server:
     - Exports (types): `DeclaredAppOf`
     - Exports (values):
@@ -16965,7 +16967,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/dom/static-render`
     - **`tabs`** — Tab manager for the app switcher: the open-tab set, focus model, cross-app navigate(), the focused-placement module store, which tabs stay mounted (useResidentTabs: those on screen plus the most recently focused hidden ones; the rest are unloaded), whether a surface is on screen (useSurfaceShown: the focused tab, or any open tab in a mode that paints unfocused tabs — the desktop's windows, minimized included) and whether it shows apps side by side (useSurfaceShowsAppsSideBySide: leaving it closes its app), the focused tab's title as a module signal (useFocusedTabTitle, readable outside TabsProvider), and the surface-written placement-capabilities registry — one per tab set: the page's own, or an embedded one (TabsProvider embedded={{ at, onLeave, onLocationChange?, browserTabUrl? }}, an AppEmbed's: seeded, never live, persisting nothing, publishing no page-global signal, behind its own navigation boundary), found from outside React by peekFocusedTabSet().
       - Web:
-        - Uses: 55 symbols — full list in [`plugins/apps-core/plugins/tabs/REFERENCE.md`](../plugins/apps-core/plugins/tabs/REFERENCE.md)
+        - Uses: 56 symbols — full list in [`plugins/apps-core/plugins/tabs/REFERENCE.md`](../plugins/apps-core/plugins/tabs/REFERENCE.md)
           - `primitives/pane` ×25
           - `apps-core` ×9
           - `primitives/scope/app-instance` ×5
@@ -16977,6 +16979,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/dom/web-storage.defineStore`
           - `primitives/kept-state.forgetKeepScope`
           - `primitives/latest-ref.useLatestRef`
+          - `primitives/pane/back-claim.backClaims`
           - `primitives/scope/surface-id.useSurfaceTabId`
         - Exports (types):
           - `EmbeddedAt`
@@ -37930,9 +37933,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 220 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 221 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×70
-              - `primitives` ×31
+              - `primitives` ×32
               - `conversations` ×26
               - `page` ×26
               - `debug` ×11
@@ -37987,9 +37990,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `waitForNotBusy`
                   - `waitForScreenReady`
               - Cross-plugin:
-                - Imported by: 75 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
+                - Imported by: 76 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
                   - `apps` ×26
-                  - `primitives` ×12
+                  - `primitives` ×13
                   - `conversations` ×11
                   - `page` ×8
                   - `tasks` ×7
@@ -57374,7 +57377,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — the window under 768px — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 25 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses: 26 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `primitives/overlay/popup-open` ×4
               - `primitives/latest-ref` ×2
               - `primitives/link-gesture` ×2
@@ -57392,6 +57395,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/kept-state.useTransient`
               - `primitives/overlay/overlay-boundary.OverlayBoundary`
               - `primitives/overlay/portal-host.usePortalContainer`
+              - `primitives/pane/back-claim.useClaimBack`
             - Exports (types):
               - `ButtonIconSize`
               - `ControlSize`
@@ -59354,6 +59358,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/phone-audit`
               - `phone-window`
               - `primitives/dom/viewport-insets`
+              - `primitives/pane/back-claim`
               - `primitives/row-actions`
               - `shell/global-action-bar`
           - Core:
@@ -60916,8 +60921,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `seekPredicate`
     - **`latest-ref`** — Latest-value ref idiom as a primitive: useLatestRef(value) mirrors the latest value into a ref written in render (read only in callbacks/effects), useEventCallback(fn) is the stable-identity callback built on it, and useLatestStore(value) / useLatestSelector(store, select) hand a per-render value down to many memoized readers, each re-rendering only when its own selected answer changes. The single sanctioned home + exemption for the idiom, so react-hooks/refs can be enforced at error.
       - Cross-plugin:
-        - Imported by: 100 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
-          - `primitives` ×39
+        - Imported by: 101 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
+          - `primitives` ×40
           - `apps` ×26
           - `page` ×6
           - `conversations` ×3
@@ -61714,6 +61719,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/icon-button.IconButton`
           - `primitives/kept-state.defineKept`
           - `primitives/kept-state.useKept`
+          - `primitives/pane/back-claim.useClaimBack`
           - `primitives/row-actions.RowActionsRelay`
           - `primitives/shortcuts.useSurfaceShortcuts`
           - `ui/icons.Icon`
@@ -62609,7 +62615,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `welcomePane.Actions` "title" → `PaneTitleItem`
           - `workflow-node.actions` "title" → `PaneTitleItem`
           - `worktreeCleanupPane.Actions` "title" → `PaneTitleItem`
-        - Uses: 47 symbols — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Uses: 48 symbols — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `primitives/css/ui-kit` ×4
           - `primitives/slot-render` ×4
           - `network/live/live-state` ×3
@@ -62640,6 +62646,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/lazy-component.HoldLazyMount`
           - `primitives/loading.Loading`
           - `primitives/overlay/tooltip.TooltipDoc`
+          - `primitives/pane/back-claim.backClaims`
           - `primitives/pane/route-prefix.splitRoutePrefix`
           - `primitives/scope/install-sink.defineInstallSink`
           - `primitives/scope/surface-id.SurfaceIdContext`
@@ -62869,6 +62876,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defaultStore`
           - `TestSurface` — A pane surface: `PluginProvider` + the real `PaneSurfaceProvider`.
       - Plugins:
+        - **`back-claim`** — Back claims: useClaimBack(active, onBack) — while active, the next press of Back (Android's system Back, the browser's Back) runs onBack instead of navigating, the way an Android app closes its sheet or leaves selection mode first. A claim holds one same-URL sentinel history entry on top; the pane router's popstate asks backClaims().interceptPopState() first, and its writes go through routeWrite (a push over a sentinel replaces it). A sentinel left by a claim closed otherwise (✕, Escape) is never unwound with history.back(): the next push replaces it, and a press that only crosses it is skipped on through. A background tab's claims never count (setTabGate, installed by the tabs layer). A leaf, so ui-kit's sheets and multi-select reach it without importing pane.
+          - Web:
+            - Uses:
+              - `primitives/latest-ref.useLatestRef`
+              - `primitives/scope/surface-id.useSurfaceTabId`
+            - Exports (types):
+              - `BackClaims`
+              - `HistoryMode`
+            - Exports (values):
+              - `BACK_CLAIM_MARK`
+              - `backClaims`
+              - `useClaimBack`
+          - Cross-plugin:
+            - Imported by:
+              - `apps-core/tabs`
+              - `primitives/css/ui-kit`
+              - `primitives/multi-select`
+              - `primitives/pane`
+          - Exemptions:
+            - Exempts itself from: `apps-core/no-raw-history-nav` — `web/internal/back-claims.ts` (sanctioned)
         - **`route-prefix`** — Route prefixes: a leading address-bar segment owned by a surface mode rather than an app (the desktop's /desktop, written before the focused window's URL). The known prefixes every read strips (splitRoutePrefix, used by pane's currentRoutePath) and the active prefix the current mode writes (withActiveRoutePrefix, used by the shell history adapter and openInBrowserTab). Also the address root (setAddressRoot, from the composition's homeAtRoot): the base path of the app a released composition serves at / — put back by every read, dropped by every write (core: addressPathOf / routePathOf, the pure mapping every side shares). A leaf, so both the pane primitive and link-gesture read it.
           - Cross-plugin:
             - Imported by:
@@ -63523,6 +63550,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `media/player`
               - `primitives/app-shell`
               - `primitives/pane`
+              - `primitives/pane/back-claim`
               - `primitives/shortcuts`
           - Web:
             - Exports (values):

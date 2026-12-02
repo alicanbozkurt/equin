@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { backClaims } from "@plugins/primitives/plugins/pane/plugins/back-claim/web";
 import { forgetKeepScope } from "@plugins/primitives/plugins/kept-state/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import {
@@ -27,6 +28,7 @@ import {
   TabSetStoreContext,
   type AppNavigator,
   type HistoryMode,
+  type PaneHistoryState,
   type ParsedRoute,
   type PaneSlot,
   type PaneStore,
@@ -1552,8 +1554,10 @@ export function TabsProvider({
         // tab just closed. With nothing focused the entry carries no tab.
         adapterRef.current?.commit({
           url: "/",
-          state: { route: [] },
-          mode: "replace",
+          ...backClaims().routeWrite<PaneHistoryState>({
+            state: { route: [] },
+            mode: "replace",
+          }),
         });
         persist();
         return;
@@ -1805,13 +1809,27 @@ export function TabsProvider({
       // resolve scheme-relative (`http://agents/c/x`) and throw SecurityError,
       // bricking boot. The canonical form also re-writes the address bar in
       // place, so a slash-mangled deep link self-heals into a working one.
+      // Through `routeWrite`: a reload on a Back-claim sentinel keeps it one.
       adapter.commit({
         url: currentRoutePath(),
-        state: serializePaneState(focused.store),
-        mode: "replace",
+        ...backClaims().routeWrite({
+          state: serializePaneState(focused.store),
+          mode: "replace",
+        }),
       });
     }
-    return uninstallAdapter;
+    // A background tab of this set stays mounted, its selection with it:
+    // only the focused tab's sheets and modes claim Back (an embedded tab
+    // set's ids are not ours, and count).
+    const uninstallFocus = backClaims().setTabGate(
+      (tabId) =>
+        tabId === focusedRef.current ||
+        !tabsRef.current.some((t) => t.tabId === tabId),
+    );
+    return () => {
+      uninstallFocus();
+      uninstallAdapter();
+    };
   }, [
     refocusForRestore,
     rebuildTabApp,

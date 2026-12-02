@@ -18,6 +18,7 @@ import { forgetKeepScope } from "@plugins/primitives/plugins/kept-state/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { defineInstallSink } from "@plugins/primitives/plugins/scope/plugins/install-sink/web";
 import { splitRoutePrefix } from "@plugins/primitives/plugins/pane/plugins/route-prefix/web";
+import { backClaims } from "@plugins/primitives/plugins/pane/plugins/back-claim/web";
 import {
   embedTailStarts,
   fillSegment,
@@ -55,6 +56,7 @@ import {
   liveStoreAccessorSink,
   type HistoryMode,
   type HistoryWrite,
+  type PaneHistoryState,
   type SerializedSlot,
 } from "./history-sink";
 import {
@@ -1492,13 +1494,18 @@ function createPaneStore(opts: { live: boolean } = { live: false }): PaneStore {
     // writes `{ route }` verbatim; the shell adapter stamps `{ tabId, appId }`
     // into the entry so back/forward restores the full snapshot. Either way it
     // announces `shell:navigate` (never a synthetic popstate).
+    // An open sheet or mode may hold a Back-claim sentinel on top: a push
+    // takes its place, a replace keeps its marker (`back-claim`).
+    const state: PaneHistoryState =
+      currentIndex === NO_PARAMS
+        ? { route: serialized }
+        : { route: serialized, index: currentIndex };
     historySink.peek().commit({
       url: fullUrl,
-      state:
-        currentIndex === NO_PARAMS
-          ? { route: serialized }
-          : { route: serialized, index: currentIndex },
-      mode: replace ? "replace" : "push",
+      ...backClaims().routeWrite({
+        state,
+        mode: replace ? "replace" : "push",
+      }),
     });
   }
 
@@ -1559,8 +1566,10 @@ function createPaneStore(opts: { live: boolean } = { live: false }): PaneStore {
     if (store.live) {
       historySink.peek().commit({
         url: applyBasePath("/" + rawPath),
-        state: { pending: rawPath },
-        mode: replace ? "replace" : "push",
+        ...backClaims().routeWrite<PaneHistoryState>({
+          state: { pending: rawPath },
+          mode: replace ? "replace" : "push",
+        }),
       });
     } else {
       // No history round-trip will re-parse it: resolve the path now when a
@@ -2025,6 +2034,9 @@ if (typeof window !== "undefined") {
   // has nothing to restore to.
   liveStoreAccessorSink.install(() => liveStoreSink.peek());
   window.addEventListener("popstate", () => {
+    // An open sheet or mode claims Back first (`back-claim`): its press, or a
+    // skip over a stale claim sentinel, is no navigation to restore.
+    if (backClaims().interceptPopState()) return;
     historySink.peek().restore();
   });
 }
@@ -3955,7 +3967,8 @@ function makePaneObject(
   }
 
   function back(): void {
-    if (typeof window !== "undefined") window.history.back();
+    // A visible Back control navigates, past a Back claim's sentinel.
+    if (typeof window !== "undefined") backClaims().navigateBack();
   }
 
   function forward(): void {

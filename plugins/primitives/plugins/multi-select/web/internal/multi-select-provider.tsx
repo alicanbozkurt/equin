@@ -17,6 +17,8 @@ import {
   type KeptSelection,
 } from "./multi-select-context";
 import { SelectionSlotProvider } from "./selection-slot";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { useClaimBack } from "@plugins/primitives/plugins/pane/plugins/back-claim/web";
 
 export type MultiSelectProviderProps = {
   /**
@@ -83,6 +85,12 @@ function KeptMultiSelect({
       return;
     setKept({ selected: [...selectedIds], anchor: anchorId });
   }, [selectedIds, anchorId, restoring, kept, setKept]);
+
+  // Touch selection mode is a mode, as on Android: Back leaves it (clears
+  // the selection) before it navigates. With a mouse the checkboxes are the
+  // selection, no mode, and Back navigates.
+  const touch = useIsTouch();
+  useClaimBack(touch && state.isActive, () => dispatch({ type: "CLEAR_ALL" }));
 
   const ctxValue = useMemo(() => ({ state, dispatch }), [state]);
 

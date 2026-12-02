@@ -776,6 +776,7 @@ export const browserHost = {
     "primitives.overlay.surface-overlay",
     "primitives.overlay.tooltip",
     "primitives.pane",
+    "primitives.pane.back-claim",
     "primitives.pane.route-prefix",
     "primitives.path-bar",
     "primitives.path-bar.folder-places",

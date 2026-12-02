@@ -59,7 +59,8 @@ Checkbox multi-select over one ordered list of ids.
     thumb reaches it, it takes no layout room, and a list's top is its
     pane's toolbar, which the list does not own.
   - **Selection mode takes every tap in the row** (the disclosure, the title):
-    a tap toggles, as in a phone's own lists. ✕ or Escape leaves it.
+    a tap toggles, as in a phone's own lists. ✕, Escape or Back (Android's
+    system Back, the browser's — `pane/back-claim`) leaves it.
   - **The hold selects at rest and drags in selection mode.** Out of
     selection mode the item owns its hold (gestures' `holdOwnerProps`,
     spread with the rest of `useTouchSelection`), so sortable-list's touch
@@ -88,6 +89,7 @@ Checkbox multi-select over one ordered list of ids.
     - `primitives/icon-button.IconButton`
     - `primitives/kept-state.defineKept`
     - `primitives/kept-state.useKept`
+    - `primitives/pane/back-claim.useClaimBack`
     - `primitives/row-actions.RowActionsRelay`
     - `primitives/shortcuts.useSurfaceShortcuts`
     - `ui/icons.Icon`

@@ -13,6 +13,7 @@
     - `debug/phone-audit`
     - `phone-window`
     - `primitives/dom/viewport-insets`
+    - `primitives/pane/back-claim`
     - `primitives/row-actions`
     - `shell/global-action-bar`
 - Core:

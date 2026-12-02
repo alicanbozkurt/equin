@@ -32,6 +32,7 @@ once per surface by `TabSurface`.
     - `media/player`
     - `primitives/app-shell`
     - `primitives/pane`
+    - `primitives/pane/back-claim`
     - `primitives/shortcuts`
 - Web:
   - Exports (values):
