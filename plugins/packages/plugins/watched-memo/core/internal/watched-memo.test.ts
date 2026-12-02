@@ -5,6 +5,7 @@ import {
   installLeaseContextRuntime,
   type LeaseScope,
 } from "@plugins/packages/plugins/semaphore/core";
+import { installAsyncContextRuntime } from "@plugins/infra/plugins/runtime-profiler/core";
 import type { LeaseRecord } from "./watched-memo";
 import { createWatchedMemo } from "./watched-memo";
 
@@ -824,5 +825,53 @@ describe("createWatchedMemo — leases across a restart", () => {
   test("restore without linger throws", async () => {
     const { memo } = world();
     expect(memo.restoreLeases([])).rejects.toThrow("needs `linger`");
+  });
+});
+
+describe("createWatchedMemo — a pass is the watch's own work", () => {
+  // What the caller that opened or triggered the watch holds in its async
+  // context (a warm-up's heavy-read slot, a read's gate lease).
+  const caller = new AsyncLocalStorage<string>();
+  // The root context, as the server installs it: a snapshot taken outside
+  // every caller.
+  const inRoot = AsyncLocalStorage.snapshot();
+  beforeAll(() => {
+    installAsyncContextRuntime({
+      root: (fn) => inRoot(fn),
+      capture: () => AsyncLocalStorage.snapshot(),
+    });
+  });
+  afterAll(() => {
+    installAsyncContextRuntime({
+      root: (fn) => fn(),
+      capture: () => (fn) => fn(),
+    });
+  });
+
+  test("no pass runs in the context of the caller that opened or triggered it", async () => {
+    const seen: (string | undefined)[] = [];
+    let trigger!: () => void;
+    const memo = createWatchedMemo<string, string>({
+      name: "ctx",
+      facts: async () => "f",
+      signatureOf: async () => "s",
+      compute: async () => {
+        seen.push(caller.getStore());
+        return "v";
+      },
+      changes: async (_key, t) => {
+        trigger = () => t();
+        return () => {};
+      },
+    });
+    // Opened inside a caller (restoreLeases in a warm-up's slot): pass 1.
+    const stop = await caller.run("warm-up", () => memo.watch("k", () => {}));
+    await memo.get("k");
+    // Triggered inside another caller: pass 2.
+    caller.run("reader", () => trigger());
+    await settle();
+    await memo.get("k");
+    stop();
+    expect(seen).toEqual([undefined, undefined]);
   });
 });

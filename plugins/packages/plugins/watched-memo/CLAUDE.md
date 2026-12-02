@@ -22,6 +22,13 @@ into one trailing pass), `refcount-hub` (one change source per key) and
   status` and the diff, 0.7–2.5 s). A reader whose pass 1 ends with no value
   (it failed, or the entry closed before it started) takes the probe path,
   marked `memo-opening-failed:<name>` / `memo-opening-closed:<name>`.
+- **A pass is its own root entry** (the coalescer's `rootEntry`, labelled
+  `passLabel`): it runs outside the async context of whoever opened or
+  triggered the watch, so it holds nothing that caller held. Nested in the
+  caller, a pass inherited a warm-up's heavy-read slot (reentrant by context)
+  even after the warm-up returned: on main 2026-12-02 the edited-files lease
+  restore ran 8 `git diff`s at once with no slot, 2.0–3.5 s each, beside a
+  person's open (report-1796059415-fonzx5). Each pass takes its own slots.
 - **Every pass computes** — no skip on an equal signature: a write read
   mid-pass and then undone puts the signature back while the value still
   shows it.
@@ -93,7 +100,6 @@ User: `conversations/conversation-view/code` (`edited-files`).
   - Uses:
     - `infra/runtime-profiler.beginWait`
     - `infra/runtime-profiler.markWait`
-    - `infra/runtime-profiler.runTracked`
     - `packages/coalesce.createKeyedCoalescer`
     - `packages/deadline.wallNow`
     - `packages/inflight.createInflight`

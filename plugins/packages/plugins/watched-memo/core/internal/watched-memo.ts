@@ -5,7 +5,6 @@ import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import {
   beginWait,
   markWait,
-  runTracked,
 } from "@plugins/infra/plugins/runtime-profiler/core";
 
 /**
@@ -235,9 +234,19 @@ export function createWatchedMemo<T, F, N = never>(
   const cache = new Map<string, { signature: string; value: T }>();
   const inflight = createInflight(`watched-memo:${name}`);
 
+  // A pass is the WATCH's work, never its triggering caller's: each runs as
+  // its own root entry, outside every caller's async context. Nested in the
+  // caller (a plain `runTracked`), a pass inherited whatever that caller held
+  // — a warm-up's heavy-read slot (`withHeavyReadSlot` is reentrant by async
+  // context), a live read's gate lease — and kept it after the caller let
+  // go: on main 2026-12-02 the edited-files lease restore (a warm-up)
+  // started 7 passes whose diffs all took the reentrant fast path, so 8
+  // `git diff`s ran at once with no slot, 2.0–3.5 s each, and the person's
+  // own ~60 ms diff took 2.5 s among them (report-1796059415-fonzx5).
   const passes = createKeyedCoalescer<Entry<T, F>, PassCause<N>>({
     name: `memo-pass:${name}`,
-    run: (entry, causes) => runTracked(passLabel, () => pass(entry, causes)),
+    run: (entry, causes) => pass(entry, causes),
+    rootEntry: passLabel,
   });
 
   function settleFirst(entry: Entry<T, F>, outcome: FirstOutcome<T>): void {

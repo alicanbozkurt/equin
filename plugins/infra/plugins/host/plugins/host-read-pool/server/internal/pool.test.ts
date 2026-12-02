@@ -56,3 +56,50 @@ test("nested withHeavyReadSlot is reentrant — a saturated local gate cannot de
   await outers;
   expect(nestedRanWhileSaturated).toBe(true);
 });
+
+// Regression: the reentrant fast path holds only while the slot does. Work a
+// holder starts and leaves running (a watch's pass, a timer) keeps the async
+// context after the holder returns; on main 2026-12-02 a warm-up's restored
+// watches ran 8 `git diff`s at once that way, with no slot at all
+// (report-1796059415-fonzx5). Such work must queue at the gate like any other.
+test("work started inside a holder that runs after its release queues at the gate", async () => {
+  const local = heavyReadLocalSlotCount();
+  let fireDetached!: () => void;
+  const detachedGo = new Promise<void>((r) => (fireDetached = r));
+  let detachedRan = false;
+  let detached!: Promise<void>;
+
+  await withHeavyReadSlot(async () => {
+    // Started inside the holder, not awaited by it.
+    detached = (async () => {
+      await detachedGo;
+      await withHeavyReadSlot(async () => {
+        detachedRan = true;
+      });
+    })();
+  });
+
+  // The holder has released. Fill every local slot.
+  let entered = 0;
+  let releaseOthers!: () => void;
+  const hold = new Promise<void>((r) => (releaseOthers = r));
+  const others = Promise.all(
+    Array.from({ length: local }, () =>
+      withHeavyReadSlot(async () => {
+        entered++;
+        await hold;
+      }),
+    ),
+  );
+  while (entered < local) await sleep(5);
+
+  fireDetached();
+  await sleep(100);
+  const ranWhileSaturated = detachedRan;
+
+  releaseOthers();
+  await others;
+  await detached;
+  expect(ranWhileSaturated).toBe(false);
+  expect(detachedRan).toBe(true);
+});

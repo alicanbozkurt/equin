@@ -64,7 +64,14 @@ registerGateGauge("heavy-read-local", () => perWorktreeGate().stats());
 // acquire is the SAME job, so admitting it consumes nothing extra — and makes
 // the whole deadlock class structurally impossible for any present or future
 // caller composition.
-const holdingSlot = new AsyncLocalStorage<true>();
+//
+// The holding is LIVE: it ends when the slot is released. Async context
+// outlives the call that set it — a watch, timer or memo pass started inside
+// the holder keeps the store after the holder returns — and a stale "holding"
+// let such detached work skip the gate entirely, holding no slot at all
+// (main 2026-12-02: a warm-up's restored watches ran 8 `git diff`s at once,
+// report-1796059415-fonzx5). Work running after the release acquires.
+const holdingSlot = new AsyncLocalStorage<{ held: boolean }>();
 
 /**
  * Admit `fn` to the two-tier heavy-read gate.
@@ -97,7 +104,7 @@ export function withHeavyReadSlot<T>(
   // above covers this path too — an abort must be observed even where there is no
   // gate to wait on, so that a reentrant caller cannot be the one place a
   // cancelled read still runs.
-  if (holdingSlot.getStore()) return fn();
+  if (holdingSlot.getStore()?.held === true) return fn();
   // Two-tier gate: the local per-worktree semaphore wraps OUTSIDE the host-wide
   // flock gate. It bounds how many heavy ops *this* backend can have parked in
   // the shared flock queue at once, so under a cross-worktree storm one worktree
@@ -123,7 +130,17 @@ export function withHeavyReadSlot<T>(
     // auto-registers the true host-wide occupancy gauge, so there is no local
     // held-count to bracket here; we only mark this async context as holding a
     // slot so a reentrant acquire runs its body directly (the fast path above).
-    return pool.run(() => holdingSlot.run(true, fn), { signal });
+    return pool.run(
+      async () => {
+        const holding = { held: true };
+        try {
+          return await holdingSlot.run(holding, fn);
+        } finally {
+          holding.held = false;
+        }
+      },
+      { signal },
+    );
   }, gateWaitHooks("heavy-read-local"));
 }
 
