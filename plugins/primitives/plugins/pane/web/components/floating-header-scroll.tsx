@@ -5,6 +5,13 @@ import { useInView } from "@plugins/primitives/plugins/dom/plugins/in-view/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { PaneScroll } from "./pane-scroll";
+import "./floating-header.css";
+
+/**
+ * The class a floating header's own rule wears (`PaneChrome`'s header row):
+ * drawn only once the page runs under the bar, with the mask (below).
+ */
+export const FLOATING_HEADER_RULE = "floating-header-rule";
 
 /**
  * The pane's one scroll with its header floating over the top of it — the body
@@ -12,13 +19,20 @@ import { PaneScroll } from "./pane-scroll";
  *
  * The header is the scroll's first child, pinned to its top edge, so the page
  * can run up behind it. It is see-through while the body sits at its top and
- * masks what scrolls under it once anything does: `header(atTop)` is told
- * which, so the bar can drop its rule while there is nothing to separate.
+ * masks what scrolls under it once anything does; its rule
+ * ({@link FLOATING_HEADER_RULE}) comes and goes with the mask.
  *
- * "At the top" is read from a zero-height marker at the head of the scrolled
- * content, watched against the scroll itself: it is in view exactly while the
- * scroll offset is zero. An observer, not a scroll listener — it delivers only
- * when the answer changes.
+ * Both are read off the scroll offset itself, by a scroll-driven animation
+ * (`floating-header.css`): they fade in over the first pixels scrolled and are
+ * painted in the very frame the page moves, in either direction. A state
+ * flipped by a scroll observer lands a frame or more after the scroll it
+ * answers: a fast flick down showed the page through a still-clear bar for a
+ * frame (the Tips page's bulb over the nav), and a flick back up left the bar
+ * dark over the page's glow while the overscroll bounce pulled the page down.
+ *
+ * An engine without scroll timelines keeps the observer: a zero-height marker
+ * at the head of the scrolled content, in view exactly while the offset is
+ * zero, stamps `data-at-top` on the bar, which the stylesheet's fallback reads.
  *
  * `theme` is the theme scope the header wears, which the page may change as it
  * scrolls (the website's iceberg: the sky's ink over the sky, the sea's once
@@ -43,7 +57,7 @@ export function FloatingHeaderScroll({
   glass = false,
   children,
 }: {
-  header: (atTop: boolean) => ReactNode;
+  header: ReactNode;
   /** The theme scope the header wears (`PaneChrome headerTheme`). */
   theme?: string;
   /** Frost the mask instead of painting it opaque (`PaneChrome headerGlass`). */
@@ -52,8 +66,8 @@ export function FloatingHeaderScroll({
 }) {
   const scrollRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
-  // Every scroll opens at its top, and the first delivery confirms or corrects
-  // it within a frame.
+  // For the stylesheet's fallback only. Every scroll opens at its top, and the
+  // first delivery confirms or corrects it within a frame.
   const [atTop, setAtTop] = useState(true);
   useInView(topRef, (entry) => setAtTop(entry.isIntersecting), {
     root: scrollRef,
@@ -62,22 +76,16 @@ export function FloatingHeaderScroll({
   const bar = (
     <Sticky
       ref={barRef}
-      mask={atTop ? false : glass ? "glass" : true}
+      mask={glass ? "glass" : true}
+      data-at-top={atTop ? "" : undefined}
       className={cn(
-        // The mask fades in as content goes under the bar, but is gone the
-        // frame the scroll is back at its top: a fast flick lands there and the
-        // overscroll bounce pulls the page down at once, and a mask still
-        // fading out (0.15 s, after the marker's delivery) cut the page's
-        // picture off under a dark bar for the length of the bounce. A
-        // transition plays from the state it ENDS in, so it is on only while
-        // masked.
-        !atTop && "transition-colors",
+        "floating-header",
         // the bar masks with the background of the theme it wears, which the
         // boundary around it re-themes but (painting nothing) does not publish
         theme !== undefined && "[--chrome-mask:var(--background)]",
       )}
     >
-      {header(atTop)}
+      {header}
     </Sticky>
   );
   return (

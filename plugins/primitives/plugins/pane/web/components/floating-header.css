@@ -1,0 +1,47 @@
+/* A floating header (`FloatingHeaderScroll`): clear while the page rests at
+ * its top, masked with its rule once the page runs under it.
+ *
+ * The bar always wears its mask (`Sticky mask`) and its rule; what is animated
+ * is the way IN from clear, on the nearest scroller's block axis — the pane's
+ * own scroll. A keyframe with no `to` ends on the element's own style, so the
+ * mask stays whatever `Sticky` paints (opaque, glass) and the rule whatever
+ * the bar draws. The first 24px scrolled run under the bar as the page's own
+ * top margin, so the fade crosses nothing yet; past them it is fully masked,
+ * in the same frame as the scroll, however fast it went. */
+@supports (animation-timeline: scroll()) {
+  .floating-header,
+  .floating-header .floating-header-rule {
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0px 24px;
+  }
+  .floating-header {
+    animation-name: floating-header-in;
+  }
+  .floating-header .floating-header-rule {
+    animation-name: floating-header-rule-in;
+  }
+}
+@keyframes floating-header-in {
+  from {
+    background-color: transparent;
+    backdrop-filter: none;
+  }
+}
+@keyframes floating-header-rule-in {
+  from {
+    border-bottom-color: transparent;
+  }
+}
+
+/* No scroll timelines: the scroll observer's answer, a frame late. */
+@supports not (animation-timeline: scroll()) {
+  .floating-header[data-at-top] {
+    background-color: transparent;
+    backdrop-filter: none;
+  }
+  .floating-header[data-at-top] .floating-header-rule {
+    border-bottom-color: transparent;
+  }
+}

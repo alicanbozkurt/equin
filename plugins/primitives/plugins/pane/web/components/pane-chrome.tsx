@@ -28,7 +28,10 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { hoverRevealGroup } from "@plugins/primitives/plugins/hover-reveal/web";
 import { PaneScroll } from "./pane-scroll";
-import { FloatingHeaderScroll } from "./floating-header-scroll";
+import {
+  FloatingHeaderScroll,
+  FLOATING_HEADER_RULE,
+} from "./floating-header-scroll";
 import { PaneIconAction } from "./pane-icon-action";
 import { PromoteControl, type PaneExpandAction } from "./promote-control";
 import { PaneHeaderCell, type PaneHeaderItem } from "./pane-header-item";
@@ -393,10 +396,10 @@ export function PaneChrome({
   );
   const reserveEnd = useReservesFloatingBar();
   const { surfaceControl, back, lead } = usePaneLead(pane, presentation);
-  // `atTop` is only ever true for a floating header resting over the top of the
-  // body — nothing below it to separate, so the rule goes. It goes at once and
-  // only comes back with a fade (`FloatingHeaderScroll`'s mask, the same way).
-  const header = (atTop: boolean) => (
+  // A floating header's rule is drawn only once the page runs under it — read
+  // off the scroll itself by `FloatingHeaderScroll`'s stylesheet, through the
+  // rule class (nothing to separate while the body rests at its top).
+  const header = (
     <Bar
       tier="pane"
       endSafeArea={reserveEnd}
@@ -406,8 +409,7 @@ export function PaneChrome({
       className={cn(
         hoverRevealGroup,
         layoutCtx?.dragHandleProps && "cursor-grab active:cursor-grabbing",
-        floatingHeader && !atTop && "transition-colors",
-        atTop && "border-transparent",
+        floatingHeader && FLOATING_HEADER_RULE,
       )}
       onDoubleClick={onHeaderDoubleClick}
       {...layoutCtx?.dragHandleProps}
@@ -536,7 +538,7 @@ export function PaneChrome({
         "h-full",
         contentInset ? CONTENT_INSET_ROOT : PANE_EDGE_ROOT,
       )}
-      header={floatingHeader ? undefined : header(false)}
+      header={floatingHeader ? undefined : header}
       // The pane body owns exactly one scroll, expressed via the shared
       // `PaneScroll` scaffold (`<Scroll axis="y" fill h-full>`) instead of
       // Column's managed `Scroll` body — identical scrolling, one sanctioned
