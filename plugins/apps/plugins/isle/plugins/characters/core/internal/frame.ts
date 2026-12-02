@@ -45,7 +45,7 @@ export const TURN_SECONDS = 0.12;
 
 export type CharacterView = View;
 
-/** The facing reduced to what is drawn: a view, mirrored when it points left. */
+/** The facing reduced to what is drawn: one of eight headings — a view, mirrored when it points left. */
 export interface ViewFlip {
   readonly view: CharacterView;
   readonly flip: boolean;
@@ -80,7 +80,7 @@ export interface CharacterPose {
   /** Walk: 0..WALK_FRAMES-1. Idle: 0..IDLE_FRAMES-1. */
   readonly frame: number;
   readonly blink: boolean;
-  /** -1 / 0 / 1: where the eyes look (front and back views only). */
+  /** -1 / 0 / 1: where the eyes look (front and back views only: turned, they look where they head). */
   readonly gaze: number;
 }
 
@@ -99,11 +99,17 @@ export interface CharacterFrame {
   readonly from: CharacterLayer | null;
 }
 
+/** tan 22.5°: each of the eight headings a view is drawn for owns the 45° around it. */
+const EIGHTH = Math.SQRT2 - 1;
+
 export function viewOf(facing: number): ViewFlip {
   const c = Math.cos(facing);
   const s = Math.sin(facing);
-  if (Math.abs(c) >= Math.abs(s) * 0.85) return { view: "side", flip: c < 0 };
-  return { view: s > 0 ? "front" : "back", flip: false };
+  const ac = Math.abs(c);
+  const as = Math.abs(s);
+  if (as <= ac * EIGHTH) return { view: "side", flip: c < 0 };
+  if (ac <= as * EIGHTH) return { view: s > 0 ? "front" : "back", flip: false };
+  return { view: s > 0 ? "frontSide" : "backSide", flip: c < 0 };
 }
 
 const DEFAULT_FACING = Math.PI / 2;
@@ -147,7 +153,7 @@ export function characterFrame(s: CharacterState): CharacterFrame {
       mode: "idle",
       frame,
       blink,
-      gaze: view === "side" ? 0 : gaze,
+      gaze: view === "front" || view === "back" ? gaze : 0,
     });
   }
   const to: CharacterLayer = { pose: pick(v.view), flip: v.flip, alpha: 1 };

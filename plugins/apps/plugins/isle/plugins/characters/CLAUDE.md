@@ -7,12 +7,12 @@ Two halves, so a renderer can cache:
 
 - **Decide** — `characterFrame(state)` is pure and deterministic. From a `CharacterState` (look, facing,
   walking, clock `t`, `phase` = px walked) it returns which pose(s) to show: a `CharacterPose`
-  (`look`, `view` front/back/side, `mode` walk/idle, `frame`, `blink`, `gaze`), whether to mirror it,
+  (`look`, `view` front/back/side/frontSide/backSide, `mode` walk/idle, `frame`, `blink`, `gaze`), whether to mirror it,
   and while the view is changing a second, fading pose (`from`, alpha 1-k) under the new one (`to`, alpha k, over
   `TURN_SECONDS`). The turn needs memory of the last view: `createTurnTracker().observe(look, facing, t)`
   returns the `TurnMemory` to pass back as `state.turn`.
 - **Paint** — `paintCharacterPose(g, pose)` draws one pose with the feet at the origin, in world px
-  (typed against buildings' `Ctx2D`). The caller scales it and mirrors left-facing side views.
+  (typed against buildings' `Ctx2D`). The caller scales it and mirrors the views that point left (`flip`).
   `paintCharacterShadow(g, look)` is the ground shadow, drawn in the world, not in the sprite.
 
 `poseKey(pose)` is the stable cache key (mirroring excluded). `CHARACTER_BOX` (`{w,h,ox,oy}`, origin =
@@ -29,6 +29,13 @@ leg's reach toward the viewer as a shift down the screen (`DEPTH` in `figure.ts`
 so the feet visibly step; seen from behind, the arms are painted under the torso. The side walk is the
 prototype's and the user likes it as it is: a foot-placed (IK) gait and a jog were tried and rejected
 (2026-12: "walking looks weird", "running makes the vibe less chill").
+
+**Diagonals.** `viewOf` reduces a facing to one of eight headings: the three-quarter views `frontSide` and
+`backSide` (drawn heading right, mirrored for left) own the 45° around each diagonal. They are the front and
+back figure turned a quarter (`quarter` in `figure.ts`): a little narrower, the legs' and arms' reach drawn
+across the screen as well as down or up it (`QUARTER_ACROSS` / `QUARTER_DEPTH`), the toes along the heading,
+the face toward it. Before, a diagonal showed the profile and slid: its legs stepped sideways only while the
+figure climbed the screen as fast as it crossed it.
 
 **The werewolf** (`werewolf.ts`) is one more figure in the same ink and cel shading, painted live (no sprite
 cache: it is one creature, always moving): `paintWerewolf(g, { pace, phase, howl, t })` facing right with

@@ -55,9 +55,15 @@ export function frontHead(
   G: Gait,
   pose: FigurePose,
   back: boolean,
+  /** Turned a quarter to the right (the three-quarter views): the face sits toward that side. */
+  quarter = false,
 ): void {
   const [x, y] = c;
   const lagY = G.hairLag * 0.3;
+  // the features' shift toward the heading; from behind, the hair's shift away from it, which
+  // leaves a sliver of cheek on the heading's side
+  const fx = quarter && !back ? 1 : 0;
+  const bx = quarter && back ? -0.9 : 0;
   // hair behind the head
   if (L.hairStyle === "curly")
     part(
@@ -74,11 +80,14 @@ export function frontHead(
       { off: 0.9 },
     );
   // ears + face (from behind, the ears peek out either side of the hair)
-  for (const s of [-1, 1])
-      part(g, ell(x + s * (hr - 0.1), y + 0.6, 0.8, 1.15), mix(L.skin, -0.06), {
-        off: 0.3,
-        lw: 0.5,
-      });
+  // (turned a quarter, only the ear on the near side shows)
+  for (const s of [-1, 1]) {
+    if (quarter && s === (back ? -1 : 1)) continue;
+    part(g, ell(x + s * (hr - 0.1), y + 0.6, 0.8, 1.15), mix(L.skin, -0.06), {
+      off: 0.3,
+      lw: 0.5,
+    });
+  }
   const face = smooth([
     [x - hr, y - 0.8],
     [x - hr * 0.95, y - hy * 0.85],
@@ -94,8 +103,8 @@ export function frontHead(
     eyes(
       g,
       [
-        [x - 1.45, y + 0.15],
-        [x + 1.45, y + 0.15],
+        [x - 1.45 + fx, y + 0.15],
+        [x + (quarter ? 1.2 : 1.45) + fx, y + 0.15],
       ],
       pose,
       back,
@@ -103,19 +112,19 @@ export function frontHead(
     g.strokeStyle = "rgba(120,70,50,.6)";
     g.lineWidth = 0.4;
     g.beginPath();
-    g.moveTo(x + 0.2, y + 0.6);
-    g.quadraticCurveTo(x + 0.6, y + 1.7, x - 0.1, y + 1.9);
+    g.moveTo(x + 0.2 + fx, y + 0.6);
+    g.quadraticCurveTo(x + 0.6 + fx * 1.5, y + 1.7, x - 0.1 + fx, y + 1.9);
     g.stroke();
     g.strokeStyle = "rgba(90,40,30,.75)";
     g.lineWidth = 0.45;
     g.beginPath();
-    g.moveTo(x - 0.8, y + 2.85);
-    g.quadraticCurveTo(x, y + 3.15, x + 0.8, y + 2.8);
+    g.moveTo(x - 0.8 + fx, y + 2.85);
+    g.quadraticCurveTo(x + fx, y + 3.15, x + 0.8 + fx, y + 2.8);
     g.stroke();
     g.fillStyle = "rgba(220,110,90,.18)";
     for (const s of [-1, 1]) {
       g.beginPath();
-      g.ellipse(x + s * 2.2, y + 1.8, 0.9, 0.6, 0, 0, TAU);
+      g.ellipse(x + s * 2.2 + fx * 0.6, y + 1.8, 0.9, 0.6, 0, 0, TAU);
       g.fill();
     }
     if (L.beard)
@@ -137,7 +146,7 @@ export function frontHead(
   // hair on top
   const H = L.hair;
   if (back) {
-    backOfHead(g, L, c, hr, hy, lagY);
+    backOfHead(g, L, [x + bx, y], hr, hy, lagY);
     if (L.hairStyle !== "curly") return;
   }
   if (L.hairStyle === "curly") {

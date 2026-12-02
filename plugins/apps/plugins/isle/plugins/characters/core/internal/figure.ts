@@ -1,4 +1,5 @@
-// One figure: the skeletal body in a view (front / back / side), hip-up from a ground line at y = 0.
+// One figure: the skeletal body in a view (front / back / side, and the two three-quarter views
+// between them), hip-up from a ground line at y = 0.
 
 import type { Ctx2D } from "@plugins/apps/plugins/isle/plugins/buildings/core";
 import { mix } from "./colour";
@@ -32,7 +33,25 @@ const DEPTH = 0.4;
 /** How much of the knee bend the front and back views draw. */
 const KNEE_SHOWN = 0.68;
 
-export type View = "front" | "back" | "side";
+/**
+ * The three-quarter views (walking diagonally, drawn heading right; the caller mirrors them for
+ * left): the front or back figure, a little narrower, whose legs and arms reach along the heading —
+ * across the screen as well as down or up it. Shown the profile instead, someone going up and left
+ * slid: its legs stepped sideways only while it climbed the screen as fast as it crossed it.
+ *
+ * How much of a reach along a diagonal heading shows across the screen: the share of a px of
+ * ground that is travel across the screen there (cos 45° / groundDistance of the diagonal), so the
+ * planted foot keeps to its ground as it does in the side view.
+ */
+const QUARTER_ACROSS = 0.66;
+/** The same down (or up) the screen, as a share of what the front and back views show (DEPTH). */
+const QUARTER_DEPTH = 0.75;
+/** How much of the knee bend a three-quarter view draws: between the side view's whole and KNEE_SHOWN. */
+const QUARTER_KNEE = 0.84;
+/** How wide hips and shoulders are, turned a quarter. */
+const QUARTER_WIDTH = 0.84;
+
+export type View = "front" | "back" | "side" | "frontSide" | "backSide";
 
 function basket(g: Ctx2D, x: number, y: number, lag: number): void {
   g.save();
@@ -99,7 +118,16 @@ export function figure(g: Ctx2D, L: Look, view: View, pose: FigurePose): void {
     hy: 4.4 * L.head,
   };
   if (view === "side") sideFigure(g, L, pose, G, d);
-  else frontFigure(g, L, view === "back", pose, G, d);
+  else
+    frontFigure(
+      g,
+      L,
+      view === "back" || view === "backSide",
+      view === "frontSide" || view === "backSide",
+      pose,
+      G,
+      d,
+    );
 }
 
 function sideFigure(
@@ -410,6 +438,8 @@ function frontFigure(
   g: Ctx2D,
   L: Look,
   back: boolean,
+  /** A three-quarter view: heading right as well as toward (or away from) the viewer. */
+  quarter: boolean,
   pose: FigurePose,
   G: Gait,
   d: Dims,
@@ -417,8 +447,14 @@ function frontFigure(
   const { h, w, T, S, U, F, torso, neck, hr, hy } = d;
   const skin = L.skin;
   const dirSign = back ? -1 : 1;
-  const hipW = 2.9 * w;
-  const shW = 4.9 * w;
+  const across = quarter ? QUARTER_ACROSS : 0;
+  const depth = (quarter ? DEPTH * QUARTER_DEPTH : DEPTH) * dirSign;
+  // the arms swing less wide than the legs step: at the legs' share the elbows stuck out
+  const armAcross = across * 0.7;
+  const kneeShown = quarter ? QUARTER_KNEE : KNEE_SHOWN;
+  const turned = quarter ? QUARTER_WIDTH : 1;
+  const hipW = 2.9 * w * turned;
+  const shW = 4.9 * w * turned;
   // swinging toward the viewer reads as a shorter leg, a lifted knee and a foot further down
   const legsFB = G.legs.map((l, i) => {
     const kx = (i ? 1 : -1) * hipW * 0.9;
@@ -427,16 +463,19 @@ function frontFigure(
     // seen end-on, the whole knee bend lifts the foot to the other shin, which reads as a run
     // (the side view shows the same bend as a foot trailing behind); half of it, and the foot
     // hardly left the ground — the walk up or down the screen read as a slide
-    const sa = l.th - l.kn * KNEE_SHOWN;
+    const sa = l.th - l.kn * kneeShown;
     const ax = kx * 1.02;
     const ay = ky + Math.cos(sa) * S;
     const az = kz + Math.sin(sa) * S;
     return {
       kx,
-      ky: ky + kz * DEPTH * dirSign,
+      ky: ky + kz * depth,
       ax,
-      ay: ay + az * DEPTH * dirSign,
+      ay: ay + az * depth,
       az,
+      /** The knee's and the ankle's reach across the screen (a three-quarter view). */
+      kr: kz * across,
+      ar: az * across,
       /** How far below the hip the ankle is, the reach toward the viewer aside. */
       h: ky + Math.cos(l.th - l.kn) * S,
     };
@@ -449,7 +488,7 @@ function frontFigure(
   const hipP: Point = [0, hipY];
   const sh: Point = [Math.sin(L.lean * 0.3) * 0, hipY - torso];
   const nk: Point = [0, sh[1] - neck];
-  const head: Point = [G.sway * 0.25, nk[1] - hy * 0.86];
+  const head: Point = [G.sway * 0.25 + (quarter ? 0.5 : 0), nk[1] - hy * 0.86];
   const hipAt = (i: number): Point => [
     hipP[0] + (i ? 1 : -1) * hipW,
     hipP[1] + (i ? 1 : -1) * tilt * hipW,
@@ -463,19 +502,38 @@ function frontFigure(
     const l = legsFB[i];
     if (!l) throw new Error("characters: a gait has two legs");
     const hp = hipAt(i);
-    const k: Point = [hp[0] + (l.kx - (i ? 1 : -1) * hipW) * 0.3, hp[1] + l.ky];
-    const a: Point = [hp[0] + (l.ax - (i ? 1 : -1) * hipW) * 0.3, hp[1] + l.ay];
+    const k: Point = [
+      hp[0] + (l.kx - (i ? 1 : -1) * hipW) * 0.3 + l.kr,
+      hp[1] + l.ky,
+    ];
+    const a: Point = [
+      hp[0] + (l.ax - (i ? 1 : -1) * hipW) * 0.3 + l.ar,
+      hp[1] + l.ay,
+    ];
     const near = l.az * dirSign > 0;
     const col = near ? L.bottom : mix(L.bottom, -0.1);
     const shoe: Seg = {
+      // turned a quarter, the toe points along the heading
       p: back
-        ? ell(a[0], a[1] + 0.6, 1.95, 1.55)
-        : smooth([
-            [a[0] - 1.8, a[1] - 0.4],
-            [a[0] + 1.8, a[1] - 0.4],
-            [a[0] + 2.05, a[1] + 1.9],
-            [a[0] - 2.05, a[1] + 1.9],
-          ]),
+        ? quarter
+          ? ell(a[0] + 0.8, a[1] + 0.35, 2.3, 1.5, -0.3)
+          : ell(a[0], a[1] + 0.6, 1.95, 1.55)
+        : smooth(
+            quarter
+              ? [
+                  [a[0] - 1.7, a[1] - 0.5],
+                  [a[0] + 1.6, a[1] - 0.4],
+                  [a[0] + 3.3, a[1] + 1.5],
+                  [a[0] + 2.6, a[1] + 2.1],
+                  [a[0] - 1.6, a[1] + 1.7],
+                ]
+              : [
+                  [a[0] - 1.8, a[1] - 0.4],
+                  [a[0] + 1.8, a[1] - 0.4],
+                  [a[0] + 2.05, a[1] + 1.9],
+                  [a[0] - 2.05, a[1] + 1.9],
+                ],
+          ),
       c: L.shoe,
     };
     const legs: Seg[] = [
@@ -521,13 +579,16 @@ function frontFigure(
     const s0 = shAt(i);
     const side = i ? 1 : -1;
     const z = Math.sin(ar.a) * U * dirSign; // + toward viewer
+    // an arm swings along the heading too: across the screen in a three-quarter view
     const e: Point = [
-      s0[0] + side * (0.6 + Math.abs(ar.a) * 0.4),
+      s0[0] +
+        side * (0.6 + Math.abs(ar.a) * 0.4) +
+        Math.sin(ar.a) * U * armAcross,
       s0[1] + Math.cos(ar.a) * U * 0.95 + z * 0.3,
     ];
     const fz = Math.sin(ar.a + ar.el) * F * dirSign;
     const hd: Point = [
-      e[0] - side * 0.3 * (1 + ar.el),
+      e[0] - side * 0.3 * (1 + ar.el) + Math.sin(ar.a + ar.el) * F * armAcross,
       e[1] + Math.cos(ar.a + ar.el) * F * 0.95 + fz * 0.3,
     ];
     const bare = L.sleeve === "short" || L.sleeve === "rolled";
@@ -707,7 +768,7 @@ function frontFigure(
       lit: [torsoP],
     },
   );
-  frontHead(g, L, head, hr, hy, G, pose, back);
+  frontHead(g, L, head, hr, hy, G, pose, back, quarter);
   if (!back) {
     if (L.basket) basket(g, h1[0] + 0.6, h1[1] + 1.8, G.lag);
     if (L.cane) {

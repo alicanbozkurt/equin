@@ -1,6 +1,6 @@
 // The people on the map: the hero and the villagers, drawn from
 // characters/core's poses — each pose rendered once into a sprite at 3× and
-// cached, blitted mirrored for left-facing side views, cross-faded on a turn.
+// cached, blitted mirrored for the views that point left, cross-faded on a turn.
 
 import {
   CHARACTER_BOX,

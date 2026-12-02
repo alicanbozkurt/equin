@@ -111,6 +111,27 @@ describe("characterFrame", () => {
     });
   });
 
+  test("a diagonal heading shows a three-quarter view, mirrored when it points left", () => {
+    const at = (facing: number) =>
+      characterFrame({ look: "hero", facing, walking: true, t: 0 }).to;
+    const q = Math.PI / 4;
+    expect(at(-q)).toMatchObject({ flip: false, pose: { view: "backSide" } });
+    expect(at(-3 * q)).toMatchObject({
+      flip: true,
+      pose: { view: "backSide" },
+    });
+    expect(at(q)).toMatchObject({ flip: false, pose: { view: "frontSide" } });
+    expect(at(3 * q)).toMatchObject({
+      flip: true,
+      pose: { view: "frontSide" },
+    });
+    // each of the eight headings owns the 45° around it
+    expect(at(-0.35).pose.view).toBe("side");
+    expect(at(-0.45).pose.view).toBe("backSide");
+    expect(at(-Math.PI / 2 + 0.35).pose.view).toBe("back");
+    expect(at(-Math.PI / 2 + 0.45).pose.view).toBe("backSide");
+  });
+
   test("idle frames, blink and gaze follow the clock", () => {
     const frames = new Set<number>();
     let blinks = 0;
@@ -181,7 +202,13 @@ describe("characterFrame", () => {
 });
 
 describe("paintCharacterPose", () => {
-  const views: CharacterView[] = ["front", "back", "side"];
+  const views: CharacterView[] = [
+    "front",
+    "back",
+    "side",
+    "frontSide",
+    "backSide",
+  ];
   // one test per look: together they paint some 900 poses, past a single test's time on a busy machine
   for (const look of LOOK_NAMES)
     test(`${look}: every view, mode and frame paints inside CHARACTER_BOX`, () => {
