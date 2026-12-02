@@ -60,7 +60,10 @@ function renderPart(
   return <part.component {...props} />;
 }
 
-/** The figure at the end of the title line — `SiteLive.Glance`, right-aligned. */
+/**
+ * The end of the row's one line — `SiteLive.Glance`, right-aligned: the
+ * figure and the site's next step, the row collapsed or not.
+ */
 export function SiteGlanceView({
   site,
   exhibit,
@@ -153,7 +156,7 @@ function KnownSite({
   }
 }
 
-/** The set's `actions`: the glance figure, per site. */
+/** The set's `actions`: the glance figure and the next step, per site. */
 export function SiteGlance({ rowKey }: SetItemProps) {
   return (
     <KnownSite rowKey={rowKey}>

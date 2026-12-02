@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { buildDetailRoute } from "@plugins/build/core";
 import { debugApp } from "@plugins/apps/plugins/debug/plugins/shell/core";
 import { useAppLinkProps } from "@plugins/apps-core/plugins/tabs/web";
@@ -7,15 +8,16 @@ import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { HealthStepButton } from "@plugins/shell/plugins/health-report/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
-import { cutReleaseEndpoint } from "@plugins/upstream/plugins/release/core";
 import {
-  commitLineParts,
+  cutReleaseEndpoint,
+  releaseVersion,
+} from "@plugins/upstream/plugins/release/core";
+import {
   githubPublication,
   releasesBody,
-  type CommitLine,
   type Publisher,
-  type ReleaseAction,
 } from "../internal/releases-view";
 import { usePublisher } from "../internal/use-publisher";
 
@@ -23,27 +25,34 @@ import { usePublisher } from "../internal/use-publisher";
 const NOW_TICK_MS = 60_000;
 
 /**
- * The release row's body on the checkout that publishes releases: the
- * unreleased commits and the Release button (`./equin version cut`, run by
- * main's backend). Nothing elsewhere — the row itself is absent there.
+ * The publisher's status, drawn by `children` — nothing elsewhere (the row
+ * itself is absent there) and nothing while unread (the row's own summary
+ * says "Checking…" or that the read failed, `releasesHealth`).
  */
-export function ReleasesGlance() {
+function KnownPublisher({
+  children,
+}: {
+  children: (status: Publisher, now: Date) => ReactNode;
+}) {
   const read = usePublisher();
   const now = useNow(NOW_TICK_MS);
-  const fetchEndpoint = useFetchEndpoint();
-  const toast = useToast();
   switch (read.status) {
     case "loading":
     case "unavailable":
-      return null;
     case "error":
-      // The row's own summary says the read failed (`releasesHealth`).
       return null;
     case "ready":
       break;
   }
   if (read.data.kind !== "publisher") return null;
-  const release = async (): Promise<void> => {
+  return children(read.data, new Date(now));
+}
+
+/** Cuts the release (`./equin version cut`, run by main's backend) and toasts the outcome. */
+function useCutRelease(): () => Promise<void> {
+  const fetchEndpoint = useFetchEndpoint();
+  const toast = useToast();
+  return async () => {
     const result = await fetchEndpoint(cutReleaseEndpoint, {});
     if (result.kind === "unavailable") {
       toast({
@@ -74,20 +83,34 @@ export function ReleasesGlance() {
           },
     );
   };
+}
+
+/** The row's `actions`: the Release button, on the row's one line. */
+export function ReleasesActions() {
+  const release = useCutRelease();
   return (
-    <ReleasesBodyView
-      status={read.data}
-      now={new Date(now)}
-      onRelease={release}
-    />
+    <KnownPublisher>
+      {(status, now) => (
+        <ReleaseButtonView status={status} now={now} onRelease={release} />
+      )}
+    </KnownPublisher>
+  );
+}
+
+/** The row's `component`: what is unreleased, GitHub's side, and links. */
+export function ReleasesDetail() {
+  return (
+    <KnownPublisher>
+      {(status, now) => <ReleasesDetailView status={status} now={now} />}
+    </KnownPublisher>
   );
 }
 
 /**
- * The body as drawn from a status — what the glance renders and the exhibit
- * shows in each state. `onRelease` cuts the release (the button pends on it).
+ * The Release button as drawn from a status — nothing while there is
+ * nothing to release. `onRelease` cuts the release (the button pends on it).
  */
-export function ReleasesBodyView({
+export function ReleaseButtonView({
   status,
   now,
   onRelease,
@@ -96,16 +119,52 @@ export function ReleasesBodyView({
   now: Date;
   onRelease: () => Promise<void>;
 }) {
+  const { action } = releasesBody(status, now);
+  if (action === null) return null;
+  return (
+    <HealthStepButton
+      disabled={!action.enabled}
+      tooltip={action.tooltip}
+      onClick={onRelease}
+    >
+      {action.label}
+    </HealthStepButton>
+  );
+}
+
+/**
+ * The row's detail as drawn from a status: why the release is held back (the
+ * count is the row's line), the newest release and what GitHub did with it, then
+ * the build or run worth opening — nothing while there is none.
+ */
+export function ReleasesDetailView({
+  status,
+  now,
+}: {
+  status: Publisher;
+  now: Date;
+}) {
   const body = releasesBody(status, now);
   const runUrl = openableRun(status);
+  const failedRunId = body.action?.failedRunId ?? null;
   return (
     <Stack gap="sm">
-      <CommitLineView line={body.line} />
-      {body.action === null && runUrl === null ? null : (
-        <Line className="gap-sm">
-          {body.action === null ? null : (
-            <ReleaseActions action={body.action} onRelease={onRelease} />
-          )}
+      {body.heldBack === null ? null : (
+        <Text variant="caption" tone="muted">
+          {`Held back · ${body.heldBack}`}
+        </Text>
+      )}
+      {status.latest === null ? null : (
+        <Text variant="caption" tone="muted">
+          {`Latest ${releaseVersion(status.latest.tag)}`}
+          {status.github === null
+            ? null
+            : ` · ${githubPublication(status.github).words}`}
+        </Text>
+      )}
+      {failedRunId === null && runUrl === null ? null : (
+        <Line className="gap-xs">
+          {failedRunId === null ? null : <OpenBuild runId={failedRunId} />}
           {runUrl === null ? null : <OpenRun url={runUrl} />}
         </Line>
       )}
@@ -133,42 +192,6 @@ function OpenRun({ url }: { url: string }) {
     >
       Open run
     </Button>
-  );
-}
-
-function CommitLineView({ line }: { line: CommitLine }) {
-  const { count, rest } = commitLineParts(line);
-  return (
-    <Text variant="caption" tone="muted" className="tabular-nums">
-      {count === null ? null : (
-        <span className="font-semibold text-foreground">{count}</span>
-      )}
-      {rest}
-    </Text>
-  );
-}
-
-function ReleaseActions({
-  action,
-  onRelease,
-}: {
-  action: ReleaseAction;
-  onRelease: () => Promise<void>;
-}) {
-  return (
-    <>
-      <Button
-        variant="secondary"
-        disabled={!action.enabled}
-        tooltip={action.tooltip}
-        onClick={onRelease}
-      >
-        {action.label}
-      </Button>
-      {action.failedRunId === null ? null : (
-        <OpenBuild runId={action.failedRunId} />
-      )}
-    </>
   );
 }
 

@@ -33,11 +33,11 @@ close that loop — this child sits beside it, importing both.
 
 ## Plugin reference
 
-- Description: remote-deploy in the health report's deployed-site row: the deploy in progress in its body (the update's legs — done, running, upcoming — over a progress bar) and its footer's primary action when there is a next step — Restart site (the restart verb: the service restarted behind the ship's health gate, a recorded run; Restarting… while it runs) while the server answers but equin does not, else Deploy (main ahead, or a release too old for the link), labelled as the site page's button (deployLabelOf) and blocked, with the reason, while the connection to the box is lost or the server's own gate says so. Its own plugin because the row's health value (box-link/link) reads remote-deploy's running commit.
+- Description: remote-deploy in the health report's deployed-site row: the deploy in progress in its body (the update's legs — done, running, upcoming — over a progress bar) and the row's next step, on its own line (the row collapsed or not), when there is one — Restart site (the restart verb: the service restarted behind the ship's health gate, a recorded run; Restarting… while it runs) while the server answers but equin does not, else Deploy (main ahead, or a release too old for the link), labelled as the site page's button (deployLabelOf) and blocked, with the reason, while the connection to the box is lost or the server's own gate says so. Its own plugin because the row's health value (box-link/link) reads remote-deploy's running commit.
 - Web:
   - Contributes:
     - `SiteLive.Section` "deploying" → `DeployingSection`
-    - `SiteLive.Action` "deploy" → `SiteDeployAction`
+    - `SiteLive.Glance` "deploy" → `SiteDeployAction`
   - Uses:
     - `apps/deploy/box-link/site-row.SiteLive`
     - `apps/deploy/deployments.useBlockedReason`
@@ -52,9 +52,9 @@ close that loop — this child sits beside it, importing both.
     - `primitives/css/spacing.Stack`
     - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`
-    - `primitives/css/ui-kit.Button`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.Separator`
+    - `shell/health-report.HealthStepButton`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/density --space-xs`

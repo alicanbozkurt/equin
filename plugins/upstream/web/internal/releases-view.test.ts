@@ -5,7 +5,6 @@ import type {
   Releasability,
 } from "@plugins/upstream/plugins/release/core";
 import {
-  commitLineParts,
   githubPublication,
   nextRelease,
   releasesBody,
@@ -46,12 +45,19 @@ describe("the releases row", () => {
     ).toEqual({ state: "absent" });
   });
 
-  test("names the newest release and when it was cut", () => {
+  test("says how far behind main the newest release is, and when it was cut", () => {
     const sixHoursAgo = new Date(Date.now() - 6 * 3600_000).toISOString();
-    expect(
-      releasesSubtitle({ tag: "v2026.11.17", taggedAt: sixHoursAgo }),
-    ).toBe("Latest 2026.11.17 · 6h ago");
-    expect(releasesSubtitle(null)).toBe("No release yet");
+    const ready = { kind: "ready", commit: served } as const;
+    const latest = { tag: "v2026.11.17", taggedAt: sixHoursAgo };
+    expect(releasesSubtitle(publisher(ready, { latest }))).toBe(
+      "142 commits behind main · released 6h ago",
+    );
+    expect(releasesSubtitle(publisher(ready, { latest, unreleased: 0 }))).toBe(
+      "Up to date · released 6h ago",
+    );
+    expect(releasesSubtitle(publisher(ready, { latest: null }))).toBe(
+      "No release yet",
+    );
   });
 
   test("the next release is today's next number", () => {
@@ -71,10 +77,7 @@ describe("the releases row", () => {
       publisher({ kind: "ready", commit: served }),
       now,
     );
-    expect(commitLineParts(body.line)).toEqual({
-      count: "142",
-      rest: " unreleased commits",
-    });
+    expect(body.heldBack).toBeNull();
     expect(body.action).toEqual({
       label: "Release 2026.11.17.2",
       enabled: true,
@@ -99,9 +102,7 @@ describe("the releases row", () => {
     });
     expect(releasesHealth(ready(status))).toMatchObject({ state: "ok" });
     const body = releasesBody(status, now);
-    expect(commitLineParts(body.line).rest).toBe(
-      " unreleased commits · main's last build failed",
-    );
+    expect(body.heldBack).toBe("main's last build failed");
     expect(body.action).toMatchObject({
       enabled: false,
       failedRunId: "build-1",
@@ -117,16 +118,14 @@ describe("the releases row", () => {
     );
     const body = releasesBody(status, now);
     expect(body.action).toBeNull();
-    expect(commitLineParts(body.line)).toEqual({
-      count: null,
-      rest: "No unreleased commits",
-    });
+    expect(body.heldBack).toBeNull();
     expect(releasesHealth(ready(status))).toMatchObject({ state: "ok" });
   });
 
   test("one commit is a commit", () => {
-    expect(commitLineParts({ unreleased: 1, note: null }).rest).toBe(
-      " unreleased commit",
+    const ready = { kind: "ready", commit: served } as const;
+    expect(releasesSubtitle(publisher(ready, { unreleased: 1 }))).toMatch(
+      /^1 commit behind main · /,
     );
   });
 });
@@ -269,6 +268,18 @@ describe("what GitHub published of the newest release", () => {
       pulsing: false,
       words: "On GitHub · no installer window",
     });
+  });
+
+  test("the row: a settled publication stays off the one line", () => {
+    const status = ready(
+      publisher(
+        { kind: "ready", commit: served },
+        { github: connected(null, { draft: false, assets: coreAssets }) },
+      ),
+    );
+    const health = releasesHealth(status);
+    expect(health).toMatchObject({ state: "ok" });
+    expect("summary" in health ? health.summary : "").not.toContain("GitHub");
   });
 
   test("the row: the failure colours it, not connected greys it", () => {

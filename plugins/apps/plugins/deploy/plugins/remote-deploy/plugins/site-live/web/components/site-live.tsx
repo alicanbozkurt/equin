@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { HealthStepButton } from "@plugins/shell/plugins/health-report/web";
 import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
 import { rowOrStale, useLive } from "@plugins/network/plugins/live/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
@@ -10,7 +11,6 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
-  Button,
   cn,
   Separator,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -179,10 +179,10 @@ function DeployOrRestartButton({
 }): ReactNode {
   const restart = action.kind === "restart";
   return (
-    <Button
+    <HealthStepButton
       disabled={blocked !== null}
       tooltip={blocked ?? (restart ? RESTART_TIP : DEPLOY_TIP)}
-      loading={pending}
+      pending={pending}
       onClick={onPress}
     >
       {restart
@@ -190,7 +190,7 @@ function DeployOrRestartButton({
           ? "Restarting…"
           : "Restart site"
         : deployLabelOf(site.run, site.release)}
-    </Button>
+    </HealthStepButton>
   );
 }
 

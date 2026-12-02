@@ -71,6 +71,7 @@ function site(
       subject: "Ship the visitors sparkline",
       behindMain: parts.behind ?? 0,
       mainSha: MAIN_SHA,
+      shippedAt: new Date(Date.now() - 11 * 3600_000).toISOString(),
     },
     publicPath: parts.publicPath ?? {
       kind: "ok",

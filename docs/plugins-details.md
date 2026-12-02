@@ -2760,7 +2760,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by:
                   - `apps/deploy/box-link/site-row`
                   - `apps/deploy/site-mirror/pull`
-            - **`site-row`** — The health report's deployed-site rows: one row per deployment from deploy.site-health (titled by its hostname; ok while live (up to date or behind main — the summary names the commits), info and transitioning while deploying, attention while reconnecting, after a failed deploy or with a release too old for the link, critical while down, unreachable or refused), and its body — the alert (what is wrong, in one sentence) over blocks — drawn from three render slots the owning plugins contribute to — SiteLive.Glance (the title line's figure), SiteLive.Section (body blocks) and SiteLive.Action (the footer's controls), each told the deployment and its health. Contributes its own Server block (CPU / memory / disk from the last heartbeat, uptime or last heard, dimmed when stale), Retry now and Open site.
+            - **`site-row`** — The health report's deployed-site rows: one row per deployment from deploy.site-health (titled by its hostname; ok while live (up to date or behind main — the summary names the commits), info and transitioning while deploying, attention while reconnecting, after a failed deploy or with a release too old for the link, critical while down, unreachable or refused), and its body — the alert (what is wrong, in one sentence) over blocks — drawn from three render slots the owning plugins contribute to — SiteLive.Glance (the end of the row's line, collapsed or not: its figure and its next step — Deploy, Restart site), SiteLive.Section (body blocks) and SiteLive.Action (the footer's controls), each told the deployment and its health. Contributes its own Server block (CPU / memory / disk from the last heartbeat, uptime or last heard, dimmed when stale), Retry now and Open site.
               - Web:
                 - Slots:
                   - `SiteLive.Glance`
@@ -2768,38 +2768,35 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `SiteLive.Action`
                 - Slot contributors:
                   - `SiteLive.Glance` ← `apps.deploy.analytics.dashboard`
+                  - `SiteLive.Glance` ← `apps.deploy.remote-deploy.site-live`
                   - `SiteLive.Section` ← `apps.deploy.analytics.dashboard`
                   - `SiteLive.Section` ← `apps.deploy.box-link.site-row`
                   - `SiteLive.Section` ← `apps.deploy.remote-deploy.site-live`
                   - `SiteLive.Action` ← `apps.deploy.box-link.site-row`
                   - `SiteLive.Action` ← `apps.deploy.deploy-history`
                   - `SiteLive.Action` ← `apps.deploy.deploy-history.investigate-failure`
-                  - `SiteLive.Action` ← `apps.deploy.remote-deploy.site-live`
                 - Contributes:
                   - `HealthReport.Row` "Deployed sites" → `SiteDetail`
                   - `SiteLive.Section` "server" → `ServerSection`
                   - `SiteLive.Action` "retry" → `RetryAction`
                   - `SiteLive.Action` "open-site" → `OpenSiteAction`
-                - Uses:
+                - Uses: 21 symbols — full list in [`plugins/apps/plugins/deploy/plugins/box-link/plugins/site-row/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/box-link/plugins/site-row/REFERENCE.md)
+                  - `network/live/live-state` ×3
+                  - `shell/health-report` ×3
+                  - `primitives/css/ui-kit` ×2
                   - `fields/date/format.useDateFormatter`
                   - `infra/endpoints.useEndpointMutation`
                   - `network/live.useLive`
-                  - `network/live/live-state.mapResource`
-                  - `network/live/live-state.ResourceErrorInline`
-                  - `network/live/live-state.ResourceResult`
                   - `primitives/css/fill.Fill`
                   - `primitives/css/inline.Inline`
                   - `primitives/css/line.Line`
                   - `primitives/css/meter.Meter`
                   - `primitives/css/spacing.Stack`
                   - `primitives/css/text.Text`
-                  - `primitives/css/ui-kit.Button`
-                  - `primitives/css/ui-kit.cn`
                   - `primitives/link-gesture/new-tab.NewTabButton`
                   - `primitives/loading.Loading`
                   - `primitives/relative-time.RelativeTime`
                   - `primitives/slot-render.defineRenderSlot`
-                  - `shell/health-report.HealthReport`
                 - Exports (types):
                   - `SiteExhibitState`
                   - `SiteFreshness`
@@ -3666,15 +3663,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --spacing`
             - Imported by:
               - `apps/deploy/box-link/link`
-              - `apps/deploy/box-link/site-row`
               - `apps/deploy/deploy-history/investigate-failure`
               - `apps/deploy/remote-deploy/site-live`
           - Plugins:
-            - **`site-live`** — remote-deploy in the health report's deployed-site row: the deploy in progress in its body (the update's legs — done, running, upcoming — over a progress bar) and its footer's primary action when there is a next step — Restart site (the restart verb: the service restarted behind the ship's health gate, a recorded run; Restarting… while it runs) while the server answers but equin does not, else Deploy (main ahead, or a release too old for the link), labelled as the site page's button (deployLabelOf) and blocked, with the reason, while the connection to the box is lost or the server's own gate says so. Its own plugin because the row's health value (box-link/link) reads remote-deploy's running commit.
+            - **`site-live`** — remote-deploy in the health report's deployed-site row: the deploy in progress in its body (the update's legs — done, running, upcoming — over a progress bar) and the row's next step, on its own line (the row collapsed or not), when there is one — Restart site (the restart verb: the service restarted behind the ship's health gate, a recorded run; Restarting… while it runs) while the server answers but equin does not, else Deploy (main ahead, or a release too old for the link), labelled as the site page's button (deployLabelOf) and blocked, with the reason, while the connection to the box is lost or the server's own gate says so. Its own plugin because the row's health value (box-link/link) reads remote-deploy's running commit.
               - Web:
                 - Contributes:
                   - `SiteLive.Section` "deploying" → `DeployingSection`
-                  - `SiteLive.Action` "deploy" → `SiteDeployAction`
+                  - `SiteLive.Glance` "deploy" → `SiteDeployAction`
                 - Uses:
                   - `apps/deploy/box-link/site-row.SiteLive`
                   - `apps/deploy/deployments.useBlockedReason`
@@ -3689,9 +3685,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/spacing.Stack`
                   - `primitives/css/status-dot.StatusDot`
                   - `primitives/css/text.Text`
-                  - `primitives/css/ui-kit.Button`
                   - `primitives/css/ui-kit.cn`
                   - `primitives/css/ui-kit.Separator`
+                  - `shell/health-report.HealthStepButton`
               - Cross-plugin:
                 - Uses tokens:
                   - `ui/tokens/density --space-xs`
@@ -63766,15 +63762,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
     - **`relative-time`** — Formats a Date as a human-readable relative string (just now, Nm ago, Nh ago, Nd ago — or the short now / Nm / Nh / Nd), and a running duration as a clock (m:ss). Exposes formatRelativeTime(), <RelativeTime date={…} />, formatElapsed(), useNow() and <ElapsedTime since={…} />.
       - Cross-plugin:
-        - Imported by: 81 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
+        - Imported by: 82 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
           - `apps` ×29
           - `debug` ×15
           - `conversations` ×11
           - `tasks` ×6
           - `infra` ×4
           - `build` ×3
+          - `shell` ×3
           - `primitives` ×2
-          - `shell` ×2
           - `active-data/commit-link`
           - `code-explorer/commit-detail`
           - `companions/browser-extension/accounts-row`
@@ -68100,7 +68096,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors: 21 contributors — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `HealthReport.Row` ×21
         - Contributes: `ActionBar.Lead` → `HealthReportButton`
-        - Uses: 36 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+        - Uses: 37 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `primitives/slot-render` ×7
           - `primitives/collapsible` ×4
           - `primitives/css/activity-ring` ×3
@@ -68118,6 +68114,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text.Text`
           - `primitives/loading.Loading`
           - `primitives/overlay/popover.InlinePopover`
+          - `primitives/relative-time.formatRelativeTime`
           - `primitives/row-actions.RowActions`
           - `primitives/scope/scoped-store.defineScopedStore`
           - `shell/action-bar.ActionBar`
@@ -68135,8 +68132,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SetRows`
           - `StatusRow`
         - Exports (values):
+          - `behindMainSummary`
           - `HealthLineView`
           - `HealthReport`
+          - `HealthStepButton`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --destructive`
@@ -68151,9 +68150,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
           - `ui/tokens/type-scale --font-weight-semibold`
-        - Imported by: 21 plugins — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+        - Imported by: 22 plugins — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `infra` ×6
-          - `apps` ×3
+          - `apps` ×4
           - `database` ×2
           - `debug` ×2
           - `backup`
@@ -74728,7 +74727,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 583 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 582 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×132
               - `conversations` ×92
               - `primitives` ×87
@@ -74767,7 +74766,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `release/runs-arm`
               - `runs`
               - `tag-tree/picker`
-              - `upstream`
               - `wish`
             - Imported by: 22 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×15
@@ -75555,7 +75553,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 256 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+            - Tokens used by: 255 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
               - `apps` ×71
               - `primitives` ×41
               - `conversations` ×39
@@ -75584,7 +75582,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `media/player`
               - `screenshot`
               - `tag-tree/picker`
-              - `upstream`
             - Imported by:
               - `apps-core/chrome-theme`
               - `apps/agent-manager/shell`
@@ -75820,20 +75817,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/sidebar-framing`
           - `ui/tree-disclosure`
 
-- **`upstream`** — Registers the Upstream merges automation's config (schedule, push policy, model, prompt template) for the Automations pane and Settings → Config. The health report's updates row on a clone: titled by its state — 'equin is out of date' (2026.10.30 → 2026.11.14; info — being behind is not a problem but worth knowing, so the row and the dot are blue and never counted) with a Send agent to update action (the launch popover, filed about the release so it is never filed twice), 'Update in progress' with the merging conversation linked beside its own status chip (info and pulsing while it works, attention while it waits on the user), 'Installing' (info, pulsing) while main rebuilds the merged release, then 'equin is up to date'; a reminder bell in every state (the update reminders config). The update reminder's action (equin-update) on the 'equin is out of date' notification the daily check writes: Send agent to update (the row's launch popover) and Remind me later (Tomorrow / In a week / In a month / Skip this release / Never), each settling the notification. Absent on the canonical repo, before any check, and where upstream has cut no release. On the canonical repo's main instead, the 'equin releases' row (ok — unreleased commits are the normal state; info and pulsing while GitHub publishes the release): the newest release and when it was cut, the commits on main since it, and a Release <next tag> button that runs `./equin version cut` through main's backend — disabled, with the reason on the commit line, when its build of the served commit failed (with Open build), or when the served commit cannot be released for another reason the cut would give. Upstream, portable half: the Upstream merges automation's config registration, the update reminders config, the Upstream task category, and the upstream_release_check table the desktop half records each check of upstream's releases in.
+- **`upstream`** — Registers the Upstream merges automation's config (schedule, push policy, model, prompt template) for the Automations pane and Settings → Config. The health report's updates row on a clone: titled by its state — 'equin is out of date' (2026.10.30 → 2026.11.14; info — being behind is not a problem but worth knowing, so the row and the dot are blue and never counted) with a Send agent to update action (the launch popover, filed about the release so it is never filed twice), 'Update in progress' with the merging conversation linked beside its own status chip (info and pulsing while it works, attention while it waits on the user), 'Installing' (info, pulsing) while main rebuilds the merged release, then 'equin is up to date'; a reminder bell in every state (the update reminders config). The update reminder's action (equin-update) on the 'equin is out of date' notification the daily check writes: Send agent to update (the row's launch popover) and Remind me later (Tomorrow / In a week / In a month / Skip this release / Never), each settling the notification. Absent on the canonical repo, before any check, and where upstream has cut no release. On the canonical repo's main instead, the 'equin releases' row (ok — unreleased commits are the normal state; info and pulsing while GitHub publishes the release): shaped like a deployed-site row — one line with the newest release and when it was cut (GitHub's state added only while it is news: publishing, failed, not connected) and a Release <next tag> button on the right that runs `./equin version cut` through main's backend, disabled with the reason in its tooltip when its build of the served commit failed or the served commit cannot be released for another reason the cut would give; expanded, the commits on main since the release (with why it is held back), what GitHub published, and Open build / Open run when worth opening. Upstream, portable half: the Upstream merges automation's config registration, the update reminders config, the Upstream task category, and the upstream_release_check table the desktop half records each check of upstream's releases in.
   - Web:
     - Contributes:
       - `ConfigV2.WebRegister` "reminders"
       - `ConfigV2.WebRegister` "upstream-merge"
       - `Automations.Config` "upstream-merge"
-      - `HealthReport.Row` "Releases"
       - `HealthReport.Row` "Updates"
+      - `HealthReport.Row` "Releases" → `ReleasesDetail`
       - `Notifications.Action` "equin-update"
-    - Uses: 30 symbols — full list in [`plugins/upstream/REFERENCE.md`](../plugins/upstream/REFERENCE.md)
+    - Uses: 32 symbols — full list in [`plugins/upstream/REFERENCE.md`](../plugins/upstream/REFERENCE.md)
       - `primitives/css/ui-kit` ×6
+      - `shell/health-report` ×4
       - `config_v2` ×3
       - `network/live/live-state` ×3
-      - `primitives/relative-time` ×2
       - `shell/notifications` ×2
       - `apps-core/tabs.useAppLinkProps`
       - `conversations/conversation-view/status.ConversationStatusChip`
@@ -75845,7 +75842,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/css/text.Text`
       - `primitives/icon-button.IconButton`
       - `primitives/launch.LaunchAgentPopover`
-      - `shell/health-report.HealthReport`
+      - `primitives/relative-time.useNow`
       - `tasks/automations.automationConfigContributions`
       - `tasks/task-subject.useSubjectTask`
       - `ui/icons.Icon`
@@ -75914,12 +75911,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `upstreamReleaseNamespace`
   - Cross-plugin:
     - Uses tokens:
-      - `ui/tokens/color-palette --foreground`
       - `ui/tokens/density --space-2xs`
       - `ui/tokens/density --space-sm`
       - `ui/tokens/density --space-xs`
       - `ui/tokens/shape --spacing`
-      - `ui/tokens/type-scale --font-weight-semibold`
     - Imported by:
       - `framework/cli/upstream`
       - `framework/cli/version`

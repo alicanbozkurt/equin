@@ -7,6 +7,10 @@ export { HealthReport } from "./slots";
 // One line of the report drawn from its parts: what an exhibit of a
 // contributor's row renders, so it is the row itself, never a lookalike.
 export { HealthLineView } from "./components/health-row";
+// What rows share so two of them never draw the same thing two ways: the
+// next-step button on a row's line, and the "behind main · shipped when" line.
+export { HealthStepButton } from "./components/health-step";
+export { behindMainSummary } from "./internal/behind-summary";
 export type {
   HealthInfo,
   HealthMark,

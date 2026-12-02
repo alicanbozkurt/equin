@@ -62,6 +62,8 @@ afterAll(() => {
   rmSync(repo, { recursive: true, force: true });
 });
 
+const SHIPPED_AT = "2026-11-17T08:00:00.000Z";
+
 describe("computeRunningCommit", () => {
   test("counts the commits on main the shipped sha lacks, not HEAD's", async () => {
     const shipped = commit("feat: the shipped one");
@@ -72,7 +74,12 @@ describe("computeRunningCommit", () => {
     commit("wip: on a branch");
 
     const answer = await computeRunningCommit(
-      { kind: "shipped", runId: "drun-1", commitSha: shipped },
+      {
+        kind: "shipped",
+        runId: "drun-1",
+        commitSha: shipped,
+        shippedAt: SHIPPED_AT,
+      },
       git,
     );
     expect(answer).toEqual({
@@ -81,6 +88,7 @@ describe("computeRunningCommit", () => {
       subject: "feat: the shipped one",
       behindMain: 2,
       mainSha: tip,
+      shippedAt: SHIPPED_AT,
     });
     run("checkout", "-q", "main");
   });
@@ -88,7 +96,12 @@ describe("computeRunningCommit", () => {
   test("the main tip itself is 0 behind", async () => {
     const tip = run("rev-parse", MAIN_REF);
     const answer = await computeRunningCommit(
-      { kind: "shipped", runId: "drun-2", commitSha: tip },
+      {
+        kind: "shipped",
+        runId: "drun-2",
+        commitSha: tip,
+        shippedAt: SHIPPED_AT,
+      },
       git,
     );
     expect(answer).toMatchObject({
@@ -105,7 +118,12 @@ describe("computeRunningCommit", () => {
     run("checkout", "-q", "main");
     commit("fix: main moves on");
     const answer = await computeRunningCommit(
-      { kind: "shipped", runId: "drun-3", commitSha: off },
+      {
+        kind: "shipped",
+        runId: "drun-3",
+        commitSha: off,
+        shippedAt: SHIPPED_AT,
+      },
       git,
     );
     expect(answer).toMatchObject({ kind: "known", sha: off, behindMain: 1 });
@@ -118,7 +136,12 @@ describe("computeRunningCommit", () => {
 
   test("a ship that recorded no commit is unknown, naming the run", async () => {
     const answer = await computeRunningCommit(
-      { kind: "shipped", runId: "drun-4", commitSha: null },
+      {
+        kind: "shipped",
+        runId: "drun-4",
+        commitSha: null,
+        shippedAt: SHIPPED_AT,
+      },
       git,
     );
     expect(answer).toEqual({
@@ -133,6 +156,7 @@ describe("computeRunningCommit", () => {
         kind: "shipped",
         runId: "drun-5",
         commitSha: "0123456789abcdef0123456789abcdef01234567",
+        shippedAt: SHIPPED_AT,
       },
       git,
     );

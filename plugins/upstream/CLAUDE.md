@@ -72,13 +72,13 @@ task's latest run. Whether main serves the release is the status's own
 `installed` (machine: the backend's server pin holds the release tag; true
 off main; re-read on restart and on an adopted deploy).
 
-| State | Title | Summary | Health |
-|---|---|---|---|
-| no upstream / no release / never checked / no computer | — | — | `absent`: the row is not drawn |
-| behind, no task | equin is out of date | `2026.10.30 → 2026.11.14 · 312 commits` (the commits the release holds that local `main` does not — `standingAgainst`'s `commits`; the reminder says the same) | `info`: being behind is not a problem, but worth knowing — the row and the dot are blue, never counted |
-| behind, task about it | Update in progress | same | working → `info` pulsing; at rest / not started → `attention` |
-| current, main's backend not built from it yet | Installing | `2026.11.14` | `info` pulsing |
-| current | equin is up to date | `2026.11.14` | `ok` |
+| State                                                  | Title                | Summary                                                                                                                                                        | Health                                                                                                 |
+| ------------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| no upstream / no release / never checked / no computer | —                    | —                                                                                                                                                              | `absent`: the row is not drawn                                                                         |
+| behind, no task                                        | equin is out of date | `2026.10.30 → 2026.11.14 · 312 commits` (the commits the release holds that local `main` does not — `standingAgainst`'s `commits`; the reminder says the same) | `info`: being behind is not a problem, but worth knowing — the row and the dot are blue, never counted |
+| behind, task about it                                  | Update in progress   | same                                                                                                                                                           | working → `info` pulsing; at rest / not started → `attention`                                          |
+| current, main's backend not built from it yet          | Installing           | `2026.11.14`                                                                                                                                                   | `info` pulsing                                                                                         |
+| current                                                | equin is up to date  | `2026.11.14`                                                                                                                                                   | `ok`                                                                                                   |
 
 - **Send agent to update** (an action, out of date only — not a `remedy`,
   which is drawn only while a row needs a look) is the standard
@@ -106,11 +106,17 @@ off main; re-read on restart and on an adopted deploy).
 
 On the canonical repo's main — no upstream because it IS upstream
 (`resolveUpstreamRemote` → `is-publisher`) — the `updates` row is absent and
-the `releases` row takes its place: "equin releases", subtitled `Latest
-2026.11.17 · 6h ago` (or `No release yet`), a commit line (`142 unreleased
-commits` — commits on `main` since its newest release, `readOwnReleases`) and
-a **Release 2026.11.17.2** button (the next tag of the day: `.2`, `.3`… are
-normal). Its truth is the `upstream.publisher-status` live value
+the `releases` row takes its place, shaped like a deployed-site row and
+drawn with the same shared parts: one line — "equin releases", its summary
+the health report's `behindMainSummary` (`142 commits behind main · released
+6h ago` — commits on `main` since its newest release, `readOwnReleases`; `Up
+to date · …`; `No release yet`), GitHub's words added only while they are
+news (publishing, failed, not connected) — and a **Release 2026.11.17.2**
+`HealthStepButton` in its `actions` (the next tag of the day: `.2`, `.3`… are
+normal). Expanded: why the release is held back (`Held back · main's last
+build failed`), the newest release and what GitHub published (`Latest
+2026.11.17 · On GitHub`), and **Open build** / **Open run** when worth
+opening. Its truth is the `upstream.publisher-status` live value
 (`machine/internal/publisher-status.ts`, main's backend only; `not-publisher`
 everywhere else): git, the served dist's `.build-commit` and main's own
 `build_runs` (`lastClosedRunOn`, the run ledger's read the
@@ -134,13 +140,13 @@ version cut` in the backend's checkout (main's slot): one implementation,
 every refusal its own (the cut's `CUT_REFUSED_EXIT_CODE`, shown as the toast).
 Any other exit is a crash, thrown — a 5xx, filed as an `endpoint-errors`
 report — never toasted as a refusal. The row only disables it ahead of time, for the
-reason on the commit line: `· main's last build failed` (its
+reason in its tooltip and the detail's held-back line: `· main's last build failed` (its
 build of the served commit; **Open build** opens the run), no finished build on
 record, no known served commit, or the served commit already released. With
-nothing unreleased: `No unreleased commits`, no button. **The row is `ok`**
+nothing unreleased: `Up to date · released …`, no button. **The row is `ok`**
 — `info`, pulsing (blue, like every row with work under way) only while
 GitHub publishes the release: unreleased commits are a publisher's normal
-state, and a failed build is reported by the build surfaces — the commit line
+state, and a failed build is reported by the build surfaces — the detail
 says why the release is held back. **A main build in flight holds nothing
 back**: main keeps serving its last green build until the new one is up, and
 that served commit is what the cut tags. Main rebuilds after every push, many
@@ -264,20 +270,20 @@ that cannot run on this database).
 
 ## Plugin reference
 
-- Description: Registers the Upstream merges automation's config (schedule, push policy, model, prompt template) for the Automations pane and Settings → Config. The health report's updates row on a clone: titled by its state — 'equin is out of date' (2026.10.30 → 2026.11.14; info — being behind is not a problem but worth knowing, so the row and the dot are blue and never counted) with a Send agent to update action (the launch popover, filed about the release so it is never filed twice), 'Update in progress' with the merging conversation linked beside its own status chip (info and pulsing while it works, attention while it waits on the user), 'Installing' (info, pulsing) while main rebuilds the merged release, then 'equin is up to date'; a reminder bell in every state (the update reminders config). The update reminder's action (equin-update) on the 'equin is out of date' notification the daily check writes: Send agent to update (the row's launch popover) and Remind me later (Tomorrow / In a week / In a month / Skip this release / Never), each settling the notification. Absent on the canonical repo, before any check, and where upstream has cut no release. On the canonical repo's main instead, the 'equin releases' row (ok — unreleased commits are the normal state; info and pulsing while GitHub publishes the release): the newest release and when it was cut, the commits on main since it, and a Release <next tag> button that runs `./equin version cut` through main's backend — disabled, with the reason on the commit line, when its build of the served commit failed (with Open build), or when the served commit cannot be released for another reason the cut would give. Upstream, portable half: the Upstream merges automation's config registration, the update reminders config, the Upstream task category, and the upstream_release_check table the desktop half records each check of upstream's releases in.
+- Description: Registers the Upstream merges automation's config (schedule, push policy, model, prompt template) for the Automations pane and Settings → Config. The health report's updates row on a clone: titled by its state — 'equin is out of date' (2026.10.30 → 2026.11.14; info — being behind is not a problem but worth knowing, so the row and the dot are blue and never counted) with a Send agent to update action (the launch popover, filed about the release so it is never filed twice), 'Update in progress' with the merging conversation linked beside its own status chip (info and pulsing while it works, attention while it waits on the user), 'Installing' (info, pulsing) while main rebuilds the merged release, then 'equin is up to date'; a reminder bell in every state (the update reminders config). The update reminder's action (equin-update) on the 'equin is out of date' notification the daily check writes: Send agent to update (the row's launch popover) and Remind me later (Tomorrow / In a week / In a month / Skip this release / Never), each settling the notification. Absent on the canonical repo, before any check, and where upstream has cut no release. On the canonical repo's main instead, the 'equin releases' row (ok — unreleased commits are the normal state; info and pulsing while GitHub publishes the release): shaped like a deployed-site row — one line with the newest release and when it was cut (GitHub's state added only while it is news: publishing, failed, not connected) and a Release <next tag> button on the right that runs `./equin version cut` through main's backend, disabled with the reason in its tooltip when its build of the served commit failed or the served commit cannot be released for another reason the cut would give; expanded, the commits on main since the release (with why it is held back), what GitHub published, and Open build / Open run when worth opening. Upstream, portable half: the Upstream merges automation's config registration, the update reminders config, the Upstream task category, and the upstream_release_check table the desktop half records each check of upstream's releases in.
 - Web:
   - Contributes:
     - `ConfigV2.WebRegister` "reminders"
     - `ConfigV2.WebRegister` "upstream-merge"
     - `Automations.Config` "upstream-merge"
-    - `HealthReport.Row` "Releases"
     - `HealthReport.Row` "Updates"
+    - `HealthReport.Row` "Releases" → `ReleasesDetail`
     - `Notifications.Action` "equin-update"
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×6
+    - `shell/health-report` ×4
     - `config_v2` ×3
     - `network/live/live-state` ×3
-    - `primitives/relative-time` ×2
     - `shell/notifications` ×2
     - `apps-core/tabs.useAppLinkProps`
     - `conversations/conversation-view/status.ConversationStatusChip`
@@ -289,7 +295,7 @@ that cannot run on this database).
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
     - `primitives/launch.LaunchAgentPopover`
-    - `shell/health-report.HealthReport`
+    - `primitives/relative-time.useNow`
     - `tasks/automations.automationConfigContributions`
     - `tasks/task-subject.useSubjectTask`
     - `ui/icons.Icon`
@@ -358,12 +364,10 @@ that cannot run on this database).
     - `upstreamReleaseNamespace`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --foreground`
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --spacing`
-    - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by:
     - `framework/cli/upstream`
     - `framework/cli/version`

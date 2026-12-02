@@ -21,6 +21,8 @@ export const RunningCommitSchema = z.discriminatedUnion("kind", [
     subject: z.string(),
     behindMain: z.number().int().nonnegative(),
     mainSha: z.string(),
+    /** When it shipped: the shipping run's end (ISO). */
+    shippedAt: z.string(),
   }),
   z.object({ kind: z.literal("unknown"), reason: z.string() }),
 ]);

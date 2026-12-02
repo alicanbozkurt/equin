@@ -1,6 +1,8 @@
 import { PRODUCT_NAME } from "@plugins/framework/plugins/product-name/core";
-import { formatRelativeTime } from "@plugins/primitives/plugins/relative-time/web";
-import type { HealthStatus } from "@plugins/shell/plugins/health-report/web";
+import {
+  behindMainSummary,
+  type HealthStatus,
+} from "@plugins/shell/plugins/health-report/web";
 import { INSTALLER_BINARIES } from "@plugins/installer/plugins/release-assets/core";
 import {
   nextReleaseTag,
@@ -30,11 +32,17 @@ export const RELEASES_TITLE = `${PRODUCT_NAME} releases`;
 const shortSha = (sha: string): string => sha.slice(0, 7);
 const tipSha = (sha: string): string => sha.slice(0, 9);
 
-/** "Latest 2026.11.17 · 6h ago", or "No release yet". */
-export function releasesSubtitle(latest: Publisher["latest"]): string {
-  return latest === null
-    ? "No release yet"
-    : `Latest ${releaseVersion(latest.tag)} · ${formatRelativeTime(new Date(latest.taggedAt))}`;
+/**
+ * The row's one line: "96 commits behind main · released 6h ago" (the
+ * health report's shared wording, so it reads like a site's line), or
+ * "No release yet". The version itself is in the detail.
+ */
+export function releasesSubtitle(status: Publisher): string {
+  if (status.latest === null) return "No release yet";
+  return behindMainSummary({
+    behind: status.unreleased,
+    shipped: { verb: "released", at: new Date(status.latest.taggedAt) },
+  });
 }
 
 /**
@@ -44,17 +52,6 @@ export function releasesSubtitle(latest: Publisher["latest"]): string {
  */
 export function nextRelease(latest: Publisher["latest"], now: Date): string {
   return nextReleaseTag(now, latest === null ? [] : [latest.tag]);
-}
-
-/**
- * The commit line under the title: the unreleased count, and — while the
- * commit main serves cannot be released — why, in a few words.
- */
-export interface CommitLine {
-  /** `null`: nothing unreleased ("No unreleased commits"). */
-  unreleased: number | null;
-  /** Why the release is held back now (" · main's last build failed"). */
-  note: string | null;
 }
 
 /** The Release button: its label, and either the cut it makes or why not. */
@@ -67,7 +64,11 @@ export interface ReleaseAction {
 }
 
 export interface ReleasesBody {
-  line: CommitLine;
+  /**
+   * Why the release is held back now ("main's last build failed"), shown in
+   * the detail — the count itself is the row's line; `null`: nothing holds it.
+   */
+  heldBack: string | null;
   /** `null`: nothing to release, no button. */
   action: ReleaseAction | null;
 }
@@ -103,14 +104,13 @@ function heldBack(r: Exclude<Releasability, { kind: "ready" }>): {
 
 /** What the row's body says and offers, from the status at `now`. */
 export function releasesBody(status: Publisher, now: Date): ReleasesBody {
-  if (status.unreleased === 0)
-    return { line: { unreleased: null, note: null }, action: null };
+  if (status.unreleased === 0) return { heldBack: null, action: null };
   const next = nextRelease(status.latest, now);
   const label = `Release ${releaseVersion(next)}`;
   const r = status.releasable;
   if (r.kind === "ready")
     return {
-      line: { unreleased: status.unreleased, note: null },
+      heldBack: null,
       action: {
         label,
         enabled: true,
@@ -120,31 +120,13 @@ export function releasesBody(status: Publisher, now: Date): ReleasesBody {
     };
   const held = heldBack(r);
   return {
-    line: { unreleased: status.unreleased, note: held.note },
+    heldBack: held.note,
     action: {
       label,
       enabled: false,
       tooltip: held.tooltip,
       failedRunId: r.kind === "failed" ? r.runId : null,
     },
-  };
-}
-
-/**
- * The commit line in its parts — the count (drawn strong), the words after it
- * and the note: "142" + " unreleased commits" + " · main's last build failed".
- */
-export function commitLineParts(line: CommitLine): {
-  count: string | null;
-  rest: string;
-} {
-  if (line.unreleased === null)
-    return { count: null, rest: "No unreleased commits" };
-  const n = line.unreleased;
-  const words = ` unreleased ${n === 1 ? "commit" : "commits"}`;
-  return {
-    count: n.toLocaleString("en-US"),
-    rest: line.note === null ? words : `${words} · ${line.note}`,
   };
 }
 
@@ -231,9 +213,9 @@ export function githubPublication(g: GitHubPublication): GitHubPublicationView {
 
 /**
  * The row's health. Unreleased commits are a publisher's normal state, not a
- * problem: they leave the row `ok` — the Release button lives in the glance,
- * not behind a warning colour. A failed build of the served commit stays `ok`
- * too: the build surfaces report that failure, and the commit line says why
+ * problem: they leave the row `ok` — the Release button sits in the row's
+ * actions, not behind a warning colour. A failed build of the served commit stays `ok`
+ * too: the build surfaces report that failure, and the detail says why
  * the release is held back.
  *
  * What GitHub did with the newest release is the one thing that colours it:
@@ -249,11 +231,20 @@ export function releasesHealth(read: Read<PublisherView>): HealthStatus {
     return { state: "unknown", summary: "Couldn't read the releases" };
   const status = read.data;
   if (status.kind === "not-publisher") return { state: "absent" };
-  const subtitle = releasesSubtitle(status.latest);
+  return publisherHealth(status);
+}
+
+/** The row's health on the publisher, from its joined status. */
+export function publisherHealth(status: Publisher): HealthStatus {
+  const subtitle = releasesSubtitle(status);
   if (status.github === null)
     return { state: "ok", title: RELEASES_TITLE, summary: subtitle };
   const gh = githubPublication(status.github);
-  const summary = `${subtitle} · ${gh.words}`;
+  // The one line stays short: GitHub's words join it only while they are
+  // news (publishing, failed, not connected) — a settled publication is in
+  // the row's detail.
+  const settled = gh.health === "ok" && !gh.pulsing;
+  const summary = settled ? subtitle : `${subtitle} · ${gh.words}`;
   if (gh.health === "unknown") return { state: "unknown", summary };
   return withPulse(
     { state: gh.health, title: RELEASES_TITLE, summary },

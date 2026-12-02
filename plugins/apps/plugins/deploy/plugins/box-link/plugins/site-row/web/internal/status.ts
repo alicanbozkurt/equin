@@ -1,12 +1,14 @@
 import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/core";
-import type { HealthStatus } from "@plugins/shell/plugins/health-report/web";
+import {
+  behindMainSummary,
+  type HealthStatus,
+} from "@plugins/shell/plugins/health-report/web";
 import type { LinkRefusal } from "@plugins/apps/plugins/deploy/plugins/box-link/core";
 import {
   PUBLIC_PATH_DOWN_MISSES,
   type PublicPathFailure,
   type SiteHealth,
 } from "@plugins/apps/plugins/deploy/plugins/box-link/plugins/link/core";
-import { shortSha } from "@plugins/apps/plugins/deploy/plugins/remote-deploy/core";
 
 /** A site's name on its row: its first public hostname, else its composition. */
 export function siteTitle(site: SiteHealth): string {
@@ -18,24 +20,19 @@ function clockTime(at: number | string, fmt: DateFormatter): string {
   return fmt.time(new Date(at));
 }
 
-function plural(n: number, one: string): string {
-  return `${n} ${one}${n === 1 ? "" : "s"}`;
-}
-
-/** What it runs: "a1b2c3d". */
-function releaseName(site: SiteHealth): string {
-  return site.release.kind === "known"
-    ? shortSha(site.release.sha)
-    : "release unknown";
-}
-
-/** What it runs and how that compares with main: "a1b2c3d · up to date". */
-function releaseWords(site: SiteHealth): string {
+/**
+ * Where what it runs stands, on the row's one line — the health report's
+ * shared wording, so it reads like the releases row: "142 commits behind
+ * main · deployed 11h ago". No commit hash and no "Live": the dot says the
+ * state, the deploy history names the commit.
+ */
+function shippedLine(site: SiteHealth): string {
   const { release } = site;
-  if (release.kind === "unknown") return releaseName(site);
-  return release.behindMain > 0
-    ? `${releaseName(site)} · ${plural(release.behindMain, "commit")} behind main`
-    : `${releaseName(site)} · up to date`;
+  if (release.kind === "unknown") return "Release unknown";
+  return behindMainSummary({
+    behind: release.behindMain,
+    shipped: { verb: "deployed", at: new Date(release.shippedAt) },
+  });
 }
 
 /** Why a refused link cannot dial, in the words the user acts on. */
@@ -80,14 +77,13 @@ const REFUSAL_FIX: Record<LinkRefusal, string> = {
  * | down / unreachable / refused | `critical` |
  *
  * A real box seen from a worktree (`main-only`) has no link state here: the
- * line says what the runs and the running commit do ("Linked from main").
+ * line says what the runs and the running commit do.
  */
 export function siteStatus(site: SiteHealth, fmt: DateFormatter): HealthStatus {
   const { run } = site;
   const linkState =
     site.link.kind === "linked" ? site.link.link.state : undefined;
   const since = site.link.kind === "linked" ? site.link.link.since : null;
-  const prefix = site.link.kind === "linked" ? "Live" : "Linked from main";
 
   // A restart in flight is what the user just asked for, and the reason the
   // box does not answer: it reads as the restart, not as the outage.
@@ -121,13 +117,13 @@ export function siteStatus(site: SiteHealth, fmt: DateFormatter): HealthStatus {
     case "outdated":
       return {
         state: "attention",
-        summary: `${releaseWords(site)} · too old for the live link`,
+        summary: "Too old for the live link",
       };
     case "reconnecting":
       return {
         state: "attention",
         transitioning: true,
-        summary: `Live · ${releaseName(site)} · reconnecting…`,
+        summary: "Reconnecting…",
       };
     case "live":
     case undefined:
@@ -152,20 +148,20 @@ export function siteStatus(site: SiteHealth, fmt: DateFormatter): HealthStatus {
       : {
           state: "attention",
           transitioning: true,
-          summary: `${prefix} · ${releaseName(site)} · public site not answering…`,
+          summary: "Public site not answering…",
         };
   }
   if (run?.status === "failed") {
     return {
       state: "attention",
-      summary: `${prefix} · ${releaseName(site)} · deploy failed`,
+      summary: "Deploy failed",
     };
   }
   // Behind main is the normal state (main moves on every push): the summary
   // names the commit count, the dot stays green.
   return {
     state: "ok",
-    summary: `${prefix} · ${releaseWords(site)}`,
+    summary: shippedLine(site),
   };
 }
 

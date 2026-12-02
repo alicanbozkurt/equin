@@ -2,11 +2,14 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { INSTALLER_BINARIES } from "@plugins/installer/plugins/release-assets/core";
 import type { Releasability } from "@plugins/upstream/plugins/release/core";
-import { ReleasesBodyView } from "../../web/components/releases-row";
+import { HealthLineView } from "@plugins/shell/plugins/health-report/web";
 import {
-  githubPublication,
+  ReleaseButtonView,
+  ReleasesDetailView,
+} from "../../web/components/releases-row";
+import {
   RELEASES_TITLE,
-  releasesSubtitle,
+  publisherHealth,
   type Publisher,
 } from "../../web/internal/releases-view";
 
@@ -89,18 +92,13 @@ const STATES: ReadonlyArray<{ name: string; status: Publisher }> = [
   },
 ];
 
-/** The subtitle as the row draws it: the release, then what GitHub did with it. */
-function subtitleOf(status: Publisher): string {
-  const subtitle = releasesSubtitle(status.latest);
-  return status.github === null
-    ? subtitle
-    : `${subtitle} · ${githubPublication(status.github).words}`;
-}
-
 /** An exhibit releases nothing. */
 const noRelease = async (): Promise<void> => {};
 
-/** The row's title, subtitle and body in each state, as the report draws them. */
+/**
+ * The row in each state as the report draws it — through the report's own
+ * line, expanded, so the exhibit is the row pixel for pixel.
+ */
 export default function ReleasesRowExhibit() {
   return (
     <Stack gap="lg">
@@ -109,11 +107,19 @@ export default function ReleasesRowExhibit() {
           <Text variant="caption" tone="muted">
             {name}
           </Text>
-          <Text variant="label">{RELEASES_TITLE}</Text>
-          <Text variant="caption" tone="muted">
-            {subtitleOf(status)}
-          </Text>
-          <ReleasesBodyView status={status} now={NOW} onRelease={noRelease} />
+          <HealthLineView
+            status={publisherHealth(status)}
+            title={RELEASES_TITLE}
+            actions={
+              <ReleaseButtonView
+                status={status}
+                now={NOW}
+                onRelease={noRelease}
+              />
+            }
+            detail={() => <ReleasesDetailView status={status} now={NOW} />}
+            defaultOpen
+          />
         </Stack>
       ))}
     </Stack>

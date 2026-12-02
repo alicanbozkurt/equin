@@ -49,7 +49,7 @@ follow.
   - Exports (types): `TypeScaleTokenValues`
   - Exports (values): `typeScaleGroup`
 - Cross-plugin:
-  - Tokens used by: 256 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Tokens used by: 255 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×71
     - `primitives` ×41
     - `conversations` ×39
@@ -78,7 +78,6 @@ follow.
     - `media/player`
     - `screenshot`
     - `tag-tree/picker`
-    - `upstream`
   - Imported by:
     - `apps-core/chrome-theme`
     - `apps/agent-manager/shell`

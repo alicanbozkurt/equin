@@ -1,4 +1,4 @@
-// @hash 8a329db3ae7d
+// @hash 4695599f85cd
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -10,7 +10,6 @@
     "apps.deploy.box-link.site-row:retry",
     "apps.deploy.box-link.site-row:open-site",
     "apps.deploy.deploy-history:open-run",
-    "apps.deploy.deploy-history.investigate-failure:investigate",
-    "apps.deploy.remote-deploy.site-live:deploy"
+    "apps.deploy.deploy-history.investigate-failure:investigate"
   ]
 }

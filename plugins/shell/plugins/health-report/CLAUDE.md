@@ -209,7 +209,7 @@ probes, is mounted per page.
   - Slot contributors: 21 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `HealthReport.Row` ×21
   - Contributes: `ActionBar.Lead` → `HealthReportButton`
-  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/slot-render` ×7
     - `primitives/collapsible` ×4
     - `primitives/css/activity-ring` ×3
@@ -227,6 +227,7 @@ probes, is mounted per page.
     - `primitives/css/text.Text`
     - `primitives/loading.Loading`
     - `primitives/overlay/popover.InlinePopover`
+    - `primitives/relative-time.formatRelativeTime`
     - `primitives/row-actions.RowActions`
     - `primitives/scope/scoped-store.defineScopedStore`
     - `shell/action-bar.ActionBar`
@@ -244,8 +245,10 @@ probes, is mounted per page.
     - `SetRows`
     - `StatusRow`
   - Exports (values):
+    - `behindMainSummary`
     - `HealthLineView`
     - `HealthReport`
+    - `HealthStepButton`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --destructive`
@@ -260,9 +263,9 @@ probes, is mounted per page.
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-semibold`
-  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×6
-    - `apps` ×3
+    - `apps` ×4
     - `database` ×2
     - `debug` ×2
     - `backup`

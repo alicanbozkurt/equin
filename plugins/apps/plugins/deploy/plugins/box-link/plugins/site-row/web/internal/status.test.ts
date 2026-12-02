@@ -62,6 +62,7 @@ function site(
       subject: "s",
       behindMain: behind,
       mainSha: "f".repeat(40),
+      shippedAt: new Date(Date.now() - 11 * 3600_000).toISOString(),
     },
     publicPath,
   };
@@ -73,14 +74,14 @@ describe("siteStatus", () => {
   it("is ok while live and up to date", () => {
     expect(siteStatus(site(LIVE), fmt)).toEqual({
       state: "ok",
-      summary: "Live · abcdef0 · up to date",
+      summary: "Up to date · deployed 11h ago",
     });
   });
 
   it("is ok, naming the commits, while behind main", () => {
     const s = siteStatus(site(LIVE, { behind: 142 }), fmt);
     expect(s.state).toBe("ok");
-    expect(s.summary).toBe("Live · abcdef0 · 142 commits behind main");
+    expect(s.summary).toBe("142 commits behind main · deployed 11h ago");
   });
 
   it("is info and transitioning while deploying", () => {
@@ -148,9 +149,9 @@ describe("siteStatus", () => {
     });
   });
 
-  it("says a real box seen from a worktree is linked from main", () => {
+  it("words a real box seen from a worktree like a linked one", () => {
     expect(siteStatus(site("main-only"), fmt).summary).toBe(
-      "Linked from main · abcdef0 · up to date",
+      "Up to date · deployed 11h ago",
     );
   });
 });

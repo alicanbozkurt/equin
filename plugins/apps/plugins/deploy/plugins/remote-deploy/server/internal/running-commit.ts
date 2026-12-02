@@ -14,6 +14,8 @@ export type LatestShip =
       readonly kind: "shipped";
       readonly runId: string;
       readonly commitSha: string | null;
+      /** When the run finished shipping (ISO). */
+      readonly shippedAt: string;
     };
 
 /** The git reads the running commit is folded from — injected so a test can drive a scratch repo. */
@@ -54,5 +56,12 @@ export async function computeRunningCommit(
   // two reads, and the count must describe the `mainSha` it is shipped with.
   const mainSha = await git.mainSha();
   const behindMain = await git.behind(sha, mainSha);
-  return { kind: "known", sha, subject: lookup.subject, behindMain, mainSha };
+  return {
+    kind: "known",
+    sha,
+    subject: lookup.subject,
+    behindMain,
+    mainSha,
+    shippedAt: latest.shippedAt,
+  };
 }

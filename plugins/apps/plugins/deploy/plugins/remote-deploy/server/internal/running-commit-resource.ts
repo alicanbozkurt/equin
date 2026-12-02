@@ -25,7 +25,12 @@ const SHIPPING_VERBS = ["ship", "update"] as const;
 
 async function latestShip(deploymentId: string): Promise<LatestShip> {
   const [row] = await db
-    .select({ id: _deployRuns.id, commitSha: _deployRuns.commitSha })
+    .select({
+      id: _deployRuns.id,
+      commitSha: _deployRuns.commitSha,
+      startedAt: _deployRuns.startedAt,
+      finishedAt: _deployRuns.finishedAt,
+    })
     .from(_deployRuns)
     .where(
       and(
@@ -37,7 +42,14 @@ async function latestShip(deploymentId: string): Promise<LatestShip> {
     .orderBy(desc(_deployRuns.startedAt))
     .limit(1);
   return row
-    ? { kind: "shipped", runId: row.id, commitSha: row.commitSha }
+    ? {
+        kind: "shipped",
+        runId: row.id,
+        commitSha: row.commitSha,
+        // A succeeded run has finished; its start stands in only for a row
+        // written before finishedAt was recorded.
+        shippedAt: (row.finishedAt ?? row.startedAt).toISOString(),
+      }
     : { kind: "none" };
 }
 

@@ -2,32 +2,36 @@
 
 The health report's **deployed-site rows** — one per deployment — the UI phase
 of [`research/2026-11-19-global-box-link-permanent-site-connection.md`](../../../../../../../../research/2026-11-19-global-box-link-permanent-site-connection.md),
-drawn after the prototype `proto-1792516777-e95kao` (*Deployed site*).
+drawn after the prototype `proto-1792516777-e95kao` (_Deployed site_).
 
 ## The row set
 
 `HealthReport.Row({ kind: "set", id: "sites" })`. `useSiteRows` reads ONE
 value, `deploy.site-health` (`link/core`), and maps each entry to an item:
 key = deployment id, title = hostname ?? composition, status = `siteStatus`
-(`web/internal/status.ts`, pure, bun-tested):
+(`web/internal/status.ts`, pure, bun-tested). The line never repeats what
+the dot says ("Live") nor names the commit (the deploy history does): the
+fine states use the health report's `behindMainSummary`, the releases row's
+wording too, and the row's step (Deploy / Restart site) is a
+`HealthStepButton`, the releases row's Release too:
 
-| Site | Status | Summary |
-|---|---|---|
-| live, up to date | `ok` | Live · a1b2c3d · up to date |
-| behind main | `ok` | Live · a1b2c3d · 142 commits behind main |
-| deploying | `info`, transitioning | Deploying · since 7:01 PM |
-| reconnecting | `attention`, transitioning | Live · a1b2c3d · reconnecting… |
-| public site failing, box up | `attention`, transitioning | Live · a1b2c3d · public site not answering… |
-| public site down, box up | `critical` | Public site down since … |
-| deploy failed | `attention` | Live · a1b2c3d · deploy failed |
-| outdated | `attention` | a1b2c3d · … · too old for the live link |
-| down / unreachable / refused | `critical` | Not answering since … / Unreachable since … / Can't connect · why |
-| connecting | `unknown` (pending) | Checking… |
+| Site                         | Status                     | Summary                                                           |
+| ---------------------------- | -------------------------- | ----------------------------------------------------------------- |
+| live, up to date             | `ok`                       | Up to date · deployed 11h ago                                     |
+| behind main                  | `ok`                       | 142 commits behind main · deployed 11h ago                        |
+| deploying                    | `info`, transitioning      | Deploying · since 7:01 PM                                         |
+| reconnecting                 | `attention`, transitioning | Reconnecting…                                                     |
+| public site failing, box up  | `attention`, transitioning | Public site not answering…                                        |
+| public site down, box up     | `critical`                 | Public site down since …                                          |
+| deploy failed                | `attention`                | Deploy failed                                                     |
+| outdated                     | `attention`                | Too old for the live link                                         |
+| down / unreachable / refused | `critical`                 | Not answering since … / Unreachable since … / Can't connect · why |
+| connecting                   | `unknown` (pending)        | Checking…                                                         |
 
 The link's state wins over the run (a box that does not answer is not
 "deploying"). A real box seen from a **worktree** is `main-only` (only main
-holds real links): no link state, so the line says "Linked from main · …"
-from the runs and the running commit, nothing is dimmed, and the box's
+holds real links): no link state, so the line is worded from the runs and
+the running commit alone, nothing is dimmed, and the box's
 meters (Server) and Retry are absent. A host without the computer
 (`unavailable`) has no sites: the set is `ready` with none.
 
@@ -40,7 +44,7 @@ prototype's blue dot (pulsing while deploying): worth knowing, not a problem.
 
 The link sees the box over SSH only; visitors come through Cloudflare →
 Caddy → the app. `site.publicPath` is that path as main's once-a-minute
-probe saw it ([`link`](../link/CLAUDE.md) § *The public-path probe*). Only
+probe saw it ([`link`](../link/CLAUDE.md) § _The public-path probe_). Only
 while the link is live (otherwise the link's own state is the story), once a
 miss has counted, and below a deploy in progress, a failing public path is
 `attention` until
@@ -60,15 +64,18 @@ part is `{ id, component, exhibit? }` with props `{ deploymentId, site }`
 (`site` the item's `SiteHealth`, so a part needs no second read of it), its
 order the slot's reorder config (`config/apps/deploy/box-link/site-row/`):
 
-- **`SiteLive.Glance`** — the title line's figure, drawn as the set's
-  `actions`: "7 visitors now" (`analytics/dashboard`).
+- **`SiteLive.Glance`** — the end of the row's one line, drawn as the set's
+  `actions` (the row collapsed or not): "7 visitors now"
+  (`analytics/dashboard`), then the site's next step, Deploy / Restart site
+  (`remote-deploy/site-live`). The same shape as the releases row's Release
+  button (`upstream`): one line with the minimal state and the step, more on
+  expand.
 - **`SiteLive.Section`** — the body's blocks, under the alert (`siteAlert`:
   the link's loss or the failed run's own message, in one sentence):
   Visitors (`analytics/dashboard`, with `SiteVisitors.Note` notes — "2 new
   messages" from `site-messages/inbox`), Server (this plugin), the deploy in
   progress (`remote-deploy/site-live`).
-- **`SiteLive.Action`** — the footer: Deploy (`remote-deploy/site-live`),
-  Investigate (`deploy-history/investigate-failure`), Retry now (this
+- **`SiteLive.Action`** — the footer: Investigate (`deploy-history/investigate-failure`), Retry now (this
   plugin), Open run (`deploy-history`), Open site (this plugin). Each decides
   for itself whether it applies to the site now (`null` otherwise); the
   footer hides while none drew a control.
@@ -107,7 +114,7 @@ retries or opens anything.
 
 ## Plugin reference
 
-- Description: The health report's deployed-site rows: one row per deployment from deploy.site-health (titled by its hostname; ok while live (up to date or behind main — the summary names the commits), info and transitioning while deploying, attention while reconnecting, after a failed deploy or with a release too old for the link, critical while down, unreachable or refused), and its body — the alert (what is wrong, in one sentence) over blocks — drawn from three render slots the owning plugins contribute to — SiteLive.Glance (the title line's figure), SiteLive.Section (body blocks) and SiteLive.Action (the footer's controls), each told the deployment and its health. Contributes its own Server block (CPU / memory / disk from the last heartbeat, uptime or last heard, dimmed when stale), Retry now and Open site.
+- Description: The health report's deployed-site rows: one row per deployment from deploy.site-health (titled by its hostname; ok while live (up to date or behind main — the summary names the commits), info and transitioning while deploying, attention while reconnecting, after a failed deploy or with a release too old for the link, critical while down, unreachable or refused), and its body — the alert (what is wrong, in one sentence) over blocks — drawn from three render slots the owning plugins contribute to — SiteLive.Glance (the end of the row's line, collapsed or not: its figure and its next step — Deploy, Restart site), SiteLive.Section (body blocks) and SiteLive.Action (the footer's controls), each told the deployment and its health. Contributes its own Server block (CPU / memory / disk from the last heartbeat, uptime or last heard, dimmed when stale), Retry now and Open site.
 - Web:
   - Slots:
     - `SiteLive.Glance`
@@ -115,38 +122,35 @@ retries or opens anything.
     - `SiteLive.Action`
   - Slot contributors:
     - `SiteLive.Glance` ← `apps.deploy.analytics.dashboard`
+    - `SiteLive.Glance` ← `apps.deploy.remote-deploy.site-live`
     - `SiteLive.Section` ← `apps.deploy.analytics.dashboard`
     - `SiteLive.Section` ← `apps.deploy.box-link.site-row`
     - `SiteLive.Section` ← `apps.deploy.remote-deploy.site-live`
     - `SiteLive.Action` ← `apps.deploy.box-link.site-row`
     - `SiteLive.Action` ← `apps.deploy.deploy-history`
     - `SiteLive.Action` ← `apps.deploy.deploy-history.investigate-failure`
-    - `SiteLive.Action` ← `apps.deploy.remote-deploy.site-live`
   - Contributes:
     - `HealthReport.Row` "Deployed sites" → `SiteDetail`
     - `SiteLive.Section` "server" → `ServerSection`
     - `SiteLive.Action` "retry" → `RetryAction`
     - `SiteLive.Action` "open-site" → `OpenSiteAction`
-  - Uses:
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live/live-state` ×3
+    - `shell/health-report` ×3
+    - `primitives/css/ui-kit` ×2
     - `fields/date/format.useDateFormatter`
     - `infra/endpoints.useEndpointMutation`
     - `network/live.useLive`
-    - `network/live/live-state.mapResource`
-    - `network/live/live-state.ResourceErrorInline`
-    - `network/live/live-state.ResourceResult`
     - `primitives/css/fill.Fill`
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
     - `primitives/css/meter.Meter`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
-    - `primitives/css/ui-kit.Button`
-    - `primitives/css/ui-kit.cn`
     - `primitives/link-gesture/new-tab.NewTabButton`
     - `primitives/loading.Loading`
     - `primitives/relative-time.RelativeTime`
     - `primitives/slot-render.defineRenderSlot`
-    - `shell/health-report.HealthReport`
   - Exports (types):
     - `SiteExhibitState`
     - `SiteFreshness`
