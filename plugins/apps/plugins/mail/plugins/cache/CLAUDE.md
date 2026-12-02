@@ -348,9 +348,12 @@ message processed once by an AI model").
   the same order. The open thread needs none: opening it reads its body in
   the foreground, which enriches it.
 - **Body prefetch waits for the rows on screen** (`screenFirst`): before
-  each fetch, while a thread on screen is still queued for enrichment, the
-  prefetch run waits (released on every pick, a run's end and a row leaving
-  the screen — no polling), metered as the `mail-screen-first` queue wait
+  each fetch, while a thread on screen is still queued for enrichment or
+  being read for it (the read waits on the same idle quota, first come
+  first served — counting only the queue released prefetch at the pick,
+  ahead of the very row it waited for: report-1796171001-alfjwi), the
+  prefetch run waits (released on every pick, every read's end, a run's end
+  and a row leaving the screen — no polling), metered as the `mail-screen-first` queue wait
   (else it reads as prefetch's own time). Both share the provider's speculative queue,
   first come first served: on the real account (2026-11-30, cold) the
   Inbox's 25-body prefetch took ~3 of every 5 idle reads for 8 minutes while

@@ -1407,8 +1407,17 @@ export function createMailCache(deps: MailCacheDeps) {
     };
   }
 
-  /** Whether a thread on screen is still queued for its enrichment on `accountId`. */
+  /**
+   * Whether a thread on screen is still to enrich on `accountId`: queued, or
+   * being read now. The read counts: it waits on the same idle quota as a
+   * prefetch, first come first served, so a prefetch read released at the
+   * pick (when only the queue counted) went ahead of the very row it was to
+   * wait for — and made enrichment.test.ts's "body prefetch waits" fail on
+   * main (report-1796171001-alfjwi).
+   */
   function screenPending(accountId: string): boolean {
+    const reading = enrichReading.get(accountId);
+    if (reading !== undefined && onScreen.has(reading)) return true;
     return (enrichWanted.get(accountId) ?? []).some((w) => onScreen.has(w.id));
   }
 
@@ -1418,7 +1427,8 @@ export function createMailCache(deps: MailCacheDeps) {
   const screenWaiters = new Map<string, (() => void)[]>();
 
   /**
-   * Resolves once no thread on screen is queued for enrichment: the other
+   * Resolves once no thread on screen is queued for enrichment or being read
+   * for it: the other
    * speculative reads (body prefetch) wait on it, so the rows a person looks
    * at take the idle budget first. Both share the provider's speculative
    * queue, first come first served — on the real account (2026-11-30) a cold
@@ -1651,14 +1661,18 @@ export function createMailCache(deps: MailCacheDeps) {
         ...wanted.slice(0, at),
         ...wanted.slice(at + 1),
       ]);
-      releaseScreenWaiters();
       enrichReading.set(accountId, next);
+      // After the read is marked: the picked row is still pending (being
+      // read), so a waiter for it is not woken just to wait again.
+      releaseScreenWaiters();
       deps.notifyEnrichment?.([next]);
       try {
         await enrichOne(a, next, required);
       } finally {
         enrichReading.delete(accountId);
         deps.notifyEnrichment?.([next]);
+        // The read was what a `screenFirst` waiter may be waiting on.
+        releaseScreenWaiters();
       }
     }
   }
@@ -3096,18 +3110,24 @@ export function createMailCache(deps: MailCacheDeps) {
    * named, so the caller can tell a thread of an account Mail left.
    * `priority: "background"` reads it in the sync tier instead (Mail
    * sorting's held new mail, which must not wait behind old mail's
-   * speculative reads).
+   * speculative reads). `waiting` is told when the read waits on the
+   * provider's own limit (`MailCallOptions.waiting`), so a caller whose work
+   * crawls behind the quota can say so.
    */
   async function threadContent(
     id: string,
-    opts: { priority: "speculative" | "background" } = {
+    opts: {
+      priority: "speculative" | "background";
+      waiting?: MailCallOptions["waiting"];
+    } = {
       priority: "speculative",
     },
   ): Promise<MailThreadRead & { accountId: string }> {
+    const base = opts.priority === "background" ? bg : speculative;
     const { a, read } = await readThread(
       id,
       false,
-      opts.priority === "background" ? bg : speculative,
+      opts.waiting === undefined ? base : { ...base, waiting: opts.waiting },
     );
     return { ...read, accountId: a.id };
   }

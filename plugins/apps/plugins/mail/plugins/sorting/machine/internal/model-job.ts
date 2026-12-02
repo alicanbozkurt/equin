@@ -38,6 +38,7 @@ import { callModel } from "./model-call";
 import {
   blockReason,
   noteClaudeReadiness,
+  noteReadWait,
   notifySortingStatus,
 } from "./status";
 
@@ -219,6 +220,10 @@ async function contentsOf(
       // New mail is read in the sync tier: it is hidden until sorted.
       read = await mailCache.threadContent(threadId, {
         priority: lane === "new" ? "background" : "speculative",
+        // A read held by the provider's quota is shown as what the drain
+        // waits on (the health row): an old-mail batch whose bodies were
+        // evicted can wait minutes for Gmail's idle quota.
+        waiting: noteReadWait,
       });
     } catch (err) {
       if (err instanceof MailThreadUnavailableError) {

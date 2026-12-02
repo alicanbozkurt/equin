@@ -20,10 +20,33 @@ export function noteClaudeReadiness(block: string | null): void {
   notifySortingStatus();
 }
 
+/**
+ * What the drain's mail reads wait on now (null: none waits on the
+ * provider's limit). Each waiting read holds an entry, so two lanes waiting
+ * at once read as waiting until both end.
+ */
+const readWaits = new Map<symbol, string>();
+
+/**
+ * The `waiting` of a drain's mail read (`MailCallOptions.waiting`): shows
+ * what it waits on in the status until the wait ends — so a drain crawling
+ * behind Gmail's quota says so instead of reading as stuck.
+ */
+export function noteReadWait(on: string): () => void {
+  const key = Symbol(on);
+  readWaits.set(key, on);
+  notifySortingStatus();
+  return () => {
+    readWaits.delete(key);
+    notifySortingStatus();
+  };
+}
+
 /** What the "Mail sorting" health row shows. */
 async function status(): Promise<MailSortingStatus> {
   if (!sortingEnabled()) return { kind: "off" };
-  return { kind: "on", ...(await sortingCounts()), claudeBlocked };
+  const [readWait = null] = readWaits.values();
+  return { kind: "on", ...(await sortingCounts()), claudeBlocked, readWait };
 }
 
 export function blockReason(kind: string): string {
@@ -47,7 +70,7 @@ export const mailSortingStatusServed = serveValue(mailSortingStatus, {
     notified: {
       relations: [_mailMessageSorts],
       reason:
-        "stage 2 notifies this value after every write; stage 1 never queues a message",
+        "stage 2 notifies this value after every write and every start and end of a wait on the mail provider; stage 1 never queues a message",
     },
   },
   loader: status,

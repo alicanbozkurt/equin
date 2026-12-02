@@ -16,6 +16,7 @@ const on = (
       lastError: null,
       sortedToday: 0,
       claudeBlocked: null,
+      readWait: null,
       ...over,
     },
   }) as Parameters<typeof sortingHealth>[0];
@@ -58,6 +59,32 @@ describe("the Mail sorting row", () => {
     expect(blocked.summary).toContain("Claude Code is signed out");
     expect(sortingHealth(on({ failed: 1, lastError: "x" }), NOW).state).toBe(
       "attention",
+    );
+  });
+  test("a wait on the mail provider says why mail waits", () => {
+    const slow = sortingHealth(
+      on({
+        waiting: 903,
+        oldestQueuedAt: "2026-12-01T11:30:00.000Z",
+        readWait: "Waiting on Gmail's per-minute quota",
+      }),
+      NOW,
+    );
+    expect(slow.state).toBe("attention");
+    expect(slow.summary).toBe(
+      "903 messages waiting, the oldest for 30 min (waiting on Gmail's per-minute quota to read their mail)",
+    );
+    expect(
+      sortingHealth(
+        on({
+          waiting: 2,
+          oldestQueuedAt: "2026-12-01T11:59:00.000Z",
+          readWait: "Waiting on Gmail's per-minute quota",
+        }),
+        NOW,
+      ).summary,
+    ).toBe(
+      "Sorting 2 messages… (waiting on Gmail's per-minute quota to read their mail)",
     );
   });
 });

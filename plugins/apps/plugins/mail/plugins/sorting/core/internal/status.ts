@@ -25,6 +25,12 @@ export const MailSortingStatusSchema = z.discriminatedUnion("kind", [
     sortedToday: z.number().int(),
     /** Why Claude Code cannot run now (null: it can). */
     claudeBlocked: z.string().nullable(),
+    /**
+     * What the drain's run is waiting on right now to read the mail it
+     * sorts, in a reader's words ("Waiting on Gmail's per-minute quota");
+     * null while it is not held by the provider's limit.
+     */
+    readWait: z.string().nullable(),
   }),
 ]);
 export type MailSortingStatus = z.infer<typeof MailSortingStatusSchema>;

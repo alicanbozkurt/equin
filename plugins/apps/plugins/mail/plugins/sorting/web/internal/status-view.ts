@@ -12,7 +12,9 @@ const plural = (n: number, one: string, many = `${one}s`) =>
  * The "Mail sorting" row (design §2): absent while sorting is off;
  * attention while Claude Code cannot run and mail waits for it, while a
  * message has waited more than 5 minutes, or while some could not be sorted;
- * info (blue, in progress) while mail is being sorted; ok otherwise.
+ * info (blue, in progress) while mail is being sorted; ok otherwise. While
+ * the drain's mail reads wait on the provider's limit (Gmail's per-minute
+ * quota), the waiting rows say so.
  */
 export function sortingHealth(
   read: ResourceResult<MailSortingStatus> | ResourceUnavailable,
@@ -31,6 +33,11 @@ export function sortingHealth(
       title: "Mail sorting waiting",
       summary: `${plural(stuck, "message")} wait to be sorted: ${s.claudeBlocked}. They stay in the Inbox meanwhile.`,
     };
+  // Why the drain crawls, when the mail provider's limit holds its reads.
+  const why =
+    s.readWait === null
+      ? ""
+      : ` (${s.readWait.charAt(0).toLowerCase()}${s.readWait.slice(1)} to read their mail)`;
   if (
     s.oldestQueuedAt !== null &&
     now - Date.parse(s.oldestQueuedAt) > SORT_WAIT_ATTENTION_MS
@@ -38,7 +45,7 @@ export function sortingHealth(
     return {
       state: "attention",
       title: "Mail sorting slow",
-      summary: `${plural(s.waiting, "message")} waiting, the oldest for ${Math.round((now - Date.parse(s.oldestQueuedAt)) / 60_000)} min${s.lastError === null ? "" : ` (last error: ${s.lastError})`}`,
+      summary: `${plural(s.waiting, "message")} waiting, the oldest for ${Math.round((now - Date.parse(s.oldestQueuedAt)) / 60_000)} min${s.lastError === null ? "" : ` (last error: ${s.lastError})`}${why}`,
     };
   if (s.failed > 0)
     return {
@@ -50,7 +57,7 @@ export function sortingHealth(
     return {
       state: "info",
       transitioning: true,
-      summary: `Sorting ${plural(s.waiting, "message")}…`,
+      summary: `Sorting ${plural(s.waiting, "message")}…${why}`,
     };
   return {
     state: "ok",

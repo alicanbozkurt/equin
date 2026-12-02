@@ -12,7 +12,10 @@ import {
 import { db } from "@plugins/database/server";
 import { nullable } from "@plugins/database/plugins/sql-projection/server";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
-import { _mailAccounts } from "@plugins/apps/plugins/mail/plugins/cache/server";
+import {
+  _mailAccounts,
+  _mailThreadBodies,
+} from "@plugins/apps/plugins/mail/plugins/cache/server";
 import type {
   MessageContent,
   ThreadSummary,
@@ -129,19 +132,34 @@ export type QueuedSort = {
 };
 
 /**
- * The next messages for one call: the longest waiting first, at most
- * {@link MODEL_BATCH_MAX}, of the account Mail serves (its one
+ * The next messages for one call — readable ones first, then the longest
+ * waiting (below) — at most {@link MODEL_BATCH_MAX}, of the account Mail serves (its one
  * `mail_accounts` row). Another account's queued messages wait for it: Mail
  * reads only the account it serves, and its threads would read as gone.
  *
  * A message that already failed a call (attempts > 0) goes alone: whatever
  * made the call fail is then its own, never a batch-mate's, and a batch of
  * fresh messages never carries one.
+ *
+ * A message whose content is stored (`readableNow`) goes before one whose
+ * thread must be read from the provider again: that read waits for the
+ * provider's idle quota (old mail's reads are speculative, Gmail admits ≤ 6
+ * a minute), so a batch of them can hold the drain for minutes — and every
+ * readable message queued behind them waited too. On main (2026-12-02) a
+ * re-sort of 1,012 messages drained its first 451 in 8 minutes, then wrote
+ * nothing for 15 while 322 of the queued threads had their bodies stored.
+ * So a readable head takes only readable batch-mates: a batch never waits
+ * on a read while one with nothing to read could go.
  */
 export async function nextBatch(lane: ModelLane): Promise<QueuedSort[]> {
   const s = _mailMessageSorts;
-  const [head] = await db
-    .select()
+  const order = [
+    sql`${readableNow()} desc`,
+    asc(s.queuedAt),
+    asc(s.messageId),
+  ] as const;
+  const [found] = await db
+    .select({ row: s, readable: sql`${readableNow()}`.mapWith(Boolean) })
     .from(s)
     .where(
       and(
@@ -152,9 +170,10 @@ export async function nextBatch(lane: ModelLane): Promise<QueuedSort[]> {
         ),
       ),
     )
-    .orderBy(asc(s.queuedAt), asc(s.messageId))
+    .orderBy(...order)
     .limit(1);
-  if (!head) return [];
+  if (!found) return [];
+  const head = found.row;
   const rows =
     head.attempts > 0
       ? [head]
@@ -166,9 +185,10 @@ export async function nextBatch(lane: ModelLane): Promise<QueuedSort[]> {
               eq(s.accountId, head.accountId),
               laneWhere(lane),
               eq(s.attempts, 0),
+              found.readable ? readableNow() : undefined,
             ),
           )
-          .orderBy(asc(s.queuedAt), asc(s.messageId))
+          .orderBy(...order)
           .limit(MODEL_BATCH_MAX);
   return rows.map((r) => ({
     accountId: r.accountId,
@@ -495,6 +515,18 @@ export async function requeueFailed(scope: FailedRequeue): Promise<string[]> {
   return [...new Set(rows.map((r) => r.threadId))];
 }
 
+/**
+ * Whether a queued sort's message is in its thread's stored content — read
+ * without a provider call (`mailCache.threadContent` answers from the store
+ * while it holds exactly the summary's messages; one holding the message but
+ * stale for a reply is still read again, so this is an order, not a promise).
+ */
+function readableNow() {
+  const s = _mailMessageSorts;
+  const b = _mailThreadBodies;
+  return sql`exists (select 1 from ${b} where ${b.accountId} = ${s.accountId} and ${b.threadId} = ${s.threadId} and ${s.messageId} = any(${b.messageIds}))`;
+}
+
 /** Whether any message waits for the model in `lane`. */
 export async function anyQueued(lane: ModelLane): Promise<boolean> {
   const [r] = await db
@@ -507,7 +539,10 @@ export async function anyQueued(lane: ModelLane): Promise<boolean> {
 
 /** The health row's numbers (the caller adds whether Claude Code can run). */
 export async function sortingCounts(): Promise<
-  Omit<Extract<MailSortingStatus, { kind: "on" }>, "kind" | "claudeBlocked">
+  Omit<
+    Extract<MailSortingStatus, { kind: "on" }>,
+    "kind" | "claudeBlocked" | "readWait"
+  >
 > {
   const s = _mailMessageSorts;
   const [w] = await db

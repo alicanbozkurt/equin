@@ -8523,8 +8523,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` "mail.upcoming"
               - `resource.declare` "mail.upcoming:rows"
               - `mail.enricher` "Sorting"
-            - Uses: 29 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
-              - `apps/mail/cache` ×10
+            - Uses: 30 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
+              - `apps/mail/cache` ×11
               - `config_v2` ×3
               - `database/derived-updated-at` ×2
               - `database/sql-column` ×2

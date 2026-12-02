@@ -155,9 +155,17 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
   `seconds`, one settled key — 3 s quiet, 15 s at most — and `serial`: a
   batch fills while the enrichment run queues threads, and two runs never
   take the same messages; before, an enqueue per thread ran in parallel and
-  sent one message up to 6 times): one batch per run, the longest-queued first, up to
-  `MODEL_BATCH_MAX` (8) messages of one account; a run that left some
-  queued enqueues the next. Each message's content comes from
+  sent one message up to 6 times): one batch per run, up to
+  `MODEL_BATCH_MAX` (8) messages of one account — those whose content is
+  stored first (`readableNow`: the message is in its thread's stored body),
+  then the longest-queued (a readable head takes only readable
+  batch-mates); a run that left some queued enqueues the next.
+  Readable first because an evicted body is read again at speculative
+  priority (Gmail admits ≤ 6 such reads a minute, while it is otherwise
+  idle): on main (2026-12-02) a re-sort of 1,012 messages drained 451 in 8
+  minutes, then wrote nothing for 15 while one batch waited on its reads —
+  with 322 queued threads' bodies stored behind it. A read held by the
+  provider's limit is shown (`waiting` → the status's `readWait`, below). Each message's content comes from
   `mailCache.threadContent` (the stored body; re-read at speculative
   priority if the byte budget evicted it); a thread gone drops its sorts,
   Mail unable to read (offline, not connected) stops the drain until its
@@ -230,7 +238,10 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
   the switch): absent while off; attention
   while Claude Code cannot run and mail waits, while a message has waited
   over 5 minutes, or while some failed; in progress while mail waits; ok
-  with the day's model sorts.
+  with the day's model sorts. While a drain's mail read waits on the
+  provider's limit (`readWait`, from `MailCallOptions.waiting`: "Waiting on
+  Gmail's per-minute quota"), the waiting rows say so — a drain crawling
+  behind the quota never reads as stuck.
 - **The thread fields** gain `kind`, `when` (`factWhen`: a start, a due
   date, an expiry, an ETA) and `fact` (carried) from the newest sorted
   message with a fact.
@@ -326,8 +337,8 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `resource.declare` "mail.upcoming"
     - `resource.declare` "mail.upcoming:rows"
     - `mail.enricher` "Sorting"
-  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps/mail/cache` ×10
+  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps/mail/cache` ×11
     - `config_v2` ×3
     - `database/derived-updated-at` ×2
     - `database/sql-column` ×2

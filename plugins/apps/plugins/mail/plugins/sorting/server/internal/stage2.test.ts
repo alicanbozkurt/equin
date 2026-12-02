@@ -425,3 +425,38 @@ test("held new mail is its own lane, sorted while held; a hold that runs out tur
     ]);
   });
 });
+
+test("a message whose content is stored goes before one that must be read from the provider again", async () => {
+  await inDb(async () => {
+    await t.db.execute(sql`delete from mail_message_sorts`);
+    // r1 waited longest, but its thread's body is not stored (evicted):
+    // reading it waits on the provider's idle quota.
+    await queued("r1", { at: 1 });
+    await queued("r2", { at: 2 });
+    await queued("r3", { at: 3 });
+    for (const id of ["r2", "r3"]) {
+      await t.db.execute(sql`
+        insert into mail_threads (account_id, thread_id, version, summary, last_message_at, fetched_at, last_used_at)
+        values ('acc', ${`t-${id}`}, 'v', '{}'::jsonb, now(), now(), now())`);
+    }
+    // r2's stored body holds it; r3's holds only an older message.
+    await t.db.execute(sql`
+      insert into mail_thread_bodies (account_id, thread_id, version, message_ids, content, bytes, fetched_at)
+      values ('acc', 't-r2', 'v', array['r2'], '{}'::jsonb, 1, now()),
+             ('acc', 't-r3', 'v', array['older'], '{}'::jsonb, 1, now())`);
+    // A readable head takes only readable batch-mates: r2 goes alone.
+    expect((await nextBatch("old")).map((b) => b.messageId)).toEqual(["r2"]);
+    await t.db.execute(
+      sql`delete from mail_message_sorts where message_id = 'r2'`,
+    );
+    // Nothing readable left: the longest waiting, as before.
+    expect((await nextBatch("old")).map((b) => b.messageId)).toEqual([
+      "r1",
+      "r3",
+    ]);
+    await t.db.execute(
+      sql`delete from mail_threads where account_id = 'acc' and thread_id in ('t-r2', 't-r3')`,
+    );
+    await t.db.execute(sql`delete from mail_message_sorts`);
+  });
+});
