@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
@@ -22,6 +23,7 @@ import type { Hook } from "@plugins/framework/plugins/hook-value/core";
 import type { LinkedHoverChange } from "@plugins/primitives/plugins/data-view/core";
 import {
   MARK_PENDING,
+  NAMES_AT_REST_ZOOM,
   NO_MAP_PADDING,
   densestPinIds,
   framingOverlays,
@@ -247,6 +249,9 @@ export function MapView({
   controls,
 }: MapViewProps) {
   const renderer = GeoMap.Renderer.useContributions()[0];
+  // No hover on a touch screen to reveal a pin's name: names show at rest
+  // from street zoom instead.
+  const namesFromZoom = useIsTouch() ? NAMES_AT_REST_ZOOM : null;
   const { initialCamera, remember } = useRememberedCamera(
     cameraKey,
     cameraOpen,
@@ -303,6 +308,7 @@ export function MapView({
     hoveredId,
     ...(onHoverChange === undefined ? {} : { onHoverChange }),
     ...(crowd === undefined ? {} : { crowd: resolveCrowd(crowd) }),
+    namesFromZoom,
     renderCluster,
     focusId,
     fitPadding,

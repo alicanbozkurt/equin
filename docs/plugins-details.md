@@ -47004,7 +47004,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Contributes:
       - `ThemeEngine.FixedTheme` "Map controls (dark tiles)"
       - `ThemeEngine.FixedTheme` "Map controls (light tiles)"
-    - Uses: 22 symbols — full list in [`plugins/map/REFERENCE.md`](../plugins/map/REFERENCE.md)
+    - Uses: 23 symbols — full list in [`plugins/map/REFERENCE.md`](../plugins/map/REFERENCE.md)
       - `primitives/kept-state` ×3
       - `primitives/dom/web-storage` ×2
       - `primitives/slot-render` ×2
@@ -47019,6 +47019,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/css/text.Text`
       - `primitives/css/theme-boundary.Theme`
       - `primitives/css/ui-kit.cn`
+      - `primitives/dom/input-mode.useIsTouch`
       - `primitives/latest-ref.useLatestRef`
       - `primitives/loading.Loading`
       - `ui/icons.useIconMarkup`
@@ -47102,6 +47103,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `markSvg`
       - `markSvgProblem`
       - `MIXED_PIN_TYPE`
+      - `NAMES_AT_REST_ZOOM`
       - `NO_MAP_PADDING`
       - `overlayPositions`
       - `pinStackOrder`
@@ -47187,12 +47189,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `map.SpotPoint`
         - Exports (types):
           - `HitBox`
+          - `NameCandidate`
           - `PlanInput`
           - `PlannedItem`
           - `WorldPoint`
         - Exports (values):
           - `clusterItemId`
           - `hitTest`
+          - `placeNames`
           - `planPins`
       - Cross-plugin:
         - Imported by: `map/google`
@@ -59411,6 +59415,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `apps-core/phone-actions`
+              - `apps/places/places-map`
               - `apps/prototypes/canvas`
               - `apps/prototypes/compare`
               - `apps/prototypes/files`
@@ -59635,12 +59640,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useIsTouch`
               - `useTouchMode`
           - Cross-plugin:
-            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
+            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
               - `primitives` ×9
               - `apps` ×4
               - `apps-core` ×2
               - `layouts` ×2
               - `hints`
+              - `map`
               - `media/player`
               - `phone-window`
               - `shell/global-action-bar`

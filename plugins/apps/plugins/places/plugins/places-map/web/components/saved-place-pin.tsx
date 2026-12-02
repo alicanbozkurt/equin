@@ -148,8 +148,9 @@ export const savedPlaceMark: MapPinMarkFn = ({ pin, scale }, env) => {
  * A saved place lifted into the DOM (hovered or selected): its mark, lifted
  * while `hovered` (the pointer on it, or its row hovered in a list) and grown
  * from its anchor while active, with its name beside it as a halo `MapLabel`
- * while hovered or selected — never always-on: at street level the names
- * would bury the map. A far spot's lead shows the spot's size there instead,
+ * while hovered or selected. On a touch screen (no hover) the map itself
+ * draws names at rest from street zoom, where they fit (`namesFromZoom`).
+ * A far spot's lead shows the spot's size there instead,
  * faded while a pin of its spot is hovered or this pin is.
  */
 export function SavedPlacePin({

@@ -4,8 +4,17 @@ import type {
   MapMarkText,
   MapTileScheme,
 } from "@plugins/map/core";
-import { MAP_LABEL_PAINT, type MapTextStyle } from "@plugins/map/web";
-import { hitTest, type HitBox } from "../../core";
+import {
+  MAP_LABEL_HALO_PX,
+  MAP_LABEL_PAINT,
+  type MapTextStyle,
+} from "@plugins/map/web";
+import {
+  hitTest,
+  placeNames,
+  type HitBox,
+  type NameCandidate,
+} from "../../core";
 import type { PinPainter } from "./painter";
 import { SpriteCache } from "./sprites";
 
@@ -18,6 +27,13 @@ export interface SceneItem {
   z: number;
   /** Texts beyond the mark's own (a spot's count). */
   texts: readonly MapMarkText[];
+  /**
+   * The pin's name, drawn beside the mark at rest only where it covers no
+   * other name and no other pin (`placeNames`, most important pin first) —
+   * so names never bury the map. Ignored when the mark draws a `beside` text
+   * of its own.
+   */
+  name?: string;
   /**
    * Drawn in the DOM right now (hovered, active): left off the surface, but
    * still hit — so the pointer resting on a lifted pin keeps it lifted.
@@ -56,6 +72,11 @@ export class PinLayer {
   private readonly sprites = new SpriteCache();
   private scene: readonly SceneItem[] = [];
   private placed: Placed[] = [];
+  /** A name's measured box per font: names are measured once, not per frame. */
+  private readonly nameSizes = new Map<
+    string,
+    { width: number; height: number }
+  >();
   private latest = 0;
   private disposed = false;
 
@@ -122,6 +143,7 @@ export class PinLayer {
     placed.sort((a, b) => a.item.z - b.item.z);
     const paint = MAP_LABEL_PAINT[frame.tiles];
     const fonts = { label: frame.text.font, count: frame.text.countFont };
+    const named = this.namesThatFit(placed, frame.text.font);
     for (const { item, box } of placed) {
       if (item.lifted) continue;
       const bitmap = this.sprites.get(item.mark, dpr);
@@ -129,7 +151,11 @@ export class PinLayer {
       if (bitmap === undefined) continue;
       this.painter.sprite(bitmap, box.left, box.top, box.width, box.height);
       const { mark } = item;
-      for (const t of [...(mark.texts ?? []), ...item.texts]) {
+      const name: MapMarkText[] =
+        item.name !== undefined && named.has(item.id)
+          ? [{ at: "beside", text: item.name }]
+          : [];
+      for (const t of [...(mark.texts ?? []), ...item.texts, ...name]) {
         if (t.at === "beside") {
           this.painter.text(
             {
@@ -157,6 +183,38 @@ export class PinLayer {
       }
     }
     this.placed = placed;
+  }
+
+  /**
+   * The ids whose name is drawn this frame. A lifted pin's name takes part
+   * (its DOM pin shows it while hovered or active) though it is not painted
+   * here, so a name at rest never runs under it.
+   */
+  private namesThatFit(placed: readonly Placed[], font: string): Set<string> {
+    const candidates: NameCandidate[] = [];
+    for (const { item, box } of placed) {
+      if (item.name === undefined) continue;
+      if (item.mark.texts?.some((t) => t.at === "beside")) continue;
+      const key = `${font}\n${item.name}`;
+      let size = this.nameSizes.get(key);
+      if (size === undefined) {
+        size = this.painter.measureBeside(item.name, font);
+        this.nameSizes.set(key, size);
+      }
+      candidates.push({
+        id: item.id,
+        left: box.left + item.mark.labelAt.x - MAP_LABEL_HALO_PX / 2,
+        top: box.top + item.mark.labelAt.centerY - size.height / 2,
+        width: size.width,
+        height: size.height,
+        z: item.z,
+      });
+    }
+    if (candidates.length === 0) return new Set();
+    return placeNames(
+      candidates,
+      placed.map((p) => p.box),
+    );
   }
 
   /** The item a press at `(x, y)` (surface CSS px) lands on, as of the last frame. */

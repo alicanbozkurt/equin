@@ -20,6 +20,7 @@ const base = (pins: MapPin[]): PlanInput => ({
   world: (p) => ({ x: p.position.lng, y: 0 }),
   activeId: null,
   hoveredId: null,
+  namesFromZoom: null,
 });
 
 test("without a crowd mode every pin is its own near item, stacked by rank", () => {
@@ -93,4 +94,32 @@ test("a hit lands on the topmost box containing the point", () => {
   expect(hitTest(boxes, 7, 7)?.id).toBe("high");
   expect(hitTest(boxes, 2, 2)?.id).toBe("low");
   expect(hitTest(boxes, 30, 30)).toBeNull();
+});
+
+test("names: near pins with a label carry it from namesFromZoom on, far pins never", () => {
+  const labelled = (id: string, x: number): MapPin => ({
+    ...pin(id, x),
+    label: `Place ${id}`,
+  });
+  const pins = [labelled("a", 0), pin("b", 500)];
+  const nameOf = (items: ReturnType<typeof planPins>, id: string) => {
+    const item = items.find((i) => i.id === id);
+    return item?.kind === "pin" ? item.name : undefined;
+  };
+  const off = planPins({ ...base(pins), zoom: 16 });
+  expect(nameOf(off, "a")).toBeUndefined();
+  const below = planPins({ ...base(pins), zoom: 15, namesFromZoom: 16 });
+  expect(nameOf(below, "a")).toBeUndefined();
+  const at = planPins({ ...base(pins), zoom: 16, namesFromZoom: 16 });
+  expect(nameOf(at, "a")).toBe("Place a");
+  // No label, no name.
+  expect(nameOf(at, "b")).toBeUndefined();
+  // Spots far out at that zoom: a far mark carries no name.
+  const far = planPins({
+    ...base(pins),
+    crowd: { kind: "spots", radiusPx: 34, nearZoom: 18 },
+    zoom: 16,
+    namesFromZoom: 16,
+  });
+  expect(nameOf(far, "a")).toBeUndefined();
 });

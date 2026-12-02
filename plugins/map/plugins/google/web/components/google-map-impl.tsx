@@ -120,6 +120,7 @@ function GoogleMapCanvas({
   hoveredId,
   onHoverChange,
   crowd,
+  namesFromZoom,
   renderCluster,
   markCluster,
   focusId,
@@ -253,6 +254,7 @@ function GoogleMapCanvas({
           <PinCanvas
             pins={pins}
             crowd={crowd}
+            namesFromZoom={namesFromZoom}
             activeId={activeId}
             hoveredId={hoveredId}
             {...(onHoverChange === undefined ? {} : { onHoverChange })}

@@ -47,6 +47,7 @@ export {
   type SpotPoint,
 } from "./spots";
 export { resolveCrowd, type MapCrowd, type MapCrowdRequest } from "./crowd";
+export { NAMES_AT_REST_ZOOM } from "./names";
 export {
   MARK_PENDING,
   MARK_SHADOW_PAD,

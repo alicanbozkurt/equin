@@ -7,3 +7,4 @@ export {
   type PlannedItem,
   type WorldPoint,
 } from "./plan";
+export { placeNames, type NameCandidate } from "./names";

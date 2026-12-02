@@ -8,6 +8,7 @@
 - Cross-plugin:
   - Imported by:
     - `apps-core/phone-actions`
+    - `apps/places/places-map`
     - `apps/prototypes/canvas`
     - `apps/prototypes/compare`
     - `apps/prototypes/files`

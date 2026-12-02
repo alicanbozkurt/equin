@@ -30,6 +30,11 @@ export type PlannedItem =
       z: number;
       /** Set only on the lead of a far spot of more than one pin. */
       spot?: { count: number; hushed: boolean };
+      /**
+       * The pin's name to draw beside it at rest: a near pin with a label,
+       * once the zoom reaches `namesFromZoom`.
+       */
+      name?: string;
     }
   | {
       kind: "cluster";
@@ -51,6 +56,8 @@ export interface PlanInput {
   activeId: string | null;
   /** The pin under the pointer: hushes its spot's count. */
   hoveredId: string | null;
+  /** From this zoom on, near pins carry their name; `null`: never. */
+  namesFromZoom: number | null;
 }
 
 /** Outranks any `MapPin.rank`: the selection always leads its spot. */
@@ -62,6 +69,18 @@ export function clusterItemId(seedId: string): string {
 }
 
 export function planPins(input: PlanInput): PlannedItem[] {
+  const named =
+    input.namesFromZoom !== null && input.zoom >= input.namesFromZoom;
+  const items = planMarks(input);
+  if (!named) return items;
+  return items.map((item) =>
+    item.kind === "pin" && item.scale === "near" && item.pin.label
+      ? { ...item, name: item.pin.label }
+      : item,
+  );
+}
+
+function planMarks(input: PlanInput): PlannedItem[] {
   const { pins, crowd, activeId } = input;
   const stack = pinStackOrder(pins, activeId);
   const z = (id: string) => stack.get(id) ?? 1;

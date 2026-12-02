@@ -62,6 +62,13 @@ export interface MapRendererProps {
    */
   crowd?: MapCrowd;
   /**
+   * From this zoom on, draw every pin's name (`MapPin.label`) beside it at
+   * rest, leaving out a name that would cover another name or a pin — `null`:
+   * a name shows only while its pin is hovered or active. Set where there is
+   * no hover to reveal names (a touch screen), so a finger still sees them.
+   */
+  namesFromZoom: number | null;
+  /**
    * The React content of one cluster — `GeoMap.Cluster`'s dispatch, already
    * isolated. Like {@link renderPin}, a renderer places it and never draws a
    * cluster of its own.

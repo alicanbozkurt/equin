@@ -31,10 +31,19 @@ export interface PinPainter {
   /** A sprite with its box's top-left at `(x, y)` CSS px, drawn at `w` × `h`. */
   sprite(bitmap: ImageBitmap, x: number, y: number, w: number, h: number): void;
   text(t: PaintText, fonts: { label: string; count: string }): void;
+  /**
+   * The box a `beside` text would take as `text` draws it (cut at its
+   * longest, halo included), CSS px: `width` from its left edge, `height`
+   * centred on its line.
+   */
+  measureBeside(text: string, font: string): { width: number; height: number };
 }
 
 /** Longest a text beside a mark runs before it is cut with an ellipsis (`MapLabel`'s `max-w-48`). */
 const MAX_BESIDE_PX = 192;
+
+/** A tall cap and a descender: the reach of a line of label text. */
+const LINE_PROBE = "Hg";
 
 export function createCanvas2dPainter(canvas: HTMLCanvasElement): PinPainter {
   const ctx = canvas.getContext("2d");
@@ -74,6 +83,20 @@ export function createCanvas2dPainter(canvas: HTMLCanvasElement): PinPainter {
       ctx.strokeText(text, t.x, t.y);
       ctx.fillStyle = t.ink;
       ctx.fillText(text, t.x, t.y);
+    },
+    measureBeside(text, font) {
+      ctx.font = font;
+      const width = ctx.measureText(fit(ctx, text, MAX_BESIDE_PX)).width;
+      // The line's height from a cap and a descender, whatever this text
+      // holds, so every name of a font takes the same height.
+      const line = ctx.measureText(LINE_PROBE);
+      return {
+        width: width + MAP_LABEL_HALO_PX,
+        height:
+          line.actualBoundingBoxAscent +
+          line.actualBoundingBoxDescent +
+          MAP_LABEL_HALO_PX,
+      };
     },
   };
 }

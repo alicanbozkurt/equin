@@ -154,12 +154,13 @@ Safe-area insets, `viewport-fit=cover` and the on-screen keyboard:
     - `useIsTouch`
     - `useTouchMode`
 - Cross-plugin:
-  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 24 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×9
     - `apps` ×4
     - `apps-core` ×2
     - `layouts` ×2
     - `hints`
+    - `map`
     - `media/player`
     - `phone-window`
     - `shell/global-action-bar`

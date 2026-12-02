@@ -34,6 +34,7 @@ const HOVERED_Z_INDEX = 2_147_483_647;
 interface PinCanvasProps {
   pins: readonly MapPin[];
   crowd: MapCrowd | undefined;
+  namesFromZoom: number | null;
   activeId: string | null;
   /** Drawn hovered while the pointer hovers no pin (a linked card's hover). */
   hoveredId: string | null;
@@ -70,6 +71,7 @@ type Marked = PlannedItem & { mark: MapMark };
 export function PinCanvas({
   pins,
   crowd,
+  namesFromZoom,
   activeId,
   hoveredId: linkedHoverId,
   onHoverChange,
@@ -139,8 +141,9 @@ export function PinCanvas({
       },
       activeId,
       hoveredId,
+      namesFromZoom,
     });
-  }, [pins, crowd, zoom, projection, activeId, hoveredId]);
+  }, [pins, crowd, zoom, projection, activeId, hoveredId, namesFromZoom]);
 
   // Every pin's mark at each scale its crowd mode can draw, once per pin set
   // and mark function: a hover re-plans, it never rebuilds 1000 SVG strings.
@@ -211,6 +214,9 @@ export function PinCanvas({
         item.kind === "pin" && item.spot !== undefined && !item.spot.hushed
           ? [{ at: "beside", text: String(item.spot.count) }]
           : [],
+      ...(item.kind === "pin" && item.name !== undefined
+        ? { name: item.name }
+        : {}),
       lifted: item.id === hoveredId || item.id === activeId,
     }));
     for (const id of placed.current) {

@@ -122,6 +122,13 @@ Plain data, no React:
   a caller can frame one set among the others it draws (a page's places among
   the user's saved ones) — set it, then bump `fitRequest`. Absent or empty:
   every framed overlay.
+- **Names at rest on touch.** A pin's name is a hover look, and a finger has
+  no hover, so on a touch screen (`useIsTouch`) `MapView` hands the renderer
+  `namesFromZoom: NAMES_AT_REST_ZOOM` (16, street level; `null` elsewhere):
+  from that zoom every near pin with a `label` has its name drawn beside it at
+  rest, in map-label paint — only where it covers no other name and no other
+  pin (`pin-layer`'s `placeNames`, the most important pin first), so names
+  never bury the map. Every map app gets it; a pin type does nothing.
 - `hoveredId` / `onHoverChange` (optional) — hover linked to something outside
   the map (a result card, a list row): `hoveredId` lifts that pin as a pointer
   hover does — the same `hovered: true` state, so the same look (the
@@ -227,7 +234,7 @@ The namespace is `GeoMap`, not `Map`, so it does not shadow the JS global.
   - Contributes:
     - `ThemeEngine.FixedTheme` "Map controls (dark tiles)"
     - `ThemeEngine.FixedTheme` "Map controls (light tiles)"
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/kept-state` ×3
     - `primitives/dom/web-storage` ×2
     - `primitives/slot-render` ×2
@@ -242,6 +249,7 @@ The namespace is `GeoMap`, not `Map`, so it does not shadow the JS global.
     - `primitives/css/text.Text`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/ui-kit.cn`
+    - `primitives/dom/input-mode.useIsTouch`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/loading.Loading`
     - `ui/icons.useIconMarkup`
@@ -325,6 +333,7 @@ The namespace is `GeoMap`, not `Map`, so it does not shadow the JS global.
     - `markSvg`
     - `markSvgProblem`
     - `MIXED_PIN_TYPE`
+    - `NAMES_AT_REST_ZOOM`
     - `NO_MAP_PADDING`
     - `overlayPositions`
     - `pinStackOrder`
