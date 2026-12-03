@@ -7,6 +7,7 @@ import {
   describeChain,
   describeHolders,
   describeWaiters,
+  hasHolders,
   stuckSpanSummaryLead,
 } from "../../shared/message";
 
@@ -31,9 +32,9 @@ export function SpanStuckSummary({ report }: { report: Report }) {
       <Badge mono>
         {!d.gate
           ? describeChain(d)
-          : d.gate.waitKind === "io"
-            ? describeWaiters(d.gate)
-            : describeHolders(d.gate)}
+          : hasHolders(d.gate.waitKind)
+            ? describeHolders(d.gate)
+            : describeWaiters(d.gate)}
       </Badge>
       {traceId !== null && <TraceChip traceId={traceId} />}
     </Inline>

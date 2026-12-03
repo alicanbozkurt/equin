@@ -146,3 +146,32 @@ describe("a file call that has not returned", () => {
     expect(stuckSpanSummaryLead(d)).toBe("1 waiting on fs-readdir for 1 min:");
   });
 });
+
+describe("a remote service that has not answered", () => {
+  const d = {
+    kind: "bg",
+    label: "mail-cache:sync",
+    ageMs: 96_000,
+    ancestors: [],
+    runs: 1,
+    gate: {
+      layer: "gmail-api",
+      waitKind: "remote",
+      waitedMs: 95_000,
+      occupancy: null,
+      holders: [],
+      waiters: [{ kind: "bg", label: "mail-cache:sync", runs: 1 }],
+    },
+  };
+
+  test("the message names the remote layer, not a gate's holders", () => {
+    expect(stuckSpanMessage(d)).toBe(
+      "An operation has been waiting on a remote service (gmail-api) for up " +
+        "to 1 min: it has not answered. Waiting: bg mail-cache:sync",
+    );
+  });
+
+  test("the summary lead names no holder", () => {
+    expect(stuckSpanSummaryLead(d)).toBe("1 waiting on gmail-api for 1 min:");
+  });
+});

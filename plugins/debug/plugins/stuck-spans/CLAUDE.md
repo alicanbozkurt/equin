@@ -99,6 +99,9 @@ properties of the detector, as in `debug/queue-health`.
   A file call (`waitKind: io`, an `fs-*` layer) has no gate and no holder:
   `An operation has been waiting on the filesystem (fs-readdir) for up to
   2 min: the file call has not returned. Waiting: sub host-fs.peek`.
+  A call to a peer outside this machine (`waitKind: remote`, `gmail-api`)
+  neither: `… waiting on a remote service (gmail-api) for up to 2 min: it has
+  not answered. …`.
 - **Message:** `An operation has been running for 3 min and has not finished:
   flush flushNotifies → push conversations-gone:count` — open ancestors
   outermost first, then the stuck span. The age is the age *when detected*; a

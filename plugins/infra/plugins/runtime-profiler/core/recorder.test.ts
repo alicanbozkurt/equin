@@ -309,6 +309,20 @@ describe("run-time cap — own time never exceeds what the thread ran", () => {
     expect(span.durationMs - span.excludedMs).toBe(900);
   });
 
+  test("a remote wait is not off-thread work for the run-time cap", async () => {
+    const seen = captureSlow();
+    await recordEntrySpan("loader", "remote-read", async () => {
+      cpu += 5;
+      fakeNow += 5;
+      const end = beginWait("gmail-api", "remote");
+      fakeNow += 1000;
+      end();
+    });
+    const span = seen.find((s) => s.label === "remote-read")!;
+    expect(span.durationMs).toBe(1005);
+    expect(span.durationMs - span.excludedMs).toBe(5);
+  });
+
   test("file calls under the floor are still its own awaited work", async () => {
     // 10 cold reads of 30 ms each: under timed-fs's 100 ms floor, so no wait
     // is named — but the disk worked for the op, not idle time.
@@ -1304,6 +1318,49 @@ describe("io waits — another party's work, judged where it happens", () => {
       "git:diff": 1500,
       "read-admit": 300,
     });
+  });
+});
+
+describe("remote waits — a peer outside this machine, never the waiter's", () => {
+  // main, 2026-12-03 (report-1796047458-sr2may): `bg mail-cache:sync` filed
+  // 3,049 ms "of its own" — 3,088 ms of Google's round trips (`gmail-api`,
+  // metered as `io`, each call under the bar) around ~12 ms of work.
+  test("an unfiled remote wait is a named wait, not own time; a slow one is offered as io", async () => {
+    const offered: string[] = [];
+    const sub = onSlowWait(
+      (w) => {
+        offered.push(`${w.kind} ${w.layer} ${w.ms}${w.busy ? " busy" : ""}`);
+        return w.ms >= 2000;
+      },
+      { thresholdMs: 0 },
+    );
+    try {
+      await recordEntrySpan("bg", "sync", async () => {
+        fakeNow += 12; // own code
+        for (const ms of [1000, 1100, 900]) {
+          const end = beginWait("gmail-api", "remote"); // each under the bar
+          fakeNow += ms;
+          end();
+        }
+        const end = beginWait("gmail-api", "remote"); // filed on its own
+        fakeNow += 2500;
+        end();
+      });
+    } finally {
+      sub.dispose();
+    }
+    // Each offered once, as io (judged as a slow call is); never residue or
+    // a busy stretch.
+    expect(offered).toEqual([
+      "io gmail-api 1000",
+      "io gmail-api 1100",
+      "io gmail-api 900",
+      "io gmail-api 2500",
+    ]);
+    const span = getRuntimeProfile().slowest.bg[0]!;
+    expect(span.durationMs).toBe(5512);
+    expect(span.durationMs - span.excludedMs).toBe(12);
+    expect(span.waits).toEqual({ "gmail-api": 5500 });
   });
 });
 

@@ -45,9 +45,11 @@ import {
  * - `gmail-backoff` (queue): the delay before re-sending what Google failed
  *   on its side or could not be reached for (a rate refusal waits on the
  *   pacer's pause instead, as `gmail-rate-pause`).
- * - `gmail-api` (io): Google's time — the HTTP round trip, body read
- *   included. An io wait no one files stays part of its waiter's own time,
- *   named.
+ * - `gmail-api` (remote): Google's time — the HTTP round trip, body read
+ *   included. One call past its waiter's bar is filed as its own op; unfiled,
+ *   it is a named wait of its waiter, never its own time (2026-12-03: as an
+ *   `io` wait, `bg mail-cache:sync` filed 3,049 ms "of its own" for 3,088 ms
+ *   of Google and ~12 ms of work, report-1796047458-sr2may).
  */
 const QUOTA_WAIT = "gmail-quota";
 const RATE_PAUSE_WAIT = "gmail-rate-pause";
@@ -384,7 +386,7 @@ export function createGmailTransport(
   ): Promise<{ res: Response; text: string; token: string }> {
     const budgetMs = requestBudgetMs(bodyBytes(body));
     const once = async (token: string) => {
-      const end = beginWait(API_WAIT, "io");
+      const end = beginWait(API_WAIT, "remote");
       // The bound around Google (GMAIL_REQUEST_BUDGET_MS): the caller's
       // signal, or the request's own deadline, whichever fires first.
       const bound = new AbortController();

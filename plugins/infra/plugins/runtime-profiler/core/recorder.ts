@@ -59,9 +59,9 @@ import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core"
 // A monitor judges a span on `durationMs − excludedMs`, its OWN time. An
 // entry's `excludedUnion` holds the time that is not its own:
 //
-// - every `queue` / `join` wait it made itself (it was the innermost open
-//   entry), filed or not: a queue's time is the gate's, a join the joined
-//   run's;
+// - every `queue` / `join` / `remote` wait it made itself (it was the
+//   innermost open entry), filed or not: a queue's time is the gate's, a join
+//   the joined run's, a remote wait the peer's (Google answering);
 // - every `io` wait it made itself that was FILED as its own op (`wait
 //   git:status`): that work was judged where it happened. An `io` wait under
 //   every bar is work the op awaited — a child process, a worker, the disk —
@@ -424,8 +424,9 @@ export interface EntrySpanOptions {
 /**
  * What one entry run cost, as `EntrySpanOptions.onCost` hands it. `waitMs` is
  * the cross-layer wait union (≤ `wallMs`); `ioMs` the union of its `io` waits
- * alone (≤ `waitMs`). So `wallMs − waitMs` is the run's own work (its thread
- * and the database answering it), `ioMs` the git / file work it waited on, and
+ * alone (≤ `waitMs`), `remote` ones included. So `wallMs − waitMs` is the
+ * run's own work (its thread and the database answering it), `ioMs` the git /
+ * file / remote-peer work it waited on, and
  * `waitMs − ioMs` the time it queued on a gate or joined another run — no
  * cost of its own. `unattributedMs` is what the run-time cap took off the
  * own time of the entry and every entry under it (each level's cut is outside
@@ -522,7 +523,7 @@ export interface Aggregate {
   /**
    * Σ per-record union of its `io` waits alone (each ≤ that record's waitMs):
    * the part of `waitTotalMs` that was work done on the op's behalf (a git
-   * child, a file call, a worker) — see `EntryCost.ioMs`. So
+   * child, a file call, a worker, a remote peer) — see `EntryCost.ioMs`. So
    * `waitTotalMs − ioTotalMs` is the time it queued on a gate or joined
    * another run.
    */
@@ -1123,8 +1124,9 @@ export interface EntryContext {
    */
   joinBands?: WaitBand[];
   /**
-   * The union of the `io` waits in this entry's subtree (a git child, a file
-   * call): the part of `waitUnion` spent on work done on the run's behalf.
+   * The union of the `io` and `remote` waits in this entry's subtree (a git
+   * child, a file call, Google): the part of `waitUnion` spent on work done
+   * on the run's behalf.
    * Lazily created on the first `io` charge. Handed to `EntrySpanOptions.onCost`.
    */
   ioUnion?: Track;
@@ -1614,10 +1616,25 @@ export function onSlowSpan(
  *   waited. One no subscriber filed is NOT residue and not a gate's: it stays
  *   the waiter's — work the op awaited, judged as part of it, its layer
  *   naming what made the time (see "Own time").
- * A `queue` or `join` wait is never the WAITER's time (see `slow-ops`'
- * own-time rule); an `io` wait is, unless it was filed on its own.
+ * - `remote`: for a PEER outside this machine answering over the network —
+ *   Google's API (`gmail-api`). Filed and judged as an `io` wait is (one slow
+ *   call is its own op, `wait <layer>`, handed on as `io`), but unfiled it is
+ *   NOT the waiter's: no thread or host resource of ours did that work, so it
+ *   is neither own time nor off-thread work for the run-time cap — it stays a
+ *   named wait in the waiter's `waits`. As `io` (before, until 2026-12-03),
+ *   Google's round trips read as Mail's own: `bg mail-cache:sync` filed
+ *   "3,049 ms of its own" with 3,088 ms of `gmail-api` and ~12 ms of thread
+ *   work (report-1796047458-sr2may), and enrich / prefetch / re-list the same
+ *   way — while an unmetered fetch would have read as unattributed wait.
+ * A `queue`, `join` or `remote` wait is never the WAITER's time (see
+ * `slow-ops`' own-time rule); an `io` wait is, unless it was filed on its own.
  */
-export type WaitKind = "queue" | "join" | "io";
+export type WaitKind = "queue" | "join" | "io" | "remote";
+
+/** How a filed wait is handed on: a `remote` one is judged as `io` is (`WaitKind`). */
+function slowWaitKind(kind: "queue" | "io" | "remote"): "queue" | "io" {
+  return kind === "remote" ? "io" : kind;
+}
 
 /**
  * What `onSlowWait` is handed — one of two different measurements, told apart
@@ -3299,7 +3316,9 @@ function capDetail(detail: SpanDetail | undefined): SpanDetail | undefined {
  * unions above would count it once per level). A queue wait no subscriber
  * filed is residue, kept on the innermost open entry and offered again, summed,
  * as it closes (`offerQueueResidue`). An `io` wait no subscriber filed is the
- * waiter's work: it stays in the waiter's own time (see "Own time").
+ * waiter's work: it stays in the waiter's own time (see "Own time"). A
+ * `remote` wait is offered as an `io` one is, and filed or not is never the
+ * waiter's own time, residue or a gate's busy stretch: the peer's.
  *
  * If no entry is active (context-less: jobs, pollers, migrations), fall back
  * to a standalone `db [layer]` span so the wait is never silently lost.
@@ -3326,7 +3345,7 @@ function chargeWaitIn(
   const waitEnd = now();
   // The interval this wait queued: where it lies on its gate's busy timeline.
   const queued: QueueSpan[] = [{ t0: waitEnd - ms, t1: waitEnd }];
-  if (kind !== "join") meterGateWait(layer, queued[0]!, kind);
+  if (kind !== "join") meterGateWait(layer, queued[0]!, slowWaitKind(kind));
   // A context-less join is nobody's wait: the time is the joined run's, which
   // its own span counts, and there is no waiter to take it off — a fallback
   // span would only inflate `db` call counts.
@@ -3336,8 +3355,14 @@ function chargeWaitIn(
     // A context-less `io` wait is one piece of another party's work with no
     // op awaiting it (a sampler's `ps`): offered as its own op and done —
     // it is no `db` op, so no fallback span inflates the `db` aggregates.
-    if (kind === "io") {
-      notifySlowWait({ kind, layer, ms, caller, ...(detail && { detail }) });
+    if (kind === "io" || kind === "remote") {
+      notifySlowWait({
+        kind: "io",
+        layer,
+        ms,
+        caller,
+        ...(detail && { detail }),
+      });
       return;
     }
     // Context-less by definition, so the fallback span is a root leaf: mint an
@@ -3369,12 +3394,12 @@ function chargeWaitIn(
   const filed =
     kind !== "join" &&
     notifySlowWait({
-      kind,
+      kind: slowWaitKind(kind),
       layer,
       ms,
       caller: { kind: cur.kind, label: cur.label },
       ...(detail && { detail }),
-      ...(kind === "io" &&
+      ...(kind !== "queue" &&
         cur.budgetMs !== undefined && { callerBudgetMs: cur.budgetMs }),
     });
   if (kind === "queue" && !filed) {
@@ -3390,6 +3415,7 @@ function chargeWaitIn(
   // one, and `bg watch-edited-files:pass` (2.4–3 s of git children) went
   // unreported 123 times in 7 days of main's traces, 67 of them with every
   // child under the bar.
+  // A `remote` wait never is: a peer's time, not ours (`WaitKind`).
   const offOwn = kind !== "io" || filed;
   const end = waitEnd;
   const start = end - ms;
@@ -3415,7 +3441,9 @@ function chargeWaitIn(
     contribute(a.waitUnion, start, end);
     contribute(a.busyUnion, start, end);
     if (a === waiter && offOwn) contribute(a.excludedUnion, start, end);
-    if (kind === "io")
+    // A `remote` wait is another party's work too: in the io union (never a
+    // gate's queue), though never the waiter's own time.
+    if (kind === "io" || kind === "remote")
       contribute((a.ioUnion ??= newTrack(a.startMs)), start, end);
     // Record a band merging the interval the layer track just counted into the
     // bands it reaches, so the bands stay the track's covered set. A charge

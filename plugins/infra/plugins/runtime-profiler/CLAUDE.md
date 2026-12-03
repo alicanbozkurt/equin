@@ -257,8 +257,9 @@ stays the WALL sum: a view, never a cost to judge. See
 A monitor judges a span on `durationMs − excludedMs`. An entry's
 `excludedUnion` holds, as an interval union over its own timeline:
 
-- **every `queue` / `join` wait it made itself, filed or not** (it was the
-  innermost open entry): a queue is the gate's, a join the joined run's;
+- **every `queue` / `join` / `remote` wait it made itself, filed or not** (it
+  was the innermost open entry): a queue is the gate's, a join the joined
+  run's, a remote wait the peer's (see *A remote peer's time* below);
 - **every `io` wait it made itself that was filed as its own op** (`wait
   git:status`, `wait worker:<daemon>`): that work was judged where it
   happened. An `io` wait no subscriber filed is work the op awaited — a child
@@ -313,6 +314,22 @@ that reads its answer, so during a busy restart replay its event-loop delay
 lands in the waiter's own time too — restart `loader` traces judged slow 272
 → ~328 in the replay; restart `sub` 50 → 52 and `flush` 0 → 0 (their own
 time takes no child's).
+
+**A remote peer's time — a `remote` wait is never its waiter's.** A wait on
+a peer outside this machine answering over the network (Google's API:
+`gmail-api`, `integrations/gmail/api`'s transport) is offered to
+`onSlowWait` as an `io` one is (`OpWait.kind: "io"`, held to its waiter's
+bar), so one slow call is still filed as `wait <layer>`. Unfiled, it is a
+named wait on its waiter's row, never its own time: no thread or host
+resource of ours did that work, so it is not off-thread work for the
+run-time cap (`offThreadMs`) either. It is still another party's work, not a
+gate's queue: it counts in the entry's io union (`EntryCost.ioMs`,
+`Aggregate.ioTotalMs` — so queue-health never reads it as a job holding a
+slot to wait), and its meter keeps no busy stretch. As `io` it read as the waiter's own: `bg
+mail-cache:sync` filed "3,049 ms of its own" with 3,088 ms of `gmail-api`
+and ~12 ms of thread work (main, 2026-12-03, report-1796047458-sr2may;
+111 runs that hour averaged 7 ms self against 230 ms of Google), and
+`mail-cache:enrich` / `prefetch` / `re-list` the same way.
 
 **A child op stays its own.** Its unfiled time is not rolled into its parent:
 a parent of many small children (a `flush` of pushes, a `sub` around its
@@ -554,6 +571,8 @@ imports `server/`, so on the client every entry point is a transparent passthrou
   is charged to. `io` means work another party does — the disk
   (`packages/timed-fs`), a child process, a worker thread: offered
   to `onSlowWait` whoever waited, and, unfiled, its waiter's own time.
+  `remote` means a peer outside this machine (Google's API): offered as
+  `io`, never its waiter's own time.
 - `onSlowWait(handler, { thresholdMs })` — the push seam for a slow `queue`
   or `io` wait (`kind` says which): called once per wait, from its charge (an ancestor's union would
   count it once per level), with the layer, the ms and the innermost open

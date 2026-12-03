@@ -37,6 +37,12 @@ export function describeHolders(gate: Pick<StuckGate, "holders">): string {
     .join(", ");
 }
 
+// Whether a stuck wait's kind has holders to name: a gate's queue does; a
+// file call or child (`io`) and a remote peer (`remote`) do not.
+export function hasHolders(waitKind: string): boolean {
+  return waitKind !== "io" && waitKind !== "remote";
+}
+
 // "sub reports.list:rows ×80, sub host-fs.peek ×41": the operations queued.
 export function describeWaiters(gate: Pick<StuckGate, "waiters">): string {
   return gate.waiters
@@ -47,9 +53,16 @@ export function describeWaiters(gate: Pick<StuckGate, "waiters">): string {
 // A gate finding's message: the gate, how long its waiters waited, who held
 // it — the waiters are named after it, as what the gate holds up.
 // A file call (`io`, timed-fs's `fs-*` layers) has no gate to be admitted to
-// and no holder: the call itself has not returned.
+// and no holder: the call itself has not returned. Nor has a call to a peer
+// outside this machine (`remote`: Google's API, `gmail-api`).
 function gateMessage(gate: StuckGate, runs: number): string {
   const who = runs > 1 ? `${runs} operations have` : "An operation has";
+  if (gate.waitKind === "remote")
+    return (
+      `${who} been waiting on a remote service (${gate.layer}) for up to ` +
+      `${formatAge(gate.waitedMs)}: it has not answered. ` +
+      `Waiting: ${describeWaiters(gate)}`
+    );
   if (gate.waitKind === "io")
     return (
       `${who} been waiting on the filesystem (${gate.layer}) for up to ` +
@@ -90,7 +103,7 @@ export function stuckSpanSummaryLead(
     return (
       `${runs > 1 ? `${runs} waiting` : "1 waiting"} on ${d.gate.layer} ` +
       `for ${formatAge(d.gate.waitedMs)}` +
-      (d.gate.waitKind === "io" ? ":" : ", held by:")
+      (hasHolders(d.gate.waitKind) ? ", held by:" : ":")
     );
   return `${runs > 1 ? `${runs} runs ` : ""}still running after ${formatAge(d.ageMs)}:`;
 }
