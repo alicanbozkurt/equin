@@ -158,9 +158,12 @@ export async function sortNew(
       memo: key === null ? null : (memos.get(key) ?? null),
       rules,
     });
-    // New mail stage 1 left undecided is held (hidden) while stage 2 sorts
-    // it in the sync tier; it is queued for the model at once (its body is
-    // read by the model lane itself, design §2).
+    // What stage 1 leaves undecided is queued for the model at once: the
+    // queue is this row (durable), and the model's lanes read each body
+    // themselves. New mail is held (hidden) meanwhile and sorted in the
+    // sync tier (design §2); other mail waits in the drain, showing
+    // "sorting…", whether or not a view still shows it (the enricher only
+    // reads the rows on screen first, so they lead the drain).
     const hold = heldOnArrival(sort, m, ctx.arrived.has(sort.messageId), now);
     if (hold) held = true;
     rows.set(sort.messageId, {
@@ -168,7 +171,8 @@ export async function sortNew(
       messageId: sort.messageId,
       threadId: thread,
       state: hold ? "held" : sort.state,
-      ...(hold ? { heldUntil, queuedAt: now } : {}),
+      ...(hold ? { heldUntil } : {}),
+      ...(sort.state === "sorting" ? { queuedAt: now } : {}),
       bundle: sort.bundle,
       needs: sort.needs,
       by: sort.by,
@@ -179,19 +183,20 @@ export async function sortNew(
   }
   // The held rows and their deadline run commit together: a hold with no
   // deadline would hide its thread for good once Claude Code cannot sort it.
-  const anyHeld = await db.transaction(async (tx) => {
+  const inserted = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(_mailMessageSorts)
       .values([...rows.values()])
       .onConflictDoNothing()
       .returning({ state: _mailMessageSorts.state });
-    const some = held && inserted.some((r) => r.state === "held");
-    if (some) await scheduleHoldDeadline(heldUntil, tx);
+    if (held && inserted.some((r) => r.state === "held"))
+      await scheduleHoldDeadline(heldUntil, tx);
     for (const { at, threadId } of needsUntil)
       await scheduleNeedsUntil(at, [threadId], tx);
-    return some;
+    return inserted;
   });
-  if (anyHeld) notifySortsQueued("new");
+  if (inserted.some((r) => r.state === "held")) notifySortsQueued("new");
+  if (inserted.some((r) => r.state === "sorting")) notifySortsQueued("old");
 }
 
 /** The account's mailboxes as the label tree needs them. */

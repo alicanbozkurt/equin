@@ -123,6 +123,30 @@ export async function resortStale(
 }
 
 /**
+ * Queues for the model every `sorting` message stage 1 left unqueued — the
+ * ones written before stage 1 queued what it leaves (until then only the
+ * enricher queued, for a row on screen, and a row its view dropped first
+ * stayed "sorting…" for good). Stage 1 queues them all now, so in the
+ * normal course this finds nothing. Answers how many it queued.
+ */
+export async function queueUnqueued(
+  deps: Pick<ResortDeps, "enabled" | "queued"> = {
+    enabled: sortingEnabled,
+    queued: () => notifySortsQueued("old"),
+  },
+): Promise<number> {
+  if (!deps.enabled()) return 0;
+  const s = _mailMessageSorts;
+  const rows = await db
+    .update(s)
+    .set({ queuedAt: new Date() })
+    .where(and(eq(s.state, "sorting"), isNull(s.queuedAt)))
+    .returning({ messageId: s.messageId });
+  if (rows.length > 0) deps.queued();
+  return rows.length;
+}
+
+/**
  * The boot pass: a sort's bundle can only disappear with a build that
  * removes it — that is, after a restart — so each boot looks once (a
  * select that finds nothing when nothing changed). A warm-up, not
@@ -133,9 +157,10 @@ export async function resortStale(
 export const resortStaleWarmup = defineWarmup({
   name: "mail-sorting.resort-stale",
   description:
-    "Re-sorts the cached mail whose bundle no longer exists, so the Inbox never folds into a bundle that is gone.",
+    "Re-sorts the cached mail whose bundle no longer exists, so the Inbox never folds into a bundle that is gone, and queues for the model any mail left sorting but not queued.",
   scope: "worktree",
   run: async () => {
     await resortStale();
+    await queueUnqueued();
   },
 });

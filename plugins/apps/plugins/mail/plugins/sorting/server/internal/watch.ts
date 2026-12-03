@@ -2,7 +2,7 @@ import { watchConfig } from "@plugins/config_v2/server";
 import { mailCache } from "@plugins/apps/plugins/mail/plugins/cache/server";
 import { mailBundlesConfig, mailSortingConfig } from "../../core";
 import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
-import { resortStale } from "./resort";
+import { queueUnqueued, resortStale } from "./resort";
 
 /** `fn` on every call but the first. */
 function afterFirst<A extends unknown[]>(
@@ -34,7 +34,10 @@ export function watchSortingSettings(): void {
     mailSortingConfig,
     afterFirst((c) => {
       if (c.enabled)
-        void runTracked("mail-sorting:resort-stale", () => resortStale());
+        void runTracked("mail-sorting:resort-stale", async () => {
+          await resortStale();
+          await queueUnqueued();
+        });
     }),
   );
   watchConfig(

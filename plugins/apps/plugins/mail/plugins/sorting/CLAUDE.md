@@ -121,6 +121,17 @@ sortable message with no sort yet, in order, the first that decides:
    a prompt change or a new bundle keeps every memo;
 4. otherwise `sorting`, no candidate. A likely person is never decided here.
 
+**What stage 1 leaves `sorting` is queued for the model at once**
+(`queued_at` set in the same insert; the drain kicked). The queue is that
+column — durable, unbounded, independent of what is on screen — and the
+model's lanes read each body themselves (`mailCache.threadContent`).
+Until 2026-12-03 only the enricher queued (below), for a row a view had on
+screen; its want-queue is memory-only and capped at 200, refilled only by
+window reads, so a row whose view moved on before its idle-paced read was
+dropped and read "sorting…" for good (the user's `auto-archived-2026-12-02`
+label: 68 threads, some for 5 hours). The boot warm-up and the switch
+turning on also queue any `sorting` row left unqueued (`queueUnqueued`).
+
 A **label** is not stage 1's: the bundle a label gives is derived at read
 time (`threadLabelBundle`) from the thread's labels and the `mail-bundles`
 setting (labels are bundles by default; a label's own switch, else its
@@ -148,9 +159,11 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
   wanted by a thread whose `sortState` is `sorting` (the enricher contract's
   `wants(summary, derived)`), so it is read in full ONCE, in the cache's
   order (rows on screen first, speculative priority), into the reader's body
-  store. Its `derive` runs stage 1 on any message with no sort yet (read
+  store — which makes the rows on screen readable, so they lead the drain
+  (`readableNow`). It is an order, not the queue: stage 1 already queued the
+  message. Its `derive` runs stage 1 on any message with no sort yet (read
   before sorting was on), then sets `queued_at` on each sortable message
-  still `sorting` and kicks the job. Its stored result (`{ queued }`) is what
+  still `sorting` and unqueued, and kicks the job. Its stored result (`{ queued }`) is what
   keeps the thread from being read again; a reply re-derives it.
 - **The model call is the job `mail-sorting.model`** (`machine/internal/model-job.ts`,
   `seconds`, one settled key — 3 s quiet, 15 s at most — and `serial`: a

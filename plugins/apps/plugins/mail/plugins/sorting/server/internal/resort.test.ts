@@ -9,7 +9,7 @@ import type { TestDb } from "@plugins/database/plugins/db-test-fixture/server/te
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
 import type { ThreadSummary } from "@plugins/apps/plugins/mail/plugins/provider/core";
-import { resortStale } from "./resort";
+import { queueUnqueued, resortStale } from "./resort";
 
 // Sorts whose bundle is gone are re-done for the mail
 // the cache holds — and only for it (no backfill); the user's own choices
@@ -138,4 +138,33 @@ test("stale sorts are dropped and their cached threads sorted again; current one
     }),
   );
   expect(again).toBe(0);
+});
+
+test("mail left sorting but never queued is queued for the model once; queued and sorted mail is left as it is", async () => {
+  const at = "2026-12-01T00:00:00.000Z";
+  await t.db.execute(sql`
+    insert into mail_message_sorts (account_id, message_id, thread_id, state, queued_at)
+    values ('acc', 'u1', 'tu1', 'sorting', null),
+           ('acc', 'u2', 'tu2', 'sorting', ${at})`);
+  let queued = 0;
+  const deps = { enabled: () => true, queued: () => (queued += 1) };
+  expect(await inDb(() => queueUnqueued(deps))).toBe(1);
+  expect(queued).toBe(1);
+  const rows = await t.db.execute(sql`
+    select message_id, queued_at is not null as queued, queued_at = ${at}::timestamptz as kept
+    from mail_message_sorts where message_id in ('u1', 'u2') order by message_id`);
+  expect(rows.rows).toEqual([
+    { message_id: "u1", queued: true, kept: false },
+    { message_id: "u2", queued: true, kept: true },
+  ]);
+  // A second pass finds nothing and wakes no one.
+  expect(await inDb(() => queueUnqueued(deps))).toBe(0);
+  expect(queued).toBe(1);
+  // Sorting off: nothing is queued.
+  await t.db.execute(
+    sql`update mail_message_sorts set queued_at = null where message_id = 'u1'`,
+  );
+  expect(
+    await inDb(() => queueUnqueued({ enabled: () => false, queued: () => {} })),
+  ).toBe(0);
 });
