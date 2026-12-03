@@ -234,6 +234,7 @@ function linkedHub(
   let probes = 0;
   const ignoreCalls: string[][] = [];
   const refreshes: string[] = [];
+  const refreshedIndexFiles: string[] = [];
   const config = { text: "" };
   const hub = createCheckoutWatchHub({
     acquireDirWatch: dirs.acquireDirWatch,
@@ -246,10 +247,21 @@ function linkedHub(
       ignoreCalls.push([...relPaths]);
       return ignored(root, relPaths);
     },
-    refreshIndex: async (root) => void refreshes.push(root),
+    refreshIndex: async (root, indexFile) => {
+      refreshes.push(root);
+      refreshedIndexFiles.push(indexFile);
+    },
     readConfig: async () => config.text,
   });
-  return { dirs, hub, probes: () => probes, ignoreCalls, refreshes, config };
+  return {
+    dirs,
+    hub,
+    probes: () => probes,
+    ignoreCalls,
+    refreshes,
+    refreshedIndexFiles,
+    config,
+  };
 }
 
 const OWN: CheckoutBranch = {
@@ -531,13 +543,15 @@ describe("createCheckoutWatchHub", () => {
   });
 
   test("the index's trust is checked when the watch opens and after each index write it hears", async () => {
-    const { dirs, hub, refreshes } = linkedHub();
+    const { dirs, hub, refreshes, refreshedIndexFiles } = linkedHub();
     const release = await hub.acquire("/wt", {
       refs: ALSO_NONE,
       onChange: () => {},
     });
     await tick();
     expect(refreshes).toEqual(["/wt"]);
+    // The index the watch located, handed over: the check asks git nothing.
+    expect(refreshedIndexFiles).toEqual([`${LINKED.gitDir}/index`]);
     // A second reader shares the watch: no second check.
     await hub.acquire("/wt", { refs: ALSO_NONE, onChange: () => {} });
     await tick();

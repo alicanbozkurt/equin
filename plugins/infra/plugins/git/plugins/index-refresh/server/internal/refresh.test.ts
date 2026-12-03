@@ -109,7 +109,7 @@ async function racyNow(): Promise<{ entries: number; racy: number }> {
 test("an index written in the same second as its files is racy; refreshIndexIfRacy makes it trusted, once", async () => {
   // The commit above wrote the index in the files' own second.
   expect(await racyNow()).toEqual({ entries: 5, racy: 5 });
-  const first = await refreshIndexIfRacy(repo);
+  const first = await refreshIndexIfRacy(repo, join(repo, ".git", "index"));
   expect(first).toEqual({
     kind: "refreshed",
     entries: 5,
@@ -118,7 +118,7 @@ test("an index written in the same second as its files is racy; refreshIndexIfRa
   });
   expect(await racyNow()).toEqual({ entries: 5, racy: 0 });
   // Trusted now: no refresh, no index write.
-  expect(await refreshIndexIfRacy(repo)).toEqual({
+  expect(await refreshIndexIfRacy(repo, join(repo, ".git", "index"))).toEqual({
     kind: "trusted",
     entries: 5,
   });

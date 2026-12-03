@@ -80,9 +80,9 @@ async function readBranch(root: string): Promise<CheckoutBranch> {
  * Refresh the checkout's index when it holds racily-clean entries. A checkout
  * reaped while watched has no index to keep: its readers hear the removal.
  */
-async function refreshIndex(root: string): Promise<void> {
+async function refreshIndex(root: string, indexFile: string): Promise<void> {
   try {
-    await refreshIndexIfRacy(root);
+    await refreshIndexIfRacy(root, indexFile);
   } catch (err) {
     if ((await dirOrNull(root)) === null) return;
     throw err;

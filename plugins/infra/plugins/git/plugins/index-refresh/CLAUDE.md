@@ -14,8 +14,13 @@ outlives the read that resolved it. Two kinds of doubt cost every read:
 
 `refreshCheckoutIndex` fixes both once: `git status` on a private copy, published by
 `private-index`'s compare-and-swap under git's own `index.lock`.
-`refreshIndexIfRacy` runs it only when the index holds racy entries (waiting out the
-index's own second first, so the refresh does not leave them racy again).
+`refreshIndexIfRacy(wtPath, indexFile)` runs it only when the index holds racy entries (waiting out the
+index's own second first, so the refresh does not leave them racy again). It takes
+the index file its caller located (a checkout watch knows `<gitDir>/index`): the
+check spawns nothing, only a refresh does. It runs on every watch open and index
+write heard and nearly always finds nothing racy; its old `git rev-parse` per check,
+at the background tier on a loaded host, took 26 s (7 at once after a main restart,
+report-1796056091-oo8quu). Every git here is a `git:<subcommand>` wait.
 
 `readIndexFsmonitorToken` (core) reads the index's fsmonitor token (`FSMN`);
 `infra/git/fsmonitor` renews a stale one with `refreshCheckoutIndex`, whose

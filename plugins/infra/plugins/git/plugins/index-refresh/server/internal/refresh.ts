@@ -34,6 +34,9 @@ const WITH_UNTRACKED_CACHE = ["-c", "core.untrackedCache=true"];
 
 async function git(
   wtPath: string,
+  // The subcommand, named apart from its options: the child's wait is
+  // `git:<subcommand>`, so a slow one says which git it was.
+  subcommand: "rev-parse" | "status",
   args: string[],
   opts: { indexFile?: string; signal?: AbortSignal; tier: CheckoutTier },
 ): Promise<string> {
@@ -42,6 +45,7 @@ async function git(
   const { GIT_INDEX_FILE: _inherited, ...env } = process.env;
   const argv = [GIT, "-C", wtPath, ...args];
   const r = await spawnCaptured(argv, {
+    wait: { layer: `git:${subcommand}` },
     tier: opts.tier,
     timeoutMs: REFRESH_TIMEOUT_MS,
     ...(opts.signal ? { signal: opts.signal } : {}),
@@ -70,6 +74,7 @@ async function indexPathOf(
   return asAppPath(
     await git(
       wtPath,
+      "rev-parse",
       ["rev-parse", "--path-format=absolute", "--git-path", "index"],
       { signal, tier },
     ),
@@ -110,7 +115,21 @@ export async function refreshCheckoutIndex(
   tier: CheckoutTier,
   signal?: AbortSignal,
 ): Promise<IndexPublish> {
-  const realIndex = await indexPathOf(wtPath, tier, signal);
+  return refreshIndexAt(
+    wtPath,
+    await indexPathOf(wtPath, tier, signal),
+    tier,
+    signal,
+  );
+}
+
+/** {@link refreshCheckoutIndex} of the index already located at `realIndex`. */
+async function refreshIndexAt(
+  wtPath: string,
+  realIndex: AppPath,
+  tier: CheckoutTier,
+  signal?: AbortSignal,
+): Promise<IndexPublish> {
   const seen = await stat(realIndex, { bigint: true });
   const scratch = joinAppPath(
     appPathParent(realIndex),
@@ -121,6 +140,7 @@ export async function refreshCheckoutIndex(
     await copyIndex(realIndex, seen, scratch);
     await git(
       wtPath,
+      "status",
       [
         ...WITH_UNTRACKED_CACHE,
         "status",
@@ -155,9 +175,18 @@ export type IndexTrust =
  * index is that fresh this waits for the next second first — a one-shot
  * delay set by git's whole-second rule, not a poll.
  */
-export async function refreshIndexIfRacy(wtPath: string): Promise<IndexTrust> {
-  // Heard on an index write a watch saw: maintenance, nobody waits on it.
-  const realIndex = await indexPathOf(wtPath, "background");
+export async function refreshIndexIfRacy(
+  wtPath: string,
+  // The checkout's own index file (`<its git dir>/index`), as its caller
+  // located the checkout — a checkout watch knows it, and watches it. Taken,
+  // not asked of git: this check runs on every watch open and every index
+  // write heard, and nearly always finds nothing racy, so a `git rev-parse`
+  // here was a child per check for nothing. At the background tier on a
+  // loaded host such a child took 26 s (report-1796056091-oo8quu: 7 at once,
+  // the leases a restarted main reopens).
+  indexFile: string,
+): Promise<IndexTrust> {
+  const realIndex = asAppPath(indexFile);
   let bytes: Uint8Array;
   let mtimeMs: number;
   try {
@@ -181,6 +210,6 @@ export async function refreshIndexIfRacy(wtPath: string): Promise<IndexTrust> {
     entries,
     racy,
     // Heard on an index write a watch saw: maintenance, nobody waits on it.
-    publish: await refreshCheckoutIndex(wtPath, "background"),
+    publish: await refreshIndexAt(wtPath, realIndex, "background"),
   };
 }

@@ -97,9 +97,10 @@ export interface CheckoutWatchDeps {
    * live and after every write of the checkout's index it hears, one at a time
    * per checkout. Our own reads may never write the index, so a whole-tree
    * write's racily-clean entries would otherwise be re-hashed by every read the
-   * readers make, for as long as the checkout is read.
+   * readers make, for as long as the checkout is read. `indexFile` is the
+   * index the watch located (`<gitDir>/index`): the check reads it, no git.
    */
-  refreshIndex: (root: string) => Promise<void>;
+  refreshIndex: (root: string, indexFile: string) => Promise<void>;
   /** The text of the repo's `config` file (`<commonDir>/config`), read now. */
   readConfig: (path: string) => Promise<string>;
 }
@@ -353,7 +354,7 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
     // found trusted — one read of the index file, no refresh.
     const refresh = createCoalescer<void>({
       name: "checkout-watch.refresh-index",
-      run: () => deps.refreshIndex(root),
+      run: () => deps.refreshIndex(root, indexFile),
     });
 
     // Batches in order, one delivery at a time. A batch touching the working
