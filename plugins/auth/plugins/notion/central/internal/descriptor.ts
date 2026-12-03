@@ -48,6 +48,10 @@ export const notionDescriptor: AuthProviderDescriptor = defineAuthProvider({
   id: "notion",
   name: "Notion",
   kind: "oauth2",
+  checkoutAccess: {
+    kind: "refused",
+    why: "a Notion integration token can edit the pages it is shared with, and Notion has no read-only token",
+  },
   oauth: {
     authorizeUrl: "https://api.notion.com/v1/oauth/authorize",
     tokenUrl: "https://api.notion.com/v1/oauth/token",

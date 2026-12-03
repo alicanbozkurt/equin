@@ -37,6 +37,6 @@ async function tick(): Promise<void> {
     // answers a failure as a result (persisted on the account as
     // lastRefreshError), never a throw; anything it does throw is a bug, owned
     // by the timer (recorded as a failed run).
-    await getAccessTokenInternal({ providerId: provider.id });
+    await getAccessTokenInternal({ providerId: provider.id }, { kind: "main" });
   }
 }

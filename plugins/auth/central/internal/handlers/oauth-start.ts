@@ -1,3 +1,4 @@
+import { readOnlyForms } from "../checkout-access";
 import type { HttpHandler } from "@plugins/framework/plugins/central-core/core";
 import { tryGetProvider } from "../registry";
 import { resolveCredentials } from "../credentials";
@@ -87,9 +88,14 @@ export const handleOAuthStart: HttpHandler = async (req, params) => {
   // so reconnecting re-asks for all of them. Default scopes always: the
   // identity scopes the rest of the app relies on.
   const held = getAccount(providerId, "primary")?.scopes ?? [];
-  const scopes = [
+  const asked = [
     ...new Set([...descriptor.oauth.defaultScopes, ...held, ...requested]),
   ];
+  // And the read-only form of each: an agent's worktree is handed a token
+  // narrowed to it, and the provider narrows a refresh only to a scope the
+  // grant holds literally (Google refuses `gmail.readonly` on a grant of the
+  // full Gmail scope).
+  const scopes = [...new Set([...asked, ...readOnlyForms(descriptor, asked)])];
 
   const nonce = generateNonce();
   const usePkce = descriptor.oauth.pkce !== false;

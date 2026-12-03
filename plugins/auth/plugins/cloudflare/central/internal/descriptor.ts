@@ -70,6 +70,10 @@ export const cloudflareDescriptor: AuthProviderDescriptor = defineAuthProvider({
   id: CLOUDFLARE_PROVIDER_ID,
   name: "Cloudflare",
   kind: "apikey",
+  checkoutAccess: {
+    kind: "refused",
+    why: "the token purges your sites' edge cache, and Cloudflare has no read-only form of it",
+  },
   apiKey: {
     help: `Create a Custom Token in Cloudflare → My Profile → API Tokens with ${CLOUDFLARE_TOKEN_PERMISSIONS.join(" and ")}, scoped to your site's zone.`,
     verify: verifyCloudflareToken,

@@ -53,6 +53,8 @@ export const GetTokenBodySchema = z.object({
   accountId: z.string().optional(),
   scopes: z.array(z.string()).optional(),
   refused: z.string().optional(),
+  // Absent from a backend built before it existed: read as not main.
+  caller: z.string().optional(),
 });
 export type GetTokenBody = z.infer<typeof GetTokenBodySchema>;
 

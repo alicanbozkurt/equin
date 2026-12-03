@@ -17434,6 +17434,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `AuthRefreshFailedPayload`
       - `AuthScopesLostPayload`
       - `AuthStateValue`
+      - `CheckoutAccess`
       - `DisconnectBody`
       - `GetAccessTokenArgs`
       - `GetTokenBody`
@@ -45396,7 +45397,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `runtimeNamespace`
           - `servingSocketPath`
       - Cross-plugin:
-        - Imported by: 88 plugins — full list in [`plugins/infra/plugins/runtime-identity/REFERENCE.md`](../plugins/infra/plugins/runtime-identity/REFERENCE.md)
+        - Imported by: 89 plugins — full list in [`plugins/infra/plugins/runtime-identity/REFERENCE.md`](../plugins/infra/plugins/runtime-identity/REFERENCE.md)
           - `infra` ×18
           - `debug` ×16
           - `conversations` ×10
@@ -45408,6 +45409,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `backup` ×2
           - `release` ×2
           - `reports` ×2
+          - `auth`
           - `companions/browser-extension`
           - `config_v2`
           - `integrations/github-events`

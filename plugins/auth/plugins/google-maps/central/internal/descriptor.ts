@@ -68,6 +68,10 @@ export const googleMapsDescriptor: AuthProviderDescriptor = defineAuthProvider({
   id: GOOGLE_MAPS_PROVIDER_ID,
   name: "Google Maps Platform",
   kind: "apikey",
+  checkoutAccess: {
+    kind: "cannot-write",
+    why: "a Maps Platform API key reads public place data and reaches none of the user's own (its calls are billed to the user's Cloud project)",
+  },
   apiKey: {
     // Every Google API key is `AIza` + 35 URL-safe characters. Catches a
     // truncated or mis-pasted key before any network call.

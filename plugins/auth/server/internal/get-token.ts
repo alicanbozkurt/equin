@@ -9,6 +9,10 @@ import {
   gatewayOriginFor,
   servedGatewayPort,
 } from "@plugins/infra/plugins/launcher/plugins/gateway-port/core";
+import {
+  hasRuntimeNamespace,
+  runtimeNamespace,
+} from "@plugins/infra/plugins/runtime-identity/core";
 
 const RETRY_DELAY_MS = 250;
 
@@ -19,9 +23,20 @@ export class AuthCentralOfflineError extends Error {
   }
 }
 
+/**
+ * A token from central, asked as THIS backend's namespace: main's gets the
+ * account's own token, any other checkout what the provider's `checkoutAccess`
+ * allows (read-only, or a refusal) — so an agent's worktree cannot change the
+ * user's real accounts. A process that declared no namespace names none, and is
+ * answered as not main.
+ */
 export async function getTokenFromCentral(
-  args: GetAccessTokenArgs,
+  args: Omit<GetAccessTokenArgs, "caller">,
 ): Promise<TokenResponse> {
+  const body: GetAccessTokenArgs = {
+    ...args,
+    caller: hasRuntimeNamespace() ? runtimeNamespace() : undefined,
+  };
   const send = () =>
     callEndpoint(
       getToken,
@@ -30,7 +45,7 @@ export async function getTokenFromCentral(
         // Central's routes are served by the gateway on every host name; this
         // backend's own gateway is the one to ask.
         origin: gatewayOriginFor(servedGatewayPort()),
-        body: args,
+        body,
       },
     );
   try {

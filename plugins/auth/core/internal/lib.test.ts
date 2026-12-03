@@ -1,5 +1,11 @@
 import { test, expect } from "bun:test";
-import { defineAuthProvider, type PasswordConfig } from "./lib";
+import {
+  defineAuthProvider,
+  type CheckoutAccess,
+  type PasswordConfig,
+} from "./lib";
+
+const REFUSED: CheckoutAccess = { kind: "refused", why: "test" };
 
 const password: PasswordConfig = {
   exchange: async ({ username }) => ({
@@ -13,6 +19,7 @@ test("defineAuthProvider: password kind with .password is accepted as-is", () =>
     id: "example",
     name: "Example",
     kind: "password" as const,
+    checkoutAccess: { kind: "refused" as const, why: "test" },
     password,
   };
   expect(defineAuthProvider(descriptor)).toBe(descriptor);
@@ -20,7 +27,12 @@ test("defineAuthProvider: password kind with .password is accepted as-is", () =>
 
 test("defineAuthProvider: password kind without .password throws", () => {
   expect(() =>
-    defineAuthProvider({ id: "example", name: "Example", kind: "password" }),
+    defineAuthProvider({
+      id: "example",
+      name: "Example",
+      checkoutAccess: REFUSED,
+      kind: "password",
+    }),
   ).toThrow(
     'defineAuthProvider("example"): kind="password" requires .password',
   );
@@ -31,6 +43,7 @@ test("defineAuthProvider: password kind is not satisfied by another kind's confi
     defineAuthProvider({
       id: "example",
       name: "Example",
+      checkoutAccess: REFUSED,
       kind: "password",
       apiKey: {},
     }),
@@ -39,10 +52,20 @@ test("defineAuthProvider: password kind is not satisfied by another kind's confi
 
 test("defineAuthProvider: the existing kinds still require their own config", () => {
   expect(() =>
-    defineAuthProvider({ id: "example", name: "Example", kind: "apikey" }),
+    defineAuthProvider({
+      id: "example",
+      name: "Example",
+      checkoutAccess: REFUSED,
+      kind: "apikey",
+    }),
   ).toThrow('kind="apikey" requires .apiKey');
   expect(() =>
-    defineAuthProvider({ id: "example", name: "Example", kind: "oauth2" }),
+    defineAuthProvider({
+      id: "example",
+      name: "Example",
+      checkoutAccess: REFUSED,
+      kind: "oauth2",
+    }),
   ).toThrow('kind="oauth2" requires .oauth');
 });
 
@@ -51,8 +74,21 @@ test("defineAuthProvider: a password provider still has its id validated", () =>
     defineAuthProvider({
       id: "Bad Id",
       name: "Example",
+      checkoutAccess: REFUSED,
       kind: "password",
       password,
     }),
   ).toThrow("id must match");
+});
+
+test("defineAuthProvider: read-only-scopes checkout access needs an oauth2 provider", () => {
+  expect(() =>
+    defineAuthProvider({
+      id: "example",
+      name: "Example",
+      kind: "password",
+      checkoutAccess: { kind: "read-only-scopes", readOnlyOf: {} },
+      password,
+    }),
+  ).toThrow('checkoutAccess "read-only-scopes" needs an oauth2 provider');
 });

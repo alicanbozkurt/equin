@@ -23,6 +23,7 @@ export type {
 export type {
   AuthProviderDescriptor,
   AuthProviderKind,
+  CheckoutAccess,
   OAuth2Config,
   ApiKeyConfig,
   PasswordConfig,

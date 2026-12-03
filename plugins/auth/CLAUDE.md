@@ -20,6 +20,18 @@ The closed list is `AUTH_PROVIDER_KINDS` in `core/internal/lib.ts`; everything t
 - **A provider added on a branch reads "Unavailable" in its own worktree's Accounts pane.** Central runs main's code, so it knows the provider only once the branch is merged; the row says so instead of offering a Connect that central would reject.
 - **Cross-worktree sync is automatic.** When central mutates auth state (connect, disconnect, refresh) it calls `authStateServed.notify()` and central pushes updates to every browser tab subscribed to `/ws/central-notifications`. No fanout, no `~/.equin/worktrees/*.json` enumeration.
 
+## Checkout access: only main is handed the user's accounts
+
+A worktree forks main's database, so its app acts on the user's real accounts — on 2026-12-03 an agent's worktree Mail archived two of the user's real Gmail threads. So central hands the account's own token only to **main**; every other caller gets what the provider's required `checkoutAccess` (`core/internal/lib.ts`) allows:
+
+- **`read-only-scopes`** (oauth2): each requested scope is mapped to its read-only form (`null` or unnamed: refused) and central mints a token by a refresh **narrowed** to those scopes (`central/internal/checkout-access.ts`). It is cached in memory only — never written to the stored account, which keeps the grant's own token and scopes — and refused unless the provider reports back exactly the narrowed scopes. Google: Gmail reads through `gmail.readonly`; Drive, Pub/Sub and Gmail's write scopes are refused.
+- **`cannot-write`**: the credential reaches none of the user's data (`google-maps`), handed out as is.
+- **`refused`**: write-capable with no read-only form (`cloudflare`, `notion`, `hooktheory` until its API is shown read-only) — a `checkout-refused` failure naming the provider, the reason and the coming per-worktree opt-in.
+
+Who asks is the request's `caller` (`GetAccessTokenArgs.caller`): `getTokenFromCentral` stamps the backend's runtime namespace, `./equin deploy` its checkout's. Only `MAIN_WORKTREE_NAME` exactly is main; a missing claim (a backend built before it) is not. Central's in-process callers are main. Like the secrets store's caller header, the claim is an accident guard against our own code, not authentication.
+
+**A narrowed refresh needs the read-only scope granted literally.** Google answers `invalid_scope` to `gmail.readonly` on a grant of the full `https://mail.google.com/` scope (measured 2026-12-03), so a connect (`oauthStart`) also asks for the read-only form of every scope it asks for, and a worktree whose account lacks one gets `needsConsent: missing-scopes` with a hint to reconnect once.
+
 ## The Accounts pane
 
 Settings → Accounts is a DataView (`auth.accounts`, grouped by service) over two slots, presented alike:
@@ -260,6 +272,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `AuthRefreshFailedPayload`
     - `AuthScopesLostPayload`
     - `AuthStateValue`
+    - `CheckoutAccess`
     - `DisconnectBody`
     - `GetAccessTokenArgs`
     - `GetTokenBody`

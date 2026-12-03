@@ -9,6 +9,13 @@ import { createInflight } from "@plugins/packages/plugins/inflight/core";
 import { reportRefreshFailure, refreshSucceeded } from "./refresh-report";
 import { reportScopesIfLost } from "./scopes-lost-report";
 import type { GetAccessTokenArgs, TokenResponse } from "@plugins/auth/core";
+import {
+  checkoutRefusal,
+  narrowedScopes,
+  narrowedToken,
+  ungrantedNarrowScopes,
+  type TokenAudience,
+} from "./checkout-access";
 
 const REFRESH_LEAD_MS = 60_000;
 // One refresh per account at a time: concurrent callers share it. The key is
@@ -137,9 +144,89 @@ export type {
   TokenFailure,
 } from "@plugins/auth/core";
 
-/** Token resolver. Returns a structured TokenResponse. */
+/**
+ * A non-main checkout's oauth2 token under `read-only-scopes` access: the
+ * requested scopes (else the provider's defaults) mapped to their read-only
+ * forms, minted by a narrowed refresh that never touches the stored account.
+ */
+async function checkoutReadOnlyToken(
+  descriptor: AuthProviderDescriptor,
+  access: Extract<
+    AuthProviderDescriptor["checkoutAccess"],
+    { kind: "read-only-scopes" }
+  >,
+  audience: Extract<TokenAudience, { kind: "checkout" }>,
+  accountId: string,
+  account: StoredAccount,
+  args: GetAccessTokenArgs,
+): Promise<TokenResponse> {
+  const oauth = descriptor.oauth;
+  if (!oauth || !account.refreshToken) {
+    return checkoutRefusal(
+      descriptor,
+      audience,
+      "the account holds no refresh token to mint a read-only token from",
+    );
+  }
+  const requested =
+    args.scopes && args.scopes.length > 0 ? args.scopes : oauth.defaultScopes;
+  const narrowed = narrowedScopes(access, requested);
+  if (narrowed.kind === "refused")
+    return checkoutRefusal(descriptor, audience, narrowed.why);
+  const ungranted = ungrantedNarrowScopes(narrowed.scopes, account.scopes);
+  if (ungranted.length > 0) {
+    return {
+      ok: false,
+      needsConsent: true,
+      reason: "missing-scopes",
+      missingScopes: ungranted,
+      hint: `An agent worktree gets only a read-only ${descriptor.name} token, and this account has not granted the read-only scope itself yet. Reconnect ${descriptor.name} once (Settings → Accounts) — a connect now asks for the read-only form of every scope too.`,
+    };
+  }
+  const refreshToken = account.refreshToken;
+  try {
+    const result = await narrowedToken({
+      grantKey: `${descriptor.id}::${accountId}::${account.connectedAt}`,
+      scopes: narrowed.scopes,
+      refused: args.refused,
+      now: Date.now,
+      refresh: async (scopes) => {
+        const creds = await resolveCredentials(descriptor);
+        return refreshAccessToken({
+          oauth,
+          clientId: creds.clientId,
+          clientSecret: creds.clientSecret,
+          refreshToken,
+          scopes,
+        });
+      },
+    });
+    if (!result.ok) return checkoutRefusal(descriptor, audience, result.why);
+    return {
+      ok: true,
+      accessToken: result.token.accessToken,
+      expiresAt: result.token.expiresAt,
+      scopes: result.token.scopes,
+      identity: account.identity,
+    };
+  } catch (err) {
+    // A narrowed refresh's refusal says nothing about the grant main uses: the
+    // account is left as it is (no reconsent mark, no refresh report).
+    return {
+      ok: false,
+      message: `${descriptor.name}: the read-only token for ${audience.caller ?? "this checkout"} could not be minted: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+}
+
+/**
+ * Token resolver. Returns a structured TokenResponse. `audience` is who it is
+ * for: main gets the account's own token, any other checkout what the
+ * provider's `checkoutAccess` allows.
+ */
 export async function getAccessTokenInternal(
   args: GetAccessTokenArgs,
+  audience: TokenAudience,
 ): Promise<TokenResponse> {
   const accountId = args.accountId ?? "primary";
   let descriptor: AuthProviderDescriptor;
@@ -175,6 +262,18 @@ export async function getAccessTokenInternal(
     // a password sign-in traded for. Neither expires nor carries scopes.
     case "apikey":
     case "password":
+      if (
+        audience.kind === "checkout" &&
+        descriptor.checkoutAccess.kind !== "cannot-write"
+      ) {
+        return checkoutRefusal(
+          descriptor,
+          audience,
+          descriptor.checkoutAccess.kind === "refused"
+            ? descriptor.checkoutAccess.why
+            : "its checkout access is read-only scopes, which a static credential cannot be narrowed to",
+        );
+      }
       if (!account.apiKey) {
         return {
           ok: false,
@@ -196,6 +295,33 @@ export async function getAccessTokenInternal(
       throw new Error(
         `auth: account "${args.providerId}/${accountId}" has unknown kind "${String(unknownKind)}"`,
       );
+    }
+  }
+
+  // Before the grant check: a worktree is judged by the read-only scopes it
+  // would get, never by the write scopes it asked for and will not receive.
+  if (audience.kind === "checkout") {
+    const access = descriptor.checkoutAccess;
+    switch (access.kind) {
+      case "refused":
+        return checkoutRefusal(descriptor, audience, access.why);
+      case "read-only-scopes":
+        return checkoutReadOnlyToken(
+          descriptor,
+          access,
+          audience,
+          accountId,
+          account,
+          args,
+        );
+      case "cannot-write":
+        break;
+      default: {
+        const unknown: never = access;
+        throw new Error(
+          `auth: unknown checkout access ${JSON.stringify(unknown)}`,
+        );
+      }
     }
   }
 
@@ -273,7 +399,8 @@ export async function getAccessToken(args: GetAccessTokenArgs): Promise<{
   scopes: string[];
   identity: AuthIdentity;
 }> {
-  const result = await getAccessTokenInternal(args);
+  // Central's own plugins are the user's: main's audience.
+  const result = await getAccessTokenInternal(args, { kind: "main" });
 
   if (result.ok) {
     return {

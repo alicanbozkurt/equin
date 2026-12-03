@@ -176,6 +176,12 @@ export async function refreshAccessToken(args: {
   clientId: string;
   clientSecret?: string;
   refreshToken: string;
+  /**
+   * Narrow the minted access token to these scopes (RFC 6749 §6), each one the
+   * grant holds literally — Google answers `invalid_scope` to a scope a broader
+   * grant only implies. Absent: the grant's own scopes.
+   */
+  scopes?: readonly string[];
 }): Promise<ParsedTokenResponse> {
   const body: Record<string, string> = {
     grant_type: "refresh_token",
@@ -183,6 +189,8 @@ export async function refreshAccessToken(args: {
     client_id: args.clientId,
   };
   if (args.clientSecret) body.client_secret = args.clientSecret;
+  if (args.scopes)
+    body.scope = args.scopes.join(args.oauth.scopeSeparator ?? " ");
 
   const res = await fetch(args.oauth.tokenUrl, {
     method: "POST",

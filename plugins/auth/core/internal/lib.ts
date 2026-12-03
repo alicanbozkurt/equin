@@ -92,10 +92,39 @@ export interface PasswordConfig {
   }) => Promise<{ token: string; identity: AuthIdentity }>;
 }
 
+/**
+ * What a checkout other than main — an agent's worktree, a composition build —
+ * may get from this provider. A worktree forks main's database, so its app acts
+ * on the user's real accounts; without this it could change them (2026-12-03: a
+ * worktree's Mail archived two of the user's real Gmail threads). Required on
+ * every descriptor, so a new provider decides it (tsc) — there is no default.
+ *
+ * - `read-only-scopes` (oauth2 only): each scope a caller may ask for, mapped to
+ *   the read-only scope it gets instead — `null` when the scope has no read-only
+ *   form (the request is refused). A scope missing from the map is refused too.
+ *   Central mints the token by a refresh narrowed to the mapped scopes, and
+ *   refuses it unless the provider reports back only those scopes. The
+ *   provider must have GRANTED the read-only scope itself: Google refuses a
+ *   narrowed refresh to a scope a broader grant merely implies (`invalid_scope`),
+ *   so a connect also asks for the read-only form of every scope it asks for.
+ * - `cannot-write`: the credential reaches none of the user's own data, so it is
+ *   handed out as is. `why` says why that holds.
+ * - `refused`: the credential can change the user's data and has no read-only
+ *   form; a non-main checkout gets none. `why` names what it could change.
+ */
+export type CheckoutAccess =
+  | {
+      kind: "read-only-scopes";
+      readOnlyOf: Readonly<Record<string, string | null>>;
+    }
+  | { kind: "cannot-write"; why: string }
+  | { kind: "refused"; why: string };
+
 export interface AuthProviderDescriptor {
   id: string;
   name: string;
   kind: AuthProviderKind;
+  checkoutAccess: CheckoutAccess;
   oauth?: OAuth2Config;
   apiKey?: ApiKeyConfig;
   password?: PasswordConfig;
@@ -123,6 +152,14 @@ export function defineAuthProvider(
   if (!descriptor[field]) {
     throw new Error(
       `defineAuthProvider("${descriptor.id}"): kind="${descriptor.kind}" requires .${field}`,
+    );
+  }
+  if (
+    descriptor.checkoutAccess.kind === "read-only-scopes" &&
+    descriptor.kind !== "oauth2"
+  ) {
+    throw new Error(
+      `defineAuthProvider("${descriptor.id}"): checkoutAccess "read-only-scopes" needs an oauth2 provider — a ${descriptor.kind} credential has no scopes to narrow`,
     );
   }
   if (!/^[a-z][a-z0-9-]*$/.test(descriptor.id)) {

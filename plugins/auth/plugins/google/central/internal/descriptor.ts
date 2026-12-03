@@ -56,10 +56,39 @@ async function fetchGoogleIdentity(accessToken: string): Promise<AuthIdentity> {
   };
 }
 
+const GOOGLE = "https://www.googleapis.com/auth/";
+
+/**
+ * What an agent's worktree gets for each Google scope it asks for: its
+ * read-only form, or nothing (`null`: no read-only form). A scope not named
+ * here is refused. Mail's full-access scopes read the mailbox through
+ * `gmail.readonly`; Drive (`drive.file` — the backup's own files), Pub/Sub
+ * (subscriptions in the user's Cloud project) and the narrower Gmail write
+ * scopes have no read-only form.
+ */
+const GOOGLE_READ_ONLY_OF: Readonly<Record<string, string | null>> = {
+  openid: "openid",
+  email: `${GOOGLE}userinfo.email`,
+  profile: `${GOOGLE}userinfo.profile`,
+  [`${GOOGLE}userinfo.email`]: `${GOOGLE}userinfo.email`,
+  [`${GOOGLE}userinfo.profile`]: `${GOOGLE}userinfo.profile`,
+  "https://mail.google.com/": `${GOOGLE}gmail.readonly`,
+  [`${GOOGLE}gmail.modify`]: `${GOOGLE}gmail.readonly`,
+  [`${GOOGLE}gmail.readonly`]: `${GOOGLE}gmail.readonly`,
+  [`${GOOGLE}gmail.metadata`]: `${GOOGLE}gmail.metadata`,
+  [`${GOOGLE}gmail.labels`]: null,
+  [`${GOOGLE}gmail.compose`]: null,
+  [`${GOOGLE}gmail.send`]: null,
+  [`${GOOGLE}gmail.insert`]: null,
+  [`${GOOGLE}drive.file`]: null,
+  [`${GOOGLE}pubsub`]: null,
+};
+
 export const googleDescriptor: AuthProviderDescriptor = defineAuthProvider({
   id: "google",
   name: "Google",
   kind: "oauth2",
+  checkoutAccess: { kind: "read-only-scopes", readOnlyOf: GOOGLE_READ_ONLY_OF },
   oauth: {
     authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",

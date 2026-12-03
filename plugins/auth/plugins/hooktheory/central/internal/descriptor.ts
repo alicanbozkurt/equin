@@ -87,5 +87,11 @@ export const hooktheoryDescriptor: AuthProviderDescriptor = defineAuthProvider({
   id: HOOKTHEORY_PROVIDER_ID,
   name: "Hooktheory",
   kind: "password",
+  // Not checked: whether Hooktheory's API lets this token change the account.
+  // Until it is, it is treated as able to (fail closed).
+  checkoutAccess: {
+    kind: "refused",
+    why: "the sign-in token is the Hooktheory account's own, and it is not established that the API cannot change that account",
+  },
   password: { exchange: exchangeHooktheoryPassword },
 });

@@ -12,6 +12,15 @@ export interface GetAccessTokenArgs {
    * of 401s costs one refresh.
    */
   refused?: string;
+  /**
+   * The namespace asking (its runtime namespace; a CLI: its checkout's). Only
+   * main's gets the account's own token; any other — an agent's worktree, a
+   * composition build, a caller naming none — gets what the provider's
+   * `checkoutAccess` allows (read-only, or nothing). The caller's own claim: an
+   * accident guard against our own code, not authentication (like the secrets
+   * store's caller header). `getTokenFromCentral` stamps it.
+   */
+  caller?: string;
 }
 
 export interface TokenSuccess {

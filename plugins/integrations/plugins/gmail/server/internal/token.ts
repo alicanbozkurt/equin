@@ -30,7 +30,7 @@ export async function getGmailToken(
     return {
       ok: false,
       needsConsent: true,
-      message: `Gmail access needs consent (${res.reason})`,
+      message: `Gmail access needs consent (${res.reason})${res.hint ? `: ${res.hint}` : ""}`,
     };
   }
   return { ok: false, needsConsent: false, message: res.message };

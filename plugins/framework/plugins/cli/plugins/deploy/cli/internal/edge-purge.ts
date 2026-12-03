@@ -27,7 +27,12 @@ import {
   edgeDocumentCacheTag,
 } from "./converge-script";
 import type { DeployRemedy } from "@plugins/apps/plugins/deploy/plugins/deployments/core";
-import { refuse, toBackend, type DeployTarget } from "./target";
+import {
+  deployNamespace,
+  refuse,
+  toBackend,
+  type DeployTarget,
+} from "./target";
 
 /** What a deployment's edge purge acts on: its token, zones and tag. */
 export interface EdgePurge {
@@ -67,11 +72,21 @@ export async function resolveEdgePurge(
   if (deployment.edge === "direct" || deployment.hostnames.length === 0) {
     return null;
   }
+  const caller = await deployNamespace();
   const token = await toBackend((origin) =>
     callEndpoint(
       getToken,
       {},
-      { origin, body: { providerId: CLOUDFLARE_PROVIDER_ID } },
+      {
+        origin,
+        // Asked as this checkout: only main's is handed the Cloudflare token
+        // (auth's checkoutAccess), so a deploy from an agent's worktree is
+        // refused before it purges the user's real edge.
+        body: {
+          providerId: CLOUDFLARE_PROVIDER_ID,
+          caller,
+        },
+      },
     ),
   );
   if (!token.ok) {
