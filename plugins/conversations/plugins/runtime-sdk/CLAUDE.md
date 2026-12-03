@@ -439,6 +439,11 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   as `sdk-agent-display-name`, fingerprinted by its cause (unregistered /
   unnamed / other-name / unreadable), so a macOS update that breaks every
   agent's name is one row, not one per agent.
+  `info -only name` prints the name as a `"LSDisplayName"="…"` line up to
+  macOS 26 and as the record header `"…" ASN:…:` on macOS 27
+  (`parseDisplayName` reads both); output in neither shape is `unreadable`
+  with its first line, never `unnamed` — the macOS 27 header misread as
+  unnamed reported every named agent (report-1796299086-cl809s).
 - **No per-conversation copy of claude** (until 2026-11-25 the named file was
   an APFS clone of claude itself). macOS scans a new executable file on its
   first exec, for a time that grows with the file: 3.3 s for the 344 MB

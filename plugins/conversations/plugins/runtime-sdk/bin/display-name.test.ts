@@ -99,4 +99,48 @@ describe("checkDisplayName", () => {
       await checkDisplayName({ pid: 42, expected: NAME, lsappinfo: null }),
     ).toMatchObject({ cause: "unreadable" });
   });
+
+  // macOS 27.2.1's `lsappinfo info -only name`: the record header, other keys NULL.
+  const header = (name: string) =>
+    `${name} ASN:0x0-0x74074: \n    bundleID=[ NULL ] \n    bundle path=[ NULL ] \n    executable path=[ NULL ] \n !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none \n\n`;
+
+  test("macOS 27: the header's name, quotes and all, is no finding", async () => {
+    const fake = fakeLsAppInfo({
+      find: { code: 0, stdout: ASN },
+      info: { code: 0, stdout: header(`"${NAME}"`) },
+    });
+    expect(
+      await checkDisplayName({ pid: 42, expected: NAME, lsappinfo: fake.run }),
+    ).toBeNull();
+  });
+
+  test("macOS 27: another name in the header", async () => {
+    const fake = fakeLsAppInfo({
+      find: { code: 0, stdout: ASN },
+      info: { code: 0, stdout: header('"claude"') },
+    });
+    expect(
+      await checkDisplayName({ pid: 42, expected: NAME, lsappinfo: fake.run }),
+    ).toMatchObject({ cause: "other-name", registered: "claude" });
+  });
+
+  test("macOS 27: a NULL name in the header is unnamed", async () => {
+    const fake = fakeLsAppInfo({
+      find: { code: 0, stdout: ASN },
+      info: { code: 0, stdout: header("[ NULL ] ") },
+    });
+    expect(
+      await checkDisplayName({ pid: 42, expected: NAME, lsappinfo: fake.run }),
+    ).toMatchObject({ cause: "unnamed", registered: null });
+  });
+
+  test("output in a shape it does not know is unreadable, never unnamed", async () => {
+    const fake = fakeLsAppInfo({
+      find: { code: 0, stdout: ASN },
+      info: { code: 0, stdout: "name: equin\n" },
+    });
+    expect(
+      await checkDisplayName({ pid: 42, expected: NAME, lsappinfo: fake.run }),
+    ).toMatchObject({ cause: "unreadable", registered: null });
+  });
 });

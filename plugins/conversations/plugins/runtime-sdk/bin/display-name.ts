@@ -34,7 +34,36 @@ export function lsAppInfoAt(bin: string): LsAppInfo {
     });
 }
 
-const NAME_PREFIX = '"LSDisplayName"="';
+// `info -only name` prints the name in one of two shapes, by macOS version:
+// - up to macOS 26: a `"LSDisplayName"="<name>"` line;
+// - macOS 27 (seen on 27.2.1): the record's header, `"<name>" ASN:0x…: ` (its
+//   other keys `[ NULL ]`), the name `[ NULL ]` when the pid has none.
+// Output in neither shape is `unreadable`, never `unnamed`: the macOS 27
+// header read as "no LSDisplayName line" reported every named agent as
+// unnamed (report-1796299086-cl809s).
+const LEGACY_PREFIX = '"LSDisplayName"="';
+const HEADER = /^"(.*)" ASN:\S*:\s*$/;
+const UNNAMED_HEADER = /^\[ NULL \]\s+ASN:\S*:\s*$/;
+
+/** What `info -only name` printed: the pid's display name, none, or a shape this parser does not know. */
+export type ParsedDisplayName =
+  | { kind: "named"; name: string }
+  | { kind: "unnamed" }
+  | { kind: "unknown-format" };
+
+export function parseDisplayName(info: string): ParsedDisplayName {
+  const lines = info.split("\n").map((l) => l.trim());
+  const legacy = lines.find((l) => l.startsWith(LEGACY_PREFIX));
+  if (legacy !== undefined && legacy.endsWith('"')) {
+    return { kind: "named", name: legacy.slice(LEGACY_PREFIX.length, -1) };
+  }
+  const first = lines[0] ?? "";
+  if (first === "") return { kind: "unnamed" };
+  const header = HEADER.exec(first);
+  if (header) return { kind: "named", name: header[1]! };
+  if (UNNAMED_HEADER.test(first)) return { kind: "unnamed" };
+  return { kind: "unknown-format" };
+}
 
 /**
  * What `pid` is registered as, against the name it should carry: null when it
@@ -82,11 +111,16 @@ export async function checkDisplayName(opts: {
   } catch (err) {
     return unreadable(err instanceof Error ? err.message : String(err));
   }
-  const line = info.split("\n").find((l) => l.startsWith(NAME_PREFIX));
-  if (line === undefined || !line.endsWith('"')) {
+  const parsed = parseDisplayName(info);
+  if (parsed.kind === "unknown-format") {
+    return unreadable(
+      `lsappinfo info -only name printed a shape this check does not know: ${JSON.stringify(info.split("\n")[0] ?? "")}`,
+    );
+  }
+  if (parsed.kind === "unnamed") {
     return { cause: "unnamed", expected, registered: null, detail: null };
   }
-  const registered = line.slice(NAME_PREFIX.length, -1);
+  const registered = parsed.name;
   if (registered === expected) return null;
   return { cause: "other-name", expected, registered, detail: null };
 }
