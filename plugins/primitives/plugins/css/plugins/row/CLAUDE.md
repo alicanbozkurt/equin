@@ -30,7 +30,9 @@ The row's control is then an empty, full-bleed overlay (named by the body via
 `aria-labelledby`), and the body is drawn beside it, never inside it. The body
 is click-through, like `lead`: a press on it lands on the overlay, so click,
 middle- / ⌘-click and Enter are the control's own. An island takes the pointer
-back. By default it is a control, and its click and press never reach the row.
+back. By default it is a control, and its click and press never reach the row;
+while the pointer is on it the row drops its hover fill, so the control's own
+hover shows (Mail's copyable addresses in a message header).
 `presses="row"` is for content that only needs the hover (a `title` tooltip, a
 truncated `Text`): its click and middle-click are re-dispatched on the row's
 control. A `RowIsland` in a clickable row without `bodyControls` throws. Under

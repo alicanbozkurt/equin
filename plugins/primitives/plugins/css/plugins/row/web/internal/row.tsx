@@ -412,7 +412,11 @@ export function Row({
         // `popoverSelected` in a menu), so a theme can set hover and
         // selection apart and a selected row shows on every surface.
         "bg-selected-fill text-selected-foreground [--scrim:var(--selected-fill)]"
-      : "hover:bg-hover-fill hover:[--scrim:var(--hover-fill)]",
+      : // Not while the pointer is on a control island (a `RowIsland` with
+        // its own press): a press there is the island's, not the row's, so
+        // the row stays unlit and the island's own hover shows against it
+        // (it would otherwise paint the same fill over the same fill).
+        "[&:hover:not(:has([data-row-island]:hover))]:bg-hover-fill [&:hover:not(:has([data-row-island]:hover))]:[--scrim:var(--hover-fill)]",
     bordered && "border",
     className,
   );
@@ -745,6 +749,8 @@ export function RowIsland({
   return (
     <span
       className={className_}
+      // Read by the row's hover: it stays unlit while the pointer is here.
+      data-row-island=""
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
