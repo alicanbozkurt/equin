@@ -85,6 +85,17 @@ an agent (one `event` turn per batch) or code (a `WatchHandler`). Plan:
   next event wakes it.
 - **Capability** — `watch.children: true` (core). `add_task` makes the caller
   watch each task it files when granted.
+- **Tree watch** — `watch.tree` (core): the conversation running the root task
+  of a mandate granting it takes the root's agent watch over
+  (`takeOverTreeWatch`, idempotent), so it watches — and manages — the whole
+  tree. Decided by one rule (`takeOverIfTreeRoot`, `machine/internal/jobs.ts`)
+  at two moments: an agent starting there (`watch.on-conversation-created`),
+  and a running task's mandate changing under its agent
+  (`watch.on-mandate-changed`, on `tasks.mandateChanged`: `become_supervisor`,
+  the task detail's Mandate select). Without the second, an agent that filed
+  tasks as interactive and then became a supervisor watched none of them
+  (2026-12-03: its child was not nested under it in the Queue, and its
+  events were dropped).
 
 - **Managed by** — `tasks_ext_manager` (`taskManagerShape`, core): a task is
   managed by the task of the nearest live agent watch up its folder chain (the
@@ -133,6 +144,7 @@ it over the real tables with a fake agent.
     - `mandateCapability` "watch.tree"
     - `trigger` "watch.on-conversation-created"
     - `trigger` "watch.on-conversation-status"
+    - `trigger` "watch.on-mandate-changed"
     - `trigger` "watch.on-task-filed"
     - `trigger` "watch.on-task-filed"
     - `trigger` "watch.on-task-status"
@@ -204,6 +216,7 @@ it over the real tables with a fake agent.
     - `defineJob('watch.on-task-filed')`
     - `defineJob('watch.on-conversation-status')`
     - `defineJob('watch.on-conversation-created')`
+    - `defineJob('watch.on-mandate-changed')`
     - `defineJob('watch.managers-reconcile')`
     - `defineWarmup('watch.managers-reconcile')`
 - Sub-plugins:

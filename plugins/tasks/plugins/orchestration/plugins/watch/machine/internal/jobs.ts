@@ -8,6 +8,7 @@ import {
   ConversationStatusSchema,
   TaskStatusSchema,
 } from "@plugins/tasks/plugins/tasks-core/core";
+import { listActiveConversations } from "@plugins/tasks/plugins/tasks-core/server";
 import { isActiveStatus, isAgentBusy } from "@plugins/conversations/core";
 import {
   automaticTurnComing,
@@ -291,10 +292,45 @@ export const watchOnConversationCreatedJob = defineJob({
     // so the status job never sees a new `starting` row cross into busy: the
     // launch is re-checked here. Main-only, like every quiet re-check.
     if (isMain()) await enqueueQuietForChain(db, event.taskId);
-    const mandate = await mandateOf(event.taskId);
-    if (mandate.kind !== "found" || mandate.rootTaskId !== event.taskId) return;
-    if ((await grantOf(watchTree, event.conversationId)) === null) return;
-    await takeOverTreeWatch(event.taskId, event.conversationId);
+    await takeOverIfTreeRoot(event.taskId, event.conversationId);
+  },
+});
+
+/**
+ * The one rule for who watches a whole tree: a conversation on the root task
+ * of a mandate granting watch.tree takes the tree watch over. Read both when
+ * an agent starts (`watch.on-conversation-created`) and when a running task's
+ * mandate changes under its agent (`watch.on-mandate-changed`).
+ */
+async function takeOverIfTreeRoot(
+  taskId: string,
+  conversationId: string,
+): Promise<void> {
+  const mandate = await mandateOf(taskId);
+  if (mandate.kind !== "found" || mandate.rootTaskId !== taskId) return;
+  if ((await grantOf(watchTree, conversationId)) === null) return;
+  await takeOverTreeWatch(taskId, conversationId);
+}
+
+export const watchOnMandateChangedJob = defineJob({
+  name: "watch.on-mandate-changed",
+  description:
+    "When tasks' effective mandate changes under their running agents (become_supervisor, the task detail's Mandate select), makes each live agent now on the root task of a mandate granting watch.tree the one watching the whole tree — so the tasks it filed before the switch are managed by it and their events reach it.",
+  hold: "instant",
+  input: z.object({}),
+  dedup: "none",
+  event: z.object({ taskIds: z.array(z.string()) }).passthrough(),
+  // Not main-only, like the take-over on launch: it writes the watch row and
+  // delivers nothing, and the take-over is idempotent.
+  run: async ({ event }) => {
+    if (!event) return;
+    const moved = new Set(event.taskIds);
+    // A side chat states its own mandate, which grants no watch.tree: only the
+    // conversation running the task passes `grantOf`.
+    const live = (await listActiveConversations()).filter((c) =>
+      moved.has(c.taskId),
+    );
+    for (const c of live) await takeOverIfTreeRoot(c.taskId, c.id);
   },
 });
 

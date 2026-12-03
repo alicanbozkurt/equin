@@ -70682,6 +70682,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mandateCapability` "watch.tree"
               - `trigger` "watch.on-conversation-created"
               - `trigger` "watch.on-conversation-status"
+              - `trigger` "watch.on-mandate-changed"
               - `trigger` "watch.on-task-filed"
               - `trigger` "watch.on-task-filed"
               - `trigger` "watch.on-task-status"
@@ -70753,6 +70754,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `defineJob('watch.on-task-filed')`
               - `defineJob('watch.on-conversation-status')`
               - `defineJob('watch.on-conversation-created')`
+              - `defineJob('watch.on-mandate-changed')`
               - `defineJob('watch.managers-reconcile')`
               - `defineWarmup('watch.managers-reconcile')`
           - Plugins:
