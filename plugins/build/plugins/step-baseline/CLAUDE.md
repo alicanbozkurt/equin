@@ -56,7 +56,8 @@ is unchanged** — an agent's build publishes a branch's artifacts before it
 lands. A content-addressed stage then still sees new inputs: the link re-links
 the whole page (~16k reads, seconds) where an unchanged fleet reuses its record
 (~430 calls). So such a stage records its outcome (`BuildSpan.reused`: the
-link, the global CSS), and a sample is judged only against samples of the same
+link, the global CSS, the worker tree — a new tree re-bundles every module it
+links, ~7k calls and 1.4–3.8 s against ~1.3k and 0.1–0.4 s for a reuse), and a sample is judged only against samples of the same
 outcome — a re-link against re-links, a reuse against reuses (absent matches
 absent). A reuse that starts walking the store still fires.
 

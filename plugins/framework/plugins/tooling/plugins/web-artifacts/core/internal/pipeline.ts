@@ -704,14 +704,15 @@ async function runPipeline(
         }
       }
       const gateLink = createSemaphore(8);
-      await Promise.all(
+      const linkedCached = await Promise.all(
         [...linked.keys()].map((dirName) =>
           gateLink.run(async () => {
             await lease.pin([artifactStorePath(workerLinkedDirName(dirName))]);
-            await ensureWorkerLinked({
+            const { cached } = await ensureWorkerLinked({
               dirName,
               vendorEntries: vendors.entries,
             });
+            return cached;
           }),
         ),
       );
@@ -723,13 +724,21 @@ async function runPipeline(
         ),
       });
       await lease.pin([artifactStorePath(tree.dirName)]);
-      await ensureWorkerTree(tree, log);
-      log(`worker tree: ${linked.size} artifacts linked (${tree.dirName})`);
+      const { cached: treeCached } = await ensureWorkerTree(tree, log);
+      const relinked = linkedCached.filter((c) => !c).length;
+      log(
+        `worker tree: ${linked.size} artifacts linked, ${relinked} re-linked, ` +
+          `${treeCached ? "tree cache hit" : "tree bundled"} (${tree.dirName})`,
+      );
       return {
         tree,
         linked: [...linked.values()].map((l) => l.linkedDirName),
+        // A new tree re-bundles every linked module (`worker-bundle.ts`): a
+        // different outcome from reusing the stored one, judged apart.
+        reused: treeCached && relinked === 0,
       };
     },
+    (out) => out === null || out.reused,
   );
   // The same derivation the map-in-sync check runs (`expected.ts`).
   const composedHosts: ComposedHost[] = composedHostsOf({

@@ -180,11 +180,11 @@ const SIDECAR_RE = /\.(br|gz)$/;
 export async function ensureWorkerLinked(opts: {
   dirName: string;
   vendorEntries: Readonly<Record<string, string>>;
-}): Promise<string> {
+}): Promise<{ linked: string; cached: boolean }> {
   const linked = workerLinkedDirName(opts.dirName);
   if (hasArtifact(linked)) {
     touchArtifact(linked);
-    return linked;
+    return { linked, cached: true };
   }
   await esInit();
   const src = artifactStorePath(opts.dirName);
@@ -241,7 +241,7 @@ export async function ensureWorkerLinked(opts: {
     isComplete: () => hasArtifact(linked),
     precompressed,
   });
-  return linked;
+  return { linked, cached: false };
 }
 
 /** A worker tree: its store entry and the links it holds. */
@@ -302,15 +302,19 @@ export function workerTreeOf(opts: {
 
 /**
  * Ensure the tree's store entry exists (a dir of symlinks, and the bundle the
- * worker loads, `_bundle/` — `worker-bundle.ts`); return its path.
+ * worker loads, `_bundle/` — `worker-bundle.ts`); return its path, and whether
+ * it was already stored (`cached`). A miss bundles the WHOLE tree — every
+ * linked module read, ~7k file calls and 1.4–3.8 s on main — while a hit is a
+ * stat: different work by design, which the build's step baseline must judge
+ * apart (`BuildSpan.reused`).
  */
 export async function ensureWorkerTree(
   tree: WorkerTree,
   log: (line: string) => void,
-): Promise<AppPath> {
+): Promise<{ path: AppPath; cached: boolean }> {
   if (hasArtifact(tree.dirName)) {
     touchArtifact(tree.dirName);
-    return artifactStorePath(tree.dirName);
+    return { path: artifactStorePath(tree.dirName), cached: true };
   }
   const tmp = artifactTmpDir(tree.dirName);
   for (const [name, target] of Object.entries(tree.links)) {
@@ -328,7 +332,7 @@ export async function ensureWorkerTree(
     meta: { workerTree: Object.keys(tree.links), entries: tree.entries },
     isComplete: () => hasArtifact(tree.dirName),
   });
-  return artifactStorePath(tree.dirName);
+  return { path: artifactStorePath(tree.dirName), cached: false };
 }
 
 /**
