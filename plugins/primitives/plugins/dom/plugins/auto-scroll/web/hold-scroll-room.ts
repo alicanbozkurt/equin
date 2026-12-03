@@ -14,8 +14,11 @@ import { SCROLLER_FOLLOWS_ATTR } from "./scroller-marks";
  * space is left at the end.
  *
  * The end is held by a marker, not by measuring what leaves: a 1px box,
- * the scroller's last child, relatively positioned so its bottom sits on the
- * floor (it takes no room in the flow). The scroll height is then at least
+ * the scroller's FIRST child, relatively positioned so its bottom sits on the
+ * floor (it takes no room in the flow). First, so its place in the flow is
+ * the top of the content, which nothing below moves: a last child rides up
+ * with the content's end as it shrinks (Mail's rows are in the scroller's
+ * flow — measured: a Done at the bottom still moved the list 14 px of 41). The scroll height is then at least
  * the floor whatever the content does, so the caller never says by how much
  * it shrinks — a windowed or nested list cannot always measure that, and an
  * amount too small clamps all the same. Padding would not do: a pane's
@@ -64,20 +67,27 @@ export function holdScrollRoom(scroller: HTMLElement): ScrollRoomHold {
   if (scroller.hasAttribute(SCROLLER_FOLLOWS_ATTR)) return NOTHING_HELD;
   let state = held.get(scroller);
   if (state === undefined) {
+    const style = getComputedStyle(scroller);
+    // No flaw: a grid scroller would give the marker a cell of its own,
+    // moving the content; none of the app's scrollers is one today.
+    if (style.display.endsWith("grid")) return NOTHING_HELD;
     const marker = document.createElement("div");
     marker.setAttribute("aria-hidden", "true");
     marker.dataset.scrollRoom = "";
     // 1px tall, pulled up by its own height: no room in the flow, and a box
-    // with an area (an empty one adds nothing to the scroll height).
+    // with an area (an empty one adds nothing to the scroll height). In a
+    // flex scroller its bottom margin takes back the gap it would open.
+    const gap = parseFloat(style.rowGap) || 0;
     Object.assign(marker.style, {
       position: "relative",
       height: "1px",
       marginTop: "-1px",
+      marginBottom: `${-gap}px`,
       visibility: "hidden",
       pointerEvents: "none",
       overflowAnchor: "none",
     });
-    scroller.append(marker);
+    scroller.prepend(marker);
     state = {
       floor: scroller.scrollTop + scroller.clientHeight,
       pending: new Set(),

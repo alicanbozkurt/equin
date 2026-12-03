@@ -47,18 +47,24 @@ Meanwhile and after, the scroller's end is kept at least at its **floor** —
 where the viewport's bottom was — so the rows below move up into the
 leaver's place and an empty space is left at the end.
 
-- **A marker holds the end, not an amount.** A 1px box appended as the
-  scroller's last child, `position: relative` and pulled up by its own height
-  (no room in the flow), offset so its bottom sits on the floor: the scroll
-  height is at least the floor whatever the content does. Two designs failed
-  before it, measured at the end of the Tasks list:
+- **A marker holds the end, not an amount.** A 1px box prepended as the
+  scroller's FIRST child, `position: relative` and pulled up by its own height
+  (no room in the flow; a flex gap taken back by its bottom margin), offset so
+  its bottom sits on the floor: the scroll height is at least the floor
+  whatever the content does. First, because its offset is from its place in
+  the flow: as a last child it rode up with the content's end as the content
+  shrank (Mail's rows are in the scroller's flow — a Done at the bottom still
+  moved the list 14 px of 41). A grid scroller would give it a cell, so one
+  holds nothing (none exists today). Three designs failed before it, measured
+  at the end of the Tasks list and of Mail's Inbox:
   - an amount announced by the caller: a nested table's collapse announced
     28 px for a 168 px subtree, and the offset clamped all the same;
   - bottom padding re-measured from the live content: a pane's content
     overflows from inside a full-height child (`h-full`), so the scroller's
     padding sat 28 000 px above the content's end and added nothing; and a
     room recomputed from the content fed a paged list's own reactions
-    (13,499 px of padding after one collapse).
+    (13,499 px of padding after one collapse);
+  - the same marker as the LAST child (above).
 - **The floor only goes up**, never re-measured from the content: it follows
   the viewport's bottom as the reader scrolls up, so the empty space shrinks
   with it and nothing on screen moves when it goes.

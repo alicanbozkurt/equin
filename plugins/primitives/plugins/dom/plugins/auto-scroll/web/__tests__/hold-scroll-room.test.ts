@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { holdScrollRoom } from "../hold-scroll-room";
 
 /**
- * A scroller with a layout of its own (jsdom has none), shaped as a pane's:
- * one full-height child (`viewport` px) its `content` overflows from, so the
- * marker's place in the flow is the child's bottom. The scroll height is the
- * further of the content's end and the marker's (offset by its `top`), and
- * the offset clamps as a browser clamps it.
+ * A scroller with a layout of its own (jsdom has none): `content` px of
+ * content, the marker's place in the flow the content's top (it is the first
+ * child). The scroll height is the further of the content's end and the
+ * marker's (offset by its `top`), and the offset clamps as a browser clamps
+ * it.
  */
 const realRect = HTMLElement.prototype.getBoundingClientRect;
 afterEach(() => {
@@ -23,7 +23,7 @@ function fakeScroller(content: number, viewport: number, scrollTop: number) {
     el.querySelector<HTMLElement>("[data-scroll-room]") ?? null;
   const markerEnd = () => {
     const m = marker();
-    return m === null ? 0 : viewport + (parseFloat(m.style.top) || 0);
+    return m === null ? 0 : parseFloat(m.style.top) || 0;
   };
   const height = () => Math.max(viewport, layout.content, markerEnd());
   const clamp = () => Math.min(top, Math.max(0, height() - viewport));
@@ -108,6 +108,13 @@ describe("holdScrollRoom", () => {
     second.landed();
     expect(heldEnd()).toBe(1000);
     expect(el.scrollTop).toBe(600);
+  });
+
+  it("is the scroller's first child, so the content shrinking never moves its place", () => {
+    const { el } = fakeScroller(1000, 400, 600);
+    el.append(document.createElement("section"));
+    holdScrollRoom(el);
+    expect(el.firstElementChild?.hasAttribute("data-scroll-room")).toBe(true);
   });
 
   it("never holds a stick-to-bottom follower's end", () => {
