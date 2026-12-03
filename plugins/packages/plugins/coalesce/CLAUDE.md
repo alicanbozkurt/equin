@@ -26,6 +26,25 @@ with the other run's time as its own. A `run()` that finds the key idle starts t
 run itself (in its own context, its spans nested there): its own work, no
 wait — `inflight`'s starter rule. `name` is required for that reason.
 
+**A run nobody awaits is its own entry.** A run first asked for by a
+`trigger` (fire-and-forget: no caller waits on it) is not its asker's work, so
+the coalescer starts it as its own `bg coalesce:<name>` entry (variant: the
+key, when a string) through the profiler's `runDetached`: under the asker's
+nearest OPEN entry (a run re-armed from inside a finished one — a timer it
+set — never chains under it), and a sync reaction still settles inline. Its waits and turns (the
+runtime-profiler's turn ledger credits an entry's stretches from its open to
+its close) name `coalesce:<name>`, and the asker's span excludes it as a child
+op — even while the asker is still open. Run inline instead, a fire-and-forget
+`git` the checkout-watch hub's index refresh spawned was filed as `sub
+start:edited-files` waiting 120 s (64×) and `bg
+warmup:edited-files.restore-leases` 26.4 s (46×) on main (2026-12-03,
+report-1796056091-oo8quu), though neither waited on it. A run first asked for
+by `run()` stays that caller's (idle: its own work; folded: a join for it).
+Suppression, lane override and boot-hook scope stay the asker's; the
+`coalesce:<name>` entry itself is not counted as a boot hook's left-running
+work (a `runTracked` inside the run still is, as before). A coalescer whose `run` already
+opens its own `runTracked` entry shows both (`coalesce:<name>` around it).
+
 **A run that is its own root entry is declared: `rootEntry`.** Work no
 caller's entry owns — a watch reaction, a background sync step a read only
 asks for — is started by the coalescer as its own root `bg` entry
@@ -55,6 +74,7 @@ is bounded by construction.
     - `infra/runtime-profiler.beginWait`
     - `infra/runtime-profiler.captureContext`
     - `infra/runtime-profiler.ContextRunner`
+    - `infra/runtime-profiler.runDetached`
     - `infra/runtime-profiler.runInRootContext`
     - `infra/runtime-profiler.runTracked`
   - Exports (types):

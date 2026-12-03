@@ -1425,6 +1425,70 @@ export function runTracked<T>(
   );
 }
 
+/**
+ * Run work NOBODY awaits — started on someone's behalf (a coalescer's
+ * fire-and-forget trigger) — as its own `bg` entry, so its waits and turns
+ * name it, never the span that happened to ask for it (main, 2026-12-03,
+ * report-1796056091-oo8quu: `sub start:edited-files` filed as waiting 120 s on
+ * a `git` child the checkout-watch hub's index refresh ran after the sub had
+ * moved on). Unlike {@link runTracked}:
+ *
+ * - **Its parent is the caller's nearest OPEN entry**, never a closed one. A
+ *   run re-armed from inside an earlier run (a timer it set, a re-trigger)
+ *   asks from that run's closed entry; nesting under it would chain every
+ *   run under the last for the process's life (each closed entry kept alive
+ *   by its successor, every origin walk one link longer). No open entry: a
+ *   root `bg` entry, on the background lane. Every other scope (suppression,
+ *   lane override, boot hook) stays the caller's.
+ * - **Synchronous work stays synchronous**: `fn`'s result is returned as is
+ *   and the entry closes before this returns, a sync throw rethrown; a
+ *   thenable result is followed (the entry closing as it settles), and the
+ *   derived promise is returned in its place.
+ *
+ * Not counted as a boot hook's left-running work by itself: the hook's scope
+ * stays, so a `runTracked` inside the run is counted, as it was when such
+ * work ran inline in the asker's context. Counting the entry itself would
+ * newly flag every hook that holds a watch whose first read is triggered
+ * (`coalesce:daemon.pid-file-reads`: a pid-file read under infra.launcher's
+ * and mcp/browser's onReady) — a change to what that check catches, not to
+ * who a wait is charged to.
+ */
+export function runDetached<T>(
+  label: string,
+  fn: () => T,
+  opts?: { variant?: string },
+): T {
+  const detail =
+    opts?.variant === undefined ? undefined : { variant: opts.variant };
+  const open = openEntry(
+    "bg",
+    label,
+    nearestOpen(contextRuntime.current()),
+    undefined,
+  );
+  let result: T;
+  try {
+    result = contextRuntime.run(open.ctx, fn);
+  } catch (err) {
+    closeEntry(open, detail, undefined, undefined);
+    throw err;
+  }
+  if (!isThenable(result)) {
+    closeEntry(open, detail, undefined, undefined);
+    return result;
+  }
+  return Promise.resolve(result).then(
+    (value) => {
+      closeEntry(open, detail, undefined, undefined);
+      return value;
+    },
+    (err: unknown) => {
+      closeEntry(open, detail, undefined, undefined);
+      throw err;
+    },
+  ) as T;
+}
+
 /** {@link runTracked}'s options: an entry's, plus the boot-hook declaration. */
 export interface RunTrackedOptions extends EntrySpanOptions {
   /**
@@ -3807,7 +3871,32 @@ export async function recordEntrySpan<T>(
   onReads?: LoaderReadSetOwnSink,
   opts?: EntrySpanOptions,
 ): Promise<T> {
-  const cur = contextRuntime.current();
+  const open = openEntry(kind, label, contextRuntime.current(), opts);
+  try {
+    return await contextRuntime.run(open.ctx, fn);
+  } finally {
+    closeEntry(open, detail, onReads, opts);
+  }
+}
+
+/** An entry opened by {@link openEntry}, until {@link closeEntry} records it. */
+interface OpenEntry {
+  kind: SpanKind;
+  label: string;
+  ctx: EntryContext;
+  /** The context the entry was opened in (its parent, or none). */
+  cur: EntryContext | undefined;
+  parent: SpanRef | null;
+  holder: EntryContext | undefined;
+  t0: number;
+}
+
+function openEntry(
+  kind: SpanKind,
+  label: string,
+  cur: EntryContext | undefined,
+  opts: EntrySpanOptions | undefined,
+): OpenEntry {
   const parent: SpanRef | null = cur
     ? { kind: cur.kind, label: cur.label }
     : null;
@@ -3838,138 +3927,147 @@ export async function recordEntrySpan<T>(
   // The code up to here was the opener's; from here on it is this entry's.
   touchTurn(holder, ctx);
   if (holder) (holder.openChildren ??= new Set()).add(ctx);
-  try {
-    return await contextRuntime.run(ctx, fn);
-  } finally {
-    const t1 = now();
-    // The entry's last stretch is its own; what follows is its opener's.
-    touchTurn(ctx, nearestOpen(cur));
-    holder?.openChildren?.delete(ctx);
-    // A child still running is a child op too: the part of it this entry
-    // overlapped is not its own time (its interval reaches us only as it
-    // closes, after this entry recorded).
-    if (ctx.openChildren)
-      for (const child of ctx.openChildren)
-        contribute(ctx.excludedUnion, child.startMs, t1);
-    // (1) Propagate this entry's execution interval to the nearest OPEN
-    // ancestor only (see doc comment). Skipping closed ancestors keeps a
-    // detached child (finishing after its parent already recorded) from
-    // mutating a finished timeline; if everything up the chain is closed, the
-    // interval is dropped — conservative, the ancestors' records are final.
-    for (let a: EntryContext | undefined = ctx.parent; a; a = a.parent) {
-      if (a.closed) continue;
-      contribute(a.childUnion, t0, t1);
-      contribute(a.busyUnion, t0, t1);
-      // A child op is judged on its own span, filed or not: its time is never
-      // the enclosing op's own (see "Own time").
-      contribute(a.excludedUnion, t0, t1);
-      break;
-    }
-    // (2) Close before recording so nothing can race a mutation in between.
-    ctx.closed = true;
-    // Deregister before record() so the tripping span is never in its own
-    // captured `open` list (it is the snapshot's trip). Paired with the add
-    // above on every path — the finally guarantees no leak.
-    openEntries.delete(ctx);
-    // (3) Materialize the decomposition and record.
-    const wall = t1 - t0;
-    const waitMs = ctx.waitUnion.unionMs;
-    const childMs = ctx.childUnion.unionMs;
-    const uncappedSelfMs = Math.max(0, wall - ctx.busyUnion.unionMs);
-    // The run-time cap (see "Run-time cap"): the most this entry can have run.
-    const ran = ranBoundMs(ctx);
-    const selfMs = Math.min(uncappedSelfMs, ran);
-    const excludedRaw = ctx.excludedUnion.unionMs;
-    const unattributedMs = Math.max(0, wall - excludedRaw - ran);
-    let waits: WaitBreakdown | undefined;
-    if (ctx.layerUnions.size > 0) {
-      waits = {};
-      for (const [layer, track] of ctx.layerUnions)
-        waits[layer] = track.unionMs;
-    }
-    // Flatten the per-layer bands into one list. The context is closed and about
-    // to be discarded, so the band objects can be handed off by reference.
-    let waitBands: WaitBand[] | undefined;
-    if (ctx.layerBands.size > 0) {
-      waitBands = [];
-      for (const bands of ctx.layerBands.values()) {
-        for (const b of bands) waitBands.push(b);
-      }
-    }
-    let claims: WaitBreakdown | undefined;
-    if (ctx.claimUnions) {
-      claims = {};
-      for (const [name, track] of ctx.claimUnions) claims[name] = track.unionMs;
-    }
-    const parentId = ctx.parent ? ctx.parent.id : null;
-    // The gates first: each layer's residue (the waits no subscriber filed
-    // one by one) is offered to `onSlowWait` summed, this entry its caller.
-    // What is still unfiled is never this entry's own time: it moves on —
-    // to the nearest open ancestor, then the gate's busy timeline — where it
-    // is judged as the gate's queue (see "Own time").
-    const residue = ctx.queueTallies ? offerQueueResidue(ctx) : undefined;
-    const filed = record(
-      kind,
-      label,
-      wall,
-      ctx.id,
-      parentId,
-      parent,
-      waits,
-      waitMs,
-      childMs,
-      selfMs,
-      waitBands,
-      detail,
-      opts?.budgetMs,
-      excludedRaw + unattributedMs,
-      claims,
-      ctx.parent,
-      undefined,
-      // Clipped to the wait union: that track takes more intervals, so it can
-      // freeze its floor (TRACK_SPAN_CAP) before the io track does.
-      Math.min(waitMs, ctx.ioUnion ? ctx.ioUnion.unionMs : 0),
-      unattributedMs,
-      uncappedSelfMs - selfMs,
-    );
-    // A root entry filed as its own slow op is a claim on its lane: a later
-    // run of the lane queued behind it waited on an op already filed.
-    if (filed && !ctx.parent) addLaneClaim(kind, `${kind} ${label}`, t0, t1);
-    // Hand the loader's captured table read-set to the sink, keyed by label
-    // (the resource key) — an EMPTY one too: the per-run capture describes
-    // the last run, so a run that read nothing (a pure follower, a memo hit)
-    // is never judged on an earlier run's reads. Gating on `loader` kind
-    // means a stray table captured under a non-loader entry is never indexed.
-    // Done after `record` so it can never affect span recording — and
-    // whatever `record` decided to keep.
-    if (kind === "loader") {
-      loaderReadSetSink?.(label, ctx.tables ?? NO_TABLES, ctx.tags);
-      onReads?.(ctx.tables ?? NO_TABLES, ctx.tags);
-    }
-    if (ctx.joinBands) handJoinsUp(ctx, ctx.joinBands);
-    // Filed or not, the entry's report never holds its residue: it moves on.
-    if (residue !== undefined) handResidueOn(ctx, residue);
-    // After everything the recorder owes: the caller's callback cannot cost it.
-    opts?.onJoined?.(
-      ctx.joinBands ? bandsWithin(ctx.joinBands, t0, t1).unionMs : 0,
-    );
-    // The cap's cut of this run and every entry under it: handed up to the
-    // nearest open ancestor (its `EntryCost` counts it), and to `onCost`.
-    const subtreeCutMs =
-      (ctx.subtreeUnattributedMs ?? 0) + (uncappedSelfMs - selfMs);
-    if (subtreeCutMs > 0) {
-      const up = nearestOpen(ctx.parent);
-      if (up)
-        up.subtreeUnattributedMs =
-          (up.subtreeUnattributedMs ?? 0) + subtreeCutMs;
-    }
-    opts?.onCost?.({
-      wallMs: wall,
-      waitMs,
-      ioMs: ctx.ioUnion ? ctx.ioUnion.unionMs : 0,
-      unattributedMs: Math.min(subtreeCutMs, Math.max(0, wall - waitMs)),
-    });
+  return { kind, label, ctx, cur, parent, holder, t0 };
+}
+
+/**
+ * Close an entry {@link openEntry} opened and record it — the `finally` of
+ * {@link recordEntrySpan}, and of {@link runDetached} on whichever path its
+ * work ends.
+ */
+function closeEntry(
+  open: OpenEntry,
+  detail: SpanDetail | undefined,
+  onReads: LoaderReadSetOwnSink | undefined,
+  opts: EntrySpanOptions | undefined,
+): void {
+  const { kind, label, ctx, cur, parent, holder, t0 } = open;
+  const t1 = now();
+  // The entry's last stretch is its own; what follows is its opener's.
+  touchTurn(ctx, nearestOpen(cur));
+  holder?.openChildren?.delete(ctx);
+  // A child still running is a child op too: the part of it this entry
+  // overlapped is not its own time (its interval reaches us only as it
+  // closes, after this entry recorded).
+  if (ctx.openChildren)
+    for (const child of ctx.openChildren)
+      contribute(ctx.excludedUnion, child.startMs, t1);
+  // (1) Propagate this entry's execution interval to the nearest OPEN
+  // ancestor only (see doc comment). Skipping closed ancestors keeps a
+  // detached child (finishing after its parent already recorded) from
+  // mutating a finished timeline; if everything up the chain is closed, the
+  // interval is dropped — conservative, the ancestors' records are final.
+  for (let a: EntryContext | undefined = ctx.parent; a; a = a.parent) {
+    if (a.closed) continue;
+    contribute(a.childUnion, t0, t1);
+    contribute(a.busyUnion, t0, t1);
+    // A child op is judged on its own span, filed or not: its time is never
+    // the enclosing op's own (see "Own time").
+    contribute(a.excludedUnion, t0, t1);
+    break;
   }
+  // (2) Close before recording so nothing can race a mutation in between.
+  ctx.closed = true;
+  // Deregister before record() so the tripping span is never in its own
+  // captured `open` list (it is the snapshot's trip). Paired with the add
+  // above on every path — the finally guarantees no leak.
+  openEntries.delete(ctx);
+  // (3) Materialize the decomposition and record.
+  const wall = t1 - t0;
+  const waitMs = ctx.waitUnion.unionMs;
+  const childMs = ctx.childUnion.unionMs;
+  const uncappedSelfMs = Math.max(0, wall - ctx.busyUnion.unionMs);
+  // The run-time cap (see "Run-time cap"): the most this entry can have run.
+  const ran = ranBoundMs(ctx);
+  const selfMs = Math.min(uncappedSelfMs, ran);
+  const excludedRaw = ctx.excludedUnion.unionMs;
+  const unattributedMs = Math.max(0, wall - excludedRaw - ran);
+  let waits: WaitBreakdown | undefined;
+  if (ctx.layerUnions.size > 0) {
+    waits = {};
+    for (const [layer, track] of ctx.layerUnions) waits[layer] = track.unionMs;
+  }
+  // Flatten the per-layer bands into one list. The context is closed and about
+  // to be discarded, so the band objects can be handed off by reference.
+  let waitBands: WaitBand[] | undefined;
+  if (ctx.layerBands.size > 0) {
+    waitBands = [];
+    for (const bands of ctx.layerBands.values()) {
+      for (const b of bands) waitBands.push(b);
+    }
+  }
+  let claims: WaitBreakdown | undefined;
+  if (ctx.claimUnions) {
+    claims = {};
+    for (const [name, track] of ctx.claimUnions) claims[name] = track.unionMs;
+  }
+  const parentId = ctx.parent ? ctx.parent.id : null;
+  // The gates first: each layer's residue (the waits no subscriber filed
+  // one by one) is offered to `onSlowWait` summed, this entry its caller.
+  // What is still unfiled is never this entry's own time: it moves on —
+  // to the nearest open ancestor, then the gate's busy timeline — where it
+  // is judged as the gate's queue (see "Own time").
+  const residue = ctx.queueTallies ? offerQueueResidue(ctx) : undefined;
+  const filed = record(
+    kind,
+    label,
+    wall,
+    ctx.id,
+    parentId,
+    parent,
+    waits,
+    waitMs,
+    childMs,
+    selfMs,
+    waitBands,
+    detail,
+    opts?.budgetMs,
+    excludedRaw + unattributedMs,
+    claims,
+    ctx.parent,
+    undefined,
+    // Clipped to the wait union: that track takes more intervals, so it can
+    // freeze its floor (TRACK_SPAN_CAP) before the io track does.
+    Math.min(waitMs, ctx.ioUnion ? ctx.ioUnion.unionMs : 0),
+    unattributedMs,
+    uncappedSelfMs - selfMs,
+  );
+  // A root entry filed as its own slow op is a claim on its lane: a later
+  // run of the lane queued behind it waited on an op already filed.
+  if (filed && !ctx.parent) addLaneClaim(kind, `${kind} ${label}`, t0, t1);
+  // Hand the loader's captured table read-set to the sink, keyed by label
+  // (the resource key) — an EMPTY one too: the per-run capture describes
+  // the last run, so a run that read nothing (a pure follower, a memo hit)
+  // is never judged on an earlier run's reads. Gating on `loader` kind
+  // means a stray table captured under a non-loader entry is never indexed.
+  // Done after `record` so it can never affect span recording — and
+  // whatever `record` decided to keep.
+  if (kind === "loader") {
+    loaderReadSetSink?.(label, ctx.tables ?? NO_TABLES, ctx.tags);
+    onReads?.(ctx.tables ?? NO_TABLES, ctx.tags);
+  }
+  if (ctx.joinBands) handJoinsUp(ctx, ctx.joinBands);
+  // Filed or not, the entry's report never holds its residue: it moves on.
+  if (residue !== undefined) handResidueOn(ctx, residue);
+  // After everything the recorder owes: the caller's callback cannot cost it.
+  opts?.onJoined?.(
+    ctx.joinBands ? bandsWithin(ctx.joinBands, t0, t1).unionMs : 0,
+  );
+  // The cap's cut of this run and every entry under it: handed up to the
+  // nearest open ancestor (its `EntryCost` counts it), and to `onCost`.
+  const subtreeCutMs =
+    (ctx.subtreeUnattributedMs ?? 0) + (uncappedSelfMs - selfMs);
+  if (subtreeCutMs > 0) {
+    const up = nearestOpen(ctx.parent);
+    if (up)
+      up.subtreeUnattributedMs = (up.subtreeUnattributedMs ?? 0) + subtreeCutMs;
+  }
+  opts?.onCost?.({
+    wallMs: wall,
+    waitMs,
+    ioMs: ctx.ioUnion ? ctx.ioUnion.unionMs : 0,
+    unattributedMs: Math.min(subtreeCutMs, Math.max(0, wall - waitMs)),
+  });
 }
 
 export function getRuntimeProfile(): {

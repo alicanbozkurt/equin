@@ -666,7 +666,13 @@ Work deferred on someone's behalf runs in the asker's context, not whichever one
 starts it: `captureContext()` snapshots it, and `packages/coalesce` starts a
 trailing run in the context of the trigger that asked for it first — otherwise a
 file change folded behind a boot hook's awaited first pass would run as the
-hook's leftover work.
+hook's leftover work. A run nobody awaits (asked for by a
+`trigger`) is not the asker's own work either: coalesce opens it as its own
+`bg coalesce:<name>` entry through `runDetached(label, fn, { variant })`, so its
+waits name the coalescer, not the span that happened to trigger it.
+`runDetached` parents the entry on the caller's nearest OPEN entry (a run
+re-armed from a finished one's timer would otherwise chain every run under
+the last), and returns a sync `fn`'s result as is, the entry already closed.
 
 Why runtime and not a lint rule: the launch is usually in a helper in another file
 (`startXWatcher` → `void runTracked(…)`), and the type-check lint sees other files as
@@ -895,6 +901,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `resetRuntimeProfile`
     - `resolveGateGauges`
     - `runBootHook`
+    - `runDetached`
     - `runInBackgroundLane`
     - `runInRootContext`
     - `runTracked`

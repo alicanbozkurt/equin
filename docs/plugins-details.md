@@ -45491,6 +45491,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resetRuntimeProfile`
           - `resolveGateGauges`
           - `runBootHook`
+          - `runDetached`
           - `runInBackgroundLane`
           - `runInRootContext`
           - `runTracked`
@@ -49281,6 +49282,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/runtime-profiler.beginWait`
           - `infra/runtime-profiler.captureContext`
           - `infra/runtime-profiler.ContextRunner`
+          - `infra/runtime-profiler.runDetached`
           - `infra/runtime-profiler.runInRootContext`
           - `infra/runtime-profiler.runTracked`
         - Exports (types):

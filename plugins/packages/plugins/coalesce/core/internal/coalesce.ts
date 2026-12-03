@@ -1,6 +1,7 @@
 import {
   beginWait,
   captureContext,
+  runDetached,
   runInRootContext,
   runTracked,
   type ContextRunner,
@@ -74,6 +75,16 @@ interface Generation<E> {
    * its onReady left running).
    */
   inContext: ContextRunner;
+  /**
+   * Asked for first by a `trigger` — nobody awaits it — so the run is not
+   * the asker's work: it runs as its own `bg coalesce:<name>` entry
+   * (`runDetached`: under the asker's nearest open entry, a sync run still
+   * settling inline). Run inline, its waits and turns were the trigger
+   * span's: main (2026-12-03, report-1796056091-oo8quu) filed `sub
+   * start:edited-files` as waiting 120 s on a `spawn:git` the checkout-watch
+   * hub's index refresh ran after the sub had moved on.
+   */
+  detached: boolean;
 }
 
 interface Slot<E> {
@@ -136,6 +147,8 @@ export function createKeyedCoalescer<K, E = never>(opts: {
 }): KeyedCoalescer<K, E> {
   const slots = new Map<K, Slot<E>>();
   const joinLayer = `coalesce:${opts.name}`;
+  /** A run nobody awaits: its own entry, named as a wait on it is. */
+  const detachedLabel = joinLayer;
   const { rootEntry } = opts;
   const root =
     rootEntry === undefined
@@ -167,7 +180,11 @@ export function createKeyedCoalescer<K, E = never>(opts: {
   }
   const stats: CoalescerStats = { triggers: 0, runs: 0, folded: 0 };
 
-  function enqueue(key: K, items: readonly E[] | undefined): Generation<E> {
+  function enqueue(
+    key: K,
+    items: readonly E[] | undefined,
+    awaited: boolean,
+  ): Generation<E> {
     stats.triggers += 1;
     let slot = slots.get(key);
     if (slot === undefined) {
@@ -185,6 +202,7 @@ export function createKeyedCoalescer<K, E = never>(opts: {
           slot.running && rootEntry === undefined
             ? captureContext()
             : runInline,
+        detached: !awaited && rootEntry === undefined,
       };
       slot.pending = gen;
     } else {
@@ -212,7 +230,16 @@ export function createKeyedCoalescer<K, E = never>(opts: {
     let result: unknown;
     try {
       const items = gen.items;
-      result = gen.inContext(() => react(key, items));
+      result = gen.inContext(
+        gen.detached
+          ? () =>
+              runDetached(
+                detachedLabel,
+                () => react(key, items),
+                typeof key === "string" ? { variant: key } : undefined,
+              )
+          : () => react(key, items),
+      );
     } catch (err) {
       settle(key, slot, gen, { failed: true, error: err });
       return;
@@ -251,11 +278,11 @@ export function createKeyedCoalescer<K, E = never>(opts: {
 
   return {
     trigger(key, items) {
-      enqueue(key, items);
+      enqueue(key, items, false);
       start(key);
     },
     run(key, items) {
-      const gen = enqueue(key, items);
+      const gen = enqueue(key, items, true);
       const done = new Promise<void>((resolve, reject) => {
         gen.waiters.push({ resolve, reject });
       });

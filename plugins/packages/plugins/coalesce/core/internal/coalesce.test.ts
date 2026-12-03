@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
+  beginWait,
   installAsyncContextRuntime,
   installSpanContextRuntime,
   onSlowSpan,
+  onSlowWait,
   recordEntrySpan,
   type EntryContext,
 } from "@plugins/infra/plugins/runtime-profiler/core";
@@ -293,6 +295,106 @@ describe("waits on another caller's run", () => {
     }
     // Its own root entry, never inside the starter's.
     expect(ranUnder).toEqual({ label: "probe-root-run", parent: undefined });
+  });
+
+  test("a run a trigger starts is its own entry: its waits name it, never the trigger's span", async () => {
+    const waiters: string[] = [];
+    const waitSub = onSlowWait(
+      (w) => {
+        if (w.layer === "spawn:git")
+          waiters.push(`${w.caller.kind} ${w.caller.label}`);
+        return false;
+      },
+      { thresholdMs: 0 },
+    );
+    let runParent: string | undefined;
+    const spanSub = onSlowSpan(
+      (span) => {
+        if (span.label === "coalesce:probe-detached")
+          runParent = span.parent?.label;
+      },
+      { thresholdMs: 0 },
+    );
+    const c = createKeyedCoalescer<string>({
+      name: "probe-detached",
+      run: async () => {
+        // A child process nobody awaits (the checkout-watch hub's index
+        // refresh, report-1796056091-oo8quu).
+        const end = beginWait("spawn:git", "io");
+        await new Promise<void>((r) => setTimeout(r, 20));
+        end();
+      },
+    });
+    try {
+      // The trigger's span stays open across the whole run.
+      await recordEntrySpan("sub", "trigger-span", async () => {
+        c.trigger("/checkout");
+        await new Promise<void>((r) => setTimeout(r, 40));
+      });
+      await c.idle("/checkout");
+    } finally {
+      waitSub.dispose();
+      spanSub.dispose();
+    }
+    expect(waiters).toEqual(["bg coalesce:probe-detached"]);
+    expect(runParent).toBe("trigger-span");
+  });
+
+  test("a sync run a trigger starts still settles inline: a second trigger in the turn runs too", () => {
+    const ranUnder: (string | undefined)[] = [];
+    const c = createCoalescer({
+      name: "probe-detached-sync",
+      run: () => void ranUnder.push(als.getStore()?.label),
+    });
+    c.trigger();
+    c.trigger();
+    expect(ranUnder).toEqual([
+      "coalesce:probe-detached-sync",
+      "coalesce:probe-detached-sync",
+    ]);
+    expect(c.stats()).toEqual({ triggers: 2, runs: 2, folded: 0 });
+  });
+
+  test("a run re-armed from inside a finished run never nests under it", async () => {
+    const parents: (string | null)[] = [];
+    const sub = onSlowSpan(
+      (span) => {
+        if (span.label === "coalesce:probe-rearm")
+          parents.push(span.parent?.label ?? null);
+      },
+      { thresholdMs: 0 },
+    );
+    let left = 3;
+    const done = deferred();
+    const c = createCoalescer({
+      name: "probe-rearm",
+      // A timer armed inside the run re-triggers it (jobs' queue wakes): it
+      // fires in this run's context, after its entry closed.
+      run: () => {
+        left -= 1;
+        if (left > 0) setTimeout(() => c.trigger(), 1);
+        else done.resolve();
+      },
+    });
+    try {
+      await recordEntrySpan("http", "first-asker", () => c.trigger());
+      await done.promise;
+    } finally {
+      sub.dispose();
+    }
+    expect(parents).toEqual(["first-asker", null, null]);
+  });
+
+  test("a run a run() caller starts stays that caller's own work", async () => {
+    let ranUnder: string | undefined;
+    const c = createCoalescer({
+      name: "probe-awaited",
+      run: () => {
+        ranUnder = als.getStore()?.label;
+      },
+    });
+    await recordEntrySpan("http", "awaiting-caller", () => c.run());
+    expect(ranUnder).toBe("awaiting-caller");
   });
 
   test("a failing root-entry run rejects every caller awaiting it", async () => {

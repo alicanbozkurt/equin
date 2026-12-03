@@ -23,6 +23,7 @@ export {
   runInBackgroundLane,
   runInRootContext,
   runTracked,
+  runDetached,
   runBootHook,
   installBootHookScopeRuntime,
   profilerNowMs,
