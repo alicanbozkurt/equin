@@ -3,12 +3,12 @@ import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
 import { enumField } from "@plugins/fields/plugins/enum/plugins/config/core";
 
 // Compose's settings (Settings → Config, `mail-compose`). The undo-send delay
-// is the user's call (10 s, configurable); read per send on the server.
+// is the user's call (5 s, configurable); read per send on the server.
 export const mailComposeConfig = defineConfig({
   name: "mail-compose",
   fields: {
     undoSendSeconds: intField({
-      default: 10,
+      default: 5,
       min: 0,
       max: 30,
       label: "Undo send (seconds)",

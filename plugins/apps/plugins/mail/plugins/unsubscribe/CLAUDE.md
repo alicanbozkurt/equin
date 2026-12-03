@@ -42,7 +42,7 @@ provider (the demo's local provider stores it in Sent, delivered nowhere).
   (a partial unique index keeps one in flight per sender: two clicks at once
   answer the same request)
   `mail_unsubscribes` row (`queued`, `run_at` = now + compose's undo-send
-  delay, Settings → Config `mail-compose`, 10 s) with a `mail.unsubscribe`
+  delay, Settings → Config `mail-compose`, 5 s) with a `mail.unsubscribe`
   job at `run_at`. A request for the sender still standing (queued, sending,
   done) is answered instead. A `link` sender is refused 400.
 - `POST /api/mail/unsubscribe/:id/undo` → `undone`, or `too-late` once it is
