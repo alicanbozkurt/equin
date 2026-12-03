@@ -1,22 +1,47 @@
 # table-defs-in-schema-glob
 
-Enforces that every concrete drizzle table definition lives in a file matched by
+Enforces that every table drizzle-kit migrates is DEFINED in a file matched by
 drizzle-kit's schema glob (`server/**/internal/tables.ts`, `tables-*.ts`,
 `schema.ts`, or `schema-*.ts`). drizzle-kit discovers tables by filename glob, so
-a `pgTable(...)` — or a table-factory call like `defineLink(...)` — in any other
-server file is invisible to migration generation: drizzle treats the table as
-dropped and emits a spurious `DROP TABLE` with no error. The glob-matched file
-set is matched by `schemaFilesIn(ctx.repo())` (the run's file set, no disk
-walk) from **`SCHEMA_GLOBS`**
+a table built at module level in any other server file is invisible to
+migration generation: the build says "no schema input changed", and the table
+is missing at boot (change-feed's route-coverage assert refuses the backend,
+inside the build's browser-host snapshot step) or drizzle emits a spurious
+`DROP TABLE`. The glob-matched file set is `schemaFilesIn(ctx.repo())` from
+**`SCHEMA_GLOBS`**
 (`plugins/database/plugins/migrations/core/internal/schema-glob-patterns.ts`) —
-the one declaration `drizzle.config.ts` also builds its `schema:` array from, so
-this check and migration generation provably scan the same file set (the
-`database-migrations:drizzle-config-schema-globs` check proves it). Nothing is
-parsed out of the config's text any more: that parse could silently yield a
-subset, narrowing this check's domain while it kept reporting green. The set of
-table factories lives in the `TABLE_FACTORIES` const in
-`check/index.ts` — register a new server-defined factory there (both `name` and
-`definedIn`) so the footgun can't be reintroduced silently.
+the one declaration `drizzle.config.ts` also builds its `schema:` array from
+(the `database-migrations:drizzle-config-schema-globs` check proves it).
+
+## Table factories are derived, never listed
+
+A table is built by drizzle's `pgTable(…)` (imported from `drizzle-orm/pg-core`;
+`pgEnum` / `pgSequence` are seeds too, migrated the same way) or by a
+**factory** — any function that builds one. A function invoked where it is
+written (`(() => pgTable(…))()`) runs at module evaluation, so it is no factory. The check reads code with
+the [`source-analysis`](../source-analysis/CLAUDE.md) (`check/scan.ts` per
+file, the fixpoint in `check/index.ts`):
+
+- A table-building call **at module evaluation** is a definition: it must be in
+  a glob file (when it is non-test server code).
+- A call **inside a function** makes the top-level `function` / `const` holding
+  it a factory; every call of that factory — through every import, alias and
+  barrel (`usesOf`) — is classified the same way, to a fixpoint. So
+  `defineEntity`, `defineTriggerEvent`, `defineLink`, `defineExtension`,
+  `defineTagTreeTable` and the next one written are found with no registration.
+- A factory held in a top-level namespace object (`Attachments = { defineLink }`)
+  is followed as its member call (`Attachments.defineLink(…)`); the object read
+  only for another member on that line is not a use (read whole, it is
+  unreadable). A factory exported under another name (`export { make as
+  defineX }`) is followed under that name.
+- What it cannot follow (a factory passed as a value, a table built in a
+  callback that is no top-level binding) is reported `unreadable:` — never
+  skipped.
+
+It used to keep a hand-written `TABLE_FACTORIES` list matched by a regex on
+`name(`: the generic call `defineTriggerEvent<P>(…)` did not match, so a trigger
+table in `quota-event.ts` passed every check and failed the build at boot
+(2026-12-03, `claude.quota-available`).
 
 ## Imperative-table read handles are exempt
 
@@ -34,11 +59,10 @@ through the schema glob. To add an imperative-table read handle: add its name
 constant to the `IMPERATIVE_PUBLIC_TABLES` record, create the table imperatively,
 and pass that constant to `pgTable(...)` in a non-glob file.
 
-The name argument is read from the call's own argument span
-(`strayPgTableCalls`: `markerCallSpans` over the fully masked file), never from
-the line the call starts on — so the formatter wrapping
-`pgTable(\n  MY_TABLE,\n  {…})`, a comment before the name, or the generic
-`pgTable<…>(` form all exempt the handle like the one-line spelling.
+The name argument is read from the call's syntax tree (`classifyTableCall`),
+so formatting, a comment before the name, or the generic `pgTable<…>(` form
+exempt the handle like the one-line spelling. The exemption is `pgTable`'s
+only: a factory always builds a migrated table.
 
 The identifiers come from **`IMPERATIVE_PUBLIC_TABLE_CONSTS`**
 (`@plugins/database/plugins/derived-views/core`) — the keys of the same
@@ -58,9 +82,5 @@ names a barrel export holding that value. See
 
 ## Plugin reference
 
-- Exemptions:
-  - Exempts itself from:
-    - `check-thread-safety/no-blocking-check-work` — `check/index.ts` (debt)
-    - `source-read-safety/no-text-source-read` — `check/index.ts` (debt)
 
 <!-- AUTOGENERATED:END -->

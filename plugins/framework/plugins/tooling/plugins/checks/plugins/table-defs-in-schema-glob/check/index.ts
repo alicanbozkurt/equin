@@ -1,178 +1,302 @@
-import { isTestCodePath } from "@plugins/framework/plugins/plugin-id/core";
+import type TS from "typescript";
+import type { Check } from "@plugins/framework/plugins/tooling/core";
 import {
-  grepCode,
   listCandidateSources,
+  sliceCheckThread,
+  sourceAnalysis,
 } from "@plugins/framework/plugins/tooling/plugins/checks/core";
 import {
-  lineAt,
-  markerCallSpans,
-  maskSource,
-} from "@plugins/plugin-meta/plugins/parse-utils/core";
+  fileTargetUses,
+  formatUnreadable,
+  type Collected,
+  type ExportRef,
+  type ParsedFile,
+  type CandidatesFor,
+  type SourceAnalysis,
+  type TargetUse,
+  type Unreadable,
+} from "@plugins/framework/plugins/tooling/plugins/checks/plugins/source-analysis/core";
 import { schemaFilesIn } from "@plugins/database/plugins/migrations/core";
 import { IMPERATIVE_PUBLIC_TABLE_CONSTS } from "@plugins/database/plugins/derived-views/core";
-import type { Check } from "@plugins/framework/plugins/tooling/core";
+import {
+  canHoldFactory,
+  classifyTableCall,
+  isOutsideSchemaGlob,
+  membersReadAt,
+  namespaceHolding,
+  PG_CORE,
+  PG_TABLE,
+  DRIZZLE_BUILDERS,
+} from "./scan";
 
-/**
- * Table factories — functions that wrap `pgTable()` with a dynamic name and
- * produce one migrated table per call. Register new ones here: `definedIn`
- * excludes the factory body from Rule 1; `name` enforces call sites for Rule 2.
- * Both are required so the schema-glob footgun can't be reintroduced.
- */
-const TABLE_FACTORIES: { name: string; definedIn: string }[] = [
-  {
-    name: "defineLink",
-    definedIn:
-      "plugins/infra/plugins/attachments/server/internal/define-link.ts",
-  },
-  {
-    name: "defineExtension",
-    definedIn:
-      "plugins/infra/plugins/entity-extensions/server/internal/define-extension.ts",
-  },
-  {
-    name: "defineTriggerEvent",
-    definedIn: "plugins/infra/plugins/events/server/internal/event.ts",
-  },
-  {
-    name: "defineEntity",
-    definedIn:
-      "plugins/infra/plugins/entities/server/internal/define-entity.ts",
-  },
-  {
-    name: "defineTagTreeTable",
-    definedIn: "plugins/tag-tree/plugins/engine/server/internal/table.ts",
-  },
-];
+// Every table drizzle-kit migrates must be defined in a schema-glob file. A
+// table is built by drizzle's `pgTable(…)`, or by any function that calls it —
+// a table FACTORY (defineEntity, defineTriggerEvent, defineLink, …). The
+// factories are DERIVED, never listed: every function whose body builds a
+// table is one, and every function whose body calls a factory is one too
+// (followed to a fixpoint through every import, alias and barrel by the
+// source analysis). A list of names missed the generic call form
+// `defineTriggerEvent<T>(…)`, so a trigger table outside the glob passed and
+// failed the build at boot (claude.quota-available, 2026-12-03);
+// the next factory written is covered with no registration.
 
-const FACTORY_DEFINITION_FILES = new Set(
-  TABLE_FACTORIES.map((f) => f.definedIn),
+let tsPromise: Promise<typeof TS> | undefined;
+function loadTs(): Promise<typeof TS> {
+  return (tsPromise ??= import("typescript").then((m) => m.default));
+}
+
+const IMPERATIVE_NAME_CONSTS: ReadonlySet<string> = new Set(
+  IMPERATIVE_PUBLIC_TABLE_CONSTS,
 );
 
-// The imperative-public-table allowlist (the same single source the
-// orphaned-db-tables check reads): each entry is a public table created
-// imperatively on boot (CREATE TABLE IF NOT EXISTS), NOT through drizzle. Such a
-// table legitimately needs a `pgTable(...)` READ handle outside the schema glob:
-// it must NOT be in the glob (drizzle would emit a spurious migration), yet the
-// loader still wants a typed handle. Because the table is never drizzle-managed,
-// the "silently vanishes from migration generation" footgun does not apply — the
-// author already knows it isn't migrated. So a `pgTable(<CONST>, ...)` whose name
-// argument is one of the allowlist's name constants is allowed.
-//
-// `IMPERATIVE_PUBLIC_TABLE_CONSTS` publishes those identifiers as DATA (the keys
-// of the shorthand `IMPERATIVE_PUBLIC_TABLES` record). This check used to regex
-// them out of the allowlist module's TEXT, which shared the truncation and
-// prose-hijack hazards of the drizzle.config.ts parse deleted in
-// research/2026-07-29-global-drizzle-schema-glob-single-source.md — and a partial
-// parse silently dropped exemptions, flagging legitimate read handles. There is
-// no parse any more.
-const IMPERATIVE_NAME_CONSTS = new Set(IMPERATIVE_PUBLIC_TABLE_CONSTS);
-
-/** One `pgTable(...)` call that is not a sanctioned imperative-table read handle. */
-export interface StrayPgTableCall {
-  /** 1-based line of the `pgTable` identifier. */
-  line: number;
-  /** The ORIGINAL (unmasked) text of that line, trailing-trimmed. */
-  text: string;
+/** A table-building call found, and the factory it calls (`null`: one of drizzle's builders). */
+interface FoundCall {
+  file: ParsedFile;
+  call: TS.CallExpression;
+  factory: string | null;
+  /** Drizzle's `pgTable` itself — the only call an imperative read handle exempts. */
+  isPgTable: boolean;
 }
 
 /**
- * Every real `pgTable(...)` call in `src` (comments, strings and regex literals
- * masked; the generic `pgTable<…>(` form included) that is NOT a sanctioned
- * imperative-table read handle — one whose first argument is a bare identifier
- * naming one of the allowlist's name constants. String-literal names are never
- * exempt: those go through the schema glob.
- *
- * The first argument is read from the call's own argument span, not from the
- * line the call starts on, so formatting is irrelevant: prettier wrapping
- * `pgTable(\n  MY_TABLE,\n  {…})` (or a comment before the name) exempts the
- * handle exactly like the one-line form.
+ * A derived table factory: the top-level `name` of `rel`. With `members`,
+ * `name` is a namespace object holding factories under those keys
+ * (`Attachments = { defineLink }`), so `Attachments.defineLink(…)` builds a
+ * table and `Attachments.Link…` does not.
  */
-export function strayPgTableCalls(
-  src: string,
-  imperativeNameConsts: Set<string>,
-): StrayPgTableCall[] {
-  const masked = maskSource(src);
-  const lines = src.split("\n");
-  const out: StrayPgTableCall[] = [];
-  for (const span of markerCallSpans(masked, "pgTable")) {
-    const args = masked.slice(span.open + 1, span.close);
-    const name = args.match(/^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:,|$)/);
-    if (name && imperativeNameConsts.has(name[1]!)) continue;
-    const line = lineAt(src, span.identifier);
-    out.push({ line, text: (lines[line - 1] ?? "").replace(/\s+$/, "") });
+interface Factory {
+  key: string;
+  rel: string;
+  name: string;
+  members: Set<string> | null;
+}
+
+export interface TableDefsScan {
+  /** Module-level table definitions outside the schema glob, as `path:line:text`. */
+  offenders: string[];
+  unreadable: Unreadable[];
+  /** Every factory derived, as `path#name` (a namespace: `path#name.{members}`). */
+  factories: string[];
+}
+
+/**
+ * Derive every table factory and judge every table-building call. Pure over
+ * the analysis: `candidatesFor` selects files by a `git grep` pattern.
+ */
+export async function scanTableDefs(
+  ts: typeof TS,
+  analysis: SourceAnalysis,
+  candidatesFor: CandidatesFor,
+  globFiles: ReadonlySet<string>,
+): Promise<TableDefsScan> {
+  const offenders = new Map<string, string>();
+  const unreadable: Unreadable[] = [];
+  const factories = new Map<string, Factory>();
+  const seen = new Set<TS.CallExpression>();
+  let pending = new Set<Factory>();
+
+  /** Register a factory (or a namespace's new member) and (re)scan its uses. */
+  const addFactory = (rel: string, name: string, member: string | null) => {
+    const key = `${rel}#${name}`;
+    let f = factories.get(key);
+    if (f === undefined) {
+      f = { key, rel, name, members: member === null ? null : new Set() };
+      factories.set(key, f);
+    } else if (member === null || f.members === null || f.members.has(member))
+      return;
+    if (member !== null) f.members?.add(member);
+    pending.add(f);
+  };
+
+  /** Keep uses: calls to classify, namespaces and local renames to follow, the rest unreadable. */
+  const keep = async (
+    uses: Collected<TargetUse<string>>,
+    found: FoundCall[],
+  ): Promise<void> => {
+    for (const u of uses.unreadable) {
+      if (!canHoldFactory(u.site.rel)) continue;
+      const file = await analysis.file(u.site.rel);
+      if (file === null) throw new Error(`${u.site.rel}: not in the file set`);
+      const held = namespaceHolding(ts, file, u.site.line, u.text);
+      if (held.length > 0) {
+        for (const ns of held) addFactory(u.site.rel, ns.name, ns.member);
+        continue;
+      }
+      // A namespace factory's object read ONLY for its other members on this
+      // line (`Attachments.Link.getContributions()`) calls no factory.
+      const isNamespace = [...factories.values()].some(
+        (f) => f.members !== null && f.name === u.text,
+      );
+      const members = membersReadAt(ts, file, u.site.line, u.text);
+      if (
+        isNamespace &&
+        members !== null &&
+        members.length > 0 &&
+        members.every((m) => !namespaceMembers().has(m))
+      )
+        continue;
+      unreadable.push(u);
+    }
+    for (const u of uses.found) {
+      if (!canHoldFactory(u.file.rel)) continue;
+      if (u.kind === "reexport-all") {
+        // A repo module re-exporting drizzle's pg-core is not followed by usesOf.
+        if (u.specifier === PG_CORE)
+          unreadable.push({
+            site: u.site,
+            reason: `"${PG_CORE}" is re-exported whole, so its table builders cannot be followed; import them from "${PG_CORE}" where they are used.`,
+            text: u.specifier,
+          });
+        continue;
+      }
+      const f = factories.get(u.key);
+      if (u.kind === "reexport") {
+        if (f === undefined)
+          unreadable.push({
+            site: u.site,
+            reason: `drizzle's \`${u.exported}\` is re-exported as \`${u.as}\`; import it from "${PG_CORE}" where it is used.`,
+            text: u.as,
+          });
+        // `export { make as defineX }` in the factory's own file: the alias is
+        // what importers name (usesOf follows re-exports of an exported one).
+        else if (u.file.rel === f.rel && u.as !== f.name) {
+          if (f.members === null) addFactory(f.rel, u.as, null);
+          else for (const m of f.members) addFactory(f.rel, u.as, m);
+        }
+        continue;
+      }
+      if (seen.has(u.call)) continue;
+      if (
+        f?.members != null &&
+        (u.kind !== "member-call" || !f.members.has(u.member))
+      )
+        continue;
+      seen.add(u.call);
+      found.push({
+        file: u.file,
+        call: u.call,
+        factory: f === undefined ? null : f.key,
+        isPgTable: f === undefined && u.key === PG_TABLE,
+      });
+    }
+  };
+  const namespaceMembers = () => {
+    const all = new Set<string>();
+    for (const f of factories.values())
+      for (const m of f.members ?? []) all.add(m);
+    return all;
+  };
+
+  // Round 0: drizzle's own builders, imported from drizzle-orm/pg-core.
+  let calls: FoundCall[] = [];
+  for (const c of await candidatesFor(DRIZZLE_BUILDERS.join("|"))) {
+    if (!canHoldFactory(c.rel)) continue;
+    const file = await analysis.file(c.rel);
+    if (file === null) continue;
+    await keep(
+      fileTargetUses(ts, file, {
+        imported: (spec, exported) =>
+          spec === PG_CORE && DRIZZLE_BUILDERS.includes(exported)
+            ? exported
+            : undefined,
+        isTargetModule: (spec) => spec === PG_CORE,
+      }),
+      calls,
+    );
+    await sliceCheckThread();
   }
-  return out;
-}
 
-/**
- * A path is an in-scope candidate for table-definition scanning iff it is a
- * server file, not a test, and not already a drizzle schema (glob-matched) file.
- */
-export function isCandidatePath(path: string, globFiles: Set<string>): boolean {
-  if (!/\/server\//.test(path)) return false;
-  if (isTestCodePath(path.split("/"))) return false;
-  if (globFiles.has(path)) return false;
-  return true;
+  while (calls.length > 0 || pending.size > 0) {
+    for (const { file, call, factory, isPgTable } of calls) {
+      const c = classifyTableCall(
+        ts,
+        file,
+        call,
+        isPgTable,
+        IMPERATIVE_NAME_CONSTS,
+      );
+      if (c.kind === "imperative-handle") continue;
+      if (c.kind === "unreadable") unreadable.push(c.unreadable);
+      else if (c.kind === "factory") addFactory(file.rel, c.name, null);
+      else if (isOutsideSchemaGlob(file.rel, globFiles)) {
+        const { line } = file.sf.getLineAndCharacterOfPosition(
+          call.getStart(file.sf),
+        );
+        const text = file.sf.text.split("\n")[line]?.trimEnd() ?? "";
+        const via = factory === null ? "" : `   (a table, built by ${factory})`;
+        offenders.set(
+          `${file.rel}:${line + 1}`,
+          `${file.rel}:${line + 1}:${text}${via}`,
+        );
+      }
+    }
+    const round = [...pending];
+    pending = new Set();
+    const next: FoundCall[] = [];
+    const exported: Record<string, ExportRef> = {};
+    for (const f of round) {
+      const b = await analysis.exportedBinding(f.rel, f.name);
+      if (b.kind === "read" && b.value.kind === "declaration")
+        exported[f.key] = { rel: f.rel, name: f.name };
+      else {
+        const file = await analysis.file(f.rel);
+        if (file === null) throw new Error(`${f.rel}: not in the file set`);
+        await keep(
+          fileTargetUses(ts, file, {
+            imported: () => undefined,
+            isTargetModule: () => false,
+            local: (name) => (name === f.name ? f.key : undefined),
+          }),
+          next,
+        );
+      }
+    }
+    if (Object.keys(exported).length > 0)
+      await keep(await analysis.usesOf(exported, candidatesFor), next);
+    calls = next;
+  }
+
+  return {
+    offenders: [...offenders.values()].sort(),
+    unreadable,
+    factories: [...factories.values()]
+      .map((f) =>
+        f.members === null
+          ? f.key
+          : `${f.key}.{${[...f.members].sort().join(",")}}`,
+      )
+      .sort(),
+  };
 }
 
 const check: Check = {
   id: "table-defs-in-schema-glob",
   description:
-    "Every concrete table definition (pgTable / table-factory call) must live in a drizzle schema-glob file, or it silently vanishes from migration generation",
+    "Every table defined at module evaluation — a `pgTable(…)` call, or a call of any function that builds one (table factories are derived from the syntax tree, through every import and barrel, never listed) — must live in a drizzle schema-glob file, or it silently vanishes from migration generation",
   async run(ctx) {
-    const repo = await ctx.repo();
-    const root = repo.root;
-
-    // 1. Glob-matched file set — the same patterns drizzle.config.ts reads,
-    // matched over the run's file set (no walk of the disk).
+    const [ts, analysis, repo] = await Promise.all([
+      loadTs(),
+      sourceAnalysis(ctx),
+      ctx.repo(),
+    ]);
     const globFiles = new Set(schemaFilesIn(repo));
-
-    const offenders = new Map<string, string>(); // key `path:line` → formatted line
-
-    // 2. Rule 1 — a stray `pgTable(` in a candidate file that isn't a factory
-    // body and isn't a sanctioned imperative-table read handle. Scanned per
-    // file, not per line: the exemption reads the call's first argument, which
-    // the formatter may wrap onto a later line.
-    const pgTableSources = await listCandidateSources({
-      root,
-      grepArg: "pgTable",
-      fixed: true,
-    });
-    for (const { rel, src } of pgTableSources) {
-      if (!isCandidatePath(rel, globFiles)) continue;
-      if (FACTORY_DEFINITION_FILES.has(rel)) continue;
-      for (const call of strayPgTableCalls(src, IMPERATIVE_NAME_CONSTS)) {
-        offenders.set(
-          `${rel}:${call.line}`,
-          `${rel}:${call.line}:${call.text}`,
-        );
-      }
-    }
-
-    // 3. Rule 2 — a stray factory call in a candidate file. Factory body files
-    // define but don't call the factory; still skip them defensively.
-    for (const factory of TABLE_FACTORIES) {
-      const callMatches = await grepCode({
-        root,
-        pattern: new RegExp(`${factory.name}\\(`),
-        grepArg: `${factory.name}(`,
-        fixed: true,
-        maskStrings: true,
-      });
-      for (const m of callMatches) {
-        if (!isCandidatePath(m.path, globFiles)) continue;
-        if (FACTORY_DEFINITION_FILES.has(m.path)) continue;
-        offenders.set(`${m.path}:${m.line}`, `${m.path}:${m.line}:${m.text}`);
-      }
-    }
-
-    if (offenders.size === 0) return { ok: true };
-
-    const lines = [...offenders.values()].sort();
+    const { offenders, unreadable } = await scanTableDefs(
+      ts,
+      analysis,
+      (grepArg) => listCandidateSources({ grepArg }),
+      globFiles,
+    );
+    if (offenders.length === 0 && unreadable.length === 0) return { ok: true };
+    const lines = [
+      ...offenders,
+      ...[
+        ...new Set(unreadable.map((u) => `unreadable: ${formatUnreadable(u)}`)),
+      ],
+    ];
     return {
       ok: false,
-      message: `table definition(s) outside a drizzle schema file in ${lines.length} place(s):\n    ${lines.join("\n    ")}`,
-      hint: "drizzle-kit only discovers tables in `server/**/internal/tables.ts`, `tables-*.ts`, `schema.ts`, or `schema-*.ts`. A `pgTable`/factory call anywhere else silently vanishes from migration generation — drizzle treats the table as dropped and emits a spurious DROP. Move the `pgTable` / factory call into a schema file; for a factory, re-export `<handle>.table` there per the attachments/entity-extensions convention.",
+      message: `${offenders.length} table definition(s) outside a drizzle schema file, ${unreadable.length} spot(s) could not be read:\n    ${lines.join("\n    ")}`,
+      hint: "drizzle-kit only discovers tables in `server/**/internal/tables.ts`, `tables-*.ts`, `schema.ts`, or `schema-*.ts`. A table built at module level anywhere else — by `pgTable` or by any function that builds one (defineEntity, defineTriggerEvent, defineLink, …) — gets no migration: the build says nothing changed and the backend refuses at boot (or drizzle emits a spurious DROP). Move the definition into a schema file (rename the file to `tables-<name>.ts`). A `pgTable(<CONST>, …)` read handle on an imperatively created table (`IMPERATIVE_PUBLIC_TABLES`) is exempt. An `unreadable:` line is code the check cannot follow — rewrite it as the reason says.",
     };
   },
 };

@@ -949,7 +949,7 @@ entries it was raised to abandon. To undo `v2`, go to `v3`.
   - **`snapshot-chain-intact`**
   - **`source-analysis`**
   - **`space-ramp-in-sync`**
-  - **`table-defs-in-schema-glob`** [exempt]
+  - **`table-defs-in-schema-glob`**
   - **`tailwind-scan-covers-classes`**
   - **`theme-bridge-reads`** [exempt]
   - **`token-group-vars-in-sync`**

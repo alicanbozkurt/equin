@@ -35,7 +35,6 @@ through regexes over masked text (`checks/CLAUDE.md`, "Reading code:
     - `framework/tooling/checks/inherited-theme-defaults-scoped` (1 debt)
     - `framework/tooling/checks/no-reexport-default` (1 debt)
     - `framework/tooling/checks/plugin-boundaries` (3 debt)
-    - `framework/tooling/checks/table-defs-in-schema-glob` (1 debt)
     - `framework/tooling/checks/theme-bridge-reads` (1 debt)
     - `framework/tooling/codegen` (1 debt)
     - `framework/tooling/test-layout` (2 debt)

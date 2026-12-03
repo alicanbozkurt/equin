@@ -37890,10 +37890,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `valueReferences`
             - **`space-ramp-in-sync`**
             - **`table-defs-in-schema-glob`**
-              - Exemptions:
-                - Exempts itself from:
-                  - `check-thread-safety/no-blocking-check-work` — `check/index.ts` (debt)
-                  - `source-read-safety/no-text-source-read` — `check/index.ts` (debt)
             - **`tailwind-scan-covers-classes`**
             - **`theme-bridge-reads`**
               - Exemptions:
@@ -38728,7 +38724,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `framework/tooling/checks/inherited-theme-defaults-scoped` (1 debt)
                   - `framework/tooling/checks/migration-hashes-unique` (1 debt)
                   - `framework/tooling/checks/plugin-boundaries` (1 debt)
-                  - `framework/tooling/checks/table-defs-in-schema-glob` (1 debt)
                   - `framework/tooling/test-layout` (1 debt)
                   - `infra/launcher` (1 debt)
                   - `infra/paths/data-files` (1 debt)
@@ -38862,7 +38857,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `framework/tooling/checks/inherited-theme-defaults-scoped` (1 debt)
                   - `framework/tooling/checks/no-reexport-default` (1 debt)
                   - `framework/tooling/checks/plugin-boundaries` (3 debt)
-                  - `framework/tooling/checks/table-defs-in-schema-glob` (1 debt)
                   - `framework/tooling/checks/theme-bridge-reads` (1 debt)
                   - `framework/tooling/codegen` (1 debt)
                   - `framework/tooling/test-layout` (2 debt)
