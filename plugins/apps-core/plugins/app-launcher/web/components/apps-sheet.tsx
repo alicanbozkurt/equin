@@ -16,6 +16,7 @@ import type { IconsViewOptions } from "@plugins/primitives/plugins/data-view/plu
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { installedApp } from "../../core";
+import { useAppManualOrder } from "../internal/app-order";
 import {
   appRow,
   appRowOverrides,
@@ -60,6 +61,7 @@ export function AppsSheet({ close }: PhoneActionSheetProps) {
   const { tabs, focusedTabId } = useTabs();
   const activeId = tabs.find((t) => t.tabId === focusedTabId)?.appId;
   const activate = useActivateApp();
+  const appOrder = useAppManualOrder();
   return (
     <Stack gap="md">
       <Text as="div" variant="caption" tone="muted">
@@ -69,6 +71,7 @@ export function AppsSheet({ close }: PhoneActionSheetProps) {
         rows={rows}
         readiness={listed}
         rowKey={(a) => a.id}
+        manualOrder={appOrder}
         collection={installedApp}
         overrides={appRowOverrides}
         views={["icons"]}

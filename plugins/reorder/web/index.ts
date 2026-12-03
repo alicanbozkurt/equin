@@ -5,6 +5,7 @@ import { reorderConfigContributions } from "./internal/config-registrations";
 export { ReorderListMiddleware } from "./internal/list-middleware";
 export { useReorderedEntries } from "./internal/use-reordered-entries";
 export { useLayoutOrder } from "./internal/use-layout-order";
+export { useReorderMove } from "./internal/use-reorder-move";
 export { contributionLabel, entryKey, isNodeData } from "./internal/sorting";
 export type {
   ReorderNodeData,

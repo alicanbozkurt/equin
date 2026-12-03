@@ -6870,13 +6870,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`app-cards`** — Launcher grid of one card per installed app (a DataView of the installedApp row kind; plugins add fields to it as client fields of that kind), plus the new-app placeholder.
           - Web:
             - Contributes: `Home.Section` "Apps" → `AppGrid`
-            - Uses:
-              - `apps-core.useCurrentAppId`
-              - `apps-core.useListedApps`
-              - `apps-core/app-launcher.AppLauncherSlots`
-              - `apps-core/app-launcher.appRow`
-              - `apps-core/app-launcher.AppRow`
-              - `apps-core/app-launcher.appRowOverrides`
+            - Uses: 21 symbols — full list in [`plugins/apps/plugins/home/plugins/app-cards/REFERENCE.md`](../plugins/apps/plugins/home/plugins/app-cards/REFERENCE.md)
+              - `apps-core/app-launcher` ×5
+              - `primitives/data-view` ×3
+              - `apps-core` ×2
               - `apps-core/tabs.useActivateApp`
               - `apps/home/new-app.newAppPane`
               - `apps/home/shell.Home`
@@ -6884,9 +6881,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state.foldResource`
               - `primitives/css/spacing.Stack`
               - `primitives/css/ui-kit.Button`
-              - `primitives/data-view.CreateOption`
-              - `primitives/data-view.DataView`
-              - `primitives/data-view.defineDataView`
               - `primitives/data-view/capsule-toolbar.capsuleToolbar`
               - `primitives/link-gesture.linkProps`
               - `primitives/pane.useOpenPane`
@@ -16600,7 +16594,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FieldPresentation.Register` "collection:apps.installed-app"
           - `Fields.Identity` "app-icon"
           - `Hints.Hint` "app-launcher.switch-apps"
-        - Uses: 50 symbols — full list in [`plugins/apps-core/plugins/app-launcher/REFERENCE.md`](../plugins/apps-core/plugins/app-launcher/REFERENCE.md)
+        - Uses: 52 symbols — full list in [`plugins/apps-core/plugins/app-launcher/REFERENCE.md`](../plugins/apps-core/plugins/app-launcher/REFERENCE.md)
           - `apps-core/tabs` ×6
           - `apps-core` ×6
           - `primitives/data-view` ×4
@@ -16613,6 +16607,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/theme-boundary` ×2
           - `primitives/css/ui-kit` ×2
           - `primitives/link-gesture` ×2
+          - `reorder` ×2
           - `apps-core/chrome-theme.chromeThemeScope`
           - `apps-core/phone-actions.PhoneActions`
           - `fields.Fields`
@@ -16633,6 +16628,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AppLauncherSlots`
           - `appRow`
           - `appRowOverrides`
+          - `useAppManualOrder`
       - Core:
         - Uses:
           - `audience.AUDIENCES`
@@ -19566,17 +19562,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `gateway-port:no-port-literal` — `rust/src/gateway.rs` (sanctioned)
           - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
-        - **`app-grid`** — The menu-bar panel's app grid (MenuBar.Section 'apps'): every Apps.App but the current app and the home app (the desktop included: its URL is its base path as a route prefix) — as the icons DataView over the installedApp row kind, laid out as a menu's grid (viewOptions.icons.menu: four cells sharing the panel's width) (the tile and name Home and the launcher draw), each tile wearing its app's badge. Scrolling past four rows; drag reorders it, persisted per view (defineDataView('menu-bar.apps')). A tile opens its app in its own OS window through the helper (launchApp) — every app has its shim, kept by the helper ahead of any click (useNativeApps, the helper's installed set); in the default browser (openUrl) only for an app with no shim (a helper that keeps no apps); in this tab when the panel is not inside the helper. On hover a tile offers a pin (AppGridActions 'pin'): keeps the app in the Dock / GNOME dash through the helper's bridge (pinApp — a device power, never the server's) — hidden once pinned (re-read on each panel open, so it follows the Dock itself) or where the helper cannot pin, a spinner while pending, an error mark when the pin failed.
+        - **`app-grid`** — The menu-bar panel's app grid (MenuBar.Section 'apps'): every Apps.App but the current app and the home app (the desktop included: its URL is its base path as a route prefix) — as the icons DataView over the installedApp row kind, laid out as a menu's grid (viewOptions.icons.menu: four cells sharing the panel's width) (the tile and name Home and the launcher draw), each tile wearing its app's badge. Scrolling past four rows; drag moves the app in the one app order every list of apps shares (useAppManualOrder, the rail's layout). A tile opens its app in its own OS window through the helper (launchApp) — every app has its shim, kept by the helper ahead of any click (useNativeApps, the helper's installed set); in the default browser (openUrl) only for an app with no shim (a helper that keeps no apps); in this tab when the panel is not inside the helper. On hover a tile offers a pin (AppGridActions 'pin'): keeps the app in the Dock / GNOME dash through the helper's bridge (pinApp — a device power, never the server's) — hidden once pinned (re-read on each panel open, so it follows the Dock itself) or where the helper cannot pin, a spinner while pending, an error mark when the pin failed.
           - Web:
             - Slots: `item-actions`
             - Slot contributors: `item-actions` ← `companions.menu-bar.app-grid`
             - Contributes:
               - `MenuBar.Section` "Apps" → `MenuBarAppGrid`
               - `item-actions` "pin" → `PinAppAction`
-            - Uses: 25 symbols — full list in [`plugins/companions/plugins/menu-bar/plugins/app-grid/REFERENCE.md`](../plugins/companions/plugins/menu-bar/plugins/app-grid/REFERENCE.md)
+            - Uses: 26 symbols — full list in [`plugins/companions/plugins/menu-bar/plugins/app-grid/REFERENCE.md`](../plugins/companions/plugins/menu-bar/plugins/app-grid/REFERENCE.md)
               - `primitives/data-view` ×5
+              - `apps-core/app-launcher` ×4
               - `companions/menu-bar` ×4
-              - `apps-core/app-launcher` ×3
               - `apps-core` ×3
               - `primitives/css/ui-kit` ×2
               - `apps-core/tabs.useActivateApp`
@@ -63774,7 +63770,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `rankText`
           - `withRank`
       - Cross-plugin:
-        - Imported by: 28 plugins — full list in [`plugins/primitives/plugins/rank/REFERENCE.md`](../plugins/primitives/plugins/rank/REFERENCE.md)
+        - Imported by: 29 plugins — full list in [`plugins/primitives/plugins/rank/REFERENCE.md`](../plugins/primitives/plugins/rank/REFERENCE.md)
           - `apps` ×8
           - `conversations` ×5
           - `primitives` ×4
@@ -63783,6 +63779,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `page` ×2
           - `tag-tree` ×2
           - `tasks` ×2
+          - `apps-core/app-launcher`
           - `debug/tests`
       - Web:
         - Exports (values):
@@ -65947,6 +65944,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `network/live/live-state.ResourceResult`
       - `primitives/css/motion.Reveal`
       - `primitives/dom/layout-host.useHostFlowAxis`
+      - `primitives/latest-ref.useEventCallback`
       - `primitives/latest-ref.useLatestRef`
       - `reorder/node-types.useReorderNodeTypes`
     - Exports (types):
@@ -65960,6 +65958,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ReorderListMiddleware`
       - `useLayoutOrder`
       - `useReorderedEntries`
+      - `useReorderMove`
   - Server:
     - Contributes: 324 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
       - `ConfigV2.Register` ×324
@@ -65968,6 +65967,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Cross-plugin:
     - Imported by:
       - `apps-core`
+      - `apps-core/app-launcher`
       - `apps/file-explorer/browser`
       - `conversations/conversation-view/artifacts`
       - `page/editor`

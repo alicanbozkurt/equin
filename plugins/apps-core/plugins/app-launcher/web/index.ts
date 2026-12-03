@@ -14,6 +14,8 @@ import { AppsSheet } from "./components/apps-sheet";
 
 export { AppLauncherSlots } from "./slots";
 
+export { useAppManualOrder } from "./internal/app-order";
+
 export {
   AppIconCell,
   appRow,

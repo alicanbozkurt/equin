@@ -24,13 +24,10 @@ one?" — opens the New app screen (`new-app`'s `newAppPane`).
 - Description: Launcher grid of one card per installed app (a DataView of the installedApp row kind; plugins add fields to it as client fields of that kind), plus the new-app placeholder.
 - Web:
   - Contributes: `Home.Section` "Apps" → `AppGrid`
-  - Uses:
-    - `apps-core.useCurrentAppId`
-    - `apps-core.useListedApps`
-    - `apps-core/app-launcher.AppLauncherSlots`
-    - `apps-core/app-launcher.appRow`
-    - `apps-core/app-launcher.AppRow`
-    - `apps-core/app-launcher.appRowOverrides`
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps-core/app-launcher` ×5
+    - `primitives/data-view` ×3
+    - `apps-core` ×2
     - `apps-core/tabs.useActivateApp`
     - `apps/home/new-app.newAppPane`
     - `apps/home/shell.Home`
@@ -38,9 +35,6 @@ one?" — opens the New app screen (`new-app`'s `newAppPane`).
     - `network/live/live-state.foldResource`
     - `primitives/css/spacing.Stack`
     - `primitives/css/ui-kit.Button`
-    - `primitives/data-view.CreateOption`
-    - `primitives/data-view.DataView`
-    - `primitives/data-view.defineDataView`
     - `primitives/data-view/capsule-toolbar.capsuleToolbar`
     - `primitives/link-gesture.linkProps`
     - `primitives/pane.useOpenPane`

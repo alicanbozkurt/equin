@@ -134,7 +134,12 @@ user layer). The only in-app writes an area makes are its nodes': **patch**
 (`onPatch(partial)` shallow-merges into the addressed node's payload — the header
 collapse toggle; a hand-authored container without an `id` gets a
 `crypto.randomUUID()` on its first write, reads never mutate config) and
-**remove**. Changing a committed default means editing
+**remove**. A consumer drawing a slot's items as its own draggable rows moves
+one item with `useReorderMove(slotId, contributions)` →
+`(key, target, zone)`: `moveItemInTree` places every live item the tree does
+not name yet (in drawn order), then moves the item's node beside the target's
+(at the target's level, its form kept), written with `setConfig("items", …)`
+(the app lists: `apps-core/app-launcher`'s `useAppManualOrder`). Changing a committed default means editing
 `config/<plugin>/<slot>.jsonc` in a worktree.
 
 ### Staleness / reconciliation semantics
@@ -170,6 +175,7 @@ Because the origin default is the materialized catalog, adding/removing a contri
     - `network/live/live-state.ResourceResult`
     - `primitives/css/motion.Reveal`
     - `primitives/dom/layout-host.useHostFlowAxis`
+    - `primitives/latest-ref.useEventCallback`
     - `primitives/latest-ref.useLatestRef`
     - `reorder/node-types.useReorderNodeTypes`
   - Exports (types):
@@ -183,6 +189,7 @@ Because the origin default is the materialized catalog, adding/removing a contri
     - `ReorderListMiddleware`
     - `useLayoutOrder`
     - `useReorderedEntries`
+    - `useReorderMove`
 - Server:
   - Contributes: 324 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `ConfigV2.Register` ×324
@@ -191,6 +198,7 @@ Because the origin default is the materialized catalog, adding/removing a contri
 - Cross-plugin:
   - Imported by:
     - `apps-core`
+    - `apps-core/app-launcher`
     - `apps/file-explorer/browser`
     - `conversations/conversation-view/artifacts`
     - `page/editor`

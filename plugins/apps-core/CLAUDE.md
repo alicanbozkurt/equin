@@ -40,6 +40,14 @@ loaded and when (a `<PluginScope>`'s on-demand plugins land after the page's
 own), so the same apps listed in a different order on main's `/demo` and on the
 standalone website's live demo. Raw contributions are for lookups by id.
 
+A list of apps drawn as a DataView (Home's gallery, the launcher popover, the
+phone Apps sheet, the menu-bar grid) passes `useAppManualOrder()`
+(`app-launcher`) as its `manualOrder`: its rows rank by that same order and a
+drag moves the app in the `Apps.App` layout (`useReorderMove`, the user
+layer), so every list follows. Without it the DataView would keep a
+per-view order of its own (`data-view/view-order`) and the lists would drift
+apart, as Home and the launcher once did.
+
 ## Two kinds of app entry: a tab app, or a surface-mode app
 
 `AppEntry` carries exactly one of two launches (`AppLaunch`, a union tsc keeps

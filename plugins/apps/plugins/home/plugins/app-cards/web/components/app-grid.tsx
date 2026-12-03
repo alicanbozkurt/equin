@@ -14,6 +14,7 @@ import {
   AppLauncherSlots,
   appRow,
   appRowOverrides,
+  useAppManualOrder,
   type AppRow,
 } from "@plugins/apps-core/plugins/app-launcher/web";
 import type { IconsViewOptions } from "@plugins/primitives/plugins/data-view/plugins/icons/core";
@@ -59,6 +60,7 @@ export function AppGrid() {
   // Lands in the grid's OWN surface tab — in desktop mode multiple Home
   // windows can be open, so the global focused tab is the wrong target.
   const activate = useActivateApp();
+  const appOrder = useAppManualOrder();
   const galleryRef = useHintAnchor(homeGalleryAnchor);
   // The listed apps in the rail's authored order — never the raw registration
   // order, which depends on which plugins the page loaded and when. The
@@ -91,6 +93,8 @@ export function AppGrid() {
         rows={rows}
         readiness={listed}
         rowKey={(a) => a.id}
+        // The one app order (the rail's): a drag here moves the app everywhere.
+        manualOrder={appOrder}
         // The same tile and name the app launcher draws; the client fields of
         // the kind (usage stats, …) join them.
         collection={installedApp}

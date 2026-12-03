@@ -20,37 +20,40 @@
   // Hide: { "item": "<key>", "hidden": true }. Gap: { "type": "spacer", "id": "<unique-id>" }.
   // Home leads the rail: it is the composition's home app — the launcher mark
   // itself, never a tile — so every launcher list starts at Agent Manager.
-  // The user's chosen order follows: Agent Manager, Pages, Sonata, Places,
-  // Prototypes, Files, Keyboard Party, Desktop, Settings. Desktop switches the
-  // surface into the desktop (windows + shelf) rather than opening an app.
-  // Every other app comes after Settings, in its previous relative order:
-  // the content apps (Mail, Events — fed by external sources, beside Mail —
-  // Chord, Browser),
-  // then the spacer, then developer and system tooling (Studio, Website,
-  // Demo — temporary, right after the Website it is headed for — Deploy,
-  // Debug).
+  // The rest follows the app category tree (app_category_tags, the order the
+  // Home gallery's "By category" view groups by), so the flat order and the
+  // grouped one agree:
+  //   Harness — Agent Manager, Prototypes
+  //   Office / Documents — Pages, Mail, Files
+  //   Office / Everyday — Places, Events, Browser
+  //   Leisure — Sonata, Chord (music), Keyboard Party (games)
+  //   System — Desktop, Isle (launchers), Settings, Debug
+  // then the spacer, then Publishing (Plugins, Website, Deploy).
+  // Documents comes before Everyday (against the tree's rank) to keep Pages
+  // near the top, where the user had put it. Desktop switches the surface into the desktop
+  // (windows + shelf) rather than opening an app. A drag in any list of apps
+  // (Home, the launcher, the menu bar) rewrites this order in the user layer.
   "items": [
     "apps.home.shell:home",
     "apps.agent-manager.shell:agent-manager",
-    "apps.pages.shell:pages",
-    "apps.sonata.shell:sonata",
-    "apps.places.shell:places",
     "apps.prototypes.shell:prototypes",
-    "apps.file-explorer.shell:file-explorer",
-    "apps.keyboard-party.shell:keyboard-party",
-    // Isle, the island launcher, beside the other playful app.
-    "apps.isle.shell:isle",
-    "apps.desktop.shell:desktop",
-    "apps.settings.shell:settings",
+    "apps.pages.shell:pages",
     "apps.mail.shell:mail",
+    "apps.file-explorer.shell:file-explorer",
+    "apps.places.shell:places",
     "apps.events.shell:events",
-    "apps.chord.shell:chord",
     "apps.browser.shell:browser",
+    "apps.sonata.shell:sonata",
+    "apps.chord.shell:chord",
+    "apps.keyboard-party.shell:keyboard-party",
+    "apps.desktop.shell:desktop",
+    "apps.isle.shell:isle",
+    "apps.settings.shell:settings",
+    "apps.debug.shell:debug",
     { "type": "spacer", "id": "spacer-1" },
     "apps.plugin-studio.shell:studio",
     "apps.website.shell:website",
     "apps.deploy.shell:deploy",
-    "apps.debug.shell:debug",
     // The menu-bar panel is an app only so it can wear its own light/dark; it
     // is unlisted (`defineApp({ listed: false })`) — the native helper opens it.
     { "item": "companions.menu-bar:menu-bar", "hidden": true },

@@ -17,6 +17,7 @@ import type {
 import {
   AppIconCell,
   appRow,
+  useAppManualOrder,
   type AppRow,
 } from "@plugins/apps-core/plugins/app-launcher/web";
 import { installedApp } from "@plugins/apps-core/plugins/app-launcher/core";
@@ -99,7 +100,8 @@ function installedAppIds(state: NativeAppsState): string[] | null {
 /**
  * Every app as the compact icons DataView — the tile and name Home
  * and the launcher draw, four to a row, scrolling past four rows. Dragging a
- * tile reorders the grid (persisted per view, `view-order`). A tile opens its
+ * tile moves the app in the one app order (`useAppManualOrder`, the
+ * rail's), so Home and the launcher follow. A tile opens its
  * app: its own OS window (`launchApp`) — the helper keeps a shim for every app
  * ahead of any click (synced on each panel load), so that is every app once
  * its first sync has run; in the browser through the helper for an app with
@@ -126,6 +128,7 @@ function AppGridBody() {
   const home = useHomeApp();
   const homeId = home.kind === "app" ? home.app.id : undefined;
   const activate = useActivateApp();
+  const appOrder = useAppManualOrder();
   const host = useNativeHost();
   const installed = useNativeApps();
   // The listed apps in the rail's authored order (`useListedApps`).
@@ -175,6 +178,7 @@ function AppGridBody() {
       <DataView<AppRow>
         rows={rows.data}
         rowKey={(a) => a.id}
+        manualOrder={appOrder}
         collection={installedApp}
         overrides={appGridOverrides}
         views={["icons"]}

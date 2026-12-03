@@ -27,7 +27,10 @@ never draw their own header (the shell places it; see
   `selectedRowId` (marked, and where ArrowDown lands); the view owns the arrow
   keys. No toolbar band: a hosted frame draws the grid, then a footer line with
   "All apps" (= the icon's click) and the hover-revealed options trigger
-  (search). Its own view config, `apps-core.launcher`. A pick goes through
+  (search). Its own view config, `apps-core.launcher`. Its order is the
+  rail's: every app DataView passes `useAppManualOrder()` as `manualOrder`, so
+  a drag there moves the app in the `Apps.App` layout and every list follows
+  (see `apps-core`, "Every app list has one order"). A pick goes through
   `useActivateApp` (tabs), the one activation the rail and Home share — so
   ⌥-clicking a tile opens that app's navigator column BESIDE what is on screen
   (the pages tree, the prototype gallery) instead of switching to it, wherever
@@ -85,7 +88,7 @@ never draw their own header (the shell places it; see
     - `FieldPresentation.Register` "collection:apps.installed-app"
     - `Fields.Identity` "app-icon"
     - `Hints.Hint` "app-launcher.switch-apps"
-  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tabs` ×6
     - `apps-core` ×6
     - `primitives/data-view` ×4
@@ -98,6 +101,7 @@ never draw their own header (the shell places it; see
     - `primitives/css/theme-boundary` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/link-gesture` ×2
+    - `reorder` ×2
     - `apps-core/chrome-theme.chromeThemeScope`
     - `apps-core/phone-actions.PhoneActions`
     - `fields.Fields`
@@ -118,6 +122,7 @@ never draw their own header (the shell places it; see
     - `AppLauncherSlots`
     - `appRow`
     - `appRowOverrides`
+    - `useAppManualOrder`
 - Core:
   - Uses:
     - `audience.AUDIENCES`

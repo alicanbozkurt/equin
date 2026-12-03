@@ -48,6 +48,7 @@ import { chromeThemeScope } from "@plugins/apps-core/plugins/chrome-theme/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import type { AppShellBrandForm } from "@plugins/primitives/plugins/app-shell/web";
 import { useReturnTarget } from "../internal/return-target";
+import { useAppManualOrder } from "../internal/app-order";
 
 const allAppsIcon = symbol("apps");
 const backIcon = symbol("arrow-back");
@@ -197,6 +198,7 @@ export function AppLauncher({
   const active = useActiveApp();
   const activeId = active?.id;
   const activate = useActivateApp();
+  const appOrder = useAppManualOrder();
   const appLinkProps = useAppLinkProps();
   const returnTo = useReturnTarget();
   // No home app registered: nothing to launch, and nowhere to go.
@@ -263,6 +265,7 @@ export function AppLauncher({
                 rows={rows}
                 readiness={launchable}
                 rowKey={(a) => a.id}
+                manualOrder={appOrder}
                 collection={installedApp}
                 overrides={appRowOverrides}
                 views={["icons"]}
