@@ -31,6 +31,7 @@ export {
   type MailCache,
   type MailSender,
   type MailThreadRead,
+  type MailThreadsCount,
 } from "./internal/engine";
 import {
   mailQueriesRetention,

@@ -332,6 +332,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `ConfigV2.Register` "mail-bundles"
     - `ConfigV2.Register` "mail-sorting"
     - `mail.row-deriver` "Sorting"
+    - `resource.declare` "mail-sorting.pending-count"
     - `resource.declare` "mail-sorting.status"
     - `resource.declare` "mail-sorting.thread"
     - `resource.declare` "mail.upcoming"
@@ -375,6 +376,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `defineWarmup('mail-sorting.resort-stale')`
     - `defineJob('mail-sorting.needs-until')`
   - Resources:
+    - `mail-sorting.pending-count` (push, notified)
     - `mail-sorting.status` (push, notified)
     - `mail-sorting.thread` (push, notified)
     - `mail.upcoming` (keyed)
@@ -395,26 +397,20 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `defineJob('mail-sorting.model-new')`
     - `defineJob('mail-sorting.retry-failed')`
 - Core:
-  - Uses:
-    - `apps/mail/cache.MailOpUndoSchema`
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live` ×4
+    - `apps/mail/cache` ×3
+    - `fields/text/config` ×2
+    - `ids` ×2
+    - `packages/wall-clock` ×2
+    - `ui/icons` ×2
     - `apps/mail/provider.roleMailboxId`
     - `config_v2.defineConfig`
-    - `fields.nullable`
     - `fields/bool/config.boolField`
     - `fields/date/config.dateField`
     - `fields/json/config.jsonField`
-    - `fields/text/config.enumTextField`
-    - `fields/text/config.textField`
-    - `ids.defineIdKind`
-    - `ids.IdOf`
+    - `fields.nullable`
     - `infra/endpoints.defineEndpoint`
-    - `network/live.liveCollection`
-    - `network/live.LiveRowsCollection`
-    - `network/live.liveValue`
-    - `packages/wall-clock.wallClockToInstant`
-    - `packages/wall-clock.zoneWallClock`
-    - `ui/icons.IconRef`
-    - `ui/icons.symbol`
   - Exports (types):
     - `GivenWhen`
     - `MailBundle`
@@ -427,6 +423,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MailLinkAction`
     - `MailMessageSort`
     - `MailMoney`
+    - `MailPendingCount`
     - `MailSenderMemo`
     - `MailSenderRule`
     - `MailSortBy`
@@ -462,6 +459,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MAIL_HOLD_MS`
     - `MAIL_LINK_ACTIONS`
     - `MAIL_NEW_WITHIN_MS`
+    - `MAIL_PENDING_WHERE`
     - `MAIL_SORT_BY`
     - `MAIL_SORT_STATES`
     - `MAIL_THREAD_SORT_REFUSALS`
@@ -470,6 +468,8 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MailFactSchema`
     - `MailFactTimeError`
     - `MailGivenFactSchema`
+    - `mailPendingCount`
+    - `MailPendingCountSchema`
     - `mailSortCorrectionIdKind`
     - `mailSortingConfig`
     - `mailSortingStatus`

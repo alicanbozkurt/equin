@@ -60,7 +60,7 @@ overlay start), as the prototype's `.pane` does.
 - **Pending** (`MAIL_PENDING_VIEW`, `pending`, while `mail-sorting` is on,
   its placeholder under Upcoming; hidden by default — folded under More with
   Spam and Trash, the user's call: its mail keeps its own "sorting…" row in
-  the Inbox anyway; its count `usePendingCount`, the same residual window): the Inbox's mail not sorted yet —
+  the Inbox anyway; its count `usePendingCount`: `mail-sorting.pending-count`, exact, never capped — `mailCache.count`): the Inbox's mail not sorted yet —
   `sortState` is sorting or failed (a locked `or` of two "is" rules) — the
   rows the Inbox keeps unfolded for that reason, on their own. A residual
   window over the Inbox's coverage, bounded by sorting's candidates (the

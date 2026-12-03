@@ -1165,6 +1165,7 @@ export const hostReads: readonly {
   { key: "machine.sleep", needsMachine: true },
   { key: "mail-sorting-check.sample", needsMachine: false },
   { key: "mail-sorting-check.status", needsMachine: false },
+  { key: "mail-sorting.pending-count", needsMachine: false },
   { key: "mail-sorting.status", needsMachine: true },
   { key: "mail-sorting.thread", needsMachine: false },
   { key: "mail.account-status", needsMachine: false },

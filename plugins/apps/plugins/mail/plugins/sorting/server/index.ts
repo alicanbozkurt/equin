@@ -5,6 +5,7 @@ import { mailBundlesConfig, mailSortingConfig } from "../core";
 import { sortingDeriver } from "./internal/deriver";
 import { watchSortingSettings } from "./internal/watch";
 import { mailUpcomingServed } from "./internal/upcoming";
+import { mailPendingCountServed } from "./internal/pending";
 import { mailSortingHoldExpiredJob } from "./internal/hold";
 import { resortStaleWarmup } from "./internal/resort";
 import { implement } from "@plugins/infra/plugins/endpoints/server";
@@ -52,6 +53,7 @@ export default {
     MailRowDerivers.Deriver(sortingDeriver),
     ...mailUpcomingServed.declare,
     ...mailThreadSortServed.declare,
+    ...mailPendingCountServed.declare,
   ],
   httpRoutes: {
     [moveMailSort.route]: implement(moveMailSort, async ({ body }) => ({

@@ -30,6 +30,7 @@ import {
 import type {
   LiveCutKey,
   LiveSourceRead,
+  LiveWhereOf,
 } from "@plugins/network/plugins/live/core";
 import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-protocol/core";
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
@@ -101,6 +102,7 @@ import {
   applyMailOp,
   mailInboxView,
   mailOpMoves,
+  type mailThreads,
   undoMailOp,
   type MailAccountStatus,
   type MailOpUndo,
@@ -300,6 +302,9 @@ export type MailOpJob = {
 };
 
 /** A decoded `mail.threads` window (the live API's LiveDecodedQuery, the fields the cache reads). */
+/** What `mailCache.count` answers: the exact count, or `none` while the cache holds no account. */
+export type MailThreadsCount = { kind: "count"; n: number } | { kind: "none" };
+
 export type MailWindowQuery = {
   limit: number;
   where: Filter | undefined;
@@ -1097,16 +1102,7 @@ export function createMailCache(deps: MailCacheDeps) {
     residual: Filter,
   ): Promise<boolean> {
     if (qr.floorAt === null) return true;
-    let ids: Set<string> | null = null;
-    for (const d of derivers()) {
-      if (d.candidates === undefined) continue;
-      const named = await d.candidates(qr.accountId, residual);
-      if (named === null) continue;
-      ids =
-        ids === null
-          ? new Set(named)
-          : new Set(named.filter((id) => ids!.has(id)));
-    }
+    const ids = await candidateIds(qr.accountId, residual);
     if (ids === null) return true;
     if (ids.size === 0) return false;
     const t = _mailThreads;
@@ -1152,6 +1148,105 @@ export function createMailCache(deps: MailCacheDeps) {
       if (rows.length < CANDIDATE_SCAN_PAGE) return false;
       after = rows.at(-1)!.threadId;
     }
+  }
+
+  /**
+   * Every thread that can pass `residual`, as the derivers that can say name
+   * them (`MailRowDeriver.candidates`; several: a thread must be in each), or
+   * null when none can say (any thread may).
+   */
+  async function candidateIds(
+    accountId: string,
+    residual: Filter,
+  ): Promise<Set<string> | null> {
+    let ids: Set<string> | null = null;
+    for (const d of derivers()) {
+      if (d.candidates === undefined) continue;
+      const named = await d.candidates(accountId, residual);
+      if (named === null) continue;
+      ids =
+        ids === null
+          ? new Set(named)
+          : new Set(named.filter((id) => ids!.has(id)));
+    }
+    return ids;
+  }
+
+  /**
+   * How many threads of the account the cache holds pass `where`, exactly —
+   * for a view whose provider part the cache keeps itself (`mailboxes` /
+   * `unread` / `starred` only: the Inbox) and whose residual a deriver names
+   * the candidates of (Pending: the threads with a message still sorting or
+   * failed). Read from Postgres alone, no provider call: each cached
+   * candidate's summary checked against the provider part per message
+   * (`localMatchAt`, the test a locally maintained query is re-checked
+   * with — so a candidate below the query's coverage floor counts too: its
+   * list reaches it by filling), then its derived columns against the
+   * residual; a thread a deriver holds back is no row, so not counted. As in
+   * a window, a thread evicted from the cache is not counted. `none`: the
+   * cache holds no account. Any other filter throws — No flaw: a
+   * provider-evaluated query has only the provider's estimates, and a
+   * residual with no candidates would read every cached thread.
+   */
+  async function count(
+    where: LiveWhereOf<typeof mailThreads>,
+  ): Promise<MailThreadsCount> {
+    const split = splitWindowWhere({ limit: 0, where: where as Filter });
+    if (split.kind === "mixed") {
+      throw new Error(
+        `mail cache: count of a filter mixing provider and derived columns under one "or" (${split.columns.join(", ")})`,
+      );
+    }
+    const { provider, residual } = split;
+    if (residual === undefined) {
+      throw new Error(
+        "mail cache: count needs a rule on a derived column (bundle, needs you, sorting): the provider's own counts are estimates",
+      );
+    }
+    const nonLocal =
+      provider === undefined
+        ? []
+        : clausesOf(provider).filter((c) => !LOCAL_COLUMNS.has(c.column));
+    if (nonLocal.length > 0) {
+      throw new Error(
+        `mail cache: count over provider-evaluated columns (${nonLocal.map((c) => c.column).join(", ")}): only a locally maintained query has an exact local count`,
+      );
+    }
+    const held = await heldAccountRow(eligibleProviders());
+    if (held === null) return { kind: "none" };
+    const accountId = held.row.id;
+    const ids = await candidateIds(accountId, residual);
+    if (ids === null) {
+      throw new Error(
+        "mail cache: count of a residual no deriver names the candidates of (it would read every cached thread)",
+      );
+    }
+    const t = _mailThreads;
+    const all = [...ids];
+    let n = 0;
+    for (let i = 0; i < all.length; i += CANDIDATE_SCAN_PAGE) {
+      const rows = await db
+        .select({ summary: t.summary })
+        .from(t)
+        .where(
+          and(
+            eq(t.accountId, accountId),
+            // One array parameter, however many candidates.
+            sql`${t.threadId} = any(${sql.param(all.slice(i, i + CANDIDATE_SCAN_PAGE))}::text[])`,
+          ),
+        );
+      const matching = rows
+        .map((r) => loadSummary(r.summary))
+        .filter((s) => localMatchAt(s, provider) !== null);
+      const derived = await derivedOf(accountId, matching);
+      for (const s of matching) {
+        const d = derived.get(s.id) ?? NOT_DERIVED;
+        if (d.held) continue;
+        if (matchesFilter(d as never, residual as never, MAIL_DERIVED_COLUMNS))
+          n++;
+      }
+    }
+    return { kind: "count", n };
   }
 
   /** One member of a window, its summary loaded. */
@@ -4345,6 +4440,7 @@ export function createMailCache(deps: MailCacheDeps) {
     deleteLabel,
     window,
     held,
+    count,
     rows,
     touched,
     mailboxes,

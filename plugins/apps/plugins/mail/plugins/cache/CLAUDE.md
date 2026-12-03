@@ -430,6 +430,15 @@ message processed once by an AI model").
   ~1,085 units a page before (Mail v2 design §3). A thread evicted from the
   cache is in no residual window until a listing brings it back (no
   backfill).
+- **An exact count of a residual view** (`mailCache.count(where)`; Mail
+  sorting's `mail-sorting.pending-count`, the sidebar's Pending count): for a
+  filter whose provider part is locally maintained (the Inbox) and whose
+  residual a deriver names candidates for. Postgres alone, no provider call:
+  each cached candidate's summary matched against the provider part per
+  message (`localMatchAt`, so one below the coverage floor counts too), its
+  derived columns against the residual, a held one skipped. Any other filter
+  throws — a provider-evaluated query has only estimates. The window it
+  replaced stopped at 99 while 234 threads were sorting (main, 2026-12-03).
 - **Held threads** (`MailDerivedRow.held`): a thread a deriver holds back
   (Mail sorting's new mail while it is sorted, at most ~45 s) is no row of
   any window — `pick` skips it and reads on down the covered range so the
@@ -601,6 +610,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailRowDeriver`
     - `MailSender`
     - `MailThreadRead`
+    - `MailThreadsCount`
   - Exports (values):
     - `_mailAccounts`
     - `_mailMailboxes`

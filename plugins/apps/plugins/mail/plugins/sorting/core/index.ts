@@ -68,6 +68,12 @@ export {
   type MailSortingStatus,
 } from "./internal/status";
 export {
+  MAIL_PENDING_WHERE,
+  mailPendingCount,
+  MailPendingCountSchema,
+  type MailPendingCount,
+} from "./internal/pending";
+export {
   isUpcomingFact,
   mailUpcoming,
   UPCOMING_KINDS,

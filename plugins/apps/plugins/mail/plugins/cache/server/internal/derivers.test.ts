@@ -21,7 +21,8 @@ import {
   roleMailboxId,
   type ThreadSummary,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
-import { mailThreads, type MailDerivedRow } from "../../core";
+import { mailInboxView, mailThreads, type MailDerivedRow } from "../../core";
+import type { LiveWhereOf } from "@plugins/network/plugins/live/core";
 import { createMailCache, splitWhere, type MailWindowQuery } from "./engine";
 import { defineMailRowDeriver } from "./derivers";
 import {
@@ -224,6 +225,15 @@ const win = (where: Filter, limit: number): MailWindowQuery => ({
   where,
 });
 
+/** The Inbox and the "code" bundle, as `mail.threads`' own where (what `count` takes). */
+const inboxW: LiveWhereOf<typeof mailThreads> = mailInboxView.where;
+const codeW: LiveWhereOf<typeof mailThreads> = {
+  column: "bundle",
+  op: "eq",
+  operand: "code",
+};
+const inboxCode: LiveWhereOf<typeof mailThreads> = { and: [inboxW, codeW] };
+
 describe("mail cache: row derivers and the residual", () => {
   test("a deriver whose write moved OTHER threads' columns re-reads every window; one that did not, none", async () => {
     // Unsubscribe's counts are per sender: a thread's write moves the row of
@@ -301,6 +311,50 @@ describe("mail cache: row derivers and the residual", () => {
     expect(
       h.f.calls.slice(calls).filter((c) => c.method === "listMessages"),
     ).toEqual([]);
+  });
+
+  test("count: every cached candidate still in the Inbox, past any window's limit and below the floor, held and archived ones left out", async () => {
+    // t27 / t24 / t21 cached by the Inbox's first 10; t3 cached by an open,
+    // below the floor; t6 cached but archived; t24 held; t9 never cached.
+    const h = harness(
+      new Set(["t24"]),
+      ["t27", "t24", "t21", "t3", "t6", "t9"],
+      ["t6"],
+    );
+    await h.cache.window(win(inbox, 10));
+    await h.cache.thread("t3" as never);
+    await h.cache.thread("t6" as never);
+    const calls = h.f.calls.length;
+    expect(await h.cache.count(inboxCode)).toEqual({
+      kind: "count",
+      n: 3,
+    });
+    // From Postgres alone.
+    expect(h.f.calls.slice(calls)).toEqual([]);
+  });
+
+  test("count: no account held yet is none, not zero", async () => {
+    const h = harness(new Set(), ["t27"]);
+    expect(await h.cache.count(inboxCode)).toEqual({
+      kind: "none",
+    });
+  });
+
+  test("count: a filter with no exact local count throws", async () => {
+    const h = harness(new Set(), ["t27"]);
+    await h.cache.window(win(inbox, 5));
+    // No derived rule: the provider's counts are estimates.
+    expect(h.cache.count(inboxW)).rejects.toThrow(/derived column/);
+    // A provider-evaluated column.
+    expect(
+      h.cache.count({
+        and: [{ column: "subject", op: "contains", operand: "s" }, codeW],
+      }),
+    ).rejects.toThrow(/provider-evaluated/);
+    // A residual no deriver names the candidates of.
+    const open = harness();
+    await open.cache.window(win(inbox, 5));
+    expect(open.cache.count(inboxCode)).rejects.toThrow(/candidates/);
   });
 
   test("a rule mixing the provider's columns with derived ones under one or is refused", async () => {
