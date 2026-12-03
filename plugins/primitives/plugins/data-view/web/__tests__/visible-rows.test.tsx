@@ -71,6 +71,8 @@ function Rows(props: {
   reads?: readonly (readonly string[])[];
   onKeys: (k: ReturnType<typeof useVisibleRowKeys>["keys"]) => void;
   onSizes?: (s: ReturnType<typeof useVisibleRowKeys>) => void;
+  /** Rows a drawn element stands for (an open fold row's members). */
+  standsFor?: readonly string[];
 }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const onScreen = useVisibleRowKeys(host, props.reads ?? [props.keys]);
@@ -78,6 +80,7 @@ function Rows(props: {
   props.onSizes?.(onScreen);
   return (
     <div ref={setHost} style={{ display: "contents" }}>
+      {props.standsFor ? <div {...heldRowKeysProps(props.standsFor)} /> : null}
       {props.keys.map((k) => (
         <div key={k} data-row-key={k}>
           {k}
@@ -340,6 +343,38 @@ describe("useVisibleRowKeys — the room each row takes", () => {
       b: 45,
       c: 20,
     });
+  });
+});
+
+describe("useVisibleRowKeys — rows drawn away from their place", () => {
+  it("a row a drawn element stands for takes no room at its place in the read, and leaves the pitch alone", async () => {
+    // b is drawn inside a group (here: its next read entry, c, laid out
+    // 500px below it) — measured by its read neighbour it would claim 500px.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const tops: Record<string, number> = { a: 0, b: 20, c: 520 };
+        const key = this.getAttribute("data-row-key");
+        return key === null
+          ? new DOMRect(0, 0, 0, 0)
+          : new DOMRect(0, tops[key]!, 100, 20);
+      },
+    );
+    let sizes: ReturnType<typeof useVisibleRowKeys> | null = null;
+    render(
+      <Rows
+        keys={["a", "b", "c"]}
+        standsFor={["b"]}
+        onKeys={() => {}}
+        onSizes={(s) => (sizes = s)}
+      />,
+    );
+    const io = FakeIntersectionObserver.live!;
+    act(() => io.show(["a", "b", "c"]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(Object.fromEntries(sizes!.advances)).toEqual({ a: 20, b: 0 });
+    expect(sizes!.rowPitch).toBe(20);
   });
 });
 

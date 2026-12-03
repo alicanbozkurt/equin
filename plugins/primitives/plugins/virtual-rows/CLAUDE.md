@@ -40,9 +40,16 @@
   `useRowFold` over its items: given the open keys the items were flattened
   under, a toggle's revealed rows grow in, hidden ones stay drawn (folding out)
   until the tween ends, and the rows below slide — `transform` on the `Placed`
-  wrappers, composing with their `translate`. While a fold is in flight the
+  wrappers, on top of their `top` inset. While a fold is in flight the
   window draws `drawPastEnd` extra rows so rows sliding through the viewport
   exist. See [`plugins/row-fold/CLAUDE.md`](plugins/row-fold/CLAUDE.md).
+
+- **A row sits at its offset by `top`, never `translate`.** A sticky box
+  inside a windowed row (an open fold row's header, an open detail's row) is
+  pinned in the untranslated layout and then moved by the translation: with
+  `translate: 0 206px` Mail's open bundle header stuck 206 px below the
+  toolbar, among its own members. `transform` is only on a row while a fold
+  slides it (a sticky inside is off by the slide for that tween).
 
 - **Overscan is a distance, and a region away from the screen draws
   nothing.** A window draws its rows within `OVERSCAN_PX` (320 px) past the

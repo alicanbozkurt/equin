@@ -136,8 +136,13 @@ export function FoldRow({
           // Open, the member draws itself (one element per key).
           data-row-key={open ? undefined : (members[0]?.key ?? undefined)}
           // …and every other member's, so the pages of the rows it counts stay
-          // held while it shows — not only its newest member's.
-          {...(open ? {} : heldRowKeysProps(memberKeys(members).slice(1)))}
+          // held while it shows — not only its newest member's. Open, every
+          // member is drawn in the group, not at its place in the read: it
+          // stands for them all there (they take no room at that place; their
+          // pages are held by the list's `reportHeldRows` while it is open).
+          {...heldRowKeysProps(
+            open ? memberKeys(members) : memberKeys(members).slice(1),
+          )}
           {...dataPart("dv.fold-row")}
           size={size}
           onClick={onToggle}
@@ -258,6 +263,8 @@ function DefaultFoldBody({
 const EMPTY_MEMBERS: readonly DataViewRowEntry<unknown>[] = [];
 
 /** Every member entry's key, in order, attached rows after their parent. */
-function memberKeys(entries: readonly DataViewRowEntry<unknown>[]): string[] {
+export function memberKeys(
+  entries: readonly DataViewRowEntry<unknown>[],
+): string[] {
   return entries.flatMap((e) => [e.key, ...memberKeys(e.children ?? [])]);
 }

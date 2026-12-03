@@ -129,11 +129,31 @@ describe("data-view list: fold by a field", () => {
     ]);
   });
 
-  it("open, it holds no member's key: each member draws its own", () => {
+  it("open, each member draws its own key; the fold row stands for them all", () => {
     renderList({ expanded: { [foldGroupExpandKey("bundle", "code")]: true } });
     const code = document.querySelector('[data-fold-row="code"]')!;
     expect(code.hasAttribute("data-row-key")).toBe(false);
-    expect(code.hasAttribute(HELD_ROW_KEYS_ATTR)).toBe(false);
+    // Drawn in the group, never at their place in the read: they take no
+    // room there (a released page's placeholder is sized without them).
+    expect(JSON.parse(code.getAttribute(HELD_ROW_KEYS_ATTR)!)).toEqual([
+      "a",
+      "c",
+      "e",
+    ]);
+  });
+
+  it("reports an open fold row's members as held, and none once it closes", () => {
+    const held: (readonly string[])[] = [];
+    const reportHeldRows = (keys: readonly string[]) => held.push(keys);
+    const { rerender } = renderList({ reportHeldRows });
+    expect(held.at(-1)).toEqual([]);
+    rerender({
+      reportHeldRows,
+      expanded: { [foldGroupExpandKey("bundle", "code")]: true },
+    });
+    expect(held.at(-1)).toEqual(["a", "c", "e"]);
+    rerender({ reportHeldRows, expanded: {} });
+    expect(held.at(-1)).toEqual([]);
   });
 
   it("a press writes the fold row's own expand key", () => {

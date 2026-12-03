@@ -1568,12 +1568,34 @@ function DataViewBodyInner<TRow>(
   // The room the rows last took: a query starting over holds it while it
   // loads, so the page never shrinks under a reader scrolled down.
   const heldHeight = useHeldHeight(rowsHost, bodyState.kind === "view");
+  // The rows the active view holds live wherever it is scrolled (an open fold
+  // row's members, `DataViewRenderProps.reportHeldRows`) — filed under the
+  // view that reported them, so a view switched away from holds nothing.
+  const [reportedHeld, setReportedHeld] = useState<{
+    viewId: string;
+    keys: readonly string[];
+  } | null>(null);
+  const reportHeldRows = useCallback(
+    (keys: readonly string[]) =>
+      setReportedHeld((prev) =>
+        prev?.viewId === activeViewId && sameKeyList(prev.keys, keys)
+          ? prev
+          : { viewId: activeViewId, keys },
+      ),
+    [activeViewId],
+  );
+  const pagesHeld =
+    reportedHeld?.viewId === activeViewId ? reportedHeld.keys : NO_KEYS;
   useEffect(() => {
     if (pagingKeys === "measuring") return;
+    const live =
+      pagesHeld.length === 0
+        ? pagingKeys
+        : new Set([...pagingKeys, ...pagesHeld]);
     for (const t of viewportTargets) {
-      t.sink.report(visibleRowsOf(t.keys, pagingKeys));
+      t.sink.report(visibleRowsOf(t.keys, live));
     }
-  }, [pagingKeys, viewportTargets]);
+  }, [pagingKeys, pagesHeld, viewportTargets]);
   // Every placeholder drawn at exactly the room its rows took when they were
   // released — so a page turning into one changes no layout.
   const placeholderHeight = usePlaceholderHeights(
@@ -1853,6 +1875,7 @@ function DataViewBodyInner<TRow>(
           // node — not offered; over its hits it opens the loaded nodes.
           reportExpandAll:
             treeView?.mode === "expand" ? undefined : reportExpandAll,
+          reportHeldRows,
           now,
           groupOrder,
           // In memory without paging the rows are the whole set; a paged read
@@ -2342,3 +2365,10 @@ function sameReport(a: ReportedRowOrder, b: ReportedRowOrder): boolean {
 /** The shared "no fold open" set — one identity, so an idle view's `openFolds`
  *  never changes between renders. */
 const NO_OPEN_FOLDS: ReadonlySet<string> = new Set();
+
+/** No held rows — one identity, so an idle view's report changes nothing. */
+const NO_KEYS: readonly string[] = [];
+
+function sameKeyList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((k, i) => k === b[i]);
+}

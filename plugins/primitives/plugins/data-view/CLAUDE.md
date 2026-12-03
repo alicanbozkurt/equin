@@ -1124,6 +1124,23 @@ fold line.
   left the fold row before, its count dropping). They are never "on screen"
   for a row read (`rowRead` reads `keys` only): a closed bundle of 80 would
   read all 80.
+- **An open fold row holds its members' pages wherever the list is
+  scrolled** (`DataViewRenderProps.reportHeldRows`: the list reports every
+  open fold row's member keys, the body adds them to the paging keys it
+  reports). Its group draws rows of many pages at ONE place, its newest
+  member's: a released page of it re-placed the whole open group at the next
+  loaded member (a bundle's header drawn deep among older rows) or shrank it
+  above the reader — room no placeholder at a page's read position can stand
+  for. Cost: while a bundle is open, the pages from its newest member to the
+  rows on screen stay live (nothing above is released).
+- **A fold row's members take no room at their place in the read**: the
+  fold row carries them in `data-held-row-keys` (closed: all but the first,
+  whose key it wears; open: all, each drawn in the group), and the advance
+  measurement sizes them 0 (`heldByDrawn`, `use-visible-row-keys.ts`) and
+  leaves them out of the pitch. Measured by read neighbour, a member drawn in
+  an open group got the distance to a row below the whole group — kept after
+  it closed, a released page's placeholder came out screens tall (a grey
+  screen with no rows).
 - **The setting**: the Fold rows section's "One row per" row (a pushed radio
   list of groupable fields, "Every row" first) — offered on a `foldsBy` view;
   picking a field drops `limit`, and "Show first" hides while `by` is set.

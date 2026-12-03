@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -136,7 +137,7 @@ import {
 import type { ListDetailControls, ListViewOptions } from "../../core";
 import { slotWidthVar, useSlotWidths, type SlotRef } from "./use-slot-widths";
 import { stepOrder, useStepKeys } from "./use-step-keys";
-import { FoldRow } from "./fold-row";
+import { FoldRow, memberKeys } from "./fold-row";
 import { OPEN_ROW_TOP } from "./open-row-top";
 import { useFoldDismiss } from "./use-fold-dismiss";
 import { foldLiftClass, foldLiftStyle } from "./fold-lift";
@@ -637,6 +638,23 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     openKeys: openFoldKeys,
     close: (keys) => setExpanded(keys.map((id) => ({ id, expanded: false }))),
   });
+  // Every open fold row's members stay live wherever the list is scrolled
+  // (`reportHeldRows`): the open group draws rows of many pages at its newest
+  // member's place, and a page of it released would move or shrink it.
+  const heldSignature = JSON.stringify(
+    sections.flatMap((section) =>
+      section.entries.flatMap((entry) =>
+        entry.foldGroup && foldOpen(entry)
+          ? memberKeys(entry.children ?? [])
+          : [],
+      ),
+    ),
+  );
+  const reportHeldRows = props.reportHeldRows;
+  useEffect(() => {
+    reportHeldRows?.(JSON.parse(heldSignature) as string[]);
+  }, [reportHeldRows, heldSignature]);
+  useEffect(() => () => reportHeldRows?.([]), [reportHeldRows]);
   // The rows as painted, per section: a `"between"` drop's gap is spelled by
   // the row above it, so the gap between two rows is one target and one line.
   const sequence = useMemo<RowDndSequence<unknown>>(

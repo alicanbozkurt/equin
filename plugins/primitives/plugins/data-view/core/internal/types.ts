@@ -1840,6 +1840,19 @@ export interface DataViewRenderProps<TRow> {
    */
   reportExpandAll?: (state: ViewExpandAll | null) => void;
   /**
+   * The rows whose pages stay live wherever the view is scrolled: the
+   * members of every OPEN fold row (`fold.by`), reported by the view that
+   * draws them (`[]` when none is open, and on unmount). An open fold row
+   * draws rows of many pages at ONE place — its newest member's — so
+   * releasing one of those pages would move it (its newest member's page:
+   * the whole open group re-placed at the next loaded member, deep in the
+   * list) or shrink it, and no placeholder at a page's read position can
+   * stand for room taken elsewhere. Held for paging only, never "on screen"
+   * for a row read. A closed fold row holds its members only while it shows
+   * (`HELD_ROW_KEYS_ATTR`).
+   */
+  reportHeldRows?: (keys: readonly string[]) => void;
+  /**
    * Local midnight of the current day, as epoch ms — the `now` every grouping
    * plans against. Quantized and re-armed at the day boundary by the host
    * (`useGroupingClock`), never read from the clock inside a grouping: an

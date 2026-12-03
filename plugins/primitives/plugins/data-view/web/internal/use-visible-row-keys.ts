@@ -159,7 +159,8 @@ export function useVisibleRowKeys(
       // advances to measure.
       if (reads !== null && reads.length > 0) {
         const measuredNow = advancesOf(container, reads);
-        setSizes((prev) => nextSizes(prev, reads, measuredNow));
+        const standIns = heldByDrawn(container);
+        setSizes((prev) => nextSizes(prev, reads, measuredNow, standIns));
       }
     };
     const settle = () => {
@@ -284,25 +285,49 @@ function advancesOf(
 }
 
 /**
+ * The rows a drawn element stands for ({@link HELD_ROW_KEYS_ATTR}: a fold
+ * row's members). They are drawn at the fold row's place, or not at all
+ * (closed), never at their own place in the read — so at that place they
+ * take no room: their advance is 0. Measured by read neighbours instead, a
+ * member's advance would be the distance to a row drawn anywhere else (the
+ * next row of its read, below the whole group) — kept after the group
+ * closes, it sized a released page's placeholder at screens of empty room.
+ */
+function heldByDrawn(host: HTMLElement): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const el of host.querySelectorAll(`[${HELD_ROW_KEYS_ATTR}]`)) {
+    for (const k of heldKeysOf(el)) out.add(k);
+  }
+  return out;
+}
+
+/**
  * The advances after a settle: those just measured, over those kept for the
- * rows still in the reads (a row released from every read is forgotten).
+ * rows still in the reads (a row released from every read is forgotten). A
+ * row a drawn element stands for (`standIns`) takes no room (0), measured or
+ * not; the pitch is the rows' own, theirs left out.
  */
 function nextSizes(
   prev: Sizes,
   reads: readonly (readonly string[])[],
   measured: ReadonlyMap<string, number>,
+  standIns: ReadonlySet<string>,
 ): Sizes {
   const advances = new Map<string, number>();
   for (const keys of reads) {
     for (const k of keys) {
-      const a = measured.get(k) ?? prev.advances.get(k);
+      const a = standIns.has(k) ? 0 : (measured.get(k) ?? prev.advances.get(k));
       if (a !== undefined) advances.set(k, a);
     }
   }
   let sum = 0;
-  for (const a of measured.values()) sum += a;
-  const rowPitch =
-    measured.size > 0 && sum > 0 ? sum / measured.size : prev.rowPitch;
+  let n = 0;
+  for (const [k, a] of measured) {
+    if (standIns.has(k)) continue;
+    sum += a;
+    n += 1;
+  }
+  const rowPitch = n > 0 && sum > 0 ? sum / n : prev.rowPitch;
   return sameAdvances(prev.advances, advances) && rowPitch === prev.rowPitch
     ? prev
     : { advances, rowPitch };

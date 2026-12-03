@@ -608,7 +608,7 @@ export function VirtualRows<T>({
 
   return (
     // The windowing sizer: a `relative` positioning host whose height is the full
-    // virtual extent, anchoring each row at a measured translateY offset. No
+    // virtual extent, anchoring each row at its measured offset (`top`). No
     // suppression needed — `no-adhoc-layout` deliberately leaves positioning
     // CONTEXT (`relative`/`static`) and sizing (`w-full`) alone.
     <div
@@ -630,18 +630,20 @@ export function VirtualRows<T>({
         </Placed>
       )}
       {virtualItems.map((vi) => (
-        // Each windowed row spans the sizer's width and is composited down to
-        // its measured offset. The two axes are different mechanics on purpose:
-        // x is a plain inset, and only y is a `shift`, so the offset stays on
-        // the compositor while the row still stretches to the sizer. A fold
-        // moves the row with `transform`, which composes with that `translate`.
+        // Each windowed row spans the sizer's width and sits at its measured
+        // offset — a plain inset (`top`), never a `translate`: a sticky box
+        // inside a row (an open fold row's header, an open detail's row) is
+        // pinned in the untranslated layout and then moved by the translation,
+        // so it stuck that far below its place (an open bundle's header in
+        // the middle of its members, 206 px down on Mail). A fold moves the
+        // row with `transform` while it slides.
         <Placed
           key={vi.key}
           {...fold.rowProps(String(vi.key))}
           {...virtualKeyProps(String(vi.key))}
           ref={virtualizer.measureElement}
           x={{ start: 0, end: 0 }}
-          y={{ start: 0, shift: vi.start - scrollMargin }}
+          y={{ start: vi.start - scrollMargin }}
           layer={vi.key === raisedKey ? "drag" : undefined}
           className={itemClassName}
         >
