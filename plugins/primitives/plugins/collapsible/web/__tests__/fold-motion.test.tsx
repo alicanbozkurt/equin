@@ -158,4 +158,34 @@ describe("CollapsibleContent fold motion", () => {
     nextFrame();
     expect(animations).toHaveLength(1);
   });
+
+  it("a fold-away holds its scroller's end (startFold), an unfold holds nothing", () => {
+    // Content folding away at the end of a scroller would clamp its offset:
+    // the fold clock takes auto-scroll's hold for every closing fold.
+    function InScroller() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div data-testid="scroller" style={{ overflowY: "auto" }}>
+          <Collapsible open={open} onOpenChange={setOpen}>
+            <CollapsibleTrigger>Queue</CollapsibleTrigger>
+            <CollapsibleContent>rows</CollapsibleContent>
+          </Collapsible>
+        </div>
+      );
+    }
+    render(<InScroller />);
+    // Scrolled: at the top no offset can clamp, so nothing is held there.
+    Object.defineProperty(screen.getByTestId("scroller"), "scrollTop", {
+      value: 200,
+    });
+    const marker = () =>
+      screen.getByTestId("scroller").querySelector("[data-scroll-room]");
+    fireEvent.click(screen.getByText("Queue"));
+    nextFrame();
+    expect(marker()).toBeNull();
+    fireEvent.click(screen.getByText("Queue"));
+    // Held from the commit, before the tween starts.
+    expect(marker()).not.toBeNull();
+    expect(screen.getByTestId("scroller").firstElementChild).toBe(marker());
+  });
 });

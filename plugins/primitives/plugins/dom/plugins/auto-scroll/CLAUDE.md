@@ -41,8 +41,14 @@ A scroller whose content gets shorter while the reader is at its end clamps
 its offset, and everything on screen slides down by what left: a row marked
 done at the bottom of a list pulled the rows above it under the pointer, so
 the next click hit another row. `holdScrollRoom(scroller)` is called before
-the shrink reaches layout (row-fold calls it for every fold that hides rows)
-and returns `landed()`, called once the shrink is in layout or cancelled.
+the shrink reaches layout and returns `landed()`, called once the shrink is in
+layout or cancelled. Its caller is the fold clock (collapsible's `startFold`):
+every fold declares whether it `closes`, and a closing one holds its box's
+scroller — a nested box folding away (`FoldMotion` / `CollapsibleContent`: a
+DataView date section collapsed at the end of Mail's Inbox) and a flat list's
+rows (row-fold) alike. Before, only row-fold called it, so a section collapse
+clamped (header 48 → 860 px). The document's own scroller holds nothing (the
+marker would be a child of `<html>`); every app pane scrolls inside the page.
 Meanwhile and after, the scroller's end is kept at least at its **floor** —
 where the viewport's bottom was — so the rows below move up into the
 leaver's place and an empty space is left at the end.
@@ -71,7 +77,24 @@ leaver's place and an empty space is left at the end.
 - The marker goes once every shrink has landed and the content alone reaches
   past the floor — at landing (a shrink far from the end holds nothing past
   its fold), or at the scroll that brings the floor above the content's end.
+- **The line a shrink hangs from stays on screen (`anchor`).** In the flow
+  it never moves (the end is held); a PINNED one does: a section's sticky
+  header whose own section folds away is carried off with its section's end
+  (Mail's Inbox, "Earlier this year" collapsed at the end: 48 → −2060 px,
+  the screen left empty). While a shrink with an anchor lands, a frame
+  callback (after the frame's animations, before paint) scrolls the
+  scroller by however far the anchor moved, and `landed()` corrects once
+  more for the last frame; scrolling up lowers the floor with it, so the
+  empty space below the header is the viewport's bottom. The fold clock
+  passes it: `FoldMotion` the element before its box (its trigger, a
+  section's header), row-fold the nearest row before the first hidden one
+  that stays (a table group's header, a tree node, the row above a Done).
+  An anchor off screen when the hold is taken is ignored.
 - Shrinks landing one after another (two quick Dones) hold until the last.
+- **At the top nothing is held**: an offset of 0 cannot clamp, so a hold
+  asked there is a no-op (most folds — sidebars, popovers, short pages), and
+  a held end is let go when the reader scrolls back to the top, even if the
+  content never reaches past the floor again (a short list).
 - A stick-to-bottom follower (`data-scroll-follows`) holds nothing: it pins
   its own bottom.
 
@@ -373,6 +396,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `EdgeScrollSurface`
     - `FindScrollParentOptions`
     - `GlideScrollOptions`
+    - `HoldScrollRoomOptions`
     - `JumpToBottomButtonProps`
     - `JumpToBottomView`
     - `KeepAnchorAcrossProps`

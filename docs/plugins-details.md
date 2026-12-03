@@ -55924,6 +55924,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/motion.prefersReducedMotion`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.SingleLineProvider`
+          - `primitives/dom/auto-scroll.findScrollParent`
+          - `primitives/dom/auto-scroll.holdScrollRoom`
+          - `primitives/dom/auto-scroll.ScrollParentUnknownError`
+          - `primitives/dom/auto-scroll.ScrollRoomHold`
           - `primitives/kept-state.defineKept`
           - `primitives/kept-state.useKept`
           - `primitives/latest-ref.useLatestRef`
@@ -59737,6 +59741,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `EdgeScrollSurface`
               - `FindScrollParentOptions`
               - `GlideScrollOptions`
+              - `HoldScrollRoomOptions`
               - `JumpToBottomButtonProps`
               - `JumpToBottomView`
               - `KeepAnchorAcrossProps`
@@ -65678,8 +65683,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `primitives/collapsible.startFold`
               - `primitives/css/motion.prefersReducedMotion`
-              - `primitives/dom/auto-scroll.findScrollParent`
-              - `primitives/dom/auto-scroll.holdScrollRoom`
             - Exports (types):
               - `RowFold`
               - `RowFoldHostProps`

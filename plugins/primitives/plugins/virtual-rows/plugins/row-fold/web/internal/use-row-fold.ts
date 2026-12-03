@@ -3,10 +3,6 @@ import { foldTiming } from "@plugins/primitives/plugins/collapsible/core";
 import { startFold } from "@plugins/primitives/plugins/collapsible/web";
 import { prefersReducedMotion } from "@plugins/primitives/plugins/css/plugins/motion/web";
 import {
-  findScrollParent,
-  holdScrollRoom,
-} from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
-import {
   awaitedReveal,
   detectContinuation,
   detectDeparture,
@@ -170,68 +166,71 @@ export function useRowFold<T>({
     // Pin the first frame now (before paint); start the tween next frame,
     // measured there — after whatever the commit mounted has laid out.
     pinned.pin(plan(), hostEl, followFrame);
-    // Rows folding away leave the content shorter: at the end of the
-    // scroller that room is held below, so the rows above stay where they
-    // are on screen and the rows below move up into the leavers' place — the
-    // next row lands under the pointer (a row marked done at the bottom of a
-    // list used to pull the whole list down by its height).
-    const room =
-      disclosure.hidden.length > 0
-        ? holdScrollRoom(findScrollParent(hostEl))
-        : null;
-    const cancelStart = startFold((start) => {
-      pinned.release();
-      const { rows: motions, follow } = plan();
-      // How far the fold travels: the rows below a run move by its height.
-      const distance = Math.max(
-        0,
-        Math.abs(follow.to - follow.from),
-        ...motions.map(({ from, to }) => Math.abs(to.y - from.y)),
-      );
-      const { duration, easing } = foldTiming({
-        // A toggle that only reveals is an opening; one that hides anything
-        // folds away on the closing curve.
-        opening: disclosure.hidden.length === 0,
-        distance,
-      });
-      const timing: KeyframeAnimationOptions = {
-        duration,
-        easing,
-        // Held at both ends until this fold is over: before its start time
-        // a frame paints the first keyframe, and a hidden row's last frame
-        // (folded away, the rows below slid up) holds until the commit that
-        // drops it — which cancels it in the same frame.
-        fill: "both",
-      };
-      for (const { el, from, to } of motions) {
-        const anim = el.animate([rowKeyframe(from), rowKeyframe(to)], timing);
-        anim.startTime = start;
-        running.push(anim);
-      }
-      // What follows the host slides with the rows: its box shrinks as the
-      // hidden runs fold away and grows as the revealed ones open, in layout
-      // (a later section is no row of this host, so nothing else moves it).
-      if (follow.from !== follow.to) {
-        const anim = hostEl.animate(
-          [followFrame(follow.from), followFrame(follow.to)],
-          timing,
+    // Rows folding away leave the content shorter: the fold clock holds the
+    // scroller's end through it (`startFold` — `closes`), so the rows above
+    // stay where they are on screen and the rows below move up into the
+    // leavers' place — the next row lands under the pointer.
+    const run = startFold(
+      hostEl,
+      {
+        closes: disclosure.hidden.length > 0,
+        // The line the hidden rows hang from, kept on screen: a table
+        // group's pinned header folding its rows away under it.
+        anchor: hangsFrom(hostEl, hiddenKeys),
+      },
+      (start) => {
+        pinned.release();
+        const { rows: motions, follow } = plan();
+        // How far the fold travels: the rows below a run move by its height.
+        const distance = Math.max(
+          0,
+          Math.abs(follow.to - follow.from),
+          ...motions.map(({ from, to }) => Math.abs(to.y - from.y)),
         );
-        anim.startTime = start;
-        running.push(anim);
-      }
-      // The fold's own clock, on the host — which outlives any row a window
-      // scrolls away mid-fold.
-      const clock = hostEl.animate([], { duration });
-      clock.startTime = start;
-      running.push(clock);
-      clock.onfinish = () =>
-        setDisclosure((current) => (current === disclosure ? null : current));
-    });
+        const { duration, easing } = foldTiming({
+          // A toggle that only reveals is an opening; one that hides anything
+          // folds away on the closing curve.
+          opening: disclosure.hidden.length === 0,
+          distance,
+        });
+        const timing: KeyframeAnimationOptions = {
+          duration,
+          easing,
+          // Held at both ends until this fold is over: before its start time
+          // a frame paints the first keyframe, and a hidden row's last frame
+          // (folded away, the rows below slid up) holds until the commit that
+          // drops it — which cancels it in the same frame.
+          fill: "both",
+        };
+        for (const { el, from, to } of motions) {
+          const anim = el.animate([rowKeyframe(from), rowKeyframe(to)], timing);
+          anim.startTime = start;
+          running.push(anim);
+        }
+        // What follows the host slides with the rows: its box shrinks as the
+        // hidden runs fold away and grows as the revealed ones open, in layout
+        // (a later section is no row of this host, so nothing else moves it).
+        if (follow.from !== follow.to) {
+          const anim = hostEl.animate(
+            [followFrame(follow.from), followFrame(follow.to)],
+            timing,
+          );
+          anim.startTime = start;
+          running.push(anim);
+        }
+        // The fold's own clock, on the host — which outlives any row a window
+        // scrolls away mid-fold.
+        const clock = hostEl.animate([], { duration });
+        clock.startTime = start;
+        running.push(clock);
+        clock.onfinish = () =>
+          setDisclosure((current) => (current === disclosure ? null : current));
+      },
+    );
     return () => {
-      cancelStart();
+      run.end();
       for (const anim of running) anim.cancel();
       pinned.release();
-      room?.landed();
     };
   }, [disclosure, hiddenKeys, hostId]);
 
@@ -338,6 +337,31 @@ function foldStep<T>({
 }
 
 const NO_STAND_INS = (): boolean => false;
+
+/**
+ * The row the first hidden run hangs from: the nearest row before it (in
+ * the host's one column) that is not folding away itself — a group's
+ * header, a tree node, or, for a row leaving, the row above it. Null when
+ * nothing hides or the first hidden row is not drawn (a window).
+ */
+function hangsFrom(
+  hostEl: HTMLElement,
+  hiddenKeys: ReadonlySet<string>,
+): Element | null {
+  if (hiddenKeys.size === 0) return null;
+  for (const row of hostEl.children) {
+    const key = row.getAttribute("data-row-fold");
+    if (key === null || !hiddenKeys.has(key)) continue;
+    let prev = row.previousElementSibling;
+    while (prev !== null) {
+      const prevKey = prev.getAttribute("data-row-fold");
+      if (prevKey !== null && !hiddenKeys.has(prevKey)) return prev;
+      prev = prev.previousElementSibling;
+    }
+    return null;
+  }
+  return null;
+}
 
 function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   if (a === b) return true;

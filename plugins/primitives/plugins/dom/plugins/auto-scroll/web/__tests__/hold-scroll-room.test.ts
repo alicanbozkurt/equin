@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { holdScrollRoom } from "../hold-scroll-room";
 
 /**
@@ -38,7 +38,9 @@ function fakeScroller(content: number, viewport: number, scrollTop: number) {
         el.dispatchEvent(new Event("scroll"));
       },
     },
-    getBoundingClientRect: { value: () => DOMRect.fromRect({ y: 0 }) },
+    getBoundingClientRect: {
+      value: () => DOMRect.fromRect({ y: 0, height: viewport }),
+    },
   });
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
     if (this.dataset.scrollRoom === undefined) return realRect.call(this);
@@ -115,6 +117,62 @@ describe("holdScrollRoom", () => {
     el.append(document.createElement("section"));
     holdScrollRoom(el);
     expect(el.firstElementChild?.hasAttribute("data-scroll-room")).toBe(true);
+  });
+
+  it("holds nothing at the top: there is no offset to clamp", () => {
+    const { el, layout, heldEnd } = fakeScroller(1000, 400, 0);
+    const hold = holdScrollRoom(el);
+    expect(heldEnd()).toBe(null);
+    layout.content = 300;
+    hold.landed();
+    expect(heldEnd()).toBe(null);
+  });
+
+  it("lets go once the reader is back at the top, whatever the content", () => {
+    // A short list in a pane: the content never reaches past the floor again.
+    const { el, layout, heldEnd } = fakeScroller(500, 400, 100);
+    const hold = holdScrollRoom(el);
+    layout.content = 200;
+    hold.landed();
+    expect(heldEnd()).toBe(500);
+    el.scrollTop = 0;
+    expect(heldEnd()).toBe(null);
+  });
+
+  it("keeps a pinned anchor where it was on screen while the shrink lands", () => {
+    // A section's sticky header at 48 px, its own section folding away under
+    // it: the header is carried off with the section's end unless the
+    // scroller follows it back, frame by frame.
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    const { el, layout, heldEnd } = fakeScroller(4000, 900, 3100);
+    const header = document.createElement("header");
+    el.append(header);
+    let headerTop = 48;
+    const fakeRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this === header)
+        return DOMRect.fromRect({ y: headerTop, height: 40 });
+      return fakeRect.call(this);
+    };
+    const hold = holdScrollRoom(el, { anchor: header });
+    // Mid-fold: the section's end carried the header up by 1000 px.
+    layout.content = 3000;
+    headerTop = -952;
+    frames.shift()!(0);
+    expect(el.scrollTop).toBe(2100);
+    // The fold's last frame, laid out before any frame callback after it.
+    layout.content = 1000;
+    headerTop = -900;
+    hold.landed();
+    expect(el.scrollTop).toBe(1152);
+    // The empty space below is the viewport's bottom, given back on scroll.
+    expect(heldEnd()).toBe(2052);
+    vi.restoreAllMocks();
   });
 
   it("never holds a stick-to-bottom follower's end", () => {

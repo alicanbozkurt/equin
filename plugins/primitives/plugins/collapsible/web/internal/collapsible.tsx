@@ -403,6 +403,9 @@ function useFoldMotion(
       anim.startTime = startTime;
       running.current = { anim, el };
       anim.onfinish = () => {
+        // In layout at its far end: a fold-away's room is the scroller's
+        // own from here (or given back, `startFold`).
+        run.end();
         if (!motion.opening) {
           // Stays `running`: a reopen landing before the unmount must cancel
           // this held frame, and starts from it (height 0).
@@ -420,17 +423,28 @@ function useFoldMotion(
 
     // No motion wanted: nothing to protect from a slow commit, and pinning
     // would paint one empty frame for nothing.
-    if (prefersReducedMotion()) {
-      start(true, performance.now());
-      return;
+    const reduced = prefersReducedMotion();
+    if (!reduced) {
+      // Pin the first frame now (before paint), start the tween next frame.
+      el.style.maxHeight = `${from.height}px`;
+      el.style.opacity = String(from.opacity);
+      pinned.current = true;
     }
-    // Pin the first frame now (before paint), start the tween next frame.
-    el.style.maxHeight = `${from.height}px`;
-    el.style.opacity = String(from.opacity);
-    pinned.current = true;
-    // A flip before the start re-runs this from the pinned frame; an unmount
+    // A fold-away holds the scroller's end while it lands (`startFold`). A
+    // flip before the end re-runs this from the in-flight frame; an unmount
     // drops the box with it.
-    return startFold((startTime) => start(false, startTime));
+    const run = startFold(
+      el,
+      {
+        closes: !motion.opening,
+        // The line the fold hangs from: its trigger, a section's header —
+        // the element the box follows.
+        anchor: el.previousElementSibling,
+        immediate: reduced,
+      },
+      (startTime) => start(reduced, startTime),
+    );
+    return run.end;
   }, [motion, onOpenedRef, onClosedRef]);
 
   return { ref, present };

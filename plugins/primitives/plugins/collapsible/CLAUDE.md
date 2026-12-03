@@ -121,8 +121,17 @@ stamp taken before that work — so a tween started in the commit had already
 elapsed by first paint and the content snapped open. The commit therefore only
 pins the box at its first frame; the tween starts on the next animation frame,
 measures the natural height there, and sets its `startTime` to
-`performance.now()`. That clock is `startFold` (web), shared with
-`virtual-rows/row-fold`, so every fold starts the same way.
+`performance.now()`. That clock is `startFold(box, { closes }, start)` (web),
+shared with `virtual-rows/row-fold`, so every fold starts the same way — and
+every fold that `closes` holds its scroller's end until its `end()`
+(auto-scroll's `holdScrollRoom`): content folding away at the end of a
+scroller leaves an empty space there instead of clamping the offset and
+pulling everything on screen down. A fold cannot be started without saying
+whether it closes, so no fold primitive can forget the hold. `FoldMotion`
+ends the run when its tween finishes (or is interrupted or unmounted), and
+passes the element before its box (its trigger, a section's header) as the
+`anchor` kept on screen — a pinned header stays put while its section folds
+away under it.
 
 An unfold does not wait for its mount when the pointer rested on the trigger
 first (or focus is on it). The trigger bags (`triggerProps` /
@@ -174,6 +183,10 @@ the scroll plugin's CLAUDE.md and the `css:no-unanchored-has` check).
     - `primitives/css/motion.prefersReducedMotion`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.SingleLineProvider`
+    - `primitives/dom/auto-scroll.findScrollParent`
+    - `primitives/dom/auto-scroll.holdScrollRoom`
+    - `primitives/dom/auto-scroll.ScrollParentUnknownError`
+    - `primitives/dom/auto-scroll.ScrollRoomHold`
     - `primitives/kept-state.defineKept`
     - `primitives/kept-state.useKept`
     - `primitives/latest-ref.useLatestRef`

@@ -37,16 +37,38 @@ import { SCROLLER_FOLLOWS_ATTR } from "./scroller-marks";
 interface Held {
   /** Where the scroller's end must stay at least (scroll coordinates). */
   floor: number;
-  /** Shrinks announced and not landed yet. */
-  pending: Set<object>;
+  /** Shrinks announced and not landed yet, each with the element it keeps
+   *  on screen (null: none). */
+  pending: Map<object, Anchor | null>;
+  /** The frame keeping the anchors, while any shrink has one. */
+  frame: number | null;
   marker: HTMLElement;
   /** The marker's current offset from its place in the flow, px. */
   offset: number;
   onScroll: () => void;
 }
 
+/** An element kept at its on-screen top while a shrink lands. */
+interface Anchor {
+  el: Element;
+  top: number;
+}
+
 const held = new WeakMap<HTMLElement, Held>();
 
+export interface HoldScrollRoomOptions {
+  /**
+   * The element the shrink hangs from (a collapsed section's header, a
+   * fold's trigger), kept where it is on screen until the shrink lands. In
+   * the flow it never moves (the end is held); it matters when it is PINNED
+   * (sticky): a pinned header whose own section folds away is carried off
+   * with its section's end — measured on Mail's Inbox, from 48 px to
+   * -2060 px, the screen left empty. So while the shrink lands the scroller
+   * follows it, frame by frame, back to where it was on screen. Ignored when
+   * it is not on screen as the hold is taken.
+   */
+  anchor?: Element | null;
+}
 export interface ScrollRoomHold {
   /**
    * The announced shrink has landed in layout (the rows are gone), or will
@@ -61,11 +83,28 @@ export interface ScrollRoomHold {
  * Call it before the shrink reaches layout — the end is held at once — and
  * call `landed()` once it has.
  */
-export function holdScrollRoom(scroller: HTMLElement): ScrollRoomHold {
+export function holdScrollRoom(
+  scroller: HTMLElement,
+  { anchor = null }: HoldScrollRoomOptions = {},
+): ScrollRoomHold {
   // A stick-to-bottom follower pins its own bottom: holding its end would
   // only push its bottom away.
   if (scroller.hasAttribute(SCROLLER_FOLLOWS_ATTR)) return NOTHING_HELD;
+  // The document's own scroller holds nothing: the marker would be a child
+  // of <html>, measured against a box that scrolls itself. Every fold calls
+  // this now (the fold clock), so a fold in a page the document scrolls (a
+  // popover's body, a static page) must not reach it. A gap, not a flaw:
+  // the app's panes all scroll inside the page.
+  if (
+    scroller === document.documentElement ||
+    scroller === document.scrollingElement ||
+    scroller === document.body
+  )
+    return NOTHING_HELD;
   let state = held.get(scroller);
+  // At the top there is no offset to clamp: a shrink moves nothing on screen.
+  // (Most folds — a sidebar, a popover, a short page — are here.)
+  if (state === undefined && scroller.scrollTop <= 0) return NOTHING_HELD;
   if (state === undefined) {
     const style = getComputedStyle(scroller);
     // No flaw: a grid scroller would give the marker a cell of its own,
@@ -90,7 +129,8 @@ export function holdScrollRoom(scroller: HTMLElement): ScrollRoomHold {
     scroller.prepend(marker);
     state = {
       floor: scroller.scrollTop + scroller.clientHeight,
-      pending: new Set(),
+      pending: new Map(),
+      frame: null,
       marker,
       offset: 0,
       onScroll: () => update(scroller),
@@ -99,18 +139,71 @@ export function holdScrollRoom(scroller: HTMLElement): ScrollRoomHold {
     scroller.addEventListener("scroll", state.onScroll, { passive: true });
   }
   const shrink = {};
-  state.pending.add(shrink);
+  state.pending.set(shrink, anchorOnScreen(scroller, anchor));
   update(scroller);
+  keepAnchors(scroller);
   return {
     landed: () => {
       const current = held.get(scroller);
-      if (current === undefined || !current.pending.delete(shrink)) return;
+      if (current === undefined || !current.pending.has(shrink)) return;
+      // Its last frame (the fold's end) is laid out by now, and may not have
+      // had a frame callback after it: put the anchor back once more.
+      const last = current.pending.get(shrink);
+      current.pending.delete(shrink);
+      if (last && last.el.isConnected) {
+        const moved = last.el.getBoundingClientRect().top - last.top;
+        if (Math.abs(moved) >= 0.5) scroller.scrollTop += moved;
+      }
       update(scroller);
     },
   };
 }
 
 const NOTHING_HELD: ScrollRoomHold = { landed: () => undefined };
+
+function anchorOnScreen(
+  scroller: HTMLElement,
+  anchor: Element | null,
+): Anchor | null {
+  if (anchor === null) return null;
+  const box = scroller.getBoundingClientRect();
+  const { top, bottom } = anchor.getBoundingClientRect();
+  if (bottom <= box.top || top >= box.bottom) return null;
+  return { el: anchor, top };
+}
+
+/**
+ * While a landing shrink has an anchor, put it back where it was on screen
+ * every frame: the shrink is animated (a fold's tween), and a pinned anchor
+ * moves with it. A frame callback runs after the frame's animations are
+ * updated and before it paints, so no frame shows it carried off. Stops
+ * once no landing shrink has one.
+ */
+function keepAnchors(scroller: HTMLElement): void {
+  const state = held.get(scroller);
+  if (state === undefined || state.frame !== null) return;
+  const anchors = () =>
+    [...state.pending.values()].filter((a): a is Anchor => a !== null);
+  if (anchors().length === 0) return;
+  const step = () => {
+    state.frame = null;
+    if (held.get(scroller) !== state) return;
+    const live = anchors();
+    if (live.length === 0) return;
+    // The first anchor decides: two shrinks landing at once in one
+    // scroller hang from the same place, or the later one's is below.
+    const { el, top } = live[0]!;
+    if (el.isConnected) {
+      const moved = el.getBoundingClientRect().top - top;
+      if (Math.abs(moved) >= 0.5) {
+        scroller.scrollTop += moved;
+        update(scroller);
+      }
+    }
+    if (held.get(scroller) === state) state.frame = requestAnimationFrame(step);
+  };
+  state.frame = requestAnimationFrame(step);
+}
 
 /**
  * Move the floor up to the viewport's bottom if the reader scrolled up, put
@@ -128,9 +221,14 @@ function update(scroller: HTMLElement): void {
     state.offset = offset;
     state.marker.style.top = `${offset}px`;
   }
-  // The content alone reaches past the floor (the scroll height is not the
-  // marker's), and nothing is still landing: let go.
-  if (state.pending.size === 0 && scroller.scrollHeight > state.floor + 1) {
+  // Nothing is still landing, and the content alone reaches past the floor
+  // (the scroll height is not the marker's) or the reader is back at the top
+  // (no offset left to clamp): let go.
+  if (
+    state.pending.size === 0 &&
+    (scroller.scrollHeight > state.floor + 1 || scroller.scrollTop <= 0)
+  ) {
+    if (state.frame !== null) cancelAnimationFrame(state.frame);
     state.marker.remove();
     scroller.removeEventListener("scroll", state.onScroll);
     held.delete(scroller);
