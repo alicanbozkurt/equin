@@ -32,6 +32,7 @@ import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
+import { splitHeadline } from "./headline";
 
 /** The body's clamp: about five lines of prose before "Full message". */
 const BODY_COLLAPSED_PX = 100;
@@ -69,13 +70,17 @@ const TYPE_VARIANT: Record<string, BadgeVariant> = {
 
 /**
  * One commit's message as the head of its pane: the Conventional Commit type
- * and scopes as chips, the subject (wrapping, never truncated), a meta row
- * (author and co-authors, relative date with the absolute one on hover), the
- * body as prose clamped behind "Full message", and the provenance trailers as
- * chips. The sha is the pane title's (with its copy button), not repeated here.
+ * and scopes as chips, the subject's first sentence as the heading (wrapping,
+ * never truncated), a meta row (author and co-authors, relative date with the
+ * absolute one on hover), the rest of the subject and the body as prose
+ * clamped behind "Full message", and the provenance trailers as chips. The sha is the pane title's (with its copy button), not repeated here.
  */
 export function CommitMessage({ commit }: { commit: CommitDetail }) {
   const subject = parseConventionalSubject(commit.subject);
+  // A subject carrying a whole message heads with its first sentence; the
+  // rest leads the body, behind "Full message" with it.
+  const { headline, rest } = splitHeadline(subject.description);
+  const body = [rest, commit.body].filter((p) => p !== "").join("\n\n");
   const provenance = PROVENANCE.flatMap((p) => {
     const value = commitTrailer(commit, p.key);
     return value === null ? [] : [{ ...p, value }];
@@ -106,17 +111,17 @@ export function CommitMessage({ commit }: { commit: CommitDetail }) {
             </Cluster>
           )}
           <Text as="h1" variant="heading" className="text-pretty">
-            {subject.description}
+            {headline}
           </Text>
         </Stack>
         <CommitMeta commit={commit} />
-        {commit.body !== "" && (
+        {body !== "" && (
           <Expandable
             collapsedHeight={BODY_COLLAPSED_PX}
             labels={{ more: "Full message", less: "Show less" }}
           >
             <Text as="div" variant="label" tone="subtle">
-              <Markdown>{commit.body}</Markdown>
+              <Markdown>{body}</Markdown>
             </Text>
           </Expandable>
         )}
