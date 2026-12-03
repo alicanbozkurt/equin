@@ -48,10 +48,10 @@ import {
   type ColumnBox,
   type RowLayout,
   type ZoomState,
+  leafAlone,
 } from "../layout";
 import { Column } from "./column";
 import { COLUMN_ATTR, ColumnMotion } from "./column-motion";
-import { OverlaidPane, type Overlaid } from "./overlaid-pane";
 
 const revealBoundary = { [REVEAL_BOUNDARY_ATTR]: "" };
 
@@ -176,22 +176,9 @@ function MillerRow({
   const collapsed = useCollapsedColumns();
   const [zoomState, setZoom] = useColumnZoom();
 
-  const allPanes = match.panes;
-  // The leaf drawn over the column before it, below its pane's
-  // `overlayBelow` (the row width alone decides, like how many columns show):
-  // the columns are the rest, laid out as if it were not there.
-  const overlaid = useMemo(
-    () => overlaidLeaf(allPanes, rowWidth),
-    [allPanes, rowWidth],
-  );
-  const panes = useMemo(
-    () => (overlaid === null ? allPanes : allPanes.slice(0, -1)),
-    [allPanes, overlaid],
-  );
+  const panes = match.panes;
   const ids = useMemo(() => panes.map((e) => e.uuid), [panes]);
-  // The route is every pane, the overlaid one included: opening or closing
-  // it is a route change (it ends a zoom) even where no column moves.
-  const route = routeKey(allPanes.map((e) => e.uuid));
+  const route = routeKey(ids);
   const zoomed = effectiveZoom(zoomState, route, ids);
   const balanced = useMemo(
     () =>
@@ -224,6 +211,10 @@ function MillerRow({
         : dragLayout(drag.start, drag.id, drag.startWidth + drag.dx, rowWidth),
     [drag, balanced, rowWidth],
   );
+  // The leaf alone on screen (a row too narrow for two columns): it leads
+  // with Back, like a pane the full-pane layout paints. Read off the balanced
+  // row, so a divider drag never flips it.
+  const alone = leafAlone(balanced, rowWidth);
 
   // A motion is a change of what the row shows — its route, the zoom, which
   // columns are bars — and the re-fit at the end of a drag. The drag itself
@@ -471,7 +462,7 @@ function MillerRow({
                   <UiRegion
                     kind="pane"
                     id={entry.pane.id}
-                    label={`column ${i + 1} of ${allPanes.length}`}
+                    label={`column ${i + 1} of ${panes.length}`}
                     pluginId={paneOwnerFor(entry.pane)}
                   >
                     {/* Per-column boundary: a crash inside one pane is
@@ -487,7 +478,10 @@ function MillerRow({
                         box={box}
                         moving={moving}
                         fadeIn={fadeIn}
-                        isFirst={i === 0}
+                        // Drawn alone, the leaf is the surface's start: the
+                        // first column is off screen.
+                        isFirst={i === 0 && !alone}
+                        alone={isLast && alone}
                         isLast={isLast}
                         zoomed={zoomed === entry.uuid}
                         zoomActive={zoomed !== null}
@@ -507,11 +501,6 @@ function MillerRow({
                         dragHandleProps={
                           canReorder ? state.handleProps : undefined
                         }
-                        overlay={
-                          isLast && overlaid !== null ? (
-                            <OverlaidPane overlaid={overlaid} />
-                          ) : undefined
-                        }
                       />
                     </PluginErrorBoundary>
                   </UiRegion>
@@ -523,20 +512,4 @@ function MillerRow({
       </SortableList>
     </ColumnMotion>
   );
-}
-
-/**
- * The route's leaf, when it is drawn over the column before it: its pane
- * declares `chrome.overlayBelow`, the row is narrower than that, and it has a
- * column to cover. Else `null` — every pane a column.
- */
-function overlaidLeaf(
-  panes: readonly Match["panes"][number][],
-  rowWidth: number,
-): Overlaid | null {
-  const leaf = panes.at(-1);
-  if (leaf === undefined || panes.length < 2) return null;
-  const below = leaf.pane.chrome.overlayBelow;
-  if (below === null || rowWidth >= below) return null;
-  return { entry: leaf, index: panes.length - 1, count: panes.length };
 }

@@ -6,22 +6,15 @@ import {
   ViewList,
 } from "@plugins/primitives/plugins/data-view/plugins/view-core/web";
 import type { DataViewContribution } from "../slots";
+import { Loading } from "@plugins/primitives/plugins/loading/web";
+import type { DataViewId } from "../../core";
+import type { ReadyViewModel } from "../internal/use-data-view-model";
 import { useDataViewControls } from "./controls/controls-context";
+import { useDataViewViews } from "./data-view-views";
 import { useViewRowCounts } from "../internal/use-view-row-counts";
 
-/**
- * The surface's views as a vertical list, for its `aside` (a sidebar of saved
- * filters): icon, name, row count (`useViewRowCounts`), dirty dot, a ⋯ menu
- * (Rename / Duplicate / Delete — none on the home view), drag to reorder (the
- * home view pinned first), and a trailing "+ {newLabel}" row (none without a
- * `newLabel`: a second list of some views, a sidebar's section). Reads everything
- * from the controls context, so it renders inside the DataView (`aside`,
- * `asideEnd`, the band) — typically beside `switcherForm="none"`.
- *
- * `onNew` defaults to adding a view of the active view's type (it becomes the
- * active view).
- */
-export function DataViewViewList(props: {
+/** What a view list lists and how — the same wherever it is drawn. */
+interface ViewListOptions {
   newLabel?: string;
   onNew?: () => void;
   /**
@@ -29,12 +22,6 @@ export function DataViewViewList(props: {
    * views elsewhere (a tree of label views below the list) lists the rest.
    */
   include?: (instance: { id: string; locked: boolean }) => boolean;
-  /**
-   * The count after each view's name, when the surface knows it better than
-   * the rows in memory do (a mailbox's unread count from its provider) —
-   * `undefined` for a view draws none. Default `useViewRowCounts`.
-   */
-  countFor?: (id: string) => number | undefined;
   /**
    * The views tucked behind a disclosure the surface draws (a sidebar's
    * "More"), and whether it is open. A tucked view is always listed after
@@ -46,11 +33,86 @@ export function DataViewViewList(props: {
     has: (instance: { id: string; locked: boolean }) => boolean;
     open: boolean;
   };
-}): ReactNode {
-  const { newLabel, onNew, include, tucked } = props;
+}
+
+/** The count after each view's name — `undefined` for a view draws none. */
+type CountFor = (id: string) => number | undefined;
+
+/**
+ * The surface's views as a vertical list (a sidebar of saved filters): icon,
+ * name, count, dirty dot, a ⋯ menu (Rename / Duplicate / Delete — none on the
+ * home view), drag to reorder (the home view pinned first), and a trailing
+ * "+ {newLabel}" row (none without a `newLabel`: a second list of some views,
+ * a sidebar's section).
+ *
+ * Two places, one list:
+ * - **Inside the DataView** (`aside`, `asideEnd`, the band — typically beside
+ *   `switcherForm="none"`): reads the controls context; `countFor` defaults
+ *   to `useViewRowCounts` (each view's filter over the rows in memory).
+ * - **Outside it** (`surface`: an app shell's sidebar beside the pane drawing
+ *   the list): reads the views a `DataViewViews` above holds for `surface`.
+ *   No rows are in reach there, so the surface says its own counts
+ *   (`countFor`, required); loading rows while the views are not known.
+ *
+ * `onNew` defaults to adding a view of the active view's type (it becomes the
+ * active view).
+ */
+export function DataViewViewList(
+  props: ViewListOptions &
+    (
+      | {
+          surface?: undefined;
+          /** The surface's own count per view (a mailbox's unread count from
+           *  its provider), in place of `useViewRowCounts`. */
+          countFor?: CountFor;
+        }
+      | { surface: DataViewId; countFor: CountFor }
+    ),
+): ReactNode {
+  if (props.surface !== undefined) {
+    return <ProvidedViewList {...props} surface={props.surface} />;
+  }
+  return <ControlsViewList {...props} />;
+}
+
+function ControlsViewList(
+  props: ViewListOptions & { countFor?: CountFor },
+): ReactNode {
   const { viewModel, activeViewId } = useDataViewControls();
   const rowCounts = useViewRowCounts();
-  const countFor = props.countFor ?? rowCounts;
+  return (
+    <ViewListOf
+      {...props}
+      viewModel={viewModel}
+      activeViewId={activeViewId}
+      countFor={props.countFor ?? rowCounts}
+    />
+  );
+}
+
+function ProvidedViewList(
+  props: ViewListOptions & { surface: DataViewId; countFor: CountFor },
+): ReactNode {
+  const viewModel = useDataViewViews(props.surface);
+  if (!viewModel.ready) return <Loading variant="rows" count={4} />;
+  return (
+    <ViewListOf
+      {...props}
+      viewModel={viewModel}
+      activeViewId={viewModel.activeId}
+    />
+  );
+}
+
+function ViewListOf(
+  props: ViewListOptions & {
+    viewModel: ReadyViewModel;
+    activeViewId: string;
+    countFor: CountFor;
+  },
+): ReactNode {
+  const { newLabel, onNew, include, tucked, viewModel, activeViewId } = props;
+  const countFor = props.countFor;
   const instances = useMemo(() => {
     const listed =
       include === undefined

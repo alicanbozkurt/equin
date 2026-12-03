@@ -232,6 +232,26 @@ export function scrollTarget(
   return restore === undefined ? end : Math.min(end, Math.max(0, restore));
 }
 
+/**
+ * Whether the row draws its leaf ALONE: unzoomed, with columns before it, and
+ * the leaf as wide as the row — so at the row's end (`scrollTarget`) every
+ * column before it is off screen (a row narrower than two columns at
+ * {@link PAIR_MIN}). The leaf is then painted the way the full-pane layout
+ * paints a pane: its way out is Back to the column before it, and it is the
+ * surface's start (it hosts the sidebar toggle).
+ */
+export function leafAlone(layout: RowLayout, rowWidth: number): boolean {
+  const leaf = layout.columns.at(-1);
+  return (
+    rowWidth > 0 &&
+    layout.zoomed === null &&
+    layout.columns.length >= 2 &&
+    leaf !== undefined &&
+    !leaf.bar &&
+    leaf.width >= rowWidth - 0.5
+  );
+}
+
 /** What identifies a route for zoom: its pane instances, in order. */
 export function routeKey(ids: readonly string[]): string {
   return ids.join("|");

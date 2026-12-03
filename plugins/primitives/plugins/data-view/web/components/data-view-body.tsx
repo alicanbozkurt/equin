@@ -15,6 +15,7 @@ import { renderIsolated } from "@plugins/primitives/plugins/slot-render/web";
 import {
   TopChromeTaken,
   useReservesFloatingBar,
+  useSurfaceLead,
 } from "@plugins/primitives/plugins/pane/web";
 import { useAppliedQuery } from "../internal/use-applied-query";
 import { setPrimarySort } from "../internal/sort-cycle";
@@ -481,6 +482,9 @@ function DataViewBodyInner<TRow>(
   // Whether the band is the surface's top bar (a headerless pane's first bar
   // at the surface's end) — read above the surface's own TopChromeTaken.
   const reservesFloatingBar = useReservesFloatingBar();
+  // The surface's leading control (the sidebar toggle) when the band is the
+  // surface's top bar at its start — read there too, for the same reason.
+  const surfaceLead = useSurfaceLead();
   // The surface's placement say, one stable object per change of its CONTENT:
   // a surface may spell `place` / `emphasis` inline, and a fresh literal per
   // render must not rebuild every view's placement (and every memoized row).
@@ -2273,6 +2277,7 @@ function DataViewBodyInner<TRow>(
                   : { onSearchSubmit: search.onSubmit })}
                 asideInset={asideInset}
                 reservesFloatingBar={reservesFloatingBar}
+                surfaceLead={surfaceLead}
                 measured={chrome.measure !== undefined}
               />
             )}

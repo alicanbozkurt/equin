@@ -140,6 +140,11 @@ export const taskDetailPane = Pane.define({
 `;view.<surface>` (index pane included), or `null` outside a pane / where no
 address can hold it.
 
+- `indexPane.useIndexViewParam(surface)` — the same binding for an app's
+  INDEX pane, read and written from anywhere in its surface (an app sidebar
+  listing the views the index pane draws: data-view's `DataViewViews`). A
+  tsc error on any other pane (`NotAnIndexPane`): only the index pane's
+  address rides the base path, whatever the route holds.
 - `set` **replaces** the history entry (a view switch is not a navigation).
 - `set(undefined)` removes the key.
 - DataView binds it automatically (data-view CLAUDE.md, "Addressable views").
@@ -1131,6 +1136,7 @@ out of the way: **what it opens takes its column**.
     - `LocationChange`
     - `MatchEntry`
     - `MissingParamRoute`
+    - `NotAnIndexPane`
     - `OpenColumnsOpts`
     - `OpenPaneFn`
     - `PaneChromeConfig`
@@ -1158,6 +1164,7 @@ out of the way: **what it opens takes its column**.
     - `PaneTitleHook`
     - `PaneTitleSpec`
     - `PaneToggleOpts`
+    - `PaneViewParam`
     - `ParsedRoute`
     - `PromoteAction`
     - `RelativeSpelling`
@@ -1242,6 +1249,7 @@ out of the way: **what it opens takes its column**.
     - `useRoute`
     - `useRouteState`
     - `useSurfaceAppId`
+    - `useSurfaceLead`
     - `useSyncPaneRegistry`
     - `validRestoredRoute`
 - Cross-plugin:

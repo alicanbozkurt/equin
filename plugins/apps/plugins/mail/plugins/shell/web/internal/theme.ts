@@ -135,9 +135,11 @@ const density = densityGroup.fragment(
   }),
 );
 
-/** The sidebar's rows (`.nav`): 32px, the glyph 20px in, 12px to its name. */
+/** The sidebar's rows (`.nav`): 32px, the glyph 20px in, 12px to its name;
+ *  the sidebar the prototype's 216px column. */
 const sidebarMetrics = sidebarMetricsGroup.fragment(
   both({
+    sidebarPanelWidth: "13.5rem",
     sidebarRowHeight: "2rem",
     sidebarRowPadX: "1.25rem",
     sidebarIconSize: "1rem",

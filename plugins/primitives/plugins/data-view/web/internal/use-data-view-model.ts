@@ -13,7 +13,10 @@ import type {
   ViewGetter,
 } from "@plugins/primitives/plugins/data-view/plugins/view-core/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
-import { usePaneViewParam } from "@plugins/primitives/plugins/pane/web";
+import {
+  usePaneViewParam,
+  type PaneViewParam,
+} from "@plugins/primitives/plugins/pane/web";
 import type {
   AddableSource,
   ViewSourceEntry,
@@ -365,13 +368,16 @@ export function useDataViewModel(
   pinnedView?: string,
   edits?: ViewEditsOptions,
   rememberView?: boolean,
+  boundViewParam?: PaneViewParam,
 ): ViewModel {
   // The active view lives in the enclosing pane's URL, under this surface's
   // own key (`;view.<storageKey>`) — so any number of DataViews in one pane
   // bind side by side. A pinned host shows one named instance and is not part
-  // of the surface's selection, so it binds nothing.
+  // of the surface's selection, so it binds nothing. A model built above the
+  // pane (`DataViewViews`) is handed the index pane's binding instead.
   const paneViewParam = usePaneViewParam(storageKey);
-  const activeViewUrl = pinnedView === undefined ? paneViewParam : null;
+  const activeViewUrl =
+    pinnedView !== undefined ? null : (boundViewParam ?? paneViewParam);
   const core = useViewModel<DataViewContribution>(
     storageKey,
     dataViewDescriptors,

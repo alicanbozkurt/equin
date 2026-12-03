@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { dataViewGroup } from "@plugins/ui/plugins/tokens/plugins/data-view/core";
 import type {
   ToolbarArrangement,
@@ -44,6 +45,7 @@ const MAIL_ROW = "rail-follow";
  * view's rules as chips with the view's Save / Discard.
  */
 function MailToolbar({
+  surfaceLead,
   search,
   query,
   controls,
@@ -55,6 +57,11 @@ function MailToolbar({
           while the rules row grows under it. */}
       <ToolbarLine>
         <Line className="h-12">
+          {/* The app sidebar's toggle, while the list is the surface's
+              first column: the band is its top bar. */}
+          {surfaceLead === null ? null : (
+            <span className={rigidClass()}>{surfaceLead}</span>
+          )}
           <div className={cn(MAIL_COLUMN, MAIL_ROW)}>
             <ControlSizeProvider size="sm">
               <Line className="@container/mail-search h-8.5 gap-smd rounded-lg border border-transparent bg-card pr-xs pl-md focus-border-within">

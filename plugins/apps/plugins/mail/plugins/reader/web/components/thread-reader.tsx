@@ -10,7 +10,6 @@ import { useAssetSrc } from "@plugins/infra/plugins/endpoints/web";
 import { useTransport } from "@plugins/primitives/plugins/networking/web";
 import { InlineFrame } from "@plugins/primitives/plugins/embed/plugins/frame/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
-import { OverlayInteractive } from "@plugins/primitives/plugins/css/plugins/overlay/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import {
@@ -144,15 +143,9 @@ export function ThreadReader({
   // The prototype's `.pane`: a card-toned surface ruled off the list, its
   // toolbar row 46px (`.rbar`). It fills the column from the top: the
   // prototype raises it under the list's 48px bar, but here that bar ends at
-  // the list's column, so the band above the card was an empty gap. Laid over
-  // the list (a narrow surface: the pane's `overlayBelow`) the card is the
-  // interactive part.
+  // the list's column, so the band above the card was an empty gap.
   return (
-    <Stack
-      gap="none"
-      as={OverlayInteractive}
-      className="h-full min-h-0 border-l border-border bg-card"
-    >
+    <Stack gap="none" className="h-full min-h-0 border-l border-border bg-card">
       <Inset l="xl" r="smd" t="smd">
         <Stack direction="row" align="start" gap="sm">
           {/* The lead and the tools sit level with the subject's first line. */}

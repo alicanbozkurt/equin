@@ -3,9 +3,11 @@ import { useCollapsible } from "@plugins/primitives/plugins/collapsible/web";
 import { TagPickerPanel } from "@plugins/tag-tree/plugins/picker/web";
 import {
   DataViewViewList,
-  useDataViewControls,
+  useDataViewViews,
+  type ReadyViewModel,
 } from "@plugins/primitives/plugins/data-view/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
+import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import {
@@ -17,10 +19,7 @@ import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
-import {
-  DropdownMenuItem,
-  Separator,
-} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { DropdownMenuItem } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
   ResourceError,
@@ -43,13 +42,13 @@ import {
 } from "../../core";
 import { useUpcomingCount } from "../internal/upcoming-count";
 import { usePendingCount } from "../internal/pending-count";
-import type { MailboxesState } from "../internal/mailboxes";
+import { useMailboxes, type MailboxesState } from "../internal/mailboxes";
+import { THREADS_VIEW } from "../internal/threads-view";
 import { useMailLabelSource } from "../internal/label-source";
 import { ComposeButton } from "@plugins/apps/plugins/mail/plugins/compose/web";
 import { mailAccountStatus } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { avatarColor } from "@plugins/apps/plugins/mail/plugins/shell/core";
-import { AppShellBrand } from "@plugins/primitives/plugins/app-shell/web";
 import { useConfig } from "@plugins/config_v2/web";
 import { mailSortingConfig } from "@plugins/apps/plugins/mail/plugins/sorting/core";
 import { LabelBundleToggle } from "./bundle-row";
@@ -59,26 +58,35 @@ const expandIcon = symbol("expand-more");
 const collapseIcon = symbol("expand-less");
 
 /**
- * The sidebar's width, the prototype's column: 216px, and below 800px of the
- * Mail surface (the `mail` container, `MailLayout`) a 52px icon rail. The
- * sidebar is the `nav-rail` container its rows read (`rail:`): narrow, each
- * draws its glyph alone.
+ * Mail's app sidebar (the app shell's, beside the columns — `MailShell.Sidebar`):
+ * the active view's name, Compose, ONE list of views — the built-ins (Inbox,
+ * Sent, Drafts, Done), the user's own views, then Spam and Trash (folded
+ * under More until asked for — always last, whatever the order) and
+ * "+ New view", all drag-reorderable — then the label tree, each label a
+ * view, and the account at its foot. Reads and drives the Mail surface's
+ * views as `MailViewsScope` holds them, so the sidebar IS the list's view
+ * switcher.
  */
-const SIDEBAR_WIDTH = "w-54 @max-[800px]/mail:w-13 @container/nav-rail";
+export function MailSidebar() {
+  const viewModel = useDataViewViews(THREADS_VIEW);
+  if (!viewModel.ready) {
+    return viewModel.failure === null ? (
+      <Loading variant="rows" count={8} />
+    ) : (
+      <ResourceErrorInline
+        variant="block"
+        subject="your views"
+        error={viewModel.failure.error}
+        refetch={viewModel.failure.refetch}
+      />
+    );
+  }
+  return <ReadySidebar viewModel={viewModel} />;
+}
 
-/** The box a reader laid over the list leaves in view (`overlayBelow`). */
-const OVERLAY_START = "anchor-pane-overlay-start";
-
-/**
- * The Mail surface's `aside`: the active view's name, ONE list of views — the
- * built-ins (Inbox, Sent, Drafts, Done), the user's own views, then Spam and
- * Trash (folded under More until asked for — always last, whatever the
- * order) and "+ New view", all drag-reorderable — then the label tree, each label a view. Reads and drives
- * the DataView's views through `useDataViewControls()`, so the sidebar IS the
- * list's view switcher.
- */
-export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
-  const { viewModel, activeViewId } = useDataViewControls();
+function ReadySidebar({ viewModel }: { viewModel: ReadyViewModel }) {
+  const { state: mailboxes } = useMailboxes();
+  const activeViewId = viewModel.activeId;
   const { drafts, setRenamingId, dirtyFor, instances } = viewModel;
   // More is a disclosure: it folds Spam and Trash open in their places.
   // Its rows sit among the other views (no one region to point
@@ -136,40 +144,34 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
   };
 
   return (
-    // The DataView sizes an in-flow aside to the scroller's viewport.
-    <Stack
-      gap="none"
-      className={`${SIDEBAR_WIDTH} ${OVERLAY_START} h-full text-sidebar-foreground`}
-    >
-      {/* The app's brand (the launcher, every app's top-left), then the
-          view's name; in the rail, the brand alone, on the column the
-          rail's rows draw their glyphs in. */}
-      <Line className="h-12 gap-smd pr-lg pl-smd rail:px-xsm">
-        <span className={rigidClass()}>
-          <AppShellBrand form="icon" />
-        </span>
+    // The rest of the sidebar's column under the shell's brand: the views
+    // scroll, the name, Compose and the account stay.
+    <Stack gap="none" className={`${fillClasses("y")} text-sidebar-foreground`}>
+      {/* The view's name. */}
+      <Line className="h-12 gap-smd pr-lg pl-smd">
         <span
           aria-hidden
-          className="size-2.25 rounded-full rail:hidden"
+          className="size-2.25 rounded-full"
           style={{
             background: active?.instance.color ?? "var(--primary-text)",
           }}
         />
-        <Text variant="heading" className="truncate rail:hidden">
+        <Text variant="heading" className="truncate">
           {active?.instance.name ?? ""}
         </Text>
         {dirtyFor(activeViewId) ? (
-          <span title="Edited" aria-label="Edited" className="rail:hidden">
+          <span title="Edited" aria-label="Edited">
             <StatusDot colorClass={paintClass("bg-primary")} />
           </span>
         ) : null}
       </Line>
-      <Inset l="smd" r="smd" b="smd" className={`${rigidClass()} rail:px-xsm`}>
+      <Inset l="smd" r="smd" b="smd" className={`${rigidClass()}`}>
         <ComposeButton className="w-full" />
       </Inset>
-      <Scroll fill className="pr-smd pb-lg rail:px-xsm">
+      <Scroll fill className="pr-smd pb-lg">
         <Stack gap="none">
           <DataViewViewList
+            surface={THREADS_VIEW}
             newLabel="New view"
             onNew={newView}
             include={include}
@@ -192,11 +194,15 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
               {/* The Bundles: each built-in bundle as a view of the Inbox's
                   mail in it — Other too, to review what fits none. */}
               <SectionHeading>Bundles</SectionHeading>
-              <DataViewViewList include={includeBundles} />
+              <DataViewViewList
+                surface={THREADS_VIEW}
+                include={includeBundles}
+                countFor={noCount}
+              />
             </>
           ) : null}
-          {/* The Labels heading; in the rail, a hairline. */}
-          <Line className="px-sidebar-row pt-lg pb-xs rail:hidden">
+          {/* The Labels heading. */}
+          <Line className="px-sidebar-row pt-lg pb-xs">
             <Text
               as="h2"
               variant="caption"
@@ -206,10 +212,7 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
               Labels
             </Text>
           </Line>
-          <Inset y="sm" className="hidden rail:block">
-            <Separator />
-          </Inset>
-          <Labels mailboxes={mailboxes} />
+          <Labels mailboxes={mailboxes} viewModel={viewModel} />
         </Stack>
       </Scroll>
       <AccountFooter />
@@ -217,19 +220,23 @@ export function MailSidebar({ mailboxes }: { mailboxes: MailboxesState }) {
   );
 }
 
-/** A sidebar section's heading (Bundles); in the rail, a hairline. */
+/**
+ * A bundle row carries no count: a bundle's size is no mailbox's count, and
+ * the sidebar sits outside the DataView, so it has no rows to count (a
+ * count of the loaded window only would be wrong as soon as it grows).
+ */
+function noCount(): undefined {
+  return undefined;
+}
+
+/** A sidebar section's heading (Bundles). */
 function SectionHeading({ children }: { children: string }) {
   return (
-    <>
-      <Line className="px-sidebar-row pt-lg pb-xs rail:hidden">
-        <Text as="h2" variant="caption" tone="faint" className="font-medium">
-          {children}
-        </Text>
-      </Line>
-      <Inset y="sm" className="hidden rail:block">
-        <Separator />
-      </Inset>
-    </>
+    <Line className="px-sidebar-row pt-lg pb-xs">
+      <Text as="h2" variant="caption" tone="faint" className="font-medium">
+        {children}
+      </Text>
+    </Line>
   );
 }
 
@@ -242,7 +249,7 @@ function AccountFooter() {
   const address = status.data.address;
   return (
     <Line
-      className={`h-12 gap-smd px-sidebar-row pr-smd ${rigidClass()} rail:pr-none rail:pl-md`}
+      className={`h-12 gap-smd px-sidebar-row pr-smd ${rigidClass()}`}
       title={address}
     >
       <Center
@@ -255,7 +262,7 @@ function AccountFooter() {
           {address.slice(0, 1).toUpperCase()}
         </Text>
       </Center>
-      <Text variant="caption" tone="faint" className="truncate rail:hidden">
+      <Text variant="caption" tone="faint" className="truncate">
         {address}
       </Text>
     </Line>
@@ -267,7 +274,13 @@ function AccountFooter() {
  * read in place — but a refusal (not connected, offline) says nothing here:
  * the list says it, with its fix.
  */
-function Labels({ mailboxes }: { mailboxes: MailboxesState }) {
+function Labels({
+  mailboxes,
+  viewModel,
+}: {
+  mailboxes: MailboxesState;
+  viewModel: ReadyViewModel;
+}) {
   switch (mailboxes.kind) {
     case "loading":
       return <Loading variant="rows" count={4} />;
@@ -282,7 +295,13 @@ function Labels({ mailboxes }: { mailboxes: MailboxesState }) {
         />
       );
     case "ready":
-      return <LabelTree mailboxes={mailboxes.mailboxes} state={mailboxes} />;
+      return (
+        <LabelTree
+          mailboxes={mailboxes.mailboxes}
+          state={mailboxes}
+          viewModel={viewModel}
+        />
+      );
   }
 }
 
@@ -298,11 +317,13 @@ function Labels({ mailboxes }: { mailboxes: MailboxesState }) {
 function LabelTree({
   mailboxes,
   state,
+  viewModel,
 }: {
   mailboxes: readonly Mailbox[];
   state: MailboxesState;
+  viewModel: ReadyViewModel;
 }) {
-  const { viewModel, activeViewId } = useDataViewControls();
+  const activeViewId = viewModel.activeId;
   const { enabled: sorting } = useConfig(mailSortingConfig);
   const source = useMailLabelSource();
   const active = labelOfView(activeViewId);

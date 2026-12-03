@@ -25,6 +25,14 @@ export interface ToolbarPartForms {
  * once (a part rendered twice would be two live instances of it).
  */
 export interface ToolbarParts {
+  /**
+   * The surface's leading control — the app sidebar's toggle — while the
+   * band is the surface's top bar at its start (a headerless pane's band in
+   * the first column, no app toolbar above: pane's `useSurfaceLead`), else
+   * `null`. Render it first in the row: there it is the only way to the
+   * sidebar.
+   */
+  surfaceLead: ReactNode;
   /** The surface's title (`DataViewProps.title`), or `null`. */
   title: ReactNode;
   /**

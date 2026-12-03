@@ -354,6 +354,7 @@ export type PillsToolbarProps = ToolbarParts & PillsLayoutProps;
  * switcher) draws no views pill.
  */
 export function PillsToolbar({
+  surfaceLead,
   title,
   switcher,
   quickFilters,
@@ -371,7 +372,16 @@ export function PillsToolbar({
       overlay={overlay}
       className={className}
       style={style}
-      lead={title}
+      lead={
+        surfaceLead == null ? (
+          title
+        ) : (
+          <>
+            {surfaceLead}
+            {title}
+          </>
+        )
+      }
       // A surface that asked for the chip alone (`switcherForm="chip"`)
       // gets the chip.
       views={switcher.strip ?? switcher.chip}

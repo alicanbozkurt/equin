@@ -67,6 +67,8 @@ export type {
   PaneTitleSpec,
   PaneTitleHook,
   PaneToggleOpts,
+  PaneViewParam,
+  NotAnIndexPane,
   TypeMarker,
   PaneInternal,
   PaneOptions,
@@ -117,6 +119,7 @@ export {
   PaneChrome,
   PaneEndControls,
   PaneLeadControls,
+  useSurfaceLead,
 } from "./components/pane-chrome";
 export { PaneMessage } from "./components/pane-message";
 export { PaneInstance } from "./components/pane-instance";

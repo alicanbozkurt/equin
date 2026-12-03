@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   PaneBox,
   PaneLayoutContext,
@@ -22,6 +22,11 @@ interface ColumnProps {
   /** This motion turned the column into a bar, or back into its pane. */
   fadeIn: "bar" | "pane" | null;
   isFirst: boolean;
+  /**
+   * The row draws this column alone (`leafAlone`): its ancestors are off
+   * screen, so it leads with Back and is the surface's start.
+   */
+  alone: boolean;
   isLast: boolean;
   zoomed: boolean;
   /** A zoom is on in this row: a bar keeps its pane mounted under it. */
@@ -34,8 +39,6 @@ interface ColumnProps {
   onResizeEnd: (dx: number) => void;
   onResetWidth: () => void;
   dragHandleProps?: Record<string, unknown>;
-  /** The leaf drawn over this column (`OverlaidPane`), inside its box. */
-  overlay?: ReactNode;
 }
 
 /**
@@ -50,6 +53,7 @@ export function Column({
   moving,
   fadeIn,
   isFirst,
+  alone,
   isLast,
   zoomed,
   zoomActive,
@@ -61,17 +65,17 @@ export function Column({
   onResizeEnd,
   onResetWidth,
   dragHandleProps,
-  overlay,
 }: ColumnProps) {
   const id = entry.uuid;
   const paneLayout = useMemo(
     () => ({
       onDoubleClickHeader: () => onToggleZoom(id),
       dragHandleProps,
-      atSurfaceStart: isFirst,
+      atSurfaceStart: isFirst || alone,
       atSurfaceEnd: isLast || zoomed,
+      ancestorsHidden: alone,
     }),
-    [onToggleZoom, id, dragHandleProps, isFirst, isLast, zoomed],
+    [onToggleZoom, id, dragHandleProps, isFirst, alone, isLast, zoomed],
   );
 
   // A pane coming back from its bar fades in as its box grows around it.
@@ -162,7 +166,6 @@ export function Column({
           onCollapse={onCollapse}
         />
       )}
-      {overlay}
     </div>
   );
 }

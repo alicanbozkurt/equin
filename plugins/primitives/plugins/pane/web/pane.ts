@@ -334,19 +334,6 @@ export interface PaneChromeConfig {
    * connections (e.g. terminal) to avoid a reconnect cycle on re-expand.
    */
   keepMountedWhenCollapsed?: boolean;
-  /**
-   * Below this row width (px), a layout that lays panes side by side (Miller)
-   * draws the pane — when it is the route's leaf and has a column before it —
-   * OVER that column instead of beside it: a click-through layer from the
-   * column's `anchor-pane-overlay-start` box's right edge (a sidebar it keeps
-   * in view; the column's left edge when it names none) to its right edge,
-   * full height. The column before then takes the row's share alone. The
-   * layer is click-through, so the pane marks its own surface interactive
-   * (`OverlayInteractive`): what it leaves bare — a strip over the column's
-   * top bar — shows that bar and lets its clicks through. Unset: always a
-   * column.
-   */
-  overlayBelow?: number;
 }
 
 interface NormalizedChrome {
@@ -354,7 +341,6 @@ interface NormalizedChrome {
   close: boolean;
   promote: boolean;
   keepMountedWhenCollapsed: boolean;
-  overlayBelow: number | null;
 }
 
 export interface PaneInternal {
@@ -3695,6 +3681,16 @@ export type IndexPaneHasNoColumn = {
   readonly "An app's index pane (appIndex) cannot be opened as a column: its URL has no part of its own. Define a pane with its own segment (like pagesTreePane) rendering the same body, and toggle that": never;
 };
 
+/**
+ * What `useIndexViewParam` is on a pane that is not its app's index pane: not
+ * a function. Only the index pane's address is one the whole surface shares
+ * (it rides the app's base path, whatever the route holds); any other pane's
+ * views are read from inside it (`usePaneViewParam`).
+ */
+export type NotAnIndexPane = {
+  readonly "Only an app's index pane (appIndex) has its views read from outside it: read another pane's views from inside it with usePaneViewParam": never;
+};
+
 export interface PaneObject<
   FullParams = {},
   OwnParams = FullParams,
@@ -3825,6 +3821,17 @@ export interface PaneObject<
           opts?: PaneToggleOpts<Options, HintT>,
         ) => { isOpen: boolean; toggle: LinkTarget }
       >;
+  /**
+   * Hook (index panes only): the index pane's `;view.<surface>`, read and
+   * written from anywhere in its surface — the app shell's sidebar listing
+   * the views of a surface the index pane draws (`DataViewViews`). The same
+   * value and write as {@link usePaneViewParam} inside the pane: the index
+   * pane's address rides the app's base path, so it holds whatever the route
+   * is.
+   */
+  useIndexViewParam: IsIndex extends true
+    ? Hook<(surface: string) => PaneViewParam>
+    : NotAnIndexPane;
   back(): void;
   forward(): void;
   /**
@@ -3945,6 +3952,34 @@ function makePaneObject(
     const match = useMatchOrThrow();
     if (!match) return [];
     return match.panes.filter((e) => e.pane === internal).map(toRouteEntry);
+  }
+
+  function useIndexViewParam(surface: string): PaneViewParam {
+    if (!internal.appIndex) {
+      throw new Error(
+        `Pane "${internal.id}": useIndexViewParam on a pane that is not its app's index pane`,
+      );
+    }
+    const store = usePaneStore();
+    const index = useSyncExternalStore(
+      store.subscribeRoute,
+      store.getIndexParams,
+      store.getIndexParams,
+    );
+    const value = surfaceViewsOf(index)[surface];
+    return useMemo(
+      () => ({
+        value,
+        set: (next: string | undefined, history?: HistoryMode) =>
+          store.setKeyedParams(
+            internal,
+            indexInstanceIdFor(internal.id),
+            { [surfaceViewKey(surface)]: next },
+            history,
+          ),
+      }),
+      [store, surface, value],
+    );
   }
 
   function useOpenedHere(): PaneRouteEntry | null {
@@ -4240,6 +4275,7 @@ function makePaneObject(
     useRouteEntry,
     useRouteEntries,
     useOpenedHere,
+    useIndexViewParam,
     close,
     unwrap,
     promote,
@@ -4267,7 +4303,6 @@ function normalizeChrome(
     close: chrome?.close ?? true,
     promote: chrome?.promote ?? true,
     keepMountedWhenCollapsed: chrome?.keepMountedWhenCollapsed ?? false,
-    overlayBelow: chrome?.overlayBelow ?? null,
   };
 }
 

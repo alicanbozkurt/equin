@@ -287,20 +287,34 @@ function NamedBack({
  * A `card` header keeps the bare arrow (its title is what its room is for)
  * and draws `surfaceControl` and `back` itself.
  */
+/**
+ * The surface's leading control (the app sidebar's toggle; with no sidebar,
+ * the brand's icon) when the bar reading it is the surface's top chrome at
+ * its start — the first column's top bar with no toolbar above it — else
+ * `null`. Read by a pane header (`usePaneLead`) and by a headerless pane's own
+ * top bar (a DataView's band), so the toggle lands on whichever is that bar.
+ */
+export function useSurfaceLead(): ReactNode {
+  const layoutCtx = useContext(PaneLayoutContext);
+  const { contentOwnsTopChrome, leadingControl } =
+    useContext(SurfaceChromeContext);
+  return contentOwnsTopChrome &&
+    layoutCtx?.atSurfaceStart === true &&
+    leadingControl != null
+    ? leadingControl
+    : null;
+}
+
 export function usePaneLead(
   pane: AnyPane,
   presentation: "bar" | "card" = "bar",
 ): { surfaceControl: ReactNode; back: ReactNode; lead: ReactNode } {
   const chrome = pane._internal.chrome;
   const layoutCtx = useContext(PaneLayoutContext);
-  const { contentOwnsTopChrome, leadingControl } =
-    useContext(SurfaceChromeContext);
+  const leadingControl = useSurfaceLead();
   const doBack = pane.useBack();
   const toNavigator = pane.useReturnToNavigator();
-  // Surface-edge chrome: only when this pane header IS the surface's top chrome.
-  // The first top-row header hosts the leading control (sidebar toggle).
-  const showLeading =
-    contentOwnsTopChrome && layoutCtx?.atSurfaceStart && leadingControl != null;
+  const showLeading = leadingControl !== null;
   // Painted alone (full-pane), a child pane's way out is BACK to its parent —
   // leading, like a browser's — not a × closing a column beside it.
   const ancestorsHidden = layoutCtx?.ancestorsHidden === true;

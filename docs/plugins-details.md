@@ -8342,7 +8342,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "mail-attachment"
               - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-            - Uses: 51 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+            - Uses: 50 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
               - `primitives/file-viewer` ×6
               - `primitives/pane` ×5
               - `primitives/css/ui-kit` ×4
@@ -8363,7 +8363,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/cluster.Cluster`
               - `primitives/css/fill.Fill`
               - `primitives/css/line.Line`
-              - `primitives/css/overlay.OverlayInteractive`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/text.Text`
@@ -8466,8 +8465,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/sorting/check`
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
-        - **`shell`** — The Mail app's rail entry and frame: the standard sidebar-less app shell around the column renderer (the threads list is the index pane, the thread being read the column beside it), and the app's own dark theme from the approved prototype.
+        - **`shell`** — The Mail app's rail entry and frame: the standard app shell — Mail's sidebar (MailShell.Sidebar: the views and labels) beside the column renderer (the threads list is the index pane, the thread being read the column beside it), both inside MailShell.Provider (app-scoped wrappers: the views the sidebar and the list share), and the app's own dark theme from the approved prototype.
           - Web:
+            - Slots:
+              - `MailShell.Sidebar`
+              - `MailShell.Provider`
+            - Slot contributors:
+              - `MailShell.Sidebar` ← `apps.mail.threads`
+              - `MailShell.Provider` ← `apps.mail.threads`
             - Contributes:
               - `ThemeEngine.Theme` "Mail"
               - `Apps.App` "Mail" → `MailLayout`
@@ -8476,8 +8481,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/compose.ComposeSurface`
               - `layouts/miller.MillerColumns`
               - `primitives/app-shell.AppShellLayout`
-              - `primitives/css/spacing.Stack`
+              - `primitives/slot-render.defineRenderSlot`
+              - `primitives/slot-render.defineWrapperSlot`
               - `ui/theme-engine.ThemeEngine`
+            - Exports (values): `MailShell`
           - Core:
             - Uses:
               - `primitives/pane.defineApp`
@@ -8872,7 +8879,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/cache.mailCache`
           - Core:
             - Exports (values): `MAIL_THREAD_CHIP_SURFACES`
-        - **`threads`** — Mail's index pane (/mail): one DataView over the live mail.threads window — rows are threads, newest first, grouped by received day, searched by the provider's own search (the query column) — whose views (one view list over the Mail surface's sources, MailSources: the threads, the default for every view naming none, and any other list of the same mail a plugin contributes — Upcoming, shown under the Inbox while Mail sorting is on) are the built-ins (Inbox, Sent, Drafts, Done, Spam, Trash: locked, copy-only, code-defined, the Inbox filter in one place for the boot preload), one per user label (a parent's includes its sub-labels) and the user's own saved views. The mail sidebar is the DataView's aside: the view name, one drag-reorderable list of views (Spam and Trash folded under More), + New view, and the label tree. The toolbar is the search box with Filter and Display inside it, and the view's rules as chips while it is the user's own or edited. A refused window renders by its code: not connected draws the provider's connect surface. Triage: each row's hover actions (Lock, ⋯ — Pin, Label, Delete —, and Done — Restore in the trash, Not spam in spam, Move to Inbox elsewhere), checkbox selection with a bottom selection bar (Done, Label, Mark as read, Delete / Restore), the reader's bar (the same, its ⋯ menu also holding Mark as unread), a thread marked read when opened, undo toasts, and the keys j / k (next / previous thread), e (the primary action), # (delete) and / (search) — every op drawn at once on every view through the live row overlay and written through the cache. Labels: the shared tag picker over the account's labels (useMailLabelSource — create, nest, rename, recolour in the provider's palette, delete; no manual order or icons, which the provider has not) as the row, reader and selection bar's Label popover and as the sidebar's label tree, and the mailboxes field's options a tag forest (roles fixed) so the standard tags editor edits a thread's labels.
+        - **`threads`** — Mail's index pane (/mail): one DataView over the live mail.threads window — rows are threads, newest first, grouped by received day, searched by the provider's own search (the query column) — whose views (one view list over the Mail surface's sources, MailSources: the threads, the default for every view naming none, and any other list of the same mail a plugin contributes — Upcoming, shown under the Inbox while Mail sorting is on) are the built-ins (Inbox, Sent, Drafts, Done, Spam, Trash: locked, copy-only, code-defined, the Inbox filter in one place for the boot preload), one per user label (a parent's includes its sub-labels) and the user's own saved views. The mail sidebar is the app shell's sidebar beside the columns (MailShell.Sidebar), reading the views MailViewsScope (a MailShell.Provider) holds above the app (DataViewViews): the view name, Compose, one drag-reorderable list of views (Spam and Trash folded under More), + New view, and the label tree. The toolbar is the search box with Filter and Display inside it, and the view's rules as chips while it is the user's own or edited. A refused window renders by its code: not connected draws the provider's connect surface. Triage: each row's hover actions (Lock, ⋯ — Pin, Label, Delete —, and Done — Restore in the trash, Not spam in spam, Move to Inbox elsewhere), checkbox selection with a bottom selection bar (Done, Label, Mark as read, Delete / Restore), the reader's bar (the same, its ⋯ menu also holding Mark as unread), a thread marked read when opened, undo toasts, and the keys j / k (next / previous thread), e (the primary action), # (delete) and / (search) — every op drawn at once on every view through the live row overlay and written through the cache. Labels: the shared tag picker over the account's labels (useMailLabelSource — create, nest, rename, recolour in the provider's palette, delete; no manual order or icons, which the provider has not) as the row, reader and selection bar's Label popover and as the sidebar's label tree, and the mailboxes field's options a tag forest (roles fixed) so the standard tags editor edits a thread's labels.
           - Web:
             - Slots:
               - `mail.actions`
@@ -8890,12 +8897,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-thread"
               - `Pane.Register` "mail-threads"
               - `ThreadItemActions` "triage" → `RowTriage`
+              - `MailShell.Provider` → `MailViewsScope`
+              - `MailShell.Sidebar` "Mailboxes" → `MailSidebar`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 81 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
-              - `primitives/data-view` ×14
+            - Uses: 85 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+              - `primitives/data-view` ×17
               - `primitives/css/ui-kit` ×9
+              - `primitives/pane` ×6
               - `network/live/live-state` ×5
-              - `primitives/pane` ×5
               - `apps/mail/compose` ×3
               - `apps/mail/facts` ×3
               - `config_v2` ×3
@@ -8909,9 +8918,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker` ×2
               - `apps/mail/cache.MailProviderChoice`
               - `apps/mail/provider.MailProviderConnect`
+              - `apps/mail/shell.MailShell`
               - `fields/date/format.useDateFormatter`
               - `network/live/optimistic-mutation.writeRows`
-              - `primitives/app-shell.AppShellBrand`
               - `primitives/collapsible.useCollapsible`
               - `primitives/css/center.Center`
               - `primitives/css/cluster.Cluster`
@@ -47336,7 +47345,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values): `PaneLayoutHost`
     - **`miller`** — Miller-columns layout renderer. Maps the matched pane chain to a horizontal sequence of resizable, collapsible columns.
       - Web:
-        - Uses: 37 symbols — full list in [`plugins/layouts/plugins/miller/REFERENCE.md`](../plugins/layouts/plugins/miller/REFERENCE.md)
+        - Uses: 36 symbols — full list in [`plugins/layouts/plugins/miller/REFERENCE.md`](../plugins/layouts/plugins/miller/REFERENCE.md)
           - `primitives/pane` ×12
           - `primitives/dom/auto-scroll` ×3
           - `primitives/dom/web-storage` ×3
@@ -47344,7 +47353,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/sortable-list` ×2
           - `layouts/full-pane.FullPane`
           - `layouts/route-fallback.DeferredRouteFallback`
-          - `primitives/css/layer.layerClasses`
           - `primitives/css/motion.prefersReducedMotion`
           - `primitives/css/spacing.Stack`
           - `primitives/css/theme-boundary.Theme`
@@ -55742,8 +55750,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/sidebar-palette --sidebar-accent`
           - `ui/tokens/sidebar-palette --sidebar-foreground`
           - `ui/tokens/sidebar-palette --sidebar-icon`
-        - Imported by: 35 plugins — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `apps` ×25
+        - Imported by: 34 plugins — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `apps` ×24
           - `tasks` ×4
           - `apps-core` ×2
           - `conversations` ×2
@@ -56737,14 +56745,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Layer`
               - `layerClasses`
           - Cross-plugin:
-            - Imported by: 34 plugins — full list in [`plugins/primitives/plugins/css/plugins/layer/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/layer/REFERENCE.md)
+            - Imported by: 33 plugins — full list in [`plugins/primitives/plugins/css/plugins/layer/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/layer/REFERENCE.md)
               - `apps` ×16
               - `primitives` ×9
               - `page` ×3
               - `apps-core/phone-actions`
               - `conversations/before-after`
               - `integrations/youtube`
-              - `layouts/miller`
               - `map`
               - `shell/notifications`
         - **`layout-harness`** — Layout-primitive geometry harness, web half: the bare measurer page and the bun:test geometry suite that measure every geometry-gated exhibit across its width sweep.
@@ -56955,7 +56962,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/browser/omnibox`
               - `apps/browser/webview`
               - `apps/chord/trainer`
-              - `apps/mail/reader`
               - `apps/places/places-map`
               - `apps/prototypes/thumbnails`
               - `apps/sonata/mini-player`
@@ -57339,8 +57345,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 496 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×126
+            - Imported by: 495 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×125
               - `conversations` ×79
               - `primitives` ×59
               - `debug` ×39
@@ -58372,12 +58378,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 166 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 168 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
           - `network/live/live-state` ×7
+          - `primitives/pane` ×5
           - `primitives/css/control-panel` ×4
           - `primitives/css/sticky/stack` ×4
           - `primitives/rank-reorder` ×4
@@ -58385,7 +58392,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text` ×3
           - `primitives/css/toggle-chip` ×3
           - `primitives/kept-state` ×3
-          - `primitives/pane` ×3
           - `primitives/row-actions` ×3
           - `config_v2` ×2
           - `primitives/collapsible` ×2
@@ -58541,6 +58547,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PlacedSlots`
           - `Placement`
           - `ProjectedRow`
+          - `ReadyViewModel`
           - `ResolvedCover`
           - `RowDnd`
           - `RowDndHierarchy`
@@ -58563,6 +58570,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TableCellProps`
           - `UnavailableRule`
           - `ValueCodec`
+          - `ViewModel`
           - `ViewRowDropConfig`
           - `ViewState`
         - Exports (values):
@@ -58587,6 +58595,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSwitcher`
           - `DataViewViewChip`
           - `DataViewViewList`
+          - `DataViewViews`
           - `DataViewViewStrip`
           - `defineDataView`
           - `defineDataViewSources`
@@ -58641,6 +58650,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `UNGROUPED_FOLD_KEY`
           - `useDataViewControls`
           - `useDataViewSections`
+          - `useDataViewViews`
           - `useFieldIdentities`
           - `useFieldPresentation`
           - `useFilterClock`
@@ -63213,6 +63223,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `LocationChange`
           - `MatchEntry`
           - `MissingParamRoute`
+          - `NotAnIndexPane`
           - `OpenColumnsOpts`
           - `OpenPaneFn`
           - `PaneChromeConfig`
@@ -63240,6 +63251,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PaneTitleHook`
           - `PaneTitleSpec`
           - `PaneToggleOpts`
+          - `PaneViewParam`
           - `ParsedRoute`
           - `PromoteAction`
           - `RelativeSpelling`
@@ -63324,6 +63336,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useRoute`
           - `useRouteState`
           - `useSurfaceAppId`
+          - `useSurfaceLead`
           - `useSyncPaneRegistry`
           - `validRestoredRoute`
       - Cross-plugin:
@@ -64442,8 +64455,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useSlotLayout`
           - `useSlotOrder`
       - Cross-plugin:
-        - Imported by: 106 plugins — full list in [`plugins/primitives/plugins/slot-render/REFERENCE.md`](../plugins/primitives/plugins/slot-render/REFERENCE.md)
-          - `apps` ×36
+        - Imported by: 107 plugins — full list in [`plugins/primitives/plugins/slot-render/REFERENCE.md`](../plugins/primitives/plugins/slot-render/REFERENCE.md)
+          - `apps` ×37
           - `primitives` ×15
           - `conversations` ×14
           - `apps-core` ×6
@@ -65949,8 +65962,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 325 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×325
+    - Contributes: 326 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×326
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -65976,8 +65989,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useReorderedEntries`
       - `useReorderMove`
   - Server:
-    - Contributes: 324 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×324
+    - Contributes: 325 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×325
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:

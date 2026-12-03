@@ -1,24 +1,24 @@
-import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { MillerColumns } from "@plugins/layouts/plugins/miller/web";
 import { AppShellLayout } from "@plugins/primitives/plugins/app-shell/web";
 import { ComposeSurface } from "@plugins/apps/plugins/mail/plugins/compose/web";
+import { MailShell } from "../slots";
 
 /**
- * The Mail app's surface: the standard sidebar-less app shell around the
- * column renderer — the threads list (the index pane, whose DataView draws the
- * mail sidebar as its own `aside`: the sidebar's views ARE the list's views)
- * and, beside it, the thread being read — with the compose surface (compose
- * windows, the outbox) over all of it. The surface is the `mail` container
- * the sidebar sizes itself by (an icon rail below 800px, the prototype's).
+ * The Mail app's surface: the standard app shell — its sidebar
+ * (`MailShell.Sidebar`: the views and labels) beside the column renderer
+ * (the threads list, the index pane, and beside it the thread being read) —
+ * with the compose surface (compose windows, the outbox) over all of it.
+ * `MailShell.Provider` wraps both, so the sidebar and the list read the same
+ * state (the Mail surface's views).
  */
 export function MailLayout() {
   return (
     <ComposeSurface>
-      <Stack gap="none" className="@container/mail h-full min-h-0">
-        <AppShellLayout>
+      <MailShell.Provider.Wrap>
+        <AppShellLayout sidebarSlot={MailShell.Sidebar}>
           <MillerColumns />
         </AppShellLayout>
-      </Stack>
+      </MailShell.Provider.Wrap>
     </ComposeSurface>
   );
 }

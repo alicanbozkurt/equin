@@ -42,9 +42,9 @@ import { labelOfBundle } from "@plugins/apps/plugins/mail/plugins/sorting/core";
 import { bundledLabelOnThread } from "./internal/mailboxes";
 
 /**
- * Mail's index pane — what bare `/mail` shows: the threads list with the mail
- * sidebar beside it, full-surface (no pane header: the sidebar names the
- * active view). The active view is in the URL (`;view.mail.threads=<id>`).
+ * Mail's index pane — what bare `/mail` shows: the threads list, no pane
+ * header (the app sidebar names the active view). The active view is in the
+ * URL (`;view.mail.threads=<id>`).
  */
 export const mailThreadsPane = Pane.define({
   title: mailApp.name,
@@ -80,11 +80,8 @@ export const mailThreadPane = Pane.define({
   route: mailThreadRoute,
   app: mailApp,
   useResolve: false,
-  // Below a 1080px row the reader lies over the list, right of the sidebar
-  // (its overlay-start anchor), as the prototype's `.pane` does — the list
-  // keeps the row's whole width under it.
   // No Expand: the list is the app's pinned index, always beside the thread.
-  chrome: { overlayBelow: 1080, promote: false },
+  chrome: { promote: false },
   title: { useText: useThreadTitle, fallback: "Conversation" },
   component: MailThreadPaneScoped,
 });
@@ -208,7 +205,7 @@ function MailThreadPaneView() {
     <ThreadReader
       threadId={threadId}
       // The pane's own way out, as every pane draws it: ← at the start while
-      // it lies over the list (a narrow row), × at the end beside it.
+      // it is drawn alone (a narrow row), × at the end beside the list.
       lead={<PaneLeadControls pane={mailThreadPane} />}
       labels={
         <Stack gap="md">

@@ -18,6 +18,7 @@ describe("floatingToolbar", () => {
     const Floating = floatingToolbar.component;
     const { container } = render(
       <Floating
+        surfaceLead={null}
         title={<span data-testid="title" />}
         switcher={{
           strip: <span data-testid="strip" />,

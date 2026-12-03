@@ -1408,6 +1408,13 @@ interface ToolbarParts {
   unclickable in solo). Everything the surface draws (rows, aside, a nested
   DataView) is under `TopChromeTaken`, so only the first bar down the tree
   reserves. An arrangement that is never the top bar says `topBar: false`.
+- **The band hosts the surface's leading control** (the app sidebar's
+  toggle) where it is the surface's top bar at its start — a headerless
+  pane's band in the first column (pane's `useSurfaceLead`, read above the
+  surface's `TopChromeTaken`, the rule a pane header follows too):
+  `ToolbarParts.surfaceLead`, `null` elsewhere. An arrangement draws it first
+  in its row (`PillsToolbar` before the title, Mail's before its search); the
+  compact fold before the title.
 - **The bar sits on the band's line.** Its fixed band spans the anchor's top
   and height and centres the bar there, so an arrangement drawn on several
   lines (Mail: the search line, then the view's rule chips) wraps its bar line
@@ -1587,6 +1594,7 @@ surface lists views itself).
 - Self-listing: **`DataViewViewList({ newLabel, onNew? })`**
   (`web/components/view-list.tsx`), counts from **`useViewRowCounts()`** (each
   view's filter over in-memory rows; `undefined` when rows aren't in memory).
+  Outside the DataView: `surface` + `countFor` ("Views outside the DataView").
 - **`viewShortcuts`** binds ⌥1–⌥9 (`web/internal/use-view-shortcuts.ts`).
 
 **Locked views** — `viewEdits.locked: DataViewLockedView[]`: views the
@@ -1815,6 +1823,33 @@ both control panels and `Setting`s.
   same controllers the row pipeline uses.
 - Provided around **the toolbar and the `aside`** only — never the view body
   (views use `DataViewRenderProps`; no back door).
+
+### Views outside the DataView (`DataViewViews`)
+
+A list of a surface's views that lives OUTSIDE it — an app shell's sidebar
+beside the pane drawing the list (Mail) — cannot read the controls context.
+`<DataViewViews storageKey sources defaultSource? defaultView? viewEdits?
+rememberView? viewParam ready?>` builds the surface's ONE model above both
+(`web/components/data-view-views.tsx`):
+
+- The `DataViewSwitcher` of that `storageKey` under it **uses the provided
+  model** and states none of its inputs (`defaultView`, `defaultSource`,
+  `viewEdits`, `rememberView` beside a provider throw; other `sources`
+  throw); a single-source `DataView` of it throws. Two models of one surface
+  would each keep their own optimistic config copy, `renamingId` and toast.
+- `DataViewViewList surface={storageKey} countFor` lists them anywhere below
+  (loading rows while not ready); `countFor` is required there (no rows in
+  reach). `useDataViewViews(storageKey)` → the `ViewModel` (union) for
+  anything else the list needs (the active view's name, its drafts).
+- The active view is the app's index pane's `;view.<storageKey>`, bound
+  from outside it by `indexPane.useIndexViewParam(storageKey)` (pane) and
+  handed in as `viewParam`.
+- `ready={false}`: the host's views are not known yet (locked views waiting
+  on a read) — the model is held not ready, so an address naming such a view
+  is not rewritten to the default.
+- The model is built BESIDE `children` and reported up in a layout effect
+  (like `RowOrderReader`), so the states it passes through never remount
+  `children` — a whole app shell.
 
 ### The trigger is icon-only, everywhere
 
@@ -2923,12 +2958,13 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 166 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 168 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×24
     - `primitives/css/ui-kit` ×17
     - `primitives/data-view/view-core` ×11
     - `primitives/slot-render` ×8
     - `network/live/live-state` ×7
+    - `primitives/pane` ×5
     - `primitives/css/control-panel` ×4
     - `primitives/css/sticky/stack` ×4
     - `primitives/rank-reorder` ×4
@@ -2936,7 +2972,6 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/text` ×3
     - `primitives/css/toggle-chip` ×3
     - `primitives/kept-state` ×3
-    - `primitives/pane` ×3
     - `primitives/row-actions` ×3
     - `config_v2` ×2
     - `primitives/collapsible` ×2
@@ -3092,6 +3127,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `PlacedSlots`
     - `Placement`
     - `ProjectedRow`
+    - `ReadyViewModel`
     - `ResolvedCover`
     - `RowDnd`
     - `RowDndHierarchy`
@@ -3114,6 +3150,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `TableCellProps`
     - `UnavailableRule`
     - `ValueCodec`
+    - `ViewModel`
     - `ViewRowDropConfig`
     - `ViewState`
   - Exports (values):
@@ -3138,6 +3175,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSwitcher`
     - `DataViewViewChip`
     - `DataViewViewList`
+    - `DataViewViews`
     - `DataViewViewStrip`
     - `defineDataView`
     - `defineDataViewSources`
@@ -3192,6 +3230,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `UNGROUPED_FOLD_KEY`
     - `useDataViewControls`
     - `useDataViewSections`
+    - `useDataViewViews`
     - `useFieldIdentities`
     - `useFieldPresentation`
     - `useFilterClock`

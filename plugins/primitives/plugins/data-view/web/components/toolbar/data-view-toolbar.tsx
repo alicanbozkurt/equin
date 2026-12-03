@@ -198,6 +198,9 @@ export interface DataViewToolbarProps {
    * `topBar: false`.
    */
   reservesFloatingBar?: boolean;
+  /** `ToolbarParts.surfaceLead`, read by the host above its own
+   *  `TopChromeTaken` (pane's `useSurfaceLead`); default none. */
+  surfaceLead?: ReactNode;
   /** The body is drawn in a centred reading column (`DataViewProps.measure`),
    *  which the band's row follows: the floating bar's room is then reserved
    *  on both sides, so the row stays centred on the column. */
@@ -242,6 +245,7 @@ export function DataViewToolbar({
   onSearchSubmit,
   asideInset = "0px",
   reservesFloatingBar = false,
+  surfaceLead = null,
   measured = false,
 }: DataViewToolbarProps): ReactNode {
   const [measureRef, stage] = useElementSize(bandStage);
@@ -463,7 +467,16 @@ export function DataViewToolbar({
             },
           }
         : {})}
-      lead={titleNode}
+      lead={
+        surfaceLead === null ? (
+          titleNode
+        ) : (
+          <>
+            {surfaceLead}
+            {titleNode}
+          </>
+        )
+      }
       views={switcherCount > 1 ? (switcher.strip ?? switcher.chip) : null}
       foldedViews={switcher.strip == null ? null : switcher.chip}
       tools={
@@ -512,6 +525,7 @@ export function DataViewToolbar({
   const bandBody = !compact ? (
     <BandAnchorsBarContext value={bandReserve !== undefined}>
       <Arrangement
+        surfaceLead={surfaceLead}
         title={titleNode}
         switcher={switcher}
         quickFilters={quickFiltersRow}

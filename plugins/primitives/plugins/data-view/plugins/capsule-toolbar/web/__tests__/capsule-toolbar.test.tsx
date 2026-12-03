@@ -17,6 +17,7 @@ describe("capsuleToolbar", () => {
     const Capsule = capsuleToolbar.component;
     const { container } = render(
       <Capsule
+        surfaceLead={null}
         title={<span data-testid="title" />}
         switcher={{
           strip: <span data-testid="strip" />,

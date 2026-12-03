@@ -14,8 +14,14 @@ groups without counts), selected in `config/ui/theme-engine/@app/mail/theme.json
 
 ## Plugin reference
 
-- Description: The Mail app's rail entry and frame: the standard sidebar-less app shell around the column renderer (the threads list is the index pane, the thread being read the column beside it), and the app's own dark theme from the approved prototype.
+- Description: The Mail app's rail entry and frame: the standard app shell — Mail's sidebar (MailShell.Sidebar: the views and labels) beside the column renderer (the threads list is the index pane, the thread being read the column beside it), both inside MailShell.Provider (app-scoped wrappers: the views the sidebar and the list share), and the app's own dark theme from the approved prototype.
 - Web:
+  - Slots:
+    - `MailShell.Sidebar`
+    - `MailShell.Provider`
+  - Slot contributors:
+    - `MailShell.Sidebar` ← `apps.mail.threads`
+    - `MailShell.Provider` ← `apps.mail.threads`
   - Contributes:
     - `ThemeEngine.Theme` "Mail"
     - `Apps.App` "Mail" → `MailLayout`
@@ -24,8 +30,10 @@ groups without counts), selected in `config/ui/theme-engine/@app/mail/theme.json
     - `apps/mail/compose.ComposeSurface`
     - `layouts/miller.MillerColumns`
     - `primitives/app-shell.AppShellLayout`
-    - `primitives/css/spacing.Stack`
+    - `primitives/slot-render.defineRenderSlot`
+    - `primitives/slot-render.defineWrapperSlot`
     - `ui/theme-engine.ThemeEngine`
+  - Exports (values): `MailShell`
 - Core:
   - Uses:
     - `primitives/pane.defineApp`

@@ -86,6 +86,8 @@ export {
   DataViewViewList,
   DataViewViewStrip,
 } from "./components/view-list";
+export { DataViewViews, useDataViewViews } from "./components/data-view-views";
+export type { ReadyViewModel, ViewModel } from "./internal/use-data-view-model";
 export { DataViewFilterChips } from "./components/filter-chips";
 export { useViewRowCounts } from "./internal/use-view-row-counts";
 export type { DataViewControlsContextValue } from "./components/controls/controls-context";

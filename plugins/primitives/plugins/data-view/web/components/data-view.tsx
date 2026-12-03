@@ -1,4 +1,5 @@
 import { useSlotOrder } from "@plugins/primitives/plugins/slot-render/web";
+import { useProvidedViews } from "./data-view-views";
 import type { SealContributions } from "@plugins/framework/plugins/web-sdk/core";
 import { type CSSProperties, type ReactNode, useMemo } from "react";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
@@ -74,6 +75,13 @@ const ATTACH_SUB_ITEMS = (): SubItemsKind => "attach";
  * the sort/filter controllers, the toolbar, the view render).
  */
 export function DataView<TRow>(props: DataViewProps<TRow>): ReactNode {
+  // A surface whose views a `DataViewViews` holds is a `DataViewSwitcher`'s:
+  // a single-source DataView would build a second model of it.
+  if (useProvidedViews(surfaceOf(props)) !== undefined) {
+    throw new Error(
+      `DataView(${surfaceOf(props)}): a DataViewViews above holds this surface's views — render it with DataViewSwitcher, which reads them`,
+    );
+  }
   // The view types in their layout order. Not known yet (or failed with no
   // layout ever known) → the shell's own not-ready placeholder: the model is
   // never built over a stand-in empty list, which would report every

@@ -1,13 +1,6 @@
-import { type ReactNode, useMemo } from "react";
-import type {
-  Contribution,
-  SealContributions,
-} from "@plugins/framework/plugins/web-sdk/core";
-import {
-  renderIsolated,
-  useSlotOrder,
-} from "@plugins/primitives/plugins/slot-render/web";
-import type { ViewSourceEntry } from "@plugins/primitives/plugins/data-view/plugins/view-core/core";
+import type { ReactNode } from "react";
+import type { Contribution } from "@plugins/framework/plugins/web-sdk/core";
+import { renderIsolated } from "@plugins/primitives/plugins/slot-render/web";
 import type { ResolvedViewInstance } from "@plugins/primitives/plugins/data-view/plugins/view-core/web";
 import type {
   DataViewDensity,
@@ -16,30 +9,26 @@ import type {
   DataViewViewEdits,
   SubItemsKind,
 } from "../../core";
-import { DataViewSlots, type DataViewContribution } from "../slots";
-import {
-  useDataViewModel,
-  type ReadyViewModel,
-  type ViewModel,
+import type { DataViewContribution } from "../slots";
+import type {
+  ReadyViewModel,
+  ViewModel,
 } from "../internal/use-data-view-model";
-import { viewEditsOptions } from "../internal/view-edits-options";
 import type {
   DataViewSourceBundle,
   DataViewShellChrome,
 } from "../internal/body-types";
 import type {
-  DataViewSourceContribution,
   DataViewSources,
   DataViewSourceProps,
 } from "../internal/define-data-view-sources";
 import { DataViewShellFrame } from "./data-view";
 import { DataViewBody } from "./data-view-body";
-import { useOrphanViewTypeGuard } from "../internal/use-orphan-view-type-guard";
 import {
-  bothLayouts,
-  pendingLayoutModel,
-  slotLayout,
-} from "../internal/slot-layout";
+  SourcesModel,
+  useProvidedViews,
+  type SourceContribs,
+} from "./data-view-views";
 
 /** The surface chrome (`title` / `actions` / `toolbar`) is the part of
  *  `DataViewProps`' union that shows ONE active instance — a hosted toolbar
@@ -107,88 +96,51 @@ interface DataViewSwitcherBaseProps<THostProps> {
 export function DataViewSwitcher<THostProps>(
   props: DataViewSwitcherProps<THostProps>,
 ): ReactNode {
-  // Two layouts decide the model: the view types' (the add menu, orphan
-  // detection) and the sources' — the add menu's section order and entry
-  // precedence (`config/<plugin>/<slotId>.jsonc`, never a number on a source).
-  // Until BOTH are known the shell shows its not-ready placeholder; the model is
-  // never built over a stand-in empty list (every configured row would read as
-  // an orphan, or as a row of an unknown source).
-  const layout = bothLayouts(
-    slotLayout(useSlotOrder(DataViewSlots.View)),
-    slotLayout(useSlotOrder(props.sources)),
-  );
-  if (layout.kind !== "known") {
+  // A model held above the surface (`DataViewViews`, a sidebar listing its
+  // views outside it) is THE model: the surface builds none of its own, and
+  // states nothing the model is built from (the provider states it, once).
+  const provided = useProvidedViews(props.storageKey);
+  if (provided !== undefined) {
+    const { storageKey } = props;
+    if (provided.sources !== (props.sources as unknown)) {
+      throw new Error(
+        `DataViewSwitcher(${storageKey}): the DataViewViews above holds this surface over other sources`,
+      );
+    }
+    for (const key of [
+      "defaultView",
+      "defaultSource",
+      "viewEdits",
+      "rememberView",
+    ] as const) {
+      if (props[key] !== undefined) {
+        throw new Error(
+          `DataViewSwitcher(${storageKey}): \`${key}\` is the DataViewViews provider's to state — a DataViewViews above holds this surface's views`,
+        );
+      }
+    }
     return (
       <DataViewSwitcherHost
         props={props}
-        viewModel={pendingLayoutModel(layout)}
-        sourceContribs={null}
+        viewModel={provided.viewModel}
+        sourceContribs={
+          provided.sourceContribs as SourceContribs<THostProps> | null
+        }
       />
     );
   }
+  // Until both layouts (view types, sources) are known the shell shows its
+  // not-ready placeholder; the model is never built over a stand-in list.
   return (
-    <DataViewSwitcherWithLayouts
-      props={props}
-      contributions={layout.items.a}
-      sourceContribs={layout.items.b}
-    />
-  );
-}
-
-type SourceContribs<THostProps> = readonly SealContributions<
-  DataViewSourceContribution<THostProps>
->[];
-
-/** The switcher once both layouts are known: builds the model. */
-function DataViewSwitcherWithLayouts<THostProps>(props: {
-  props: DataViewSwitcherProps<THostProps>;
-  contributions: readonly SealContributions<DataViewContribution>[];
-  sourceContribs: SourceContribs<THostProps>;
-}): ReactNode {
-  const { contributions, sourceContribs } = props;
-  const { storageKey, defaultView, defaultSource } = props.props;
-  if (
-    defaultSource !== undefined &&
-    !sourceContribs.some((c) => c.id === defaultSource)
-  ) {
-    throw new Error(
-      `DataViewSwitcher(${storageKey}): defaultSource "${defaultSource}" is no contributed source`,
-    );
-  }
-
-  // One `ViewSourceEntry` per contributed source, from static metadata only —
-  // no `viewOptions` (code-only options can't exist before the source mounts;
-  // the body re-merges the bundle's `viewOptions` under the instance options).
-  const onOrphanType = useOrphanViewTypeGuard(contributions);
-  const entries = useMemo<ViewSourceEntry<DataViewContribution>[]>(
-    () =>
-      sourceContribs.map((c) => ({
-        id: c.id,
-        title: c.title,
-        icon: c.icon,
-        contributions,
-        views: c.views,
-        onOrphanType,
-        ...(c.id === defaultSource ? { implicit: true as const } : {}),
-      })),
-    [sourceContribs, contributions, onOrphanType, defaultSource],
-  );
-
-  const viewModel = useDataViewModel(
-    storageKey,
-    entries,
-    defaultView,
-    undefined,
-    viewEditsOptions(props.props.viewEdits),
-    props.props.rememberView,
-  );
-
-  return (
-    <DataViewSwitcherHost
-      props={props.props}
-      viewModel={viewModel}
-      sourceContribs={sourceContribs}
-    />
+    <SourcesModel spec={props}>
+      {(viewModel, sourceContribs) => (
+        <DataViewSwitcherHost
+          props={props}
+          viewModel={viewModel}
+          sourceContribs={sourceContribs}
+        />
+      )}
+    </SourcesModel>
   );
 }
 

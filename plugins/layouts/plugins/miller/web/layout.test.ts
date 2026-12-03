@@ -8,6 +8,7 @@ import {
   dragLayout,
   effectiveZoom,
   layoutColumns,
+  leafAlone,
   moveZoom,
   routeKey,
   scrollTarget,
@@ -176,6 +177,25 @@ describe("dragLayout", () => {
   it("never narrower than the minimum", () => {
     const start = layoutColumns(cols(2), 1000, null);
     expect(dragLayout(start, "a", 20, 1000).columns[0]!.width).toBe(200);
+  });
+});
+
+describe("leafAlone", () => {
+  it("a row too narrow for a pair draws the leaf alone", () => {
+    const row = 2 * PAIR_MIN - 1;
+    expect(leafAlone(layoutColumns(cols(2), row, null), row)).toBe(true);
+    expect(leafAlone(layoutColumns(cols(3), row, null), row)).toBe(true);
+  });
+
+  it("a pair, a single column or a zoom is not the leaf alone", () => {
+    const pair = 2 * PAIR_MIN;
+    expect(leafAlone(layoutColumns(cols(2), pair, null), pair)).toBe(false);
+    expect(leafAlone(layoutColumns(cols(1), 500, null), 500)).toBe(false);
+    expect(leafAlone(layoutColumns(cols(2), 500, "b"), 500)).toBe(false);
+  });
+
+  it("an unmeasured row (a hidden tab) draws nothing alone", () => {
+    expect(leafAlone(layoutColumns(cols(2), 0, null), 0)).toBe(false);
   });
 });
 
