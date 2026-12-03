@@ -65,6 +65,10 @@ is. No `query`: departures land as they are. A disclosure flip in the same
 commit takes the toggle path. DataView's list (windowed and plain sections)
 and table layouts pass it; the gallery (a grid) does not fold.
 
+A whole section leaving is the same change one level up: data-view's
+`GroupedSections` runs `useRowFold` over its sections, header and body box
+both carrying the section's `rowProps` (one run).
+
 ## Presence and motion
 
 - **Hidden rows stay drawn** (`withFoldingRows`): put back after the surviving
@@ -120,6 +124,7 @@ a 60 fps display paints). It passes on the tween clock.
   - Imported by:
     - `debug/trace/spans`
     - `primitives/data-table`
+    - `primitives/data-view`
     - `primitives/data-view/list`
     - `primitives/virtual-rows`
 - Core:

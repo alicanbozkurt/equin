@@ -795,6 +795,14 @@ It owns:
 
 Headers sit on the rail via `rail-follow` — no per-view header inset.
 
+**A section that leaves folds out (`query`).** A section whose rows all
+leave under the same rows query (Mail's day Done all) is held, inert, while
+header and body fold away as one block and the sections below slide:
+`row-fold`'s `useRowFold` over every section (before `visibleSections`, so
+collapsing a parent is no departure). The list passes its `foldQuery`
+(not while a drag previews); without `query` (gallery, icons) a section
+leaving vanishes.
+
 **Stacking.** Headers pin on `raised`; each section body is `isolate` (a row's
 own raised chrome never paints over a pinned header). So a dragged row would be
 sealed in its body: a view with manual order passes `draggedSection` — the
@@ -2902,7 +2910,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 164 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 166 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×24
     - `primitives/css/ui-kit` ×17
     - `primitives/data-view/view-core` ×11
@@ -2933,6 +2941,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/search` ×2
     - `primitives/shortcuts` ×2
     - `primitives/sortable-list` ×2
+    - `primitives/virtual-rows/row-fold` ×2
     - `fields/date/format.useDateFormatter`
     - `fields.Fields`
     - `ids.IdKinds`

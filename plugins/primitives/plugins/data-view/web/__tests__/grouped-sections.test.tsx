@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { DataViewSection } from "../../core";
@@ -479,5 +479,66 @@ describe("GroupedSections — a collapsed section holding the selection", () => 
   it("marks nothing without a selection", () => {
     renderWith(undefined, ["pinned", "park"]);
     expect(marked()).toEqual([]);
+  });
+});
+
+describe("GroupedSections — a section leaving folds out", () => {
+  // jsdom has no animation frames worth running here: the fold's tween is
+  // row-fold's (pinned by its own suite). What is pinned here is presence —
+  // the section that left is still drawn, inert, while it folds.
+  beforeEach(() => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const day = (key: string) =>
+    ({
+      key,
+      label: key,
+      count: { kind: "exact", n: 1 },
+      entries: [],
+    }) as unknown as DataViewSection<unknown>;
+  const draw = (sections: DataViewSection<unknown>[], query?: string) => (
+    <GroupedSections sections={sections} query={query}>
+      {(section) => <div>rows of {section.key}</div>}
+    </GroupedSections>
+  );
+  const labels = () =>
+    [...document.querySelectorAll('[data-part="dv.group-header"]')].map(
+      (header) => header.textContent?.replace(/\d+$/, ""),
+    );
+  const foldBoxes = (key: string) => [
+    ...document.querySelectorAll<HTMLElement>(`[data-row-fold="${key}"]`),
+  ];
+
+  it("keeps a section that left under the same query, header and body inert", () => {
+    const { rerender } = render(
+      draw([day("today"), day("yesterday"), day("older")], "q"),
+    );
+    rerender(draw([day("today"), day("older")], "q"));
+    expect(labels()).toEqual(["today", "yesterday", "older"]);
+    // Its header and its body box fold as one block.
+    const boxes = foldBoxes("yesterday");
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) expect(box.hasAttribute("inert")).toBe(true);
+    for (const box of foldBoxes("older"))
+      expect(box.hasAttribute("inert")).toBe(false);
+  });
+
+  it("lands as is under a new query (a filter, not a departure)", () => {
+    const { rerender } = render(
+      draw([day("today"), day("yesterday"), day("older")], "q"),
+    );
+    rerender(draw([day("today"), day("older")], "q2"));
+    expect(labels()).toEqual(["today", "older"]);
+  });
+
+  it("lands as is without a query", () => {
+    const { rerender } = render(
+      draw([day("today"), day("yesterday"), day("older")]),
+    );
+    rerender(draw([day("today"), day("older")]));
+    expect(labels()).toEqual(["today", "older"]);
   });
 });

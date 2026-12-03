@@ -1287,6 +1287,10 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
         headerActions={props.headerActions}
         sectionSummary={props.sectionSummary}
         groupEdit={groupEdit}
+        // A section that only leaves (a day's Done all) folds out like a
+        // leaving row — on the rows' own query. Not while a drag lays the
+        // sections out: a preview reshaping them is no departure.
+        query={activeId === null && preview === null ? foldQuery : undefined}
         // The section the dragged row is laid out in (after the preview):
         // its body is lifted over the pinned headers for the drag.
         draggedSection={

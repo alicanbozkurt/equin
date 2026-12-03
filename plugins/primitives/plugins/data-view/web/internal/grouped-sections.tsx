@@ -26,6 +26,10 @@ import {
   type DataViewSection,
   type GroupEditConfig,
 } from "@plugins/primitives/plugins/data-view/core";
+import {
+  useRowFold,
+  type RowFoldProps,
+} from "@plugins/primitives/plugins/virtual-rows/plugins/row-fold/web";
 import { DataViewGroupHeader } from "./group-header";
 import { DROP_TARGET_RING, DROP_TARGET_WASH } from "./row-dnd";
 import { NestedSectionIndent } from "./nested-section-indent";
@@ -94,6 +98,16 @@ export interface GroupedSectionsProps {
    * header it crosses (z-layers CLAUDE.md, "`z-drag`").
    */
   draggedSection?: string | null;
+  /**
+   * What the sections are a window of, as one string (the rows query a view
+   * hands its rows' `useRowFold`). While it holds, a section that only LEAVES
+   * — every row of it done, deleted, moved out by live data — folds out like
+   * a leaving row: held (its last rows, inert) while header and body fold
+   * away as one block and the sections below slide up. A change that comes
+   * with a new `query` (a filter, a regrouping) lands as it is. Absent: a
+   * section leaving vanishes at once.
+   */
+  query?: string;
   /** This section's body — rendered inside the collapsible content, so
    *  collapsing the group hides it. A flat view returns its `SectionBody` here,
    *  which carries the section's fold line. */
@@ -156,14 +170,25 @@ export function GroupedSections({
   sectionSummary,
   groupEdit,
   draggedSection = null,
+  query,
   children,
 }: GroupedSectionsProps): ReactNode {
+  // Every section, those folding away included — read before
+  // `visibleSections`, so collapsing a parent (its sub-sections no longer
+  // drawn) is never a departure.
+  const fold = useRowFold({
+    items: sections,
+    getKey: sectionKey,
+    openKeys: undefined,
+    query,
+  });
+  const drawn = fold.items;
   const holdingSelection = sectionsHoldingRow(sections, selectedRowId);
   // Under a manual order that moves rows across sections, every header is
   // also an "into this section" drop target (an element-type choice per
   // section, below — no hook runs where there is no drag).
   const { canReseat } = useRankDragState();
-  const shown = visibleSections(sections, collapsedSections);
+  const shown = visibleSections(drawn, collapsedSections);
   // The sections under each parent, in tree order (a parent precedes its
   // descendants, so each branch draws after its own header and body).
   const childrenOf = new Map<string | null, DataViewSection<unknown>[]>();
@@ -194,6 +219,7 @@ export function GroupedSections({
       drop: canReseat,
       holdsDrag: key === draggedSection,
       body: children,
+      foldProps: fold.rowProps(key),
     };
     const own = groupEdit ? (
       <SortableSectionFrame
@@ -216,7 +242,7 @@ export function GroupedSections({
     );
   };
   return (
-    <Stack gap="none">
+    <Stack gap="none" {...fold.hostProps}>
       <StickyStack
         keys={shown.map((section) => section.key!)}
         base={`var(${DATA_VIEW_HEADER_OFFSET_VAR}, 0px)`}
@@ -226,6 +252,8 @@ export function GroupedSections({
     </Stack>
   );
 }
+
+const sectionKey = (section: DataViewSection<unknown>): string => section.key!;
 
 /** The `groupGap` token as the margin above a non-first group's header. */
 const GROUP_GAP_STYLE: CSSProperties = { marginTop: "var(--group-gap)" };
@@ -245,6 +273,11 @@ interface SectionFrameProps {
   /** The body holds the dragged row: its box is lifted to the `drag` layer. */
   holdsDrag: boolean;
   body: GroupedSectionsProps["children"];
+  /**
+   * The section's place in the stack's fold (`useRowFold`): spread on its
+   * header and on its body box, so a section leaving folds out as one block.
+   */
+  foldProps: RowFoldProps;
 }
 
 /** A section whose block may drag (`groupEdit`): its sortable wiring, then
@@ -271,6 +304,7 @@ function SectionFrame({
   drop,
   holdsDrag,
   body,
+  foldProps,
   sort,
 }: SectionFrameProps & { sort: RankSortableGroupControls | null }): ReactNode {
   const key = section.key!;
@@ -347,6 +381,7 @@ function SectionFrame({
       data-holds-drag={holdsDrag && !sort ? "" : undefined}
       style={{ [DATA_VIEW_SECTION_OFFSET_VAR]: below } as CSSProperties}
       {...dataPart("dv.group")}
+      {...(sort ? {} : foldProps)}
     >
       {ownBody && (
         <NestedSectionIndent depth={depth}>{body(section)}</NestedSectionIndent>
@@ -366,6 +401,7 @@ function SectionFrame({
         // measured top (`useRankSortableGroup`); its body slides with it.
         ref={blockRef}
         {...blockListeners}
+        {...foldProps}
         // The header pays the rail on its BAND and keeps the row's own
         // `p-row` inside it, so its label lands on the rows' TEXT column
         // (rail + row pad) — a caption over the rows. A nested header pays
@@ -394,6 +430,7 @@ function SectionFrame({
         <div
           ref={bodyRef}
           style={blockStyle}
+          {...foldProps}
           data-holds-drag={holdsDrag ? "" : undefined}
           className={cn(blockDragging && ["bg-chrome-mask", LIFTED])}
         >

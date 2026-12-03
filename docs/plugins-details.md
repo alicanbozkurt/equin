@@ -58333,7 +58333,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 164 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 166 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
@@ -58364,6 +58364,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/search` ×2
           - `primitives/shortcuts` ×2
           - `primitives/sortable-list` ×2
+          - `primitives/virtual-rows/row-fold` ×2
           - `fields/date/format.useDateFormatter`
           - `fields.Fields`
           - `ids.IdKinds`
@@ -65649,6 +65650,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `debug/trace/spans`
               - `primitives/data-table`
+              - `primitives/data-view`
               - `primitives/data-view/list`
               - `primitives/virtual-rows`
           - Core:
