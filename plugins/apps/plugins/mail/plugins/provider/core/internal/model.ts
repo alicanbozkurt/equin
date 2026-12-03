@@ -108,7 +108,7 @@ export type MessageFacts = {
 export type ListedMessage = { thread: ThreadId; message: MessageId };
 
 export type MessageListPage = {
-  /** Newest first by the provider's own clock (see `listOrderSlackMs`). */
+  /** Newest first by the provider's own clock (`MailProviderDefinition.listedAt`). */
   hits: ListedMessage[];
   /** Where the list goes on, or null when the provider has no more. */
   next: ListCursor | null;

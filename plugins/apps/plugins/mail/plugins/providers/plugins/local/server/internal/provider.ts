@@ -1157,6 +1157,8 @@ export function createLocalMail({ db }: { db: Db }) {
     push,
     compileQuery: (q, ctx) =>
       compileCanonicalMailQuery(q, ctx, { label: "the local mailbox" }),
+    // It lists and cuts by `date` itself.
+    listedAt: (m) => m.date,
     open(accountId) {
       if (accountId !== LOCAL_ACCOUNT_ID) {
         throw new Error(`local mail: no account ${accountId}`);

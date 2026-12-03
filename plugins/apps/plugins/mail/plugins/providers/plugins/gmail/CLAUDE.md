@@ -93,9 +93,15 @@ rounded up>` — a superset, never fewer.
 `integrations/gmail/api/scripts/q-probe.ts`):
 
 - `after:` / `before:` compare Gmail's receipt clock, −9 s…+12 s from
-  `internalDate`: the definition declares `listOrderSlackMs: 60_000`;
+  `internalDate` for mail delivered at once;
+- the receipt clock is the message id's bits above the low 20 (`listedAt`,
+  `listed-at.ts`); `messages.list` orders by it. Measured on main's cache
+  (2026-12-03, 2,631 messages): mail a list server delivered late is dated
+  up to 14 h before it (57 more than 10 min), and a date runs at most
+  1 m 53 s ahead of it — so the definition declares `listOrderSlackMs:
+  180_000` and lists by `listedAt`, never by `internalDate`;
 - `threads.list` orders by a thread's first message, `messages.list` by
-  message date: `listMessages` lists messages;
+  each message's receipt time: `listMessages` lists messages;
 - the quoted `label:"Name With Spaces (x)/Child"` matches nothing (a quoted
   name without parentheses is exact); the hyphen form matched every label;
 - parentheses group as assumed (`(a OR b)`, `-(a OR b)`, `(a) b`).

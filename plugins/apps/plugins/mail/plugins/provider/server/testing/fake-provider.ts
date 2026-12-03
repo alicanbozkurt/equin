@@ -70,9 +70,11 @@ export type FakeMessageInput = {
   /** Its list headers (`List-Id`, `List-Unsubscribe`, …); unsaid ones absent. */
   list?: Partial<MessageListHeaders>;
   /**
-   * How far the provider's own clock (its list order and `olderThan` cut)
-   * sits from `date`, in ms — Gmail's receipt time vs internalDate. Keep it
-   * within the fake's `listOrderSlackMs`.
+   * How far the provider's own clock (its list order, `olderThan` cut and
+   * `listedAt`) sits from `date`, in ms — Gmail's receipt time vs
+   * internalDate. Positive: delivered after its date (a list server's late
+   * delivery, unbounded); negative: dated ahead of its delivery (keep it
+   * within the fake's `listOrderSlackMs`).
    */
   providerSkewMs?: number;
 };
@@ -231,9 +233,17 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
     log.push({ at: clock, thread, ...(relabel ? { relabel } : {}) });
   }
 
+  /**
+   * Every message's skew by id, kept past its deletion: `listedAt` answers
+   * from a summary's facts, which may name a message deleted since.
+   */
+  const skews = new Map<MessageId, number>();
+
   function toMessage(input: FakeMessageInput): FakeMessage {
+    const id = toMessageId(input.id ?? mint("m"));
+    skews.set(id, input.providerSkewMs ?? 0);
     return {
-      id: toMessageId(input.id ?? mint("m")),
+      id,
       date: new Date(input.date),
       from: input.from,
       to: input.to ?? [],
@@ -740,6 +750,15 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
     },
     push: opts.push ?? null,
     compileQuery: (q, ctx) => fakeCompileQuery(q, ctx),
+    listedAt: (m) => {
+      const skew = skews.get(m.id);
+      if (skew === undefined) {
+        throw new Error(
+          `fake mail: listedAt of a message it never held (${m.id})`,
+        );
+      }
+      return new Date(m.date.getTime() + skew);
+    },
     open: () => provider,
     connectedAccount: () => {
       return Promise.resolve(

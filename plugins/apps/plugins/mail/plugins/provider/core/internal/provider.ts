@@ -58,14 +58,18 @@ export type MailProviderCapabilities = {
    */
   mailboxDefinitions: "in-changes" | "relist";
   /**
-   * How far the provider's list order and `olderThan` cut may stray from
-   * `MessageFacts.date`, in ms: a message listed after another is at most this
-   * much newer by `date`, and the cut decides by a clock at most half this
-   * far from it. 0 for a provider that orders and cuts by `date` itself.
-   * Gmail searches and orders by its own receipt time, which differs from
-   * `internalDate` by seconds (measured: −9 s to +12 s), so it declares a
-   * bound with headroom. The cache widens every cut and every coverage claim
-   * by it, so a skewed message is never missed.
+   * How far a message's `date` may run AHEAD of where the provider lists it
+   * (`MailProviderDefinition.listedAt`), and how far the `olderThan` cut's
+   * clock may stray from `listedAt`, in ms. 0 for a provider that orders and
+   * cuts by `date` itself. Gmail searches and orders by its receipt time,
+   * which differs from `internalDate` by seconds for mail delivered at once
+   * (measured: −9 s to +12 s), so it declares a bound with headroom. The
+   * cache widens every cut and every coverage claim by it.
+   *
+   * A `date` far BEHIND the list clock is not bounded (mail a list server
+   * delivered late: 57 of 2,631 cached Gmail messages more than 10 min, up to
+   * 14 h, measured on main 2026-12-03): `listedAt` says where such a message
+   * sits.
    */
   listOrderSlackMs: number;
   /**
@@ -191,7 +195,7 @@ export interface MailProvider {
    * provider's clock, each naming its thread — so a thread's place is its
    * latest matching message, exactly the order a date-sorted thread list
    * pages in. `olderThan` keeps only messages before that instant (by the
-   * provider's clock, so within `listOrderSlackMs` of `date`); the answer may
+   * provider's clock: `listedAt`, within `listOrderSlackMs`); the answer may
    * also hold newer ones, which the caller drops by key. `limit` counts
    * messages, `cursor` is the previous page's `next` within one fill.
    */
@@ -333,6 +337,16 @@ export interface MailProviderDefinition {
     ctx: { mailboxes: readonly Mailbox[] },
   ): CompiledMailQuery;
   open(accountId: string): MailProvider;
+  /**
+   * Where `message` sits on the provider's own list clock — the order
+   * `listMessages` answers in and the clock its `olderThan` cut compares —
+   * from what a summary holds of it, no call. A fill reads the list in that
+   * order, so how far it has read is a `listedAt`, never a `date`: a message
+   * delivered hours after its date is listed above mail dated after it, and a
+   * floor moved to its date would hide that mail (main, 2026-12-03). `date`
+   * for a provider that lists by it.
+   */
+  listedAt(message: { id: MessageId; date: Date }): Date;
   /**
    * The account this provider kind is connected to (v1: one), read from the
    * provider's own connection — no mail call — so the cache can name the

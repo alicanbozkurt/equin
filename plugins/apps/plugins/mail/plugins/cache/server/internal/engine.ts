@@ -8,7 +8,6 @@ import {
   isNotNull,
   lt,
   lte,
-  max,
   ne,
   notExists,
   notInArray,
@@ -16,6 +15,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
+import { parsed } from "@plugins/database/plugins/sql-projection/server";
 import { writeAtomically, type Db } from "@plugins/database/server";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
@@ -57,6 +57,7 @@ import {
   type MailQuery,
   type MailThreadRelabel,
   type MailWriteTarget,
+  type MessageId,
   type ThreadContent,
   type ThreadId,
   type ThreadSummary,
@@ -125,9 +126,10 @@ import {
 //   FILLED: the provider's message list (newest first, by its own clock) is
 //   read from the coverage's cut down, each hit placed by its message's date
 //   from the thread's summary — fetched only when not cached, stale, or
-//   missing that message (a new one) — and the floor moved to the last
-//   placed message plus the provider's declared `listOrderSlackMs`, so a
-//   message the provider lists slightly out of date order is never missed.
+//   missing that message (a new one) — and the floor moved to where the last
+//   placed message is LISTED (the provider's `listedAt`, never its date) plus
+//   the provider's declared `listOrderSlackMs`, so a message listed far out
+//   of date order (delivered late) never hides the mail listed after it.
 // - Freshness: summaries are current at the account's change cursor. After a
 //   read, a background catch-up reads the provider's changes since it,
 //   re-reads the changed threads and re-checks every locally maintained
@@ -183,7 +185,7 @@ const RESIDUAL_CHUNK_FACTOR = 4;
 /**
  * How far above a query's floor a residual candidate's message still counts
  * as possibly below it (`candidateBelowFloor`): wider than any provider's
- * list-order slack (Gmail: 60 s), so a skewed message is never left out.
+ * list-order slack (Gmail: 3 min), so a skewed message is never left out.
  */
 const CANDIDATE_FLOOR_MARGIN_MS = 5 * 60 * 1000;
 /** Candidate summaries `candidateBelowFloor` reads per statement. */
@@ -389,6 +391,73 @@ export function localMatchAt(
   }
   return at === null ? null : new Date(at);
 }
+
+/**
+ * How far down its query's coverage a member placed at `at` reaches: the
+ * later of `at` and where the provider lists its message (`listedAt`). A
+ * coverage floor counts on the list's own clock (a fill reads the list in
+ * that order), so a thread whose position is above the floor was listed
+ * above it, and no fill lists it again: it stays a member, shown once the
+ * floor passes its date. Mail a list server delivered hours after its date
+ * (main, 2026-12-03: "KDE Plasma 6.8 Beta 2", dated 13:20, listed above the
+ * 13:26–19:08 mail) is the case: by `at` alone it would be dropped or never
+ * claimed and stay out of the Inbox for good.
+ *
+ * Reads every message dated at or before `at` (the one `at` was taken from
+ * is among them; which one matched a provider-evaluated query is not known
+ * here): over the true position, never under — a member it keeps that a fill
+ * would list again is placed again, harmlessly.
+ */
+function memberPosition(
+  definition: MailProviderDefinition,
+  messages: readonly MessageStamp[],
+  at: Date,
+): number {
+  let pos = at.getTime();
+  for (const m of messages) {
+    if (m.date.getTime() > at.getTime()) continue;
+    pos = Math.max(pos, definition.listedAt(m).getTime());
+  }
+  return pos;
+}
+
+/**
+ * Whether a query's coverage claims a thread placed at `at`: everything once
+ * exhausted, else a thread positioned above the floor (`memberPosition`).
+ */
+function covers(
+  definition: MailProviderDefinition,
+  q: { exhausted: boolean; floorAt: Date | null },
+  messages: readonly MessageStamp[],
+  at: Date,
+): boolean {
+  if (q.exhausted) return true;
+  return (
+    q.floorAt !== null &&
+    memberPosition(definition, messages, at) > q.floorAt.getTime()
+  );
+}
+
+/** What `memberPosition` reads of a message: its id and date. */
+type MessageStamp = { id: MessageId; date: Date };
+
+/**
+ * A stored summary's messages as `MessageStamp`s, read in SQL: the summary
+ * cap's cut judges every member below its new floor, and reads only these
+ * (never the whole summary) for each.
+ */
+const messageStamps = (summary: typeof _mailThreads.summary) =>
+  sql`(select coalesce(jsonb_agg(jsonb_build_object('id', m->'id', 'date', m->'date')), '[]'::jsonb) from jsonb_array_elements(${summary}->'messages') m)`.mapWith(
+    parsed(
+      z.array(
+        z.object({
+          id: z.string().transform((id) => toMessageId(id)),
+          date: z.iso.datetime({ offset: true }).transform((d) => new Date(d)),
+        }),
+      ),
+      "mail_threads.summary messages (id, date)",
+    ),
+  );
 
 /** What a row shows of its thread's enrichments: each enricher's `row` columns. */
 type RowEnrichment = {
@@ -987,6 +1056,48 @@ export function createMailCache(deps: MailCacheDeps) {
    * open bundle with no Done to offer, because the provider's report of the
    * write had already been caught up.
    */
+  /**
+   * The provider definition of the account `accountId` (null: no such
+   * account any more). Throws when its provider is not registered: the
+   * cache cannot judge where that provider lists its mail.
+   */
+  async function definitionOf(
+    accountId: string,
+  ): Promise<MailProviderDefinition | null> {
+    const [row] = await db
+      .select({ providerId: _mailAccounts.providerId })
+      .from(_mailAccounts)
+      .where(eq(_mailAccounts.id, accountId));
+    if (!row) return null;
+    const found = deps.providers().all.find((p) => p.id === row.providerId);
+    if (!found) {
+      throw new Error(
+        `mail cache: account ${accountId} is on provider "${row.providerId}", which is not registered`,
+      );
+    }
+    return found;
+  }
+
+  /** The stored summaries of `ids` (an id with none stored is absent). */
+  async function storedSummaries(
+    accountId: string,
+    ids: readonly string[],
+  ): Promise<Map<string, ThreadSummary>> {
+    const rows = await db
+      .select({
+        threadId: _mailThreads.threadId,
+        summary: _mailThreads.summary,
+      })
+      .from(_mailThreads)
+      .where(
+        and(
+          eq(_mailThreads.accountId, accountId),
+          inArray(_mailThreads.threadId, [...ids]),
+        ),
+      );
+    return new Map(rows.map((r) => [r.threadId, loadSummary(r.summary)]));
+  }
+
   async function stillMatching(
     q: QueryRow,
     accountId: string,
@@ -2320,8 +2431,12 @@ export function createMailCache(deps: MailCacheDeps) {
           const keep = new Set(kept());
           const still = victims.filter((id) => !keep.has(id));
           if (still.length === 0) return;
-          const [top] = await db
-            .select({ at: max(_mailQueryMembers.at) })
+          const evictable = await db
+            .select({
+              threadId: _mailQueryMembers.threadId,
+              at: _mailQueryMembers.at,
+              messages: messageStamps(_mailThreads.summary),
+            })
             .from(_mailQueryMembers)
             .innerJoin(
               _mailThreads,
@@ -2338,33 +2453,80 @@ export function createMailCache(deps: MailCacheDeps) {
                 lt(_mailThreads.fetchedAt, graceFloor),
               ),
             );
-          if (!top?.at) return;
+          if (evictable.length === 0) return;
           const [q] = await db
             .select({ floorAt: _mailQueries.floorAt })
             .from(_mailQueries)
             .where(eq(_mailQueries.queryId, queryId));
           if (!q) return;
-          // Just above the latest victim: a member AT the floor is not
-          // claimed, and a fill lists from `floor` down (exclusive), so the
-          // floor must sit above the victim for the next fill to place it.
-          const cut = top.at.getTime() + 1;
+          const definition = await definitionOf(accountId);
+          if (definition === null) return;
+          // Just above the furthest-reaching victim (`memberPosition`: its
+          // date, or where its message is listed when that is later): a
+          // member AT the floor is not claimed, and a fill lists from `floor`
+          // down (exclusive), so the floor must sit above the victim for the
+          // next fill to place it.
+          const cut =
+            Math.max(
+              ...evictable.map((r) =>
+                memberPosition(definition, r.messages, r.at),
+              ),
+            ) + 1;
           const floor =
             q.floorAt !== null && q.floorAt.getTime() > cut
               ? q.floorAt
               : new Date(cut);
+          // Dropped: every member the new floor no longer reaches. One
+          // listed above it (delivered late, dated below it) stays: no fill
+          // lists it again.
+          const below = await db
+            .select({
+              threadId: _mailQueryMembers.threadId,
+              at: _mailQueryMembers.at,
+              stored: _mailThreads.threadId,
+              messages: messageStamps(_mailThreads.summary),
+            })
+            .from(_mailQueryMembers)
+            .leftJoin(
+              _mailThreads,
+              and(
+                eq(_mailThreads.accountId, _mailQueryMembers.accountId),
+                eq(_mailThreads.threadId, _mailQueryMembers.threadId),
+              ),
+            )
+            .where(
+              and(
+                eq(_mailQueryMembers.queryId, queryId),
+                lte(_mailQueryMembers.at, floor),
+              ),
+            );
+          const drop = below
+            .filter(
+              (r) =>
+                r.stored === null ||
+                !covers(
+                  definition,
+                  { exhausted: false, floorAt: floor },
+                  r.messages,
+                  r.at,
+                ),
+            )
+            .map((r) => r.threadId);
           await writeAtomically(db, [
             db
               .update(_mailQueries)
               .set({ floorAt: floor, exhausted: false })
               .where(eq(_mailQueries.queryId, queryId)),
-            db
-              .delete(_mailQueryMembers)
-              .where(
-                and(
-                  eq(_mailQueryMembers.queryId, queryId),
-                  lte(_mailQueryMembers.at, floor),
-                ),
-              ),
+            drop.length === 0
+              ? null
+              : db
+                  .delete(_mailQueryMembers)
+                  .where(
+                    and(
+                      eq(_mailQueryMembers.queryId, queryId),
+                      inArray(_mailQueryMembers.threadId, drop),
+                    ),
+                  ),
           ]);
         });
       }
@@ -2575,7 +2737,11 @@ export function createMailCache(deps: MailCacheDeps) {
         if (!m) continue;
         const at = m.date.getTime();
         placed.set(h.thread, Math.max(placed.get(h.thread) ?? -Infinity, at));
-        floor = Math.min(floor, at + slack);
+        // How far the list has been read, on the list's own clock: by `at`, a
+        // message delivered hours after its date would move the floor below
+        // the mail listed after it, and the next fill, listing from there,
+        // would never list that mail (`memberPosition`).
+        floor = Math.min(floor, a.definition.listedAt(m).getTime() + slack);
       }
       await commit(async () => {
         // The floor still moves past every placed hit (the list was read
@@ -2649,7 +2815,8 @@ export function createMailCache(deps: MailCacheDeps) {
     const oldFloor = before.exhausted
       ? -Infinity
       : (before.floorAt?.getTime() ?? Infinity);
-    const found = new Map<string, number>();
+    /** Each listed thread: its member `at` and how far down it reaches (`memberPosition`). */
+    const found = new Map<string, { at: number; pos: number }>();
     let floor = Infinity;
     let cursor: Parameters<MailProvider["listMessages"]>[1]["cursor"] = null;
     let exhausted = false;
@@ -2669,8 +2836,14 @@ export function createMailCache(deps: MailCacheDeps) {
             ?.messages.find((x) => x.id === h.message);
           if (!m) continue;
           const at = m.date.getTime();
-          found.set(h.thread, Math.max(found.get(h.thread) ?? -Infinity, at));
-          floor = Math.min(floor, at + slack);
+          const listedAt = a.definition.listedAt(m).getTime();
+          const was = found.get(h.thread);
+          found.set(h.thread, {
+            at: Math.max(was?.at ?? -Infinity, at),
+            pos: Math.max(was?.pos ?? -Infinity, at, listedAt),
+          });
+          // On the list's own clock, as a fill's floor (`fillHeld`).
+          floor = Math.min(floor, listedAt + slack);
         }
       }
       // The list ended AND every hit of its last page was placed: only then
@@ -2701,10 +2874,28 @@ export function createMailCache(deps: MailCacheDeps) {
         })
         .from(_mailQueryMembers)
         .where(eq(_mailQueryMembers.queryId, queryId));
-      const above = (at: number) => keepFloor === null || at > keepFloor;
+      // Replaced: every member reaching above the floor it re-listed to —
+      // by its date, or by where its message is listed (`memberPosition`: a
+      // late-delivered one dated below it); the rest it never reached.
+      const above = (pos: number) => keepFloor === null || pos > keepFloor;
+      const low = current.filter((r) => !above(r.at.getTime()));
+      const lowSummaries =
+        low.length === 0
+          ? new Map<string, ThreadSummary>()
+          : await storedSummaries(
+              a.id,
+              low.map((r) => r.threadId),
+            );
       const was = new Map(
         current
-          .filter((r) => above(r.at.getTime()))
+          .filter((r) => {
+            if (above(r.at.getTime())) return true;
+            const stored = lowSummaries.get(r.threadId);
+            return (
+              stored !== undefined &&
+              above(memberPosition(a.definition, stored.messages, r.at))
+            );
+          })
           .map((r) => [r.threadId, r.at.getTime()]),
       );
       // A thread with a triage op not yet written to the provider keeps the
@@ -2712,15 +2903,17 @@ export function createMailCache(deps: MailCacheDeps) {
       // predate the write (an archived thread still listed in the Inbox).
       // A thread listed but no longer matching (an op that landed while
       // the listing was read) is no member: `stillMatching`.
-      const listed = [...found].filter(
-        ([id, at]) => above(at) && !pendingOps.has(id),
-      );
+      const listed = [...found]
+        .filter(([id, f]) => above(f.pos) && !pendingOps.has(id))
+        .map(([id, f]) => [id, f.at] as const);
       const keep = await stillMatching(
         q,
         a.id,
         listed.map(([id]) => id),
       );
-      const now = new Map(listed.filter(([id]) => keep.has(id)));
+      const now = new Map<string, number>(
+        listed.filter(([id]) => keep.has(id)),
+      );
       for (const [id, at] of was) if (pendingOps.has(id)) now.set(id, at);
       const moved =
         was.size !== now.size ||
@@ -2962,12 +3155,9 @@ export function createMailCache(deps: MailCacheDeps) {
         const leave: string[] = [];
         for (const s of summaries.values()) {
           const at = localMatchAt(s, filter);
-          const claimed =
-            at !== null &&
-            (q.exhausted ||
-              (q.floorAt !== null && at.getTime() > q.floorAt.getTime()));
-          if (claimed) enter.push({ threadId: s.id, at: at! });
-          else leave.push(s.id);
+          if (at !== null && covers(a.definition, q, s.messages, at)) {
+            enter.push({ threadId: s.id, at });
+          } else leave.push(s.id);
         }
         await writeAtomically(db, [
           enter.length === 0
@@ -4351,12 +4541,9 @@ export function createMailCache(deps: MailCacheDeps) {
           if (at === null) leave.push(s.id);
           continue;
         }
-        const claimed =
-          at !== null &&
-          (q.exhausted ||
-            (q.floorAt !== null && at.getTime() > q.floorAt.getTime()));
-        if (claimed) enter.push({ threadId: s.id, at: at! });
-        else leave.push(s.id);
+        if (at !== null && covers(a.definition, q, s.messages, at)) {
+          enter.push({ threadId: s.id, at });
+        } else leave.push(s.id);
       }
       await writeAtomically(db, [
         enter.length === 0

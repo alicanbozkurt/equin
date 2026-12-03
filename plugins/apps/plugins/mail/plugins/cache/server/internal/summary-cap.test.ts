@@ -54,8 +54,17 @@ function threads(n: number) {
   }));
 }
 
-function harness(n: number) {
-  const f = createFakeMailProvider({ threads: threads(n) });
+function harness(n: number, lateDelivered: readonly string[] = []) {
+  const all = threads(n).map((t) =>
+    lateDelivered.includes(t.id)
+      ? {
+          ...t,
+          // Listed 12 h after its date: a list server's late delivery.
+          messages: [{ ...t.messages[0]!, providerSkewMs: 12 * 3_600_000 }],
+        }
+      : t,
+  );
+  const f = createFakeMailProvider({ threads: all });
   let cap = 1_000_000;
   const background: unknown[] = [];
   const cache = createMailCache({
@@ -131,6 +140,39 @@ async function seeded(h: ReturnType<typeof harness>) {
 }
 
 describe("mail cache: the summary cap", () => {
+  test("a cut keeps a member listed above its new floor though dated below it: no fill lists it again", async () => {
+    // t4 is listed first (delivered 12 h late): the Inbox's first page
+    // places it with t10…t6, its date below the floor.
+    const h = harness(10, ["t4"]);
+    expect(ids(await h.cache.window(win(4)))).toEqual([
+      "t10",
+      "t9",
+      "t8",
+      "t7",
+    ]);
+    await h.cache.settled();
+    expect(await members()).toContain("t4");
+    // One over the cap, t10 the least recently used: the Inbox's coverage is
+    // cut back above it.
+    await age(["t10"]);
+    h.setCap((await stored()).length - 1);
+    await h.cache.enforceSummaryCap();
+    expect(await stored()).not.toContain("t10");
+    expect(await members()).toContain("t4");
+    expect(ids(await h.cache.window(win(20)))).toEqual([
+      "t10",
+      "t9",
+      "t8",
+      "t7",
+      "t6",
+      "t5",
+      "t4",
+      "t3",
+    ]);
+    await h.cache.settled();
+    expect(h.background).toEqual([]);
+  });
+
   test("under the cap, nothing goes", async () => {
     const h = harness(10);
     await seeded(h);

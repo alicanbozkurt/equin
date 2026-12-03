@@ -3,6 +3,7 @@ import type { ServerMailProvider } from "@plugins/apps/plugins/mail/plugins/prov
 import { GMAIL_PRIMARY_ACCOUNT, openGmail } from "./accounts";
 import { compileGmailQuery } from "./compile-query";
 import { GMAIL_LABEL_COLORS } from "./labels";
+import { gmailListedAt } from "./listed-at";
 import { gmailPush } from "./push/push";
 
 export const gmailMailProvider: ServerMailProvider = {
@@ -17,18 +18,22 @@ export const gmailMailProvider: ServerMailProvider = {
     mailboxModel: "labels",
     // history.list carries no label create / rename / delete.
     mailboxDefinitions: "relist",
-    // Gmail lists and cuts by its receipt time, internalDate (the summary's
-    // date) differs by seconds: −9 s to +12 s over 12 messages measured on a
-    // real account (2026-11-26, the api plugin's scripts/q-probe.ts). A
-    // minute's bound keeps every cut and coverage claim safe for that, at a
-    // few extra listed messages per page.
-    listOrderSlackMs: 60_000,
+    // Gmail lists and cuts by its receipt time (`listedAt`: read from the
+    // message id). internalDate (the summary's date) runs ahead of it by at
+    // most 1 m 53 s over 2,631 messages measured on main's cache
+    // (2026-12-03; 6 past a minute, which the 60 s bound measured on 12
+    // messages in 2026-11-26's scripts/q-probe.ts did not cover). Three
+    // minutes keeps every cut and coverage claim safe for that, at a few
+    // extra listed messages per page. Mail dated far BEHIND its receipt
+    // (late delivery, up to 14 h) needs no slack: `listedAt` places it.
+    listOrderSlackMs: 180_000,
     // Gmail refuses a label colour off its palette; `color: null` clears one.
     mailboxColors: { palette: GMAIL_LABEL_COLORS, clearable: true },
   },
   // Gmail push over Pub/Sub, once set up on this backend (push/push.ts).
   push: gmailPush,
   compileQuery: compileGmailQuery,
+  listedAt: gmailListedAt,
   open: openGmail,
   connectedAccount: async () => {
     const t = await getGmailToken();

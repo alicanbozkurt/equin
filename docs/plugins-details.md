@@ -7602,6 +7602,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database.Db`
               - `database.writeAtomically`
               - `database/sql-column.parsedJson`
+              - `database/sql-projection.parsed`
               - `ids.externalIdColumn`
               - `infra/background/timer.defineTimer`
               - `infra/endpoints.HttpError`
@@ -29074,8 +29075,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SqlColumnError` — A column value that disagrees with the schema the column decodes through.
     - **`sql-projection`** — Mapped raw-SQL projections: `parsed` / `nullable` turn a schema or a column into the decoder drizzle's `.mapWith()` derives a projection's type from, so a `sql` expression selected as a value can no longer declare a type nothing produces.
       - Cross-plugin:
-        - Imported by: 21 plugins — full list in [`plugins/database/plugins/sql-projection/REFERENCE.md`](../plugins/database/plugins/sql-projection/REFERENCE.md)
-          - `apps` ×5
+        - Imported by: 22 plugins — full list in [`plugins/database/plugins/sql-projection/REFERENCE.md`](../plugins/database/plugins/sql-projection/REFERENCE.md)
+          - `apps` ×6
           - `conversations` ×3
           - `infra` ×3
           - `tasks` ×2

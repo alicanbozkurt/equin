@@ -259,6 +259,94 @@ describe("mail cache: coverage and fill", () => {
     await settle(h);
   });
 
+  test("a message delivered hours after its date never hides the ones listed after it", async () => {
+    // Main, 2026-12-03 (task-1796263572): "KDE Plasma 6.8 Beta 2", dated
+    // Sep 24 13:20, reached Gmail at Sep 25 01:21 — so Gmail lists it above
+    // the Sep 24 13:26–19:08 mail. A fill whose step placed it moved the
+    // floor to its date, and the next fill listed from there: the threads in
+    // between were never listed again, missing from the Inbox for good.
+    const threads = inboxThreads(10);
+    // t3 (10:02) is listed as if it arrived 12 h later: at the head.
+    threads[2]!.messages[0] = {
+      ...threads[2]!.messages[0]!,
+      providerSkewMs: 12 * 3_600_000,
+    } as never;
+    for (const limit of [1, 2, 3, 4]) {
+      await t.db.execute(sql`delete from mail_accounts`);
+      const h = harness({ threads });
+      const pages: string[] = [];
+      let after: MailWindowQuery["after"];
+      for (let i = 0; i < 20; i++) {
+        const rows = await h.cache.window(win({ limit, after }));
+        pages.push(...ids(rows));
+        if (rows.length < limit) break;
+        after = keyOf(rows.at(-1)!);
+      }
+      expect([limit, pages]).toEqual([
+        limit,
+        Array.from({ length: 10 }, (_, i) => `t${10 - i}`),
+      ]);
+      await settle(h);
+    }
+  });
+
+  test("a late-delivered member a triage op re-checks stays a member while its date is below the floor", async () => {
+    const threads = inboxThreads(10);
+    threads[2]!.messages[0] = {
+      ...threads[2]!.messages[0]!,
+      providerSkewMs: 12 * 3_600_000,
+    } as never;
+    const h = harness({ threads });
+    // The first page places t3 (listed first) with the head: its date sits
+    // below the floor, so it is a member not shown yet.
+    expect(ids(await h.cache.window(win({ limit: 2 })))).toEqual(["t10", "t9"]);
+    await settle(h);
+    // Marking it read re-checks its Inbox membership: it still matches, and
+    // the list placed it above the floor, so it stays — no fill lists it again.
+    await h.cache.apply(["t3"], { kind: "read", unread: false });
+    await settle(h);
+    const all = await h.cache.window(win({ limit: 20 }));
+    expect(ids(all)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `t${10 - i}`),
+    );
+    await settle(h);
+  });
+
+  test("mail delivered late, dated below the floor, enters through the catch-up: no fill lists it again", async () => {
+    const h = harness({ threads: inboxThreads(10) });
+    expect(ids(await h.cache.window(win({ limit: 3 })))).toEqual([
+      "t10",
+      "t9",
+      "t8",
+    ]);
+    await settle(h);
+    // Dated 10:02:30, below the floor; delivered now, at the list's head.
+    h.f.deliver("late", {
+      id: "m-late",
+      date: "2026-01-01T10:02:30Z",
+      from: ana,
+      subject: "late",
+      providerSkewMs: 12 * 3_600_000,
+    });
+    await h.cache.sync();
+    await settle(h);
+    const all = await h.cache.window(win({ limit: 20 }));
+    expect(ids(all)).toEqual([
+      "t10",
+      "t9",
+      "t8",
+      "t7",
+      "t6",
+      "t5",
+      "t4",
+      "late",
+      "t3",
+      "t2",
+      "t1",
+    ]);
+    await settle(h);
+  });
+
   test("a provider listing slightly out of date order (its own clock) misses nothing across pages", async () => {
     const threads = inboxThreads(60);
     // Every 7th thread is listed as if it came 2 min 50 s after its date —

@@ -125,8 +125,12 @@ A `Filter` tree (`network/live/plugins/filter`) over `MAIL_QUERY_COLUMNS`:
   parent).
 - **`MailProviderDefinition`:** `id`, `label`, `capabilities`
   (`mailboxModel`, `mailboxDefinitions` (`relist` when changes carry no
-  mailbox create / rename), `listOrderSlackMs` — how far the list
-  order and cut may stray from `MessageFacts.date`: Gmail 60 s), `push`
+  mailbox create / rename), `listOrderSlackMs` — how far a message's
+  `date` may run ahead of where it is listed, and the cut's clock stray from
+  `listedAt`: Gmail 3 min), `listedAt(message)` (where a message sits on
+  the provider's list clock — the order `listMessages` answers in and the
+  clock `olderThan` cuts on; Gmail: its receipt time, from the message id;
+  `date` for a provider that lists by it), `push`
   (a `MailPush` — `state()` not-set-up / starting / live / down, and
   `listen({ changed, state })` — or null: the cache's fallback tick is then
   the change signal; Gmail's is Pub/Sub, `providers/gmail`), the pure

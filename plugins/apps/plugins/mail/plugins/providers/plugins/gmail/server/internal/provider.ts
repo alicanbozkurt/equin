@@ -400,7 +400,8 @@ export function createGmailMailProvider(
       neutral("messages.list", async () => {
         // messages.list, not threads.list: Gmail orders threads.list by a
         // thread's FIRST message (measured), messages.list by each message's
-        // date — the order a date-sorted thread list pages in.
+        // receipt time (`listedAt`: its date for mail delivered at once) —
+        // the order a date-sorted thread list pages in.
         const r = await client.listMessages(
           {
             q: withCut(query, page.olderThan) || undefined,

@@ -122,10 +122,27 @@ triggered a sync step and a prefetch run (692 window loads, 169 sync steps,
   clock, each hit naming its thread) from `floor_at + listOrderSlackMs` down:
   each hit is placed by its message's date in the thread's summary — fetched
   only when not cached, stale, or missing that message (so a page whose
-  threads did not move costs one list call) — and the floor moves to the last
-  placed message plus the slack. The slack (Gmail: 60 s; measured −9 s…+12 s
-  between Gmail's search clock and `internalDate`) is why a skewed message is
-  never missed. Each batch commits, so a fill cut short resumes at its cut.
+  threads did not move costs one list call) — and the floor moves to where
+  the last placed message is LISTED (`MailProviderDefinition.listedAt`, the
+  provider's own clock: Gmail's receipt time, read from the message id) plus
+  the slack. Never to its date: mail a list server delivered hours late sits
+  in the list above mail dated after it, and a floor moved to its date hid
+  that mail for good — the next fill lists from the floor down (main,
+  2026-12-03: "KDE Plasma 6.8 Beta 2", dated Sep 24 13:20, received Sep 25
+  01:21, left five Sep 24 13:26–17:10 threads out of the Inbox's members; 57
+  of 2,631 cached messages arrived more than 10 min late, up to 14 h). The
+  slack (Gmail: 3 min; a date runs at most 1 m 53 s ahead of its receipt,
+  measured the same day) covers mail dated ahead of where it is listed. Each
+  batch commits, so a fill cut short resumes at its cut.
+- **A member's position** (`memberPosition`): the later of its `at` and
+  where its message is listed. Every coverage claim reads it, not `at`: a
+  catch-up's or a triage op's re-check claims a thread positioned above the
+  floor (a late-delivered one dated below it enters, hidden until the floor
+  passes its date), a re-list replaces the members positioned above the
+  floor it re-listed to, and the summary cap's cut raises the floor above
+  its victims' positions and keeps a member positioned above it. Coverage
+  stays complete by construction: a matching thread is either positioned
+  above the floor and a member, or below it and listed by the next fill.
 - **Freshness.** Summaries are current at the account's change cursor. A
   background **catch-up** (the sync step below: after each read, and on the
   change signal) reads
@@ -601,6 +618,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `database.Db`
     - `database.writeAtomically`
     - `database/sql-column.parsedJson`
+    - `database/sql-projection.parsed`
     - `ids.externalIdColumn`
     - `infra/background/timer.defineTimer`
     - `infra/endpoints.HttpError`
