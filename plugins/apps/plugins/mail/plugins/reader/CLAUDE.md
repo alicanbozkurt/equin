@@ -15,7 +15,7 @@ learns the thread moved (`onMailThreadsChanged`: read elsewhere, relabelled, a
 reply). Refused `gone`, `not-connected` (the provider's connect surface) or
 `offline-not-cached`. The reader itself writes nothing: the thread pane
 (`threads/web/panes.tsx`) marks the thread read on open and puts its triage
-in the bar (`ThreadReader`'s `tools`).
+in the header (`ThreadReader`'s `tools`).
 
 ## Safe HTML (`server/internal/render.ts`, `web/internal/mail-frame.ts`)
 
@@ -112,13 +112,19 @@ them again.
 
 ## The pane (`web/components/thread-reader.tsx`)
 
-The prototype's reading pane: a bar (Close), the subject and message count,
-the messages oldest first — the last and the unread ones open, the others
-folded to one line (a click opens one) — an HTML body framed on a light page
-of its own, a text body as text, each message's files. The bar ends with the
-caller's `tools`, and the thread ends with the caller's `footer` (the
-thread pane passes compose's reply box), and the caller's `labels` sit under
-the subject (the thread pane passes the thread's label chips).
+The prototype's reading pane. Its header is the subject itself, with no rule
+under it: the caller's `lead` (the pane's ←, only while it lies over the
+list), the subject — wrapped over as many lines as it needs, never cut, as
+Gmail does; no message count — with Copy thread ID after its last word, then
+the caller's `tools` (triage, then ×), level with the subject's first line
+(`FirstLine`). Then the messages oldest first — the last and the unread ones
+open, the others folded (a click opens one). A folded message is the open
+one's header (the same 32px avatar, name and time, its first line where the
+addresses go), so opening it adds the body under a header that does not move.
+An HTML body is framed on a light page of its own, a text body is text, each
+message lists its files. The thread ends with the caller's `footer` (the
+thread pane passes compose's reply box), and the caller's `labels` sit at the
+top of the thread (the thread pane passes the thread's label chips).
 
 ## Who sent it (`web/internal/recipients.ts`)
 
@@ -140,7 +146,7 @@ the painted body, prefetched vs cold.
 
 ## Plugin reference
 
-- Description: The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: the subject and message count, every message oldest first (the last and the unread open, the rest folded to a line), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files: an image as a thumbnail chip opening the image viewer (the thread's images one gallery), a file the file viewer previews (PDF, media, text, markdown, HTML…) opening the attachment pane beside the thread (/mail/attachment/<thread>/<message>/<part>: the file viewer over the attachment route's bytes as an untrusted endpoint-served file, its renderer tabs in the header), anything else downloaded — each with a Download beside it. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened as the reader's chip opens it (the attachment pane alone beside the list, or a download). The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved; mail.message — one message of a thread or one attached to another (a forwarded mail, message/rfc822, addressed <message>~<part> and parsed from that part, its own parts served through the same routes) — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
+- Description: The Mail reader, web half: ThreadReader — one thread (mail.thread) as the reading pane draws it: a header that is the subject (wrapped, never cut, Copy thread ID after it, the caller's tools level with its first line), every message oldest first (the last and the unread open, the rest folded under the same header an open one has), an HTML body in a fitted InlineFrame (an opaque origin, as tall as the message, under the mail policy: images only through this server's proxy and inline-part routes, no script of the body's, no form, frame or font load), a text body as text, each message's files: an image as a thumbnail chip opening the image viewer (the thread's images one gallery), a file the file viewer previews (PDF, media, text, markdown, HTML…) opening the attachment pane beside the thread (/mail/attachment/<thread>/<message>/<part>: the file viewer over the attachment route's bytes as an untrusted endpoint-served file, its renderer tabs in the header), anything else downloaded — each with a Download beside it. Opening marks nothing read. MailFileChip — one file as a list row names it (paperclip and name), opened as the reader's chip opens it (the attachment pane alone beside the list, or a download). The Mail reader, server half: mail.thread — one thread from the Mail cache (its stored body while it holds the thread's messages, else fetched from the provider), every HTML body rewritten to work inside the reader's frame policy (remote images through the image proxy (machine/), cid: images through the inline-part route, links opening a tab, refreshes and link prefetches cut), re-read when the cache learns the thread moved; mail.message — one message of a thread or one attached to another (a forwarded mail, message/rfc822, addressed <message>~<part> and parsed from that part, its own parts served through the same routes) — and the routes the reader loads mail through: the signed inline-part route the opaque-origin frame reaches (public, each URL an HMAC of what it names), and the attachment route (open or download), both parts kept in infra/attachments under a name-derived id.
 - Web:
   - Slots: `mail-attachment.actions`
   - Slot contributors:
@@ -153,10 +159,10 @@ the painted body, prefetched vs cold.
     - `primitives/file-viewer` ×6
     - `primitives/pane` ×5
     - `network/live/live-state` ×3
+    - `primitives/css/spacing` ×3
     - `infra/endpoints` ×2
     - `primitives/css/rigid` ×2
     - `primitives/css/row` ×2
-    - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/hover-reveal` ×2
     - `primitives/overlay/image-viewer` ×2
@@ -164,7 +170,6 @@ the painted body, prefetched vs cold.
     - `apps/mail/provider.MailProviderConnect`
     - `fields/date/format.useDateFormatter`
     - `network/live.useLive`
-    - `primitives/bar.Bar`
     - `primitives/collapsible.FoldMotion`
     - `primitives/copy-to-clipboard.useCopyToClipboard`
     - `primitives/css/center.Center`
@@ -251,11 +256,25 @@ the painted body, prefetched vs cold.
     - `ReaderMessageSchema`
     - `ReaderThreadSchema`
 - Cross-plugin:
-  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×8
-    - `ui/tokens/density` ×6
-    - `ui/tokens/type-scale` ×6
-    - `ui/tokens/shape` ×2
+  - Uses tokens:
+    - `ui/tokens/color-palette --border`
+    - `ui/tokens/color-palette --card`
+    - `ui/tokens/color-palette --faint-foreground`
+    - `ui/tokens/color-palette --foreground`
+    - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --ring`
+    - `ui/tokens/color-palette --success`
+    - `ui/tokens/color-palette --warning`
+    - `ui/tokens/density --space-2xs`
+    - `ui/tokens/density --space-sm`
+    - `ui/tokens/density --space-smd`
+    - `ui/tokens/density --space-xl`
+    - `ui/tokens/density --space-xs`
+    - `ui/tokens/density --space-xsm`
+    - `ui/tokens/shape --radius`
+    - `ui/tokens/shape --spacing`
+    - `ui/tokens/type-scale --font-weight-medium`
+    - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by:
     - `apps/mail/sorting/check`
     - `apps/mail/thread-chip`

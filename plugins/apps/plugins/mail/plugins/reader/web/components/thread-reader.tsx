@@ -1,12 +1,14 @@
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { useLive } from "@plugins/network/plugins/live/web";
-import { ResourceError } from "@plugins/network/plugins/live/plugins/live-state/web";
+import {
+  foldResource,
+  ResourceError,
+} from "@plugins/network/plugins/live/plugins/live-state/web";
 import { assetPath } from "@plugins/infra/plugins/endpoints/core";
 import { useAssetSrc } from "@plugins/infra/plugins/endpoints/web";
 import { useTransport } from "@plugins/primitives/plugins/networking/web";
 import { InlineFrame } from "@plugins/primitives/plugins/embed/plugins/frame/web";
-import { Bar } from "@plugins/primitives/plugins/bar/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { OverlayInteractive } from "@plugins/primitives/plugins/css/plugins/overlay/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
@@ -17,6 +19,7 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import {
+  FirstLine,
   Inset,
   Stack,
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -93,14 +96,17 @@ const replyIcon = symbol("reply");
 const warningIcon = symbol("warning");
 
 /**
- * One thread, as the prototype's reading pane: a bar, the subject
- * with its message count, then every message oldest first — the last one
- * and the unread ones open, the others folded to one line (a click opens
- * one). An HTML body is framed (`InlineFrame fit`: an opaque origin under the
- * mail policy, as tall as the message); a text body is text. Each message
- * lists its files (open in a tab, or download). The bar carries the caller's
- * `lead` at its start (the pane's way back), then at its end Copy thread ID
- * and the caller's `tools` (the thread's triage, then the pane's close).
+ * One thread, as the prototype's reading pane: a header, then every message
+ * oldest first — the last one and the unread ones open, the others folded
+ * (a click opens one). An HTML body is framed (`InlineFrame fit`: an opaque
+ * origin under the mail policy, as tall as the message); a text body is
+ * text. Each message lists its files (open in a tab, or download).
+ *
+ * The header is the subject itself, no rule under it, so it reads as the top
+ * of the thread: the caller's `lead` (the pane's way back), the subject —
+ * wrapped over as many lines as it needs, never cut, as Gmail does — with
+ * Copy thread ID after its last word, then the caller's `tools` (the
+ * thread's triage, then the pane's close) level with its first line.
  */
 export function ThreadReader({
   threadId,
@@ -145,17 +151,70 @@ export function ThreadReader({
       as={OverlayInteractive}
       className="h-full min-h-0 border-l border-border bg-card"
     >
-      <Bar className="h-11.5">
-        {lead}
-        <Fill />
-        <CopyThreadId threadId={threadId} />
-        {tools}
-      </Bar>
+      <Inset l="xl" r="smd" t="smd">
+        <Stack direction="row" align="start" gap="sm">
+          {/* The lead and the tools sit level with the subject's first line. */}
+          {lead === undefined ? null : (
+            // Empty while the pane needs no way back (a wide surface): then
+            // it takes no gap, and the subject lines up with the messages.
+            <FirstLine variant="title" className="empty:hidden">
+              {lead}
+            </FirstLine>
+          )}
+          <Fill>
+            <ThreadSubject
+              threadId={threadId}
+              // Not read yet, or failed (the body says why): no subject.
+              subject={foldResource(read, {
+                loading: () => undefined,
+                error: () => undefined,
+                ready: subjectOf,
+              })}
+            />
+          </Fill>
+          {tools === undefined ? null : (
+            <FirstLine variant="title" className="gap-2xs">
+              {tools}
+            </FirstLine>
+          )}
+        </Stack>
+      </Inset>
       {body}
       {footer !== undefined && read.status === "ready"
         ? footer(read.data)
         : null}
     </Stack>
+  );
+}
+
+function subjectOf(thread: ReaderThread): string {
+  return thread.subject === "" ? "(no subject)" : thread.subject;
+}
+
+/**
+ * The thread's subject, wrapping, with Copy thread ID after its last word
+ * (nothing until the thread is read: the header then holds only its tools).
+ */
+function ThreadSubject({
+  threadId,
+  subject,
+}: {
+  threadId: string;
+  subject: string | undefined;
+}): ReactNode {
+  if (subject === undefined) return null;
+  return (
+    <Text
+      as="h2"
+      variant="title"
+      className="tracking-tight [overflow-wrap:anywhere]"
+    >
+      {subject}{" "}
+      {/* One line tall, its button centred in it: the last line keeps its height. */}
+      <FirstLine className="align-top">
+        <CopyThreadId threadId={threadId} />
+      </FirstLine>
+    </Text>
   );
 }
 
@@ -227,22 +286,8 @@ function ThreadBody({
     // The thread's image files are one gallery: ← / → steps between them.
     <ImageGallery>
       <Scroll fill data-mail-thread={thread.id}>
-        <Inset x="xl" t="lg" b="xl">
+        <Inset x="xl" t="md" b="xl">
           <Stack gap="lg">
-            <Cluster gap="sm">
-              <Text as="h2" variant="title" className="tracking-tight">
-                {thread.subject === "" ? "(no subject)" : thread.subject}
-              </Text>
-              {thread.messages.length > 1 ? (
-                <Text
-                  variant="caption"
-                  tone="faint"
-                  className="rounded-full border border-border px-xsm whitespace-nowrap"
-                >
-                  {thread.messages.length} messages
-                </Text>
-              ) : null}
-            </Cluster>
             {labels}
             <Stack gap="none">
               {thread.messages.map((m) =>
@@ -272,30 +317,17 @@ function ThreadBody({
   );
 }
 
-function Avatar({
-  who,
-  large,
-}: {
-  who: ReaderMessage["from"];
-  /** The open message's (32px); else a folded one's (18px). */
-  large: boolean;
-}): ReactNode {
+/** A sender's avatar (32px), the same on a folded and an open message. */
+function Avatar({ who }: { who: ReaderMessage["from"] }): ReactNode {
   const key = who === null ? "?" : fullName(who);
   return (
     <Center
       axis="both"
       aria-hidden
-      className={cn(
-        "rounded-full text-white",
-        large ? "size-8" : "size-4.5",
-        rigidClass(),
-      )}
+      className={cn("rounded-full text-white", "size-8", rigidClass())}
       style={{ backgroundColor: avatarColor(key) }}
     >
-      <Text
-        variant="caption"
-        className={cn("font-semibold", !large && "text-3xs")}
-      >
+      <Text variant="caption" className="font-semibold">
         {who === null ? "?" : initials(who.name, who.address)}
       </Text>
     </Center>
@@ -303,9 +335,11 @@ function Avatar({
 }
 
 /**
- * A folded message: who, its first line, when — a click opens it. Its files
- * stay under that line (aligned with the sender's name), each openable as in
- * the open message.
+ * A folded message: the open message's header — the same avatar, the
+ * sender's name and the time on its first line — with the message's first
+ * line where the addresses go, so opening it adds the body under a header
+ * that does not move. A click opens it. Its files stay under that header
+ * (aligned with the sender's name), each openable as in the open message.
  */
 function FoldedMessage({
   threadId,
@@ -319,45 +353,60 @@ function FoldedMessage({
   onOpen: () => void;
 }): ReactNode {
   const fmt = useDateFormatter();
-  const line = (
-    <Line
-      as="button"
-      type="button"
+  const header = (
+    <Row
+      lead={<Avatar who={m.from} />}
+      leadAlign="start"
       onClick={onOpen}
-      className="h-9.5 w-full gap-smd text-left text-muted-foreground hover:text-foreground"
+      aria-label="Open this message"
+      // Flush with the message bodies, as the open message's header.
+      indent={0}
+      style={{ paddingInlineEnd: 0 }}
+      className="w-full gap-smd"
     >
-      <Avatar who={m.from} large={false} />
-      <Rigid className="w-26">
-        <Text variant="label" className="truncate text-foreground">
-          {m.from === null ? "(unknown)" : fullName(m.from)}
-        </Text>
-      </Rigid>
       <Fill>
-        <Text variant="label" tone="faint" className="truncate font-normal">
-          {m.preview}
-        </Text>
-      </Fill>
-      <Rigid>
-        <Text variant="caption" tone="faint" className="tabular-nums">
-          {m.date === null ? null : listTime(new Date(m.date), now, fmt)}
-        </Text>
-      </Rigid>
-    </Line>
-  );
-  const files = <MessageFiles threadId={threadId} message={m} />;
-  return (
-    <Stack gap="none" className="border-t border-border">
-      {line}
-      {m.attachments.some((a) => !a.inline) ? (
-        <Inset b="smd">
-          {/* The avatar's width, so the files line up with the name. */}
-          <Line className="gap-smd">
-            <Rigid aria-hidden className="w-4.5" />
-            <Fill>{files}</Fill>
+        <Stack gap="none">
+          <Line className="gap-sm">
+            <Fill>
+              <Text variant="label" className="truncate font-semibold">
+                {m.from === null ? "(unknown sender)" : fullName(m.from)}
+              </Text>
+            </Fill>
+            <Rigid>
+              <Text variant="caption" tone="faint" className="tabular-nums">
+                {m.date === null ? null : listTime(new Date(m.date), now, fmt)}
+              </Text>
+            </Rigid>
           </Line>
-        </Inset>
-      ) : null}
-    </Stack>
+          <Line>
+            <Text variant="caption" tone="faint" className="truncate">
+              {m.preview}
+            </Text>
+          </Line>
+        </Stack>
+      </Fill>
+    </Row>
+  );
+  return (
+    <Inset
+      t="md"
+      b="md"
+      className="border-t border-border first:border-t-0"
+      data-mail-message={m.id}
+    >
+      <Stack gap="sm">
+        {header}
+        {m.attachments.some((a) => !a.inline) ? (
+          // The avatar's width, so the files line up with the name.
+          <Line className="gap-smd">
+            <Rigid aria-hidden className="w-8" />
+            <Fill>
+              <MessageFiles threadId={threadId} message={m} />
+            </Fill>
+          </Line>
+        ) : null}
+      </Stack>
+    </Inset>
   );
 }
 
@@ -435,7 +484,7 @@ export function OpenMessage({
     );
   const header = (
     <Row
-      lead={<Avatar who={m.from} large />}
+      lead={<Avatar who={m.from} />}
       leadAlign="start"
       onClick={onFold}
       bodyControls={onFold !== undefined}
