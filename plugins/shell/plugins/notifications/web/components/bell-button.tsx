@@ -137,6 +137,7 @@ export function BellButton() {
                 // figures are the count-chip role (`tag-compact`, strong).
                 // The 2px ring in the surface's own ground cuts it out of the
                 // bell.
+                // eslint-disable-next-line ui-kit/no-outside-ring -- a cut-out, not a mark: outside the box by design (see above)
                 className={`h-4 min-w-4 rounded-full px-xs ring-2 ring-chrome-mask ${badgeColor} text-tag-compact font-tag-strong tabular-nums`}
               >
                 {unreadCount > 9 ? "9+" : unreadCount}

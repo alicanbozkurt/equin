@@ -256,6 +256,7 @@ function Screen({
   const { canvas } = usePrototypeDetail();
   return (
     <div
+      // eslint-disable-next-line ui-kit/no-outside-ring -- the frame's edge on the canvas, beside its shadow: inside the box the frame's own page would cover it, and the canvas clips the frame and its edge together
       className={cn(
         "relative bg-background",
         GEOMETRY_MOTION,

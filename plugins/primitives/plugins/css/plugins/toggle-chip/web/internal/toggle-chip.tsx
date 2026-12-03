@@ -429,7 +429,7 @@ function TrackSegment({
             ? "control-xs px-control-xs gap-control-xs rounded-control-xs"
             : "control-sm px-control-sm gap-control-sm rounded-control-sm",
           active
-            ? "bg-background text-foreground ring-1 ring-border"
+            ? "bg-background text-foreground inset-ring inset-ring-border"
             : "text-muted-foreground hover:text-foreground",
         )}
       >

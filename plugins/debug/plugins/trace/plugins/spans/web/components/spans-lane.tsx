@@ -233,7 +233,7 @@ function SpanRow({
   return (
     <div
       {...fold}
-      className={cn("rounded-md", isTrip && "ring-1 ring-primary")}
+      className={cn("rounded-md", isTrip && "state-ring-thin outline-primary")}
     >
       <MultiSpanLane
         label={

@@ -12,6 +12,7 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { extensionLength, splitForMiddleTruncate } from "../../core";
 import type { ImageFailure } from "../internal/use-image-load";
+import { MARK_CLASS, type ThumbnailMark } from "../internal/thumbnail-mark";
 
 const goneIcon = symbol("hide-image");
 const unreadableIcon = symbol("broken-image");
@@ -29,6 +30,9 @@ export interface MissingImageProps {
    *  whole of its parent's box, for an image that is cropped to one (a page
    *  cover). */
   size?: "inline" | "chip" | "fill";
+  /** The thumbnail's mark (`ViewerThumbnail`'s `marked`), kept while the image
+   *  is missing. */
+  marked?: ThumbnailMark;
 }
 
 /** A fixed box per size, so a set of missing images keeps the grid an image
@@ -50,6 +54,7 @@ export function MissingImage({
   reason,
   onRetry,
   size = "inline",
+  marked,
 }: MissingImageProps) {
   const chip = size === "chip";
   // A chip has room for a few letters: spend them on the name's start, and keep
@@ -71,6 +76,7 @@ export function MissingImage({
         className={cn(
           "max-w-full rounded-md border border-dashed border-border bg-muted text-center align-top text-muted-foreground",
           BOX[size],
+          marked && MARK_CLASS[marked],
         )}
       >
         <Icon

@@ -278,7 +278,9 @@ probes, is mounted per page.
     - `tasks/worktree-identity`
     - `upstream`
 - Exemptions:
-  - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/health-row.tsx`, `web/components/status-probes.tsx` (debt)
+  - Exempts itself from:
+    - `react-compiler:no-silent-skips` — `web/components/health-row.tsx`, `web/components/status-probes.tsx` (debt)
+    - `ui-kit/no-outside-ring` — `web/internal/tone.ts` (sanctioned)
 - Core:
   - Exports (types):
     - `DotMerge`

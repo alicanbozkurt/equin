@@ -119,7 +119,7 @@ export function ColorButton() {
                 onClick={() => applyColor(token)}
                 className={cn(
                   "size-7 rounded-md border border-border",
-                  isActive && "ring-2 ring-ring",
+                  isActive && "state-ring outline-ring",
                 )}
                 // The swatch fill IS the palette token's color (a CSS var, never a
                 // raw hex). "Default" shows the page's own text color (currentColor).

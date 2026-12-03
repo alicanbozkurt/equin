@@ -17,6 +17,7 @@ export function Thumb({ x, y, fill }: { x: number; y: number; fill: string }) {
       x={{ center: pct(x) }}
       y={{ center: pct(y) }}
       decorative
+      // eslint-disable-next-line ui-kit/no-outside-ring -- the thumb's dark hairline outside its white border, so the thumb reads on any colour; inside the box it would cover the fill it shows
       className="size-4 rounded-full border-2 border-white shadow-sm ring-1 ring-black/40"
       style={{ background: fill }}
     />

@@ -16,6 +16,8 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["focus-border"], standalone: true, reason: "State-scoped border-color under :focus-visible; must coexist with the resting border-* class, not replace it." },
   { classes: ["focus-border-within"], standalone: true, reason: "State-scoped border-color under :has(); must coexist with the resting border-* class, not replace it." },
   { classes: ["focus-ring-from"], standalone: true, reason: "Additive box-shadow/outline; no single-value built-in group to conflict with." },
+  { classes: ["state-ring", "state-ring-thin"], standalone: true, reason: "Inset outline (width/style/offset), coloured by outline-<colour>; no single-value built-in group to conflict with." },
+  { classes: ["state-ring-gap"], standalone: true, reason: "An inset box-shadow under a state-ring; additive." },
   { classes: ["rounded-checkbox", "rounded-squircle", "rounded-card", "rounded-control", "rounded-control-sm", "rounded-control-xs", "rounded-popover", "rounded-float", "rounded-cover"], extend: "rounded" },
   { classes: ["shadow-popover"], extend: "shadow" },
   { classes: ["backdrop-popover"], group: "sg-backdrop", excludes: ["backdrop-filter", "backdrop-blur", "backdrop-brightness", "backdrop-contrast", "backdrop-grayscale", "backdrop-hue-rotate", "backdrop-invert", "backdrop-opacity", "backdrop-saturate", "backdrop-sepia"], under: [] },

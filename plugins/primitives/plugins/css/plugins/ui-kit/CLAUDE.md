@@ -748,6 +748,9 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `surface/no-adhoc-surface` — `web/components/ui` (sanctioned)
     - `viewport-overlay/no-adhoc-viewport-overlay` — `web/components/ui` (sanctioned)
     - `kept-state/no-raw-text-input` — `web/components/ui/textarea.tsx` (sanctioned)
+  - Exempted by:
+    - `primitives/avatar` (0 debt)
+    - `shell/health-report` (0 debt)
 - Core:
   - Exports (types):
     - `ClassName`

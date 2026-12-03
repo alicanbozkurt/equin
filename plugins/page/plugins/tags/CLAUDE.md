@@ -131,6 +131,7 @@ The pages sidebar filters and groups by it with no tags code of its own.
     - `TagNameSchema`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --background`
     - `ui/tokens/color-palette --destructive`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`

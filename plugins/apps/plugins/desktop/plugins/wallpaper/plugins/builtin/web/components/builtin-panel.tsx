@@ -34,7 +34,7 @@ export function BuiltinPanel({
             onClick={() => onPick({ kind: "builtin", id: w.id })}
             aria-pressed={selected}
             // eslint-disable-next-line layout/no-adhoc-layout -- a picker tile: aspect-ratio image button with a selection ring, no Stack/Cluster primitive expresses it
-            className="aspect-video overflow-hidden rounded-md border border-border bg-muted text-left aria-pressed:ring-2 aria-pressed:ring-primary"
+            className="aspect-video overflow-hidden rounded-md border border-border bg-muted text-left aria-pressed:state-ring aria-pressed:outline-primary"
           >
             {url ? (
               <img src={url} alt={w.title} className="size-full object-cover" />

@@ -229,7 +229,7 @@ function Swatch({
       className={cn(
         "aspect-square size-5 rounded-full",
         color === undefined && "border border-dashed border-muted-foreground",
-        on && "outline-2 outline-offset-2 outline-foreground",
+        on && "state-ring state-ring-gap outline-foreground",
       )}
       style={color === undefined ? undefined : { backgroundColor: color }}
     />

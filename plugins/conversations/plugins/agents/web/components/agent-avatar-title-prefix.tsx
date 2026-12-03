@@ -93,7 +93,7 @@ function AgentAvatarTitlePrefixInner({
       className={cn(
         "rounded-full transition-opacity",
         isOpen
-          ? "opacity-100 ring-2 ring-ring ring-offset-1 ring-offset-background"
+          ? "opacity-100 state-ring state-ring-gap outline-ring"
           : "hover:opacity-80",
         !agentId && "pointer-events-none cursor-default opacity-60",
       )}

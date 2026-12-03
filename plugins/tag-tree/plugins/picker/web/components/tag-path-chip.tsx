@@ -67,7 +67,7 @@ export function TagPathChipView({
       type="button"
       className={cn(
         "h-7 gap-xs rounded-full border px-sm",
-        "hover:border-primary/60 data-popup-open:border-primary data-popup-open:ring-2 data-popup-open:ring-primary/25",
+        "hover:border-primary/60 data-popup-open:state-ring data-popup-open:outline-primary",
         empty
           ? "border-dashed border-border text-muted-foreground"
           : "border-border bg-muted/40",

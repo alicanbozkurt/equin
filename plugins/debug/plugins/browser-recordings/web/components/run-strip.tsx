@@ -80,14 +80,12 @@ function Frame({
   return (
     <span
       title={`${frame.step}. ${frame.title}${frame.error ? `\n${frame.error}` : ""}`}
-      className={
-        frame.error !== undefined
-          ? "rounded-md ring-2 ring-destructive"
-          : undefined
-      }
     >
       <AssetThumbnail
         size="chip"
+        // The failing step's frame, ringed by the thumbnail itself: inside its
+        // own box, so the strip's scroller cannot clip it.
+        marked={frame.error !== undefined ? "destructive" : undefined}
         // A frame is an image the recorder wrote on the computer's disk.
         asset={asset}
         image={{

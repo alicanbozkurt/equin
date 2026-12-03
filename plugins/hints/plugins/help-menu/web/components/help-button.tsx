@@ -48,7 +48,9 @@ export function HelpButton() {
           icon={helpIcon}
           label="Getting started"
           variant={open ? "secondary" : "ghost"}
-          className={pulsing ? "animate-pulse ring-2 ring-primary" : undefined}
+          className={
+            pulsing ? "animate-pulse state-ring outline-primary" : undefined
+          }
         />
       }
     >

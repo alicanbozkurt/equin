@@ -81,7 +81,7 @@ export function frameClass(chrome: SwipeCompareChrome): string | null {
   return chrome === "full"
     ? cn(
         clipClasses({ axis: "both", fill: false }),
-        "rounded-lg bg-muted shadow-lg ring-1 ring-border",
+        "rounded-lg bg-muted shadow-lg inset-ring inset-ring-border",
       )
     : null;
 }

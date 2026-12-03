@@ -197,7 +197,7 @@ export function DataCard({
       <CoverFrame
         size="card"
         content={cover}
-        className={cn(selected && "ring-2 ring-primary")}
+        className={cn(selected && "state-ring outline-primary")}
       >
         {dimmed ? (
           <Layer

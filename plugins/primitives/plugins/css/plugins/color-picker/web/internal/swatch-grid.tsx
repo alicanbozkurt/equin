@@ -77,8 +77,7 @@ export function SwatchGrid({
           onClick={() => onChange(color)}
           className={cn(
             "size-5 rounded-full border border-border transition-transform",
-            selected &&
-              "scale-110 ring-2 ring-ring ring-offset-1 ring-offset-background",
+            selected && "scale-110 state-ring state-ring-gap outline-ring",
           )}
           style={{ background: paint }}
         />
@@ -103,8 +102,7 @@ export function SwatchGrid({
             <span
               className={cn(
                 "size-6 rounded-full border border-border",
-                selected &&
-                  "ring-2 ring-ring ring-offset-2 ring-offset-background",
+                selected && "state-ring state-ring-gap outline-ring",
               )}
               style={{ background: paint }}
             />

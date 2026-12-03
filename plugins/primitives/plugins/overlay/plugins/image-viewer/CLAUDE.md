@@ -95,6 +95,13 @@ memoized, captions are a container query, wheel factors are applied once a
 frame, the tile under the pointer (or the selected one) keeps its place on
 screen, and the preference is saved once the change settles.
 
+A thumbnail marked with a state (a failed step's frame in a recording strip)
+takes `marked="destructive" | "primary"`: the ring is drawn by the thumbnail,
+inside its own box (`state-ring`), on the loaded image, its placeholder and its
+`MissingImage` alike. Never ring a wrapper around it: the wrapper's box is not
+the image's, and a ring outside the box is clipped by the scroller the
+thumbnails sit in (`ui-kit/no-outside-ring`).
+
 A `ViewerThumbnail`'s `children` are painted over it, outside its open button —
 that is where an attachment chip's Remove button goes (`<Pin>` it to a corner; the
 thumbnail is the hover-reveal group, so `hoverRevealTargetWithGroupFocus` reveals
@@ -144,7 +151,7 @@ handler, the `?` sheet and the button tooltips all read.
 
 ## Plugin reference
 
-- Description: One full-screen image viewer for every image in the app: ViewerThumbnail (the capped inline thumbnail that always shows the whole image, with a tiny-icon shape and a size badge; a given width / height reserves its box before it loads, and a chip is one fixed height) and useImageViewerTrigger (for callers that keep their own <img>) open it; ThumbnailPlaceholder holds a thumbnail's box while its source is not known yet; an image that does not load shows MissingImage (its name, and whether the file is gone or only unreadable, with Retry) and leaves the gallery — useImageLoad gives a caller with its own <img> the same load state, and useImageProbe answers it off-DOM for a caller that must know before it renders; ImageGallery makes every thumbnail inside one ← / → set in page order and renders the viewer inside its own React tree; ImageViewer is the controlled viewer itself — fit, click-to-close, wheel/pinch zoom, drag pan, minimap, copy/download/open, a docked thumbnail strip, a grid of every image with a tile-size slider, a control-less full-screen slideshow, keyboard-isolated. A ViewerThumbnail outside any gallery is its own gallery of one; useImageViewerTrigger requires one.
+- Description: One full-screen image viewer for every image in the app: ViewerThumbnail (the capped inline thumbnail that always shows the whole image, with a tiny-icon shape and a size badge; a given width / height reserves its box before it loads, and a chip is one fixed height; `marked` rings it in a tone, inside its own box) and useImageViewerTrigger (for callers that keep their own <img>) open it; ThumbnailPlaceholder holds a thumbnail's box while its source is not known yet; an image that does not load shows MissingImage (its name, and whether the file is gone or only unreadable, with Retry) and leaves the gallery — useImageLoad gives a caller with its own <img> the same load state, and useImageProbe answers it off-DOM for a caller that must know before it renders; ImageGallery makes every thumbnail inside one ← / → set in page order and renders the viewer inside its own React tree; ImageViewer is the controlled viewer itself — fit, click-to-close, wheel/pinch zoom, drag pan, minimap, copy/download/open, a docked thumbnail strip, a grid of every image with a tile-size slider, a control-less full-screen slideshow, keyboard-isolated. A ViewerThumbnail outside any gallery is its own gallery of one; useImageViewerTrigger requires one.
 - Web:
   - Uses: 59 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×6
@@ -196,6 +203,7 @@ handler, the `?` sheet and the button tooltips all read.
     - `ImageViewerProps`
     - `ImageViewerTrigger`
     - `MissingImageProps`
+    - `ThumbnailMark`
     - `ThumbnailPlaceholderProps`
     - `ViewerImage`
     - `ViewerThumbnailProps`
@@ -211,8 +219,8 @@ handler, the `?` sheet and the button tooltips all read.
     - `useImageViewerTrigger`
     - `ViewerThumbnail`
 - Cross-plugin:
-  - Uses tokens: 23 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×9
+  - Uses tokens: 24 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×10
     - `ui/tokens/density` ×6
     - `ui/tokens/type-scale` ×3
     - `ui/tokens/shadow` ×2

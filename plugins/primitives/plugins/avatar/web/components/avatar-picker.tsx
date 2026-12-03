@@ -77,7 +77,7 @@ export function AvatarPicker({
                 "size-5 rounded-full border border-border transition-transform",
                 AVATAR_COLORS[key],
                 value.color === key &&
-                  "scale-110 ring-2 ring-ring ring-offset-1 ring-offset-background",
+                  "scale-110 state-ring state-ring-gap outline-ring",
               )}
             />
           ))}

@@ -276,7 +276,7 @@ export function Calendar({
                         // above is its announced counterpart.
                         isSameDay(day, today) &&
                           !selected &&
-                          "ring-1 ring-primary",
+                          "state-ring-thin outline-primary",
                       )}
                     >
                       {day.getDate()}

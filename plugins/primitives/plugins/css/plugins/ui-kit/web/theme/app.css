@@ -544,6 +544,41 @@
   }
 }
 
+/* State rings — the mark of a state (selected, current, failed, active), drawn
+ * INSIDE the element's box like `focus-ring`, so no clipping ancestor (a
+ * scroller, a sheet, a `region-line` bar) can cut it. Tailwind's `ring-*` is a
+ * box-shadow painted outside the box: a browser recording's failed-step ring
+ * lost its top and bottom in its filmstrip's horizontal scroller that way
+ * (`ui-kit/no-outside-ring` now refuses it). An outline is painted over the
+ * element's own content, so it shows on an image tile too.
+ *
+ * Give the colour with Tailwind's `outline-<colour>` (`state-ring
+ * outline-primary`, `state-ring-thin outline-border`). Put it on the box the
+ * user sees — a component's own box, through a prop, never a wrapper around
+ * it. A focused element's `focus-ring` replaces it while focus shows (its rule
+ * is the more specific). `state-ring-gap` adds a 1px gap between the ring and
+ * the fill, in `--state-ring-gap` (the page background unless the surface sets
+ * it, e.g. `[--state-ring-gap:var(--popover)]`) — for a swatch, whose own
+ * colour the ring would otherwise touch. */
+@utility state-ring {
+  /* twmerge: standalone -- Inset outline (width/style/offset), coloured by outline-<colour>; no single-value built-in group to conflict with. */
+  outline-style: solid;
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+
+@utility state-ring-thin {
+  /* twmerge: standalone -- Inset outline (width/style/offset), coloured by outline-<colour>; no single-value built-in group to conflict with. */
+  outline-style: solid;
+  outline-width: 1px;
+  outline-offset: -1px;
+}
+
+@utility state-ring-gap {
+  /* twmerge: standalone -- An inset box-shadow under a state-ring; additive. */
+  box-shadow: inset 0 0 0 3px var(--state-ring-gap, var(--background));
+}
+
 /* Checkbox corner — a square-ish shape that stays square under every Shape
  * preset, peer of rounded-none / rounded-full. Caps --radius at 3px rather than
  * freezing a flat literal: it honors a sharp / 0-radius theme (→ hard corner) but

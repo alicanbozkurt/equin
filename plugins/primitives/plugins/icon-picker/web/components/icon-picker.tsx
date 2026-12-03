@@ -188,7 +188,7 @@ function IconBtn({
       onClick={() => onPick(entry.name)}
       className={cn(
         "size-7 rounded-md text-foreground/80 hover:bg-accent",
-        selected && "bg-accent text-foreground ring-1 ring-ring",
+        selected && "bg-accent text-foreground state-ring-thin outline-ring",
       )}
     >
       <Center>

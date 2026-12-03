@@ -96,7 +96,7 @@ export function PanelCard({
         rowActionsAnchor,
         "focus-ring transition-colors hover:border-primary/45",
         hovered && "border-primary/45",
-        selected && "ring-2 ring-primary",
+        selected && "state-ring outline-primary",
         dimmed && "opacity-60 hover:opacity-100",
         activates && "cursor-pointer",
       )}

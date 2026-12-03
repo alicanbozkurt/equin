@@ -697,5 +697,4 @@ const swatchClass = cn(
   "size-5 rounded-full border border-border transition-transform",
   rigidClass(),
 );
-const selectedSwatchClass =
-  "scale-110 ring-2 ring-ring ring-offset-1 ring-offset-background";
+const selectedSwatchClass = "scale-110 state-ring state-ring-gap outline-ring";

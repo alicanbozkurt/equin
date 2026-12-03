@@ -147,7 +147,7 @@ export function ReorderItemChrome({
           // heterogeneous contributions don't render ragged rings. Horizontal
           // boxes hug their content; vertical boxes span the column (`w-full`)
           // like the un-wrapped list rows they replace.
-          "group/reorder-item relative flex control-min-sm items-center cursor-grab rounded-md ring-1 ring-primary/50",
+          "group/reorder-item relative flex control-min-sm items-center cursor-grab rounded-md state-ring-thin outline-primary/50",
           isHorizontal ? "" : "w-full",
           // Fill contributions span the column height as a bounded flex column
           // so their inner scroll region clamps (see `fill` docs).

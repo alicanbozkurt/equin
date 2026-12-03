@@ -118,7 +118,7 @@ function EmojiCell({ emoji, ...props }: EmojiPickerListEmojiProps) {
       aria-pressed={selected}
       className={cn(
         "size-7 rounded-md data-[active]:bg-accent",
-        selected && "bg-accent ring-1 ring-ring",
+        selected && "bg-accent state-ring-thin outline-ring",
       )}
     >
       <Center>

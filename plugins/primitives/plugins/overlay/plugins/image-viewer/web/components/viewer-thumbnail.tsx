@@ -19,6 +19,7 @@ import { pickSrc, pixelRatio } from "../internal/pick-src";
 import { ImageGallery } from "./image-gallery";
 import { MissingImage } from "./missing-image";
 import type { ViewerImage } from "../internal/types";
+import { MARK_CLASS, type ThumbnailMark } from "../internal/thumbnail-mark";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
@@ -33,6 +34,13 @@ export interface ViewerThumbnailProps {
    * - `chip` — the compact 64px form a composer's pasted attachment uses.
    */
   size?: "inline" | "chip";
+  /**
+   * A state the thumbnail is marked with — a failed step's frame, say: a ring
+   * in that tone drawn inside the thumbnail's own box (`state-ring`), so a
+   * scroller around it cannot clip it. The mark goes here, never on a wrapper
+   * around the thumbnail: a wrapper's box is not the image's.
+   */
+  marked?: ThumbnailMark;
   /**
    * Painted over the thumbnail, outside its open button — an attachment chip's
    * Remove button, say. Position it with `<Pin>`. The thumbnail is the
@@ -84,8 +92,9 @@ const CHIP_BOX = "h-16 box-content";
  * or an inline image's whose size is given. Exact, so nothing moves when the
  * thumbnail replaces it.
  */
-export type ThumbnailPlaceholderProps =
-  { size: "chip" } | { size?: "inline"; known: Size };
+export type ThumbnailPlaceholderProps = { marked?: ThumbnailMark } & (
+  { size: "chip" } | { size?: "inline"; known: Size }
+);
 
 export function ThumbnailPlaceholder(props: ThumbnailPlaceholderProps) {
   return (
@@ -95,6 +104,7 @@ export function ThumbnailPlaceholder(props: ThumbnailPlaceholderProps) {
         className={cn(
           "block max-w-full rounded-md border border-border bg-muted",
           props.size === "chip" && cn(CHIP_BOX, "w-16"),
+          props.marked && MARK_CLASS[props.marked],
         )}
         style={
           props.size === "chip"
@@ -133,7 +143,12 @@ export function ViewerThumbnail(props: ViewerThumbnailProps) {
   );
 }
 
-function Thumbnail({ image, size = "inline", children }: ViewerThumbnailProps) {
+function Thumbnail({
+  image,
+  size = "inline",
+  marked,
+  children,
+}: ViewerThumbnailProps) {
   const { attach, open } = useViewerMember<HTMLImageElement>(image);
   const chip = size === "chip";
   // A chip draws the caller's resized copy when it offers one (a strip of
@@ -172,6 +187,7 @@ function Thumbnail({ image, size = "inline", children }: ViewerThumbnailProps) {
           reason={load.reason}
           onRetry={retry}
           size={size}
+          marked={marked}
         />
         {children}
       </span>
@@ -195,6 +211,7 @@ function Thumbnail({ image, size = "inline", children }: ViewerThumbnailProps) {
           clipClasses({ axis: "both", fill: false }),
           shape === "tiny" && !chip && cn(CHECKER, "p-lg"),
           chip && CHIP_BOX,
+          marked && MARK_CLASS[marked],
         )}
       >
         <img

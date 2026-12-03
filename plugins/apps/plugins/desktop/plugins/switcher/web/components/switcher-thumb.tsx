@@ -59,7 +59,9 @@ export function SwitcherThumb({
       <div
         className={cn(
           "rounded-md bg-background",
-          selected ? "ring-2 ring-primary" : "ring-1 ring-border",
+          selected
+            ? "state-ring outline-primary"
+            : "state-ring-thin outline-border",
           w.geo.minimized && "opacity-60 saturate-[0.4]",
         )}
       >

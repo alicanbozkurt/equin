@@ -171,8 +171,8 @@ function Frame({
       <Stack
         gap="md"
         className={cn(
-          "rounded-lg bg-card p-md ring-1",
-          warn ? "ring-warning/40" : "ring-border",
+          "rounded-lg bg-card p-md inset-ring",
+          warn ? "inset-ring-warning/40" : "inset-ring-border",
         )}
       >
         {children}

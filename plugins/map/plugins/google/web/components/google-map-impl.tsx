@@ -666,6 +666,7 @@ function HereDot({ position }: { position: LatLng }) {
       <div
         aria-label="You are here"
         role="img"
+        // eslint-disable-next-line ui-kit/no-outside-ring -- the you-are-here dot's accuracy halo, drawn on the map around the dot: outside the box by design, and a map clips its pins at its edge anyway
         className="rounded-full border-[3px] border-white bg-primary shadow-md ring-8 ring-primary/20"
         style={{ width: HERE_DOT_PX, height: HERE_DOT_PX }}
       />

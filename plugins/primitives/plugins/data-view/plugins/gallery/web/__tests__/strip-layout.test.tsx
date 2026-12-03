@@ -97,7 +97,7 @@ describe("data-view gallery strip layout", () => {
     const selected = container.querySelector('[data-row-key="b"]')!;
     expect(
       selected.querySelector('[data-part~="dv.cover"]')!.className,
-    ).toContain("ring-primary");
+    ).toContain("state-ring");
     fireEvent.click(container.querySelector('[data-row-key="c"]')!);
     expect(activated).toEqual(["c"]);
   });

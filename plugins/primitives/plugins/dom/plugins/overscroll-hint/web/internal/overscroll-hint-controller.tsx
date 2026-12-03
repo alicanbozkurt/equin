@@ -45,7 +45,7 @@ function PullRefreshDisc({ ref }: { ref: React.Ref<HTMLElement> }) {
     <Center
       ref={ref}
       aria-hidden
-      className="group rounded-full bg-popover text-primary-text opacity-0 shadow-md ring-1 ring-black/5 data-[armed]:bg-primary data-[armed]:text-primary-foreground data-[spinning]:[&>svg]:animate-spin"
+      className="group rounded-full bg-popover text-primary-text opacity-0 shadow-md inset-ring inset-ring-black/5 data-[armed]:bg-primary data-[armed]:text-primary-foreground data-[spinning]:[&>svg]:animate-spin"
       style={{
         width: DISC,
         height: DISC,

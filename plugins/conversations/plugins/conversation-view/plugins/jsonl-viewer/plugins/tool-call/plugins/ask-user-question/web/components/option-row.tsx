@@ -79,7 +79,7 @@ export function OptionRow({
       className={cn(
         "w-full rounded-md border px-sm py-xs text-left transition-colors",
         selected
-          ? "border-primary/40 bg-primary/5 ring-1 ring-primary/30"
+          ? "border-primary/40 bg-primary/5 state-ring outline-primary/40"
           : "border-transparent",
         !selected && interactive && "hover:bg-muted/50",
         !selected && dimmed && "opacity-60",

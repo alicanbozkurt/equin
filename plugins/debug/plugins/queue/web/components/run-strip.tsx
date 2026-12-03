@@ -68,6 +68,7 @@ export function RunStrip({
                 aria-current={r.key === current ? "true" : undefined}
                 {...activationProps(runTarget(r.key))}
                 style={{ height: `${height}%` }}
+                // eslint-disable-next-line ui-kit/no-outside-ring -- the current bar is 4-12px wide: no inside to ring, so it is ringed outside with a gap
                 className={cn(
                   // Bars share the strip's width, between a hairline and 12px.
                   growClass(),

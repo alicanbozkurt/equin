@@ -9477,9 +9477,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `pageDetailRoute`
               - `pagesTreeRoute`
           - Cross-plugin:
-            - Uses tokens: 31 vars — full list in [`plugins/apps/plugins/pages/plugins/page-tree/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/page-tree/REFERENCE.md)
+            - Uses tokens: 32 vars — full list in [`plugins/apps/plugins/pages/plugins/page-tree/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/page-tree/REFERENCE.md)
+              - `ui/tokens/color-palette` ×10
               - `ui/tokens/density` ×10
-              - `ui/tokens/color-palette` ×9
               - `ui/tokens/type-scale` ×9
               - `ui/tokens/shape` ×3
             - Imported by:
@@ -29855,10 +29855,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RecordingSourceSchema`
       - Cross-plugin:
         - Uses tokens:
-          - `ui/tokens/color-palette --destructive`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/density --space-xs`
-          - `ui/tokens/shape --radius`
         - Imported by:
           - `debug/browser-recordings/writer`
           - `framework/tooling/e2e-harness`
@@ -53502,6 +53500,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TagNameSchema`
       - Cross-plugin:
         - Uses tokens:
+          - `ui/tokens/color-palette --background`
           - `ui/tokens/color-palette --destructive`
           - `ui/tokens/color-palette --muted`
           - `ui/tokens/color-palette --muted-foreground`
@@ -55792,6 +55791,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `page/place`
           - `primitives/data-view/gallery`
           - `primitives/data-view/icons`
+      - Exemptions:
+        - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/avatar.tsx` (sanctioned)
       - Core:
         - Exports (types):
           - `AvatarColor`
@@ -58067,6 +58068,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `surface/no-adhoc-surface` — `web/components/ui` (sanctioned)
               - `viewport-overlay/no-adhoc-viewport-overlay` — `web/components/ui` (sanctioned)
               - `kept-state/no-raw-text-input` — `web/components/ui/textarea.tsx` (sanctioned)
+            - Exempted by:
+              - `primitives/avatar` (0 debt)
+              - `shell/health-report` (0 debt)
           - Core:
             - Exports (types):
               - `ClassName`
@@ -62679,7 +62683,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `HoverIntent`
               - `HoverIntentOptions`
             - Exports (values): `createHoverIntent`
-        - **`image-viewer`** — One full-screen image viewer for every image in the app: ViewerThumbnail (the capped inline thumbnail that always shows the whole image, with a tiny-icon shape and a size badge; a given width / height reserves its box before it loads, and a chip is one fixed height) and useImageViewerTrigger (for callers that keep their own <img>) open it; ThumbnailPlaceholder holds a thumbnail's box while its source is not known yet; an image that does not load shows MissingImage (its name, and whether the file is gone or only unreadable, with Retry) and leaves the gallery — useImageLoad gives a caller with its own <img> the same load state, and useImageProbe answers it off-DOM for a caller that must know before it renders; ImageGallery makes every thumbnail inside one ← / → set in page order and renders the viewer inside its own React tree; ImageViewer is the controlled viewer itself — fit, click-to-close, wheel/pinch zoom, drag pan, minimap, copy/download/open, a docked thumbnail strip, a grid of every image with a tile-size slider, a control-less full-screen slideshow, keyboard-isolated. A ViewerThumbnail outside any gallery is its own gallery of one; useImageViewerTrigger requires one.
+        - **`image-viewer`** — One full-screen image viewer for every image in the app: ViewerThumbnail (the capped inline thumbnail that always shows the whole image, with a tiny-icon shape and a size badge; a given width / height reserves its box before it loads, and a chip is one fixed height; `marked` rings it in a tone, inside its own box) and useImageViewerTrigger (for callers that keep their own <img>) open it; ThumbnailPlaceholder holds a thumbnail's box while its source is not known yet; an image that does not load shows MissingImage (its name, and whether the file is gone or only unreadable, with Retry) and leaves the gallery — useImageLoad gives a caller with its own <img> the same load state, and useImageProbe answers it off-DOM for a caller that must know before it renders; ImageGallery makes every thumbnail inside one ← / → set in page order and renders the viewer inside its own React tree; ImageViewer is the controlled viewer itself — fit, click-to-close, wheel/pinch zoom, drag pan, minimap, copy/download/open, a docked thumbnail strip, a grid of every image with a tile-size slider, a control-less full-screen slideshow, keyboard-isolated. A ViewerThumbnail outside any gallery is its own gallery of one; useImageViewerTrigger requires one.
           - Web:
             - Uses: 59 symbols — full list in [`plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md)
               - `primitives/css/ui-kit` ×6
@@ -62731,6 +62735,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ImageViewerProps`
               - `ImageViewerTrigger`
               - `MissingImageProps`
+              - `ThumbnailMark`
               - `ThumbnailPlaceholderProps`
               - `ViewerImage`
               - `ViewerThumbnailProps`
@@ -62746,8 +62751,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useImageViewerTrigger`
               - `ViewerThumbnail`
           - Cross-plugin:
-            - Uses tokens: 23 vars — full list in [`plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md)
-              - `ui/tokens/color-palette` ×9
+            - Uses tokens: 24 vars — full list in [`plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md)
+              - `ui/tokens/color-palette` ×10
               - `ui/tokens/density` ×6
               - `ui/tokens/type-scale` ×3
               - `ui/tokens/shadow` ×2
@@ -68232,7 +68237,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/worktree-identity`
           - `upstream`
       - Exemptions:
-        - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/health-row.tsx`, `web/components/status-probes.tsx` (debt)
+        - Exempts itself from:
+          - `react-compiler:no-silent-skips` — `web/components/health-row.tsx`, `web/components/status-probes.tsx` (debt)
+          - `ui-kit/no-outside-ring` — `web/internal/tone.ts` (sanctioned)
       - Core:
         - Exports (types):
           - `DotMerge`
@@ -69169,6 +69176,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tagRowsOfOptions`
       - Cross-plugin:
         - Uses tokens:
+          - `ui/tokens/color-palette --background`
           - `ui/tokens/color-palette --border`
           - `ui/tokens/color-palette --destructive`
           - `ui/tokens/color-palette --faint-foreground`
@@ -74800,11 +74808,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 583 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 582 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×132
               - `conversations` ×92
               - `primitives` ×88
-              - `debug` ×44
+              - `debug` ×43
               - `page` ×34
               - `plugin-meta` ×27
               - `ui` ×26
@@ -75423,12 +75431,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 438 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 437 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
               - `apps` ×87
               - `primitives` ×67
               - `page` ×36
-              - `debug` ×28
+              - `debug` ×27
               - `ui` ×25
               - `tasks` ×16
               - `fields` ×14

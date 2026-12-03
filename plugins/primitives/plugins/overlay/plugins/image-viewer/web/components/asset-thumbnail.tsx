@@ -23,10 +23,12 @@ export function UnloadedAssetImage({
   src,
   name,
   size,
+  marked,
 }: {
   src: Exclude<AssetSrc, { kind: "ready" }>;
   name: string;
   size?: MissingImageProps["size"];
+  marked?: MissingImageProps["marked"];
 }) {
   switch (src.kind) {
     case "loading":
@@ -42,6 +44,7 @@ export function UnloadedAssetImage({
           title={src.message}
           reason="gone"
           size={size}
+          marked={marked}
         />
       );
     case "error":
@@ -51,6 +54,7 @@ export function UnloadedAssetImage({
           title={src.message}
           reason="unreadable"
           size={size}
+          marked={marked}
         />
       );
   }
@@ -65,6 +69,7 @@ export function AssetThumbnail({
   asset,
   image,
   size,
+  marked,
   children,
 }: Omit<ViewerThumbnailProps, "image"> & {
   asset: AssetPath;
@@ -75,20 +80,33 @@ export function AssetThumbnail({
   // While the bytes are fetched, hold the box the image will take when it is
   // known (a chip's always is), so the image arriving moves nothing.
   if (src.kind === "loading") {
-    if (size === "chip") return <ThumbnailPlaceholder size="chip" />;
+    if (size === "chip")
+      return <ThumbnailPlaceholder size="chip" marked={marked} />;
     if (image.width && image.height) {
       return (
         <ThumbnailPlaceholder
           known={{ width: image.width, height: image.height }}
+          marked={marked}
         />
       );
     }
   }
   if (src.kind !== "ready") {
-    return <UnloadedAssetImage src={src} name={image.name} size={size} />;
+    return (
+      <UnloadedAssetImage
+        src={src}
+        name={image.name}
+        size={size}
+        marked={marked}
+      />
+    );
   }
   return (
-    <ViewerThumbnail image={{ ...image, src: src.src }} size={size}>
+    <ViewerThumbnail
+      image={{ ...image, src: src.src }}
+      size={size}
+      marked={marked}
+    >
       {children}
     </ViewerThumbnail>
   );

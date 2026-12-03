@@ -78,7 +78,7 @@ function PairTile({ pair }: { pair: BeforeAfterPair }): ReactNode {
       <Clip
         className={cn(
           "relative aspect-[16/10] w-full rounded-md bg-cover-fill",
-          "ring-1 ring-border group-hover/tile:ring-primary",
+          "state-ring-thin outline-border group-hover/tile:outline-primary",
         )}
       >
         <SplitThumb pair={pair} />

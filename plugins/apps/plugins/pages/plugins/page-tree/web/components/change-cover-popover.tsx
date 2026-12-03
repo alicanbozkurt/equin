@@ -99,7 +99,7 @@ export function ChangeCoverPopover({
                 className={cn(
                   "h-10 rounded-md border border-border transition-transform hover:scale-104",
                   selected &&
-                    "ring-2 ring-ring ring-offset-1 ring-offset-background",
+                    "state-ring state-ring-gap outline-ring [--state-ring-gap:var(--popover)]",
                 )}
               />
             );

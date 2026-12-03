@@ -178,6 +178,8 @@ color palette.
     - `page/place`
     - `primitives/data-view/gallery`
     - `primitives/data-view/icons`
+- Exemptions:
+  - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/avatar.tsx` (sanctioned)
 - Core:
   - Exports (types):
     - `AvatarColor`

@@ -66,7 +66,7 @@ export function WorkflowNodeCard({
         "w-full px-sm py-sm text-left transition-[opacity,border-color,box-shadow]",
         "hover:border-foreground/40",
         emphasis === "dim" && "opacity-40",
-        emphasis === "active" && "border-primary ring-2 ring-primary/30",
+        emphasis === "active" && "state-ring outline-primary",
         emphasis === "dep" && "border-categorical-3/60",
         emphasis === "dependent" && "border-categorical-1/60",
       )}

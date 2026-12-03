@@ -117,7 +117,7 @@ function TooltipContent({
             // corners, padding, shadow, distance, arrow — app.css); the words
             // are the theme's role (`TOOLTIP_ROLE_CLASS`). It appears at
             // once: no entry animation.
-            "z-popover inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-xs rounded-tooltip bg-tooltip p-tooltip text-caption text-tooltip-foreground shadow-tooltip ring-1 ring-tooltip-border tooltip-offset has-data-[slot=kbd]:pr-xs **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-popover **:data-[slot=kbd]:rounded-sm",
+            "z-popover inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-xs rounded-tooltip bg-tooltip p-tooltip text-caption text-tooltip-foreground shadow-tooltip inset-ring inset-ring-tooltip-border tooltip-offset has-data-[slot=kbd]:pr-xs **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-popover **:data-[slot=kbd]:rounded-sm",
             TOOLTIP_TYPE,
             className,
           )}

@@ -71,7 +71,7 @@ export function PedalLane({ projection }: { projection: Projection }) {
             key={i}
             x={{ start: 0, size: 8 }}
             y={{ start: top, size: height }}
-            className="rounded-full bg-primary/70 shadow-sm ring-1 ring-primary/30"
+            className="rounded-full bg-primary/70 shadow-sm state-ring-thin outline-primary/30"
           />
         );
       })}

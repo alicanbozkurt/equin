@@ -140,6 +140,7 @@ export function GoogleResultCard({
           )}
           {pick === undefined ? null : (
             <Pin to="top-right" offset="xs" outset decorative>
+              {/* eslint-disable-next-line ui-kit/no-outside-ring -- a cut-out, not a mark: the ring in the page ground separates the pick badge from the card it overhangs (Pin outset), so it is outside the box by design */}
               <Center className="size-5 rounded-full bg-primary text-primary-foreground ring-2 ring-background">
                 <Text variant="count">{pick.n}</Text>
               </Center>

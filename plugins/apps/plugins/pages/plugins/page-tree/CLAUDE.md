@@ -271,9 +271,9 @@ it, so an id means the same thing wherever it is clicked.
     - `pageDetailRoute`
     - `pagesTreeRoute`
 - Cross-plugin:
-  - Uses tokens: 31 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 32 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×10
     - `ui/tokens/density` ×10
-    - `ui/tokens/color-palette` ×9
     - `ui/tokens/type-scale` ×9
     - `ui/tokens/shape` ×3
   - Imported by:

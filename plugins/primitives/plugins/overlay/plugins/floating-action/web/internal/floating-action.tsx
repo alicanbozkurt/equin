@@ -384,7 +384,7 @@ function FloatingActionPanel({
             // - `--chrome-mask`: what a cut-out ring (the bell badge's)
             //   draws in, the ground's own tone.
             variant === "glass" && [
-              "ring-1 ring-foreground/9 inset-shadow-2xs inset-shadow-foreground/4",
+              "inset-ring inset-ring-foreground/9 inset-shadow-2xs inset-shadow-foreground/4",
               "[--popover-fill:color-mix(in_oklab,var(--background)_72%,transparent)] [--popover-backdrop:blur(18px)_saturate(1.6)]",
               "shadow-2xl",
               "[--hover-fill:color-mix(in_oklab,var(--foreground)_8%,transparent)] [--chrome-mask:var(--background)]",

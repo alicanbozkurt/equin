@@ -338,7 +338,7 @@ function TagSettings({
             className={cn(
               "size-5 rounded-full",
               color === tag.color &&
-                "ring-2 ring-ring ring-offset-1 ring-offset-popover",
+                "state-ring state-ring-gap outline-ring [--state-ring-gap:var(--popover)]",
             )}
             // The swatch IS the palette token (a CSS var, never a hex).
             style={{ backgroundColor: tagHue(color) }}
