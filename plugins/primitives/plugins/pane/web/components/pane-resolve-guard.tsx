@@ -10,7 +10,7 @@ import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { segmentRequiredParamNames } from "../../core";
 import { paneObjectFor, type PaneInternal, type ResolveHook } from "../pane";
 import { useReservesFloatingBar } from "../reserves-floating-bar";
-import { PaneEndControls, usePaneLead } from "./pane-chrome";
+import { EndControls, usePaneLead } from "./pane-chrome";
 
 interface Props {
   pane: PaneInternal;
@@ -161,7 +161,7 @@ function FallbackChrome({
             {title}
           </Text>
           <Stack direction="row" align="center" gap="sm" className="ml-auto">
-            <PaneEndControls pane={paneObject} />
+            <EndControls pane={paneObject} />
           </Stack>
         </Bar>
       }

@@ -1,3 +1,7 @@
+import {
+  PaneHeaderBand,
+  PaneHeaderBandLine,
+} from "@plugins/primitives/plugins/pane/web";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { useLive } from "@plugins/network/plugins/live/web";
@@ -146,34 +150,41 @@ export function ThreadReader({
   // the list's column, so the band above the card was an empty gap.
   return (
     <Stack gap="none" className="h-full min-h-0 border-l border-border bg-card">
-      <Inset l="xl" r="smd" t="smd">
-        <Stack direction="row" align="start" gap="sm">
-          {/* The lead and the tools sit level with the subject's first line. */}
-          {lead === undefined ? null : (
-            // Empty while the pane needs no way back (a wide surface): then
-            // it takes no gap, and the subject lines up with the messages.
-            <FirstLine variant="title" className="empty:hidden">
-              {lead}
-            </FirstLine>
-          )}
-          <Fill>
-            <ThreadSubject
-              threadId={threadId}
-              // Not read yet, or failed (the body says why): no subject.
-              subject={foldResource(read, {
-                loading: () => undefined,
-                error: () => undefined,
-                ready: subjectOf,
-              })}
-            />
-          </Fill>
-          {tools === undefined ? null : (
-            <FirstLine variant="title" className="gap-2xs">
-              {tools}
-            </FirstLine>
-          )}
-        </Stack>
-      </Inset>
+      {/* The pane's own header band: at the surface's top-right corner it
+          keeps the floating action bar off the tools' end (the × close). */}
+      <PaneHeaderBand>
+        <Inset l="xl" r="smd" t="smd">
+          <Stack direction="row" align="start" gap="sm">
+            {/* The lead and the tools sit level with the subject's first line. */}
+            {lead === undefined ? null : (
+              // Empty while the pane needs no way back (a wide surface): then
+              // it takes no gap, and the subject lines up with the messages.
+              <FirstLine variant="title" className="empty:hidden">
+                {lead}
+              </FirstLine>
+            )}
+            <Fill>
+              <ThreadSubject
+                threadId={threadId}
+                // Not read yet, or failed (the body says why): no subject.
+                subject={foldResource(read, {
+                  loading: () => undefined,
+                  error: () => undefined,
+                  ready: subjectOf,
+                })}
+              />
+            </Fill>
+            {tools === undefined ? null : (
+              // The line the floating bar centres on, at the surface's corner.
+              <PaneHeaderBandLine>
+                <FirstLine variant="title" className="gap-2xs">
+                  {tools}
+                </FirstLine>
+              </PaneHeaderBandLine>
+            )}
+          </Stack>
+        </Inset>
+      </PaneHeaderBand>
       {body}
       {footer !== undefined && read.status === "ready"
         ? footer(read.data)

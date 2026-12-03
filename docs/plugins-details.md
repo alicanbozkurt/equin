@@ -8342,9 +8342,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "mail-attachment"
               - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-            - Uses: 50 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+            - Uses: 52 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+              - `primitives/pane` ×7
               - `primitives/file-viewer` ×6
-              - `primitives/pane` ×5
               - `primitives/css/ui-kit` ×4
               - `network/live/live-state` ×3
               - `primitives/css/spacing` ×3
@@ -12484,9 +12484,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `toLinkText`
               - `updateSong`
           - Cross-plugin:
-            - Uses tokens: 35 vars — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
-              - `ui/tokens/density` ×11
+            - Uses tokens: 34 vars — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
               - `ui/tokens/categorical` ×10
+              - `ui/tokens/density` ×10
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/color-palette` ×5
               - `ui/tokens/shape` ×2
@@ -63282,6 +63282,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PaneChrome`
           - `paneColumn`
           - `PaneEndControls`
+          - `PaneHeaderBand`
+          - `PaneHeaderBandLine`
           - `PaneHeaderCell`
           - `PaneIconAction`
           - `PaneInstance`

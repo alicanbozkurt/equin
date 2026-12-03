@@ -127,7 +127,7 @@ mockup's px, spelled once in `web/internal/player-geometry.ts`.
   view-options), then the tools (speed, metronome, transpose, volume, the
   spread wheel), then full screen. The band replaces `PaneChrome`'s bar, so it
   takes over the bar's surface-edge duties (leading control, the floating
-  action bar's safe area via `useReservesFloatingBar`). **This plugin's barrel
+  action bar's safe area, as a `PaneHeaderBand`). **This plugin's barrel
   is where every other Sonata plugin reaches that pill**: a control is
   contributed as `sonataPlayerPane.Actions({ id, component })`, and its place
   is the slot's reorder config
@@ -501,9 +501,9 @@ the title — a chord-grid save endpoint physically cannot carry one.
     - `toLinkText`
     - `updateSong`
 - Cross-plugin:
-  - Uses tokens: 35 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/density` ×11
+  - Uses tokens: 34 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/categorical` ×10
+    - `ui/tokens/density` ×10
     - `ui/tokens/type-scale` ×6
     - `ui/tokens/color-palette` ×5
     - `ui/tokens/shape` ×2

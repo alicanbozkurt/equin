@@ -49,6 +49,7 @@ import { PaneLayoutContext } from "../maximize-context";
 import { SurfaceChromeContext } from "../surface-chrome-context";
 import { useReservesFloatingBar } from "../reserves-floating-bar";
 import { TopChromeTaken } from "./top-chrome-taken";
+import { InPaneHeaderContext } from "./pane-header-band";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 
 const closeIcon = symbol("close");
@@ -462,7 +463,7 @@ export function PaneChrome({
           </pane.Actions.Render>
         </PaneTitleContext.Provider>
       </AdaptiveBar>
-      <PaneEndControls pane={pane} expand={expand} />
+      <EndControls pane={pane} expand={expand} />
     </Bar>
   );
   // The header is the surface's top edge (when any bar is): no bar in the
@@ -532,7 +533,7 @@ export function PaneChrome({
                     </pane.Actions.Render>
                   </SlotItemLayout>
                 </PaneTitleContext.Provider>
-                <PaneEndControls pane={pane} expand={expand} />
+                <EndControls pane={pane} expand={expand} />
               </ControlSizeProvider>
             </Line>
           </Surface>
@@ -602,11 +603,31 @@ export function PaneLeadControls({ pane }: { pane: AnyPane }): ReactNode {
  * unless `chrome: { close: false }`). Painted alone (full-pane) the way out is
  * the leading Back instead, so close is not drawn.
  *
- * Exported for a pane that draws its own header band over its body (the Sonata
- * player and its song peek) instead of `PaneChrome`'s row: it ends that band
- * with these, so its Expand and close are every other pane's.
+ * Exported for a pane that draws its own header band (Mail's reader, Sonata's
+ * song peek) instead of `PaneChrome`'s row: it ends that band with these, so
+ * its Expand and close are every other pane's. Only inside a
+ * `PaneHeaderBand`, which keeps them out from under the floating bar.
  */
-export function PaneEndControls({
+export function PaneEndControls(props: {
+  pane: AnyPane;
+  /** The host's own Expand, in place of the pane's (`PaneChrome`'s `expand`). */
+  expand?: PaneExpandAction | undefined;
+}): ReactNode {
+  // Compensates for: a pane may draw its own header band instead of
+  // `PaneChrome`'s row (a multi-line or floating band the row cannot be), and
+  // only a band drawn as a `PaneHeaderBand` reserves the floating bar's room —
+  // a hand-rolled one put Mail's reader × under the bar (att-1796319237-pn36so).
+  if (useContext(InPaneHeaderContext) === null)
+    throw new Error(
+      `PaneEndControls for pane "${props.pane._internal.id}" is drawn outside a pane header: ` +
+        "draw the pane's own header band as a <PaneHeaderBand>, which reserves the floating " +
+        "action bar's room at the surface's corner so the bar never covers these controls.",
+    );
+  return <EndControls {...props} />;
+}
+
+/** The end controls themselves, for the pane's own rows (`PaneChrome`, its fallback). */
+export function EndControls({
   pane,
   expand,
 }: {

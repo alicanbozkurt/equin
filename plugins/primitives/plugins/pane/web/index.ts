@@ -142,6 +142,10 @@ export { PaneLayoutContext } from "./maximize-context";
 export { SurfaceChromeContext } from "./surface-chrome-context";
 export { useReservesFloatingBar } from "./reserves-floating-bar";
 export { TopChromeTaken } from "./components/top-chrome-taken";
+export {
+  PaneHeaderBand,
+  PaneHeaderBandLine,
+} from "./components/pane-header-band";
 export type { SurfaceChrome } from "./surface-chrome-context";
 
 export default {

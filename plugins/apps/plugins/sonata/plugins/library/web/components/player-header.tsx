@@ -1,8 +1,8 @@
 import { rowOrStale } from "@plugins/network/plugins/live/web";
 import { useContext, type ReactNode } from "react";
 import {
+  PaneHeaderBand,
   SurfaceChromeContext,
-  useReservesFloatingBar,
 } from "@plugins/primitives/plugins/pane/web";
 import { Glass } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/glass/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
@@ -45,17 +45,9 @@ export function PlayerHeader({
 }) {
   const { contentOwnsTopChrome, leadingControl } =
     useContext(SurfaceChromeContext);
-  const reservesFloatingBar = useReservesFloatingBar();
   return (
-    <Line
-      className={cn(
-        "pointer-events-none gap-sm pl-md",
-        reservesFloatingBar
-          ? "pr-floating-bar-pane anchor-floating-bar-band"
-          : "pr-md",
-      )}
-      style={{ height: HEADER_HEIGHT }}
-    >
+    <PaneHeaderBand className="pointer-events-none">
+      <Line className="gap-sm pr-md pl-md" style={{ height: HEADER_HEIGHT }}>
       <ControlSizeProvider size="lg">
         <Line className={cn("pointer-events-auto gap-2xs", yieldClass("x"))}>
           {contentOwnsTopChrome && leadingControl != null
@@ -70,6 +62,7 @@ export function PlayerHeader({
         <Line className="gap-2xs">{tools}</Line>
       </Glass>
     </Line>
+    </PaneHeaderBand>
   );
 }
 

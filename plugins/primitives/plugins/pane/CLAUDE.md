@@ -665,6 +665,22 @@ included: one `defineRenderSlot<PaneHeaderItem>`, one reorder directive, one
 - Hand-rolling a `border-b` header bar in a pane body is banned
   (`no-adhoc-pane-toolbar`) — contribute to the header.
 
+### A pane's own header band (`PaneHeaderBand`)
+
+A pane whose header cannot be `PaneChrome`'s single-line row — a subject
+wrapping over several lines (Mail's reader), a band floating over its content
+(Sonata's player and song peek) — draws it as a `<PaneHeaderBand>`, with
+`PaneLeadControls` / `PaneEndControls` for its way back and its Expand / ×.
+
+- At the surface's top-right corner (`useReservesFloatingBar`) the band
+  reserves the floating action bar's room (`pr-floating-bar-room`, added to
+  the band content's own end inset) and is the bar's anchor; elsewhere it adds
+  nothing. A band on several lines marks the line its tools sit on with
+  `PaneHeaderBandLine`, so the bar centres on that line.
+- `PaneEndControls` throws outside a `PaneHeaderBand` (PaneChrome's own rows
+  draw their end controls themselves): a hand-rolled band left Mail's × under
+  the floating bar.
+
 ### Hiding the close / promote buttons
 
 - `chrome: { close: false }` when close has no meaningful destination.
@@ -1195,6 +1211,8 @@ out of the way: **what it opens takes its column**.
     - `PaneChrome`
     - `paneColumn`
     - `PaneEndControls`
+    - `PaneHeaderBand`
+    - `PaneHeaderBandLine`
     - `PaneHeaderCell`
     - `PaneIconAction`
     - `PaneInstance`

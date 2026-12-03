@@ -3,6 +3,7 @@ import { rowOrStale, useLive } from "@plugins/network/plugins/live/web";
 import { useDeferredLoadComplete } from "@plugins/framework/plugins/web-sdk/core";
 import {
   PaneEndControls,
+  PaneHeaderBand,
   PaneHeaderCell,
 } from "@plugins/primitives/plugins/pane/web";
 import { matchResource } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -113,36 +114,41 @@ export function SongPeek(): ReactNode {
 function SongPeekHeader({ songId }: { songId: string }) {
   const song = rowOrStale(useLive(songLibrary, { id: songId }));
   return (
-    <Line className="pointer-events-none h-full gap-sm pr-sm pl-md">
-      <Stack gap="none" className={cn("pointer-events-auto", yieldClass("x"))}>
-        {song === undefined ? (
-          <Loading variant="block" className="h-5 w-40" />
-        ) : (
-          <>
-            <Text variant="subheading" className="truncate font-bold">
-              {song.title}
-            </Text>
-            {song.composer ? (
-              <Text variant="caption" tone="muted" className="truncate">
-                {song.composer}
+    <PaneHeaderBand className="pointer-events-none h-full">
+      <Line className="h-full gap-sm pr-sm pl-md">
+        <Stack
+          gap="none"
+          className={cn("pointer-events-auto", yieldClass("x"))}
+        >
+          {song === undefined ? (
+            <Loading variant="block" className="h-5 w-40" />
+          ) : (
+            <>
+              <Text variant="subheading" className="truncate font-bold">
+                {song.title}
               </Text>
-            ) : null}
-          </>
-        )}
-      </Stack>
-      <Fill />
-      <Glass className={cn("pointer-events-auto p-2xs", rigidClass())}>
-        <ControlSizeProvider size="md">
-          <Line className="gap-2xs">
-            {/* The pane's own title item is hidden by the slot's config: the
+              {song.composer ? (
+                <Text variant="caption" tone="muted" className="truncate">
+                  {song.composer}
+                </Text>
+              ) : null}
+            </>
+          )}
+        </Stack>
+        <Fill />
+        <Glass className={cn("pointer-events-auto p-2xs", rigidClass())}>
+          <ControlSizeProvider size="md">
+            <Line className="gap-2xs">
+              {/* The pane's own title item is hidden by the slot's config: the
                 band draws the title itself, on the left. */}
-            <songPeekPane.Actions.Render>
-              {(item) => <PaneHeaderCell {...item} />}
-            </songPeekPane.Actions.Render>
-            <PaneEndControls pane={songPeekPane} />
-          </Line>
-        </ControlSizeProvider>
-      </Glass>
-    </Line>
+              <songPeekPane.Actions.Render>
+                {(item) => <PaneHeaderCell {...item} />}
+              </songPeekPane.Actions.Render>
+              <PaneEndControls pane={songPeekPane} />
+            </Line>
+          </ControlSizeProvider>
+        </Glass>
+      </Line>
+    </PaneHeaderBand>
   );
 }
