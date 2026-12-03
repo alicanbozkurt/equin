@@ -227,8 +227,8 @@ function SpriteReads({
  * glyphs) read as `icons.sprite` from that server too ({@link ScopeSprites}).
  * Mount it INSIDE the scope's `<PluginScope>` and transport (`DemoScope`
  * does): nothing drawn in the scope then reads the page's server. (A browser
- * host draws the code symbols' default style from its storage — pre-drawn by
- * `bundled-symbols`' warm-up.)
+ * host draws the code symbols in every style from its storage — pre-drawn
+ * by `bundled-symbols`' warm-up.)
  */
 export function ScopeIconSymbols({
   children,

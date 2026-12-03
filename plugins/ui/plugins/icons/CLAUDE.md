@@ -185,10 +185,10 @@ Design and measurements: `research/2026-11-14-ui-per-glyph-icon-loading.md`.
   scope's store (`useRuntimeSymbolStore`; a scope that mounted none throws),
   code glyphs — code Material symbols and sprite-family glyphs — from the
   scope's own store when it mounted one, else the page's
-  (`useScopeGlyphStore`). A browser host draws code symbols in the default
+  (`useScopeGlyphStore`). A browser host draws code symbols in every
   style from its storage (its warm-up pre-drew them into the snapshot,
-  `plugins/sprites/plugins/bundled-symbols`); another style loads its bundled
-  set once.
+  `plugins/sprites/plugins/bundled-symbols`); only a name no code writes (a
+  saved icon not stored yet, a picker's grid) loads its bundled set.
 - **Asked in a layout effect**, so every want of a commit is recorded before
   it paints: the sprites plugin holds the page's FIRST paint until the first
   frame's glyphs are in (`plugins/sprites/web/internal/first-frame.ts`) — no

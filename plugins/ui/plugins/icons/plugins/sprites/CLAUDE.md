@@ -78,9 +78,13 @@ is now the glyph (`GlyphKey`, name — the parent's "Glyphs and sprites").
   bundled set on a browser host (`plugins/bundled-symbols`, weight 400 only,
   imported lazily when a drawing is missing; its warm-ups draw every saved
   name — `savedIconNames()`, the saved-icon sources — in every style, and
-  every code symbol — `codeSymbolNames()`, the icon manifest — in the
-  default style, and keep them in the host's storage: a scope's code icons
-  draw from its own host, and a snapshot carries them). `drawRuntimeSymbol(sets, key, name)` is the one build every
+  every code symbol — `codeSymbolNames()`, the icon manifest — in every
+  style too, and keep them in the host's storage: a scope's code icons draw
+  from its own host, and a snapshot carries them, whatever style a theme
+  picks — 80 KB brotli of the snapshot for 411 names in 12 styles, where a
+  style left out made a visitor's first frame wait on the 960 KB set chunk
+  and an 8 MB parse, past the watchdog's 15 s on a slow link,
+  report-1795034221-qlgg1j). `drawRuntimeSymbol(sets, key, name)` is the one build every
   drawer runs; `symbolsHash()` (the drawer's identity, the drawable-name list,
   `RUNTIME_SYMBOL_BUILD_VERSION`) is served as `icons.symbols-hash`.
 - **Desktop-only** (`machine/`): `icons.manifest` (`needsMachine`, Debug →

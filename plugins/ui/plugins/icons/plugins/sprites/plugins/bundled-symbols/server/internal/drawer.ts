@@ -26,7 +26,7 @@ const NO_LIGHT_SET: IconifyJSON = {
 };
 
 // What this host drew, in memory; and what its warm-ups drew — the saved
-// icons, the code symbols' default style — written through to its storage too: it outlives a reload, and a
+// icons and the code symbols, in every style — written through to its storage too: it outlives a reload, and a
 // build-time snapshot carries it, so a visitor's first visit draws the demo's
 // icons without loading the set. A picker's grid is drawn in memory only, so
 // the storage holds the warm-ups' drawings (and a stale set's are dropped
