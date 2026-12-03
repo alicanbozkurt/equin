@@ -206,47 +206,48 @@ function ThreadBody({
     // The thread fills the pane, so the reply box sits at its foot.
     // The thread's image files are one gallery: ← / → steps between them.
     <ImageGallery>
-    <Scroll fill data-mail-thread={thread.id}>
-      <Inset x="xl" t="lg" b="xl">
-        <Stack gap="lg">
-          <Cluster gap="sm">
-            <Text as="h2" variant="title" className="tracking-tight">
-              {thread.subject === "" ? "(no subject)" : thread.subject}
-            </Text>
-            {thread.messages.length > 1 ? (
-              <Text
-                variant="caption"
-                tone="faint"
-                className="rounded-full border border-border px-xsm whitespace-nowrap"
-              >
-                {thread.messages.length} messages
+      <Scroll fill data-mail-thread={thread.id}>
+        <Inset x="xl" t="lg" b="xl">
+          <Stack gap="lg">
+            <Cluster gap="sm">
+              <Text as="h2" variant="title" className="tracking-tight">
+                {thread.subject === "" ? "(no subject)" : thread.subject}
               </Text>
-            ) : null}
-          </Cluster>
-          {labels}
-          <Stack gap="none">
-            {thread.messages.map((m) =>
-              open.has(m.id) ? (
-                <OpenMessage
-                  key={m.id}
-                  threadId={thread.id}
-                  message={m}
-                  now={now}
-                  onFold={m.id === last ? undefined : () => toggle(m.id)}
-                />
-              ) : (
-                <FoldedMessage
-                  key={m.id}
-                  message={m}
-                  now={now}
-                  onOpen={() => toggle(m.id)}
-                />
-              ),
-            )}
+              {thread.messages.length > 1 ? (
+                <Text
+                  variant="caption"
+                  tone="faint"
+                  className="rounded-full border border-border px-xsm whitespace-nowrap"
+                >
+                  {thread.messages.length} messages
+                </Text>
+              ) : null}
+            </Cluster>
+            {labels}
+            <Stack gap="none">
+              {thread.messages.map((m) =>
+                open.has(m.id) ? (
+                  <OpenMessage
+                    key={m.id}
+                    threadId={thread.id}
+                    message={m}
+                    now={now}
+                    onFold={m.id === last ? undefined : () => toggle(m.id)}
+                  />
+                ) : (
+                  <FoldedMessage
+                    key={m.id}
+                    threadId={thread.id}
+                    message={m}
+                    now={now}
+                    onOpen={() => toggle(m.id)}
+                  />
+                ),
+              )}
+            </Stack>
           </Stack>
-        </Stack>
-      </Inset>
-    </Scroll>
+        </Inset>
+      </Scroll>
     </ImageGallery>
   );
 }
@@ -281,23 +282,29 @@ function Avatar({
   );
 }
 
-/** A folded message: who, its first line, when — a click opens it. */
+/**
+ * A folded message: who, its first line, when — a click opens it. Its files
+ * stay under that line (aligned with the sender's name), each openable as in
+ * the open message.
+ */
 function FoldedMessage({
+  threadId,
   message: m,
   now,
   onOpen,
 }: {
+  threadId: string;
   message: ReaderMessage;
   now: Date;
   onOpen: () => void;
 }): ReactNode {
   const fmt = useDateFormatter();
-  return (
+  const line = (
     <Line
       as="button"
       type="button"
       onClick={onOpen}
-      className="h-9.5 w-full gap-smd border-t border-border text-left text-muted-foreground hover:text-foreground"
+      className="h-9.5 w-full gap-smd text-left text-muted-foreground hover:text-foreground"
     >
       <Avatar who={m.from} large={false} />
       <Rigid className="w-26">
@@ -316,6 +323,21 @@ function FoldedMessage({
         </Text>
       </Rigid>
     </Line>
+  );
+  const files = <MessageFiles threadId={threadId} message={m} />;
+  return (
+    <Stack gap="none" className="border-t border-border">
+      {line}
+      {m.attachments.some((a) => !a.inline) ? (
+        <Inset b="smd">
+          {/* The avatar's width, so the files line up with the name. */}
+          <Line className="gap-smd">
+            <Rigid aria-hidden className="w-4.5" />
+            <Fill>{files}</Fill>
+          </Line>
+        </Inset>
+      ) : null}
+    </Stack>
   );
 }
 
@@ -339,7 +361,6 @@ export function OpenMessage({
 }): ReactNode {
   const fmt = useDateFormatter();
   const to = [...m.to, ...m.cc].map(fullName).join(", ");
-  const files = m.attachments.filter((a) => !a.inline);
   const header = (
     <Line className="w-full gap-smd">
       <Avatar who={m.from} large />
@@ -389,20 +410,37 @@ export function OpenMessage({
             be decoded here: some characters may show wrong.
           </Text>
         ) : null}
-        {files.length > 0 ? (
-          <Cluster gap="xsm">
-            {files.map((a) => (
-              <AttachmentChip
-                key={a.partId}
-                threadId={threadId}
-                messageId={m.id}
-                attachment={a}
-              />
-            ))}
-          </Cluster>
-        ) : null}
+        <MessageFiles threadId={threadId} message={m} />
       </Stack>
     </Inset>
+  );
+}
+
+/**
+ * A message's files (its non-inline attachments) as chips, or nothing when it
+ * has none — drawn under an open message and under a folded one alike, so a
+ * file stays one click away without opening the message.
+ */
+function MessageFiles({
+  threadId,
+  message: m,
+}: {
+  threadId: string;
+  message: ReaderMessage;
+}): ReactNode {
+  const files = m.attachments.filter((a) => !a.inline);
+  if (files.length === 0) return null;
+  return (
+    <Cluster gap="xsm">
+      {files.map((a) => (
+        <AttachmentChip
+          key={a.partId}
+          threadId={threadId}
+          messageId={m.id}
+          attachment={a}
+        />
+      ))}
+    </Cluster>
   );
 }
 
