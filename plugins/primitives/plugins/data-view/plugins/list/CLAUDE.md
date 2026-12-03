@@ -207,10 +207,12 @@ box, else its `icon`; `foldBy.renderLeading`, else the value's
 read can grow), the surface's `foldBy.renderSummary`, the first member's
 trailing fields (the list's aligned slots) and a chevron — or, for a surface
 drawing its rows itself, `foldBy.renderRow(group, { open })`, its body in the
-rows' own layout, so the fold row lines up with them. A press toggles
-`foldGroupExpandKey(…)` in the view's expand map — one open at a time:
-opening one closes every other open fold row in the same write (one held
-open by the selection too, through the selection's reveal); and a click away
+rows' own layout, so the fold row lines up with them. A press opens or
+closes it: the list holds ONE open fold row (its `foldGroupExpandKey(…)`),
+for its life only — not the view's saved expand map — so two open fold rows
+have no spelling and every fold row is closed when the list mounts. Opening
+one replaces the open one (and folds one held open by the selection, through
+the selection's reveal); and a click away
 closes it — on another row of the list, or on empty space of the list's
 scroller, anywhere but inside the open group; a control outside the list
 (the toolbar) and anything outside the scroller (a reader pane) leave it

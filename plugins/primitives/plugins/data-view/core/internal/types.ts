@@ -1361,7 +1361,7 @@ export interface DataViewRowEntry<TRow> {
    * newest under a date-desc read) and `key` is `foldGroupKey(fieldId,
    * valueKey)` — never a row's key. A view drawing fold rows draws the value
    * (its identity, label and count) in the entry's place, and its children
-   * beneath it while open (`foldGroupExpandKey`).
+   * beneath it while open (the list's one open fold row, by `foldGroupExpandKey`).
    */
   foldGroup?: DataViewFoldGroup<TRow>;
 }
@@ -1417,8 +1417,10 @@ export function heldRowKeysProps(
     : { [HELD_ROW_KEYS_ATTR]: JSON.stringify(keys) };
 }
 
-/** The expand-map key of a fold row's members (the view's expand map, like
- *  `attach`): keyed by the field and value, so it outlives the rows. */
+/** A fold row's open-state key: the list's one open fold row, the selection's
+ *  reveal and the fold group's box (`data-fold-group`) name it by this. Never
+ *  an entry of the view's saved expand map — an open fold row lasts the
+ *  list's life only. */
 export function foldGroupExpandKey(fieldId: string, valueKey: string): string {
   return `fold:${fieldId}:${valueKey}`;
 }

@@ -592,43 +592,57 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       props.setExpanded(changes);
     },
   );
-  // Whether a fold row is open: by the view's expand map — or while a member
-  // is the selected row, which must be on screen to be seen, unless the user
+  // The ONE fold row the user opened (its `foldGroupExpandKey`), or none: a
+  // single value, so two open fold rows have no spelling, and kept for this
+  // list's life only — never in the view's saved expand map, whose entries
+  // outlive the rows they name (a bundle left open, its mail done, came back
+  // open with its next mail, beside the one opened since).
+  const [openFold, setOpenFold] = useState<string | null>(null);
+  // Whether a fold row is open: the one opened — or while a member is the
+  // selected row, which must be on screen to be seen, unless the user
   // collapsed it under that selection: a press always toggles it.
   const foldOpen = (entry: DataViewRowEntry<unknown>): boolean => {
     const foldGroup = entry.foldGroup;
     if (!foldGroup) return false;
     const expandKey = foldGroupExpandKey(foldGroup.fieldId, foldGroup.valueKey);
     return (
-      props.expanded?.[expandKey] === true ||
+      openFold === expandKey ||
       revealsSelection(reveal, expandKey, entry.children ?? [], (row) =>
         props.rowKey(row, 0),
       )
     );
   };
-  // A fold row's press. Opening one closes every other open fold row in the
-  // same write (one bundle open at a time) — those open by the expand map
-  // and the one open because it holds the selected row alike: the write goes
-  // through the selection's reveal, so that one folds too.
+  // Close fold rows: the opened one if among them, and each under the
+  // selection's reveal, so one open because it holds the selected row folds
+  // too and stays folded for that selection.
+  const closeFolds = (keys: readonly string[]): void => {
+    recordExpanded(keys.map((id) => ({ id, expanded: false })));
+    setOpenFold((cur) => (cur !== null && keys.includes(cur) ? null : cur));
+  };
+  // A fold row's press. Opening one replaces the opened one (one bundle open
+  // at a time) and folds the one open because it holds the selected row.
   const toggleFold = useEventCallback(
     (entry: DataViewRowEntry<unknown>, open: boolean) => {
       const foldGroup = entry.foldGroup;
       if (!foldGroup) throw new Error("data-view list: not a fold row");
       const key = foldGroupExpandKey(foldGroup.fieldId, foldGroup.valueKey);
-      const changes = [{ id: key, expanded: !open }];
-      if (!open) {
-        for (const section of sections) {
-          for (const other of section.entries) {
-            const g = other.foldGroup;
-            if (!g || other.key === entry.key || !foldOpen(other)) continue;
-            changes.push({
-              id: foldGroupExpandKey(g.fieldId, g.valueKey),
-              expanded: false,
-            });
-          }
-        }
+      if (open) {
+        closeFolds([key]);
+        return;
       }
-      setExpanded(changes);
+      const others = sections.flatMap((section) =>
+        section.entries.flatMap((other) => {
+          const g = other.foldGroup;
+          return g && other.key !== entry.key && foldOpen(other)
+            ? [foldGroupExpandKey(g.fieldId, g.valueKey)]
+            : [];
+        }),
+      );
+      recordExpanded([
+        { id: key, expanded: true },
+        ...others.map((id) => ({ id, expanded: false })),
+      ]);
+      setOpenFold(key);
     },
   );
   // The list's root: j / k reveal the row stepped to under it
@@ -651,7 +665,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   useFoldDismiss({
     root: listRoot,
     openKeys: openFoldKeys,
-    close: (keys) => setExpanded(keys.map((id) => ({ id, expanded: false }))),
+    close: closeFolds,
   });
   // The rows the fold rows stand for (`reportFoldedRows`): an open one's
   // members stay live wherever the list is scrolled (its group draws rows of
@@ -692,17 +706,20 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       ]),
     ),
   );
-  // One row's detail toggle. Exclusive: opening it closes every other drawn
-  // row whose detail is open, in the same batch (one write of the expand map).
+  // The ONE row whose detail is open under `detailExclusive`: a single value,
+  // so two open details have no spelling, kept for this list's life only
+  // (as `openFold`). Without it, each row's detail is its own entry of the
+  // view's expand map.
+  const [openDetail, setOpenDetail] = useState<string | null>(null);
+  const detailOpen = (key: string): boolean =>
+    detailExclusive ? openDetail === key : props.expanded?.[key] === true;
+  // One row's detail toggle. Exclusive: opening it replaces the open one.
   const toggleDetail = useEventCallback((key: string, open: boolean) => {
-    const changes = [{ id: key, expanded: !open }];
-    if (!open && detailExclusive) {
-      for (const [id, isOpen] of Object.entries(props.expanded ?? {})) {
-        if (isOpen && id !== key && sequence.rowOf(id) !== undefined)
-          changes.push({ id, expanded: false });
-      }
+    if (detailExclusive) {
+      setOpenDetail((cur) => (open ? (cur === key ? null : cur) : key));
+      return;
     }
-    setExpanded(changes);
+    setExpanded([{ id: key, expanded: !open }]);
   });
   // A detail's "next" (`ListDetailControls.openNext`): close this row's
   // detail, open the next drawn row's (exclusive: every other one closed in
@@ -714,17 +731,12 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     const at = order.findIndex((r) => r.key === key);
     const next = at === -1 ? undefined : order[at + 1];
     if (next === undefined) return null;
-    const changes = [
-      { id: key, expanded: false },
-      { id: next.key, expanded: true },
-    ];
-    if (detailExclusive) {
-      for (const [id, isOpen] of Object.entries(props.expanded ?? {})) {
-        if (isOpen && id !== key && id !== next.key)
-          changes.push({ id, expanded: false });
-      }
-    }
-    setExpanded(changes);
+    if (detailExclusive) setOpenDetail(next.key);
+    else
+      setExpanded([
+        { id: key, expanded: false },
+        { id: next.key, expanded: true },
+      ]);
     setDetailRevealKey(next.key);
     requestAnimationFrame(() => {
       revealElement(
@@ -1063,7 +1075,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
         aggregateCount={entry.aggregateCount}
         selected={entry.key === props.selectedRowId}
         hasChildren={props.hasChildren?.(entry.key) ?? false}
-        open={detail ? props.expanded?.[entry.key] === true : false}
+        open={detail ? detailOpen(entry.key) : false}
         childCount={entry.children?.length ?? 0}
         childrenOpen={open}
         attached={attached}

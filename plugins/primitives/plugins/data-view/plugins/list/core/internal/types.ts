@@ -137,9 +137,11 @@ export interface ListViewOptions<TRow> {
    */
   detailOnActivate?: boolean;
   /**
-   * At most one row's detail is open: opening one closes every other open
-   * detail of the list — for a list read one opened row at a time (a
-   * task's decisions, each answered in its own detail). Needs `detail`.
+   * At most one row's detail is open: opening one closes the open one — for
+   * a list read one opened row at a time (a task's decisions, each answered
+   * in its own detail). The open row is ONE value the list holds for its
+   * life, not entries of the view's saved expand map: every detail is closed
+   * when the list mounts. Needs `detail`.
    */
   detailExclusive?: boolean;
   /**

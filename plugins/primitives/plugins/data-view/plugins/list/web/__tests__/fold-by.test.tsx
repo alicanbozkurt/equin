@@ -101,6 +101,11 @@ const drawn = (): string[] =>
       : el.getAttribute("data-row-key")!,
   );
 
+/** Press a fold row (its toggle). */
+const press = (value: string): void => {
+  fireEvent.click(document.querySelector(`[data-fold-row="${value}"]`)!);
+};
+
 afterEach(cleanup);
 
 describe("data-view list: fold by a field", () => {
@@ -109,6 +114,10 @@ describe("data-view list: fold by a field", () => {
   const codeOpen = (): string | null =>
     document
       .querySelector('[data-fold-row="code"]')!
+      .getAttribute("aria-expanded");
+  const newsOpen = (): string | null =>
+    document
+      .querySelector('[data-fold-row="news"]')!
       .getAttribute("aria-expanded");
 
   it("draws one closed fold row per value at its first row; rows with no value stay", () => {
@@ -131,7 +140,8 @@ describe("data-view list: fold by a field", () => {
   });
 
   it("open, it holds no member's key: each member draws its own", () => {
-    renderList({ expanded: { [foldGroupExpandKey("bundle", "code")]: true } });
+    renderList();
+    press("code");
     const code = document.querySelector('[data-fold-row="code"]')!;
     expect(code.hasAttribute("data-row-key")).toBe(false);
     expect(code.hasAttribute(HELD_ROW_KEYS_ATTR)).toBe(false);
@@ -140,94 +150,82 @@ describe("data-view list: fold by a field", () => {
   it("reports the rows its fold rows stand for: an open one's held, every member drawn away", () => {
     const reports: DataViewFoldedRows[] = [];
     const reportFoldedRows = (rows: DataViewFoldedRows) => reports.push(rows);
-    const { rerender } = renderList({ reportFoldedRows });
+    renderList({ reportFoldedRows });
     // Closed: `a` is worn by the fold row; `c` and `e` are drawn nowhere.
     expect(reports.at(-1)).toEqual({ held: [], away: ["c", "e"] });
-    rerender({
-      reportFoldedRows,
-      expanded: { [foldGroupExpandKey("bundle", "code")]: true },
-    });
+    press("code");
     expect(reports.at(-1)).toEqual({
       held: ["a", "c", "e"],
       away: ["a", "c", "e"],
     });
-    rerender({ reportFoldedRows, expanded: {} });
+    press("code");
     expect(reports.at(-1)).toEqual({ held: [], away: ["c", "e"] });
   });
 
-  it("a press writes the fold row's own expand key", () => {
+  it("a press opens it in place, and writes nothing to the view's expand map", () => {
     const { changes } = renderList();
-    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
-    expect(changes).toEqual([
-      [{ id: foldGroupExpandKey("bundle", "code"), expanded: true }],
-    ]);
-  });
-
-  it("opening a fold row closes every other open one in the same write", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const news = foldGroupExpandKey("bundle", "news");
-    const { changes } = renderList({ expanded: { [code]: true } });
-    fireEvent.click(document.querySelector('[data-fold-row="news"]')!);
-    expect(changes).toEqual([
-      [
-        { id: news, expanded: true },
-        { id: code, expanded: false },
-      ],
-    ]);
-  });
-
-  it("opening a fold row closes the one open because it holds the selected row", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const news = foldGroupExpandKey("bundle", "news");
-    const { changes, rerender } = renderList({ selectedRowId: "c" });
+    press("code");
     expect(codeOpen()).toBe("true");
-    fireEvent.click(document.querySelector('[data-fold-row="news"]')!);
-    expect(changes).toEqual([
-      [
-        { id: news, expanded: true },
-        { id: code, expanded: false },
-      ],
-    ]);
-    rerender({ selectedRowId: "c", expanded: { [news]: true, [code]: false } });
-    expect(codeOpen()).toBe("false");
-  });
-
-  it("closing a fold row touches no other", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const news = foldGroupExpandKey("bundle", "news");
-    const { changes } = renderList({
-      expanded: { [code]: true, [news]: true },
-    });
-    fireEvent.click(document.querySelector('[data-fold-row="news"]')!);
-    expect(changes).toEqual([[{ id: news, expanded: false }]]);
-  });
-
-  it("a click on another row closes the open fold row", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const { changes } = renderList({ expanded: { [code]: true } });
-    fireEvent.click(document.querySelector('[data-row-key="b"]')!);
-    expect(changes).toEqual([[{ id: code, expanded: false }]]);
-  });
-
-  it("a click inside the open group closes nothing", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const { changes } = renderList({ expanded: { [code]: true } });
-    fireEvent.click(document.querySelector('[data-row-key="c"]')!);
     expect(changes).toEqual([]);
   });
 
+  it("starts closed whatever the saved expand map holds", () => {
+    renderList({ expanded: { [foldGroupExpandKey("bundle", "code")]: true } });
+    expect(codeOpen()).toBe("false");
+  });
+
+  it("opening a fold row closes the open one", () => {
+    renderList();
+    press("code");
+    press("news");
+    expect(codeOpen()).toBe("false");
+    expect(newsOpen()).toBe("true");
+  });
+
+  it("opening a fold row closes the one open because it holds the selected row", () => {
+    const { rerender } = renderList({ selectedRowId: "c" });
+    expect(codeOpen()).toBe("true");
+    press("news");
+    expect(codeOpen()).toBe("false");
+    rerender({ selectedRowId: "c" });
+    expect(codeOpen()).toBe("false");
+  });
+
+  it("closing the open fold row leaves every fold row closed", () => {
+    renderList();
+    press("news");
+    press("news");
+    expect(codeOpen()).toBe("false");
+    expect(newsOpen()).toBe("false");
+  });
+
+  it("a click on another row closes the open fold row", () => {
+    renderList();
+    press("code");
+    fireEvent.click(document.querySelector('[data-row-key="b"]')!);
+    expect(codeOpen()).toBe("false");
+  });
+
+  it("a click inside the open group closes nothing", () => {
+    renderList();
+    press("code");
+    fireEvent.click(document.querySelector('[data-row-key="c"]')!);
+    expect(codeOpen()).toBe("true");
+  });
+
   it("a click on empty space of the list closes the open fold row", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const { changes } = renderList({ expanded: { [code]: true } });
+    renderList();
+    press("code");
     const root = document
       .querySelector('[data-fold-row="code"]')!
       .closest("[data-fold-group]")!.parentElement!;
     fireEvent.click(root);
-    expect(changes).toEqual([[{ id: code, expanded: false }]]);
+    expect(codeOpen()).toBe("false");
   });
 
   it("open, it draws its members beneath it, in the view's order", () => {
-    renderList({ expanded: { [foldGroupExpandKey("bundle", "code")]: true } });
+    renderList();
+    press("code");
     expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);
   });
 
@@ -237,38 +235,32 @@ describe("data-view list: fold by a field", () => {
   });
 
   it("a press collapses a fold row holding the selected row, and the selection keeps it shut", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const { changes, rerender } = renderList({ selectedRowId: "c" });
+    const { rerender } = renderList({ selectedRowId: "c" });
     expect(codeOpen()).toBe("true");
-    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
-    expect(changes).toEqual([[{ id: code, expanded: false }]]);
+    press("code");
     expect(codeOpen()).toBe("false");
-    // The host writes the map; the selection (and the reader) stay on c.
-    rerender({ selectedRowId: "c", expanded: { [code]: false } });
+    // The selection (and the reader) stay on c.
+    rerender({ selectedRowId: "c" });
     expect(codeOpen()).toBe("false");
     // A press opens it again…
-    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
-    expect(changes.at(-1)).toEqual([{ id: code, expanded: true }]);
-    rerender({ selectedRowId: "c", expanded: { [code]: true } });
+    press("code");
     expect(codeOpen()).toBe("true");
     // …and a press closes it again.
-    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
-    rerender({ selectedRowId: "c", expanded: { [code]: false } });
+    press("code");
+    rerender({ selectedRowId: "c" });
     expect(codeOpen()).toBe("false");
   });
 
   it("a collapse holds for one selection: selecting a member again reveals it", () => {
-    const code = foldGroupExpandKey("bundle", "code");
     const { rerender } = renderList({ selectedRowId: "c" });
-    fireEvent.click(document.querySelector('[data-fold-row="code"]')!);
-    rerender({ selectedRowId: "c", expanded: { [code]: false } });
+    press("code");
     expect(codeOpen()).toBe("false");
     // Selected elsewhere: still shut.
-    rerender({ selectedRowId: "b", expanded: { [code]: false } });
+    rerender({ selectedRowId: "b" });
     expect(codeOpen()).toBe("false");
     // A member selected (a link, the reader's next) — even c again — is
     // revealed again.
-    rerender({ selectedRowId: "c", expanded: { [code]: false } });
+    rerender({ selectedRowId: "c" });
     expect(codeOpen()).toBe("true");
   });
 
@@ -276,12 +268,12 @@ describe("data-view list: fold by a field", () => {
     const opened: DataViewFoldGroup[] = [];
     renderList({
       rowsComplete: false,
-      expanded: { [foldGroupExpandKey("bundle", "news")]: true },
       foldBy: {
         renderSummary: (g) => `from ${g.rows.map((r) => r.id).join("+")}`,
         openAsView: (g) => opened.push(g as DataViewFoldGroup),
       },
     });
+    press("news");
     expect(screen.getByText("from a+c+e")).toBeTruthy();
     // The rows it holds — what opening it shows — even while more may load.
     const text = document.querySelector('[data-fold-row="code"]')!.textContent;
@@ -292,10 +284,8 @@ describe("data-view list: fold by a field", () => {
   });
 
   it("no Open as a view once every row is loaded", () => {
-    renderList({
-      expanded: { [foldGroupExpandKey("bundle", "news")]: true },
-      foldBy: { openAsView: () => {} },
-    });
+    renderList({ foldBy: { openAsView: () => {} } });
+    press("news");
     expect(screen.queryByText("Open news as a view")).toBeNull();
   });
 
@@ -328,16 +318,13 @@ describe("data-view list: fold by a field", () => {
   // its members) leaving the list under the same query is still drawn while
   // it folds out, so a framed list must place pieces it holds no entry for.
   it("a framed list draws an open fold row whose rows all leave the list", () => {
-    const code = foldGroupExpandKey("bundle", "code");
     const { rerender } = renderList({
       options: { frame: "section" },
-      expanded: { [code]: true },
       selectedRowId: "c",
     });
     expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);
     rerender({
       options: { frame: "section" },
-      expanded: { [code]: true },
       selectedRowId: "c",
       rows: ROWS.filter((r) => r.bundle !== "code"),
     });
@@ -349,11 +336,10 @@ describe("data-view list: fold by a field", () => {
   // done): the fold row stays, so the section sees no row leave — the members
   // it lost fold away inside it, still drawn (inert) while they go.
   it("a member leaving an open fold row folds away inside it", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const { rerender } = renderList({ expanded: { [code]: true } });
+    const { rerender } = renderList();
+    press("code");
     expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);
     rerender({
-      expanded: { [code]: true },
       rows: ROWS.filter((r) => r.id !== "c" && r.id !== "e"),
     });
     expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);
@@ -381,10 +367,9 @@ describe("data-view list: fold by a field", () => {
   });
 
   it("members dropped by a new query land as they are", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const { rerender } = renderList({ expanded: { [code]: true } });
+    const { rerender } = renderList();
+    press("code");
     rerender({
-      expanded: { [code]: true },
       rows: ROWS.filter((r) => r.id !== "a"),
       state: { ...STATE, query: "c" },
     });
@@ -393,14 +378,12 @@ describe("data-view list: fold by a field", () => {
   // Two quick Dones: the second leaver was the first one's anchor — both
   // stay drawn, in their places, while they fold.
   it("a member leaving after the one anchored to it keeps both folding", () => {
-    const code = foldGroupExpandKey("bundle", "code");
-    const { rerender } = renderList({ expanded: { [code]: true } });
+    const { rerender } = renderList();
+    press("code");
     rerender({
-      expanded: { [code]: true },
       rows: ROWS.filter((r) => r.id !== "e"),
     });
     rerender({
-      expanded: { [code]: true },
       rows: ROWS.filter((r) => r.id !== "e" && r.id !== "c"),
     });
     expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);

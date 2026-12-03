@@ -40,9 +40,7 @@ const ROWS: Row[] = [1, 2, 3].map((i) => ({ id: `r${i}`, name: `row ${i}` }));
 
 /** A list whose expand map is held here, each detail a Next button. */
 function DetailList({ exclusive }: { exclusive: boolean }) {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({
-    r1: true,
-  });
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [last, setLast] = useState<string>("");
   const props: DataViewRenderProps<Row> = {
     revealSelection: true,
@@ -107,6 +105,9 @@ describe("list detail openNext", () => {
         </WithShortcuts>
       </PluginProvider>,
     );
+    // Exclusive: the open detail is the list's own, none at first.
+    expect(openDetails()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /row 1/ }));
     expect(openDetails()).toEqual(["next from r1"]);
     fireEvent.click(screen.getByRole("button", { name: "next from r1" }));
     expect(openDetails()).toEqual(["next from r2"]);

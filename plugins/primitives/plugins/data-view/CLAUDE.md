@@ -1120,10 +1120,13 @@ fold line.
 - **Counts**: a fold row counts once; a section's count drops the entries that
   left it. A section all of whose rows joined an earlier fold row is dropped
   (unless it pages its own read or heads nested sections).
-- **Open state**: the view's expand map under `foldGroupExpandKey(fieldId,
-  valueKey)` (device-local, like `attach`); a fold row holding the selected row
-  is drawn open — until the user collapses it (see "The selection reveals,
-  a press wins").
+- **Open state**: ONE open fold row (its `foldGroupExpandKey(fieldId,
+  valueKey)`), held by the list for its life — never in the view's saved
+  expand map, whose value-keyed entries outlived their rows (a bundle left
+  open, its mail done, came back open with its next mail, beside the one
+  opened since). Every fold row is closed when the list mounts; a fold row
+  holding the selected row is drawn open — until the user collapses it (see
+  "The selection reveals, a press wins").
 - **Paging goes on**: a folded tail is inside a fold row, so the host's
   `isTailFolded` gate does not apply — sparse folded pages grow the window
   while the sentinel is in view.
