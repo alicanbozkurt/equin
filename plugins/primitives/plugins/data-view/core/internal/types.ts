@@ -1379,8 +1379,13 @@ export interface DataViewFoldGroup<TRow = unknown> {
   label: string;
   /** The value's glyph and colour, when it declares any. */
   identity?: DataViewSectionIdentity;
-  /** Its loaded rows — a lower bound while the read can still grow. */
-  count: SectionCount;
+  /** How many rows it holds — exactly what opening it shows (aggregate
+   *  members and attached rows counted), never a bound on the value's rows
+   *  beyond the read. */
+  count: number;
+  /** The read can still load more rows, so the value may have rows not
+   *  loaded yet (what `openAsView` is offered for). */
+  more: boolean;
   /** Every loaded row of the value, in the view's order (aggregates and
    *  attached rows included). */
   rows: readonly TRow[];

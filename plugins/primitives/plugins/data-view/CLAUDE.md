@@ -1111,10 +1111,12 @@ fold line.
   (`foldGroupingOf`, else the identity one): its key, label and identity
   (icon / tint / swatch) — the same words a group header uses.
 - **The entry**: `entry.foldGroup = { fieldId, valueKey, label, identity?,
-  count, rows }`, `entry.children` = the members' entries (aggregates and
+  count, more, rows }`, `entry.children` = the members' entries (aggregates and
   attached rows inside), `entry.row` = the first member, `entry.key =
-  foldGroupKey(fieldId, valueKey)` (never a row key). `count` is the loaded
-  rows, `n+` while the read can grow (`rowsComplete !== true`).
+  foldGroupKey(fieldId, valueKey)` (never a row key). `count` is the rows
+  it holds — exactly what opening it shows, never `n+` (the user's call,
+  2026-12-03: a bundle of 2 read "2+"); `more` says the read can still grow
+  (`rowsComplete !== true`), so the value may have rows not loaded yet.
 - **Counts**: a fold row counts once; a section's count drops the entries that
   left it. A section all of whose rows joined an earlier fold row is dropped
   (unless it pages its own read or heads nested sections).
@@ -1132,7 +1134,7 @@ fold line.
 - **`DataViewProps.foldBy`** (`DataViewFoldByConfig`, live sources too):
   `renderSummary(group)` — more on the fold row (Mail's peek and senders);
   `openAsView(group)` — the "Open <value> as a view" row at the end of an open
-  fold row while its count is a lower bound (absent: not offered);
+  fold row while `more` (absent: not offered);
   `renderActions(group)` — the fold row's own hover cluster (Mail's bundle
   Done all), `null` for a group with nothing to offer; `renderRow(group,
   { open })` — the whole body in the surface's own row layout, for a surface

@@ -23,7 +23,6 @@ import {
 import {
   dataPart,
   foldGroupExpandKey,
-  formatSectionCount,
   heldRowKeysProps,
 } from "@plugins/primitives/plugins/data-view/core";
 import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
@@ -40,8 +39,8 @@ const openViewIcon = symbol("filter-list");
  * A fold row (`fold.by`): one value of the fold's field standing for its
  * loaded rows — an ordinary list row, told apart by its value's glyph in the
  * place the rows' leading glyph is (`foldBy.renderLeading`, else the value's
- * identity glyph), its quieter label and its count (`n+` while the read can
- * grow), then the surface's summary (`foldBy.renderSummary`), the newest
+ * identity glyph), its quieter label and its count (the rows it holds — what
+ * opening it shows), then the surface's summary (`foldBy.renderSummary`), the newest
  * member's trailing fields (drawn by the list so they sit in the aligned
  * slots) and a chevron. A surface whose rows draw themselves draws the fold
  * row's body too (`foldBy.renderRow`), in its own row layout, so it lines up
@@ -168,7 +167,7 @@ export function FoldRow({
               </div>
             </FoldMotion>
           ))}
-          {openAsView && group.count.kind === "atLeast" ? (
+          {openAsView && group.more ? (
             <div className="border-t border-border/60">
               <Inset l="lg">
                 <Row
@@ -232,9 +231,9 @@ function DefaultFoldBody({
       <Text
         variant="caption"
         className={cn("tabular-nums text-faint-foreground", rigidClass())}
-        aria-label={`${formatSectionCount(group.count)} rows`}
+        aria-label={`${group.count} rows`}
       >
-        {formatSectionCount(group.count)}
+        {group.count}
       </Text>
       {summary != null ? (
         <Text variant="caption" className="text-faint-foreground">

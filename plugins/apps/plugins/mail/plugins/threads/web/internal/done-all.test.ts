@@ -33,7 +33,8 @@ function bundle(members: MailThreadRow[]): DataViewRowEntry<unknown> {
       fieldId: "bundle",
       valueKey: "code",
       label: "Code",
-      count: { kind: "atLeast", n: members.length },
+      count: members.length,
+      more: true,
       rows: members,
     },
   };
@@ -45,7 +46,7 @@ describe("Done all marks only the mail drawn", () => {
     const group = bundle(members).foldGroup!;
     const target = doneAllTarget(group.rows as MailThreadRow[]);
     expect(target).toEqual({ ids: ["b1", "b2", "b3"], lockedKept: 0 });
-    expect(target!.ids.length).toBe(group.count.n);
+    expect(target!.ids.length).toBe(group.count);
   });
 
   it("a day's: its rows, attached rows and the bundle rows in it, nothing else", () => {

@@ -1,6 +1,5 @@
 import {
   atLeastCount,
-  exactCount,
   foldGroupKey,
   type DataViewRowEntry,
   type DataViewSection,
@@ -123,8 +122,9 @@ function rowsOf<TRow>(entry: DataViewRowEntry<TRow>): TRow[] {
  * the entries that left it (a lower bound when it had both unloaded rows and
  * left ones, as `aggregateSections` does). A section left with no entry at
  * all — every row in a fold row placed earlier — is dropped, unless it pages
- * its own read or heads nested sections. A fold row's own `count` is its
- * loaded rows, a lower bound while the read can grow (`canGrow`).
+ * its own read or heads nested sections. A fold row's own `count` is the
+ * rows it holds (what opening it shows); `more` says the read can grow
+ * (`canGrow`), so the value may have rows not loaded yet.
  */
 export function foldByValue<TRow>(
   sections: DataViewSection<TRow>[],
@@ -193,9 +193,8 @@ export function foldByValue<TRow>(
         valueKey: bucket.key,
         label: bucket.label,
         ...(bucket.identity === undefined ? {} : { identity: bucket.identity }),
-        count: opts.canGrow
-          ? atLeastCount(rows.length)
-          : exactCount(rows.length),
+        count: rows.length,
+        more: opts.canGrow,
         rows,
       },
     };

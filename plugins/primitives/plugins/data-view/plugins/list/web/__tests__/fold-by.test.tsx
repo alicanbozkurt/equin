@@ -283,10 +283,10 @@ describe("data-view list: fold by a field", () => {
       },
     });
     expect(screen.getByText("from a+c+e")).toBeTruthy();
-    // A lower bound while more rows may load.
-    expect(
-      document.querySelector('[data-fold-row="code"]')!.textContent,
-    ).toContain("3+");
+    // The rows it holds — what opening it shows — even while more may load.
+    const text = document.querySelector('[data-fold-row="code"]')!.textContent;
+    expect(text).toContain("code3");
+    expect(text).not.toContain("3+");
     fireEvent.click(screen.getByText("Open news as a view"));
     expect(opened.map((g) => g.valueKey)).toEqual(["news"]);
   });

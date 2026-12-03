@@ -17,10 +17,7 @@ import { DataViewIdentityGlyph } from "@plugins/primitives/plugins/data-view/web
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
-import {
-  formatSectionCount,
-  type DataViewFoldGroup,
-} from "@plugins/primitives/plugins/data-view/core";
+import type { DataViewFoldGroup } from "@plugins/primitives/plugins/data-view/core";
 import type { MailThreadRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import {
   labelIsBundled,
@@ -93,9 +90,9 @@ export function BundleRow({
             variant="caption"
             tone="faint"
             className={cn("tabular-nums", rigidClass())}
-            aria-label={`${formatSectionCount(group.count)} conversations`}
+            aria-label={`${group.count} conversations`}
           >
-            {formatSectionCount(group.count)}
+            {group.count}
           </Text>
         </>
       }

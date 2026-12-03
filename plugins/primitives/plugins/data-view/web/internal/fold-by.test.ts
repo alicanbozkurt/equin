@@ -114,7 +114,8 @@ describe("foldByValue", () => {
       fieldId: "bundle",
       valueKey: "code",
       label: "CODE",
-      count: exactCount(2),
+      count: 2,
+      more: false,
     });
     expect(row.foldGroup!.rows.map((m) => (m as Mail).id)).toEqual(["a", "b"]);
   });
@@ -160,7 +161,7 @@ describe("foldByValue", () => {
     expect(today!.count).toEqual(atLeastCount(1));
   });
 
-  test("while the read can grow, a fold row's count is a lower bound", () => {
+  test("while the read can grow, a fold row counts what it holds and says more may come", () => {
     const [today] = fold(
       byDay([
         { id: "a", day: "today", bundle: "code" },
@@ -168,7 +169,10 @@ describe("foldByValue", () => {
       ]),
       { canGrow: true },
     );
-    expect(today!.entries[0]!.foldGroup!.count).toEqual(atLeastCount(2));
+    expect(today!.entries[0]!.foldGroup).toMatchObject({
+      count: 2,
+      more: true,
+    });
   });
 
   test("rows loaded later join the existing fold row, never a second one", () => {
@@ -209,7 +213,7 @@ describe("foldByValue", () => {
     ]);
     const group = today!.entries[0]!.foldGroup!;
     expect(group.rows.map((m) => (m as Mail).id)).toEqual(["a", "a2", "k"]);
-    expect(group.count).toEqual(exactCount(3));
+    expect(group.count).toBe(3);
   });
 
   test("nothing to fold leaves the sections as they are", () => {
