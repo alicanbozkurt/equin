@@ -86,7 +86,10 @@ export {
   formatSectionCount,
   sumSectionCounts,
 } from "./internal/section-count";
-export { visibleSections } from "./internal/nested-sections";
+export {
+  sectionsHoldingRow,
+  visibleSections,
+} from "./internal/nested-sections";
 export { windowsSurface } from "./internal/surface-windows";
 export { applySectionMove, applySectionMoves } from "./internal/section-move";
 

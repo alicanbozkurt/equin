@@ -201,6 +201,12 @@ export interface DataViewGroupHeaderProps {
   /** Forwarded to the header row (the band's inline-inset choice is the caller's). */
   className?: string;
   /**
+   * The section is collapsed and holds the selected row (its own, or a
+   * nested sub-section's — `sectionsHoldingRow`): the header wears the
+   * selected tier, so the selection folded out of sight can be found.
+   */
+  holdsSelection?: boolean;
+  /**
    * An editable header's inline rename (`GroupEditConfig`): a double-click on
    * the label calls `onStart`; while `editing` the label is a name field,
    * selected on open — Enter or blur commits the trimmed name (an empty one
@@ -243,6 +249,7 @@ export function DataViewGroupHeader({
   summary,
   className,
   rename,
+  holdsSelection = false,
 }: DataViewGroupHeaderProps): ReactNode {
   // A nested section's header below the roots steps its label down a weight
   // (medium, against a root's semibold), so the levels read apart.
@@ -263,6 +270,8 @@ export function DataViewGroupHeader({
       chevronClassName={CHEVRON_AT_REST}
       metrics="group-header"
       parts={HEADER_PARTS}
+      selected={holdsSelection}
+      data-holds-selection={holdsSelection ? "" : undefined}
       open={open}
       onClick={onClick}
       className={className}

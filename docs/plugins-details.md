@@ -58851,6 +58851,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RECIPES`
           - `rowsQueryOf`
           - `scopeFilterRows`
+          - `sectionsHoldingRow`
           - `SHARED_FIELD_SECTION`
           - `SLOT_RANK`
           - `SLOTS`

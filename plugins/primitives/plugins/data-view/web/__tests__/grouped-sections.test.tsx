@@ -411,3 +411,73 @@ describe("GroupedSections — identity chip", () => {
     }
   });
 });
+
+describe("GroupedSections — a collapsed section holding the selection", () => {
+  const exact = (n: number) => ({ kind: "exact", n });
+  const SECTIONS_WITH_ROWS = [
+    {
+      key: "pinned",
+      label: "Pinned",
+      count: exact(1),
+      entries: [{ key: "a", row: {} }],
+    },
+    {
+      key: "park",
+      label: "Park",
+      count: exact(1),
+      entries: [{ key: "b", row: {} }],
+    },
+    {
+      key: "app",
+      label: "app",
+      count: exact(1),
+      entries: [],
+    },
+    {
+      key: "website",
+      label: "website",
+      count: exact(1),
+      entries: [
+        { key: "parent", row: {}, children: [{ key: "attached", row: {} }] },
+      ],
+      nesting: { depth: 1, parentKey: "app" },
+    },
+  ] as unknown as DataViewSection<unknown>[];
+
+  const marked = () =>
+    [...document.querySelectorAll("[data-holds-selection]")].map(
+      (el) => el.textContent?.replace(/\d+\+?$/, "") ?? "",
+    );
+
+  function renderWith(selected: string | undefined, collapsed: string[]) {
+    return render(
+      <GroupedSections
+        sections={SECTIONS_WITH_ROWS}
+        collapsedSections={new Set(collapsed)}
+        selectedRowId={selected}
+      >
+        {(section) => <div>rows of {section.key}</div>}
+      </GroupedSections>,
+    );
+  }
+
+  it("marks the collapsed section whose rows hold the selected row", () => {
+    renderWith("b", ["pinned", "park"]);
+    expect(marked()).toEqual(["Park"]);
+  });
+
+  it("marks nothing while that section is open — the row itself shows", () => {
+    renderWith("b", ["pinned"]);
+    expect(marked()).toEqual([]);
+  });
+
+  it("marks the collapsed ancestor of a sub-section holding it (an attached row too)", () => {
+    renderWith("attached", ["app"]);
+    expect(marked()).toEqual(["app"]);
+  });
+
+  it("marks nothing without a selection", () => {
+    renderWith(undefined, ["pinned", "park"]);
+    expect(marked()).toEqual([]);
+  });
+});

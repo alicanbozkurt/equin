@@ -820,6 +820,12 @@ and while collapsed).
   style queries) picks `caption` (default) / `rule` / `pill`.
 - Pinned by `web/__tests__/grouped-sections.test.tsx`.
 - The table draws the same node in its own `col-span-full` rows.
+- **A collapsed section holding the selected row wears the selected tier**
+  (`holdsSelection`, `data-holds-selection`): `sectionsHoldingRow(sections,
+  selectedRowId)` (core) — the section whose entries draw the row (attached
+  rows and fold members included) and its ancestors; only a collapsed one is
+  marked (the topmost drawn), so a selection folded out of sight can be
+  found. List, gallery, icons and the flat table (not the nested table).
 
 ### Empty sections: `FieldOption.alwaysGroup`
 
@@ -3405,6 +3411,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `RECIPES`
     - `rowsQueryOf`
     - `scopeFilterRows`
+    - `sectionsHoldingRow`
     - `SHARED_FIELD_SECTION`
     - `SLOT_RANK`
     - `SLOTS`

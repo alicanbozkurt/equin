@@ -177,6 +177,12 @@ export interface SectionHeaderRowProps extends Passthrough {
   chevronClassName?: ClassName;
   /** Token family — see {@link SectionHeaderMetrics}. Default `"row"`. */
   metrics?: SectionHeaderMetrics;
+  /**
+   * Paint the header in the selected tier (`Row`'s `selected`): a collapsed
+   * section holding the selected row, so the selection folded out of sight
+   * can still be found. Default off.
+   */
+  selected?: boolean;
   /** `data-part`s for the rule and the chevron — see {@link SectionHeaderParts}. */
   parts?: SectionHeaderParts;
   className?: string;

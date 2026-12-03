@@ -41,6 +41,7 @@ import {
 import {
   rowsQueryOf,
   visibleSections,
+  sectionsHoldingRow,
   type Slot,
   type ViewSlots,
   windowsSurface,
@@ -186,6 +187,9 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
       selectedRowId: props.selectedRowId,
     },
   );
+  // A collapsed group holding the selected row is marked, so the selection
+  // folded out of sight can be found.
+  const holdingSelection = sectionsHoldingRow(sections, props.selectedRowId);
 
   // What a manual-order row's decoration reads (`useManualOrderDecoration`).
   // DataTable's per-row decoration hook only receives `(row, key)`, but the
@@ -489,6 +493,7 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
           (section): DataTableGroup<unknown> => {
             const key = section.key!;
             const collapsed = props.collapsedSections?.has(key) ?? false;
+            const holdsSelection = collapsed && holdingSelection.has(key);
             return {
               key,
               collapsed,
@@ -517,6 +522,7 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
                     open={!collapsed}
                     onClick={() => setSectionCollapsed?.(key, !collapsed)}
                     summary={sectionSummary?.(section)}
+                    holdsSelection={holdsSelection}
                   />
                 </NestedSectionIndent>
               ),

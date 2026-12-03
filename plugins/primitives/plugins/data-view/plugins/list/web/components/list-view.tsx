@@ -1282,6 +1282,7 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       <GroupedSections
         sections={shown}
         collapsedSections={props.collapsedSections}
+        selectedRowId={props.selectedRowId}
         setSectionCollapsed={props.setSectionCollapsed}
         headerActions={props.headerActions}
         sectionSummary={props.sectionSummary}

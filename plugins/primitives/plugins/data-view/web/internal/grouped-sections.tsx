@@ -21,6 +21,7 @@ import {
   DATA_VIEW_HEADER_OFFSET_VAR,
   DATA_VIEW_SECTION_OFFSET_VAR,
   visibleSections,
+  sectionsHoldingRow,
   dataPart,
   type DataViewSection,
   type GroupEditConfig,
@@ -35,6 +36,12 @@ export interface GroupedSectionsProps {
    *  reaches here. */
   sections: DataViewSection<unknown>[];
   collapsedSections?: ReadonlySet<string>;
+  /**
+   * The selected row's key: a collapsed section holding it (or holding a
+   * sub-section that does) draws its header in the selected tier, so a
+   * selection folded out of sight can be found.
+   */
+  selectedRowId?: string;
   setSectionCollapsed?: (key: string, collapsed: boolean) => void;
   /**
    * An affordance scoped to ONE section, rendered in that section's header's
@@ -143,6 +150,7 @@ export interface GroupedSectionsProps {
 export function GroupedSections({
   sections,
   collapsedSections,
+  selectedRowId,
   setSectionCollapsed,
   headerActions,
   sectionSummary,
@@ -150,6 +158,7 @@ export function GroupedSections({
   draggedSection = null,
   children,
 }: GroupedSectionsProps): ReactNode {
+  const holdingSelection = sectionsHoldingRow(sections, selectedRowId);
   // Under a manual order that moves rows across sections, every header is
   // also an "into this section" drop target (an element-type choice per
   // section, below — no hook runs where there is no drag).
@@ -172,10 +181,12 @@ export function GroupedSections({
   const renderSection = (section: DataViewSection<unknown>): ReactNode => {
     const key = section.key!;
     const subSections = childrenOf.get(key);
+    const collapsed = collapsedSections?.has(key) ?? false;
     const frame: SectionFrameProps = {
       section,
       first: section === shown[0],
-      collapsed: collapsedSections?.has(key) ?? false,
+      collapsed,
+      holdsSelection: collapsed && holdingSelection.has(key),
       setSectionCollapsed,
       action: headerActions?.(section),
       summary: sectionSummary?.(section),
@@ -223,6 +234,8 @@ interface SectionFrameProps {
   section: DataViewSection<unknown>;
   first: boolean;
   collapsed: boolean;
+  /** Collapsed, and holding the selected row (`sectionsHoldingRow`). */
+  holdsSelection: boolean;
   setSectionCollapsed: GroupedSectionsProps["setSectionCollapsed"];
   action: ReactNode;
   summary: ReactNode;
@@ -250,6 +263,7 @@ function SectionFrame({
   section,
   first,
   collapsed,
+  holdsSelection,
   setSectionCollapsed,
   action,
   summary,
@@ -277,6 +291,7 @@ function SectionFrame({
   const header = (
     <DataViewGroupHeader
       section={section}
+      holdsSelection={holdsSelection}
       action={action}
       summary={summary}
       rename={

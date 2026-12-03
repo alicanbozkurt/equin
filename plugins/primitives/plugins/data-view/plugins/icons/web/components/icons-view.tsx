@@ -581,6 +581,7 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
       <GroupedSections
         sections={sections}
         collapsedSections={props.collapsedSections}
+        selectedRowId={props.selectedRowId}
         setSectionCollapsed={props.setSectionCollapsed}
         sectionSummary={props.sectionSummary}
       >

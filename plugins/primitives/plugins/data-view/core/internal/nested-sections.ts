@@ -1,4 +1,4 @@
-import type { DataViewSection } from "./types";
+import type { DataViewRowEntry, DataViewSection } from "./types";
 
 /**
  * The sections a grouped view draws, given which ones are collapsed: every
@@ -27,4 +27,51 @@ export function visibleSections<
     if (!hidden) out.push(section);
   }
   return out;
+}
+
+/** Whether `entries` draw the row `rowKey` — at their own place, or inside
+ *  one (an attached row, an aggregate's or a fold row's member entries). */
+function entriesHold(
+  entries: readonly Pick<DataViewRowEntry<unknown>, "key" | "children">[],
+  rowKey: string,
+): boolean {
+  for (const entry of entries) {
+    if (entry.key === rowKey) return true;
+    if (entry.children && entriesHold(entry.children, rowKey)) return true;
+  }
+  return false;
+}
+
+/**
+ * The keys of the sections holding the row `rowKey`: the section whose
+ * entries hold it, and every ancestor of that section (via
+ * `nesting.parentKey`). A view marks a COLLAPSED header among them, so a
+ * selected row folded out of sight can still be found — its group says it
+ * holds the selection. Empty when `rowKey` is `undefined` or no section
+ * holds it.
+ */
+export function sectionsHoldingRow(
+  sections: readonly Pick<
+    DataViewSection<unknown>,
+    "key" | "nesting" | "entries"
+  >[],
+  rowKey: string | undefined,
+): ReadonlySet<string> {
+  const holding = new Set<string>();
+  if (rowKey === undefined) return holding;
+  const holder = sections.find(
+    (section) => section.key !== null && entriesHold(section.entries, rowKey),
+  );
+  if (!holder) return holding;
+  const parentOf = new Map<string, string | null>();
+  for (const section of sections) {
+    if (section.key !== null)
+      parentOf.set(section.key, section.nesting?.parentKey ?? null);
+  }
+  let key: string | null = holder.key;
+  while (key !== null && !holding.has(key)) {
+    holding.add(key);
+    key = parentOf.get(key) ?? null;
+  }
+  return holding;
 }
