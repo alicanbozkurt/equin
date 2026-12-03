@@ -27,7 +27,9 @@ import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import {
-  buttonVariants,
+  Button,
+  ButtonGroup,
+  ControlSizeProvider,
   cn,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
@@ -901,58 +903,70 @@ function AttachmentChip({
     );
   }
   const title = `${name} · ${formatFileSize(a.size)}`;
-  const label = (
-    <>
-      <Icon icon={attachIcon} className="size-3.5" />
-      <span className="max-w-56 truncate">{name}</span>
-      <span className="text-faint-foreground">{formatFileSize(a.size)}</span>
-    </>
+  const download = (
+    <IconButton
+      icon={downloadIcon}
+      label={`Download ${name}`}
+      variant="outline"
+      nativeButton={false}
+      render={<a href={save.src} download={name} />}
+    />
   );
-  const chipClass = cn(buttonVariants({ variant: "outline" }), "gap-xsm");
-  let open: ReactNode;
+  // An image is its thumbnail with the Download beside it; any other file is
+  // one compact split chip — the file (opened in the pane, or saved when
+  // nothing here shows it) · its Download — at the xs density, so its label
+  // is the caption rung the message's own header text is, not body text.
   if (opensInImageViewer(a)) {
-    open = (
-      <AssetThumbnail
-        asset={file.asset}
-        size="chip"
-        image={{ name, sourceLabel: "Attached" }}
-      />
-    );
-  } else if (inPane) {
-    open = (
-      <button
-        type="button"
-        className={chipClass}
-        title={title}
-        {...openPane.link(
-          mailAttachmentPane,
-          { threadId, messageId, partId: a.partId },
-          { mode: "push" },
-        )}
-      >
-        {label}
-      </button>
-    );
-  } else {
-    // Nothing here shows it: the chip itself saves it.
-    open = (
-      <a href={save.src} download={name} className={chipClass} title={title}>
-        {label}
-      </a>
+    return (
+      <ControlSizeProvider size="xs">
+        <Line className="gap-2xs">
+          <AssetThumbnail
+            asset={file.asset}
+            size="chip"
+            image={{ name, sourceLabel: "Attached" }}
+          />
+          {download}
+        </Line>
+      </ControlSizeProvider>
     );
   }
+  const label = (
+    <>
+      <Icon icon={attachIcon} className="text-faint-foreground" />
+      <span className="max-w-48 truncate">{name}</span>
+      <span className="text-faint-foreground tabular-nums">
+        {formatFileSize(a.size)}
+      </span>
+    </>
+  );
   return (
-    <Line className="gap-2xs">
-      {open}
-      <a
-        href={save.src}
-        download={name}
-        className={buttonVariants({ variant: "ghost", size: "icon" })}
-        aria-label={`Download ${name}`}
-        title={`Download ${name}`}
-      >
-        <Icon icon={downloadIcon} className="size-3.5" />
-      </a>
-    </Line>
+    <ControlSizeProvider size="xs">
+      <ButtonGroup>
+        {inPane ? (
+          <Button
+            variant="outline"
+            tooltip={title}
+            {...openPane.link(
+              mailAttachmentPane,
+              { threadId, messageId, partId: a.partId },
+              { mode: "push" },
+            )}
+          >
+            {label}
+          </Button>
+        ) : (
+          // Nothing here shows it: the chip itself saves it.
+          <Button
+            variant="outline"
+            tooltip={title}
+            nativeButton={false}
+            render={<a href={save.src} download={name} />}
+          >
+            {label}
+          </Button>
+        )}
+        {download}
+      </ButtonGroup>
+    </ControlSizeProvider>
   );
 }

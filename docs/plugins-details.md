@@ -8342,15 +8342,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "mail-attachment"
               - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-            - Uses: 49 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+            - Uses: 51 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
               - `primitives/file-viewer` ×6
               - `primitives/pane` ×5
+              - `primitives/css/ui-kit` ×4
               - `network/live/live-state` ×3
               - `primitives/css/spacing` ×3
               - `infra/endpoints` ×2
               - `primitives/css/rigid` ×2
               - `primitives/css/row` ×2
-              - `primitives/css/ui-kit` ×2
               - `primitives/hover-reveal` ×2
               - `primitives/overlay/image-viewer` ×2
               - `apps/mail/cache.MailProviderChoice`

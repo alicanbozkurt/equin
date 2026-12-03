@@ -104,7 +104,10 @@ any message — the thread's own from the cache, an attached one parsed — as a
 `ReaderMessage`, rendered and signed like the thread's. The attachment pane
 reads `mail.message` for the file it shows.
 
-Each chip has a Download beside it. Read through the subtree's transport, so
+Each chip has a Download beside it: a file other than an image is one split
+outlined control at the `xs` density (the file · its Download, as in the Mail
+prototype), so its label is the caption rung of the message's header and not
+body text. Read through the subtree's transport, so
 the in-browser host serves all three. Parts are kept in `infra/attachments` under a name-derived UUID
 (v5 of thread, message and part): the next open reads them from there. Unlinked,
 the attachments sweep reclaims them after an hour; the open after that fetches
@@ -155,15 +158,15 @@ the painted body, prefetched vs cold.
   - Contributes:
     - `Pane.Register` "mail-attachment"
     - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 51 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/file-viewer` ×6
     - `primitives/pane` ×5
+    - `primitives/css/ui-kit` ×4
     - `network/live/live-state` ×3
     - `primitives/css/spacing` ×3
     - `infra/endpoints` ×2
     - `primitives/css/rigid` ×2
     - `primitives/css/row` ×2
-    - `primitives/css/ui-kit` ×2
     - `primitives/hover-reveal` ×2
     - `primitives/overlay/image-viewer` ×2
     - `apps/mail/cache.MailProviderChoice`
