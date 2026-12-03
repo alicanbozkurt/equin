@@ -28,8 +28,8 @@ export const autoIconJob = defineJob({
   serial: true,
   maxAttempts: 2,
   run: async ({ input: { pageId }, ctx }) => {
-    // Held while the Claude account is at its usage limit: the run sleeps
-    // until the reset instead of failing.
+    // Held while the Claude account is at its usage limit: the run waits
+    // until quota is back instead of failing.
     const result = await generatePageIcon(pageId, { heldBy: ctx });
     if (result.kind === "rejected") {
       // Nothing written, no provenance row: a later edit retries.

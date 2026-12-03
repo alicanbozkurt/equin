@@ -393,6 +393,19 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   The value is re-read after every Claude Code probe, the moment a new login
   is seen. Not watched: a login changed in a terminal with no probe since —
   `~/.claude.json` is rewritten by every agent (claude-cli/availability).
+- **Work held at a usage limit wakes when quota is back**
+  (`machine/internal/limit-hold.ts`, `quota-watch.ts`). `heldAtClaudeLimit`
+  waits (`ctx.waitFor`) on `claude.quota-available` (server barrel), bounded
+  by the limit's reset; its recheck reads the same account whose limit
+  decided the wait (the call's own, after a hit — else a fresh limit reads as
+  room and the call loops into it). The quota watch judges the active
+  account's `limitReached` on every usage-file write, Claude Code probe and
+  accounts-file rewrite, and fires when it reads room after a reached limit
+  (and once at boot). Auto-resume runs on it too. A lift no reading sees
+  waits to the reset: reading usage on a timer would be polling. A fixed
+  sleep to the reset kept every held job asleep 9 h after quota came back
+  (2026-12-03). The browser reads the same state as `useClaudeQuota()`: a
+  surface showing held work says "waiting for quota".
 - **Every watchdog here counts awake time** (`packages/sleep-clock` § Judging
   an age): socket replies, the stop's exit wait, the disclaim install wait,
   the agent's 5 s hard exit (`armAwakeDeadline`), the unresponsive stretch and
@@ -487,15 +500,16 @@ Gotchas the spike hit:
 
 ## Plugin reference
 
-- Description: The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited). The sdk runtime's portable half: the conversations_ext_sdk_agent side table (each agent's event cursor and the projection of its events — session id, busy/idle, the open question, the last turn and whether it was answered — out of the change feed, being the consumer's per-batch checkpoint) and the conversations_ext_sdk_agent_stop side table (the part a live surface reads: the API-error stop and the account, written only when it changes), the pure event reducer, and the mapping of a launch onto the agent's options file; the runtime-sdk.error-stopped collection (active conversations whose agent's turn an API error stopped — a usage limit, a server error, a lost connection — with the CLI's kind of failure); the auto-resume setting (Resume agents when their usage limit resets); the context-nudge thresholds (when an agent is asked to compact at its next clean break).
+- Description: The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited). The sdk runtime's portable half: the conversations_ext_sdk_agent side table (each agent's event cursor and the projection of its events — session id, busy/idle, the open question, the last turn and whether it was answered — out of the change feed, being the consumer's per-batch checkpoint) and the conversations_ext_sdk_agent_stop side table (the part a live surface reads: the API-error stop and the account, written only when it changes), the pure event reducer, and the mapping of a launch onto the agent's options file; the runtime-sdk.error-stopped collection (active conversations whose agent's turn an API error stopped — a usage limit, a server error, a lost connection — with the CLI's kind of failure); the auto-resume setting (Resume agents when their usage limit resets); the context-nudge thresholds (when an agent is asked to compact at its next clean break); the claude.quota-available trigger event (the active Claude account has room again — what work held at a usage limit waits on).
 - Web:
   - Contributes:
     - `HealthReport.Row` "Claude Code" → `ClaudeCodeRowDetail`
     - `Shell.Sidebar` "Claude account" → `ClaudeAccountFoot`
     - `ConfigV2.WebRegister` "runtime-sdk-auto-resume"
     - `ConfigV2.WebRegister` "runtime-sdk-context-nudge"
-  - Uses: 58 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 61 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×7
+    - `network/live/live-state` ×5
     - `infra/claude-cli/availability` ×4
     - `infra/endpoints` ×4
     - `primitives/setup-steps` ×4
@@ -504,7 +518,6 @@ Gotchas the spike hit:
     - `primitives/css/meter` ×3
     - `primitives/data-view` ×3
     - `apps-core/tabs` ×2
-    - `network/live/live-state` ×2
     - `network/live` ×2
     - `primitives/avatar` ×2
     - `primitives/css/control-panel` ×2
@@ -525,6 +538,8 @@ Gotchas the spike hit:
     - `shell/health-report.HealthReport`
     - `shell.Shell`
     - `ui/icons.Icon`
+  - Exports (types): `ClaudeQuota`
+  - Exports (values): `useClaudeQuota`
 - Server:
   - Contributes:
     - `resource.declare` "runtime-sdk.agent-processes"
@@ -536,6 +551,7 @@ Gotchas the spike hit:
     - `ConfigV2.Register` "runtime-sdk-auto-resume"
     - `ConfigV2.Register` "runtime-sdk-context-nudge"
     - `trigger` "runtime-sdk.attempt-ended"
+    - `trigger` "runtime-sdk.auto-resume"
     - `Workspace.Reclaimed` "runtime-sdk.agent-dirs"
     - `conversations.stop-waiver` "background-work"
     - `report-kind` "sdk-agent-display-name"
@@ -552,16 +568,22 @@ Gotchas the spike hit:
     - `database.db`
     - `database.writeAtomically`
     - `infra/entity-extensions.defineExtension`
+    - `infra/events.defineTriggerEvent`
     - `network/live.serveCollection`
     - `network/live.ServeCollectionOptions`
     - `network/live/change-feed.ExcludeFromChangeFeed`
     - `tasks/tasks-core._attempts`
     - `tasks/tasks-core._conversations`
     - `tasks/tasks-core._tasks`
-  - DB schema: `plugins/conversations/plugins/runtime-sdk/server/internal/tables.ts`
+  - DB schema:
+    - `plugins/conversations/plugins/runtime-sdk/server/internal/tables-quota-event.ts`
+    - `plugins/conversations/plugins/runtime-sdk/server/internal/tables.ts`
   - Entity extension of:
     - `tasks/tasks-core` (table `conversations_ext_sdk_agent`)
     - `tasks/tasks-core` (table `conversations_ext_sdk_agent_stop`)
+  - Exports (types): `ClaudeQuotaAvailablePayload`
+  - Exports (values): `claudeQuotaAvailable`
+  - Register: `defineTriggerEvent('claude.quota-available')`
   - Resources:
     - `runtime-sdk.agent-processes` (push, notified, whole: one entry per namespace on this machine with a live agent — at most its worktrees, whole: one entry per Claude account on this machine — a handful)
     - `runtime-sdk.claude-usage` (push, notified, whole: one entry per Claude account signed in on this machine — a handful)
@@ -576,6 +598,7 @@ Gotchas the spike hit:
     - `conversations/stop-gate.stopGateHookEntry`
     - `infra/claude-cli/accounts.readClaudeAccounts`
     - `infra/claude-cli/accounts.readSystemLogin`
+    - `infra/claude-cli/accounts.watchClaudeAccounts`
     - `infra/claude-cli/sdk.bundledClaudeBin`
     - `infra/endpoints.implementMachine`
     - `network/live.serveValue`
@@ -712,6 +735,7 @@ Gotchas the spike hit:
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `apps/events/sources/url-extract`
+    - `apps/mail/facts`
     - `apps/mail/sorting`
     - `apps/pages/auto-icon`
     - `apps/places/places-core`
@@ -721,6 +745,8 @@ Gotchas the spike hit:
     - `tasks/supervisor-roles/spend`
     - `tasks/task-title`
 - Exemptions:
-  - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/claude-accounts.tsx` (debt)
+  - Exempts itself from:
+    - `ids:pk-declared` — `server/internal/tables-quota-event.ts` (debt)
+    - `react-compiler:no-silent-skips` — `web/components/claude-accounts.tsx` (debt)
 
 <!-- AUTOGENERATED:END -->

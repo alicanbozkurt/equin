@@ -9,8 +9,8 @@ plugin owns only the HTTP and the LLM.
 
 Desktop-only: the whole type is `machine/` (a real browser, `HTMLRewriter`, the
 Claude CLI). The extraction call is held at the Claude account's usage limit
-(`heldAtClaudeLimit` over the refresh run's `ctx.job`): the run sleeps until
-the reset and extracts then, rather than failing every tick — and "Refresh
+(`heldAtClaudeLimit` over the refresh run's `ctx.job`): the run waits until
+quota is back (the reset at the latest) and extracts then, rather than failing every tick — and "Refresh
 now", which enqueues the same job, waits alike. While it sleeps the source
 shows the status it had before the run (`releaseSuspendedSource`), and no run
 row is written.

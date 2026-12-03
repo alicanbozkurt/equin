@@ -100,7 +100,7 @@ export async function generateTitles(
 // task meanwhile), the row is merely stale and the rename's own run replaces it.
 //
 // The call waits out the Claude account's usage limit (`heldAtClaudeLimit`):
-// the run sleeps until the reset and calls then, so a task filed during a limit
+// the run waits until quota is back (the reset at the latest) and calls then, so a task filed during a limit
 // still gets its title — it does not keep the fallback for good.
 async function generateAndStore(
   ctx: JobCtx,
@@ -117,7 +117,7 @@ async function generateAndStore(
     // A failed model call (a timeout, a dead CLI) is already filed as a
     // report by claude-cli, which knows Claude Code's own words; the task
     // keeps its fallback title. A usage limit never reaches here (the hold
-    // sleeps it out, and throws a limit it cannot place as no
+    // waits it out, and throws a limit it cannot place as no
     // ClaudeCliError). Anything else is a bug here and throws.
     if (!(err instanceof ClaudeCliError)) throw err;
   }
@@ -143,7 +143,7 @@ const UNINFORMATIVE_TITLES = ["Untitled", "Untitled conversation"];
 
 /**
  * One task's generated title, as a job so a Claude usage limit is waited out
- * (the run sleeps until the reset) rather than leaving the placeholder for
+ * (the run waits until quota is back (the reset at the latest)) rather than leaving the placeholder for
  * good. Two kinds, keyed apart so neither replaces the other's pending row:
  *
  * - `filed` — the task was just filed with `fallbackTitle`, synthesised from
@@ -161,7 +161,7 @@ export const generateTitleJob = defineJob({
   description:
     "Generates a task's title (and its short title) from its description or first prompt, replacing the placeholder it was filed with.",
   // seconds: one Haiku call bounded by its own 30 s timeout; a usage limit is
-  // waited out by `ctx.sleep`, which frees the slot.
+  // waited out by a durable wait, which frees the slot.
   hold: "seconds",
   input: z.discriminatedUnion("kind", [
     z.object({

@@ -39,7 +39,7 @@ function extract(rows: CourseRow[], config: SalsanuevaSourceConfig = ALL) {
       sourceId: "evs-test",
       config,
       runId: "run-test",
-      job: { sleep: () => Promise.resolve() },
+      job: { waitFor: () => Promise.resolve(null) },
     },
   );
 }

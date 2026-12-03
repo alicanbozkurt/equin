@@ -570,9 +570,10 @@ function candidateAnswerable(split: {
 /**
  * A cached summary to re-read before it is relied on for what the contract
  * added since its schema (a fill placing its messages — where new ids reach
- * the derivers — and a thread opened): marked stale, or stored by an older
- * summary schema. Enrichment and prefetch read only its message ids, which an
- * older schema holds exactly: they test `stale` alone.
+ * the derivers — and a thread opened, and the enrichment run before it reads
+ * a thread in full): marked stale, or stored by an older summary schema.
+ * Prefetch reads only its message ids, which an older schema holds exactly:
+ * it tests `stale` alone.
  */
 function isStale(r: { stale: boolean; summary: StoredSummary }): boolean {
   return r.stale || !storedSchemaCurrent(r.summary);
@@ -2059,16 +2060,20 @@ export function createMailCache(deps: MailCacheDeps) {
             eq(_mailThreads.threadId, next),
           ),
         );
-      // Gone, or not known current: re-read when it is next listed.
-      if (!r || r.stale) return;
+      // Gone: nothing to enrich.
+      if (!r) return;
       let summary = loadSummary(r.summary);
-      // Stored by an older schema: it lacks what the derivers read (Mail
-      // sorting's stage 1 needs each message's sender and list headers, and
-      // a summary first read before them has no sort at all). An Inbox kept
-      // locally is never re-listed, so it is re-read here, at the run's own
-      // priority — one metadata read, after which the deriver may already
-      // have settled what this run was about to read in full for.
-      if (!storedSchemaCurrent(r.summary)) {
+      // Stale (not known current: a reset, a catch-up past its bound, a
+      // given-up op), or stored by an older schema (it lacks what the
+      // derivers read: Mail sorting's stage 1 needs each message's sender
+      // and list headers). Waiting for its next listing would never end
+      // for a row no listing reaches — an Inbox kept locally is never
+      // re-listed, and Pending is answered from cached candidates with no
+      // listing at all (main, 2026-12-03: an archived Nov 2 newsletter read
+      // "sorting…" in Pending for good). So it is re-read here, at the
+      // run's own priority — one metadata read, after which the deriver may
+      // already have settled what this run was about to read in full for.
+      if (isStale(r)) {
         const fresh = await fetchSummaries(
           a,
           [threadIdKind.key(next)],

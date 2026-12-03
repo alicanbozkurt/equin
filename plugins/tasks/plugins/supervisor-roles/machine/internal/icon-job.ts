@@ -41,8 +41,8 @@ export const supervisorRoleIconJob = defineJob({
     if (!role || role.iconByUser) return;
     let out: string;
     try {
-      // Held while the Claude account is at its usage limit: the run sleeps
-      // until the reset instead of failing.
+      // Held while the Claude account is at its usage limit: the run waits
+      // until quota is back instead of failing.
       out = await heldAtClaudeLimit(ctx, () =>
         runClaudePrint({
           tier: "haiku",

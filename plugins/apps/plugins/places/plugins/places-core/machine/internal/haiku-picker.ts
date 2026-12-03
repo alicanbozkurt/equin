@@ -6,8 +6,8 @@ import { parseIconAnswer } from "./parse-icon-answer";
 
 /**
  * The computer's icon picker: one Haiku call through the Claude CLI — in a job,
- * held while the Claude account is at its usage limit (the run sleeps until the
- * reset); in a request (Regenerate), made at once.
+ * held while the Claude account is at its usage limit (the run waits until
+ * quota is back); in a request (Regenerate), made at once.
  */
 export const haikuIconPicker: PlaceIconPickerImpl = {
   async pick(place, placeId, job) {

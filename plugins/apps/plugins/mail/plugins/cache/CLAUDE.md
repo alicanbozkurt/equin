@@ -337,11 +337,14 @@ message processed once by an AI model").
   async — slow work (a model call) is queued from it, not awaited, since the
   run reads one thread at a time; `schema` parses the stored `data` on every
   read.
-- **A summary stored by an older schema** is re-read (one metadata read, at
-  speculative priority) before the run reads its thread in full: an Inbox
-  kept locally is never re-listed, and what the derivers read (Mail
-  sorting's stage 1 needs each message's sender and list headers) may then
-  settle what the full read was for.
+- **A stale summary, or one stored by an older schema** (`isStale`), is
+  re-read (one metadata read, at speculative priority) before the run reads
+  its thread in full — never left for its next listing: an Inbox kept
+  locally is never re-listed, and Pending is answered from cached
+  candidates with no listing at all (main, 2026-12-03: an archived
+  newsletter marked stale read "sorting…" there for good). What the
+  derivers read (Mail sorting's stage 1 needs each message's sender and
+  list headers) may then settle what the full read was for.
 - **`mailCache.threadContent(id, { priority? })`**: a thread's current
   content for work done after its enrichment (Mail sorting's model job) —
   the stored body, else fetched at speculative priority (`background` for

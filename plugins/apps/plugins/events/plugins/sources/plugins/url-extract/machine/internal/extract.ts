@@ -25,8 +25,8 @@ const EXTRACTION_TIMEOUT_MS = 120_000;
  * a model call?" is answerable in Debug → Claude CLI calls, which is exactly the
  * assertion the probe/extract cache exists to make.
  *
- * Held at the Claude account's usage limit: the refresh run sleeps until the
- * reset (`heldAtClaudeLimit`) and extracts then, instead of failing every
+ * Held at the Claude account's usage limit: the refresh run waits until quota
+ * is back (`heldAtClaudeLimit`) and extracts then, instead of failing every
  * cadence tick and "Refresh now" until the limit lifts.
  */
 export async function extractUrlEvents(

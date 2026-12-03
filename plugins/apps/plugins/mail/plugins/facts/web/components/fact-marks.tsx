@@ -13,6 +13,7 @@ import { useNow } from "@plugins/primitives/plugins/relative-time/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
+import { useClaudeQuota } from "@plugins/conversations/plugins/runtime-sdk/web";
 import {
   MailFactSchema,
   type MailFact,
@@ -94,11 +95,30 @@ function Marks({ fact, now }: { fact: MailFact; now: Date | null }): ReactNode {
 }
 
 /**
- * The prototype's "sorting…": a pulsing dot and the word, faint. Plain
- * content: a row places it in its own `RowIsland` (the reader's chip draws it
- * outside any row).
+ * The prototype's "sorting…": a pulsing dot and the word, faint. While the
+ * Claude account is at its usage limit nothing is sorting — the model call
+ * waits for quota — so it says "waiting for quota" instead, with no pulse,
+ * and when it resets. Plain content: a row places it in its own `RowIsland`
+ * (the reader's chip draws it outside any row).
  */
 export function SortingMark(): ReactNode {
+  const quota = useClaudeQuota();
+  const fmt = useDateFormatter();
+  const exhausted =
+    quota.status === "ready" && quota.data.kind === "exhausted"
+      ? quota.data
+      : null;
+  if (exhausted !== null)
+    return (
+      <Text
+        variant="caption"
+        tone="faint"
+        className="whitespace-nowrap"
+        title={`Not sorted yet: Claude's usage limit is reached. It is sorted once quota is back — ${fmt.dateTime(new Date(exhausted.resetsAt))} at the latest`}
+      >
+        waiting for quota
+      </Text>
+    );
   return (
     <Line
       className="gap-xsm whitespace-nowrap"

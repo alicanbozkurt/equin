@@ -7921,8 +7921,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `no-db-backed-notify` — `server/internal/served.ts` (sanctioned)
         - **`facts`** — Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code that still works — whether or not the thread needs the user — with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar in Google Calendar (its prefilled new event, in a new tab), Directions; an offer: its price and deadline, Book; a delivery: its steps, Track; a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user), Always for its sender, with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself.
           - Web:
-            - Uses: 28 symbols — full list in [`plugins/apps/plugins/mail/plugins/facts/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/facts/REFERENCE.md)
+            - Uses: 29 symbols — full list in [`plugins/apps/plugins/mail/plugins/facts/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/facts/REFERENCE.md)
               - `primitives/css/ui-kit` ×10
+              - `conversations/runtime-sdk.useClaudeQuota`
               - `fields/date/format.useDateFormatter`
               - `infra/endpoints.useFetchEndpoint`
               - `network/live/live-state.ResourceErrorInline`
@@ -26664,15 +26665,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CONVERSATION_RUNTIMES`
           - `ConversationRuntimeIdSchema`
           - `DEFAULT_CONVERSATION_RUNTIME`
-    - **`runtime-sdk`** — The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited). The sdk runtime's portable half: the conversations_ext_sdk_agent side table (each agent's event cursor and the projection of its events — session id, busy/idle, the open question, the last turn and whether it was answered — out of the change feed, being the consumer's per-batch checkpoint) and the conversations_ext_sdk_agent_stop side table (the part a live surface reads: the API-error stop and the account, written only when it changes), the pure event reducer, and the mapping of a launch onto the agent's options file; the runtime-sdk.error-stopped collection (active conversations whose agent's turn an API error stopped — a usage limit, a server error, a lost connection — with the CLI's kind of failure); the auto-resume setting (Resume agents when their usage limit resets); the context-nudge thresholds (when an agent is asked to compact at its next clean break).
+    - **`runtime-sdk`** — The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited). The sdk runtime's portable half: the conversations_ext_sdk_agent side table (each agent's event cursor and the projection of its events — session id, busy/idle, the open question, the last turn and whether it was answered — out of the change feed, being the consumer's per-batch checkpoint) and the conversations_ext_sdk_agent_stop side table (the part a live surface reads: the API-error stop and the account, written only when it changes), the pure event reducer, and the mapping of a launch onto the agent's options file; the runtime-sdk.error-stopped collection (active conversations whose agent's turn an API error stopped — a usage limit, a server error, a lost connection — with the CLI's kind of failure); the auto-resume setting (Resume agents when their usage limit resets); the context-nudge thresholds (when an agent is asked to compact at its next clean break); the claude.quota-available trigger event (the active Claude account has room again — what work held at a usage limit waits on).
       - Web:
         - Contributes:
           - `HealthReport.Row` "Claude Code" → `ClaudeCodeRowDetail`
           - `Shell.Sidebar` "Claude account" → `ClaudeAccountFoot`
           - `ConfigV2.WebRegister` "runtime-sdk-auto-resume"
           - `ConfigV2.WebRegister` "runtime-sdk-context-nudge"
-        - Uses: 58 symbols — full list in [`plugins/conversations/plugins/runtime-sdk/REFERENCE.md`](../plugins/conversations/plugins/runtime-sdk/REFERENCE.md)
+        - Uses: 61 symbols — full list in [`plugins/conversations/plugins/runtime-sdk/REFERENCE.md`](../plugins/conversations/plugins/runtime-sdk/REFERENCE.md)
           - `primitives/css/ui-kit` ×7
+          - `network/live/live-state` ×5
           - `infra/claude-cli/availability` ×4
           - `infra/endpoints` ×4
           - `primitives/setup-steps` ×4
@@ -26681,7 +26683,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/meter` ×3
           - `primitives/data-view` ×3
           - `apps-core/tabs` ×2
-          - `network/live/live-state` ×2
           - `network/live` ×2
           - `primitives/avatar` ×2
           - `primitives/css/control-panel` ×2
@@ -26702,6 +26703,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/health-report.HealthReport`
           - `shell.Shell`
           - `ui/icons.Icon`
+        - Exports (types): `ClaudeQuota`
+        - Exports (values): `useClaudeQuota`
       - Server:
         - Contributes:
           - `resource.declare` "runtime-sdk.agent-processes"
@@ -26713,6 +26716,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ConfigV2.Register` "runtime-sdk-auto-resume"
           - `ConfigV2.Register` "runtime-sdk-context-nudge"
           - `trigger` "runtime-sdk.attempt-ended"
+          - `trigger` "runtime-sdk.auto-resume"
           - `Workspace.Reclaimed` "runtime-sdk.agent-dirs"
           - `conversations.stop-waiver` "background-work"
           - `report-kind` "sdk-agent-display-name"
@@ -26729,16 +26733,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database.db`
           - `database.writeAtomically`
           - `infra/entity-extensions.defineExtension`
+          - `infra/events.defineTriggerEvent`
           - `network/live.serveCollection`
           - `network/live.ServeCollectionOptions`
           - `network/live/change-feed.ExcludeFromChangeFeed`
           - `tasks/tasks-core._attempts`
           - `tasks/tasks-core._conversations`
           - `tasks/tasks-core._tasks`
-        - DB schema: `plugins/conversations/plugins/runtime-sdk/server/internal/tables.ts`
+        - DB schema:
+          - `plugins/conversations/plugins/runtime-sdk/server/internal/tables-quota-event.ts`
+          - `plugins/conversations/plugins/runtime-sdk/server/internal/tables.ts`
         - Entity extension of:
           - `tasks/tasks-core` (table `conversations_ext_sdk_agent`)
           - `tasks/tasks-core` (table `conversations_ext_sdk_agent_stop`)
+        - Exports (types): `ClaudeQuotaAvailablePayload`
+        - Exports (values): `claudeQuotaAvailable`
+        - Register: `defineTriggerEvent('claude.quota-available')`
         - Resources:
           - `runtime-sdk.agent-processes` (push, notified, whole: one entry per namespace on this machine with a live agent — at most its worktrees, whole: one entry per Claude account on this machine — a handful)
           - `runtime-sdk.claude-usage` (push, notified, whole: one entry per Claude account signed in on this machine — a handful)
@@ -26753,6 +26763,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/stop-gate.stopGateHookEntry`
           - `infra/claude-cli/accounts.readClaudeAccounts`
           - `infra/claude-cli/accounts.readSystemLogin`
+          - `infra/claude-cli/accounts.watchClaudeAccounts`
           - `infra/claude-cli/sdk.bundledClaudeBin`
           - `infra/endpoints.implementMachine`
           - `network/live.serveValue`
@@ -26889,6 +26900,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --spacing`
         - Imported by:
           - `apps/events/sources/url-extract`
+          - `apps/mail/facts`
           - `apps/mail/sorting`
           - `apps/pages/auto-icon`
           - `apps/places/places-core`
@@ -26898,7 +26910,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/supervisor-roles/spend`
           - `tasks/task-title`
       - Exemptions:
-        - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/claude-accounts.tsx` (debt)
+        - Exempts itself from:
+          - `ids:pk-declared` — `server/internal/tables-quota-event.ts` (debt)
+          - `react-compiler:no-silent-skips` — `web/components/claude-accounts.tsx` (debt)
     - **`self-compact`** — An agent compacting its own context: the compact_context MCP tool (granted by context.compact) records the request in conversation_compactions; when the agent can take an automatic turn, self-compact.send types `/compact <keep>` then the continuation as an event turn. A pending request is a PendingTurn (every other automatic sender holds until it went out) and waives the stop gate; the capability's describe joins the Mandate section.
       - Server:
         - Contributes:

@@ -11,6 +11,9 @@ import { ClaudeCodeRowDetail } from "./components/claude-code-row";
 import { ClaudeUsageGlance } from "./components/claude-usage-glance";
 import { useClaudeCodeRowHealth } from "./internal/use-claude-code-row";
 
+export { useClaudeQuota } from "./internal/use-claude-quota";
+export type { ClaudeQuota } from "./internal/use-claude-quota";
+
 export default {
   description:
     "The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited).",

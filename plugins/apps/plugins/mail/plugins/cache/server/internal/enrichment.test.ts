@@ -200,6 +200,31 @@ describe("mail cache: thread enrichment", () => {
     expect(h.background).toEqual([]);
   });
 
+  test("a stale row is re-read and enriched, never left pending for a listing that may not come", async () => {
+    // Pending is answered from cached candidates and lists nothing: a stale
+    // row there waited for good (main, 2026-12-03).
+    const enrichers: { list: readonly MailEnricher[] } = { list: [] };
+    const h = harness({}, enrichers);
+    await h.cache.window(win(inbox));
+    await h.cache.enrichSettled();
+    await t.db.execute(
+      sql`update mail_threads set stale = true where thread_id = 't1'`,
+    );
+    enrichers.list = [attachmentsEnricher];
+    const before = byId(await h.cache.window(win(inbox))).get("t1")!;
+    expect(before.enriched).toBe(false);
+    await h.cache.enrichSettled();
+
+    const t1 = byId(await h.cache.window(win(inbox))).get("t1")!;
+    expect(t1.enriched).toBe(true);
+    expect(t1.attachments.map((a) => a.filename)).toEqual(["lease.pdf"]);
+    const { rows } = await t.db.execute<{ stale: boolean }>(
+      sql`select stale from mail_threads where thread_id = 't1'`,
+    );
+    expect(rows).toEqual([{ stale: false }]);
+    expect(h.background).toEqual([]);
+  });
+
   test("once per version: a flag change keeps the result, a reply re-derives it", async () => {
     const h = harness();
     await h.cache.window(win(inbox));

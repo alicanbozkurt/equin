@@ -75,7 +75,7 @@ function requireSourceType(source: EventSource): EventSourceType {
 function probeContext(
   source: EventSource,
   runId: string,
-  job: Pick<JobCtx, "sleep">,
+  job: Pick<JobCtx, "waitFor">,
 ): ProbeContext<unknown> {
   return { sourceId: source.id, config: source.config, runId, job };
 }
@@ -99,7 +99,7 @@ function probeContext(
  */
 export async function runSource(
   sourceId: string,
-  job: Pick<JobCtx, "sleep">,
+  job: Pick<JobCtx, "waitFor">,
 ): Promise<void> {
   const lookup = await loadSource(sourceId);
   if (lookup.kind === "gone") {

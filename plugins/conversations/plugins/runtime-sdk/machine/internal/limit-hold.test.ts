@@ -10,16 +10,28 @@ import {
   type LimitReader,
 } from "./limit-hold";
 
-// A stand-in for the durable sleep: records how long, then suspends the run
-// the way the real one does (by throwing), so the test sees what a job would.
+// A stand-in for the durable wait: records its event and bound, reads its
+// recheck, and (unless quota is back by then) suspends the run the way the
+// real one does — by throwing — so the test sees what a job would.
 class Suspended extends Error {}
 function sleeper() {
   const slept: number[] = [];
+  const events: string[] = [];
   return {
     slept,
+    events,
     ctx: {
-      sleep: (ms: number): Promise<void> => {
-        slept.push(ms);
+      waitFor: async (
+        event: { def: { name: string } },
+        opts: {
+          timeoutMs?: number;
+          settled: { recheck: () => Promise<boolean> } | { noRecheck: string };
+        },
+      ): Promise<null> => {
+        events.push(event.def.name);
+        slept.push(opts.timeoutMs ?? -1);
+        if ("recheck" in opts.settled && (await opts.settled.recheck()))
+          return null;
         throw new Suspended();
       },
     },
@@ -55,9 +67,9 @@ describe("holdAtLimit", () => {
     expect(slept).toEqual([]);
   });
 
-  test("a known limit sleeps until its reset without calling", async () => {
+  test("a known limit waits for quota, bounded by its reset, without calling", async () => {
     const resetsAt = Date.now() + HOUR;
-    const { ctx, slept } = sleeper();
+    const { ctx, slept, events } = sleeper();
     let calls = 0;
     const run = holdAtLimit(
       ctx,
@@ -70,20 +82,44 @@ describe("holdAtLimit", () => {
     expect(await run.catch((e: unknown) => e)).toBeInstanceOf(Suspended);
     expect(calls).toBe(0);
     expect(slept).toHaveLength(1);
+    expect(events).toEqual(["claude.quota-available"]);
     const ms = slept[0] ?? 0;
     expect(ms).toBeGreaterThan(HOUR + AUTO_RESUME_MARGIN_MS - 1000);
     expect(ms).toBeLessThanOrEqual(HOUR + AUTO_RESUME_MARGIN_MS);
   });
 
-  test("a limit the call hits is read and slept out", async () => {
+  test("a limit the call hits is read and waited out", async () => {
     const resetsAt = Date.now() + 2 * HOUR;
     const { ctx, slept } = sleeper();
     const run = holdAtLimit(
       ctx,
       () => Promise.reject(limitHit()),
-      reader({ readNow: () => Promise.resolve(fullWeek(resetsAt)) }),
+      // The active account shows room; the read recorded the call's account
+      // as full — the wait rechecks that one, so it holds.
+      reader({
+        known: (accountId) =>
+          Promise.resolve(accountId === "acct" ? { resetsAt } : null),
+        readNow: () => Promise.resolve(fullWeek(resetsAt)),
+      }),
     );
     expect(await run.catch((e: unknown) => e)).toBeInstanceOf(Suspended);
+    expect(slept).toHaveLength(1);
+  });
+
+  test("quota back by the time the wait is armed: the call runs at once", async () => {
+    const resetsAt = Date.now() + HOUR;
+    const { ctx, slept } = sleeper();
+    let known = 0;
+    expect(
+      await holdAtLimit(
+        ctx,
+        () => Promise.resolve("title"),
+        // Reached on the first look, gone by the wait's recheck.
+        reader({
+          known: () => Promise.resolve(known++ === 0 ? { resetsAt } : null),
+        }),
+      ),
+    ).toBe("title");
     expect(slept).toHaveLength(1);
   });
 
