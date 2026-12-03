@@ -15,7 +15,8 @@
  */
 export const SCROLLER_ATTR = "data-scroller";
 const KEPT_ATTR = "data-scroll-kept";
-const FOLLOWS_ATTR = "data-scroll-follows";
+export const SCROLLER_FOLLOWS_ATTR = "data-scroll-follows";
+const FOLLOWS_ATTR = SCROLLER_FOLLOWS_ATTR;
 
 /** How a scroller's offset fares across a reload, from its marks. */
 export type ScrollerKeep =

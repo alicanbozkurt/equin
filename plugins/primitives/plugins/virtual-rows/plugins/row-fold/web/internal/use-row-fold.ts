@@ -3,6 +3,10 @@ import { foldTiming } from "@plugins/primitives/plugins/collapsible/core";
 import { startFold } from "@plugins/primitives/plugins/collapsible/web";
 import { prefersReducedMotion } from "@plugins/primitives/plugins/css/plugins/motion/web";
 import {
+  findScrollParent,
+  holdScrollRoom,
+} from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import {
   awaitedReveal,
   detectContinuation,
   detectDeparture,
@@ -166,6 +170,15 @@ export function useRowFold<T>({
     // Pin the first frame now (before paint); start the tween next frame,
     // measured there — after whatever the commit mounted has laid out.
     pinned.pin(plan(), hostEl, followFrame);
+    // Rows folding away leave the content shorter: at the end of the
+    // scroller that room is held below, so the rows above stay where they
+    // are on screen and the rows below move up into the leavers' place — the
+    // next row lands under the pointer (a row marked done at the bottom of a
+    // list used to pull the whole list down by its height).
+    const room =
+      disclosure.hidden.length > 0
+        ? holdScrollRoom(findScrollParent(hostEl))
+        : null;
     const cancelStart = startFold((start) => {
       pinned.release();
       const { rows: motions, follow } = plan();
@@ -218,6 +231,7 @@ export function useRowFold<T>({
       cancelStart();
       for (const anim of running) anim.cancel();
       pinned.release();
+      room?.landed();
     };
   }, [disclosure, hiddenKeys, hostId]);
 

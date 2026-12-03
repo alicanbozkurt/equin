@@ -35,6 +35,40 @@ that wants it. Today that is six roles:
 - **the browser's fragment hold released when the reader acts** — `BrowserHoldRelease`
   (mounted once at `Core.Root`; see below)
 
+## `holdScrollRoom` — content shrinking at the end must not move the reader
+
+A scroller whose content gets shorter while the reader is at its end clamps
+its offset, and everything on screen slides down by what left: a row marked
+done at the bottom of a list pulled the rows above it under the pointer, so
+the next click hit another row. `holdScrollRoom(scroller)` is called before
+the shrink reaches layout (row-fold calls it for every fold that hides rows)
+and returns `landed()`, called once the shrink is in layout or cancelled.
+Meanwhile and after, the scroller's end is kept at least at its **floor** —
+where the viewport's bottom was — so the rows below move up into the
+leaver's place and an empty space is left at the end.
+
+- **A marker holds the end, not an amount.** A 1px box appended as the
+  scroller's last child, `position: relative` and pulled up by its own height
+  (no room in the flow), offset so its bottom sits on the floor: the scroll
+  height is at least the floor whatever the content does. Two designs failed
+  before it, measured at the end of the Tasks list:
+  - an amount announced by the caller: a nested table's collapse announced
+    28 px for a 168 px subtree, and the offset clamped all the same;
+  - bottom padding re-measured from the live content: a pane's content
+    overflows from inside a full-height child (`h-full`), so the scroller's
+    padding sat 28 000 px above the content's end and added nothing; and a
+    room recomputed from the content fed a paged list's own reactions
+    (13,499 px of padding after one collapse).
+- **The floor only goes up**, never re-measured from the content: it follows
+  the viewport's bottom as the reader scrolls up, so the empty space shrinks
+  with it and nothing on screen moves when it goes.
+- The marker goes once every shrink has landed and the content alone reaches
+  past the floor — at landing (a shrink far from the end holds nothing past
+  its fold), or at the scroll that brings the floor above the content's end.
+- Shrinks landing one after another (two quick Dones) hold until the last.
+- A stick-to-bottom follower (`data-scroll-follows`) holds nothing: it pins
+  its own bottom.
+
 ## `KeepAnchorAcross` — content resized above the reader must not move them
 
 The engine-independent twin of browser scroll anchoring, for a region that
@@ -311,7 +345,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
 
 ## Plugin reference
 
-- Description: The scroll-owning primitive: the one sanctioned home for driving a scroll container. Stick-to-bottom streaming (useStickyScroll + JumpToBottomButton; content stamped FOLLOW_MOTION_ATTR is followed frame by frame while it animates), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), scroll kept across a wholesale DOM swap (KeepScrollAcross, or restoreScrollOffset from a caller's own snapshot), the reader's anchor kept on screen across a commit that resizes content above it (KeepAnchorAcross), an element kept at its screen position across a re-layout (keepInPlace), a deep copy that keeps its scroll offsets (cloneWithScroll, for a stand-in drawn while content leaves, or — visibleOnly — a picture of only what shows), an inner scroller's offset kept across a page reload (useScrollAcrossReload, or useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — put back as async content arrives until reached or the reader takes over) and across an unloaded subtree's revival (ScrollRevival: an in-app tab mounted again), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep: kept by whatever keeps its offset, transient, a follower, or unkept — and two live scrollers keeping under one key throw), the shared findScrollParent discovery (throwing while the page's stylesheet has not applied — the answer would be the document; wait on dom/page-styles), and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (WebKit re-reveals a #id / text-fragment target after every layout until the DOCUMENT is scrolled, which an inner scroller never is: an animated page pulled the reader back on every frame).
+- Description: The scroll-owning primitive: the one sanctioned home for driving a scroll container. Stick-to-bottom streaming (useStickyScroll + JumpToBottomButton; content stamped FOLLOW_MOTION_ATTR is followed frame by frame while it animates), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), scroll kept across a wholesale DOM swap (KeepScrollAcross, or restoreScrollOffset from a caller's own snapshot), the reader's anchor kept on screen across a commit that resizes content above it (KeepAnchorAcross), an element kept at its screen position across a re-layout (keepInPlace), content shrinking under a reader at the end never pulling what they see down (holdScrollRoom: a marker holding the scroller's end where the viewport's bottom was while a shrink lands, given back as the reader scrolls up), a deep copy that keeps its scroll offsets (cloneWithScroll, for a stand-in drawn while content leaves, or — visibleOnly — a picture of only what shows), an inner scroller's offset kept across a page reload (useScrollAcrossReload, or useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — put back as async content arrives until reached or the reader takes over) and across an unloaded subtree's revival (ScrollRevival: an in-app tab mounted again), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep: kept by whatever keeps its offset, transient, a follower, or unkept — and two live scrollers keeping under one key throw), the shared findScrollParent discovery (throwing while the page's stylesheet has not applied — the answer would be the document; wait on dom/page-styles), and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (WebKit re-reveals a #id / text-fragment target after every layout until the DOCUMENT is scrolled, which an inner scroller never is: an animated page pulled the reader back on every frame).
 - Web:
   - Contributes: `Core.Root` → `BrowserHoldRelease`
   - Uses:
@@ -341,6 +375,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `ScrollAlign`
     - `ScrollChildIntoViewOptions`
     - `ScrollerKeep`
+    - `ScrollRoomHold`
     - `ScrollToBottomOptions`
     - `StickyScrollHandle`
     - `StickyScrollPersist`
@@ -351,6 +386,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `cloneWithScroll`
     - `findScrollParent`
     - `glideScroll`
+    - `holdScrollRoom`
     - `JumpToBottomButton`
     - `KeepAnchorAcross`
     - `keepInPlace`
@@ -372,8 +408,8 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
   - Uses tokens:
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --spacing`
-  - Imported by: 32 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives` ×12
+  - Imported by: 33 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×13
     - `apps` ×9
     - `conversations` ×5
     - `apps-core/tab-surface`

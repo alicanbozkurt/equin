@@ -62,7 +62,9 @@ export function findScrollParent(
     }
     node = node.parentElement;
   }
-  return document.scrollingElement as HTMLElement;
+  // The document's scroller; a document with none named (no standards-mode
+  // root yet, jsdom) scrolls its root element.
+  return (document.scrollingElement ?? document.documentElement) as HTMLElement;
 }
 
 /** Does `node` currently have content to scroll on `axis`? */

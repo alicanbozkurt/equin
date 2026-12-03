@@ -89,6 +89,12 @@ both carrying the section's `rowProps` (one run).
   up by every revealed run at the start, by every hidden run at the end, on
   the same tween, so the content below moves in layout with the rows instead
   of jumping when the hidden rows unmount (or the revealed ones mount).
+- **The reader's view holds at the end of the scroller**: a fold that hides
+  rows announces it to the scroller (auto-scroll's `holdScrollRoom`) when it pins its first frame,
+  and says it landed in its cleanup. At the end of the list the room is held
+  below, so the rows above stay put and the rows below move up into the
+  leaver's place — the next row under the pointer — instead of the offset
+  clamping and the whole list sliding down by the row.
 - **Clock**: the commit pins the first frame in inline style; the tween starts
   on the next animation frame, re-measured there, with `startTime =
   performance.now()` — collapsible's `startFold`, the one clock `FoldMotion`
@@ -114,6 +120,8 @@ a 60 fps display paints). It passes on the tween clock.
   - Uses:
     - `primitives/collapsible.startFold`
     - `primitives/css/motion.prefersReducedMotion`
+    - `primitives/dom/auto-scroll.findScrollParent`
+    - `primitives/dom/auto-scroll.holdScrollRoom`
   - Exports (types):
     - `RowFold`
     - `RowFoldHostProps`
