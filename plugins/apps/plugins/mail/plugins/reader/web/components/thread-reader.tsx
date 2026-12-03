@@ -498,23 +498,18 @@ export function OpenMessage({
                 icon={replies.otherOrg ? warningIcon : replyIcon}
                 className={cn(
                   "size-3.5",
-                  replies.otherOrg
-                    ? "text-destructive"
-                    : "text-faint-foreground",
+                  replies.otherOrg ? "text-warning" : "text-faint-foreground",
                   rigidClass(),
                 )}
               />
               <Rigid>
-                <Text
-                  variant="caption"
-                  tone={replies.otherOrg ? "destructive" : "faint"}
-                >
+                <Text variant="caption" tone="faint">
                   Replies go to
                 </Text>
               </Rigid>
               <CopyAddress
                 address={replies.to[0]!.address}
-                danger={replies.otherOrg}
+                notable={replies.otherOrg}
               />
             </Line>
           )}
@@ -605,13 +600,16 @@ function useAccountAddress():
 function CopyAddress({
   address,
   strong = false,
-  danger = false,
+  notable = false,
 }: {
   address: string;
   /** Drawn as the sender's name (a sender with no display name). */
   strong?: boolean;
-  /** Drawn in the destructive tone (replies leaving the sender's organisation). */
-  danger?: boolean;
+  /**
+   * Drawn in the body tone, so it reads above the faint header around it —
+   * a reply-to leaving the sender's organisation: worth noticing, not alarming.
+   */
+  notable?: boolean;
 }): ReactNode {
   const { copy, copied } = useCopyToClipboard(address);
   const at = address.lastIndexOf("@");
@@ -633,12 +631,14 @@ function CopyAddress({
         <Line className="gap-2xs">
           <Text
             variant={strong ? "label" : "caption"}
-            tone={danger ? "destructive" : strong ? "default" : "faint"}
+            tone={strong || notable ? "default" : "faint"}
             className={cn("truncate", strong && "font-semibold")}
           >
             {local}
             <span
-              className={danger || strong ? undefined : "text-muted-foreground"}
+              className={
+                strong || notable ? undefined : "text-muted-foreground"
+              }
             >
               {domain}
             </span>
@@ -673,7 +673,7 @@ function AllAddresses({
   const replies = repliesGoElsewhere(m);
   const people = (
     list: readonly { name: string | null; address: string }[],
-    danger = false,
+    notable = false,
   ): ReactNode => (
     <Stack gap="2xs">
       {list.map((p) => (
@@ -685,7 +685,7 @@ function AllAddresses({
               </Text>
             </Rigid>
           )}
-          <CopyAddress address={p.address} danger={danger} />
+          <CopyAddress address={p.address} notable={notable} />
         </Line>
       ))}
     </Stack>
