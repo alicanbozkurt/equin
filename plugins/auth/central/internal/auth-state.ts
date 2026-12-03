@@ -5,6 +5,9 @@ import type {
 import { listProviders } from "./registry";
 import { getAccount } from "./token-store";
 import { tryResolveCredentials } from "./credentials";
+import { ungrantedCheckoutScopes } from "./checkout-access";
+import { mainDemand } from "./scope-demand";
+import { missingScopes } from "@plugins/auth/core";
 
 const credentialsConfiguredCache = new Map<string, boolean>();
 
@@ -66,6 +69,13 @@ export function computeAuthState(): AuthStateValue {
       needsReconsent: account.needsReconsent,
       connectedAt: account.connectedAt,
       lastRefreshError: account.lastRefreshError,
+      ungranted:
+        account.kind === "oauth2"
+          ? {
+              main: missingScopes(mainDemand(provider.id), account.scopes),
+              checkouts: ungrantedCheckoutScopes(provider, account.scopes),
+            }
+          : undefined,
     };
     out.providers[provider.id] = state;
   }

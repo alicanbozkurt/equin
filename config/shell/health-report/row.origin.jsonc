@@ -1,4 +1,4 @@
-// @hash c337e8cd32e6
+// @hash 530896ca32b8
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -10,6 +10,7 @@
     "apps.deploy.box-link.site-row:sites",
     "apps.mail.health:email",
     "apps.mail.sorting:mail-sorting",
+    "auth.permissions-health:accounts",
     "backup:backup",
     "build:build-out-of-memory",
     "conversations.runtime-sdk:claude-code",

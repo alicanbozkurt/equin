@@ -184,6 +184,15 @@ export interface AuthAccountState {
   needsReconsent?: boolean;
   connectedAt?: number;
   lastRefreshError?: RefreshError;
+  /**
+   * Scopes this account does not grant (oauth2 only; absent elsewhere): `main`
+   * — asked for by main's own token requests since central started (what the
+   * app's features actually use, whether or not anything declares it);
+   * `checkouts` — the read-only forms an agent's worktree is narrowed to
+   * (`checkoutAccess`) that the grant does not hold literally. A Reconnect
+   * asks for both. Computed by central for every provider — no consumer names one.
+   */
+  ungranted?: { main: string[]; checkouts: string[] };
 }
 
 /** The last refused refresh of an account, and the provider's diagnosis of it. */

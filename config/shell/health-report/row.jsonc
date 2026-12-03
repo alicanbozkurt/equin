@@ -1,4 +1,4 @@
-// @hash c337e8cd32e6
+// @hash 530896ca32b8
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -42,6 +42,8 @@
         "database.embedded.major-upgrade:database-cluster",
         // The machine's disk and file system, as the host monitor outside the app sees them.
         "infra.host.io-health:host-io",
+        // Whether every connected account grants what the app and agent worktrees ask of it.
+        "auth.permissions-health:accounts",
         // Whether the machine's data is safely copied somewhere: hollow while backup is not activated.
         "backup:backup",
         // The socket is up and the server reaches its database, and yet a read can still fail.

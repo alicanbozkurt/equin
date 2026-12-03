@@ -8238,6 +8238,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Web:
                 - Contributes:
                   - `MailProviderUi.Connect` "gmail" → `GmailConnect`
+                  - `Auth.ScopeRequirement` "Gmail instant updates (Pub/Sub push)"
                   - `Auth.Integration` "Gmail instant updates"
                 - Uses: 25 symbols — full list in [`plugins/apps/plugins/mail/plugins/providers/plugins/gmail/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/providers/plugins/gmail/REFERENCE.md)
                   - `network/live/live-state` ×5
@@ -17301,6 +17302,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Auth.Integration` ← `companions.browser-extension.accounts-row`
       - `Auth.Integration` ← `integrations.google-maps`
       - `Auth.Integration` ← `integrations.google-maps.usage`
+      - `Auth.ScopeRequirement` ← `apps.mail.providers.gmail`
       - `Auth.ScopeRequirement` ← `backup.targets.google-drive`
       - `Auth.ScopeRequirement` ← `integrations.gmail`
       - `accountsPane.Actions` ← `primitives.pane`
@@ -17403,7 +17405,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `listProviders`
       - `registerAuthProvider`
     - Register: `defineTimer('auth.refresh')`
-    - Resources: `auth-state` (push, notified, whole: one entry per registered auth provider — tens at most, whole: the OAuth scopes one account granted — a handful per provider)
+    - Resources: `auth-state` (push, notified, whole: one entry per registered auth provider — tens at most, whole: the OAuth scopes one account granted — a handful per provider, whole: scopes main asked one account for — a handful per provider, whole: read-only scopes of one account's grant — a handful per provider)
     - Routes:
       - `GET /api/auth/start/:provider`
       - `GET /api/auth/callback/:provider`
@@ -17493,8 +17495,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/type-scale --font-weight-medium`
       - `ui/tokens/type-scale --font-weight-normal`
       - `ui/tokens/type-scale --line-height-caption`
-    - Imported by: 21 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
-      - `auth` ×8
+    - Imported by: 22 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+      - `auth` ×9
       - `integrations` ×5
       - `apps` ×4
       - `backup` ×2
@@ -17717,6 +17719,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/secret/config.readSecretConfig`
       - Shared:
         - Exports (values): `notionAuthConfig`
+    - **`permissions-health`** — The health report's Accounts row: attention while a connected account does not grant what main's features ask it for, or the read-only access agent worktrees are narrowed to, or refused its last refresh — naming the account and what is missing, with a Reconnect per account. Generic over every provider: it reads only the auth state central computes (`ungranted`).
+      - Web:
+        - Contributes: `HealthReport.Row` "Accounts" → `AccountsGapDetail`
+        - Uses:
+          - `auth.Auth`
+          - `auth.ConnectButton`
+          - `auth.useAuthState`
+          - `primitives/css/spacing.Stack`
+          - `primitives/css/text.Text`
+          - `shell/health-report.HealthReport`
 
 - **`backup`** — Backup orchestrator UI: run backups, view history, the health report's Backup row (green after a good backup, attention after a failed or partial one or once the schedule misses a whole firing, hollow while no schedule is set), and open one run's detail pane — whose sections (what went into the archive, where it was dispatched to, and the Grant access repair for a target that lost its OAuth token) are contributed by the backup arm. Backup orchestrator: assembles archives from registered backup sources, dispatches to registered storage targets. The assembly runs OUT OF PROCESS as a supervised job's `run` body, so a backend restart mid-`tar` no longer kills the backup.
   - Web:
@@ -57305,7 +57317,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 495 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 496 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×126
               - `conversations` ×79
               - `primitives` ×59
@@ -57318,8 +57330,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra` ×10
               - `apps-core` ×7
               - `stats` ×7
+              - `auth` ×6
               - `companions` ×6
-              - `auth` ×5
               - `build` ×5
               - `shell` ×5
               - `config_v2` ×4
@@ -57664,7 +57676,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 469 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 470 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×84
               - `primitives` ×51
@@ -57676,7 +57688,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `fields` ×13
               - `infra` ×10
               - `stats` ×7
-              - `auth` ×5
+              - `auth` ×6
               - `build` ×5
               - `companions` ×5
               - `config_v2` ×4
@@ -68136,8 +68148,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`health-report`** — Unified health report: one dot merging every HealthReport.Row contribution (critical > attention > unknown > info > ok — info is a quiet grey (the neutral status tone): worth knowing and not a problem, so it is not counted — blue (live) only while transitioning, work in progress; each level's dot is painted by its status tone — with a count of rows needing a look), opening a popover that lists the rows in the slot's reorder layout order, the layout's overflow rows behind a chevron at the end unless one needs a look. Owns the slot, and contributes its button as the action bar's leading mark (ActionBar.Lead); knows no contributor.
       - Web:
         - Slots: `HealthReport.Row`
-        - Slot contributors: 21 contributors — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
-          - `HealthReport.Row` ×21
+        - Slot contributors: 22 contributors — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+          - `HealthReport.Row` ×22
         - Contributes: `ActionBar.Lead` → `HealthReportButton`
         - Uses: 37 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `primitives/slot-render` ×7
@@ -68193,11 +68205,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
           - `ui/tokens/type-scale --font-weight-semibold`
-        - Imported by: 22 plugins — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+        - Imported by: 23 plugins — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `infra` ×6
           - `apps` ×4
           - `database` ×2
           - `debug` ×2
+          - `auth/permissions-health`
           - `backup`
           - `build`
           - `conversations/runtime-sdk`

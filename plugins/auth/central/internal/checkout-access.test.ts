@@ -49,3 +49,28 @@ test("a minted token is trusted only with exactly the narrowed scopes reported",
   ).toBe(false);
   expect(verifyNarrowed(["readonly"], minted).ok).toBe(false);
 });
+
+test("a grant's ungranted checkout scopes are the read-only forms of what it holds, not held literally", async () => {
+  const { ungrantedCheckoutScopes } = await import("./checkout-access");
+  const descriptor = {
+    checkoutAccess: {
+      kind: "read-only-scopes",
+      readOnlyOf: {
+        full: "readonly",
+        modify: "readonly",
+        write: null,
+        openid: "openid",
+      },
+    },
+  } as never;
+  expect(
+    ungrantedCheckoutScopes(descriptor, ["full", "modify", "write", "openid"]),
+  ).toEqual(["readonly"]);
+  expect(ungrantedCheckoutScopes(descriptor, ["full", "readonly"])).toEqual([]);
+  expect(
+    ungrantedCheckoutScopes(
+      { checkoutAccess: { kind: "refused", why: "x" } } as never,
+      ["full"],
+    ),
+  ).toEqual([]);
+});

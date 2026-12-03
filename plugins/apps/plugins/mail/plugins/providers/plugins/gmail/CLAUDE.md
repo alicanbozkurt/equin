@@ -254,6 +254,7 @@ what moved). Design §5, task 8.
 - Web:
   - Contributes:
     - `MailProviderUi.Connect` "gmail" → `GmailConnect`
+    - `Auth.ScopeRequirement` "Gmail instant updates (Pub/Sub push)"
     - `Auth.Integration` "Gmail instant updates"
   - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/live-state` ×5

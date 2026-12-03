@@ -29,6 +29,7 @@ import {
 } from "../connect";
 import { useTransport } from "@plugins/primitives/plugins/networking/web";
 import { ScopeGrantNotice } from "./scope-grant-notice";
+import { UngrantedNotice } from "./ungranted-notice";
 import { PasswordSignInForm } from "./password-sign-in-form";
 import { OAuthClientSetup } from "./oauth-client-setup";
 import { useProviderStatus } from "./provider-status";
@@ -398,6 +399,7 @@ function AccountDetails({
       {status.credentialsConfigured ? (
         <ScopeGrantNotice providerId={providerId} status={status} />
       ) : null}
+      <UngrantedNotice providerId={providerId} status={status} />
       {status.lastRefreshError ? (
         <Text as="div" variant="caption" className="text-warning">
           Last refresh failed:{" "}

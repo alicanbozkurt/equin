@@ -1866,6 +1866,10 @@
       "name": "@equin/plugin-auth-notion",
       "version": "0.0.1",
     },
+    "plugins/auth/plugins/permissions-health": {
+      "name": "@equin/plugin-auth-permissions-health",
+      "version": "0.0.1",
+    },
     "plugins/backup": {
       "name": "@equin/plugin-backup",
       "version": "0.0.1",
@@ -9694,6 +9698,8 @@
     "@equin/plugin-auth-hooktheory": ["@equin/plugin-auth-hooktheory@workspace:plugins/auth/plugins/hooktheory"],
 
     "@equin/plugin-auth-notion": ["@equin/plugin-auth-notion@workspace:plugins/auth/plugins/notion"],
+
+    "@equin/plugin-auth-permissions-health": ["@equin/plugin-auth-permissions-health@workspace:plugins/auth/plugins/permissions-health"],
 
     "@equin/plugin-backup": ["@equin/plugin-backup@workspace:plugins/backup"],
 

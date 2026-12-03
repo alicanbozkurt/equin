@@ -9,6 +9,7 @@ import { createInflight } from "@plugins/packages/plugins/inflight/core";
 import { reportRefreshFailure, refreshSucceeded } from "./refresh-report";
 import { reportScopesIfLost } from "./scopes-lost-report";
 import type { GetAccessTokenArgs, TokenResponse } from "@plugins/auth/core";
+import { recordMainDemand } from "./scope-demand";
 import {
   checkoutRefusal,
   narrowedScopes,
@@ -326,6 +327,7 @@ export async function getAccessTokenInternal(
   }
 
   if (args.scopes && args.scopes.length > 0) {
+    if (audience.kind === "main") recordMainDemand(descriptor.id, args.scopes);
     const missing = missingScopes(args.scopes, account.scopes);
     if (missing.length > 0) {
       return {

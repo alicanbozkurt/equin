@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-auth-permissions-health",
+  "private": true,
+  "version": "0.0.1",
+  "description": "The health report's Accounts row: attention while a connected account does not grant what main's features ask it for, or the read-only access agent worktrees are narrowed to, or needs reconnecting — naming the account and what is missing, with a Reconnect per account. Generic over every provider: it reads only the auth state central computes."
+}

@@ -35,6 +35,17 @@ const AuthAccountStateSchema = z.object({
       hint: z.string().optional(),
     })
     .optional(),
+  ungranted: z
+    .object({
+      main: wholeList(z.string(), {
+        reason: "scopes main asked one account for — a handful per provider",
+      }),
+      checkouts: wholeList(z.string(), {
+        reason:
+          "read-only scopes of one account's grant — a handful per provider",
+      }),
+    })
+    .optional(),
 }) satisfies z.ZodType<AuthAccountState>;
 
 export const AuthStateValueSchema = z.object({

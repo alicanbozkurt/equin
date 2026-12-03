@@ -178,6 +178,21 @@ export function readOnlyForms(
   return out;
 }
 
+/**
+ * The read-only scopes a non-main checkout would be narrowed to from what this
+ * grant holds, that the grant does not hold literally — what a Reconnect adds.
+ */
+export function ungrantedCheckoutScopes(
+  descriptor: AuthProviderDescriptor,
+  granted: readonly string[] | undefined,
+): string[] {
+  return [
+    ...new Set(
+      ungrantedNarrowScopes(readOnlyForms(descriptor, granted ?? []), granted),
+    ),
+  ];
+}
+
 /** Test support: forget every narrowed token. */
 export function clearNarrowedTokens(): void {
   narrowedCache.clear();
