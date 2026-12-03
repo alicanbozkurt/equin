@@ -41,6 +41,8 @@ import {
   EditorFooter,
   HeaderFields,
   SendError,
+  SendShortcut,
+  useSendDraft,
 } from "./draft-fields";
 
 const minimizeIcon = symbol("remove");
@@ -230,6 +232,7 @@ function ComposeEditor({
   const view = useEditorView();
   const { close } = useComposeActions();
   const toast = useToast();
+  const send = useSendDraft(editor, () => close(draft.id));
   const title =
     editor.content.subject.trim() !== ""
       ? editor.content.subject
@@ -249,7 +252,7 @@ function ComposeEditor({
   return frame(
     title,
     saveAndClose,
-    <>
+    <SendShortcut send={send}>
       <HeaderFields editor={editor} />
       <EditorBody
         editor={editor}
@@ -265,10 +268,10 @@ function ComposeEditor({
         editor={editor}
         signature={signature}
         view={view}
-        onSent={() => close(draft.id)}
+        send={send}
         onDiscarded={() => close(draft.id)}
       />
-    </>,
+    </SendShortcut>,
   );
 }
 

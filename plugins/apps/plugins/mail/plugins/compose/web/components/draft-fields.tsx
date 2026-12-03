@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import {
@@ -391,6 +391,60 @@ export function SendError({ editor }: { editor: Ready }): ReactNode {
 }
 
 /**
+ * An editor's send: sends the draft, then `onSent`; a failure is toasted
+ * ("Not sent"). One send at a time — a second press (the button, or
+ * ⌘/Ctrl+Enter) while one is in flight joins it.
+ */
+export function useSendDraft(
+  editor: Ready,
+  onSent: () => void,
+): () => Promise<void> {
+  const toast = useToast();
+  const inflight = useRef<Promise<void> | null>(null);
+  return () => {
+    if (inflight.current) return inflight.current;
+    const run = editor
+      .send()
+      .then(onSent, (err: unknown) => {
+        toast({
+          type: "mail-compose-failed",
+          title: "Not sent",
+          description: err instanceof Error ? err.message : String(err),
+          category: "other",
+          variant: "error",
+        });
+      })
+      .then(() => {
+        inflight.current = null;
+      });
+    inflight.current = run;
+    return run;
+  };
+}
+
+/**
+ * Around an editor (its header fields, body and footer): ⌘/Ctrl+Enter from
+ * any field in it sends, as a prompt form does. Caught in the capture phase,
+ * so the body's editor never reads it as a new line.
+ */
+export function SendShortcut({
+  send,
+  children,
+}: {
+  send: () => Promise<void>;
+  children: ReactNode;
+}): ReactNode {
+  const onKeyDownCapture = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    if (e.altKey || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void send();
+  };
+  return <div onKeyDownCapture={onKeyDownCapture}>{children}</div>;
+}
+
+/**
  * The footer every editor shares: Attach (a file picker; files go up at
  * once and are kept with the draft), Add signature and the Markdown | Rich
  * switch at the start; Discard, then Send at the far end.
@@ -399,7 +453,7 @@ export function EditorFooter({
   editor,
   signature,
   view,
-  onSent,
+  send,
   onDiscarded,
 }: {
   editor: Ready;
@@ -407,7 +461,8 @@ export function EditorFooter({
   view: EditorView;
   /** The account's signature: Add signature shows while it was removed from this message. */
   signature: SignatureRead;
-  onSent: () => void;
+  /** The editor's send (`useSendDraft`), shared with its ⌘/Ctrl+Enter. */
+  send: () => Promise<void>;
   onDiscarded: () => void;
 }): ReactNode {
   const canSign =
@@ -474,16 +529,7 @@ export function EditorFooter({
       ) : null}
       <DocumentFieldModeSwitch mode={view[0]} onModeChange={view[1]} />
       <Fill />
-      <Button
-        onClick={async () => {
-          try {
-            await editor.send();
-            onSent();
-          } catch (err) {
-            fail("Not sent")(err);
-          }
-        }}
-      >
+      <Button onClick={send}>
         <Icon icon={sendIcon} />
         Send
       </Button>

@@ -29,6 +29,8 @@ import {
   EditorBody,
   EditorFooter,
   SendError,
+  SendShortcut,
+  useSendDraft,
 } from "./draft-fields";
 
 const replyIcon = symbol("reply");
@@ -240,51 +242,54 @@ function InlineReply({
   const signature = useMailSignature();
   const view = useEditorView();
   const { open } = useComposeActions();
+  const send = useSendDraft(editor, onDone);
   return (
     <Inset x="lg" b="lg">
       <Surface level="raised">
-        <Stack gap="none">
-          <Line className="gap-xsm pt-xsm pr-xsm pl-lg">
-            <Icon
-              icon={kind === "reply-all" ? replyAllIcon : replyIcon}
-              className="size-3.5 text-muted-foreground"
+        <SendShortcut send={send}>
+          <Stack gap="none">
+            <Line className="gap-xsm pt-xsm pr-xsm pl-lg">
+              <Icon
+                icon={kind === "reply-all" ? replyAllIcon : replyIcon}
+                className="size-3.5 text-muted-foreground"
+              />
+              <Fill>
+                <Text variant="caption" tone="muted">
+                  {kind === "reply-all" ? "Reply all" : "Reply"}
+                  {draft.replyingTo ? ` to ${draft.replyingTo.name}` : ""}
+                </Text>
+              </Fill>
+              <IconButton
+                icon={popOutIcon}
+                label="Open in a window"
+                onClick={async () => {
+                  // What is typed is saved first: the window reads the server's draft.
+                  await editor.save();
+                  open(draft.id);
+                  onDone();
+                }}
+              />
+            </Line>
+            <EditorBody
+              editor={editor}
+              signature={signature}
+              view={view}
+              placeholder="Write a reply"
+              className={cn("max-h-[42vh]")}
+              bodyClassName={cn("min-h-20")}
+              autoFocus
             />
-            <Fill>
-              <Text variant="caption" tone="muted">
-                {kind === "reply-all" ? "Reply all" : "Reply"}
-                {draft.replyingTo ? ` to ${draft.replyingTo.name}` : ""}
-              </Text>
-            </Fill>
-            <IconButton
-              icon={popOutIcon}
-              label="Open in a window"
-              onClick={async () => {
-                // What is typed is saved first: the window reads the server's draft.
-                await editor.save();
-                open(draft.id);
-                onDone();
-              }}
+            <AttachmentList editor={editor} />
+            <SendError editor={editor} />
+            <EditorFooter
+              editor={editor}
+              signature={signature}
+              view={view}
+              send={send}
+              onDiscarded={onDone}
             />
-          </Line>
-          <EditorBody
-            editor={editor}
-            signature={signature}
-            view={view}
-            placeholder="Write a reply"
-            className={cn("max-h-[42vh]")}
-            bodyClassName={cn("min-h-20")}
-            autoFocus
-          />
-          <AttachmentList editor={editor} />
-          <SendError editor={editor} />
-          <EditorFooter
-            editor={editor}
-            signature={signature}
-            view={view}
-            onSent={onDone}
-            onDiscarded={onDone}
-          />
-        </Stack>
+          </Stack>
+        </SendShortcut>
       </Surface>
     </Inset>
   );
