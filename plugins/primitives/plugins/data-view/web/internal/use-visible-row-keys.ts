@@ -99,6 +99,12 @@ interface Measured {
 export function useVisibleRowKeys(
   container: HTMLElement | null,
   reads: readonly (readonly string[])[] | null,
+  /**
+   * Rows drawn away from their place in the read (a fold row's members,
+   * `DataViewFoldedRows.away`): their advance is 0, from the moment they are
+   * named, measured or not — and they stay out of the pitch.
+   */
+  away: ReadonlySet<string> = NO_AWAY,
 ): RowsOnScreen {
   const epoch = useMemo(
     () =>
@@ -109,6 +115,7 @@ export function useVisibleRowKeys(
   const [sizes, setSizes] = useState<Sizes>(NO_SIZES);
   const epochRef = useRef(epoch);
   const readsRef = useRef(reads);
+  const awayRef = useRef(away);
   const settleRef = useRef<(() => void) | null>(null);
   const enabled = epoch !== null;
   useEffect(() => {
@@ -159,8 +166,9 @@ export function useVisibleRowKeys(
       // advances to measure.
       if (reads !== null && reads.length > 0) {
         const measuredNow = advancesOf(container, reads);
-        const standIns = heldByDrawn(container);
-        setSizes((prev) => nextSizes(prev, reads, measuredNow, standIns));
+        setSizes((prev) =>
+          nextSizes(prev, reads, measuredNow, awayRef.current),
+        );
       }
     };
     const settle = () => {
@@ -229,6 +237,15 @@ export function useVisibleRowKeys(
   useLayoutEffect(() => {
     readsRef.current = reads;
   }, [reads]);
+  // Rows newly named as drawn away take no room at once — not at the next
+  // settle: a member that joined a closed fold row off screen is never
+  // measured, and its page may be released before anything settles.
+  useLayoutEffect(() => {
+    awayRef.current = away;
+    const r = readsRef.current;
+    if (r === null) return;
+    setSizes((prev) => nextSizes(prev, r, NO_MEASURED, away));
+  }, [away]);
   const current =
     measured !== null && epoch !== null && measured.epoch === epoch
       ? measured
@@ -249,6 +266,8 @@ interface Sizes {
 }
 
 const NO_SIZES: Sizes = { advances: new Map(), rowPitch: null };
+const NO_AWAY: ReadonlySet<string> = new Set();
+const NO_MEASURED: ReadonlyMap<string, number> = new Map();
 
 /**
  * The advance of every drawn row whose next entry in its read is drawn too:
@@ -285,27 +304,13 @@ function advancesOf(
 }
 
 /**
- * The rows a drawn element stands for ({@link HELD_ROW_KEYS_ATTR}: a fold
- * row's members). They are drawn at the fold row's place, or not at all
- * (closed), never at their own place in the read — so at that place they
- * take no room: their advance is 0. Measured by read neighbours instead, a
- * member's advance would be the distance to a row drawn anywhere else (the
- * next row of its read, below the whole group) — kept after the group
- * closes, it sized a released page's placeholder at screens of empty room.
- */
-function heldByDrawn(host: HTMLElement): ReadonlySet<string> {
-  const out = new Set<string>();
-  for (const el of host.querySelectorAll(`[${HELD_ROW_KEYS_ATTR}]`)) {
-    for (const k of heldKeysOf(el)) out.add(k);
-  }
-  return out;
-}
-
-/**
  * The advances after a settle: those just measured, over those kept for the
  * rows still in the reads (a row released from every read is forgotten). A
- * row a drawn element stands for (`standIns`) takes no room (0), measured or
- * not; the pitch is the rows' own, theirs left out.
+ * row drawn away from its place (`standIns`: a fold row's member) takes no
+ * room there (0), measured or not — measured by its read neighbour, a member
+ * drawn in an open group got the distance to a row below the whole group;
+ * never measured, a placeholder counted it at the pitch. The pitch is the
+ * rows' own, theirs left out.
  */
 function nextSizes(
   prev: Sizes,

@@ -120,6 +120,7 @@ import {
   applySectionMoves,
   dataPart,
   foldGroupExpandKey,
+  type DataViewFoldedRows,
   type LinkedHover,
   type ViewSelection,
 } from "@plugins/primitives/plugins/data-view/core";
@@ -474,6 +475,11 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
       sectioning: props.sectioning,
       openFolds: props.foldLines?.open,
       selectedRowId: props.selectedRowId,
+      // A fold row whose first row is in a released page above stays there.
+      releasedAbove: (props.placeholders?.before ?? []).reduce(
+        (n, p) => n + p.rows,
+        0,
+      ),
     },
   );
   // A cross-section drop whose write is in flight is drawn in its
@@ -496,7 +502,16 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     ItemActionsDescriptor<unknown> | undefined;
   const { properties } = props.state;
   // While what the rows are a window of holds, a row leaving folds out.
-  const foldQuery = rowsQueryOf(props.state);
+  // What the rows are a window of — and which of the read's pages are
+  // released: a row leaving with its page (into a placeholder) is not leaving
+  // the list, so a commit that releases or reloads a page lands as it is
+  // (its room is the placeholder's) instead of folding those rows out on top.
+  const releasedPages = props.placeholders
+    ? [...props.placeholders.before, ...props.placeholders.after]
+        .map((p) => p.key)
+        .join(",")
+    : "";
+  const foldQuery = `${rowsQueryOf(props.state)}\u0000${releasedPages}`;
   const { fields, rowActivation, rowTone, cover } = props;
   const {
     rowChrome,
@@ -638,23 +653,26 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     openKeys: openFoldKeys,
     close: (keys) => setExpanded(keys.map((id) => ({ id, expanded: false }))),
   });
-  // Every open fold row's members stay live wherever the list is scrolled
-  // (`reportHeldRows`): the open group draws rows of many pages at its newest
-  // member's place, and a page of it released would move or shrink it.
-  const heldSignature = JSON.stringify(
-    sections.flatMap((section) =>
-      section.entries.flatMap((entry) =>
-        entry.foldGroup && foldOpen(entry)
-          ? memberKeys(entry.children ?? [])
-          : [],
-      ),
+  // The rows the fold rows stand for (`reportFoldedRows`): an open one's
+  // members stay live wherever the list is scrolled (its group draws rows of
+  // many pages at its newest member's place, and a page of it released would
+  // move or shrink it), and every member drawn away from its place in the
+  // read takes no room there.
+  const foldedSignature = JSON.stringify(
+    foldedRowsOf(
+      sections,
+      foldOpen,
+      props.rows.map((row, i) => props.rowKey(row, i)),
     ),
   );
-  const reportHeldRows = props.reportHeldRows;
+  const reportFoldedRows = props.reportFoldedRows;
   useEffect(() => {
-    reportHeldRows?.(JSON.parse(heldSignature) as string[]);
-  }, [reportHeldRows, heldSignature]);
-  useEffect(() => () => reportHeldRows?.([]), [reportHeldRows]);
+    reportFoldedRows?.(JSON.parse(foldedSignature) as DataViewFoldedRows);
+  }, [reportFoldedRows, foldedSignature]);
+  useEffect(
+    () => () => reportFoldedRows?.({ held: [], away: [] }),
+    [reportFoldedRows],
+  );
   // The rows as painted, per section: a `"between"` drop's gap is spelled by
   // the row above it, so the gap between two rows is one target and one line.
   const sequence = useMemo<RowDndSequence<unknown>>(
@@ -2472,4 +2490,40 @@ function CheckedTint({
       <SelectionActionsRelay id={rowKey}>{children}</SelectionActionsRelay>
     </div>
   );
+}
+
+/**
+ * The rows the fold rows of `sections` stand for (`DataViewFoldedRows`):
+ * `held`, an open fold row's members; `away`, every loaded row (`loaded`) not
+ * drawn at its own place in the read — a fold row's members (closed: all but
+ * the first, whose key it wears; open: all, drawn in its group), and any row
+ * no section places (its fold row in a released page above, a collapsed
+ * section's, a filtered one).
+ */
+function foldedRowsOf(
+  sections: readonly DataViewSection<unknown>[],
+  foldOpen: (entry: DataViewRowEntry<unknown>) => boolean,
+  loaded: readonly string[],
+): DataViewFoldedRows {
+  const held: string[] = [];
+  const placed = new Set<string>();
+  const place = (entries: readonly DataViewRowEntry<unknown>[]) => {
+    for (const entry of entries) {
+      placed.add(entry.key);
+      place(entry.children ?? []);
+    }
+  };
+  for (const section of sections) {
+    for (const entry of section.entries) {
+      if (!entry.foldGroup) {
+        place([entry]);
+        continue;
+      }
+      const members = memberKeys(entry.children ?? []);
+      if (foldOpen(entry)) held.push(...members);
+      // Closed, the fold row wears its first member's key.
+      else if (members[0] !== undefined) placed.add(members[0]);
+    }
+  }
+  return { held, away: loaded.filter((k) => !placed.has(k)) };
 }

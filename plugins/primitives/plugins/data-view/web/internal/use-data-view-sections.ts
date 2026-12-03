@@ -1,5 +1,5 @@
 import { NULL_OPTION_KEY } from "@plugins/fields/core";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Rank } from "@plugins/primitives/plugins/rank/core";
 import {
   atLeastCount,
@@ -28,7 +28,16 @@ import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/
 import { IDENTITY_GROUPING } from "./identity-grouping";
 import { useFlatRows } from "./use-flat-rows";
 import { foldSections, makeFoldKeep } from "./fold-sections";
-import { foldByValue, foldGroupingOf, planFoldBuckets } from "./fold-by";
+import {
+  foldByValue,
+  foldGroupingOf,
+  nextReleasedFolds,
+  NO_RELEASED_FOLDS,
+  planFoldBuckets,
+  releasedValues,
+  type FoldBucket,
+  type ReleasedFolds,
+} from "./fold-by";
 import { resolveAttach, type ResolvedAttach } from "./attach";
 import { bodyRowMatcher, useRowFilter } from "./use-row-filter";
 
@@ -750,6 +759,12 @@ export function useDataViewSections<TRow>(
     openFolds?: ReadonlySet<string>;
     /** `DataViewRenderProps.selectedRowId` — the selected row is never folded. */
     selectedRowId?: string;
+    /**
+     * How many rows the read's released pages above the loaded rows hold
+     * (`DataViewRenderProps.placeholders.before`): a fold by a field keeps a
+     * fold row whose first row was released up there (`nextReleasedFolds`).
+     */
+    releasedAbove?: number;
   },
 ): DataViewSection<TRow>[] {
   const manualRank = opts.manualRank;
@@ -796,6 +811,33 @@ export function useDataViewSections<TRow>(
         ? { ...storedGroupBy, groupingId: IDENTITY_GROUPING.id }
         : storedGroupBy,
     [storedGroupBy],
+  );
+  // A fold by a field: the field and its buckets, planned over the rows.
+  const by = fold?.by;
+  const byField =
+    by === undefined
+      ? undefined
+      : fields.find((f) => f.id === by && f.value !== undefined);
+  const bucketOf = useMemo(
+    () =>
+      byField === undefined
+        ? null
+        : planFoldBuckets(
+            flat,
+            byField,
+            fields,
+            foldGroupingOf(groupingSetFor(byField.type ?? "text")),
+            { now, format },
+          ),
+    [byField, flat, fields, groupingSetFor, now, format],
+  );
+  // The fold values whose fold row sits in the read's released pages above.
+  const above = useReleasedFolds(
+    flat,
+    rowKey,
+    bucketOf,
+    matchesKeep,
+    opts.releasedAbove ?? 0,
   );
   return useMemo(() => {
     const keyOf = rowKey ?? ((_row: TRow, i: number) => String(i));
@@ -849,13 +891,8 @@ export function useDataViewSections<TRow>(
     // and pulls folded rows from wherever they sort.
     // A fold by a field gathers the rows it does not keep into one fold row
     // per value, window-wide (`foldByValue`); the others fold behind a line.
-    const by = fold?.by;
-    const byField =
-      by === undefined
-        ? undefined
-        : fields.find((f) => f.id === by && f.value !== undefined);
     if (by !== undefined) {
-      if (byField) {
+      if (byField && bucketOf) {
         sections = foldByValue(sections, {
           fieldId: byField.id,
           // Only rows matching `keep` stand on their own: with no `keep`
@@ -863,14 +900,9 @@ export function useDataViewSections<TRow>(
           // selected row is not kept out: its fold row opens onto it.
           keep: (entries) =>
             entries.map((e) => matchesKeep !== null && matchesKeep(e.row)),
-          bucketOf: planFoldBuckets(
-            flat,
-            byField,
-            fields,
-            foldGroupingOf(groupingSetFor(byField.type ?? "text")),
-            { now, format },
-          ),
+          bucketOf,
           canGrow: rowsComplete !== true,
+          above,
         });
       }
     } else if (fold) {
@@ -897,7 +929,6 @@ export function useDataViewSections<TRow>(
     aggregate,
     attach,
     resolveGrouping,
-    groupingSetFor,
     now,
     format,
     groupOrder,
@@ -907,7 +938,56 @@ export function useDataViewSections<TRow>(
     openFolds,
     selectedRowId,
     matchesKeep,
+    by,
+    byField,
+    bucketOf,
+    above,
   ]);
 }
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
+
+/**
+ * The fold values whose fold row is in the read's released pages above
+ * (`nextReleasedFolds`), tracked across renders: each render compares the
+ * loaded rows and the rows above with the last ones seen. `foldKeyOf` null
+ * (no fold by a field) tracks nothing.
+ */
+function useReleasedFolds<TRow>(
+  rows: readonly TRow[],
+  rowKey: ((row: TRow, index: number) => string) | undefined,
+  bucketOf: ((row: TRow) => FoldBucket | null) | null,
+  matchesKeep: ((row: TRow) => boolean) | null,
+  above: number,
+): ReadonlySet<string> {
+  const now = useMemo(() => {
+    if (bucketOf === null || rowKey === undefined) return null;
+    const order: string[] = [];
+    const foldOf = new Map<string, string | null>();
+    rows.forEach((row, i) => {
+      const k = rowKey(row, i);
+      order.push(k);
+      // A kept row stands on its own: it folds under no value.
+      foldOf.set(
+        k,
+        matchesKeep !== null && matchesKeep(row)
+          ? null
+          : (bucketOf(row)?.key ?? null),
+      );
+    });
+    return { above, order, foldOf };
+  }, [rows, rowKey, bucketOf, matchesKeep, above]);
+  // Derived from the previous render's state (React's "adjusting state
+  // while rendering"): the release must be seen in the very render the rows
+  // leave, or one frame draws the fold rows re-placed.
+  const [seen, setSeen] = useState<{
+    now: typeof now;
+    state: ReleasedFolds;
+  }>({ now: null, state: NO_RELEASED_FOLDS });
+  let state = seen.state;
+  if (seen.now !== now) {
+    state = now === null ? NO_RELEASED_FOLDS : nextReleasedFolds(state, now);
+    setSeen({ now, state });
+  }
+  return useMemo(() => releasedValues(state), [state]);
+}

@@ -45,6 +45,7 @@ import {
   type DataViewViewportSink,
   type SortRule,
   type ViewExpandAll,
+  type DataViewFoldedRows,
   type ViewRowDropConfig,
   type ViewState,
 } from "../../core";
@@ -1547,6 +1548,29 @@ function DataViewBodyInner<TRow>(
     () => fields.some((f) => f.rowRead !== undefined),
     [fields],
   );
+  // The active view's fold rows, as the rows they stand for
+  // (`DataViewRenderProps.reportFoldedRows`) — filed under the view that
+  // reported them, so a view switched away from holds nothing.
+  const [reportedFolded, setReportedFolded] = useState<{
+    viewId: string;
+    rows: DataViewFoldedRows;
+  } | null>(null);
+  const reportFoldedRows = useCallback(
+    (rows: DataViewFoldedRows) =>
+      setReportedFolded((prev) =>
+        prev?.viewId === activeViewId &&
+        sameKeyList(prev.rows.held, rows.held) &&
+        sameKeyList(prev.rows.away, rows.away)
+          ? prev
+          : { viewId: activeViewId, rows },
+      ),
+    [activeViewId],
+  );
+  const folded =
+    reportedFolded?.viewId === activeViewId ? reportedFolded.rows : NO_FOLDED;
+  const pagesHeld = folded.held;
+  // A member drawn away from its place takes no room there.
+  const away = useMemo(() => new Set(folded.away), [folded.away]);
   const {
     keys: visibleKeys,
     pagingKeys,
@@ -1555,6 +1579,7 @@ function DataViewBodyInner<TRow>(
   } = useVisibleRowKeys(
     rowsHost,
     viewportReads ?? (readsRows ? ROW_READS_ONLY : null),
+    away,
   );
   // The rows a row read reads: the last settled measurement, held while the
   // next one is taken (a new epoch is `measuring`) — re-measuring after the
@@ -1568,24 +1593,6 @@ function DataViewBodyInner<TRow>(
   // The room the rows last took: a query starting over holds it while it
   // loads, so the page never shrinks under a reader scrolled down.
   const heldHeight = useHeldHeight(rowsHost, bodyState.kind === "view");
-  // The rows the active view holds live wherever it is scrolled (an open fold
-  // row's members, `DataViewRenderProps.reportHeldRows`) — filed under the
-  // view that reported them, so a view switched away from holds nothing.
-  const [reportedHeld, setReportedHeld] = useState<{
-    viewId: string;
-    keys: readonly string[];
-  } | null>(null);
-  const reportHeldRows = useCallback(
-    (keys: readonly string[]) =>
-      setReportedHeld((prev) =>
-        prev?.viewId === activeViewId && sameKeyList(prev.keys, keys)
-          ? prev
-          : { viewId: activeViewId, keys },
-      ),
-    [activeViewId],
-  );
-  const pagesHeld =
-    reportedHeld?.viewId === activeViewId ? reportedHeld.keys : NO_KEYS;
   useEffect(() => {
     if (pagingKeys === "measuring") return;
     const live =
@@ -1875,7 +1882,7 @@ function DataViewBodyInner<TRow>(
           // node — not offered; over its hits it opens the loaded nodes.
           reportExpandAll:
             treeView?.mode === "expand" ? undefined : reportExpandAll,
-          reportHeldRows,
+          reportFoldedRows,
           now,
           groupOrder,
           // In memory without paging the rows are the whole set; a paged read
@@ -2366,8 +2373,8 @@ function sameReport(a: ReportedRowOrder, b: ReportedRowOrder): boolean {
  *  never changes between renders. */
 const NO_OPEN_FOLDS: ReadonlySet<string> = new Set();
 
-/** No held rows — one identity, so an idle view's report changes nothing. */
-const NO_KEYS: readonly string[] = [];
+/** Nothing folded — one identity, so an idle view's report changes nothing. */
+const NO_FOLDED: DataViewFoldedRows = { held: [], away: [] };
 
 function sameKeyList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((k, i) => k === b[i]);

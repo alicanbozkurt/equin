@@ -1655,6 +1655,30 @@ export interface ManualOrderConfig<TRow> {
 }
 
 /**
+ * The rows a view's fold rows stand for ({@link
+ * DataViewRenderProps.reportFoldedRows}), as data — the measurement of the
+ * rows on screen cannot know them: a member is drawn in its group, or not at
+ * all, and a closed fold row scrolled out of the window is not drawn either.
+ */
+export interface DataViewFoldedRows {
+  /**
+   * The members of every OPEN fold row: their pages stay live wherever the
+   * view is scrolled. An open fold row draws rows of many pages at ONE place
+   * (its newest member's), so a released page of it would move it or shrink
+   * it — room no placeholder at a page's read position can stand for. Held
+   * for paging only, never "on screen" for a row read.
+   */
+  held: readonly string[];
+  /**
+   * Every member not drawn at its own place in the read: a closed fold
+   * row's all but the first (whose key the fold row wears), an open one's
+   * all (drawn in the group). At that place they take no room: their
+   * advance is 0, so a released page's placeholder is sized without them.
+   */
+  away: readonly string[];
+}
+
+/**
  * A view's whole-view expand-all, as it reports it ({@link
  * DataViewRenderProps.reportExpandAll}): whether every expandable row it draws
  * is open, and the batch that sets them all to `next` (only the rows that
@@ -1840,18 +1864,11 @@ export interface DataViewRenderProps<TRow> {
    */
   reportExpandAll?: (state: ViewExpandAll | null) => void;
   /**
-   * The rows whose pages stay live wherever the view is scrolled: the
-   * members of every OPEN fold row (`fold.by`), reported by the view that
-   * draws them (`[]` when none is open, and on unmount). An open fold row
-   * draws rows of many pages at ONE place — its newest member's — so
-   * releasing one of those pages would move it (its newest member's page:
-   * the whole open group re-placed at the next loaded member, deep in the
-   * list) or shrink it, and no placeholder at a page's read position can
-   * stand for room taken elsewhere. Held for paging only, never "on screen"
-   * for a row read. A closed fold row holds its members only while it shows
-   * (`HELD_ROW_KEYS_ATTR`).
+   * The view's fold rows (`fold.by`), as the rows they stand for — reported
+   * by the view that draws them (none folded: both empty; and on unmount).
+   * See {@link DataViewFoldedRows}.
    */
-  reportHeldRows?: (keys: readonly string[]) => void;
+  reportFoldedRows?: (rows: DataViewFoldedRows) => void;
   /**
    * Local midnight of the current day, as epoch ms — the `now` every grouping
    * plans against. Quantized and re-armed at the day boundary by the host

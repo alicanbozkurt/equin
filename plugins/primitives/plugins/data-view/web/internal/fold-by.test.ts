@@ -11,7 +11,10 @@ import {
 import {
   foldByValue,
   foldGroupingOf,
+  nextReleasedFolds,
+  NO_RELEASED_FOLDS,
   planFoldBuckets,
+  releasedValues,
   type FoldBucket,
 } from "./fold-by";
 import { foldRuleOf, makeFoldKeep } from "./fold-sections";
@@ -50,13 +53,18 @@ const keepNone = makeFoldKeep<Mail>(() => false, { rowKey: (m) => m.id });
 
 const fold = (
   sections: DataViewSection<Mail>[],
-  opts: { canGrow?: boolean; keep?: typeof keepNone } = {},
+  opts: {
+    canGrow?: boolean;
+    keep?: typeof keepNone;
+    above?: ReadonlySet<string>;
+  } = {},
 ) =>
   foldByValue(sections, {
     fieldId: "bundle",
     keep: opts.keep ?? keepNeedsYou,
     bucketOf,
     canGrow: opts.canGrow ?? false,
+    ...(opts.above ? { above: opts.above } : {}),
   });
 
 /** Each section as `day: key…`, a fold row as `[VALUE:member,member]`. */
@@ -207,6 +215,113 @@ describe("foldByValue", () => {
   test("nothing to fold leaves the sections as they are", () => {
     const sections = byDay([{ id: "b", day: "today", bundle: null }]);
     expect(fold(sections)).toBe(sections);
+  });
+});
+
+describe("foldByValue: a fold row in a released page above", () => {
+  test("its loaded members are not drawn, nor re-placed at the next one", () => {
+    const sections = fold(
+      byDay([
+        { id: "d", day: "older", bundle: "code" },
+        { id: "e", day: "older", bundle: null },
+        { id: "f", day: "older", bundle: "news" },
+        { id: "g", day: "oldest", bundle: "code", needsYou: true },
+      ]),
+      { above: new Set(["code"]) },
+    );
+    // `d` would have become CODE's fold row; `g` needs you, kept on its own.
+    expect(shape(sections)).toEqual(["older: e [NEWS:f]", "oldest: g"]);
+  });
+
+  test("every value above: no fold row is formed, and the members are still not drawn", () => {
+    const sections = fold(
+      byDay([
+        { id: "d", day: "older", bundle: "code" },
+        { id: "e", day: "older", bundle: null },
+        { id: "f", day: "oldest", bundle: "news" },
+      ]),
+      { above: new Set(["code", "news"]) },
+    );
+    // `oldest` held only `f`: dropped with it.
+    expect(shape(sections)).toEqual(["older: e"]);
+  });
+});
+
+describe("nextReleasedFolds", () => {
+  const loaded = (
+    above: number,
+    rows: [string, string | null][],
+  ): Parameters<typeof nextReleasedFolds>[1] => ({
+    above,
+    order: rows.map(([k]) => k),
+    foldOf: new Map(rows),
+  });
+  const page1: [string, string | null][] = [
+    ["a", "code"],
+    ["b", null],
+    ["c", "news"],
+  ];
+  const page2: [string, string | null][] = [
+    ["d", "code"],
+    ["e", "promo"],
+  ];
+
+  test("rows leaving the front as the rows above grow were released: their values are remembered", () => {
+    let st = nextReleasedFolds(
+      NO_RELEASED_FOLDS,
+      loaded(0, [...page1, ...page2]),
+    );
+    expect([...releasedValues(st)]).toEqual([]);
+    st = nextReleasedFolds(st, loaded(3, page2));
+    expect([...releasedValues(st)].sort()).toEqual(["code", "news"]);
+  });
+
+  test("a row removed from the front with nothing released is not remembered", () => {
+    let st = nextReleasedFolds(
+      NO_RELEASED_FOLDS,
+      loaded(3, [...page2, ["f", "news"]]),
+    );
+    // `d` (Done) leaves the front; the rows above did not grow.
+    st = nextReleasedFolds(
+      st,
+      loaded(3, [
+        ["e", "promo"],
+        ["f", "news"],
+      ]),
+    );
+    expect([...releasedValues(st)]).toEqual([]);
+  });
+
+  test("only as many rows as the rows above grew by", () => {
+    let st = nextReleasedFolds(
+      NO_RELEASED_FOLDS,
+      loaded(0, [...page1, ...page2]),
+    );
+    // One row released, and `d` removed in the same render.
+    st = nextReleasedFolds(
+      st,
+      loaded(1, [
+        ["b", null],
+        ["c", "news"],
+        ["e", "promo"],
+      ]),
+    );
+    expect([...releasedValues(st)]).toEqual(["code"]);
+  });
+
+  test("a row coming back forgets its entry; no rows above forgets every one", () => {
+    let st = nextReleasedFolds(
+      NO_RELEASED_FOLDS,
+      loaded(0, [...page1, ...page2]),
+    );
+    st = nextReleasedFolds(st, loaded(3, page2));
+    st = nextReleasedFolds(
+      st,
+      loaded(1, [["b", null], ["c", "news"], ...page2]),
+    );
+    expect([...releasedValues(st)]).toEqual(["code"]);
+    st = nextReleasedFolds(st, loaded(0, [...page1, ...page2]));
+    expect([...releasedValues(st)]).toEqual([]);
   });
 });
 

@@ -7,6 +7,7 @@ import {
 import {
   foldGroupExpandKey,
   HELD_ROW_KEYS_ATTR,
+  type DataViewFoldedRows,
   type ViewState,
 } from "@plugins/primitives/plugins/data-view/core";
 import {
@@ -129,31 +130,29 @@ describe("data-view list: fold by a field", () => {
     ]);
   });
 
-  it("open, each member draws its own key; the fold row stands for them all", () => {
+  it("open, it holds no member's key: each member draws its own", () => {
     renderList({ expanded: { [foldGroupExpandKey("bundle", "code")]: true } });
     const code = document.querySelector('[data-fold-row="code"]')!;
     expect(code.hasAttribute("data-row-key")).toBe(false);
-    // Drawn in the group, never at their place in the read: they take no
-    // room there (a released page's placeholder is sized without them).
-    expect(JSON.parse(code.getAttribute(HELD_ROW_KEYS_ATTR)!)).toEqual([
-      "a",
-      "c",
-      "e",
-    ]);
+    expect(code.hasAttribute(HELD_ROW_KEYS_ATTR)).toBe(false);
   });
 
-  it("reports an open fold row's members as held, and none once it closes", () => {
-    const held: (readonly string[])[] = [];
-    const reportHeldRows = (keys: readonly string[]) => held.push(keys);
-    const { rerender } = renderList({ reportHeldRows });
-    expect(held.at(-1)).toEqual([]);
+  it("reports the rows its fold rows stand for: an open one's held, every member drawn away", () => {
+    const reports: DataViewFoldedRows[] = [];
+    const reportFoldedRows = (rows: DataViewFoldedRows) => reports.push(rows);
+    const { rerender } = renderList({ reportFoldedRows });
+    // Closed: `a` is worn by the fold row; `c` and `e` are drawn nowhere.
+    expect(reports.at(-1)).toEqual({ held: [], away: ["c", "e"] });
     rerender({
-      reportHeldRows,
+      reportFoldedRows,
       expanded: { [foldGroupExpandKey("bundle", "code")]: true },
     });
-    expect(held.at(-1)).toEqual(["a", "c", "e"]);
-    rerender({ reportHeldRows, expanded: {} });
-    expect(held.at(-1)).toEqual([]);
+    expect(reports.at(-1)).toEqual({
+      held: ["a", "c", "e"],
+      away: ["a", "c", "e"],
+    });
+    rerender({ reportFoldedRows, expanded: {} });
+    expect(reports.at(-1)).toEqual({ held: [], away: ["c", "e"] });
   });
 
   it("a press writes the fold row's own expand key", () => {
@@ -365,6 +364,20 @@ describe("data-view list: fold by a field", () => {
     expect(fold("c").getAttribute("data-state")).toBe("closed");
     expect(fold("e").getAttribute("data-state")).toBe("closed");
     expect(fold("a").getAttribute("data-state")).toBe("open");
+  });
+
+  it("rows leaving with a released page land as they are: the placeholder stands for them", () => {
+    const { rerender } = renderList();
+    expect(drawn()).toEqual(["[code]", "b", "[news]"]);
+    // The read released the page holding `a` and `b`: a placeholder before.
+    rerender({
+      rows: ROWS.filter((r) => r.id !== "a" && r.id !== "b"),
+      placeholders: { before: [{ key: "page:0", rows: 2 }], after: [] },
+    });
+    // Nothing folds out: `b` is gone at once (its room is the placeholder's),
+    // and CODE's fold row, whose first row was released, is not re-placed.
+    expect(drawn()).not.toContain("b");
+    expect(drawn()).toEqual(["[news]"]);
   });
 
   it("members dropped by a new query land as they are", () => {

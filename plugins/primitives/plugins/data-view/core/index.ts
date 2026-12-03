@@ -172,6 +172,7 @@ export type {
   DataViewAttachConfig,
   DataViewRenderProps,
   ViewExpandAll,
+  DataViewFoldedRows,
   DataViewProps,
   DataViewBaseProps,
   DataViewReserve,

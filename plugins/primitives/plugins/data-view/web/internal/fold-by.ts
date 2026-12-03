@@ -133,8 +133,15 @@ export function foldByValue<TRow>(
     keep: FoldKeep<TRow>;
     bucketOf: (row: TRow) => FoldBucket | null;
     canGrow: boolean;
+    /**
+     * The values whose fold row is in the read's released pages above the
+     * loaded rows (`releasedFolds`): their loaded entries are stood for by
+     * that row, which is not drawn — never re-placed at the next loaded one.
+     */
+    above?: ReadonlySet<string>;
   },
 ): DataViewSection<TRow>[] {
+  const above = opts.above;
   interface Group {
     bucket: FoldBucket;
     section: number;
@@ -142,6 +149,7 @@ export function foldByValue<TRow>(
     entries: DataViewRowEntry<TRow>[];
   }
   const groups = new Map<string, Group>();
+  let dropped = false;
   const outs = sections.map((section, s) => {
     const flags = opts.keep(section.entries);
     const out: DataViewRowEntry<TRow>[] = [];
@@ -149,6 +157,12 @@ export function foldByValue<TRow>(
       const bucket = flags[i] ? null : opts.bucketOf(entry.row);
       if (!bucket) {
         out.push(entry);
+        return;
+      }
+      // Its fold row is in a released page above: drawn there, as the
+      // placeholder's room, not here.
+      if (above?.has(bucket.key)) {
+        dropped = true;
         return;
       }
       const group = groups.get(bucket.key);
@@ -166,7 +180,8 @@ export function foldByValue<TRow>(
     });
     return out;
   });
-  if (groups.size === 0) return sections;
+  // Nothing folded here and nothing stood for above: the sections as given.
+  if (groups.size === 0 && !dropped) return sections;
   for (const { bucket, section, slot, entries } of groups.values()) {
     const rows = entries.flatMap(rowsOf);
     outs[section]![slot] = {
@@ -217,4 +232,73 @@ export function foldByValue<TRow>(
     });
   });
   return result;
+}
+
+/**
+ * What the fold remembers of the rows a paged read released above its loaded
+ * rows: the fold value of each (`released`, row key → value key), with the
+ * loaded rows as last seen (`order`, `foldOf`) and the rows the released
+ * pages held (`above`).
+ */
+export interface ReleasedFolds {
+  above: number;
+  order: readonly string[];
+  foldOf: ReadonlyMap<string, string | null>;
+  released: ReadonlyMap<string, string>;
+}
+
+export const NO_RELEASED_FOLDS: ReleasedFolds = {
+  above: 0,
+  order: [],
+  foldOf: new Map(),
+  released: new Map(),
+};
+
+/**
+ * The next {@link ReleasedFolds} from the loaded rows now (`order`, read
+ * order, each row's fold value or null in `foldOf`) and how many rows the
+ * released pages above them hold (`above`).
+ *
+ * A fold row sits at its value's FIRST loaded row. When the page holding it
+ * is released (scrolled far past), that row leaves the loaded rows and the
+ * value's next loaded row would become its place — every closed bundle above
+ * the reader moved down into the rows below the placeholder, a row each, and
+ * the list jumped by them (Mail's Inbox, 41–134 px per release). So a row
+ * that leaves the FRONT of the loaded rows while the rows above grow by at
+ * least as many was released, not removed: its value is remembered, and
+ * while it is, the value's fold row stays in the released region (its loaded
+ * members are not drawn: they were behind that row when it showed). A row
+ * coming back forgets its entry; no rows above forgets them all. A released
+ * row's value implies its fold row's is released too: the released rows are
+ * a prefix of the read, and the fold row is its value's first row.
+ */
+export function nextReleasedFolds(
+  prev: ReleasedFolds,
+  now: {
+    above: number;
+    order: readonly string[];
+    foldOf: ReadonlyMap<string, string | null>;
+  },
+): ReleasedFolds {
+  if (now.above === 0) return { ...now, released: new Map() };
+  const released = new Map(prev.released);
+  for (const k of now.foldOf.keys()) released.delete(k);
+  const grown = now.above - prev.above;
+  if (grown > 0) {
+    // The front of the previous rows that is gone now, at most as many rows
+    // as the released pages grew by.
+    let taken = 0;
+    for (const k of prev.order) {
+      if (taken >= grown || now.foldOf.has(k)) break;
+      taken += 1;
+      const value = prev.foldOf.get(k);
+      if (value != null) released.set(k, value);
+    }
+  }
+  return { ...now, released };
+}
+
+/** The values {@link ReleasedFolds} holds in released pages. */
+export function releasedValues(state: ReleasedFolds): ReadonlySet<string> {
+  return new Set(state.released.values());
 }

@@ -233,8 +233,8 @@ fold row stays pinned** while its members scroll under it — at the same
 `OPEN_ROW_TOP` as an open detail's row (under its section's header, else the
 toolbar) — until the group scrolls past (the group's box is its containing
 block). Open, it keeps its members' pages live wherever the list is
-scrolled (`reportHeldRows`, data-view CLAUDE.md "Fold by a field"), so it is
-never re-placed or shrunk by a page released under it. Its card (the group's own, or the section frame's piece) clips with
+scrolled (`reportFoldedRows`, data-view CLAUDE.md "Fold by a field"), so it
+is never re-placed or shrunk by a page released under it. Its card (the group's own, or the section frame's piece) clips with
 `Clip`'s `stickyThrough` (`overflow: clip`, no scroll container), so the pin
 reaches the list's scroller.
 

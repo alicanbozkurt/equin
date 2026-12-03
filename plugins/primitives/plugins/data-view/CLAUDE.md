@@ -1124,23 +1124,37 @@ fold line.
   left the fold row before, its count dropping). They are never "on screen"
   for a row read (`rowRead` reads `keys` only): a closed bundle of 80 would
   read all 80.
-- **An open fold row holds its members' pages wherever the list is
-  scrolled** (`DataViewRenderProps.reportHeldRows`: the list reports every
-  open fold row's member keys, the body adds them to the paging keys it
-  reports). Its group draws rows of many pages at ONE place, its newest
-  member's: a released page of it re-placed the whole open group at the next
-  loaded member (a bundle's header drawn deep among older rows) or shrank it
-  above the reader — room no placeholder at a page's read position can stand
-  for. Cost: while a bundle is open, the pages from its newest member to the
-  rows on screen stay live (nothing above is released).
-- **A fold row's members take no room at their place in the read**: the
-  fold row carries them in `data-held-row-keys` (closed: all but the first,
-  whose key it wears; open: all, each drawn in the group), and the advance
-  measurement sizes them 0 (`heldByDrawn`, `use-visible-row-keys.ts`) and
-  leaves them out of the pitch. Measured by read neighbour, a member drawn in
-  an open group got the distance to a row below the whole group — kept after
-  it closed, a released page's placeholder came out screens tall (a grey
-  screen with no rows).
+- **The view reports what its fold rows stand for**
+  (`DataViewRenderProps.reportFoldedRows`, `DataViewFoldedRows`), as data —
+  the measurement of the rows on screen cannot see a member drawn nowhere:
+  - `held`: an open fold row's members. The body adds them to the paging
+    keys it reports, so their pages stay live wherever the list is
+    scrolled. The open group draws rows of many pages at ONE place (its
+    newest member's): a released page of it re-placed the whole group at
+    the next loaded member (a bundle's header drawn deep among older rows)
+    or shrank it above the reader. Cost: while a bundle is open, the pages
+    from its newest member to the rows on screen are not released.
+  - `away`: every loaded row not drawn at its own place in the read (a fold
+    row's members — closed: all but the first, whose key it wears; open:
+    all —, a row whose fold row is in a released page, a collapsed or
+    filtered one). Its advance is 0 from the moment it is named
+    (`useVisibleRowKeys`' `away`) and it stays out of the pitch, so a
+    released page's placeholder is exactly the room its rows took: counted
+    at the pitch (never measured) or by read neighbour (drawn in an open
+    group), members made placeholders screens tall.
+- **A fold row whose first row is released stays released**
+  (`nextReleasedFolds`, `foldByValue`'s `above`): a row leaving the FRONT of
+  the loaded rows while the released rows above grow by as many was
+  released, and its fold value is remembered while it is. Such a value's
+  loaded members are not drawn (they were behind that fold row); it is never
+  re-placed at its next loaded member — every closed bundle above the reader
+  used to move down a row as its page was released, the list jumping by
+  them. A row coming back forgets its entry; no rows above forgets them all.
+- **A released or reloaded page is no departure**: the list's rows query
+  (`useRowFold`'s `query`) carries the read's placeholder keys, so rows
+  leaving with a page land as they are — they used to fold out on top of
+  the placeholder already standing for them (a row's room counted twice,
+  then sliding away).
 - **The setting**: the Fold rows section's "One row per" row (a pushed radio
   list of groupable fields, "Every row" first) — offered on a `foldsBy` view;
   picking a field drops `limit`, and "Show first" hides while `by` is set.
@@ -3213,6 +3227,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewDeclaredSection`
     - `DataViewDensity`
     - `DataViewFoldByConfig`
+    - `DataViewFoldedRows`
     - `DataViewFoldGroup`
     - `DataViewFoldLines`
     - `DataViewId`

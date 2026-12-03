@@ -71,16 +71,19 @@ function Rows(props: {
   reads?: readonly (readonly string[])[];
   onKeys: (k: ReturnType<typeof useVisibleRowKeys>["keys"]) => void;
   onSizes?: (s: ReturnType<typeof useVisibleRowKeys>) => void;
-  /** Rows a drawn element stands for (an open fold row's members). */
-  standsFor?: readonly string[];
+  /** Rows drawn away from their place (a fold row's members). */
+  away?: ReadonlySet<string>;
 }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const onScreen = useVisibleRowKeys(host, props.reads ?? [props.keys]);
+  const onScreen = useVisibleRowKeys(
+    host,
+    props.reads ?? [props.keys],
+    props.away,
+  );
   props.onKeys(onScreen.keys);
   props.onSizes?.(onScreen);
   return (
     <div ref={setHost} style={{ display: "contents" }}>
-      {props.standsFor ? <div {...heldRowKeysProps(props.standsFor)} /> : null}
       {props.keys.map((k) => (
         <div key={k} data-row-key={k}>
           {k}
@@ -347,7 +350,7 @@ describe("useVisibleRowKeys — the room each row takes", () => {
 });
 
 describe("useVisibleRowKeys — rows drawn away from their place", () => {
-  it("a row a drawn element stands for takes no room at its place in the read, and leaves the pitch alone", async () => {
+  it("a row drawn away takes no room at its place in the read, and leaves the pitch alone", async () => {
     // b is drawn inside a group (here: its next read entry, c, laid out
     // 500px below it) — measured by its read neighbour it would claim 500px.
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
@@ -363,7 +366,7 @@ describe("useVisibleRowKeys — rows drawn away from their place", () => {
     render(
       <Rows
         keys={["a", "b", "c"]}
-        standsFor={["b"]}
+        away={new Set(["b"])}
         onKeys={() => {}}
         onSizes={(s) => (sizes = s)}
       />,
@@ -375,6 +378,21 @@ describe("useVisibleRowKeys — rows drawn away from their place", () => {
     });
     expect(Object.fromEntries(sizes!.advances)).toEqual({ a: 20, b: 0 });
     expect(sizes!.rowPitch).toBe(20);
+  });
+
+  it("a row never drawn takes no room from the moment it is named away, before any settle", () => {
+    let sizes: ReturnType<typeof useVisibleRowKeys> | null = null;
+    // `x` is in the read but drawn nowhere (a closed fold row's member).
+    render(
+      <Rows
+        keys={["a"]}
+        reads={[["a", "x"]]}
+        away={new Set(["x"])}
+        onKeys={() => {}}
+        onSizes={(s) => (sizes = s)}
+      />,
+    );
+    expect(sizes!.advances.get("x")).toBe(0);
   });
 });
 
