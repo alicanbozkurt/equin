@@ -10,6 +10,15 @@ const INBOX = "role:inbox";
 const TRASH = "role:trash";
 
 describe("mail ops", () => {
+  test("a locked thread's Done leaves it as it was; every other op still acts on it", () => {
+    const t = { mailboxes: [INBOX], unread: true, locked: true };
+    expect(applyMailOp(t, { kind: "archive" })).toEqual(t);
+    expect(applyMailOp(t, { kind: "trash" }).mailboxes).toEqual([TRASH]);
+    expect(
+      applyMailOp({ ...t, locked: null }, { kind: "archive" }).mailboxes,
+    ).toEqual([]);
+  });
+
   test("each op sets a state: applying it twice is applying it once", () => {
     const t = { mailboxes: [INBOX, "L1"], unread: true };
     const ops: MailThreadOp[] = [

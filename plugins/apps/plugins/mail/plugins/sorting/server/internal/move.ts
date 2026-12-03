@@ -211,7 +211,7 @@ export type MoveDeps = {
 const MOVE_DEPS: MoveDeps = {
   enabled: sortingEnabled,
   summary: summaryOf,
-  apply: (ids, op) => mailCache.apply(ids, op),
+  apply: async (ids, op) => (await mailCache.apply(ids, op)).undo,
   changed: (ids) => mailCache.derivedChanged(ids),
   queued: () => notifySortsQueued("old"),
 };

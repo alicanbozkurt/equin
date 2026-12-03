@@ -117,27 +117,46 @@ export function useMailActions(): {
     const sent = send(ids, op);
     sent.catch(failed);
     if (opts.toast === false) return;
+    const say = (taken: number, kept: number) =>
+      toast({
+        type: "mail-op",
+        title:
+          taken === 0
+            ? kept > 1
+              ? `${kept} locked: none marked done`
+              : "Locked: not marked done"
+            : sentence(op, taken) + (kept > 0 ? ` · ${kept} locked kept` : ""),
+        description: "",
+        category: "confirmations",
+        replaces: "mail-op",
+        ...(taken === 0
+          ? {}
+          : {
+              liveAction: {
+                label: "Undo",
+                onClick: () => {
+                  // The undo is the server's answer: wait for it if it is not in yet.
+                  sent.then(
+                    ({ undo }) => {
+                      for (const u of undo) send(u.ids, u.op).catch(failed);
+                    },
+                    () => {},
+                  );
+                },
+              },
+            }),
+      });
     const kept = opts.lockedKept ?? 0;
-    toast({
-      type: "mail-op",
-      title:
-        sentence(op, ids.length) + (kept > 0 ? ` · ${kept} locked kept` : ""),
-      description: "",
-      category: "confirmations",
-      replaces: "mail-op",
-      liveAction: {
-        label: "Undo",
-        onClick: () => {
-          // The undo is the server's answer: wait for it if it is not in yet.
-          sent.then(
-            ({ undo }) => {
-              for (const u of undo) send(u.ids, u.op).catch(failed);
-            },
-            () => {},
-          );
-        },
+    say(ids.length, kept);
+    // The server leaves a locked thread out of a Done whatever sent it (the
+    // selection bar's ids carry no lock): said once it answers which.
+    sent.then(
+      ({ locked }) => {
+        if (locked.length > 0)
+          say(ids.length - locked.length, kept + locked.length);
       },
-    });
+      () => {},
+    );
   };
   /** Sets or clears one thread's lock or pin: drawn at once, then stored. */
   const mark = (id: string, mark: MailMark, on: boolean) => {

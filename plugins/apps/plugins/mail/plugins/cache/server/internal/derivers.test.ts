@@ -188,6 +188,8 @@ function harness(
               : { bundle: null, needsYou: true, sortState: "sorted" }),
             // t15 is pinned: a span op leaves it.
             pinned: s.id === "t15",
+            // t16 is locked: Done leaves it, whatever path sends it.
+            locked: s.id === "t16",
             held: held.has(s.id),
           },
         ]),
@@ -411,5 +413,24 @@ describe("mail cache: row derivers and the residual", () => {
     const [row] = await h.cache.rows(["t27"]);
     expect(row!.bundle).toBe("code");
     expect(row!.sortState).toBe("sorted");
+  });
+
+  test("a locked thread's Done is refused server-side: left in the Inbox, answered in locked; other ops still act on it", async () => {
+    const h = harness();
+    await h.cache.window(win(inbox, 30));
+    const done = await h.cache.apply(["t16", "t17"], { kind: "archive" });
+    expect(done.locked).toEqual(["t16"]);
+    expect(done.undo.flatMap((u) => u.ids)).toEqual(["t17"]);
+    const after = (await h.cache.window(win(inbox, 30))).map((r) => r.id);
+    expect(after).toContain("t16");
+    expect(after).not.toContain("t17");
+    // Only the locked one: nothing written, nothing to undo.
+    expect(await h.cache.apply(["t16"], { kind: "archive" })).toEqual({
+      undo: [],
+      locked: ["t16"],
+    });
+    const trashed = await h.cache.apply(["t16"], { kind: "trash" });
+    expect(trashed.locked).toEqual([]);
+    expect(trashed.undo.flatMap((u) => u.ids)).toEqual(["t16"]);
   });
 });

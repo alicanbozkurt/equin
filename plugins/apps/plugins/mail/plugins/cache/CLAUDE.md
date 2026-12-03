@@ -462,7 +462,11 @@ message processed once by an AI model").
   thread's first action (Done / Restore / Not spam / Move to Inbox).
 - **`POST /api/mail/threads/apply`** (`applyMailThreadOp`, ≤ 1,000 ids) →
   `mailCache.apply(ids, op)`, answering the ops that undo it (each thread as
-  the cache held it before — the browser's Undo sends them):
+  the cache held it before — the browser's Undo sends them) and `locked`:
+  the threads whose lock refuses the op (`mailOpLocked`: a Done of a thread
+  whose derived `locked` column is true — `mail/pins`), left as they were,
+  never pending, written or queued, whichever path sent it. `applyMailOp`
+  on facts holding `locked` (a row) leaves them too, so the prediction agrees:
   1. a thread not cached is read first (its messages are what the write
      acts on);
   2. the op is **pending** on its threads until its provider write lands:
@@ -670,6 +674,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailDerivedRow`
     - `MailLabelChange`
     - `MailMailboxRow`
+    - `MailOpApplied`
     - `MailOpFacts`
     - `MailOpUndo`
     - `MailPrimaryAction`
@@ -700,7 +705,9 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mailInboxView`
     - `MailLabelChangeSchema`
     - `mailMailboxes`
+    - `MailOpAppliedSchema`
     - `mailOpColumns`
+    - `mailOpLocked`
     - `mailOpMoves`
     - `MailOpUndoSchema`
     - `mailThreadEnrichment`

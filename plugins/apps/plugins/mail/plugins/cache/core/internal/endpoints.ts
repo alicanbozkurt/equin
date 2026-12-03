@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { TagNameSchema } from "@plugins/tag-tree/plugins/engine/core";
-import { MailOpUndoSchema, MailThreadOpSchema } from "./ops";
+import { MailOpAppliedSchema, MailThreadOpSchema } from "./ops";
 
 // Triage and label writes (design §6). Reads are live (`mail.threads`,
 // `mail.mailboxes`); these are the writes.
@@ -9,8 +9,10 @@ import { MailOpUndoSchema, MailThreadOpSchema } from "./ops";
 /**
  * One triage op on threads: answered once the cache holds it (the windows
  * notified) and the provider's write is queued durably, with the ops that
- * undo it (each thread as the cache held it before). The browser draws the
- * op as its prediction from the click on (`writeRows`).
+ * undo it (each thread as the cache held it before), and the threads it left
+ * as they were because their lock refuses it (`mailOpLocked`: a locked
+ * thread's Done is off, whichever path sent it). The browser draws the op as
+ * its prediction from the click on (`writeRows`, the same rule).
  */
 export const applyMailThreadOp = defineEndpoint({
   route: "POST /api/mail/threads/apply",
@@ -18,7 +20,7 @@ export const applyMailThreadOp = defineEndpoint({
     ids: z.array(z.string().min(1)).min(1).max(1000),
     op: MailThreadOpSchema,
   }),
-  response: z.object({ undo: z.array(MailOpUndoSchema) }),
+  response: MailOpAppliedSchema,
 });
 
 // One label's own name: the tag trees' rule (no "/" — on Gmail's side a "/"

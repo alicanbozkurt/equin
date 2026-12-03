@@ -7682,6 +7682,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailDerivedRow`
               - `MailLabelChange`
               - `MailMailboxRow`
+              - `MailOpApplied`
               - `MailOpFacts`
               - `MailOpUndo`
               - `MailPrimaryAction`
@@ -7712,7 +7713,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mailInboxView`
               - `MailLabelChangeSchema`
               - `mailMailboxes`
+              - `MailOpAppliedSchema`
               - `mailOpColumns`
+              - `mailOpLocked`
               - `mailOpMoves`
               - `MailOpUndoSchema`
               - `mailThreadEnrichment`

@@ -42,11 +42,40 @@ export const MailOpUndoSchema = z.object({
 });
 export type MailOpUndo = z.infer<typeof MailOpUndoSchema>;
 
-/** A thread's (or one message's) facts an op changes. */
+/**
+ * What an op did: the ops undoing it, and the threads it left as they were
+ * because their lock refuses it (`mailOpLocked`).
+ */
+export const MailOpAppliedSchema = z.object({
+  undo: z.array(MailOpUndoSchema),
+  locked: z.array(z.string()),
+});
+export type MailOpApplied = z.infer<typeof MailOpAppliedSchema>;
+
+/**
+ * A thread's (or one message's) facts an op changes. `locked`: a thread's
+ * lock (`MailThreadRow.locked`, answered by `mail/pins`), when the caller
+ * holds it — a message's facts have none.
+ */
 export type MailOpFacts = {
   readonly mailboxes: readonly string[];
   readonly unread: boolean;
+  readonly locked?: boolean | null;
 };
+
+/**
+ * Whether a thread's lock refuses `op`: a locked thread's Done is off, from
+ * every path — the server leaves it out of the op (`POST
+ * /api/mail/threads/apply` answers it in `locked`), and `applyMailOp` on a
+ * row holding the lock leaves it as it was, so the browser's prediction
+ * agrees. Every other op (Delete, Spam, labels, read) still acts on it.
+ */
+export function mailOpLocked(
+  op: MailThreadOp,
+  locked: boolean | null | undefined,
+): boolean {
+  return op.kind === "archive" && locked === true;
+}
 
 /** The mailboxes an op adds and removes (`read` moves none). */
 export function mailOpMoves(op: MailThreadOp): {
@@ -76,12 +105,14 @@ export function mailOpMoves(op: MailThreadOp): {
  * the union over its messages: every op acts on every message the same way,
  * so applying it to the union is the union of applying it to each message.
  * The server writes it per message into the cache; the browser draws it on
- * the row.
+ * the row. A thread whose facts hold its lock is left as it was by an op the
+ * lock refuses (`mailOpLocked`).
  */
 export function applyMailOp<F extends MailOpFacts>(
   facts: F,
   op: MailThreadOp,
 ): F {
+  if (mailOpLocked(op, facts.locked)) return facts;
   if (op.kind === "read") return { ...facts, unread: op.unread };
   const { add, remove } = mailOpMoves(op);
   const out = new Set(facts.mailboxes);

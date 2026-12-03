@@ -130,8 +130,12 @@ overlay start), as the prototype's `.pane` does.
   off — its row's and the reader's Done disabled, `e` and the fact card's
   Done not offered, every Done all leaving it — so it cannot be dropped by
   accident; Delete still works. Locked, a quiet filled lock by the row's time.
-  Not yet the selection bar's Done: it acts on ids and reads no thread's
-  facts, so a checked locked thread is marked Done with the rest.
+  **The server refuses it too** (cache `mailOpLocked`): `POST
+  /api/mail/threads/apply` leaves a locked thread out of a Done and answers
+  it in `locked`, so the selection bar's Done (ids only) and any other path
+  cannot drop it. The prediction agrees (`applyMailOp` leaves a row holding
+  its lock as it was), and `run` re-raises its toast once the server names
+  locked threads ("3 marked done · 1 locked kept", Undo only for the 3).
 - **Pin** (`mail/pins`, the `pinned` column): the ⋯ menu's Pin / Unpin
   (the Inbox only): the thread keeps its own row in the Inbox, out of its
   bundle (`MAIL_INBOX_FOLD`'s `keep-pinned`); a quiet filled pin by the

@@ -101,10 +101,12 @@ import {
 import {
   applyMailOp,
   mailInboxView,
+  mailOpLocked,
   mailOpMoves,
   type mailThreads,
   undoMailOp,
   type MailAccountStatus,
+  type MailOpApplied,
   type MailOpUndo,
   type MailThreadEnrichmentState,
   type MailThreadOp,
@@ -3949,12 +3951,15 @@ export function createMailCache(deps: MailCacheDeps) {
    * provider (`restoreThreads`): the provider's state is the truth.
    *
    * A thread not cached is read first (its messages are what the write acts
-   * on); one gone at the provider is skipped.
+   * on); one gone at the provider is skipped. A thread whose lock refuses the
+   * op (`mailOpLocked`: a locked thread's Done, its `locked` column read from
+   * the row derivers) is left as it was — never pending, written or queued —
+   * and answered in `locked`, whichever path sent the op.
    */
   async function apply(
     ids: readonly string[],
     op: MailThreadOp,
-  ): Promise<MailOpUndo[]> {
+  ): Promise<MailOpApplied> {
     const a = await account();
     // Held for the whole op (read, predicted, then pending — which the
     // summary cap skips too): the cap never deletes a thread it acts on.
@@ -3969,7 +3974,7 @@ export function createMailCache(deps: MailCacheDeps) {
     ids: readonly string[],
     op: MailThreadOp,
     hold: SummaryHold,
-  ): Promise<MailOpUndo[]> {
+  ): Promise<MailOpApplied> {
     const cachedIds = new Set(
       (
         await db
@@ -3989,6 +3994,49 @@ export function createMailCache(deps: MailCacheDeps) {
     if (missing.length > 0) {
       await orRefuse("the threads", () => fetchSummaries(a, missing, fg, hold));
     }
+    const locked = await lockedAgainst(a, ids, op);
+    const takes = ids.filter((id) => !locked.has(id));
+    const undo = takes.length === 0 ? [] : await applyTaken(a, takes, op);
+    return { undo, locked: ids.filter((id) => locked.has(id)) };
+  }
+
+  /**
+   * The threads of `ids` whose lock refuses `op` (`mailOpLocked`), by the
+   * derived `locked` column of each as the cache holds it. Only an op a lock
+   * can refuse reads it.
+   */
+  async function lockedAgainst(
+    a: Account,
+    ids: readonly string[],
+    op: MailThreadOp,
+  ): Promise<Set<string>> {
+    if (!mailOpLocked(op, true)) return new Set();
+    const rows = await db
+      .select({ summary: _mailThreads.summary })
+      .from(_mailThreads)
+      .where(
+        and(
+          eq(_mailThreads.accountId, a.id),
+          inArray(_mailThreads.threadId, [...ids]),
+        ),
+      );
+    const derived = await derivedOf(
+      a.id,
+      rows.map((r) => loadSummary(r.summary)),
+    );
+    return new Set(
+      [...derived]
+        .filter(([, d]) => mailOpLocked(op, d.locked))
+        .map(([id]) => id),
+    );
+  }
+
+  /** `apply` on threads the op takes (none locked against it), all cached: the ops undoing it. */
+  async function applyTaken(
+    a: Account,
+    ids: readonly string[],
+    op: MailThreadOp,
+  ): Promise<MailOpUndo[]> {
     // Pending from here until the provider holds it: every summary the
     // cache writes for these threads meanwhile (a sync step, a fill) has the
     // op laid over it, so a re-read of the provider's pre-op state never
