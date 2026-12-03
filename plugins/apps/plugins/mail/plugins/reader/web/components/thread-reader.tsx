@@ -1,8 +1,6 @@
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { useLive } from "@plugins/network/plugins/live/web";
-import type { Gesture } from "@plugins/primitives/plugins/link-gesture/core";
-import { gestureOf } from "@plugins/primitives/plugins/link-gesture/web";
 import { ResourceError } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { assetPath } from "@plugins/infra/plugins/endpoints/core";
 import { useAssetSrc } from "@plugins/infra/plugins/endpoints/web";
@@ -69,24 +67,24 @@ import {
 } from "../internal/attachment-file";
 import { mailAttachmentPane } from "../panes";
 
-const closeIcon = symbol("close");
 const checkIcon = symbol("check");
 const contentCopyIcon = symbol("content-copy");
 const attachIcon = symbol("attach-file");
 const downloadIcon = symbol("download");
 
 /**
- * One thread, as the prototype's reading pane: a bar (close), the subject
+ * One thread, as the prototype's reading pane: a bar, the subject
  * with its message count, then every message oldest first — the last one
  * and the unread ones open, the others folded to one line (a click opens
  * one). An HTML body is framed (`InlineFrame fit`: an opaque origin under the
  * mail policy, as tall as the message); a text body is text. Each message
- * lists its files (open in a tab, or download). The bar carries Copy thread
- * ID, the caller's `tools` (the thread's triage) at its end, then the close.
+ * lists its files (open in a tab, or download). The bar carries the caller's
+ * `lead` at its start (the pane's way back), then at its end Copy thread ID
+ * and the caller's `tools` (the thread's triage, then the pane's close).
  */
 export function ThreadReader({
   threadId,
-  onClose,
+  lead,
   tools,
   labels,
   footer,
@@ -96,10 +94,10 @@ export function ThreadReader({
   labels?: ReactNode;
   /** Drawn under the thread once it is read (the reply box), given the thread. */
   footer?: (thread: ReaderThread) => ReactNode;
-  /** The thread's tools (its triage), drawn at the bar's end (absent: none). */
+  /** Drawn at the bar's start: the pane's way back, when it has one (absent: none). */
+  lead?: ReactNode;
+  /** The thread's tools (its triage, the pane's close), drawn at the bar's end (absent: none). */
   tools?: ReactNode;
-  /** Closes the reading pane (the pane's own close, with the click's gesture); null: nowhere to close to now. */
-  onClose: ((gesture: Gesture) => void) | null;
 }): ReactNode {
   const read = useLive(mailThread, { id: threadId });
   let body: ReactNode;
@@ -128,16 +126,10 @@ export function ThreadReader({
       className="h-full min-h-0 border-l border-border bg-card"
     >
       <Bar className="h-11.5">
+        {lead}
         <Fill />
         <CopyThreadId threadId={threadId} />
         {tools}
-        {onClose === null ? null : (
-          <IconButton
-            icon={closeIcon}
-            label="Close"
-            onClick={(e) => onClose(gestureOf(e))}
-          />
-        )}
       </Bar>
       {body}
       {footer !== undefined && read.status === "ready"

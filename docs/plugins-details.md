@@ -8342,7 +8342,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "mail-attachment"
               - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-            - Uses: 44 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+            - Uses: 43 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
               - `primitives/file-viewer` ×6
               - `primitives/pane` ×5
               - `network/live/live-state` ×3
@@ -8367,7 +8367,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/text.Text`
               - `primitives/embed/frame.InlineFrame`
               - `primitives/icon-button.IconButton`
-              - `primitives/link-gesture.gestureOf`
               - `primitives/loading.Loading`
               - `primitives/networking.useTransport`
               - `ui/icons.Icon`
@@ -8888,11 +8887,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-threads"
               - `ThreadItemActions` "triage" → `RowTriage`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 80 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 82 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×14
               - `primitives/css/ui-kit` ×9
+              - `primitives/pane` ×6
               - `network/live/live-state` ×5
-              - `primitives/pane` ×4
               - `apps/mail/compose` ×3
               - `apps/mail/facts` ×3
               - `config_v2` ×3
@@ -61601,10 +61600,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `onLinkFollowed`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 92 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+        - Imported by: 91 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
           - `conversations` ×22
-          - `apps` ×19
           - `primitives` ×19
+          - `apps` ×18
           - `tasks` ×8
           - `page` ×4
           - `apps-core` ×3
@@ -63230,6 +63229,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PaneInstance`
           - `PaneInstanceContext`
           - `PaneLayoutContext`
+          - `PaneLeadControls`
           - `PaneLoadScopeContext`
           - `PaneMatchContext`
           - `PaneMessage`

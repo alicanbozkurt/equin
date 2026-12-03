@@ -572,6 +572,17 @@ export function PaneChrome({
 }
 
 /**
+ * The start of every pane header: the surface's leading control (the sidebar
+ * toggle) and Back — shown when the pane is painted without its ancestors
+ * (full-pane, or laid over the column before it), where × closing a column
+ * beside them would not read as the way back. The twin of `PaneEndControls`,
+ * for a pane that draws its own header band instead of `PaneChrome`'s row.
+ */
+export function PaneLeadControls({ pane }: { pane: AnyPane }): ReactNode {
+  return usePaneLead(pane).lead;
+}
+
+/**
  * The end of every pane header: Expand (`PromoteControl` — the pane's own
  * `expand`, else the default promote) and × close (for a pane with a parent,
  * unless `chrome: { close: false }`). Painted alone (full-pane) the way out is

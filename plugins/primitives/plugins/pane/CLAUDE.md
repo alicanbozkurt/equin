@@ -1193,6 +1193,7 @@ out of the way: **what it opens takes its column**.
     - `PaneInstance`
     - `PaneInstanceContext`
     - `PaneLayoutContext`
+    - `PaneLeadControls`
     - `PaneLoadScopeContext`
     - `PaneMatchContext`
     - `PaneMessage`

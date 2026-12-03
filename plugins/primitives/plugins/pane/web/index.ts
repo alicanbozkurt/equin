@@ -113,7 +113,11 @@ export type {
   PaneHistoryState,
   SerializedSlot,
 } from "./history-sink";
-export { PaneChrome, PaneEndControls } from "./components/pane-chrome";
+export {
+  PaneChrome,
+  PaneEndControls,
+  PaneLeadControls,
+} from "./components/pane-chrome";
 export { PaneMessage } from "./components/pane-message";
 export { PaneInstance } from "./components/pane-instance";
 export type { PaneExpandAction } from "./components/promote-control";

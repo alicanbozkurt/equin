@@ -42,6 +42,9 @@ export function OverlaidPane({ overlaid }: { overlaid: Overlaid }) {
       onDoubleClickHeader: () => {},
       atSurfaceStart: false,
       atSurfaceEnd: true,
+      // The column it lies over is covered: its way out reads as Back to
+      // that column (leading), not a × closing a column beside it.
+      ancestorsHidden: true,
     }),
     [],
   );

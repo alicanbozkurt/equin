@@ -1,5 +1,9 @@
 import { useEffect, useRef } from "react";
-import { Pane } from "@plugins/primitives/plugins/pane/web";
+import {
+  Pane,
+  PaneEndControls,
+  PaneLeadControls,
+} from "@plugins/primitives/plugins/pane/web";
 import {
   mailThreads,
   primaryMailAction,
@@ -79,7 +83,8 @@ export const mailThreadPane = Pane.define({
   // Below a 1080px row the reader lies over the list, right of the sidebar
   // (its overlay-start anchor), as the prototype's `.pane` does — the list
   // keeps the row's whole width under it.
-  chrome: { overlayBelow: 1080 },
+  // No Expand: the list is the app's pinned index, always beside the thread.
+  chrome: { overlayBelow: 1080, promote: false },
   title: { useText: useThreadTitle, fallback: "Conversation" },
   component: MailThreadPaneScoped,
 });
@@ -202,7 +207,9 @@ function MailThreadPaneView() {
   return (
     <ThreadReader
       threadId={threadId}
-      onClose={close}
+      // The pane's own way out, as every pane draws it: ← at the start while
+      // it lies over the list (a narrow row), × at the end beside it.
+      lead={<PaneLeadControls pane={mailThreadPane} />}
       labels={
         <Stack gap="md">
           <Cluster gap="xs" className="empty:hidden">
@@ -223,9 +230,12 @@ function MailThreadPaneView() {
       }
       footer={(thread) => <ReplyBox key={thread.id} thread={thread} me={me} />}
       tools={
-        row === null ? null : (
-          <ThreadActions row={row} place="reader" onLeave={leave} />
-        )
+        <>
+          {row === null ? null : (
+            <ThreadActions row={row} place="reader" onLeave={leave} />
+          )}
+          <PaneEndControls pane={mailThreadPane} />
+        </>
       }
     />
   );

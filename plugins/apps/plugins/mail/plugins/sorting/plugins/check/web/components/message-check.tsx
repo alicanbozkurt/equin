@@ -171,7 +171,7 @@ function CheckForm({
             </Cluster>
           </Stack>
         </Inset>
-        <ThreadReader threadId={row.threadId} onClose={null} />
+        <ThreadReader threadId={row.threadId} />
       </Stack>
     </>
   );
