@@ -14,7 +14,7 @@ describe("agentIcons", () => {
   });
 
   test("draws the prototype's glyphs and the chrome's most-used names", () => {
-    expect(glyphNames.size).toBe(112);
+    expect(glyphNames.size).toBe(111);
   });
 
   test("every symbols value is one of its glyphs", () => {

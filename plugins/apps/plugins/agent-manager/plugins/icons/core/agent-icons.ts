@@ -206,11 +206,6 @@ const glyphs = {
       dot(9, 18, 1.3, m("bob", 140)) +
       dot(15, 18, 1.3, m("bob", 140)),
   },
-  "mouse-pointer-click": {
-    body:
-      `<path ${m("slide")} d="M9 9l10.5 4-4.5 1.8-1.8 4.7z"/>` +
-      `<g ${m("light")}><path d="M9 3.5v2M3.5 9h2M5.1 5.1l1.4 1.4M12.9 5.1l-1.4 1.4M5.1 12.9l1.4-1.4"/></g>`,
-  },
   wrench: {
     body: `<path ${m("tilt", undefined, [12, 12])} d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.3-3.3a5.5 5.5 0 0 1-7.4 7.4l-6.4 6.4a2 2 0 0 1-2.9-2.9l6.4-6.4a5.5 5.5 0 0 1 7.4-7.4z"/>`,
   },
@@ -634,7 +629,6 @@ export const agentIcons = defineIconFamily<AgentGlyph>({
     "push-pin": "pin",
     "bookmark-add": "bookmark-plus",
     "drag-indicator": "grip-vertical",
-    "ads-click": "mouse-pointer-click",
     build: "wrench",
     bolt: "zap",
     // text & code
