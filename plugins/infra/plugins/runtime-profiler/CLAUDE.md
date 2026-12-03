@@ -171,8 +171,10 @@ same 600 ms and finished within a few ms of each other.
   await p` is the culprit with a leaf in flight), and the recorder's own call
   sites see only some turns. Without that signal, charging the ancestors
   would let a culprit hide its own block, which is worse than the
-  over-count. Thread CPU time does not help: it is per thread, not per
-  context.
+  over-count. Thread CPU time alone does not help: it is per thread, not
+  per context. The run-time cap's turn ledger (below) is what takes a
+  victim's queue time off, on the entry's own time rather than as an
+  `event-loop` charge.
 
 ### Positioned wait bands (`WaitBand`)
 
@@ -339,77 +341,108 @@ inside macOS's fseventsd while our FSEvents thread sat idle, was 930 of
 the `push <key>` that did it.
 
 **What remains is not all CPU.** Own time is the span's code, its leaves
-(queries: its work) and awaits nothing meters. It also includes the time its
-continuations sat behind other ops' turns on a busy event loop: no
-per-context turn signal exists to tell those apart (see *Event-loop stalls*).
-During a restart replay that part dominates: on main (2026-11-19 16:01),
-`prototypes.list`'s ~1 s of gaps against ~0.1–0.2 s of its own code (thread
-ledger), on a thread busy ~9 s of that minute.
+(queries: its work) and awaits nothing meters. Time its continuations sat
+behind other ops' turns on a busy event loop used to land there too: on main
+(2026-11-19 16:01) `prototypes.list`'s ~1 s of gaps against ~0.1–0.2 s of its
+own code, on a thread busy ~9 s of that minute. The run-time cap's turn
+ledger (below) now takes that off, as unattributed wait.
 
-### Run-time cap — unattributed wait (`installThreadCpuClock`, `unattributedMs`)
+### Run-time cap — unattributed wait (`installThreadCpuClock`, the turn ledger, `unattributedMs`)
 
-What remains can still be time the op did not run at all: an await nobody
-named a wait for. `bg mail-cache:prefetch` filed 183.7 s "own" of 203.7 s on
-main (2026-12-01, report-1796089614-txchw7) while parked on a hand-rolled
-waiter list; each such report costs an investigation that ends in naming one
-wait at one call site, and the next hand-written await reads as work again.
+What remains can still be time the op did not run at all:
 
-The exact fix — sum the op's own synchronous slices — needs a per-context
-turn signal, which Bun 1.4.5 still lacks (`createHook`'s `before` never fires,
-`executionAsyncId()` is 0, `performance.eventLoopUtilization()` returns
-zeros). What the runtime CAN say is how long the thread ran: an entry reads
-the thread's CPU clock (`packages/thread-cpu-clock`, installed by
-`server/internal/install.ts`; 0.3 µs a read measured on this Mac, the
-package says ~1 µs) as it opens and closes, and is judged on at most
-`ranBoundMs`:
+- **an await nobody named a wait for.** `bg mail-cache:prefetch` filed
+  183.7 s "own" of 203.7 s on main (2026-12-01, report-1796089614-txchw7)
+  while parked on a hand-rolled waiter list;
+- **its continuations queued behind other ops' turns.** During a restart's
+  replay the thread is saturated for ~5–10 s, and every background op open
+  there read as busy as the thread: `bg database:deferred-contract` 14.1 s
+  "own" (report-1795697586-8da8x9), `bg mail-cache:enrich` 4–5.3 s
+  (report-1795999855-nvnatt, ~10 ms per thread after boot), `bg
+  mail-cache:prefetch` 1.1 s at a boot age of 6.5 s, and the live-state
+  no-op cost of `mail-sorting.status` 1.5 s for a ~70 ms query
+  (report-1796253420-rkr87a). In those windows the ops' summed "own" was
+  6.8–13.6 s inside 5.4 s of one thread (main, 2026-12-02 → 12-03).
 
-- the thread's CPU over the entry's whole window — every op's turns, so an
-  upper bound of its own;
-- the registered loop stalls in its window (a blocking syscall burns no CPU;
-  a block that just ended is registered first, `noteLoopObserved`);
-- the work it awaited off the thread that stays its own time, summed on the
-  entry that awaited it (`offThreadMs`): every file call (timed-fs's meter,
-  under its 100 ms floor too — 500 cold 30 ms reads are 15 s of the op's
-  work), every `io` wait (a child process, a worker) and every plain leaf
-  span (a query — the database's time).
+Each such report costs an investigation that ends with "it was not
+running". The exact fix — sum the op's own synchronous slices — needs a
+per-context turn signal, which Bun 1.4.5 still lacks (`createHook`'s
+`before` never fires, `executionAsyncId()` is 0,
+`performance.eventLoopUtilization()` returns zeros). What the recorder CAN
+see is its own calls, and the thread's CPU clock (`packages/thread-cpu-clock`,
+installed by `server/internal/install.ts`; 0.3 µs a read on this Mac).
 
-Sums, never unions: an overlap only loosens the bound, where a capped union
-(`TRACK_SPAN_CAP`) would clip it — the unsafe direction for an upper bound. Both own-time numbers
-are capped — `selfMs` (what op-time sums) and `durationMs − excludedMs` (what
-slow-ops judges; `excludedMs` grows by the cut). What the cap took off is
-**unattributed wait**: `SlowSpan.unattributedMs` and
-`Aggregate.unattributedTotalMs`, never a cost. slow-ops shows it as the
+**The turn ledger.** Every recorder touchpoint runs synchronously inside
+some context's turn: an entry opening or closing, a leaf recorded, a wait
+beginning or ending (`beginWait`'s end, a gate's `onQueued` / `onWait`),
+a file call starting or ending (timed-fs's deferred wait), a statement
+issued (`DbClient.query` calls `noteTurn`, so an op's work before its await
+ends a stretch it owns), and a `yieldMacrotask` resuming (`noteTurn`,
+installed as the yield primitive's observer). The loop probe's tick and an
+I/O answer read (`noteLoopObserved`) are NOT touchpoints: a socket
+callback's context is its listener's, not the op the answer is for, so pg's
+parse of a reply stays in the stretch that ends at the statement's span,
+which its issuer owns. The ledger reads the thread CPU clock at each
+and credits the stretch since the previous touchpoint — its CPU, plus the
+registered loop stalls in it (a blocking syscall burns no CPU), never more
+than its wall — in full to BOTH ends' innermost open entries
+(`EntryContext.ranMs`). An entry's opener owns the stretch up to its open,
+the entry the stretch after it; at its close the reverse.
+
+An entry is judged on at most `ranBoundMs` = its `ranMs` plus the work it
+awaited off the thread (`offThreadMs`): every plain leaf (a query), every
+`io` wait (a child process, a worker), every file call (under timed-fs's
+100 ms floor too — 500 cold 30 ms reads are 15 s of the op's work). An
+awaited call is timed until the callback reading its answer, so on a busy
+thread it also holds the time the answer sat unread: it is credited only the
+part of its window the thread was NOT busy (the ledger keeps the thread's
+cumulative busy time at its last 8192 touchpoints; a window older than that
+is measured from the oldest — a larger credit). The database working while
+the thread ran this op's own stretches is already in `ranMs` wall-for-wall.
+
+So a stretch between two OTHER ops' touchpoints — their turns, while this
+op's continuation sat queued — is not this op's, and neither is the part of
+its query's time the thread spent on them. Measured on the recorder's tests:
+an op awaiting a 5 ms query behind ten 100 ms replay loaders reads 20 ms own
+of 1020 ms (1000 ms unattributed), where the whole-window cap it replaced
+read 1020; a 900 ms CPU hog in the same replay keeps its 910.
+
+What the cap takes off is **unattributed wait**: `SlowSpan.unattributedMs`
+and `Aggregate.unattributedTotalMs`, never a cost. slow-ops shows it as the
 `unattributed wait` layer and leads its title with it (`≤150ms own, ≥900ms
 unattributed wait, of 1050ms`); op-time carries `unattributedMsInWindow` and
-titles its trip the same way. The triager reads at once that the op was
-waiting on something nobody named, not working.
+titles its trip the same way. Both own-time numbers are capped — `selfMs`
+(what op-time sums) and `durationMs − excludedMs` (what slow-ops judges;
+`excludedMs` grows by the cut). Two cuts, one per own-time number:
+`unattributedMs` is what came off `durationMs − excludedMs`; `selfMs` is
+capped on its own path (its `busyUnion` already takes every subtree wait
+off), so `selfMs + unattributedMs` rebuilds nothing — read each against its
+own total (`Aggregate.unattributedTotalMs` is the `selfMs` path's cut).
 
-What it never hides is work THIS thread did, or off-thread work a primitive
-meters. Off-thread work nothing meters — Bun's native pool (async zlib,
-`crypto.subtle`, `Bun.password`), a `fetch` no wait names — reads as
-unattributed wait: from this thread it is a wait, and naming it (an `io`
-wait) puts it back in the op's own time. Two smaller holes, both bounded: a
-blocking syscall shorter than the probe can register (≤ ~200 ms each; file
-calls are metered anyway), and stalls past `LOOP_STALL_CAP` (64) for a very
-long entry.
+`EntrySpanOptions.onCost` carries the `selfMs`-path cuts of the entry and
+every entry under it (`EntryCost.unattributedMs`, handed up as each closes;
+each level's cut lies outside the subtree's waits). The resource runtime
+takes it off a recompute's `ownMs` (`RecomputeCost.unattributedMs`), so the
+live-state no-op detector judges what the recompute ran and names the rest
+(`… unattributed wait, not counted`). Not capped: the open spans of a flight
+window (`captureFlightWindow` — an entry still running has no closing read).
 
-Two cuts, one per own-time number: `unattributedMs` is what came off
-`durationMs − excludedMs`; `selfMs` is capped on its own path (its
-`busyUnion` already takes every subtree wait off), so `selfMs +
-unattributedMs` rebuilds nothing — read each against its own total
-(`Aggregate.unattributedTotalMs` is the `selfMs` path's cut). Not capped:
-`EntrySpanOptions.onCost` (its cost is wall, waits and io, unchanged) and
-the open spans of a flight window (`captureFlightWindow` — an entry still
-running has no closing CPU read).
-
-It does not clear every false "own" report:
-when the thread is busy with other ops, the bound is loose (a parked op on a
-thread 40% busy still reads 40% of its wall as possibly own), and loop
-queueing (a continuation queued behind other ops' turns) stays inside it —
-the thread WAS running then. No clock installed (the web, a platform without
-one, a bare test): nothing is capped, never read as "did not run". The exact
-answer remains per-code CPU from the stack sampler (`infra/stack-sampler`,
-main only), see `research/2026-12-01-infra-own-time-is-run-time.md`.
+**What it can miss — a turn that touches nothing.** A continuation that
+resumed from an await nobody meters and awaits another before any recorder
+call (a `for await` over a stream, a hand-written `setImmediate` chain) is
+invisible to the ledger: its stretch is credited to the owners of the touchpoints around
+it — when either is an open entry's; between two touchpoints made outside
+any entry it is no op's (context-less code) — and one long such turn also registers as a loop stall, which
+debug/stall-monitor files with the stacks that name it. Time-sliced loops
+yield through `yieldMacrotask`, whose resume is a touchpoint. Off-thread
+work nothing meters — Bun's native pool (async zlib, `crypto.subtle`,
+`Bun.password`), a `fetch` no wait names — reads as unattributed wait: from
+this thread it is a wait, and naming it (an `io` wait) puts it back in the
+op's own time. No clock installed (the web, a platform without one, a bare
+test): nothing is capped, never read as "did not run". Per-code CPU from the
+stack sampler (`infra/stack-sampler`, main only) remains the exact answer for
+cost; see `research/2026-12-01-infra-own-time-is-run-time.md` (the
+whole-window cap, 2026-12-01) and its 2026-12-03 addendum (the ledger).
 
 The gate's busy stretch is a different measurement (`GateBusyWait`, `busy`
 set): the positions of independent ops' leftover waits (`QueueTally.spans`,
@@ -850,6 +883,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `markWait`
     - `noteLoopObserved`
     - `noteLoopTurn`
+    - `noteTurn`
     - `onSlowSpan`
     - `onSlowWait`
     - `profilerNowMs`

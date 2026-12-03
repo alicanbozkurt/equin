@@ -57,6 +57,7 @@ interface Bucket {
   noopOwnMs: number;
   noopIoMs: number;
   noopWaitMs: number;
+  noopUnattributedMs: number;
   noopUnmeasured: number;
   /** Measured no-ops per tuple (canonical params key), at most MAX_TUPLES_PER_BUCKET. */
   tuples: Map<string, TupleNoops>;
@@ -69,6 +70,8 @@ export interface PushCost {
   ownMs: number;
   waitMs: number;
   ioMs: number;
+  /** Time the recompute provably did not run, outside every wait (not in `ownMs`). */
+  unattributedMs: number;
 }
 
 /** One push outcome, as `onResourcePush` hands it. */
@@ -88,6 +91,7 @@ function emptyBucket(sec: number): Bucket {
     noopOwnMs: 0,
     noopIoMs: 0,
     noopWaitMs: 0,
+    noopUnattributedMs: 0,
     noopUnmeasured: 0,
     tuples: new Map(),
     overflowMs: 0,
@@ -151,6 +155,7 @@ export function recordPushAt(key: string, info: PushInfo, nowMs: number): void {
   bucket.noopOwnMs += info.cost.ownMs;
   bucket.noopIoMs += info.cost.ioMs;
   bucket.noopWaitMs += info.cost.waitMs;
+  bucket.noopUnattributedMs += info.cost.unattributedMs;
   const runMs = info.cost.ownMs + info.cost.ioMs;
   const t = bucket.tuples.get(info.tuple);
   if (t) {
@@ -175,6 +180,8 @@ export interface KeySnapshot {
   noopIoMs: number;
   /** Every wait they had (io included), ms. */
   noopWaitMs: number;
+  /** Time they provably did not run, outside every wait — not counted, ms. */
+  noopUnattributedMs: number;
   /** No-ops whose cost the host did not measure (no profiler: a browser host). */
   unmeasuredNoops: number;
   /** `(noopOwnMs + noopIoMs)` per minute of window: what the no-ops measured, contention included. */
@@ -214,6 +221,7 @@ export function snapshotAt(windowSeconds: number, nowMs: number): KeySnapshot[] 
         sum.noopOwnMs += b.noopOwnMs;
         sum.noopIoMs += b.noopIoMs;
         sum.noopWaitMs += b.noopWaitMs;
+        sum.noopUnattributedMs += b.noopUnattributedMs;
         sum.noopUnmeasured += b.noopUnmeasured;
         sum.overflowMs += b.overflowMs;
         for (const [tuple, t] of b.tuples) {
@@ -238,6 +246,7 @@ export function snapshotAt(windowSeconds: number, nowMs: number): KeySnapshot[] 
       noopOwnMs: sum.noopOwnMs,
       noopIoMs: sum.noopIoMs,
       noopWaitMs: sum.noopWaitMs,
+      noopUnattributedMs: sum.noopUnattributedMs,
       unmeasuredNoops: sum.noopUnmeasured,
       measuredMsPerMinute: ((sum.noopOwnMs + sum.noopIoMs) * 60) / win,
       wastedMsPerMinute: (chargedMs * 60) / win,

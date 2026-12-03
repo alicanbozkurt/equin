@@ -45487,6 +45487,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `markWait`
           - `noteLoopObserved`
           - `noteLoopTurn`
+          - `noteTurn`
           - `onSlowSpan`
           - `onSlowWait`
           - `profilerNowMs`
@@ -49608,6 +49609,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/tooling/format`
           - `infra/corpus-index`
           - `infra/jobs/in-process`
+          - `infra/runtime-profiler`
           - `infra/warmup`
           - `network/live/change-feed`
           - `packages/source-digest`
@@ -49620,6 +49622,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `createTimeSlicer`
           - `createTurnQueue`
+          - `installYieldObserver`
           - `yieldMacrotask`
     - **`mime`** — RFC 5322 / 2045 message builder in plain JS, on every host: buildMimeMessage({ from, to, cc, bcc, subject, date, messageId, inReplyTo, references, text, html, attachments }) → the message's bytes — headers folded at 78 columns, non-ASCII words as RFC 2047 encoded-words, addresses with quoted display names, a text/plain (and text/html) body in quoted-printable UTF-8, multipart/alternative and multipart/mixed with base64 attachments (RFC 2231 filenames) — newMessageId(domain), a fresh Message-ID — and its reader: parseMimeMessage(bytes) → the headers (encoded words decoded, address lists parsed, Message-ID / In-Reply-To / References), the first text and HTML bodies decoded from their transfer encoding and charset, and every other leaf part as an attachment (RFC 2231 filenames, Content-ID); decodeEncodedWords / parseAddressList / parseMailbox for headers read elsewhere.
       - Cross-plugin:

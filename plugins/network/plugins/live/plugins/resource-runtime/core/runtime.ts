@@ -2072,13 +2072,18 @@ export interface LoadInfo {
  * child, a file call): work done on the recompute's behalf by another process
  * or the disk. `waitMs` = every wait, `ioMs` included — the rest of it queued
  * on a gate or joined another run already in flight, which costs this
- * recompute nothing of its own. Carried by `onPush`; `null` there when the
- * host measures none (no `wrapOrigin` / no `onCost`: central, a browser host).
+ * recompute nothing of its own. `unattributedMs` = time outside every wait
+ * the host proved the recompute was not running (its continuations sat behind
+ * other turns, or on an await nobody named — runtime-profiler's run-time
+ * cap): no cost of its own either, and not in `ownMs`. Carried by `onPush`;
+ * `null` there when the host measures none (no `wrapOrigin` / no `onCost`:
+ * central, a browser host).
  */
 export interface RecomputeCost {
   ownMs: number;
   waitMs: number;
   ioMs: number;
+  unattributedMs: number;
 }
 
 /** What a host's `wrapOrigin` hands `onCost` as one origin closes. */
@@ -2086,6 +2091,7 @@ export interface OriginCost {
   wallMs: number;
   waitMs: number;
   ioMs: number;
+  unattributedMs: number;
 }
 
 /**
@@ -3976,17 +3982,25 @@ export function createResourceRuntime(
     wallMs: number;
     waitMs: number;
     ioMs: number;
+    unattributedMs: number;
     measured: boolean;
   }
   function newRecomputeMeter(): RecomputeMeter {
-    return { wallMs: 0, waitMs: 0, ioMs: 0, measured: false };
+    return {
+      wallMs: 0,
+      waitMs: 0,
+      ioMs: 0,
+      unattributedMs: 0,
+      measured: false,
+    };
   }
   function recomputeCost(m: RecomputeMeter): RecomputeCost | null {
     if (!m.measured) return null;
     return {
-      ownMs: Math.max(0, m.wallMs - m.waitMs),
+      ownMs: Math.max(0, m.wallMs - m.waitMs - m.unattributedMs),
       waitMs: m.waitMs,
       ioMs: m.ioMs,
+      unattributedMs: m.unattributedMs,
     };
   }
   // A drain's `push` origin, metered into its recompute's `meter`.
@@ -4000,6 +4014,7 @@ export function createResourceRuntime(
       meter.wallMs += c.wallMs;
       meter.waitMs += c.waitMs;
       meter.ioMs += c.ioMs;
+      meter.unattributedMs += c.unattributedMs;
       meter.measured = true;
     });
   }

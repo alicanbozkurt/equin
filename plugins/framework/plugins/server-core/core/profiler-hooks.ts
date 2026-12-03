@@ -77,6 +77,7 @@ export interface ProfilerEntryCost {
   wallMs: number;
   waitMs: number;
   ioMs: number;
+  unattributedMs: number;
 }
 
 /** The profiler's `EntrySpanOptions`, seen through the seam (the part server-core uses). */

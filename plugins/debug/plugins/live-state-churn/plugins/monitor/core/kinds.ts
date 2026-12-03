@@ -33,6 +33,8 @@ export const LiveStateNoopPayloadSchema = z.object({
   wastedIoMs: z.number().optional(),
   /** Every wait over the window (io included) — queued on a gate or joined another run beyond the io; not judged, ms. */
   wastedWaitMs: z.number().optional(),
+  /** Time outside every wait they provably did not run (behind other ops' turns, or on an await nobody named); not judged, ms. Absent when none, and on reports filed before 2026-12-03. */
+  wastedUnattributedMs: z.number().optional(),
 });
 export type LiveStateNoopPayload = z.infer<typeof LiveStateNoopPayloadSchema>;
 
@@ -45,6 +47,8 @@ export function describeNoopWaste(d: LiveStateNoopPayload): string {
   let detail = `over ${d.windowSeconds}s measured: ${parts.join(", ")}`;
   const other = (d.wastedWaitMs ?? 0) - (d.wastedIoMs ?? 0);
   if (other >= 1) detail += `; ${ms(other)} queued/joined, not counted`;
+  if ((d.wastedUnattributedMs ?? 0) >= 1)
+    detail += `; ${ms(d.wastedUnattributedMs)} unattributed wait, not counted`;
   if (d.measuredMsPerMinute !== undefined) {
     const contention = d.measuredMsPerMinute - d.wastedMsPerMinute;
     if (contention >= 1)

@@ -28,6 +28,7 @@ import {
   installBootHookScopeRuntime,
   installLoaderReadSetSink,
   installThreadCpuClock,
+  noteTurn,
   recordEntrySpan,
   runTracked,
   runBootHook,
@@ -52,6 +53,7 @@ import {
 } from "../../core";
 import { readThreadCpu } from "@plugins/packages/plugins/thread-cpu-clock/core";
 import { installInflightJoinMeter } from "@plugins/packages/plugins/inflight/core";
+import { installYieldObserver } from "@plugins/packages/plugins/macrotask-yield/core";
 import { installKeyedMutexWaitMeter } from "@plugins/packages/plugins/keyed-mutex/core";
 import {
   installLeaseContextRuntime,
@@ -80,6 +82,12 @@ if (readThreadCpu().supported)
       throw new Error("thread-cpu-clock: the clock stopped being supported");
     return r.ms;
   });
+
+// A time-sliced loop resumes from `yieldMacrotask` and may make no other
+// recorder call before its next yield: each resume is a touchpoint of the
+// turn ledger (recorder "The turn ledger"), so its slices are credited to its
+// own op, not to whoever touched before and after them.
+installYieldObserver(noteTurn);
 
 // A file call past timed-fs's floor is the disk's time, not the caller's: it is
 // an `io` wait on its layer (`fs-read` / `fs-readdir` / `fs-stat` / `fs-glob`),

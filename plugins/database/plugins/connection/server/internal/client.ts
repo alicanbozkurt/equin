@@ -4,6 +4,7 @@ import { Client, Pool, type ClientBase, type ClientConfig } from "pg";
 import {
   currentEntryLabel,
   noteLoopObserved,
+  noteTurn,
   recordSpan,
 } from "@plugins/infra/plugins/runtime-profiler/core";
 import { hasRuntimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
@@ -228,7 +229,9 @@ export class DbClient extends Client {
     // block of the event loop, registers that block before its statement's
     // span is recorded: the statement is charged it as an `event-loop` wait,
     // whichever phase of the loop the block ran in (runtime-profiler, "Event-
-    // loop stalls"). One clock read and a compare per chunk.
+    // loop stalls"). One clock read and a compare per chunk; no touchpoint of
+    // the turn ledger, so pg's parse of the chunk stays with the stretch that
+    // ends at the statement's span — the op that issued it.
     //
     // It also counts the chunks (`receivedSoFar`): each socket read is one
     // turn of the event loop, and over a Unix socket a reply arrives in reads
@@ -381,6 +384,10 @@ export class DbClient extends Client {
 
   // biome-ignore lint/suspicious/noExplicitAny: pg's overloaded query signature.
   override query(...args: any[]): any {
+    // The caller's turn up to issuing this statement is its own work: a
+    // touchpoint of the profiler's turn ledger (runtime-profiler, "Run-time
+    // cap"), so the work before an await is credited to the op that did it.
+    noteTurn();
     if (this.#poolAssigning) {
       // `beginCheckout()` ran (pg-pool's `acquire`) but pg-pool handed the
       // client out without assigning that checkout's `release` first. Then the

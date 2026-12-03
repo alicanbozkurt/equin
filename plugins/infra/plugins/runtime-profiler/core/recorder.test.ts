@@ -30,6 +30,7 @@ import {
   installThreadCpuClock,
   noteLoopObserved,
   noteLoopTurn,
+  noteTurn,
   onSlowSpan,
   onSlowWait,
   readGateGauges,
@@ -324,6 +325,143 @@ describe("run-time cap — own time never exceeds what the thread ran", () => {
     expect(span.durationMs).toBe(300);
     expect(span.unattributedMs).toBeUndefined();
     expect(span.selfMs).toBe(300);
+  });
+
+  // The restart-replay shape (report-1795999855-nvnatt, main 2026-12-03): a
+  // background op awaits its query while the thread runs other ops' turns —
+  // here ten 100 ms replay loaders, each touching only at its own open and
+  // close. The answer is read after them, so the query "took" 1005 ms.
+  async function replayAround(
+    label: string,
+    ownSliceMs: number,
+  ): Promise<SlowSpan> {
+    const seen = captureSlow();
+    const answer = deferred();
+    const run = recordEntrySpan("bg", label, async () => {
+      cpu += ownSliceMs; // its own slice, then it issues the query
+      fakeNow += ownSliceMs;
+      await answer.promise;
+      // The database answered within 5 ms; the rest the answer sat unread.
+      recordSpan("db", "select", 1000 + 5);
+      cpu += 5;
+      fakeNow += 5;
+    });
+    fakeNow += 5; // the database working, the thread idle
+    for (let i = 0; i < 10; i++)
+      await recordEntrySpan("loader", `replay-${i}`, () => {
+        cpu += 100;
+        fakeNow += 100;
+      });
+    answer.resolve();
+    await run;
+    return seen.find((s) => s.label === label)!;
+  }
+
+  test("an op is never credited other ops' turns while it waits on its query", async () => {
+    const span = await replayAround("enrich", 10);
+    expect(span.durationMs).toBe(1020);
+    // Its slice (10) and its last stretch (5), plus the query's idle 5 ms:
+    // the 1000 ms of replay turns are not its own, as stretch or as query.
+    expect(span.durationMs - span.excludedMs).toBe(20);
+    expect(span.unattributedMs).toBe(1000);
+    // Each replay loader keeps its whole 100 ms.
+    expect(agg("loader", "replay-3").selfTotalMs).toBe(100);
+  });
+
+  test("a CPU hog among the replay keeps its own time", async () => {
+    const span = await replayAround("hog", 900);
+    expect(span.durationMs).toBe(1910);
+    expect(span.durationMs - span.excludedMs).toBe(910);
+  });
+
+  test("a time-sliced loop is credited its slices through macrotask yields", async () => {
+    // Its slices run between other ops' touchpoints and make no recorder
+    // call: the resume (`noteTurn`, installed as yieldMacrotask's observer)
+    // is what ties each slice to it.
+    const seen = captureSlow();
+    const gates = Array.from({ length: 3 }, () => deferred());
+    const run = recordEntrySpan("bg", "sliced", async () => {
+      for (const g of gates) {
+        await g.promise;
+        noteTurn();
+        cpu += 50;
+        fakeNow += 50;
+      }
+    });
+    for (const g of gates) {
+      await recordEntrySpan("loader", "other", () => {
+        cpu += 100;
+        fakeNow += 100;
+      });
+      g.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    await run;
+    const span = seen.find((s) => s.label === "sliced")!;
+    expect(span.durationMs).toBe(450);
+    expect(span.durationMs - span.excludedMs).toBe(150);
+  });
+
+  test("work before a statement's issue is credited to the op that issues it", async () => {
+    // A joiner resumes after another op touched last (a shared flight's
+    // joiners ending their waits in turn), works, then issues a query: the
+    // issue (`DbClient.query` → `noteTurn`) closes the stretch it owns.
+    const seen = captureSlow();
+    const go = deferred();
+    const answer = deferred();
+    const run = recordEntrySpan("bg", "joiner", async () => {
+      await go.promise;
+      cpu += 200; // its heavy sync work, after another op's touchpoint
+      fakeNow += 200;
+      noteTurn(); // the statement's issue
+      await answer.promise;
+      recordSpan("db", "select", 300);
+    });
+    await recordEntrySpan("loader", "other", () => undefined); // last toucher
+    go.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await recordEntrySpan("loader", "after", () => {
+      cpu += 100;
+      fakeNow += 100;
+    });
+    answer.resolve();
+    await run;
+    const span = seen.find((s) => s.label === "joiner")!;
+    expect(span.durationMs).toBe(300);
+    // Its 200 ms of work; the 100 ms loader ran while its query was out.
+    expect(span.durationMs - span.excludedMs).toBe(200);
+  });
+
+  test("a run's cost hands up the cuts of every entry under it", async () => {
+    // The live-state no-op detector's input (report-1796253420-rkr87a,
+    // `mail-sorting.status` "1497 ms/min" of a ~70 ms query): a push origin
+    // whose loader waited out a replay's turns.
+    const costs: EntryCost[] = [];
+    const answer = deferred();
+    const run = recordEntrySpan(
+      "push",
+      "status",
+      () =>
+        recordEntrySpan("loader", "status", async () => {
+          cpu += 10;
+          fakeNow += 10;
+          await answer.promise;
+        }),
+      undefined,
+      undefined,
+      { onCost: (c) => costs.push(c) },
+    );
+    await recordEntrySpan("loader", "replay", () => {
+      cpu += 500;
+      fakeNow += 500;
+    });
+    answer.resolve();
+    await run;
+    expect(costs).toEqual([
+      { wallMs: 510, waitMs: 0, ioMs: 0, unattributedMs: 500 },
+    ]);
   });
 
   test("without a thread CPU clock nothing is capped", async () => {
@@ -1569,8 +1707,8 @@ describe("joins — a delivery is not judged on its run's join waits", () => {
       { onCost },
     );
     expect(costs).toEqual([
-      { wallMs: 1000, waitMs: 500, ioMs: 400 },
-      { wallMs: 50, waitMs: 0, ioMs: 0 },
+      { wallMs: 1000, waitMs: 500, ioMs: 400, unattributedMs: 0 },
+      { wallMs: 50, waitMs: 0, ioMs: 0, unattributedMs: 0 },
     ]);
     // The same io union is summed on the label's aggregate, beside its wait.
     const agg = getRuntimeProfile().aggregates.loader.find(

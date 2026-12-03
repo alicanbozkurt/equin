@@ -27,6 +27,26 @@ interface YieldGlobals {
  * `createTurnQueue()`.
  */
 export function yieldMacrotask(): Promise<void> {
+  const observe = onResume;
+  if (!observe) return nextMacrotask();
+  return nextMacrotask().then(observe);
+}
+
+let onResume: (() => void) | undefined;
+
+/**
+ * Observe every `yieldMacrotask` caller resuming: `fn` runs in the caller's
+ * async context, first thing on its new turn. The server's runtime profiler
+ * installs its turn ledger's `noteTurn` here (runtime-profiler, "The turn
+ * ledger"), so a time-sliced loop that makes no other recorder call is still
+ * credited its own slices — without this primitive depending on a profiler.
+ * One observer; `undefined` uninstalls.
+ */
+export function installYieldObserver(fn: (() => void) | undefined): void {
+  onResume = fn;
+}
+
+function nextMacrotask(): Promise<void> {
   const { scheduler, setImmediate: immediate } = globalThis as YieldGlobals;
   if (scheduler?.yield) return scheduler.yield();
   if (immediate) {

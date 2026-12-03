@@ -20,6 +20,7 @@ function snap(o: Partial<KeySnapshot>): KeySnapshot {
     noopOwnMs: 0,
     noopIoMs: 0,
     noopWaitMs: 0,
+    noopUnattributedMs: 0,
     unmeasuredNoops: 0,
     measuredMsPerMinute: 0,
     wastedMsPerMinute: 0,

@@ -30,6 +30,9 @@ export function noopReportData(
     wastedOwnMs: s.noopOwnMs,
     wastedIoMs: s.noopIoMs,
     wastedWaitMs: s.noopWaitMs,
+    ...(s.noopUnattributedMs >= 1 && {
+      wastedUnattributedMs: s.noopUnattributedMs,
+    }),
   };
 }
 

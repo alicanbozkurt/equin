@@ -16,7 +16,13 @@ when a resource's no-op recomputes **waste material work** — own work (the
 server thread and the database answering it) plus the git / file io they waited
 on, per minute, at or over `wastedMsPerMinuteThreshold` (default 1000 ms/min ≈
 1.7% of a core). Time queued on a gate or joined to another run in flight is
-reported but not counted: it costs the recompute nothing of its own. A no-op
+reported but not counted: it costs the recompute nothing of its own. Nor is
+time outside every wait that the profiler proved the recompute did not run
+(`RecomputeCost.unattributedMs`, runtime-profiler's run-time cap: its
+continuations behind other ops' turns, an await nobody named), reported as
+`… unattributed wait, not counted`. Before (2026-12-02), `mail-sorting.status`
+filed 1.5 s/min of "own" work for one ~70 ms query run in a restart's replay
+(report-1796253420-rkr87a). A no-op
 whose cost the host did not measure (no profiler: a browser host) is never
 judged. The report states the waste next to the rate (`describeNoopWaste`, in
 its message, task and Debug → Reports row).

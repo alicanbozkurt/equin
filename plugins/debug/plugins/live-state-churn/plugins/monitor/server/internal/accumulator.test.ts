@@ -7,7 +7,7 @@ import {
 
 // A tasks.tree.v2:groups-like recompute, as measured on main (2026-11-14):
 // ~3 ms of own work, no io, a sliver of gate wait.
-const CHEAP = { ownMs: 3, waitMs: 0.2, ioMs: 0 };
+const CHEAP = { ownMs: 3, waitMs: 0.2, ioMs: 0, unattributedMs: 0 };
 
 beforeEach(() => {
   _resetForTest();
@@ -138,7 +138,7 @@ describe("accumulator", () => {
   it("an expensive no-op recompute counts at a low rate, io included, queue/join waits not", () => {
     const start = 6_000_000_000_000;
     // Two no-ops in a minute, each 400 ms own + 900 ms of git io inside 1500 ms of waits.
-    const cost = { ownMs: 400, waitMs: 1500, ioMs: 900 };
+    const cost = { ownMs: 400, waitMs: 1500, ioMs: 900, unattributedMs: 0 };
     recordPushAt(
       "costly",
       { tuple: "{}", subscribers: 1, changed: false, cost },
@@ -172,7 +172,7 @@ describe("accumulator", () => {
         tuple: "{}",
         subscribers: 1,
         changed: false,
-        cost: { ownMs: 100, waitMs: 0, ioMs: 0 },
+        cost: { ownMs: 100, waitMs: 0, ioMs: 0, unattributedMs: 0 },
       },
       start,
     );
@@ -207,7 +207,7 @@ describe("accumulator", () => {
             tuple: '{"limit":"100"}',
             subscribers: 2,
             changed: false,
-            cost: { ownMs, waitMs: 12, ioMs: 0 },
+            cost: { ownMs, waitMs: 12, ioMs: 0, unattributedMs: 0 },
           },
           start + i * 600,
         );
@@ -228,7 +228,12 @@ describe("accumulator", () => {
             tuple: "{}",
             subscribers: 4,
             changed: false,
-            cost: { ownMs: i === 7 ? 130 : 130 + i * 70, waitMs: 0, ioMs: 0 },
+            cost: {
+              ownMs: i === 7 ? 130 : 130 + i * 70,
+              waitMs: 0,
+              ioMs: 0,
+              unattributedMs: 0,
+            },
           },
           start + i * 3000,
         );
@@ -249,7 +254,7 @@ describe("accumulator", () => {
             tuple: "{}",
             subscribers: 1,
             changed: false,
-            cost: { ownMs, waitMs: ioMs, ioMs },
+            cost: { ownMs, waitMs: ioMs, ioMs, unattributedMs: 0 },
           },
           start,
         );
@@ -266,7 +271,7 @@ describe("accumulator", () => {
             tuple: "a",
             subscribers: 1,
             changed: false,
-            cost: { ownMs: 2, waitMs: 0, ioMs: 0 },
+            cost: { ownMs: 2, waitMs: 0, ioMs: 0, unattributedMs: 0 },
           },
           start + i * 1000,
         );
@@ -276,7 +281,7 @@ describe("accumulator", () => {
             tuple: "b",
             subscribers: 1,
             changed: false,
-            cost: { ownMs: 300, waitMs: 0, ioMs: 0 },
+            cost: { ownMs: 300, waitMs: 0, ioMs: 0, unattributedMs: 0 },
           },
           start + i * 1000,
         );
@@ -294,7 +299,7 @@ describe("accumulator", () => {
           tuple: "{}",
           subscribers: 1,
           changed: false,
-          cost: { ownMs: 40, waitMs: 0, ioMs: 0 },
+          cost: { ownMs: 40, waitMs: 0, ioMs: 0, unattributedMs: 0 },
         },
         start,
       );
@@ -304,7 +309,7 @@ describe("accumulator", () => {
           tuple: "{}",
           subscribers: 1,
           changed: false,
-          cost: { ownMs: 4, waitMs: 0, ioMs: 0 },
+          cost: { ownMs: 4, waitMs: 0, ioMs: 0, unattributedMs: 0 },
         },
         start + 20_000,
       );
@@ -314,7 +319,7 @@ describe("accumulator", () => {
           tuple: "{}",
           subscribers: 1,
           changed: false,
-          cost: { ownMs: 40, waitMs: 0, ioMs: 0 },
+          cost: { ownMs: 40, waitMs: 0, ioMs: 0, unattributedMs: 0 },
         },
         start + 40_000,
       );
@@ -332,7 +337,7 @@ describe("accumulator", () => {
             tuple: `t${t}`,
             subscribers: 1,
             changed: false,
-            cost: { ownMs: 10, waitMs: 0, ioMs: 0 },
+            cost: { ownMs: 10, waitMs: 0, ioMs: 0, unattributedMs: 0 },
           },
           start,
         );

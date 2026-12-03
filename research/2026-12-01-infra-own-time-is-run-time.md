@@ -117,3 +117,47 @@ C is the principled end state for cost, but it's a redesign of op-time, not this
 - Before/after: no history holds per-op CPU or silence, so it can't be replayed. Add
   `unattributedTotalMs` to aggregates. After main rebuilds, compare `get_runtime_profile` judged own vs
   wall-minus-named over an hour, and count op-time / slow-op reports filed in the 24 h before vs after.
+
+## Addendum 2026-12-03: the whole-window cap did not clear restart replays — a turn ledger does
+
+Task filed by the Performance and responsiveness supervisor (not the user).
+
+B shipped (the cap = the thread's CPU over the op's window). In the two days after, four false
+"own" reports each cost an investigation, all the same shape: a background op open during a
+restart's replay, when the thread is saturated for ~5–10 s, so the whole-window bound equals the
+wall:
+
+| Report | Reported own | Real cost |
+|---|---|---|
+| report-1795697586-8da8x9 `bg database:deferred-contract` | 14.1 s | 0.3 s (+ a lock wait, now named) |
+| report-1796253420-rkr87a `mail-sorting.status` (live-state-noop) | 1.5 s/min | ~70 ms query |
+| report-1795999855-nvnatt `bg mail-cache:enrich` | 4.0–5.3 s | ~10 ms per thread after boot |
+| `bg mail-cache:prefetch` | 1.1 s | (boot age 6.5 s) |
+
+Over the 7 days to 2026-12-03, 54 of the 106 background (`bg` / `job`) slow-op occurrences main
+kept in its reports' `recent` lists ran at least half their wall inside a restart's busy window
+(process start → replay settled + 10 s, boot journal), 12 more partly.
+
+### What changed: credit stretches between the recorder's own calls
+
+No per-context turn signal exists, but every recorder touchpoint (entry open/close, leaf, wait
+begin/end, file call, `yieldMacrotask` resume, the loop probe, an I/O answer read) runs inside
+some context's turn. The thread time (CPU + registered stalls) between two consecutive
+touchpoints is credited to both ends' innermost open entries. An op is bounded by the stretches
+next to its own touchpoints plus its awaited off-thread work — each awaited call only for the
+part of its window the thread was idle (its answer sitting unread behind other turns is not the
+database's time). Other ops' turns while it waited are unattributed wait. The live-state cost
+path (`onCost`) carries the same cut.
+
+Trade against rule ii: a turn that makes no recorder call at all (resumed from an unmetered
+await, awaits another before touching) is credited to its neighbours' owners instead of its own
+(to nobody when both neighbours are context-less), and a long one registers as a loop stall with
+stacks. Touchpoints sit where an op's own work ends: a statement's issue (`DbClient.query`) as
+well as its span, so work before an await is credited to the op that awaits. Socket chunks and
+the loop probe are deliberately not touchpoints (their context is no op's; pg's parse stays with
+the statement's issuer). Option A's 400 ms silence margin is not needed: the ledger is exact
+at its touchpoints.
+
+Related, not covered: browser-side updates counting the restart queue as own time
+(task-1795749528-tl8sx3 — no thread CPU clock in a page); measuring the cap's effect on main
+(task-1796095672-ekwy81) now measures the ledger.

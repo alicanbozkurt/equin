@@ -14,7 +14,12 @@ import { createHarness, tick } from "./test-support";
 import { defineRoutedTable } from "./testing/routed-fixture";
 
 // Every origin "costs" this: 10 ms wall, of which 4 ms waited (1 ms of it io).
-const ORIGIN: OriginCost = { wallMs: 10, waitMs: 4, ioMs: 1 };
+const ORIGIN: OriginCost = {
+  wallMs: 10,
+  waitMs: 4,
+  ioMs: 1,
+  unattributedMs: 0,
+};
 
 interface Push {
   changed: boolean;
@@ -70,7 +75,10 @@ describe("onPush carries the recompute's cost", () => {
     t.rows.feed("U", ["a"]);
     await tick();
     expect(t.pushes).toEqual([
-      { changed: false, cost: { ownMs: 6, waitMs: 4, ioMs: 1 } },
+      {
+        changed: false,
+        cost: { ownMs: 6, waitMs: 4, ioMs: 1, unattributedMs: 0 },
+      },
     ]);
   });
 
@@ -81,7 +89,10 @@ describe("onPush carries the recompute's cost", () => {
     t.rows.feed("I", ["c"]);
     await tick();
     expect(t.pushes).toEqual([
-      { changed: true, cost: { ownMs: 12, waitMs: 8, ioMs: 2 } },
+      {
+        changed: true,
+        cost: { ownMs: 12, waitMs: 8, ioMs: 2, unattributedMs: 0 },
+      },
     ]);
   });
 
@@ -91,7 +102,10 @@ describe("onPush carries the recompute's cost", () => {
     t.rows.feed("U", null);
     await tick();
     expect(t.pushes).toEqual([
-      { changed: false, cost: { ownMs: 6, waitMs: 4, ioMs: 1 } },
+      {
+        changed: false,
+        cost: { ownMs: 6, waitMs: 4, ioMs: 1, unattributedMs: 0 },
+      },
     ]);
   });
 
@@ -123,7 +137,10 @@ describe("onPush carries the recompute's cost", () => {
     r.notify();
     await tick();
     expect(pushes).toEqual([
-      { changed: false, cost: { ownMs: 6, waitMs: 4, ioMs: 1 } },
+      {
+        changed: false,
+        cost: { ownMs: 6, waitMs: 4, ioMs: 1, unattributedMs: 0 },
+      },
     ]);
   });
 

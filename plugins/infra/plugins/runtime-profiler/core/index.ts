@@ -27,6 +27,7 @@ export {
   installBootHookScopeRuntime,
   profilerNowMs,
   installThreadCpuClock,
+  noteTurn,
   getSelfMeter,
   getRuntimeProfile,
   resetRuntimeProfile,

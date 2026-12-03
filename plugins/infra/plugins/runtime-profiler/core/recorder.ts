@@ -82,10 +82,9 @@ import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core"
 //
 // What is left is the span's own code, its leaves (queries — its work), and
 // awaits nothing meters. Time its continuations sat behind OTHER ops' turns
-// on a busy event loop lands there too: the runtime gives no per-context turn
-// signal (Bun 1.4.4: `async_hooks` `init` / `before` never fire), so no part
-// of it can be told from the op's own synchronous work — see the CLAUDE.md
-// § Event-loop stalls.
+// on a busy event loop would land there too: the runtime gives no per-context
+// turn signal (Bun 1.4.4: `async_hooks` `init` / `before` never fire). The
+// run-time cap's turn ledger (below) takes it off.
 //
 // ## Run-time cap: own time never exceeds what the thread ran
 //
@@ -93,20 +92,22 @@ import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core"
 // nobody named (a hand-rolled waiter list: `bg mail-cache:prefetch` filed
 // 183.7 s "own" of 203.7 s parked on one, main 2026-12-01). The runtime
 // cannot say which op ran when (Bun 1.4.5: still no turn signal,
-// `eventLoopUtilization` all zeros), but it can bound it: an op cannot have
-// run longer than its thread did. So an entry reads the thread's CPU clock
-// (`installThreadCpuClock`, the server installs packages/thread-cpu-clock) as
-// it opens and closes, and its own time is capped at `ranBoundMs` — that CPU,
-// plus registered loop stalls (a blocking syscall) and the work it awaited
-// off the thread that stays its own (`offThreadMs`: every file call, under
-// timed-fs's floor too, every `io` wait, every query). What the cap takes off
-// is UNATTRIBUTED WAIT (`SlowSpan.unattributedMs`,
-// `Aggregate.unattributedTotalMs`): shown as a layer, never a cost. The CPU
-// is every op's on the thread, so the cap never hides what this THREAD ran;
-// off-thread work nothing meters (Bun's native pool — async zlib,
-// `crypto.subtle` —, an unmetered fetch) reads as unattributed wait, which is
-// what it is from this thread: name it to have it judged. No clock installed
-// (the web, a bare test): no cap.
+// `eventLoopUtilization` all zeros), but it can bound it from its own calls:
+// the turn ledger credits each op the thread time (CPU, plus registered loop
+// stalls) of every stretch next to one of its own touchpoints (`ranMs`), so
+// other ops' turns while it sat queued are not its own. Its own time is capped
+// at `ranBoundMs` — that, plus the work it awaited off the thread that stays
+// its own (`offThreadMs`: every file call, under timed-fs's floor too, every
+// `io` wait, every query — each only for the part of its window the thread
+// was idle). What the cap takes off is UNATTRIBUTED WAIT
+// (`SlowSpan.unattributedMs`, `Aggregate.unattributedTotalMs`,
+// `EntryCost.unattributedMs`): shown as a layer, never a cost. Every stretch
+// is credited to an op beside it, so the cap never hides what this THREAD ran
+// (see "The turn ledger" for the one turn it cannot place); off-thread work
+// nothing meters (Bun's native pool — async zlib, `crypto.subtle` —, an
+// unmetered fetch) reads as unattributed wait, which is what it is from this
+// thread: name it to have it judged. No clock installed (the web, a bare
+// test): no cap.
 //
 // ## Claims: one slow op, filed once
 //
@@ -426,12 +427,18 @@ export interface EntrySpanOptions {
  * alone (≤ `waitMs`). So `wallMs − waitMs` is the run's own work (its thread
  * and the database answering it), `ioMs` the git / file work it waited on, and
  * `waitMs − ioMs` the time it queued on a gate or joined another run — no
- * cost of its own.
+ * cost of its own. `unattributedMs` is what the run-time cap took off the
+ * own time of the entry and every entry under it (each level's cut is outside
+ * the subtree's waits, so the sum is too): time the run provably did not
+ * run, as its continuations sat behind other ops' turns or on an await
+ * nobody named — no cost of its own either. So its own work is
+ * `wallMs − waitMs − unattributedMs`.
  */
 export interface EntryCost {
   wallMs: number;
   waitMs: number;
   ioMs: number;
+  unattributedMs: number;
 }
 
 /**
@@ -646,6 +653,144 @@ let readThreadCpuMs: (() => number) | undefined;
  */
 export function installThreadCpuClock(fn: (() => number) | undefined): void {
   readThreadCpuMs = fn;
+  turnCpuMs = undefined;
+  turnOwner = undefined;
+  turnRingCount = 0;
+  threadBusyMs = 0;
+}
+
+// --- The turn ledger: which op the thread ran for ---
+//
+// The runtime has no per-context turn signal (Bun 1.4.5: `async_hooks`'
+// `before` never fires, `executionAsyncId()` is 0), so the recorder cannot
+// see when an op's continuation starts or ends. It CAN see its own calls:
+// every touchpoint — an entry opening or closing, a leaf recorded, a
+// statement issued, a wait beginning or ending, a file call, a macrotask
+// yield resuming (`noteTurn`) — runs synchronously inside some context's
+// turn. (The loop probe's tick and an I/O answer read are not touchpoints:
+// they run in no op's turn, and a stretch both of whose ends are owned by no
+// open entry is credited to nobody.) So the thread time
+// between two consecutive touchpoints was spent by the code around them: the
+// tail of the turn of the first one's owner, the head of the second's, and
+// anything in between that touched nothing. Each such stretch is credited, in
+// full, to BOTH its ends' innermost open entries (`EntryContext.ranMs`). An
+// op is then judged on the stretches next to its own touchpoints, and a
+// stretch between two OTHER ops' touchpoints — their turns, the time this
+// op's continuation sat queued behind them — is not its own.
+//
+// What this misses is an op's turn that touches nothing at all: it resumed
+// from an await nobody meters and awaited another before any recorder call
+// (a `for await` over a stream). Its time is credited to the neighbouring
+// touchpoints' owners — when either is an open entry; between two context-less
+// touchpoints it is no op's — and a single long one also registers as a loop
+// stall, with the stall monitor's stacks naming it. `yieldMacrotask` touches as it resumes, so a time-sliced
+// loop is covered. Before this ledger the cap was the thread's CPU over the
+// op's whole window: on a thread saturated by a restart's replay every op
+// open there read as busy as the thread (report-1795999855-nvnatt
+// `bg mail-cache:enrich` 4.9 s "own" of 5.4 s, ~10 ms per thread after boot).
+
+// What an op awaited off the thread — a query, a child process, a file call
+// — is timed from its issue to the callback reading its answer, so on a busy
+// thread it also holds the time the answer sat unread behind other turns. The
+// ledger keeps the thread's cumulative busy time (each stretch once) at its
+// recent touchpoints, and an awaited call is credited only the part of its
+// window the thread was NOT busy (`addOffThread`): the database or the disk
+// working while the thread had nothing else to do. Time the thread spent
+// running anything — another op's turns, or this op's own stretches, which
+// `ranMs` already holds — is never also counted as the call's.
+
+// Recent touchpoints, a ring: the profiler clock and the thread's cumulative
+// busy time at each. A window reaching back past the oldest is measured from
+// the oldest — less busy time found, so a larger credit: never under-counts.
+const TURN_RING = 8192;
+const turnRingWall = new Float64Array(TURN_RING);
+const turnRingBusy = new Float64Array(TURN_RING);
+let turnRingCount = 0;
+// The thread's cumulative busy time over every stretch since the first touch.
+let threadBusyMs = 0;
+
+/**
+ * The thread's busy time between `fromMs` and the latest touchpoint, read
+ * from the first touchpoint at or after `fromMs` — a lower bound (the part of
+ * the stretch straddling `fromMs` is left out).
+ */
+function threadBusySince(fromMs: number): number {
+  const n = Math.min(turnRingCount, TURN_RING);
+  if (n === 0) return 0;
+  const newest = (turnRingCount - 1) % TURN_RING;
+  // Oldest index in ring order, then binary search over 0..n-1 (ring offsets).
+  const base = turnRingCount > TURN_RING ? turnRingCount % TURN_RING : 0;
+  let lo = 0;
+  let hi = n - 1;
+  if (turnRingWall[(base + hi) % TURN_RING]! < fromMs) return 0;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (turnRingWall[(base + mid) % TURN_RING]! >= fromMs) hi = mid;
+    else lo = mid + 1;
+  }
+  return turnRingBusy[newest]! - turnRingBusy[(base + lo) % TURN_RING]!;
+}
+
+// The thread CPU clock at the last touchpoint, undefined before the first.
+let turnCpuMs: number | undefined;
+// The profiler clock at the last touchpoint.
+let turnWallMs = 0;
+// Who the code after the last touchpoint belongs to: its innermost open entry.
+let turnOwner: EntryContext | undefined;
+
+/**
+ * A touchpoint: the stretch since the previous one is credited to the
+ * previous one's owner and to `owner` (once when they are the same); from now
+ * on the thread runs for `next`. A no-op without a thread CPU clock.
+ */
+function touchTurn(
+  owner: EntryContext | undefined,
+  next: EntryContext | undefined = owner,
+): void {
+  if (!readThreadCpuMs) return;
+  const cpu = readThreadCpuMs();
+  const t = now();
+  // A block that just ended may not have met the probe yet: register it, or
+  // a blocking syscall (no CPU) in this stretch reads as idle.
+  observeLoopLate(t);
+  if (turnCpuMs !== undefined) {
+    const credit = Math.min(
+      t - turnWallMs,
+      Math.max(0, cpu - turnCpuMs) + loopStallOverlap(turnWallMs, t),
+    );
+    if (credit > 0) {
+      threadBusyMs += credit;
+      const prev = turnOwner;
+      if (prev && !prev.closed && prev.ranMs !== undefined)
+        prev.ranMs += credit;
+      if (owner && owner !== prev && !owner.closed && owner.ranMs !== undefined)
+        owner.ranMs += credit;
+    }
+  }
+  turnCpuMs = cpu;
+  turnWallMs = t;
+  turnOwner = next;
+  const slot = turnRingCount % TURN_RING;
+  turnRingWall[slot] = t;
+  turnRingBusy[slot] = threadBusyMs;
+  turnRingCount++;
+}
+
+/** A touchpoint by whatever is running now (see "The turn ledger"). */
+function touchCurrent(): void {
+  if (!readThreadCpuMs) return;
+  touchTurn(nearestOpen(contextRuntime.current()));
+}
+
+/**
+ * Say "the calling context is running now" to the turn ledger: a turn that
+ * makes no other recorder call (a time-sliced loop resuming from a macrotask
+ * yield) is then credited to its own op, not to whoever touched before and
+ * after it. Cheap: two clock reads; a no-op without a thread CPU clock (the
+ * web).
+ */
+export function noteTurn(): void {
+  touchCurrent();
 }
 
 // --- Interval union ---
@@ -925,10 +1070,19 @@ export interface EntryContext {
    */
   openChildren?: Set<EntryContext>;
   /**
-   * The thread's CPU clock when the entry opened (`installThreadCpuClock`), or
-   * undefined when none is installed: the run-time cap's start.
+   * The thread time credited to this entry by the turn ledger (see `noteTurn`):
+   * the CPU (plus registered loop stalls) of every stretch between two
+   * consecutive recorder touchpoints of which this entry owned one end. 0 at
+   * open when a thread CPU clock is installed; undefined without one (then
+   * nothing is capped).
    */
-  cpuStartMs?: number;
+  ranMs?: number;
+  /**
+   * The run-time cap's cuts (`selfMs`'s) of the entries that closed under
+   * this one, handed up as each closes — `EntryCost.unattributedMs` sums
+   * them with this entry's own. Lazily created.
+   */
+  subtreeUnattributedMs?: number;
   /**
    * The work this entry awaited OFF its thread that stays its own time, as a
    * plain SUM (see `addOffThread`): every file call it made (under timed-fs's
@@ -1956,7 +2110,15 @@ export function noteLoopTurn(
  * probe's first tick has set its cadence and baseline.
  */
 export function noteLoopObserved(): void {
-  const t = now();
+  // Not a touchpoint of the turn ledger: a socket callback's context is its
+  // listener's, not the op the answer is for, and an unowned touchpoint would
+  // leave the parse that follows it to nobody. The parse stays in the stretch
+  // that ends at the statement's span, which its issuer owns.
+  observeLoopLate(now());
+}
+
+// `noteLoopObserved`'s registration alone, at `t`.
+function observeLoopLate(t: number): void {
   const stall = registerLateTurn(t);
   if (!stall) return;
   lastLoopTurn = t;
@@ -1984,7 +2146,7 @@ function registerLateTurn(t: number): LoopStall | null {
  * how long the loop blocked but not when) among the probe's registered ones.
  */
 export function loopStallsSince(fromMs: number): LoopStall[] {
-  noteLoopObserved();
+  observeLoopLate(now());
   const out: LoopStall[] = [];
   for (let i = loopStalls.length - 1; i >= 0; i--) {
     const s = loopStalls[i]!;
@@ -2737,6 +2899,7 @@ export function recordSpan(
 ): void {
   const cur = contextRuntime.current();
   const end = now();
+  touchTurn(nearestOpen(cur));
   // A plain leaf (a query) is the entry's own work done off this thread: the
   // run-time cap counts it (see "Run-time cap"). A latency leaf is a window
   // spent waiting, never work.
@@ -3083,6 +3246,7 @@ function capDetail(detail: SpanDetail | undefined): SpanDetail | undefined {
 export function chargeWait(layer: string, ms: number, kind: WaitKind): void {
   if (profilingDisabled()) return;
   if (suppressionRuntime.suppressed()) return;
+  touchCurrent();
   chargeWaitIn(contextRuntime.current(), layer, ms, kind);
 }
 
@@ -3275,12 +3439,15 @@ export function beginDescribedWait(
   if (profilingDisabled()) return NO_WAIT_END;
   if (suppressionRuntime.suppressed()) return NO_WAIT_END;
   const cur = contextRuntime.current();
+  touchTurn(nearestOpen(cur));
   const startMs = now();
   const unannounce = announceWait(cur, layer, kind, startMs);
   let ended = false;
   return (detail) => {
     if (ended) return;
     ended = true;
+    // Whoever runs the end — the waiter resuming, or the party releasing it.
+    touchCurrent();
     unannounce();
     chargeWaitIn(cur, layer, now() - startMs, kind, detail);
   };
@@ -3330,9 +3497,11 @@ export function beginDeferredWait(
     cur: contextRuntime.current(),
     unannounce: null,
   };
+  touchTurn(nearestOpen(wait.cur));
   deferredWaits.add(wait);
   return () => {
     if (!deferredWaits.delete(wait)) return;
+    touchCurrent();
     wait.unannounce?.();
     const ms = now() - wait.startMs;
     if (ms >= wait.floorMs) chargeWaitIn(wait.cur, layer, ms, wait.kind);
@@ -3405,6 +3574,7 @@ export function gateWaitHooks(
     onQueued: () => {
       if (profilingDisabled()) return NO_WAIT_END;
       if (suppressionRuntime.suppressed()) return NO_WAIT_END;
+      touchCurrent();
       return announceWait(contextRuntime.current(), layer, kind, now());
     },
     onWait: (ms) => chargeWait(layer, ms, kind),
@@ -3576,37 +3746,35 @@ export function currentOriginClass(): OriginClass | undefined {
 }
 
 /**
- * The most time an entry can have RUN between `t0` and `t1` (see "Run-time
- * cap" in the module header): the thread's CPU over its whole window (every
- * op's turns, so an upper bound of its own), plus the work it awaited off the
- * thread that stays its own time — the registered loop stalls (a blocking
- * syscall is no CPU), its subtree's `io` waits (a child process, the disk) and
- * its plain leaf calls (the database answering its queries). Summed, never
- * unioned: overlaps only loosen the bound. Infinity without a CPU clock, so
- * nothing is capped where the thread's run cannot be read.
+ * The most time an entry can have RUN (see "Run-time cap" in the module
+ * header): the thread time the turn ledger credited it (`ranMs` — the CPU and
+ * registered loop stalls of every stretch next to one of its own touchpoints,
+ * so another op's turns between two of THEIR touchpoints are never its own),
+ * plus the work it awaited off the thread that stays its own time — its `io`
+ * waits (a child process, the disk) and its plain leaf calls (the database
+ * answering its queries). Summed, never unioned: overlaps only loosen the
+ * bound. Infinity without a CPU clock, so nothing is capped where the
+ * thread's run cannot be read.
  */
-function ranBoundMs(ctx: EntryContext, t0: number, t1: number): number {
-  if (ctx.cpuStartMs === undefined || !readThreadCpuMs) return Infinity;
-  // A block that ended just before this entry closes may not have met the
-  // probe yet: register it now, or its blocking syscall reads as idle.
-  noteLoopObserved();
-  return (
-    Math.max(0, readThreadCpuMs() - ctx.cpuStartMs) +
-    loopStallOverlap(t0, t1) +
-    (ctx.offThreadMs ?? 0)
-  );
+function ranBoundMs(ctx: EntryContext): number {
+  if (ctx.ranMs === undefined || !readThreadCpuMs) return Infinity;
+  return ctx.ranMs + (ctx.offThreadMs ?? 0);
 }
 
 /**
- * Count `ms` of work awaited off the thread (a file call, an `io` wait, a
- * query) on the entry that awaited it — the innermost open one; its
- * ancestors exclude that entry whole as a child op. Only the run-time cap
- * reads it.
+ * Count the `ms` of work just awaited off the thread (a file call, an `io`
+ * wait, a query — ending now) on the entry that awaited it — the innermost
+ * open one; its ancestors exclude that entry whole as a child op. Only the
+ * part of its window the thread was not busy counts (see "The turn ledger"):
+ * an answer that sat unread behind other turns did not take that long to
+ * produce. Only the run-time cap reads it.
  */
 function addOffThread(cur: EntryContext | undefined, ms: number): void {
   if (!(ms > 0) || readThreadCpuMs === undefined) return;
   const owner = nearestOpen(cur);
-  if (owner) owner.offThreadMs = (owner.offThreadMs ?? 0) + ms;
+  if (!owner) return;
+  const idle = ms - threadBusySince(now() - ms);
+  if (idle > 0) owner.offThreadMs = (owner.offThreadMs ?? 0) + idle;
 }
 
 /**
@@ -3663,15 +3831,19 @@ export async function recordEntrySpan<T>(
     busyUnion: newTrack(t0),
     childUnion: newTrack(t0),
     excludedUnion: newTrack(t0),
-    ...(readThreadCpuMs && { cpuStartMs: readThreadCpuMs() }),
+    ...(readThreadCpuMs && { ranMs: 0 }),
   };
   openEntries.add(ctx);
   const holder = nearestOpen(cur);
+  // The code up to here was the opener's; from here on it is this entry's.
+  touchTurn(holder, ctx);
   if (holder) (holder.openChildren ??= new Set()).add(ctx);
   try {
     return await contextRuntime.run(ctx, fn);
   } finally {
     const t1 = now();
+    // The entry's last stretch is its own; what follows is its opener's.
+    touchTurn(ctx, nearestOpen(cur));
     holder?.openChildren?.delete(ctx);
     // A child still running is a child op too: the part of it this entry
     // overlapped is not its own time (its interval reaches us only as it
@@ -3705,7 +3877,7 @@ export async function recordEntrySpan<T>(
     const childMs = ctx.childUnion.unionMs;
     const uncappedSelfMs = Math.max(0, wall - ctx.busyUnion.unionMs);
     // The run-time cap (see "Run-time cap"): the most this entry can have run.
-    const ran = ranBoundMs(ctx, t0, t1);
+    const ran = ranBoundMs(ctx);
     const selfMs = Math.min(uncappedSelfMs, ran);
     const excludedRaw = ctx.excludedUnion.unionMs;
     const unattributedMs = Math.max(0, wall - excludedRaw - ran);
@@ -3781,10 +3953,21 @@ export async function recordEntrySpan<T>(
     opts?.onJoined?.(
       ctx.joinBands ? bandsWithin(ctx.joinBands, t0, t1).unionMs : 0,
     );
+    // The cap's cut of this run and every entry under it: handed up to the
+    // nearest open ancestor (its `EntryCost` counts it), and to `onCost`.
+    const subtreeCutMs =
+      (ctx.subtreeUnattributedMs ?? 0) + (uncappedSelfMs - selfMs);
+    if (subtreeCutMs > 0) {
+      const up = nearestOpen(ctx.parent);
+      if (up)
+        up.subtreeUnattributedMs =
+          (up.subtreeUnattributedMs ?? 0) + subtreeCutMs;
+    }
     opts?.onCost?.({
       wallMs: wall,
       waitMs,
       ioMs: ctx.ioUnion ? ctx.ioUnion.unionMs : 0,
+      unattributedMs: Math.min(subtreeCutMs, Math.max(0, wall - waitMs)),
     });
   }
 }
@@ -3883,6 +4066,10 @@ export function resetRuntimeProfile(): void {
   lastLoopTurn = undefined;
   loopProbe = undefined;
   observedStall = null;
+  turnCpuMs = undefined;
+  turnOwner = undefined;
+  turnRingCount = 0;
+  threadBusyMs = 0;
   laneClaims.clear();
   gateBusy.clear();
   gateMeterStretches.clear();
