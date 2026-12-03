@@ -54,7 +54,9 @@ export interface ListViewOptions<TRow> {
    * `bodyControls`), so no control is nested in the row's link or button. The
    * rest of the body is click-through — a press on it still activates the row
    * (click, middle- / ⌘-click, Enter, j / k) — so body content that needs the
-   * pointer itself (a `title` tooltip) must be an island too.
+   * pointer itself (a `title` tooltip) must be an island too. A row draws
+   * itself so on its own once an island mounts in it; declaring it saves
+   * that switch for each row.
    */
   bodyControls?: boolean;
   /**

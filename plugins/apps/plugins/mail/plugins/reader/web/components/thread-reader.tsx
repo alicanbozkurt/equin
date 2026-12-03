@@ -418,7 +418,7 @@ export function Message({
       lead={<Avatar who={m.from} />}
       leadAlign="start"
       onClick={onToggle}
-      bodyControls={!folded && onToggle !== undefined}
+      bodyControls
       aria-expanded={onToggle === undefined ? undefined : !folded}
       aria-label={
         onToggle === undefined
@@ -445,6 +445,12 @@ export function Message({
                 ) : named ? (
                   <Text variant="label" className="truncate font-semibold">
                     {fullName(m.from)}
+                  </Text>
+                ) : folded ? (
+                  // Folded, the whole header opens the message: the address
+                  // is its name here, not a copy button in the way.
+                  <Text variant="label" className="truncate font-semibold">
+                    {m.from.address}
                   </Text>
                 ) : (
                   <CopyAddress address={m.from.address} strong />

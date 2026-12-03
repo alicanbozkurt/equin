@@ -4,8 +4,10 @@ import {
   useContext,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import {
   cn,
@@ -156,7 +158,14 @@ export interface RowProps extends RowControlProps, Passthrough {
   leadAlign?: "center" | "start";
   /**
    * The body (`children`) holds controls of its own — a file chip, a link, a
-   * toggle — each wrapped in a {@link RowIsland}. An interactive row then
+   * toggle — each wrapped in a {@link RowIsland}. Never required: an
+   * interactive row draws itself this way on its own as soon as an island
+   * mounts in its body (the island draws nothing until it has), so an island
+   * can never be nested in the row's control, whatever this flag says.
+   * Declaring it up front saves that discovery — one extra render and a
+   * remount of the body when the first island appears (of the control too on
+   * a row with no `actions`/`lead`, losing a focus it held) — so a row that
+   * always holds islands (a list's rows), or may hold focus then, declares it. An interactive row then
    * draws its control as a full-bleed, empty overlay (named by the body,
    * `aria-labelledby`) and the body as its SIBLING, so a control in the body
    * is never nested in the row's link or button.
@@ -166,7 +175,8 @@ export interface RowProps extends RowControlProps, Passthrough {
    * (click, middle- / ⌘-click, Enter once focused — all the control's own).
    * The cost is the same as `lead`'s: content of the body that needs the
    * pointer itself (a native `title` tooltip, a hover card) must be an island
-   * too. Without this flag a `RowIsland` in an interactive row throws.
+   * too. Once a row has held an island it stays drawn this way (no remount
+   * back and forth when its islands come and go).
    */
   bodyControls?: boolean;
   /** Trailing slot, rendered through the `row-actions` primitive; hover-revealed by default. */
@@ -328,11 +338,21 @@ export function Row({
   }, []);
   // The layered body's id: what names the overlay control it no longer wraps.
   const bodyId = useId();
+  // Whether an island has ever mounted in this row's body. The body's layout
+  // is DERIVED from it rather than only declared: an island drawn in a body
+  // that sits inside the control renders nothing and claims the layered
+  // layout (before paint), so no caller can get the two out of step — the
+  // crash this replaced (report-1796214426-p9ma47) was a Row whose
+  // `bodyControls` followed a fold state while its islands stayed mounted.
+  // Sticky: a row whose islands come and go is not remounted each time.
+  const [islandClaimed, setIslandClaimed] = useState(false);
+  const claimLayered = useCallback(() => setIslandClaimed(true), []);
+  const layered = interactive && (bodyControls === true || islandClaimed);
   // What the body's islands read: where the body is drawn, and the control a
   // `presses="row"` island hands its presses to.
   const bodyKind: RowBody = !interactive
     ? "plain"
-    : bodyControls
+    : layered
       ? "layered"
       : "control";
   const body = useMemo<RowBodyValue>(
@@ -340,8 +360,9 @@ export function Row({
       kind: bodyKind,
       disabled: disabled === true,
       control: controlRef,
+      claimLayered,
     }),
-    [bodyKind, disabled],
+    [bodyKind, disabled, claimLayered],
   );
 
   // The single-line contract (region-line + SingleLineProvider) comes from
@@ -516,7 +537,7 @@ export function Row({
   // press on it reaches the control — except on a `RowIsland`, which takes
   // the pointer back. Still a direct child of the box, so `focus-ring-from`
   // rings the box when the control has focus.
-  if (interactive && bodyControls) {
+  if (layered) {
     const named =
       controlProps["aria-label"] != null ||
       controlProps["aria-labelledby"] != null;
@@ -662,6 +683,8 @@ interface RowBodyValue {
   disabled: boolean;
   /** The row's control (null on a plain row). */
   control: React.RefObject<HTMLElement | null>;
+  /** Draw the body beside the control from now on: an island is in it. */
+  claimLayered: () => void;
 }
 
 const RowBodyContext = createContext<RowBodyValue | null>(null);
@@ -671,6 +694,7 @@ const NO_ROW: RowBodyValue = {
   kind: "plain",
   disabled: false,
   control: { current: null },
+  claimLayered: () => {},
 };
 
 /**
@@ -684,9 +708,10 @@ const NO_ROW: RowBodyValue = {
  *   handed to the row's control as the same gesture (modifiers included), so
  *   ⌘- and middle-click open the row elsewhere as anywhere else on it.
  *
- * Legal only where the body is not inside the row's control: a `bodyControls`
- * row, or a row with no control. In a clickable row without `bodyControls` it
- * throws — the island would be nested in the row's link or button.
+ * Never nested in the row's control: in a clickable row whose body is still
+ * inside its link or button, the island draws nothing and has the row draw
+ * its body beside the control instead (as `bodyControls` declares up front),
+ * then appears there — before paint, so it is never seen missing.
  *
  * Drawn under no row at all (the same mark in a reader, a table cell), there
  * is no row to take the pointer back from: it draws its content as a plain
@@ -703,13 +728,14 @@ export function RowIsland({
   presses?: "island" | "row";
 }): React.ReactNode {
   const body = useContext(RowBodyContext) ?? NO_ROW;
-  if (body.kind === "control") {
-    throw new Error(
-      "RowIsland: in a clickable Row whose body is inside its control, so the " +
-        "island would be nested in the row's link or button. Give the Row " +
-        "`bodyControls` (a DataView list: the `bodyControls` list option).",
-    );
-  }
+  const claim = body.kind === "control" ? body.claimLayered : null;
+  useLayoutEffect(() => {
+    if (claim !== null) claim();
+  }, [claim]);
+  // Inside the row's control: drawing the island here would nest it in the
+  // row's link or button. The claim above re-draws the row layered, which
+  // remounts this island beside the control.
+  if (body.kind === "control") return null;
   const className_ = cn(
     "inline-flex min-w-0",
     body.disabled ? "pointer-events-none" : "pointer-events-auto",

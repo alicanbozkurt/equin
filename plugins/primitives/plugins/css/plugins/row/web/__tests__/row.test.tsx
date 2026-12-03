@@ -359,6 +359,38 @@ describe("Row — a body holding controls (`bodyControls`)", () => {
     expect(screen.getByRole("button", { name: "Open thread" })).toBeTruthy();
   });
 
+  // report-1796214426-p9ma47: Mail's message header set `bodyControls` from
+  // its fold state while its copyable addresses stayed mounted, and folding
+  // crashed. The row now derives its layout from the islands it holds.
+  it("draws an undeclared island beside the control, whatever the flag says", () => {
+    const onClick = vi.fn();
+    const island = vi.fn();
+    const header = (bodyControls: boolean) => (
+      <Row onClick={onClick} bodyControls={bodyControls}>
+        <span>Ada</span>
+        <RowIsland>
+          <button type="button" onClick={island}>
+            ada@example.com
+          </button>
+        </RowIsland>
+      </Row>
+    );
+    const { rerender } = render(header(false));
+    const copy = () => screen.getByRole("button", { name: "ada@example.com" });
+    expect(copy().parentElement?.closest("button")).toBeNull();
+    fireEvent.click(copy());
+    expect(island).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Ada/ }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    // Flipping the flag (a fold) keeps it beside the control, unremounted.
+    const before = copy();
+    rerender(header(true));
+    rerender(header(false));
+    expect(copy()).toBe(before);
+    expect(copy().parentElement?.closest("button")).toBeNull();
+  });
+
   it("allows an island in a row with no control", () => {
     render(
       <Row>

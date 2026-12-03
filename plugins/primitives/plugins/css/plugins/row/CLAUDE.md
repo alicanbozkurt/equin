@@ -25,7 +25,14 @@ remove button) is a non-interactive container: pass no `onClick`/`href` and it
 stays a `<div>` that may legally nest them.
 
 A clickable row whose body holds a control of its own (Mail's file chip in a
-thread row) passes **`bodyControls`** and wraps each control in **`RowIsland`**.
+thread row) wraps each control in **`RowIsland`**; the row then draws its body
+beside its control by itself — an island mounting in a body still inside the
+control draws nothing and has the row switch (before paint, sticky once
+switched), so an island can never be nested in the row's link or button.
+**`bodyControls`** declares it up front, saving that switch (one extra render
+and a remount of the body — on a row with no `actions`/`lead`, of its
+control too, so a focus it held is lost): a row that always holds islands, or
+may hold focus when its first island appears, passes it.
 The row's control is then an empty, full-bleed overlay (named by the body via
 `aria-labelledby`), and the body is drawn beside it, never inside it. The body
 is click-through, like `lead`: a press on it lands on the overlay, so click,
@@ -35,7 +42,7 @@ while the pointer is on it the row drops its hover fill, so the control's own
 hover shows (Mail's copyable addresses in a message header).
 `presses="row"` is for content that only needs the hover (a `title` tooltip, a
 truncated `Text`): its click and middle-click are re-dispatched on the row's
-control. A `RowIsland` in a clickable row without `bodyControls` throws. Under
+control. Under
 no row at all (the same part drawn in a reader or a table cell) it is a plain
 island — its content — so a part shared with a non-row surface needs no second
 spelling. In a DataView list, `bodyControls` is the list option of the same

@@ -276,21 +276,25 @@ describe("list row activation", () => {
       expect(windowOpen).toHaveBeenCalledTimes(2);
     });
 
-    it("refuses an island in a row whose body is inside its control", () => {
-      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-      expect(() =>
-        renderList({
-          rowActivation: () => () => {},
-          options: {
-            renderRow: (r: Row) => (
+    it("draws an undeclared island beside the row's control, not in it", () => {
+      const open = vi.fn();
+      const utils = renderList({
+        rowActivation: (r) => () => open(r.id),
+        options: {
+          renderRow: (r: Row) => (
+            <span>
+              <span>{r.name}</span>
               <RowIsland>
-                <a href="/x">{r.name}</a>
+                <a href="/x">{`file of ${r.id}`}</a>
               </RowIsland>
-            ),
-          },
-        }),
-      ).toThrow(/bodyControls/);
-      spy.mockRestore();
+            </span>
+          ),
+        },
+      });
+      const link = utils.getByRole("link", { name: "file of b1" });
+      expect(link.parentElement?.closest("button")).toBeNull();
+      fireEvent.click(utils.getByRole("button", { name: /build row/ }));
+      expect(open).toHaveBeenCalledWith("b1");
     });
   });
 });
