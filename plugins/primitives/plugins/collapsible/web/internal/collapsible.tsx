@@ -20,6 +20,7 @@ import {
 import { foldTiming } from "../../core";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { startFold } from "./fold-clock";
+import { useResizeObserverSet } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { prefersReducedMotion } from "@plugins/primitives/plugins/css/plugins/motion/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -341,6 +342,13 @@ function useFoldMotion(
   const running = useRef<{ anim: Animation; el: HTMLElement } | null>(null);
   /** The box is pinned at a tween's first frame, waiting for its start. */
   const pinned = useRef(false);
+  /**
+   * An unfold in flight follows its content: what to do when a content box
+   * changes size, and how to stop watching. Watched only while the unfold
+   * runs, so a settled fold costs no observation.
+   */
+  const following = useRef<{ retarget: () => void; release: () => void }>(null);
+  const watch = useResizeObserverSet(() => following.current?.retarget());
   const [present, setPresent] = useState(open);
   const [prevOpen, setPrevOpen] = useState(open);
   const [motion, setMotion] = useState<{ opening: boolean } | null>(null);
@@ -373,7 +381,11 @@ function useFoldMotion(
     running.current = null;
     el.style.overflow = "hidden";
 
-    const start = (reduced: boolean, startTime: number) => {
+    const start = (
+      reduced: boolean,
+      startTime: number,
+      from: { height: number; opacity: number },
+    ) => {
       pinned.current = false;
       // Released first, so an unfold measures the size the box settles at.
       el.style.maxHeight = "";
@@ -402,10 +414,16 @@ function useFoldMotion(
       );
       anim.startTime = startTime;
       running.current = { anim, el };
+      // An unfold follows its content: content that sizes itself after the
+      // mount (a fitted iframe reporting its document's height, an image
+      // loading) changes the far end mid-tween, so the tween retargets from
+      // the frame it is at instead of settling at a stale height and jumping.
+      if (motion.opening && !reduced) followContent(anim, to);
       anim.onfinish = () => {
         // In layout at its far end: a fold-away's room is the scroller's
         // own from here (or given back, `startFold`).
         run.end();
+        unfollow();
         if (!motion.opening) {
           // Stays `running`: a reopen landing before the unmount must cancel
           // this held frame, and starts from it (height 0).
@@ -420,6 +438,39 @@ function useFoldMotion(
         onOpenedRef.current?.();
       };
     };
+
+    /**
+     * Watches the content's own boxes (never capped by the tween) and, once
+     * the content's natural height moves off the tween's far end, restarts
+     * the unfold from the in-flight frame towards the new one. In the
+     * watcher's frame callback, before paint: releasing the cap to measure
+     * is never drawn.
+     */
+    const followContent = (anim: Animation, to: number) => {
+      const releases = [...el.children].map((child) => watch(child));
+      following.current = {
+        retarget: () => {
+          if (running.current?.anim !== anim) return;
+          // The content's height under the cap (the box clips, so it scrolls).
+          if (Math.abs(el.scrollHeight - to) < 1) return;
+          const at = {
+            height: el.getBoundingClientRect().height,
+            opacity: Number(getComputedStyle(el).opacity),
+          };
+          unfollow();
+          anim.onfinish = null;
+          anim.cancel();
+          running.current = null;
+          start(false, performance.now(), at);
+        },
+        release: () => releases.forEach((release) => release()),
+      };
+    };
+    const unfollow = () => {
+      following.current?.release();
+      following.current = null;
+    };
+    unfollow();
 
     // No motion wanted: nothing to protect from a slow commit, and pinning
     // would paint one empty frame for nothing.
@@ -442,10 +493,13 @@ function useFoldMotion(
         anchor: el.previousElementSibling,
         immediate: reduced,
       },
-      (startTime) => start(reduced, startTime),
+      (startTime) => start(reduced, startTime, from),
     );
-    return run.end;
-  }, [motion, onOpenedRef, onClosedRef]);
+    return () => {
+      run.end();
+      unfollow();
+    };
+  }, [motion, onOpenedRef, onClosedRef, watch]);
 
   return { ref, present };
 }

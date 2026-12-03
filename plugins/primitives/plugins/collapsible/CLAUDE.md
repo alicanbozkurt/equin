@@ -115,6 +115,15 @@ the cap released, never `scrollHeight` — the same motion for a block, and the
 only one that folds a box its parent sizes: the sidebar section is a `flex-1`
 cell of its column, and as it folds its siblings take the room back.
 
+An unfold follows its content. Content that sizes itself after the mount — a
+fitted `InlineFrame` (its height arrives by message from inside the frame), an
+image loading — would otherwise leave the tween settling at the stale size
+measured on its first frame, then jump. While an unfold runs, a
+`ResizeObserver` on the content's own boxes (never capped by the tween)
+restarts it from the in-flight frame towards the new natural height. Once
+settled, the cap is gone and later growth is plain layout. The Mail reader's
+messages unfold this way.
+
 An unfold survives a slow mount. Mounting a long list can hold the main thread
 for hundreds of milliseconds, and the browser dates an animation from a frame
 stamp taken before that work — so a tween started in the commit had already
@@ -187,6 +196,7 @@ the scroll plugin's CLAUDE.md and the `css:no-unanchored-has` check).
     - `primitives/dom/auto-scroll.holdScrollRoom`
     - `primitives/dom/auto-scroll.ScrollParentUnknownError`
     - `primitives/dom/auto-scroll.ScrollRoomHold`
+    - `primitives/dom/element-size.useResizeObserverSet`
     - `primitives/kept-state.defineKept`
     - `primitives/kept-state.useKept`
     - `primitives/latest-ref.useLatestRef`

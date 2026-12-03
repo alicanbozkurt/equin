@@ -81,7 +81,7 @@ The reader opens a file in the app, never in a browser tab
   header;
 - an attached message (a forwarded mail: `message/rfc822`, `.eml` —
   `isAttachedMessage`) → the same pane, drawn as the reader draws a message
-  (`OpenMessage`: who, when, its body framed under the mail policy, its own
+  (`Message`, open: who, when, its body framed under the mail policy, its own
   files);
 - anything else → the chip downloads it.
 
@@ -124,6 +124,10 @@ the caller's `tools` (triage, then ×), level with the subject's first line
 open, the others folded (a click opens one). A folded message is the open
 one's header (the same 32px avatar, name and time, its first line where the
 addresses go), so opening it adds the body under a header that does not move.
+Both are one component (`Message`, `folded`): opening and folding tween with
+the collapsible primitive's `FoldMotion` — the body unfolds and folds away
+under the header, whose second line crossfades between the message's first
+line and its addresses.
 An HTML body is framed on a light page of its own, a text body is text, each
 message lists its files. The thread ends with the caller's `footer` (the
 thread pane passes compose's reply box), and the caller's `labels` sit at the

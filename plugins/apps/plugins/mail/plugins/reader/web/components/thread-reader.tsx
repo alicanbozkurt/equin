@@ -292,25 +292,16 @@ function ThreadBody({
           <Stack gap="lg">
             {labels}
             <Stack gap="none">
-              {thread.messages.map((m) =>
-                open.has(m.id) ? (
-                  <OpenMessage
-                    key={m.id}
-                    threadId={thread.id}
-                    message={m}
-                    now={now}
-                    onFold={m.id === last ? undefined : () => toggle(m.id)}
-                  />
-                ) : (
-                  <FoldedMessage
-                    key={m.id}
-                    threadId={thread.id}
-                    message={m}
-                    now={now}
-                    onOpen={() => toggle(m.id)}
-                  />
-                ),
-              )}
+              {thread.messages.map((m) => (
+                <Message
+                  key={m.id}
+                  threadId={thread.id}
+                  message={m}
+                  now={now}
+                  folded={!open.has(m.id)}
+                  onToggle={m.id === last ? undefined : () => toggle(m.id)}
+                />
+              ))}
             </Stack>
           </Stack>
         </Inset>
@@ -337,103 +328,37 @@ function Avatar({ who }: { who: ReaderMessage["from"] }): ReactNode {
 }
 
 /**
- * A folded message: the open message's header — the same avatar, the
- * sender's name and the time on its first line — with the message's first
- * line where the addresses go, so opening it adds the body under a header
- * that does not move. A click opens it. Its files stay under that header
- * (aligned with the sender's name), each openable as in the open message.
+ * One message: who, to whom, when, its body and its files. The thread draws
+ * each of its messages with it, and the attachment pane an attached message
+ * (a forwarded mail) — so a message reads the same wherever it is. Wrap it
+ * in an `ImageGallery` (its image files step through it).
+ *
+ * Folded, it is the same header — avatar, name and time — with the message's
+ * first line where the addresses go, and its files under it (aligned with the
+ * name). Opening and folding tween (`FoldMotion`): the body unfolds under a
+ * header that does not move, and the header's second line crossfades between
+ * the first line and the addresses.
  */
-function FoldedMessage({
+export function Message({
   threadId,
   message: m,
   now,
-  onOpen,
+  folded,
+  onToggle,
 }: {
   threadId: string;
   message: ReaderMessage;
   now: Date;
-  onOpen: () => void;
-}): ReactNode {
-  const fmt = useDateFormatter();
-  const header = (
-    <Row
-      lead={<Avatar who={m.from} />}
-      leadAlign="start"
-      onClick={onOpen}
-      aria-label="Open this message"
-      // Flush with the message bodies, as the open message's header.
-      indent={0}
-      style={{ paddingInlineEnd: 0 }}
-      className="w-full gap-smd"
-    >
-      <Fill>
-        <Stack gap="none">
-          <Line className="gap-sm">
-            <Fill>
-              <Text variant="label" className="truncate font-semibold">
-                {m.from === null ? "(unknown sender)" : fullName(m.from)}
-              </Text>
-            </Fill>
-            <Rigid>
-              <Text variant="caption" tone="faint" className="tabular-nums">
-                {m.date === null ? null : listTime(new Date(m.date), now, fmt)}
-              </Text>
-            </Rigid>
-          </Line>
-          <Line>
-            <Text variant="caption" tone="faint" className="truncate">
-              {m.preview}
-            </Text>
-          </Line>
-        </Stack>
-      </Fill>
-    </Row>
-  );
-  return (
-    <Inset
-      t="md"
-      b="md"
-      className="border-t border-border first:border-t-0"
-      data-mail-message={m.id}
-    >
-      <Stack gap="sm">
-        {header}
-        {m.attachments.some((a) => !a.inline) ? (
-          // The avatar's width, so the files line up with the name.
-          <Line className="gap-smd">
-            <Rigid aria-hidden className="w-8" />
-            <Fill>
-              <MessageFiles threadId={threadId} message={m} />
-            </Fill>
-          </Line>
-        ) : null}
-      </Stack>
-    </Inset>
-  );
-}
-
-/**
- * One message open: who, to whom, when, its body and its files. The thread
- * draws each open message with it, and the attachment pane an attached
- * message (a forwarded mail) — so a message reads the same wherever it is.
- * Wrap it in an `ImageGallery` (its image files step through it).
- */
-export function OpenMessage({
-  threadId,
-  message: m,
-  now,
-  onFold,
-}: {
-  threadId: string;
-  message: ReaderMessage;
-  now: Date;
-  /** Folds it back to a line; absent for a message that stays open. */
-  onFold: (() => void) | undefined;
+  /** Drawn as its header and first line; a click on the header opens it. */
+  folded: boolean;
+  /** Opens or folds it; absent for a message that stays open. */
+  onToggle: (() => void) | undefined;
 }): ReactNode {
   const fmt = useDateFormatter();
   const me = useAccountAddress();
   const [showAll, setShowAll] = useState(false);
   const replies = repliesGoElsewhere(m);
+  const hasFiles = m.attachments.some((a) => !a.inline);
   // Never on the account's own mail: it says who sent mail FOR someone.
   const via =
     m.from !== null && me.kind === "known" && isMe(m.from, me.address)
@@ -488,9 +413,16 @@ export function OpenMessage({
     <Row
       lead={<Avatar who={m.from} />}
       leadAlign="start"
-      onClick={onFold}
-      bodyControls={onFold !== undefined}
-      aria-label={onFold === undefined ? undefined : "Fold this message"}
+      onClick={onToggle}
+      bodyControls={!folded && onToggle !== undefined}
+      aria-expanded={onToggle === undefined ? undefined : !folded}
+      aria-label={
+        onToggle === undefined
+          ? undefined
+          : folded
+            ? "Open this message"
+            : "Fold this message"
+      }
       // Flush with the message body and the folded lines: no inline inset
       // (a row's own would push the avatar off the body's edge).
       indent={0}
@@ -528,50 +460,63 @@ export function OpenMessage({
             </Fill>
             {time}
           </Line>
-          <Line className="gap-xs">
-            {m.from !== null && named ? (
-              <>
-                <CopyAddress address={m.from.address} />
-                {toWhomButton === null ? null : (
+          <FoldMotion open={folded} kind="state">
+            <Line>
+              <Text variant="caption" tone="faint" className="truncate">
+                {m.preview}
+              </Text>
+            </Line>
+          </FoldMotion>
+          <FoldMotion open={!folded}>
+            <Stack gap="none">
+              <Line className="gap-xs">
+                {m.from !== null && named ? (
+                  <>
+                    <CopyAddress address={m.from.address} />
+                    {toWhomButton === null ? null : (
+                      <Rigid>
+                        <Text variant="caption" tone="faint">
+                          ·
+                        </Text>
+                      </Rigid>
+                    )}
+                  </>
+                ) : null}
+                {toWhomButton}
+              </Line>
+              {replies === null ? null : (
+                <Line className="gap-2xs">
+                  <Icon
+                    icon={replies.otherOrg ? warningIcon : replyIcon}
+                    className={cn(
+                      "size-3.5",
+                      replies.otherOrg
+                        ? "text-warning"
+                        : "text-faint-foreground",
+                      rigidClass(),
+                    )}
+                  />
                   <Rigid>
                     <Text variant="caption" tone="faint">
-                      ·
+                      Replies go to
                     </Text>
                   </Rigid>
-                )}
-              </>
-            ) : null}
-            {toWhomButton}
-          </Line>
-          {replies === null ? null : (
-            <Line className="gap-2xs">
-              <Icon
-                icon={replies.otherOrg ? warningIcon : replyIcon}
-                className={cn(
-                  "size-3.5",
-                  replies.otherOrg ? "text-warning" : "text-faint-foreground",
-                  rigidClass(),
-                )}
-              />
-              <Rigid>
-                <Text variant="caption" tone="faint">
-                  Replies go to
-                </Text>
-              </Rigid>
-              <CopyAddress
-                address={replies.to[0]!.address}
-                notable={replies.otherOrg}
-              />
-            </Line>
-          )}
-          <FoldMotion open={showAll}>
-            <RowIsland className="w-full">
-              <AllAddresses
-                message={m}
-                via={via}
-                me={me.kind === "known" ? me.address : null}
-              />
-            </RowIsland>
+                  <CopyAddress
+                    address={replies.to[0]!.address}
+                    notable={replies.otherOrg}
+                  />
+                </Line>
+              )}
+              <FoldMotion open={showAll}>
+                <RowIsland className="w-full">
+                  <AllAddresses
+                    message={m}
+                    via={via}
+                    me={me.kind === "known" ? me.address : null}
+                  />
+                </RowIsland>
+              </FoldMotion>
+            </Stack>
           </FoldMotion>
         </Stack>
       </Fill>
@@ -584,17 +529,35 @@ export function OpenMessage({
       className="border-t border-border first:border-t-0"
       data-mail-message={m.id}
     >
-      <Stack gap="md">
-        {header}
-        <MessageBody threadId={threadId} message={m} />
-        {m.unknownCharset !== null ? (
-          <Text variant="caption" tone="faint">
-            This message declares the charset “{m.unknownCharset}”, which can’t
-            be decoded here: some characters may show wrong.
-          </Text>
-        ) : null}
-        <MessageFiles threadId={threadId} message={m} />
-      </Stack>
+      {header}
+      {/* Folded: its files under the header, aligned with the name. */}
+      <FoldMotion open={folded} kind="state">
+        <Inset t={hasFiles ? "sm" : undefined} b="sm">
+          {hasFiles ? (
+            // The avatar's width, so the files line up with the name.
+            <Line className="gap-smd">
+              <Rigid aria-hidden className="w-8" />
+              <Fill>
+                <MessageFiles threadId={threadId} message={m} />
+              </Fill>
+            </Line>
+          ) : null}
+        </Inset>
+      </FoldMotion>
+      <FoldMotion open={!folded}>
+        <Inset t="md">
+          <Stack gap="md">
+            <MessageBody threadId={threadId} message={m} />
+            {m.unknownCharset !== null ? (
+              <Text variant="caption" tone="faint">
+                This message declares the charset “{m.unknownCharset}”, which
+                can’t be decoded here: some characters may show wrong.
+              </Text>
+            ) : null}
+            <MessageFiles threadId={threadId} message={m} />
+          </Stack>
+        </Inset>
+      </FoldMotion>
     </Inset>
   );
 }

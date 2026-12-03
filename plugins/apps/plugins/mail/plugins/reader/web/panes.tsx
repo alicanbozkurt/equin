@@ -35,7 +35,7 @@ import {
   type ReaderMessage,
 } from "../core";
 import { attachmentFile, attachmentName } from "./internal/attachment-file";
-import { OpenMessage } from "./components/thread-reader";
+import { Message } from "./components/thread-reader";
 
 /**
  * One file of a message, beside the thread (or beside the list alone — the
@@ -225,11 +225,12 @@ function AttachedMessage({
                 <Text as="h2" variant="title" className="tracking-tight">
                   {m.subject === "" ? "(no subject)" : m.subject}
                 </Text>
-                <OpenMessage
+                <Message
                   threadId={threadId}
                   message={m}
                   now={now}
-                  onFold={undefined}
+                  folded={false}
+                  onToggle={undefined}
                 />
               </Stack>
             </Inset>

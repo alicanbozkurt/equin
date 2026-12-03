@@ -55928,6 +55928,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/dom/auto-scroll.holdScrollRoom`
           - `primitives/dom/auto-scroll.ScrollParentUnknownError`
           - `primitives/dom/auto-scroll.ScrollRoomHold`
+          - `primitives/dom/element-size.useResizeObserverSet`
           - `primitives/kept-state.defineKept`
           - `primitives/kept-state.useKept`
           - `primitives/latest-ref.useLatestRef`
@@ -59920,8 +59921,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserver`
               - `useResizeObserverSet`
           - Cross-plugin:
-            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
-              - `primitives` ×27
+            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+              - `primitives` ×28
               - `apps` ×17
               - `shell` ×2
               - `active-data/go`

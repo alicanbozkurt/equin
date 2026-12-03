@@ -188,4 +188,81 @@ describe("CollapsibleContent fold motion", () => {
     expect(marker()).not.toBeNull();
     expect(screen.getByTestId("scroller").firstElementChild).toBe(marker());
   });
+
+  it("retargets an unfold when its content changes size mid-tween", () => {
+    // A stand-in observer the test drives: the content sizing itself late (a
+    // fitted iframe reporting its document's height).
+    const observers: { cb: ResizeObserverCallback; targets: Element[] }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        targets: Element[] = [];
+        constructor(cb: ResizeObserverCallback) {
+          observers.push({ cb, targets: this.targets });
+        }
+        observe(t: Element) {
+          this.targets.push(t);
+        }
+        unobserve(t: Element) {
+          this.targets.splice(this.targets.indexOf(t), 1);
+        }
+        disconnect() {
+          this.targets.length = 0;
+        }
+      },
+    );
+    let natural = 120;
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(
+      function (this: HTMLElement) {
+        return {
+          height: this.style.maxHeight === "" ? natural : 40,
+        } as DOMRect;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
+      () => natural,
+    );
+    function Toggle() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          <FoldMotion open={open} data-testid="fold">
+            <div>body</div>
+          </FoldMotion>
+        </>
+      );
+    }
+    render(<Toggle />);
+    fireEvent.click(screen.getByText("Open"));
+    nextFrame();
+    nextFrame(); // the watcher's first measure: the content is as measured
+    expect(animations).toHaveLength(1);
+    // The content's own box is watched, not the capped wrapper.
+    const observer = observers.at(-1)!;
+    expect(observer.targets.map((t) => t.textContent)).toEqual(["body"]);
+
+    // The content grows: the tween restarts from the frame it is at.
+    const box = screen.getByTestId("fold");
+    box.style.maxHeight = "40px"; // the in-flight frame
+    natural = 2000;
+    act(() =>
+      observer.cb(
+        [{ target: observer.targets[0]! } as ResizeObserverEntry],
+        {} as ResizeObserver,
+      ),
+    );
+    nextFrame();
+    expect(animations).toHaveLength(2);
+    expect(animations[1]!.keyframes.at(-1)).toEqual({
+      maxHeight: "2000px",
+      opacity: 1,
+    });
+    expect(animations[1]!.keyframes[0]!.maxHeight).toBe("40px");
+
+    // Settled: the content is no longer watched.
+    act(() => animations[1]!.onfinish!());
+    expect(observer.targets).toEqual([]);
+    vi.unstubAllGlobals();
+  });
 });
