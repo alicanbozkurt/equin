@@ -335,6 +335,39 @@ describe("mail cache: row derivers and the residual", () => {
     expect(h.f.calls.slice(calls)).toEqual([]);
   });
 
+  test("a residual over local columns is answered from its cached candidates, wherever they are: the window and its count are one read, no provider call", async () => {
+    // Pending's shape: no Inbox rule, only spam and trash left out. t27 is
+    // cached by the Inbox's first page; t3 by an open (no member of any
+    // query: the Inbox's floor is above it); t6 by an open, archived.
+    const h = harness(new Set(), ["t27", "t3", "t6"], ["t6"]);
+    await h.cache.window(win(inbox, 5));
+    await h.cache.thread("t3" as never);
+    await h.cache.thread("t6" as never);
+    const notBin: LiveWhereOf<typeof mailThreads> = {
+      column: "mailboxes",
+      op: "hasNone",
+      operand: [roleMailboxId("spam"), roleMailboxId("trash")],
+    };
+    const queue: LiveWhereOf<typeof mailThreads> = { and: [notBin, codeW] };
+    const calls = h.f.calls.length;
+    const first = await h.cache.window(win(queue as Filter, 2));
+    expect(first.map((r) => r.id)).toEqual(["t27", "t6"]);
+    const next = await h.cache.window({
+      limit: 2,
+      where: queue as Filter,
+      after: [first[1]!.date.toISOString(), first[1]!.id],
+    });
+    expect(next.map((r) => r.id)).toEqual(["t3"]);
+    expect(await h.cache.count(queue)).toEqual({ kind: "count", n: 3 });
+    // The Inbox's part of it: t3 counts and lists alike, though no member.
+    const inboxed = await h.cache.window(win(fAnd(inbox, code) as Filter, 5));
+    expect(inboxed.map((r) => r.id)).toEqual(["t27", "t3"]);
+    expect(await h.cache.count(inboxCode)).toEqual({ kind: "count", n: 2 });
+    expect(
+      h.f.calls.slice(calls).filter((c) => c.method === "listMessages"),
+    ).toEqual([]);
+  });
+
   test("count: no account held yet is none, not zero", async () => {
     const h = harness(new Set(), ["t27"]);
     expect(await h.cache.count(inboxCode)).toEqual({

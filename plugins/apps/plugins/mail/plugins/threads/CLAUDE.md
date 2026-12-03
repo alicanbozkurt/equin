@@ -59,12 +59,15 @@ overlay start), as the prototype's `.pane` does.
   Settings → Config → mail-bundles holds them all.
 - **Pending** (`MAIL_PENDING_VIEW`, `pending`, while `mail-sorting` is on,
   its placeholder under Upcoming; hidden by default — folded under More with
-  Spam and Trash, the user's call: its mail keeps its own "sorting…" row in
-  the Inbox anyway; its count `usePendingCount`: `mail-sorting.pending-count`, exact, never capped — `mailCache.count`): the Inbox's mail not sorted yet —
-  `sortState` is sorting or failed (a locked `or` of two "is" rules) — the
-  rows the Inbox keeps unfolded for that reason, on their own. A residual
-  window over the Inbox's coverage, bounded by sorting's candidates (the
-  threads with a message still sorting or failed). Empty: "All sorted".
+  Spam and Trash, the user's call: Inbox mail in it keeps its own
+  "sorting…" row in the Inbox anyway): every thread still in the sort
+  queue — `sortState` sorting or failed (a locked `or` of two "is" rules) —
+  wherever it is (Inbox, Done, a label), never Spam or Trash (the user's
+  call, 2026-12-03). Its filter is sorting's `MAIL_PENDING_WHERE`; the cache
+  answers it from sorting's candidates (cache CLAUDE.md, "A residual over
+  local columns is answered from its candidates"), the same read as its
+  count `usePendingCount` (`mail-sorting.pending-count`, `mailCache.count`),
+  so the two never disagree. Empty: "All sorted".
 - **Labels**: one locked view per user label (`labelView`), a parent's
   including its sub-labels (`mailboxViewIds`), coloured by its nearest
   coloured ancestor; drawn as the sidebar's tree, not in the views list.

@@ -417,28 +417,35 @@ message processed once by an AI model").
   ≥ 100), derived, kept when they pass the residual (`matchesFilter`),
   until `limit` pass or the covered range ends; `missing` counts passing
   members, so a fill pages the provider part until enough pass.
-- **A residual's fill is bounded by its candidates**
-  (`MailRowDeriver.candidates(account, residual)`): a deriver that can say
-  names every thread its columns pass the residual for (sorting: the threads
-  with a sorted message in that bundle, or needing you). The fill then reads
-  on only while a CACHED candidate that is no member of the base query has a
-  message at or below its floor (`candidateBelowFloor`, 5 min margin) —
-  for a locally maintained base query (the Inbox), a message that matches
-  it: a candidate that left it (archived by a Done all) cannot come back by
-  reading further down; otherwise the window is answered short — whole: nothing listed further
-  down can pass. A bundle of two in a 3,397-thread Inbox paged most of it at
-  ~1,085 units a page before (Mail v2 design §3). A thread evicted from the
-  cache is in no residual window until a listing brings it back (no
-  backfill).
+- **A residual over local columns is answered from its candidates**
+  (`candidateRows`): when the provider part is over `mailboxes` / `unread` /
+  `starred` only (or none) and a deriver names the residual's candidates
+  (`MailRowDeriver.candidates`: sorting's threads with a message in a
+  bundle, needing you, or still sorting / failed — Pending), the window is
+  every CACHED candidate whose summary matches the provider part per message
+  (`localMatchAt`, the test a locally maintained query is re-checked with,
+  placed at that message's date) and whose derived columns pass the
+  residual, newest first, cut by the window's `after` / `until` — no query
+  row, no members, no provider call (paging the provider can add no
+  candidate: one evicted from the cache is in no such view until a listing
+  brings it back). `touched` reads such a window as reached. Before, the
+  window read its provider part's members while the count read the
+  candidates' labels: 5 Inbox-labelled threads that were no member of the
+  Inbox query made Pending's count say 5 over an empty list (main,
+  2026-12-03); and Pending outside the Inbox would have paged the whole
+  mailbox back to its oldest unsorted thread.
+- **Any other residual's fill is bounded by its candidates**
+  (`MailRowDeriver.candidates(account, residual)`, a provider part over a
+  provider-evaluated column): the fill reads on only while a CACHED
+  candidate that is no member of the base query has a message at or below
+  its floor (`candidateBelowFloor`, 5 min margin) — for a locally
+  maintained base query, a message that matches it; otherwise the window is
+  answered short — whole: nothing listed further down can pass.
 - **An exact count of a residual view** (`mailCache.count(where)`; Mail
-  sorting's `mail-sorting.pending-count`, the sidebar's Pending count): for a
-  filter whose provider part is locally maintained (the Inbox) and whose
-  residual a deriver names candidates for. Postgres alone, no provider call:
-  each cached candidate's summary matched against the provider part per
-  message (`localMatchAt`, so one below the coverage floor counts too), its
-  derived columns against the residual, a held one skipped. Any other filter
-  throws — a provider-evaluated query has only estimates. The window it
-  replaced stopped at 99 while 234 threads were sorting (main, 2026-12-03).
+  sorting's `mail-sorting.pending-count`, the sidebar's Pending count): the
+  length of the same candidate answer, so it is exactly what the view
+  lists. Postgres alone. Any other filter throws — a provider-evaluated
+  query has only estimates.
 - **Held threads** (`MailDerivedRow.held`): a thread a deriver holds back
   (Mail sorting's new mail while it is sorted, at most ~45 s) is no row of
   any window — `pick` skips it and reads on down the covered range so the

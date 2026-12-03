@@ -3,26 +3,31 @@ import {
   liveValue,
   type LiveWhereOf,
 } from "@plugins/network/plugins/live/core";
-import {
-  mailInboxView,
-  mailThreads,
-} from "@plugins/apps/plugins/mail/plugins/cache/core";
+import { mailThreads } from "@plugins/apps/plugins/mail/plugins/cache/core";
+import { roleMailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core";
 
 /**
- * What Pending lists: the Inbox's threads still sorting or that could not
- * be sorted — a residual over the Inbox, bounded by sorting's candidates
- * (the threads with a message in that state). The threads list's Pending
- * count reads it; `mail-sorting.pending-count` counts it.
+ * What Pending lists: every thread still in the sort queue — a received
+ * message still sorting, or that could not be sorted — wherever it is (the
+ * Inbox, Done, a label), never in Spam or Trash (sorting never takes their
+ * mail). The user's call (2026-12-03): Pending is the queue, not the
+ * Inbox's part of it. Answered by the Mail cache from sorting's candidates
+ * (the threads with a message in that state), so the list and
+ * `mail-sorting.pending-count` are one read.
  */
 export const MAIL_PENDING_WHERE: LiveWhereOf<typeof mailThreads> = {
   and: [
-    mailInboxView.where,
+    {
+      column: "mailboxes",
+      op: "hasNone",
+      operand: [roleMailboxId("spam"), roleMailboxId("trash")],
+    },
     { column: "sortState", op: "in", operand: ["sorting", "failed"] },
   ],
 };
 
 export const MailPendingCountSchema = z.discriminatedUnion("kind", [
-  /** How many Inbox threads are not sorted yet, exactly. */
+  /** How many threads are still in the sort queue (not Spam or Trash), exactly. */
   z.object({ kind: z.literal("count"), n: z.number().int().nonnegative() }),
   /** The Mail cache holds no account yet. */
   z.object({ kind: z.literal("none") }),

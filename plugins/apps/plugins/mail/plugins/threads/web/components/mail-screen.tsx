@@ -104,7 +104,7 @@ const withoutCount = ({
 
 /**
  * The same while Mail sorting is on: the Inbox folds into bundles,
- * Upcoming and Pending (the Inbox's mail not sorted yet) join right after
+ * Upcoming and Pending (every mail still in the sort queue) join right after
  * it, and each built-in bundle is a view of its own (the sidebar's Bundles).
  */
 const BUILT_IN_VIEWS_SORTING: readonly DataViewLockedView[] = [
@@ -471,7 +471,7 @@ function EmptyMail({
             </Text>
           ) : pending ? (
             <Text variant="body" tone="faint">
-              Every mail in the Inbox has been sorted.
+              Every mail has been sorted.
             </Text>
           ) : null}
         </Stack>

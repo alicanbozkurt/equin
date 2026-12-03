@@ -251,20 +251,20 @@ export const MAIL_UPCOMING_VIEW: MailBuiltInView = {
 };
 
 /**
- * Pending: the Inbox's mail not sorted yet — still being sorted
+ * Pending: every thread still in the sort queue — still being sorted
  * ("sorting…": waiting on the hold, the full read or the model) or that
- * could not be ("Could not sort") — the rows the Inbox keeps unfolded for
- * that reason, listed on their own, under Upcoming, while Mail sorting is
- * on. The Inbox's own filter and the state (locked), so it is the Inbox's
- * coverage read locally (a residual window, bounded by sorting's
- * candidates: the threads with a message still sorting or failed).
+ * could not be ("Could not sort") — wherever it is, never Spam or Trash
+ * (the user's call, 2026-12-03: the queue, not the Inbox's part of it).
+ * Listed under Upcoming while Mail sorting is on. Its filter is sorting's
+ * `MAIL_PENDING_WHERE`: the cache answers it from sorting's candidates, the
+ * read its sidebar count is, so the two always agree.
  */
 export const MAIL_PENDING_VIEW: MailBuiltInView = builtIn(
   "pending",
   "Pending",
   symbol("hourglass-empty"),
   group("pending-root", [
-    rule("pending-in", "contains-any-of", MAIL_INBOX_MAILBOXES),
+    notBin("pending-not-bin"),
     {
       kind: "group",
       id: "pending-unsorted",

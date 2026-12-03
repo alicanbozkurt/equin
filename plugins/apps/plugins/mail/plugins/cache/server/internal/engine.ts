@@ -464,6 +464,35 @@ export function splitWhere(f: Filter | undefined):
   return { kind: "split", provider: join(provider), residual: join(residual) };
 }
 
+/** A provider part's columns the cache cannot decide from a summary (provider-evaluated). */
+function providerOnlyColumns(provider: Filter | undefined): string[] {
+  return provider === undefined
+    ? []
+    : [
+        ...new Set(
+          clausesOf(provider)
+            .map((c) => c.column)
+            .filter((c) => !LOCAL_COLUMNS.has(c)),
+        ),
+      ];
+}
+
+/**
+ * Whether a split filter may be answered from its residual's candidates
+ * (`candidateRows`): a residual, over a provider part the cache decides from
+ * summaries alone (mailboxes, unread, starred — or none). Whether a deriver
+ * names the candidates is the engine's to ask.
+ */
+function candidateAnswerable(split: {
+  provider: Filter | undefined;
+  residual: Filter | undefined;
+}): boolean {
+  return (
+    split.residual !== undefined &&
+    providerOnlyColumns(split.provider).length === 0
+  );
+}
+
 /**
  * A cached summary to re-read before it is relied on for what the contract
  * added since its schema (a fill placing its messages — where new ids reach
@@ -1177,20 +1206,97 @@ export function createMailCache(deps: MailCacheDeps) {
   }
 
   /**
-   * How many threads of the account the cache holds pass `where`, exactly —
-   * for a view whose provider part the cache keeps itself (`mailboxes` /
-   * `unread` / `starred` only: the Inbox) and whose residual a deriver names
-   * the candidates of (Pending: the threads with a message still sorting or
-   * failed). Read from Postgres alone, no provider call: each cached
-   * candidate's summary checked against the provider part per message
-   * (`localMatchAt`, the test a locally maintained query is re-checked
-   * with — so a candidate below the query's coverage floor counts too: its
-   * list reaches it by filling), then its derived columns against the
-   * residual; a thread a deriver holds back is no row, so not counted. As in
-   * a window, a thread evicted from the cache is not counted. `none`: the
-   * cache holds no account. Any other filter throws — No flaw: a
-   * provider-evaluated query has only the provider's estimates, and a
-   * residual with no candidates would read every cached thread.
+   * The rows of a filter the cache answers from its residual's CANDIDATES —
+   * every thread a deriver names as able to pass the residual
+   * (`MailRowDeriver.candidates`: Pending's threads still sorting or failed,
+   * a bundle's sorted threads), cached, each summary checked against the
+   * provider part per message (`localMatchAt`, the test a locally
+   * maintained query is re-checked with), its derived columns against the
+   * residual, a thread a deriver holds back left out; newest first by the
+   * latest message matching the provider part, ties by id. The answer of
+   * both `count` and such a window (`window`), so the sidebar's count and
+   * the list it opens can never disagree. Null when the filter has no such
+   * answer: no residual, a provider part over a provider-evaluated column
+   * (only a locally maintained one is decided from summaries), or a residual
+   * no deriver names the candidates of. No provider call: a candidate is a
+   * thread the cache already holds (one evicted is in no such view until a
+   * listing brings it back), so paging the provider can add none — Pending
+   * outside the Inbox would otherwise page the whole mailbox back to its
+   * oldest unsorted thread. Before, a residual window read its provider
+   * part's members and the count read the candidates' own labels: 5 Inbox-
+   * labelled threads no member of the Inbox query made Pending say 5 over an
+   * empty list (main, 2026-12-03).
+   */
+  async function candidateRows(
+    accountId: string,
+    split: { provider: Filter | undefined; residual: Filter | undefined },
+  ): Promise<{ member: Member; derived: MailDerivedRow }[] | null> {
+    const { provider, residual } = split;
+    if (!candidateAnswerable(split)) return null;
+    const ids = await candidateIds(accountId, residual!);
+    if (ids === null) return null;
+    const t = _mailThreads;
+    const all = [...ids];
+    const out: { member: Member; derived: MailDerivedRow }[] = [];
+    for (let i = 0; i < all.length; i += CANDIDATE_SCAN_PAGE) {
+      const rows = await db
+        .select({
+          threadId: t.threadId,
+          summary: t.summary,
+          lastUsedAt: t.lastUsedAt,
+        })
+        .from(t)
+        .where(
+          and(
+            eq(t.accountId, accountId),
+            // One array parameter, however many candidates.
+            sql`${t.threadId} = any(${sql.param(all.slice(i, i + CANDIDATE_SCAN_PAGE))}::text[])`,
+          ),
+        );
+      const matching: Member[] = [];
+      for (const r of rows) {
+        const summary = loadSummary(r.summary);
+        const at = localMatchAt(summary, provider);
+        if (at === null) continue;
+        matching.push({
+          at,
+          threadId: r.threadId,
+          lastUsedAt: r.lastUsedAt,
+          summary,
+        });
+      }
+      const derived = await derivedOf(
+        accountId,
+        matching.map((m) => m.summary),
+      );
+      for (const member of matching) {
+        const d = derived.get(member.threadId) ?? NOT_DERIVED;
+        if (d.held) continue;
+        if (!matchesFilter(d as never, residual as never, MAIL_DERIVED_COLUMNS))
+          continue;
+        out.push({ member, derived: d });
+      }
+    }
+    // The members' order (`membersOf`): date descending, then id in C order.
+    out.sort(
+      (x, y) =>
+        y.member.at.getTime() - x.member.at.getTime() ||
+        (x.member.threadId < y.member.threadId
+          ? -1
+          : x.member.threadId > y.member.threadId
+            ? 1
+            : 0),
+    );
+    return out;
+  }
+
+  /**
+   * How many threads of the account the cache holds pass `where`, exactly:
+   * the length of its candidate answer (`candidateRows`) — what its window
+   * lists. `none`: the cache holds no account. A filter with no candidate
+   * answer throws — No flaw: a provider-evaluated query has only the
+   * provider's estimates, and a residual with no candidates would read every
+   * cached thread.
    */
   async function count(
     where: LiveWhereOf<typeof mailThreads>,
@@ -1201,56 +1307,45 @@ export function createMailCache(deps: MailCacheDeps) {
         `mail cache: count of a filter mixing provider and derived columns under one "or" (${split.columns.join(", ")})`,
       );
     }
-    const { provider, residual } = split;
-    if (residual === undefined) {
+    if (split.residual === undefined) {
       throw new Error(
         "mail cache: count needs a rule on a derived column (bundle, needs you, sorting): the provider's own counts are estimates",
       );
     }
-    const nonLocal =
-      provider === undefined
-        ? []
-        : clausesOf(provider).filter((c) => !LOCAL_COLUMNS.has(c.column));
-    if (nonLocal.length > 0) {
+    if (!candidateAnswerable(split)) {
       throw new Error(
-        `mail cache: count over provider-evaluated columns (${nonLocal.map((c) => c.column).join(", ")}): only a locally maintained query has an exact local count`,
+        `mail cache: count over provider-evaluated columns (${providerOnlyColumns(split.provider).join(", ")}): only a locally maintained query has an exact local count`,
       );
     }
     const held = await heldAccountRow(eligibleProviders());
     if (held === null) return { kind: "none" };
-    const accountId = held.row.id;
-    const ids = await candidateIds(accountId, residual);
-    if (ids === null) {
+    const rows = await candidateRows(held.row.id, split);
+    if (rows === null) {
       throw new Error(
         "mail cache: count of a residual no deriver names the candidates of (it would read every cached thread)",
       );
     }
-    const t = _mailThreads;
-    const all = [...ids];
-    let n = 0;
-    for (let i = 0; i < all.length; i += CANDIDATE_SCAN_PAGE) {
-      const rows = await db
-        .select({ summary: t.summary })
-        .from(t)
-        .where(
-          and(
-            eq(t.accountId, accountId),
-            // One array parameter, however many candidates.
-            sql`${t.threadId} = any(${sql.param(all.slice(i, i + CANDIDATE_SCAN_PAGE))}::text[])`,
-          ),
-        );
-      const matching = rows
-        .map((r) => loadSummary(r.summary))
-        .filter((s) => localMatchAt(s, provider) !== null);
-      const derived = await derivedOf(accountId, matching);
-      for (const s of matching) {
-        const d = derived.get(s.id) ?? NOT_DERIVED;
-        if (d.held) continue;
-        if (matchesFilter(d as never, residual as never, MAIL_DERIVED_COLUMNS))
-          n++;
-      }
-    }
-    return { kind: "count", n };
+    return { kind: "count", n: rows.length };
+  }
+
+  /** The window's slice of a candidate answer: after its `after` cut, up to its `until`, at most `limit`. */
+  function candidateWindow(
+    all: readonly { member: Member; derived: MailDerivedRow }[],
+    w: MailWindowQuery,
+  ): { member: Member; derived: MailDerivedRow }[] {
+    const after = w.after ? cutOf(w.after) : null;
+    const until = w.until ? cutOf(w.until) : null;
+    const key = (p: { member: Member }) => ({
+      at: p.member.at,
+      id: p.member.threadId,
+    });
+    return all
+      .filter(
+        (p) =>
+          (after === null || precedes(after, key(p))) &&
+          (until === null || !precedes(until, key(p))),
+      )
+      .slice(0, w.limit);
   }
 
   /** One member of a window, its summary loaded. */
@@ -1347,8 +1442,22 @@ export function createMailCache(deps: MailCacheDeps) {
     residual: Filter | undefined,
     touch = true,
   ): Promise<MailThreadRow[]> {
-    const t = _mailThreads;
     const picked = await pick(a.id, qr, w, residual);
+    return rowsOfPicked(a, picked, requiredOf(qr), touch);
+  }
+
+  /**
+   * Picked threads as rows: their use stamped for retention when `touch`
+   * (a read the user made), enrichments laid over, the ones an enricher
+   * still wants noted.
+   */
+  async function rowsOfPicked(
+    a: Pick<Account, "id">,
+    picked: readonly { member: Member; derived: MailDerivedRow }[],
+    required: MailSettles,
+    touch: boolean,
+  ): Promise<MailThreadRow[]> {
+    const t = _mailThreads;
     const now = wallNow("retention");
     const used = touch
       ? picked
@@ -1362,7 +1471,6 @@ export function createMailCache(deps: MailCacheDeps) {
         .where(and(eq(t.accountId, a.id), inArray(t.threadId, used)));
     }
     const summaries = picked.map((p) => p.member.summary);
-    const required = requiredOf(qr);
     const enr = await enrichmentsOf(
       a.id,
       summaries,
@@ -3648,6 +3756,18 @@ export function createMailCache(deps: MailCacheDeps) {
       );
     }
     if (compiled.kind === "nothing") return [];
+    const fromCandidates = await candidateRows(a.id, split);
+    if (fromCandidates !== null) {
+      const rows = await rowsOfPicked(
+        a,
+        candidateWindow(fromCandidates, w),
+        {},
+        true,
+      );
+      catchUps.trigger(a.id);
+      prefetches.trigger(a.id);
+      return rows;
+    }
     const qr0 = await queryRow(a, compiled.providerQuery, canonical);
     const queryId = qr0.queryId;
     const lockOpts = signal === undefined ? undefined : { signal };
@@ -3743,6 +3863,19 @@ export function createMailCache(deps: MailCacheDeps) {
     });
     if (compiled.kind === "refused") return { held: false };
     if (compiled.kind === "nothing") return { held: true, rows: [] };
+    const a: Pick<Account, "id"> = { id: row.id };
+    const fromCandidates = await candidateRows(row.id, split);
+    if (fromCandidates !== null) {
+      return {
+        held: true,
+        rows: await rowsOfPicked(
+          a,
+          candidateWindow(fromCandidates, w),
+          {},
+          false,
+        ),
+      };
+    }
     const [qr] = await db
       .select()
       .from(_mailQueries)
@@ -3753,7 +3886,6 @@ export function createMailCache(deps: MailCacheDeps) {
         ),
       );
     if (!qr || (await missing(qr, w, residual)) > 0) return { held: false };
-    const a: Pick<Account, "id"> = { id: row.id };
     return { held: true, rows: await answer(a, qr, w, residual, false) };
   }
 
@@ -3785,6 +3917,8 @@ export function createMailCache(deps: MailCacheDeps) {
     const queryOf = windows.map((w): string | null | "nothing" => {
       const split = splitWindowWhere(w.q);
       if (split.kind === "mixed") return null;
+      // Answered from candidates, not members: reached (re-read).
+      if (candidateAnswerable(split)) return null;
       const compiled = definition.compileQuery(split.provider as MailQuery, {
         mailboxes,
       });

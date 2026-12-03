@@ -41,10 +41,11 @@ conjunct names its candidates: the threads with a SORTED message saying so;
 a `sortState` = sorting / failed one (the Pending view: `eq`, `eqCi`, `in`
 or an `or` of them) the threads with a message in that state (stage 1
 writes a row for every sortable message).
-The cache reads on from the provider only while one of them may still be
-below the base query's coverage (cache CLAUDE.md, "A residual's fill is
-bounded by its candidates") — so a bundle view never pages the Inbox for a
-bundle it already holds whole.
+Over local columns only (the Inbox, Pending's "not Spam or Trash"), the
+cache answers the window from these candidates alone, the read its count is
+too (cache CLAUDE.md, "A residual over local columns is answered from its
+candidates") — so a bundle view never pages the Inbox, and Pending (every
+thread still sorting or failed, wherever it is) never pages the mailbox.
 
 ## The bundles (`core/internal/bundles.ts`)
 
@@ -397,9 +398,9 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `defineJob('mail-sorting.model-new')`
     - `defineJob('mail-sorting.retry-failed')`
 - Core:
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×4
-    - `apps/mail/cache` ×3
+    - `apps/mail/cache` ×2
     - `fields/text/config` ×2
     - `ids` ×2
     - `packages/wall-clock` ×2

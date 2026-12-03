@@ -8592,9 +8592,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `defineJob('mail-sorting.model-new')`
               - `defineJob('mail-sorting.retry-failed')`
           - Core:
-            - Uses: 22 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
+            - Uses: 21 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
               - `network/live` ×4
-              - `apps/mail/cache` ×3
+              - `apps/mail/cache` ×2
               - `fields/text/config` ×2
               - `ids` ×2
               - `packages/wall-clock` ×2
