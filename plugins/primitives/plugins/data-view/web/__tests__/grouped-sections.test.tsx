@@ -293,10 +293,10 @@ describe("GroupedSections — nested sections", () => {
     expect(screen.getByText("rows of chord")).toBeTruthy();
   });
 
-  // Past the stack's cap (more sections than DEFAULT_MAX_STACKED), siblings
-  // swap but each header pins below its whole parent chain, and each branch
-  // is its own box so a finished branch takes its pinned headers with it.
-  it("past the cap, a nested header pins below its parent chain", () => {
+  // Siblings swap (only the current header shows) but each header pins below
+  // its whole parent chain, and each branch is its own box so a finished
+  // branch takes its pinned headers with it.
+  it("a nested header pins below its parent chain, siblings swap", () => {
     const many = [
       ...NESTED,
       ...["x", "y"].map((key) => ({

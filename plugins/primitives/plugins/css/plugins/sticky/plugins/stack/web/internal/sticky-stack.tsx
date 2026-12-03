@@ -15,19 +15,9 @@ import {
   type ReactNode,
 } from "react";
 
-/**
- * Above this many items the stack degrades to the swap hand-off (every item pins
- * at `base`, so each new one covers the last). Rationale: a pinned item costs its
- * own height of viewport **permanently** — stack 20 group headers and the content
- * they head is squeezed off-screen. Below the cap the stack is a navigational aid
- * (you can see every group you scrolled past); above it, it is a viewport tax.
- */
-export const DEFAULT_MAX_STACKED = 5;
-
 interface StickyStackCtx {
   keys: readonly string[];
   base: string;
-  stacked: boolean;
   /** Measured item heights (snapped by `stickyOffsetPx`), keyed by item key. Missing ⇒ not measured yet. */
   heights: ReadonlyMap<string, number>;
   /** `null` height removes the entry (unmount). Stable identity. */
@@ -51,15 +41,13 @@ function useCtx(): StickyStackCtx {
  * Pure `top` resolution for one stack item — exported so the component and the
  * test share one definition of the offset math.
  *
- * Not stacked → everything pins at `base` (the swap hand-off: each arriving item
- * covers the pinned one). Stacked → the item pins below every item preceding it
- * in `keys`, i.e. `base + Σ(heights of the earlier keys)`. An unmeasured earlier
- * key contributes 0; element-size measures synchronously in a layout effect, so
- * that gap closes before paint rather than as a visible jump.
- *
- * Not stacked but nested (`ancestors`, the keys of the enclosing branches) →
- * the item pins below its ancestor chain only, `base + Σ(ancestor heights)`:
- * siblings still swap, while the parents they belong to stay pinned above them.
+ * An item pins below its ancestor chain only (`ancestors`, the keys of the
+ * enclosing branches): `base + Σ(ancestor heights)`. Siblings swap — each
+ * arriving item covers the pinned one, so only the current item of each level
+ * shows — while the parents they belong to stay pinned above them. A root item
+ * pins at `base`. An unmeasured ancestor contributes 0; element-size measures
+ * synchronously in a layout effect, so that gap closes before paint rather than
+ * as a visible jump.
  *
  * An `itemKey` absent from `keys` is a wiring bug (the provider's key list and
  * its children disagree), never a transient state — so it throws rather than
@@ -70,7 +58,6 @@ export function stickyStackTop(opts: {
   heights: ReadonlyMap<string, number>;
   itemKey: string;
   base: string;
-  stacked: boolean;
   /** The item's enclosing branch keys, outermost first. Default: none. */
   ancestors?: readonly string[];
 }): string {
@@ -79,9 +66,7 @@ export function stickyStackTop(opts: {
     throw new Error(
       `<StickyStackItem itemKey="${opts.itemKey}"> is not present in its <StickyStack keys={…}> (${opts.keys.join(", ")})`,
     );
-  const above = opts.stacked
-    ? opts.keys.slice(0, index)
-    : (opts.ancestors ?? []);
+  const above = opts.ancestors ?? [];
   if (above.length === 0) return opts.base;
   let sum = 0;
   for (const key of above) sum += opts.heights.get(key) ?? 0;
@@ -89,22 +74,17 @@ export function stickyStackTop(opts: {
 }
 
 export interface StickyStackProps {
-  /** Ordered keys of the stack's items, top→bottom in DOM order. Its length
-   *  decides whether the stack stacks. */
+  /** Ordered keys of the stack's items, top→bottom in DOM order. */
   keys: string[];
   /** CSS length the first item pins at (e.g. `var(--dv-header-offset, 0px)` or a
    *  `calc(...)`). Defaults to `"0px"`. */
   base?: string;
-  /** Stack only while `keys.length <= maxStacked`; above it every item pins at
-   *  `base` (the swap hand-off). Defaults to {@link DEFAULT_MAX_STACKED}. */
-  maxStacked?: number;
   children: ReactNode;
 }
 
 /**
- * The "N sticky siblings sharing one containing block, each pinned below the ones
- * before it" idiom — sticky section headers that accumulate at the top instead of
- * swapping.
+ * Sticky section headers sharing one containing block: siblings swap (only the
+ * current one shows), and a nested header pins below its parent chain.
  *
  * **It renders no DOM element**, only a context provider. That is load-bearing:
  * `position: sticky` is bounded by the item's nearest scrollable-ancestor-relative
@@ -112,15 +92,10 @@ export interface StickyStackProps {
  * wrapper and un-pin it the moment the wrapper scrolls away — precisely the
  * behaviour a stack must not have. The items must stay direct children of the
  * caller's own real containing block (the list `<Stack>`, the subgrid table).
- *
- * The stack is capped ({@link DEFAULT_MAX_STACKED}) because every pinned item
- * permanently eats viewport height; past the cap it degrades to the classic swap
- * hand-off.
  */
 export function StickyStack({
   keys,
   base = "0px",
-  maxStacked = DEFAULT_MAX_STACKED,
   children,
 }: StickyStackProps): ReactNode {
   const [heights, setHeights] = useState<ReadonlyMap<string, number>>(
@@ -143,10 +118,9 @@ export function StickyStack({
     });
   }, []);
 
-  const stacked = keys.length <= maxStacked;
   const value = useMemo(
-    () => ({ keys, base, stacked, heights, reportHeight }),
-    [keys, base, stacked, heights, reportHeight],
+    () => ({ keys, base, heights, reportHeight }),
+    [keys, base, heights, reportHeight],
   );
 
   return <StickyStackContext value={value}>{children}</StickyStackContext>;
@@ -174,7 +148,7 @@ export function StickyStackItem({
   children,
   ...rest
 }: StickyStackItemProps): ReactNode {
-  const { keys, base, stacked, heights, reportHeight } = useCtx();
+  const { keys, base, heights, reportHeight } = useCtx();
   const chain = useContext(BranchChainContext);
   // The item heads its own branch (when it has one): that key is not its
   // ancestor.
@@ -212,7 +186,6 @@ export function StickyStackItem({
     heights,
     itemKey,
     base,
-    stacked,
     ancestors,
   });
 
@@ -231,7 +204,7 @@ export function StickyStackItem({
  * branch tree (the same ancestor chain the item reads).
  */
 export function useStickyStackBelow(itemKey: string): string {
-  const { keys, base, stacked, heights } = useCtx();
+  const { keys, base, heights } = useCtx();
   const chain = useContext(BranchChainContext);
   const ancestors = chain.at(-1) === itemKey ? chain.slice(0, -1) : chain;
   const top = stickyStackTop({
@@ -239,7 +212,6 @@ export function useStickyStackBelow(itemKey: string): string {
     heights,
     itemKey,
     base,
-    stacked,
     ancestors,
   });
   return `calc(${top} + ${heights.get(itemKey) ?? 0}px)`;
@@ -259,17 +231,14 @@ export interface StickyStackBranchProps extends Omit<
 /**
  * One item's subtree — its heading `StickyStackItem`, what it heads, and the
  * branches nested below it — for a stack whose items form a tree (nested
- * section headers). Past the cap it keeps the **parent chain** pinned: an item
- * pins below its ancestors' items, so you always see which parent the pinned
- * header belongs to, while siblings at each level still swap.
+ * section headers). It keeps the **parent chain** pinned: an item pins below
+ * its ancestors' items, so you always see which parent the pinned header
+ * belongs to, while siblings at each level still swap.
  *
- * Stacked, it renders no DOM (every item already stays pinned, all sharing the
- * caller's one containing block). Past the cap it renders a plain block box,
- * and that box is load-bearing: it is the subtree's sticky containing block, so
+ * It renders a plain block box, and that box is load-bearing: it is the subtree's sticky containing block, so
  * once the branch scrolls away its items leave with it — without it a finished
  * branch's child header would stay pinned under the next parent. A plain
- * block box lays its children out like the caller's gapless column, so the
- * switch does not move anything; a caller laying its items out otherwise (the
+ * block box lays its children out like the caller's gapless column; a caller laying its items out otherwise (the
  * subgrid table: `col-span-full grid grid-cols-subgrid`) passes the box's
  * `className`, and any other attribute (a `role`), which apply to that box only.
  */
@@ -278,7 +247,7 @@ export function StickyStackBranch({
   children,
   ...box
 }: StickyStackBranchProps): ReactNode {
-  const { keys, stacked } = useCtx();
+  const { keys } = useCtx();
   if (!keys.includes(itemKey))
     throw new Error(
       `<StickyStackBranch itemKey="${itemKey}"> is not present in its <StickyStack keys={…}> (${keys.join(", ")})`,
@@ -287,7 +256,7 @@ export function StickyStackBranch({
   const chain = useMemo(() => [...parent, itemKey], [parent, itemKey]);
   return (
     <BranchChainContext value={chain}>
-      {stacked ? children : <div {...box}>{children}</div>}
+      <div {...box}>{children}</div>
     </BranchChainContext>
   );
 }

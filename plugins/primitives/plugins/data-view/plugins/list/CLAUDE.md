@@ -252,7 +252,7 @@ leaves; elsewhere the group is its own card, ghosted while closed.
 
 Under group-by the grouped branch renders through the shared **`<GroupedSections>`**
 chrome, which owns the `rail-follow` header inset and the
-pinned/stacking group header for every flat view. The policy lives in the data-view
+pinned group header (only the current one; siblings swap) for every flat view. The policy lives in the data-view
 parent, not here; see its CLAUDE.md ("Grouped sections: one pipeline, one chrome").
 
 ## Paged

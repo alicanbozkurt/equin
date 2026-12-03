@@ -6,7 +6,6 @@ export {
   StickyStackBranch,
   stickyStackTop,
   useStickyStackBelow,
-  DEFAULT_MAX_STACKED,
   type StickyStackProps,
   type StickyStackItemProps,
   type StickyStackBranchProps,
@@ -14,6 +13,6 @@ export {
 
 export default {
   description:
-    "Sticky-stack layout primitive: <StickyStack>/<StickyStackItem> pin N sticky siblings sharing one containing block, each below the ones before it (capped; degrades to the swap hand-off).",
+    "Sticky-stack layout primitive: <StickyStack>/<StickyStackItem> pin N sticky siblings sharing one containing block, siblings swap so only the current one shows, a nested item pins below its parent chain.",
   contributions: [],
 } satisfies PluginDefinition;

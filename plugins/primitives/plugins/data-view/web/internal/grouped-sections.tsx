@@ -101,15 +101,11 @@ export interface GroupedSectionsProps {
  * pinned at all, while list's and table's stacked). One home makes that
  * divergence unrepresentable for the next view child.
  *
- * Group headers accumulate: with few enough groups every header stays pinned, each
- * below the last (StickyStack sums their measured heights), so you can see every
- * group you scrolled past. Past the stack's cap it degrades to the swap hand-off —
- * each arriving header covers the pinned one — because N pinned headers would eat
- * the viewport.
+ * Only the current group's header is pinned: sibling headers swap (each arriving
+ * header covers the pinned one), never accumulate — a pinned header per group
+ * you scrolled past would eat the viewport and read as a list of empty groups.
  *
- * The whole set shares THIS `<Stack>` as its sticky containing block, which is what
- * makes stacking possible: a per-group wrapper would re-bound each header to its
- * own group and un-pin it as the group scrolls away. Hence `<CollapsibleProvider>`
+ * The whole set shares THIS `<Stack>` as its sticky containing block. Hence `<CollapsibleProvider>`
  * (no DOM) rather than `<Collapsible>`, and hence the header/content landing as
  * direct children of the Stack — a flex column with `gap="none"`, so each view's
  * arrangement is unchanged.
@@ -140,8 +136,8 @@ export interface GroupedSectionsProps {
  * independently; a nested section's header and body are indented `depth` tree
  * steps with a guide per ancestor level (`NestedSectionIndent`); and a section
  * holding no rows of its own (an ancestor of rows only) draws its header alone.
- * Each section with sub-sections is a `StickyStackBranch`, so past the stack's
- * cap the full parent chain stays pinned: a nested header pins below its
+ * Each section with sub-sections is a `StickyStackBranch`, so the full parent
+ * chain stays pinned: a nested header pins below its
  * ancestors' headers, and a finished branch takes its headers away with it.
  */
 export function GroupedSections({
@@ -198,7 +194,7 @@ export function GroupedSections({
       <SectionFrame key={key} {...frame} sort={null} />
     );
     // A section with sub-sections heads a branch: its header, its body, then
-    // its sub-sections, so past the cap they pin below it and leave with it.
+    // its sub-sections, so they pin below it and leave with it.
     return subSections ? (
       <StickyStackBranch key={key} itemKey={key}>
         {own}

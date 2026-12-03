@@ -786,8 +786,8 @@ sections.length === 1 && sections[0]!.key === null ? (
 It owns:
 
 - the sticky containing block;
-- `<StickyStack>` at `--dv-header-offset` (stacks up to 5 headers, then swap
-  hand-off);
+- `<StickyStack>` at `--dv-header-offset` — only the current group's header
+  is pinned (siblings swap), a nested header below its parent chain;
 - per-section `CollapsibleProvider`;
 - the header.
 

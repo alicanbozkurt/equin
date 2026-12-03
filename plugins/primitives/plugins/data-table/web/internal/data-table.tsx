@@ -1011,10 +1011,8 @@ export function DataTable<TRow>({
             </Sticky>
           )}
           {groups ? (
-            // Group headers accumulate: with few enough groups every header
-            // stays pinned, each below the last (StickyStack sums their measured
-            // heights); past the stack's cap it degrades to the swap hand-off,
-            // where each arriving header covers the pinned one. `base` is the
+            // Only the current group's header is pinned: each arriving header
+            // covers the pinned one (siblings swap). `base` is the
             // column header's own pinned bottom edge, so the first group header
             // pins flush beneath it.
             //
@@ -1026,8 +1024,7 @@ export function DataTable<TRow>({
             // line up, and the fold finds them.
             //
             // Nested groups (`parentKey`) draw as sticky-stack branches, each
-            // a subgrid box spanning the tracks, so past the cap a nested
-            // header pins below its parent chain and a finished branch takes
+            // a subgrid box spanning the tracks, so a nested header pins below its parent chain and a finished branch takes
             // its headers with it (the fold reads rows inside the boxes too).
             //
             // Each group's rows window on their own, like the ungrouped body,

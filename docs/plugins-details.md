@@ -57434,7 +57434,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `review/code-review`
               - `tasks/decisions`
           - Plugins:
-            - **`stack`** — Sticky-stack layout primitive: <StickyStack>/<StickyStackItem> pin N sticky siblings sharing one containing block, each below the ones before it (capped; degrades to the swap hand-off).
+            - **`stack`** — Sticky-stack layout primitive: <StickyStack>/<StickyStackItem> pin N sticky siblings sharing one containing block, siblings swap so only the current one shows, a nested item pins below its parent chain.
               - Web:
                 - Uses:
                   - `primitives/css/sticky.Sticky`
@@ -57446,7 +57446,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `StickyStackItemProps`
                   - `StickyStackProps`
                 - Exports (values):
-                  - `DEFAULT_MAX_STACKED`
                   - `StickyStack`
                   - `StickyStackBranch`
                   - `StickyStackItem`

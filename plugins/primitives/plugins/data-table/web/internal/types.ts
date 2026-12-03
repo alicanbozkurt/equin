@@ -100,8 +100,7 @@ export interface DataTableGroup<TRow> {
   footer?: ReactNode;
   /**
    * The key of the group this one nests under (a forest-shaped grouping); it
-   * must come earlier in `groups`. Past the sticky stack's cap a nested
-   * group's header pins below its whole parent chain.
+   * must come earlier in `groups`. A nested group's header pins below its whole parent chain.
    */
   parentKey?: string;
 }

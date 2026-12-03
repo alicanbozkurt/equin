@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { DataTable } from "../internal/data-table";
 import type { ColumnDef, DataTableGroup } from "../internal/types";
 
-// Nested groups (`parentKey`) past the sticky stack's cap: each group with
+// Nested groups (`parentKey`): each group with
 // sub-groups is a branch box spanning the tracks, so a nested header pins
 // below its parent chain and leaves with its branch. (The pinning offsets are
 // sticky-stack's `stickyStackTop`, unit-tested there: jsdom measures 0 and
@@ -26,7 +26,6 @@ const group = (
   parentKey,
 });
 
-// Six groups: past the default cap of five, so siblings swap.
 function groups(collapseApp = false): DataTableGroup<Row>[] {
   return [
     group("app", undefined, collapseApp),
