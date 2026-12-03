@@ -107,6 +107,15 @@ holds no cross-origin http(s) `<script src>`. Otherwise the error is left
 unjudged. equin.ai: 344 of them, 2026-11-18 → 11-26, all with no stack
 (report-1795714186-8inqlu). `web/internal/muted-error.ts`.
 
+An unhandled rejection raised in another JavaScript world is `foreign` too,
+however stackless. An extension's content script runs in an isolated world
+with its own `Promise`; Chromium and Firefox never deliver that world's
+unhandled rejections to the page, but WebKit does, and the event's `promise`
+is then not an instance of the page's `Promise`. Every promise the page's own
+code delivers here is of its realm, so that alone proves it (Dark Reader's bare-string
+`Unable to load image data:image/svg+xml…` on iOS Safari).
+`web/internal/foreign-rejection.ts`.
+
 The verdict never mutes anything. A `foreign` crash is still filed; its task
 title reads `[not our code]` and the website-visitor import keeps the
 verdict as a typed field with a "Not our code" badge.

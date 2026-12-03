@@ -14,6 +14,7 @@ import { fileUnlessOffline } from "../internal/fetch-no-answer";
 import { takeShellReports } from "../internal/shell-reports";
 import { crashFieldsWithOrigin } from "../internal/code-origin";
 import { isForeignMutedError } from "../internal/muted-error";
+import { isForeignRealmRejection } from "../internal/foreign-rejection";
 
 // A Core.Root side-effect component (the old reports ReportCollector, now owned
 // by the crash kind). It owns the two browser crash signals that are window
@@ -96,8 +97,11 @@ export function CrashCollector() {
             url,
             userAgent: navigator.userAgent,
             // No Error object: no type either, so the message is the identity.
-            data:
-              err === null
+            // A promise of another realm: an extension's isolated world, which
+            // WebKit hands to the page — not ours (`internal/foreign-rejection.ts`).
+            data: isForeignRealmRejection(e)
+              ? { errorType: null, stack: null, codeOrigin: "foreign" }
+              : err === null
                 ? { errorType: null, stack: null }
                 : crashFieldsWithOrigin(err),
           }),
