@@ -114,7 +114,12 @@ const drawn = () =>
   [...document.querySelectorAll<HTMLElement>("[data-row-fold]")].map(
     (el) => el.dataset.rowFold,
   );
-const rowAnimations = () => animations.filter((a) => a.keyframes.length > 0);
+const rowAnimations = () =>
+  animations.filter((a) => a.el.hasAttribute("data-row-fold"));
+const host = () => document.querySelector<HTMLElement>("[data-row-fold-host]")!;
+/** The tween of the host's bottom margin (what follows the host), if any. */
+const followAnimation = () =>
+  animations.find((a) => a.el === host() && a.keyframes.length > 0);
 const clock = () => animations.find((a) => a.keyframes.length === 0)!;
 
 const collapsed = ["a", "b"];
@@ -143,6 +148,8 @@ describe("useRowFold", () => {
     );
     expect(row("b")!.style.transform).toBe("translateY(-40px)");
     expect(row("a")!.style.transform).toBe("");
+    // What follows the host is held where it was too: up by the revealed run.
+    expect(host().style.marginBottom).toBe("-40px");
     expect(animations).toHaveLength(0);
 
     nextFrame();
@@ -168,6 +175,11 @@ describe("useRowFold", () => {
       { transform: "translateY(-40px)" },
       { transform: "translateY(0px)" },
     ]);
+    expect(host().style.marginBottom).toBe("");
+    expect(followAnimation()!.keyframes).toEqual([
+      { marginBottom: "-40px" },
+      { marginBottom: "0px" },
+    ]);
     expect(clock().startTime).not.toBeNull();
     act(() => clock().onfinish!());
     expect(rowAnimations().every((a) => a.cancelled)).toBe(true);
@@ -188,9 +200,17 @@ describe("useRowFold", () => {
       { transform: "translateY(0px)" },
       { transform: "translateY(-40px)" },
     ]);
+    // What follows the host slides up with the rows, in layout, instead of
+    // jumping when the hidden rows unmount.
+    const follow = followAnimation()!;
+    expect(follow.keyframes).toEqual([
+      { marginBottom: "0px" },
+      { marginBottom: "-40px" },
+    ]);
     act(() => clock().onfinish!());
     expect(drawn()).toEqual(collapsed);
     expect(b.cancelled).toBe(true);
+    expect(follow.cancelled).toBe(true);
   });
 
   it("folds a lazy node's children in when they replace its placeholder", () => {

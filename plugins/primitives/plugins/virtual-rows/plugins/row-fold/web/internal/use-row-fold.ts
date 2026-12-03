@@ -13,7 +13,7 @@ import {
   type IsStandIn,
   type RowDisclosure,
 } from "../../core";
-import { planRowFold, rowKeyframe, type RowMotion } from "./fold-plan";
+import { planRowFold, rowKeyframe, type FoldPlan } from "./fold-plan";
 
 export interface UseRowFoldOptions<T> {
   /** The rows as the owner flattened them — hidden ones already gone. */
@@ -156,16 +156,23 @@ export function useRowFold<T>({
       planRowFold(hostEl, disclosure.revealed, hiddenKeys, window.innerHeight);
     const pinned = new PinnedRows();
     const running: Animation[] = [];
+    // The host's own bottom margin, which the fold offsets: what follows the
+    // host rides on it (`FoldPlan.follow`).
+    const baseMargin = parseFloat(getComputedStyle(hostEl).marginBottom) || 0;
+    const followFrame = (y: number): Keyframe => ({
+      marginBottom: `${baseMargin + y}px`,
+    });
 
     // Pin the first frame now (before paint); start the tween next frame,
     // measured there — after whatever the commit mounted has laid out.
-    pinned.pin(plan());
+    pinned.pin(plan(), hostEl, followFrame);
     const cancelStart = startFold((start) => {
       pinned.release();
-      const motions = plan();
+      const { rows: motions, follow } = plan();
       // How far the fold travels: the rows below a run move by its height.
       const distance = Math.max(
         0,
+        Math.abs(follow.to - follow.from),
         ...motions.map(({ from, to }) => Math.abs(to.y - from.y)),
       );
       const { duration, easing } = foldTiming({
@@ -185,6 +192,17 @@ export function useRowFold<T>({
       };
       for (const { el, from, to } of motions) {
         const anim = el.animate([rowKeyframe(from), rowKeyframe(to)], timing);
+        anim.startTime = start;
+        running.push(anim);
+      }
+      // What follows the host slides with the rows: its box shrinks as the
+      // hidden runs fold away and grows as the revealed ones open, in layout
+      // (a later section is no row of this host, so nothing else moves it).
+      if (follow.from !== follow.to) {
+        const anim = hostEl.animate(
+          [followFrame(follow.from), followFrame(follow.to)],
+          timing,
+        );
         anim.startTime = start;
         running.push(anim);
       }
@@ -315,16 +333,26 @@ function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 }
 
 /**
- * Rows held at a fold's first frame through inline style, each restored to
- * the inline values it had (a sortable row's own `transform`) on release.
+ * Rows (and the host's bottom margin) held at a fold's first frame through
+ * inline style, each restored to the inline values it had (a sortable row's
+ * own `transform`) on release.
  */
 class PinnedRows {
   private prior = new Map<
     HTMLElement,
     { transform: string; clipPath: string; opacity: string }
   >();
+  private host: { el: HTMLElement; marginBottom: string } | null = null;
 
-  pin(motions: RowMotion[]): void {
+  pin(
+    { rows: motions, follow }: FoldPlan,
+    hostEl: HTMLElement,
+    followFrame: (y: number) => Keyframe,
+  ): void {
+    if (follow.from !== 0) {
+      this.host = { el: hostEl, marginBottom: hostEl.style.marginBottom };
+      hostEl.style.marginBottom = String(followFrame(follow.from).marginBottom);
+    }
     for (const { el, from } of motions) {
       const { transform, clipPath, opacity } = el.style;
       this.prior.set(el, { transform, clipPath, opacity });
@@ -343,5 +371,9 @@ class PinnedRows {
       el.style.opacity = opacity;
     }
     this.prior.clear();
+    if (this.host !== null) {
+      this.host.el.style.marginBottom = this.host.marginBottom;
+      this.host = null;
+    }
   }
 }

@@ -14,6 +14,20 @@ export interface RowMotion {
   to: RowFrame;
 }
 
+/**
+ * The fold's motion: its rows', and how far whatever FOLLOWS the host (the
+ * next section of a grouped list, a fold line under the rows) sits from its
+ * place in the new layout at each end — up by every revealed run at the
+ * start, up by every hidden run at the end. The host's box moves it (its
+ * bottom margin), so the content below slides with the rows instead of
+ * jumping when the hidden rows unmount, or when the revealed ones mount.
+ */
+export interface FoldPlan {
+  rows: RowMotion[];
+  /** Offset of what follows the host, px (≤ 0): at the start, at the end. */
+  follow: { from: number; to: number };
+}
+
 type Kind = "reveal" | "hide" | "stay";
 
 /**
@@ -42,7 +56,7 @@ export function planRowFold(
   revealed: ReadonlySet<string>,
   hidden: ReadonlySet<string>,
   viewportHeight: number,
-): RowMotion[] {
+): FoldPlan {
   const gap = parseFloat(getComputedStyle(host).rowGap) || 0;
   const rows: { el: HTMLElement; kind: Kind; top: number; height: number }[] =
     [];
@@ -103,7 +117,7 @@ export function planRowFold(
     else hiddenAbove += run;
     i = end;
   }
-  return out;
+  return { rows: out, follow: { from: -revealedAbove, to: -hiddenAbove } };
 }
 
 /** One end of a row's motion as a Web Animations keyframe. */

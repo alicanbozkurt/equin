@@ -79,6 +79,12 @@ and table layouts pass it; the gallery (a grid) does not fold.
   `data-row-fold` (`rowProps(key)`), in document order — direct children, or
   inside a box laying them out in the same column (a nested group's branch); rows whose path never crosses the
   viewport are not animated.
+- **What follows the host slides too**: the next section of a grouped list,
+  a fold line under the rows — no row of this host, so no transform reaches
+  them. The host's own bottom margin carries them (`FoldPlan.follow`): offset
+  up by every revealed run at the start, by every hidden run at the end, on
+  the same tween, so the content below moves in layout with the rows instead
+  of jumping when the hidden rows unmount (or the revealed ones mount).
 - **Clock**: the commit pins the first frame in inline style; the tween starts
   on the next animation frame, re-measured there, with `startTime =
   performance.now()` — collapsible's `startFold`, the one clock `FoldMotion`
