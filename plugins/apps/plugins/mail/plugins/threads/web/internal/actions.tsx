@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { writeRows } from "@plugins/network/plugins/live/plugins/optimistic-mutation/web";
 import { useFetchEndpoint } from "@plugins/infra/plugins/endpoints/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
@@ -211,8 +211,8 @@ function primaryIcon(op: ReturnType<typeof primaryMailAction>) {
 
 /**
  * A thread's own actions, as the row's hover cluster and the reader's bar
- * draw them: Lock / Unlock (the Inbox), ⋯ — Mark as read / unread (the
- * reader), Pin / Unpin (the Inbox), Label, Delete (not in the trash) — and the
+ * draw them: Lock / Unlock (the Inbox), Label, ⋯ — Mark as read / unread (the
+ * reader), Pin / Unpin (the Inbox), Delete (not in the trash) — and the
  * primary action — Done in the inbox, Restore in the trash, Not spam in
  * spam, Move to Inbox elsewhere: an icon on a row, a labelled button ending
  * the reader's bar (the prototype's). A locked thread's Done is off.
@@ -237,8 +237,6 @@ export function ThreadActions({
   const inInbox = primary.op === "archive";
   const pinned = row.pinned === true;
   const locked = inInbox && row.locked === true;
-  // Label opens from the ⋯ menu, as a picker anchored on the ⋯ button.
-  const [labelOpen, setLabelOpen] = useState(false);
   const leave = (op: MailThreadOp) => {
     // Leave first: the reader steps on over the list as it was drawn.
     onLeave?.();
@@ -258,17 +256,10 @@ export function ThreadActions({
           onClick={() => mark(row.id, "locked", !locked)}
         />
       ) : null}
+      <LabelPicker ids={[row.id]} selected={row.mailboxes} />
       <DropdownMenu>
-        <LabelPicker
-          ids={[row.id]}
-          selected={row.mailboxes}
-          open={labelOpen}
-          onOpenChange={setLabelOpen}
-          trigger={
-            <DropdownMenuTrigger
-              render={<IconButton icon={moreIcon} label="More actions" />}
-            />
-          }
+        <DropdownMenuTrigger
+          render={<IconButton icon={moreIcon} label="More actions" />}
         />
         <DropdownMenuContent align="end">
           {place === "reader" ? (
@@ -291,10 +282,6 @@ export function ThreadActions({
               {pinned ? "Unpin" : "Pin: keep out of its bundle"}
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem onClick={() => setLabelOpen(true)}>
-            <Icon icon={labelIcon} />
-            Label…
-          </DropdownMenuItem>
           {inMailTrash(row.mailboxes) ? null : (
             <>
               <DropdownMenuSeparator />
@@ -395,9 +382,6 @@ export function BulkThreadActions({
 export function LabelPicker({
   ids,
   selected,
-  trigger,
-  open,
-  onOpenChange,
 }: {
   ids: readonly string[];
   /**
@@ -405,14 +389,6 @@ export function LabelPicker({
    * selection, whose labels the picker tracks itself.
    */
   selected?: readonly string[];
-  /** What it opens from: a Label button unless given (a row's ⋯ menu). */
-  trigger?: ReactElement;
-  /**
-   * Opened by its owner rather than its trigger (the ⋯ menu's Label item):
-   * the trigger then only anchors it.
-   */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
 }): ReactNode {
   const source = useMailLabelSource();
   const { run } = useMailActions();
@@ -441,16 +417,7 @@ export function LabelPicker({
           );
         }
       }}
-      trigger={trigger ?? <IconButton icon={labelIcon} label="Label" />}
-      {...(open === undefined
-        ? {}
-        : {
-            open,
-            // Its trigger is the ⋯ menu's: only the owner opens it.
-            onOpenChange: (next: boolean) => {
-              if (!next) onOpenChange?.(false);
-            },
-          })}
+      trigger={<IconButton icon={labelIcon} label="Label" />}
     />
   );
 }
