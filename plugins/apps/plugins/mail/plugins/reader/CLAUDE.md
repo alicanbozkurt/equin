@@ -120,6 +120,17 @@ caller's `tools`, and the thread ends with the caller's `footer` (the
 thread pane passes compose's reply box), and the caller's `labels` sit under
 the subject (the thread pane passes the thread's label chips).
 
+## Who sent it (`web/internal/recipients.ts`)
+
+The open message's header: the sender's name, then "via <domain>" when
+another organisation sent it for them (`sentVia`, Gmail's rule): the first
+DKIM signer when no signature is of the From's own organisation (a
+sub- or parent domain counts as its own: `orgDomain`), else — no signature
+known — the `Sender` header's domain when it is another organisation's.
+Never on the account's own mail. The address panel adds a "Sent by" row
+(the Sender address, else the domain, "on behalf of" the From's
+organisation). Prototype proto-1795656296-rtsmk5, "Sender cases".
+
 ## Measuring
 
 `e2e/open-speed.ts` (manual: a connected account): time from a row's click to
@@ -197,8 +208,8 @@ the painted body, prefetched vs cold.
     - `verifyMail`
   - Resources:
     - `mail.inline-images` (push, notified, capped: MAIL_INLINE_IMAGES_MAX)
-    - `mail.message` (push, notified, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
-    - `mail.thread` (push, notified, whole: the mailboxes one thread is in: a handful of labels, capped: READER_MESSAGES_MAX, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
+    - `mail.message` (push, notified, whole: the DKIM signatures of one message: one or two, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
+    - `mail.thread` (push, notified, whole: the mailboxes one thread is in: a handful of labels, capped: READER_MESSAGES_MAX, whole: the DKIM signatures of one message: one or two, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
   - Routes:
     - `GET /api/mail/inline/:sig`
     - `GET /api/mail/attachment/:threadId/:messageId/:partId`

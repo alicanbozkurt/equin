@@ -24,3 +24,4 @@ export {
   type ParsedMimeBody,
   type ParsedMimeMessage,
 } from "./internal/parse";
+export { signingDomains, type HeaderField } from "./internal/auth";

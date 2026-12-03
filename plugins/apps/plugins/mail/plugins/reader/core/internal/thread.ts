@@ -50,6 +50,12 @@ export const ReaderMessageSchema = z.object({
   to: AddressListSchema,
   cc: AddressListSchema,
   replyTo: AddressListSchema,
+  /** The `Sender` header: who sent it for the From (a list, a sending service); null: none. */
+  sender: ParticipantSchema.nullable(),
+  /** The domains that signed it (DKIM), first as listed — what "via" is read from. */
+  signedBy: wholeList(z.string(), {
+    reason: "the DKIM signatures of one message: one or two",
+  }),
   subject: z.string(),
   /** ISO instant; null for an attached message that names no (readable) date. */
   date: z.string().nullable(),

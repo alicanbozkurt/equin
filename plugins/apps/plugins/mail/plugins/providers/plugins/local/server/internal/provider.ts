@@ -142,6 +142,10 @@ export type LocalDelivery = {
   /** What the sender's own copy keeps (a delivery to someone else has none). */
   bcc?: readonly DeliveredParticipant[];
   replyTo?: readonly DeliveredParticipant[];
+  /** Its `Sender` header (a list or sending service sending for `from`); absent: none. */
+  sender?: DeliveredParticipant | null;
+  /** The domains that signed it (DKIM), first as listed; absent: none. */
+  signedBy?: readonly string[];
   subject: string;
   text?: string | null;
   html?: string | null;
@@ -420,6 +424,9 @@ export function createLocalMail({ db }: { db: Db }) {
         cc: participants(d.cc ?? []),
         bcc: participants(d.bcc ?? []),
         replyTo: participants(d.replyTo ?? []),
+        senderName: d.sender ? cleanName(d.sender) : null,
+        senderAddress: d.sender?.address ?? null,
+        signedBy: [...(d.signedBy ?? [])],
         subject: d.subject,
         text: d.text ?? null,
         textUnknownCharset: d.textUnknownCharset ?? null,
@@ -489,6 +496,8 @@ export function createLocalMail({ db }: { db: Db }) {
       cc: p.cc,
       bcc: p.bcc,
       replyTo: p.replyTo,
+      sender: p.sender,
+      signedBy: p.signedBy,
       subject: p.subject,
       text: p.text?.content ?? null,
       textUnknownCharset: p.text?.unknownCharset ?? null,
@@ -689,6 +698,11 @@ export function createLocalMail({ db }: { db: Db }) {
             cc: r.cc,
             bcc: r.bcc,
             replyTo: r.replyTo,
+            sender:
+              r.senderAddress === null
+                ? null
+                : { name: r.senderName, address: r.senderAddress },
+            signedBy: r.signedBy,
             subject: r.subject,
             date: r.date,
             rfc822MessageId: r.rfc822MessageId,

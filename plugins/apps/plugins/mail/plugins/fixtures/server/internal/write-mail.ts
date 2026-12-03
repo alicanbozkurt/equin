@@ -84,6 +84,8 @@ export async function writeMailFixture(
         from: message.from,
         to: message.to,
         cc: message.cc ?? [],
+        sender: message.sender ?? null,
+        signedBy: message.signedBy ?? [],
         subject: message.subject,
         text: message.text ?? null,
         html: message.html ?? null,

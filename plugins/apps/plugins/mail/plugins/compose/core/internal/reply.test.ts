@@ -31,6 +31,8 @@ function message(over: Partial<MessageContent> = {}): MessageContent {
     cc: [{ name: null, address: "carol@z.io" }],
     bcc: [],
     replyTo: [],
+    sender: null,
+    signedBy: [],
     subject: "Lease renewal",
     date: new Date("2026-11-25T09:30:00Z"),
     rfc822MessageId: "<p2@x.com>",

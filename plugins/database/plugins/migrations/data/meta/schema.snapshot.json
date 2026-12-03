@@ -1,6 +1,6 @@
 {
-  "id": "debf0f5b-98e8-46eb-9468-4896e2e87324",
-  "prevId": "957fe92e-acc9-44ca-8947-ef8d7a325b78",
+  "id": "282cbb02-7bff-472b-a471-636a8c9b1457",
+  "prevId": "debf0f5b-98e8-46eb-9468-4896e2e87324",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6073,6 +6073,25 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "sender_name": {
+          "name": "sender_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sender_address": {
+          "name": "sender_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "signed_by": {
+          "name": "signed_by",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "subject": {
           "name": "subject",

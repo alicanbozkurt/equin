@@ -154,6 +154,19 @@ export type MessageContent = {
   cc: Participant[];
   bcc: Participant[];
   replyTo: Participant[];
+  /**
+   * The `Sender` header: who sent it on the From's behalf (a mailing list, a
+   * sending service); null when the message names none.
+   */
+  sender: Participant | null;
+  /**
+   * The domains that signed it (DKIM), first as listed: the ones the
+   * receiving server verified when it recorded its check, else the
+   * signatures' own (mime's `signingDomains`). What "via <domain>" is read
+   * from — a sending service signs as itself (`sendibt3.com`), a list as its
+   * host (`googlegroups.com`). Empty: none known.
+   */
+  signedBy: string[];
   subject: string;
   date: Date;
   /** The `Message-ID` header, angle brackets included, for replies (`In-Reply-To`). */

@@ -67,6 +67,10 @@ export type FakeMessageInput = {
   isDraft?: boolean;
   attachments?: FakeAttachment[];
   rfc822MessageId?: string;
+  /** Its `Sender` header; absent: none. */
+  sender?: Participant;
+  /** The domains that signed it (DKIM); absent: none. */
+  signedBy?: string[];
   /** Its list headers (`List-Id`, `List-Unsubscribe`, …); unsaid ones absent. */
   list?: Partial<MessageListHeaders>;
   /**
@@ -93,6 +97,8 @@ type FakeMessage = {
   isDraft: boolean;
   attachments: (FakeAttachment & { handle: string })[];
   rfc822MessageId: string;
+  sender: Participant | null;
+  signedBy: string[];
   list: MessageListHeaders;
   draftId: DraftId | null;
   providerSkewMs: number;
@@ -259,6 +265,8 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
         handle: mint("att"),
       })),
       rfc822MessageId: input.rfc822MessageId ?? `<${mint("rfc")}@fake>`,
+      sender: input.sender ?? null,
+      signedBy: [...(input.signedBy ?? [])],
       list: { ...NO_LIST_HEADERS, ...input.list },
       draftId: null,
       providerSkewMs: input.providerSkewMs ?? 0,
@@ -344,6 +352,8 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
       cc: [],
       bcc: [],
       replyTo: [],
+      sender: m.sender,
+      signedBy: [...m.signedBy],
       subject: m.subject,
       date: m.date,
       rfc822MessageId: m.rfc822MessageId,

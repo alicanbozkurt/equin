@@ -74,6 +74,8 @@ async function readerMessage(
     to: m.to,
     cc: m.cc,
     replyTo: m.replyTo,
+    sender: m.sender,
+    signedBy: [...m.signedBy],
     subject: m.subject,
     date: m.date === null ? null : m.date.toISOString(),
     unread: m.unread,

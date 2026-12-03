@@ -294,6 +294,10 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
   and a reply landed meanwhile is caught by the summary's next change).
   One flight per thread (`createInflight`): an open joins the prefetch of
   the same thread.
+- **A body stored by an older `CONTENT_SCHEMA`** (`stored-content.ts`; 2:
+  each message's Sender and DKIM signers) does not answer an open or count
+  as prefetched: it is fetched again, as a stale one — offline it still
+  answers, without the newer fields. An enricher may still read it.
 - Unavailable is typed (`MailThreadUnavailableError`): `gone`,
   `not-connected`, `offline-not-cached` (offline with no current stored body;
   a stored one still answers offline).

@@ -11,6 +11,16 @@ import {
 // dates as ISO text, every other field as the contract has it. A load-order
 // leaf (tables.ts reads it).
 
+/**
+ * The stored content's schema version. A body stored by an older one lacks
+ * what the contract added since (2: each message's `Sender` header and its
+ * DKIM signing domains — the reader's "via <domain>"), so it does not answer
+ * an open: the thread is fetched again then (`storedContentCurrent`), as for a
+ * reply landed since. Its missing fields load as none meanwhile (an
+ * enricher may still read it: no enricher needs them).
+ */
+export const CONTENT_SCHEMA = 2;
+
 const ParticipantSchema = z.object({
   name: z.string().nullable(),
   address: z.string(),
@@ -21,6 +31,8 @@ const BodySchema = z
   .nullable();
 
 export const StoredContentSchema = z.object({
+  /** {@link CONTENT_SCHEMA} when stored; absent on content stored before versions (1). */
+  schema: z.number().int().default(1),
   id: z.string(),
   version: z.string(),
   messages: z.array(
@@ -31,6 +43,8 @@ export const StoredContentSchema = z.object({
       cc: z.array(ParticipantSchema),
       bcc: z.array(ParticipantSchema),
       replyTo: z.array(ParticipantSchema),
+      sender: ParticipantSchema.nullable().default(null),
+      signedBy: z.array(z.string()).default([]),
       subject: z.string(),
       date: z.iso.datetime(),
       rfc822MessageId: z.string().nullable(),
@@ -64,8 +78,14 @@ export type StoredContent = z.infer<typeof StoredContentSchema>;
 export function storeContent(c: ThreadContent): StoredContent {
   return {
     ...c,
+    schema: CONTENT_SCHEMA,
     messages: c.messages.map((m) => ({ ...m, date: m.date.toISOString() })),
   };
+}
+
+/** Whether stored content was stored by this schema (it holds every field the contract has). */
+export function storedContentCurrent(c: { schema: number }): boolean {
+  return c.schema >= CONTENT_SCHEMA;
 }
 
 export function loadContent(c: StoredContent): ThreadContent {

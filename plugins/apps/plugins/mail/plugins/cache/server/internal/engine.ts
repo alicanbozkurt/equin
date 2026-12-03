@@ -92,7 +92,12 @@ import {
   storeSummary,
   type StoredSummary,
 } from "./stored-summary";
-import { contentBytes, loadContent, storeContent } from "./stored-content";
+import {
+  contentBytes,
+  loadContent,
+  storeContent,
+  storedContentCurrent,
+} from "./stored-content";
 import {
   bodyAnswers,
   MAIL_BODY_BUDGET_BYTES,
@@ -3584,14 +3589,26 @@ export function createMailCache(deps: MailCacheDeps) {
             eq(_mailThreadBodies.threadId, id),
           ),
         );
+      const stored = b && bodyAnswers(b.messageIds, summary) ? b.content : null;
       let read: MailThreadRead | null =
-        b && bodyAnswers(b.messageIds, summary)
-          ? { summary, content: loadContent(b.content) }
+        stored !== null && storedContentCurrent(stored)
+          ? { summary, content: loadContent(stored) }
           : null;
       // A body stored before its thread was enriched (or by an enricher
       // registered since): derived now, no provider call.
       if (read !== null) await enrich(a.id, summary, read.content);
-      read ??= await fetchBody(a, id, o);
+      if (read === null) {
+        try {
+          read = await fetchBody(a, id, o);
+        } catch (err) {
+          // A body stored by an older schema still reads offline, without
+          // the fields added since: better than no body at all.
+          if (stored === null || !(err instanceof MailUnreachableError)) {
+            throw err;
+          }
+          read = { summary, content: loadContent(stored) };
+        }
+      }
       if (read === null) {
         throw new MailThreadUnavailableError(
           "gone",
@@ -3848,6 +3865,12 @@ export function createMailCache(deps: MailCacheDeps) {
         summary: _mailThreads.summary,
         stale: _mailThreads.stale,
         messageIds: _mailThreadBodies.messageIds,
+        // The stored content's schema, not the content itself (bodies run
+        // to megabytes): one stored by an older schema is fetched again.
+        bodySchema:
+          sql`coalesce((${_mailThreadBodies.content}->>'schema')::int, 1)`.mapWith(
+            Number,
+          ),
       })
       .from(_mailThreads)
       .leftJoin(
@@ -3869,7 +3892,8 @@ export function createMailCache(deps: MailCacheDeps) {
       if (!r || r.stale) return false;
       return (
         r.messageIds === null ||
-        !bodyAnswers(r.messageIds, loadSummary(r.summary))
+        !bodyAnswers(r.messageIds, loadSummary(r.summary)) ||
+        !storedContentCurrent({ schema: r.bodySchema })
       );
     });
   }

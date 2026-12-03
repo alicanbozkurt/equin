@@ -100,3 +100,49 @@ export function repliesGoElsewhere(m: {
     otherOrg: to.some((p) => orgDomain(p.address) !== fromOrg),
   };
 }
+
+/** Whether `domain` is the organisation `address` belongs to (the same domain, or a sub- or parent domain of it). */
+function sameOrg(domain: string, address: string): boolean {
+  return orgDomain(domain) === orgDomain(address);
+}
+
+/**
+ * Who sent a message for its From, as Gmail's "via" says it: a sending
+ * service (`sendibt3.com` for Axeon Prime's mail), a list host
+ * (`googlegroups.com`). Read from the DKIM signatures first — any one of the
+ * From's own organisation means the From's domain sent it, so no "via";
+ * else the first signer. With no signature known, the `Sender` header's
+ * domain when it is another organisation. Null: the From sent it itself, or
+ * nothing says otherwise.
+ *
+ * `sender` is the `Sender` header when it says the same (another
+ * organisation than the From's), for the panel's "Sent by" row; `onBehalfOf`
+ * the From's organisation.
+ */
+export function sentVia(m: {
+  from: Person | null;
+  sender: Person | null;
+  signedBy: readonly string[];
+}): { domain: string; sender: Person | null; onBehalfOf: string } | null {
+  if (m.from === null) return null;
+  const from = m.from.address;
+  const sender =
+    m.sender !== null && !sameOrg(m.sender.address, from) ? m.sender : null;
+  let domain: string | null;
+  if (m.signedBy.length > 0) {
+    domain = m.signedBy.some((d) => sameOrg(d, from)) ? null : m.signedBy[0]!;
+  } else {
+    domain =
+      sender === null
+        ? null
+        : sender.address
+            .slice(sender.address.lastIndexOf("@") + 1)
+            .toLowerCase();
+  }
+  if (domain === null) return null;
+  return {
+    domain,
+    sender: sender !== null && sameOrg(sender.address, domain) ? sender : null,
+    onBehalfOf: orgDomain(from),
+  };
+}

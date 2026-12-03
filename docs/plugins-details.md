@@ -8405,8 +8405,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `verifyMail`
             - Resources:
               - `mail.inline-images` (push, notified, capped: MAIL_INLINE_IMAGES_MAX)
-              - `mail.message` (push, notified, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
-              - `mail.thread` (push, notified, whole: the mailboxes one thread is in: a handful of labels, capped: READER_MESSAGES_MAX, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
+              - `mail.message` (push, notified, whole: the DKIM signatures of one message: one or two, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
+              - `mail.thread` (push, notified, whole: the mailboxes one thread is in: a handful of labels, capped: READER_MESSAGES_MAX, whole: the DKIM signatures of one message: one or two, whole: the mailboxes one message is in: a handful of labels, whole: the inline images of one message's body, as its parts list them, whole: one message's attachments, as the provider lists them, whole: one message's own address header, as the sender wrote it)
             - Routes:
               - `GET /api/mail/inline/:sig`
               - `GET /api/mail/attachment/:threadId/:messageId/:partId`
@@ -49630,6 +49630,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `endpoints/no-raw-content-disposition` — `core/internal/parse.ts` (sanctioned)
       - Core:
         - Exports (types):
+          - `HeaderField`
           - `MimeAddress`
           - `MimeAttachment`
           - `MimeMessage`
@@ -49649,6 +49650,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `parseAddressList`
           - `parseMailbox`
           - `parseMimeMessage`
+          - `signingDomains`
     - **`owned-fd`** — Owned file descriptors: openOwnedFd / adoptFd return an OwnedFd whose close() closes its descriptor exactly once — a second close throws FdAlreadyClosedError naming where the first happened, instead of closing whatever reused the number. Opens through packages/timed-fs (so a read through the descriptor is counted, timed and guarded once per file, like a readFile), otherwise node:fs and the AppPath type only; enforced by the owned-fd/no-raw-fd-close lint (no fs.closeSync / fs.close outside it) and owned-fd/no-raw-spawn-stdio-fd (a spawn's stdio descriptor is an OwnedFd's .fd).
       - Core:
         - Uses:

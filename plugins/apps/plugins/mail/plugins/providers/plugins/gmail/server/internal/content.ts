@@ -19,6 +19,7 @@ import {
   decoderFor,
   parseAddressList,
   parseMailbox,
+  signingDomains,
 } from "@plugins/packages/plugins/mime/core";
 import { header } from "./headers";
 import { FLAG_LABELS, mailboxesOfLabels } from "./labels";
@@ -200,6 +201,7 @@ async function messageContent(
   const text = joinBodies(texts);
   const html = joinBodies(htmls);
   const from = header(headers, "From");
+  const sender = header(headers, "Sender");
   const references = header(headers, "References");
   return {
     id: messageId(m.id),
@@ -208,6 +210,8 @@ async function messageContent(
     cc: parseAddressList(header(headers, "Cc")),
     bcc: parseAddressList(header(headers, "Bcc")),
     replyTo: parseAddressList(header(headers, "Reply-To")),
+    sender: sender === null ? null : parseMailbox(sender),
+    signedBy: signingDomains(headers ?? []),
     subject: decodeEncodedWords(header(headers, "Subject") ?? ""),
     date: messageDate(m, what),
     rfc822MessageId: header(headers, "Message-ID")?.trim() ?? null,

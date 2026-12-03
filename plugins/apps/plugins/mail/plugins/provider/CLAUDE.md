@@ -29,7 +29,11 @@ only this; each provider (`mail/providers/*`) implements it. Design: §1–2 of
   `from` and its list headers — `MessageListHeaders`, raw, or
   `NO_LIST_HEADERS` where the provider keeps none), so a
   query can be re-checked per message over a cached thread.
-- **`ThreadContent`** holds the messages, oldest first: headers parsed,
+- **`ThreadContent`** holds the messages, oldest first: headers parsed
+  (`sender`: the `Sender` header; `signedBy`: the DKIM signing domains —
+  the receiving server's verified ones from the topmost
+  `Authentication-Results`, else the signatures' own `d=`, mime's
+  `signingDomains` — what the reader's "via" is read from),
   `text` / `html` decoded (`unknownCharset` names a charset no decoder knew),
   and attachments with an `AttachmentRef` to fetch their bytes.
 - **`OutgoingMessage`** is RFC 5322 bytes plus the `Message-ID` they carry.

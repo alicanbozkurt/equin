@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { orgDomain, repliesGoElsewhere, toWhom } from "./recipients";
+import { orgDomain, repliesGoElsewhere, sentVia, toWhom } from "./recipients";
 
 const me = "you@gmail.com";
 const p = (name: string | null, address: string) => ({ name, address });
@@ -65,5 +65,61 @@ describe("repliesGoElsewhere", () => {
         replyTo: [p(null, "edf.recouvrement@gmail.com")],
       })?.otherOrg,
     ).toBe(true);
+  });
+});
+
+describe("sentVia", () => {
+  const axeon = p("Architect | Axeon Prime", "node_00@axeon-prime.com");
+  test("a sending service's signature: via it, on behalf of the From's org", () => {
+    expect(
+      sentVia({ from: axeon, sender: null, signedBy: ["sendibt3.com"] }),
+    ).toEqual({
+      domain: "sendibt3.com",
+      sender: null,
+      onBehalfOf: "axeon-prime.com",
+    });
+  });
+  test("any signature of the From's own org (a subdomain too): no via", () => {
+    expect(
+      sentVia({
+        from: axeon,
+        sender: null,
+        signedBy: ["sendibt3.com", "mail.axeon-prime.com"],
+      }),
+    ).toBeNull();
+    expect(
+      sentVia({ from: tom, sender: null, signedBy: ["equin.dev"] }),
+    ).toBeNull();
+  });
+  test("a list: via its host, its Sender named", () => {
+    const list = p("equin-dev", "equin-dev@googlegroups.com");
+    expect(
+      sentVia({
+        from: p("Nora", "nora@lindqvist.se"),
+        sender: list,
+        signedBy: ["googlegroups.com"],
+      }),
+    ).toEqual({
+      domain: "googlegroups.com",
+      sender: list,
+      onBehalfOf: "lindqvist.se",
+    });
+  });
+  test("no signature known: the Sender's domain when another org", () => {
+    const s = p(null, "bounce@mailer.example.com");
+    expect(sentVia({ from: tom, sender: s, signedBy: [] })).toEqual({
+      domain: "mailer.example.com",
+      sender: s,
+      onBehalfOf: "equin.dev",
+    });
+    expect(
+      sentVia({
+        from: tom,
+        sender: p(null, "x@lists.equin.dev"),
+        signedBy: [],
+      }),
+    ).toBeNull();
+    expect(sentVia({ from: tom, sender: null, signedBy: [] })).toBeNull();
+    expect(sentVia({ from: null, sender: s, signedBy: ["x.com"] })).toBeNull();
   });
 });

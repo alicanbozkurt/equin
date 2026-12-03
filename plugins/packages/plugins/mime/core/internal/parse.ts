@@ -5,6 +5,7 @@ import {
   parseMailbox,
   type ParsedAddress,
 } from "./headers";
+import { signingDomains, type HeaderField } from "./auth";
 
 // Reading an RFC 5322 / 2045 message from its bytes — the inverse of
 // buildMimeMessage: the headers a mail client shows and threads by, the text
@@ -31,6 +32,10 @@ export type ParsedMimeMessage = {
   cc: ParsedAddress[];
   bcc: ParsedAddress[];
   replyTo: ParsedAddress[];
+  /** The `Sender` header: who sent it for the From (a list, a sending service); null when absent. */
+  sender: ParsedAddress | null;
+  /** The domains that signed it (DKIM): `signingDomains`. */
+  signedBy: string[];
   subject: string;
   /** The Date header, or null when absent or unreadable. */
   date: Date | null;
@@ -44,7 +49,12 @@ export type ParsedMimeMessage = {
   attachments: ParsedMimeAttachment[];
 };
 
-type Part = { headers: Map<string, string>; body: string };
+type Part = {
+  headers: Map<string, string>;
+  /** Every header field, in order (a repeated one — DKIM-Signature — each). */
+  fields: HeaderField[];
+  body: string;
+};
 
 /** Text in an unknown parameter charset: read as Latin-1 (WHATWG's windows-1252). */
 const latin1 = new TextDecoder("latin1");
@@ -63,14 +73,26 @@ function byteString(bytes: Uint8Array): string {
   return out;
 }
 
-/** A header block (unfolded) as lower-cased name → its first value. */
-function readHeaders(block: string): Map<string, string> {
-  const out = new Map<string, string>();
+/** A header block's fields (unfolded), in order. */
+function readFields(block: string): HeaderField[] {
+  const out: HeaderField[] = [];
   for (const line of block.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/)) {
     const colon = line.indexOf(":");
     if (colon <= 0) continue;
-    const name = line.slice(0, colon).trim().toLowerCase();
-    if (!out.has(name)) out.set(name, line.slice(colon + 1).trim());
+    out.push({
+      name: line.slice(0, colon).trim(),
+      value: line.slice(colon + 1).trim(),
+    });
+  }
+  return out;
+}
+
+/** A header block (unfolded) as lower-cased name → its first value. */
+function headerMap(fields: readonly HeaderField[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const f of fields) {
+    const name = f.name.toLowerCase();
+    if (!out.has(name)) out.set(name, f.value);
   }
   return out;
 }
@@ -78,10 +100,11 @@ function readHeaders(block: string): Map<string, string> {
 /** A part's header block and body; the text is the bytes, one char per byte (`byteString`). */
 function splitPart(raw: string): Part {
   const m = /\r?\n\r?\n/.exec(raw);
-  if (m === null) return { headers: readHeaders(raw), body: "" };
+  const fields = readFields(m === null ? raw : raw.slice(0, m.index));
   return {
-    headers: readHeaders(raw.slice(0, m.index)),
-    body: raw.slice(m.index + m[0].length),
+    headers: headerMap(fields),
+    fields,
+    body: m === null ? "" : raw.slice(m.index + m[0].length),
   };
 }
 
@@ -286,6 +309,8 @@ export function parseMimeMessage(mime: Uint8Array): ParsedMimeMessage {
     cc: list("cc"),
     bcc: list("bcc"),
     replyTo: list("reply-to"),
+    sender: one("sender"),
+    signedBy: signingDomains(root.fields),
     subject: decodeEncodedWords(h.get("subject") ?? ""),
     date: date === null || Number.isNaN(date.getTime()) ? null : date,
     messageId: messageIds(h.get("message-id"))[0] ?? null,

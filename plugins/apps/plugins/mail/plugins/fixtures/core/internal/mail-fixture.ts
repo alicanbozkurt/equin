@@ -30,6 +30,10 @@ export interface MailFixtureMessage {
   from: MailFixtureParticipant;
   to: MailFixtureParticipant[];
   cc?: MailFixtureParticipant[];
+  /** Its `Sender` header (a list or sending service sending for `from`); absent: none. */
+  sender?: MailFixtureParticipant;
+  /** The domains that signed it (DKIM), first as listed; absent: none. */
+  signedBy?: string[];
   subject: string;
   text?: string;
   html?: string;

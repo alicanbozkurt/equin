@@ -76,7 +76,12 @@ import {
   opensInImageViewer,
   useOpensInPane,
 } from "../internal/attachment-file";
-import { isMe, repliesGoElsewhere, toWhom } from "../internal/recipients";
+import {
+  isMe,
+  repliesGoElsewhere,
+  sentVia,
+  toWhom,
+} from "../internal/recipients";
 import { mailAttachmentPane } from "../panes";
 
 const checkIcon = symbol("check");
@@ -378,6 +383,11 @@ export function OpenMessage({
   const me = useAccountAddress();
   const [showAll, setShowAll] = useState(false);
   const replies = repliesGoElsewhere(m);
+  // Never on the account's own mail: it says who sent mail FOR someone.
+  const via =
+    m.from !== null && me.kind === "known" && isMe(m.from, me.address)
+      ? null
+      : sentVia(m);
   // A sender with no display name: its address is the name, said once.
   const named = m.from !== null && fullName(m.from) !== m.from.address;
   const toWhomButton =
@@ -440,19 +450,30 @@ export function OpenMessage({
         <Stack gap="none">
           <Line className="gap-sm">
             <Fill>
-              {m.from === null ? (
-                <Text variant="label" className="truncate font-semibold">
-                  (unknown sender)
-                </Text>
-              ) : named ? (
-                <Text variant="label" className="truncate font-semibold">
-                  {fullName(m.from)}
-                </Text>
-              ) : (
-                <Line>
+              <Line className="gap-xs">
+                {m.from === null ? (
+                  <Text variant="label" className="truncate font-semibold">
+                    (unknown sender)
+                  </Text>
+                ) : named ? (
+                  <Text variant="label" className="truncate font-semibold">
+                    {fullName(m.from)}
+                  </Text>
+                ) : (
                   <CopyAddress address={m.from.address} strong />
-                </Line>
-              )}
+                )}
+                {via === null ? null : (
+                  <Rigid>
+                    <Text
+                      variant="caption"
+                      tone="faint"
+                      title={`Sent by ${via.sender?.address ?? via.domain} on behalf of ${via.onBehalfOf}`}
+                    >
+                      via {via.domain}
+                    </Text>
+                  </Rigid>
+                )}
+              </Line>
             </Fill>
             {time}
           </Line>
@@ -501,6 +522,7 @@ export function OpenMessage({
             <RowIsland className="w-full">
               <AllAddresses
                 message={m}
+                via={via}
                 me={me.kind === "known" ? me.address : null}
               />
             </RowIsland>
@@ -640,49 +662,71 @@ function CopyAddress({
 /** Every address of a message's header in full, opened from its to-whom phrase. */
 function AllAddresses({
   message: m,
+  via,
   me,
 }: {
   message: ReaderMessage;
+  /** Who sent it for the From (`sentVia`): its "Sent by" row. */
+  via: ReturnType<typeof sentVia>;
   me: string | null;
 }): ReactNode {
   const replies = repliesGoElsewhere(m);
-  const rows: [string, readonly { name: string | null; address: string }[]][] =
-    [];
-  if (m.from !== null) rows.push(["From", [m.from]]);
-  if (replies !== null) rows.push(["Reply to", replies.to]);
-  if (m.to.length > 0) rows.push(["To", m.to]);
-  if (m.cc.length > 0) rows.push(["Cc", m.cc]);
+  const people = (
+    list: readonly { name: string | null; address: string }[],
+    danger = false,
+  ): ReactNode => (
+    <Stack gap="2xs">
+      {list.map((p) => (
+        <Line key={p.address} className="gap-xs">
+          {p.name === null || p.name.trim() === "" ? null : (
+            <Rigid>
+              <Text variant="caption" className="font-medium">
+                {isMe(p, me) ? "me" : p.name}
+              </Text>
+            </Rigid>
+          )}
+          <CopyAddress address={p.address} danger={danger} />
+        </Line>
+      ))}
+    </Stack>
+  );
+  const rows: [string, ReactNode][] = [];
+  if (m.from !== null) rows.push(["From", people([m.from])]);
+  if (via !== null) {
+    rows.push([
+      "Sent by",
+      <Line className="gap-xs">
+        {via.sender === null ? (
+          <Rigid>
+            <Text variant="caption">{via.domain}</Text>
+          </Rigid>
+        ) : (
+          <CopyAddress address={via.sender.address} />
+        )}
+        <Rigid>
+          <Text variant="caption" tone="faint" className="whitespace-nowrap">
+            on behalf of {via.onBehalfOf}
+          </Text>
+        </Rigid>
+      </Line>,
+    ]);
+  }
+  if (replies !== null) {
+    rows.push(["Reply to", people(replies.to, replies.otherOrg)]);
+  }
+  if (m.to.length > 0) rows.push(["To", people(m.to)]);
+  if (m.cc.length > 0) rows.push(["Cc", people(m.cc)]);
   return (
     <Inset x="md" y="smd" className="w-full rounded-md border border-border">
       <Stack gap="xs">
-        {rows.map(([label, people]) => (
+        {rows.map(([label, value]) => (
           <Stack key={label} direction="row" gap="md" align="start">
             <Rigid className="w-14">
               <Text variant="caption" tone="faint">
                 {label}
               </Text>
             </Rigid>
-            <Fill>
-              <Stack gap="2xs">
-                {people.map((p) => (
-                  <Line key={p.address} className="gap-xs">
-                    {p.name === null || p.name.trim() === "" ? null : (
-                      <Rigid>
-                        <Text variant="caption" className="font-medium">
-                          {isMe(p, me) ? "me" : p.name}
-                        </Text>
-                      </Rigid>
-                    )}
-                    <CopyAddress
-                      address={p.address}
-                      danger={
-                        label === "Reply to" && replies?.otherOrg === true
-                      }
-                    />
-                  </Line>
-                ))}
-              </Stack>
-            </Fill>
+            <Fill>{value}</Fill>
           </Stack>
         ))}
       </Stack>

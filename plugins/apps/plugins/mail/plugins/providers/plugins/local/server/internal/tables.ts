@@ -73,6 +73,11 @@ export const _mailLocalMessages = pgTable(
     cc: parsedJson("cc_participants", ParticipantsSchema).notNull(),
     bcc: parsedJson("bcc_participants", ParticipantsSchema).notNull(),
     replyTo: parsedJson("reply_to_participants", ParticipantsSchema).notNull(),
+    /** The `Sender` header (who sent it for the From); null: none. */
+    senderName: text("sender_name"),
+    senderAddress: text("sender_address"),
+    /** The domains that signed it (DKIM), first as listed. */
+    signedBy: parsedJson("signed_by", StringsSchema).notNull().default([]),
     subject: text("subject").notNull(),
     text: text("text"),
     /** The charset `text` declared when no decoder knew it (its bytes then read as UTF-8); null when decoded. */

@@ -546,6 +546,9 @@ const THREADS: MailFixtureThread[] = [
       },
       ago: { days: 1, hours: 20 },
       from: { name: "Canal Runners", address: "hello@canal-runners.example" },
+      // Sent through a mailing service for the club: Mail says "via" it.
+      sender: { address: "bounces@clubmailer.example" },
+      signedBy: ["clubmailer.example"],
       to: [DEMO],
       subject: "Sunday run: canal loop, 8:30 at Jaurès",
       text: "Morning all,\n\nThis Sunday we're doing the canal loop: up to La Villette and back, 8 km, easy pace. Meet at 8:30 by the Jaurès steps. Croissants after at the usual place.\n\nIf it rains we run anyway.\n\n— Marc, for Canal Runners",
