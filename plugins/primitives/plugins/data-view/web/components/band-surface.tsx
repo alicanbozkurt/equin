@@ -1,10 +1,6 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
-import {
-  useElementSize,
-  useResizeObserver,
-} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import type { CSSProperties, ReactNode } from "react";
+import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { Layer } from "@plugins/primitives/plugins/css/plugins/layer/web";
@@ -20,8 +16,6 @@ import {
   DATA_VIEW_MEASURE_VAR,
   type DataViewReserve,
 } from "../../core";
-import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
-import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import {
   DataViewControlsProvider,
@@ -39,8 +33,12 @@ const GUTTER = "md";
  * `DataViewRenderProps` contract.
  *
  * - **In-flow band, no aside**: band then body, exactly as always.
- * - **In-flow band + aside**: the aside is a left column (pinned to the
- *   scroller's top as the rows scroll), and the band and body share the rest.
+ * - **In-flow band + aside**: the root fills its parent; the aside is a left
+ *   column as tall as it (scrolling inside itself, if at all), and the band
+ *   and body share the rest in the surface's OWN scroller. The aside is never
+ *   in that scroller: a child of the rows' scroller is moved by anything that
+ *   changes their scroll height (paging, folds, an overflowing floating bar —
+ *   it shook Mail's sidebar), so the surface does not lend it one.
  * - **Overlay arrangement** (`ToolbarArrangement.overlay`): the shell root
  *   fills its parent; the body renders in the surface's scroller, and the band
  *   (which positions itself, see `DataViewToolbar`) and the aside's floating
@@ -126,29 +124,6 @@ export function BandSurface(props: {
       ? undefined
       : ({ [DATA_VIEW_MEASURE_VAR]: measure } as CSSProperties);
   const [asideRef, asideWidth] = useElementSize((s) => s.width);
-  // An in-flow aside is a column as tall as the scroller's viewport (pinned
-  // to its top), scrolling inside itself — so it fills the pane under the
-  // tab bar, never a guess like `100dvh` that overshoots by the chrome. The
-  // viewport is the scroller's client box (padding in, borders out); the
-  // document's own scroller's viewport is the window's.
-  const [asideColumn, setAsideColumn] = useState<HTMLElement | null>(null);
-  const [viewportHeight, setViewportHeight] = useState<string | null>(null);
-  const scrollerOf = (el: HTMLElement): HTMLElement => findScrollParent(el);
-  // the scroller is decided by the page's styles: none is known before they apply
-  const styled = usePageStylesApplied();
-  useResizeObserver(
-    () => (asideColumn === null || !styled ? null : scrollerOf(asideColumn)),
-    () => {
-      if (asideColumn === null || !styled) return;
-      const scroller = scrollerOf(asideColumn);
-      const next =
-        scroller === document.scrollingElement
-          ? "100dvh"
-          : `${scroller.clientHeight}px`;
-      setViewportHeight((prev) => (prev === next ? prev : next));
-    },
-    { deps: [asideColumn, styled] },
-  );
   const [asideEndRef, asideEndWidth] = useElementSize((s) => s.width);
   const hasAside = aside !== undefined;
   const hasAsideEnd = asideEnd !== undefined;
@@ -333,22 +308,20 @@ export function BandSurface(props: {
     );
   }
 
+  // The aside beside the surface's own scroller, both as tall as the root
+  // (which fills its parent): the band pins at the scroller's top, the rows
+  // scroll under it, and nothing they do can move the aside.
   return (
-    <Stack direction="row" gap="none" align="start">
-      <Sticky
-        edge="top"
-        ref={setAsideColumn}
-        className={rigidClass()}
-        style={viewportHeight === null ? undefined : { height: viewportHeight }}
-      >
-        <Stack gap="none" className="h-full">
-          {asideNode}
-        </Stack>
-      </Sticky>
-      <Stack gap="none" className={fillClasses("x")} style={measureStyle}>
-        {bandNode}
-        {children}
+    <Stack direction="row" gap="none" className="h-full min-h-0">
+      <Stack gap="none" className={`${rigidClass()} h-full`}>
+        {asideNode}
       </Stack>
+      <Scroll className={`h-full ${fillClasses("x")}`}>
+        <Stack gap="none" style={measureStyle}>
+          {bandNode}
+          {children}
+        </Stack>
+      </Scroll>
     </Stack>
   );
 }

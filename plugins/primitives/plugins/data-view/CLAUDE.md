@@ -1491,13 +1491,19 @@ For a surface whose view IS its canvas (a map; reference `floating-toolbar`, Pla
 - **`aside?: ReactNode`** — a host panel (`web/components/band-surface.tsx`):
   - a floating left card beside an overlay band (sizes itself;
     `asideInset = calc(md + width)`);
-  - a sticky left column beside an in-flow band.
+  - a left column beside an in-flow band, OUTSIDE the scroller.
 
   Rendered inside a `DataViewControlsProvider` (`useDataViewControls()`).
 - **`asideEnd?: ReactNode`** — the right-edge mirror, below the band; overlay only.
-- **An in-flow aside is the scroller's height**: its sticky column is sized to
-  the scroll parent's viewport (measured), so a sidebar fills the pane under
-  the tab bar — never `100dvh`, which overshoots by the chrome.
+- **A surface with an in-flow aside owns its scroller**: the root fills its
+  parent (`h-full`, like an overlay surface — the host gives it a definite
+  height and no scroller of its own, so no `PaneScroll` around it), the aside
+  is a column as tall as it, and the band and the body scroll beside it in
+  the surface's own `<Scroll>` (kept by its call site in the pane's keep
+  scope). The aside is never a child of the rows' scroller: it used to be a
+  sticky column there, and anything that changed the rows' scroll height
+  (paging, folds, an overflowing floating bar) pushed it up — Mail's sidebar
+  shook while scrolling.
 - **`measure?: string`** — the reading column (Mail's 860px threads): the body
   is centred in a column at most this wide, in the room the band and the aside
   leave, published as `--dv-measure` (`DATA_VIEW_MEASURE_VAR`) on band and
@@ -2896,7 +2902,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 166 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 164 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×24
     - `primitives/css/ui-kit` ×17
     - `primitives/data-view/view-core` ×11
@@ -2919,7 +2925,6 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/status-dot` ×2
     - `primitives/css/sticky` ×2
     - `primitives/cursor-pagination` ×2
-    - `primitives/dom/auto-scroll` ×2
     - `primitives/dom/element-size` ×2
     - `primitives/dom/input-mode` ×2
     - `primitives/hover-reveal` ×2
@@ -2947,8 +2952,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/surface.Surface`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/yield.yieldClass`
+    - `primitives/dom/auto-scroll.KeepAnchorAcross`
     - `primitives/dom/in-view.createInViewWatcher`
-    - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
     - `primitives/dom/web-storage.defineStore`

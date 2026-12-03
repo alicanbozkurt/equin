@@ -24,7 +24,9 @@ Checkbox multi-select over one ordered list of ids.
     centred at the bottom of the scroller's viewport ("N selected", the
     actions, a divider, a clear ✕): a zero-height `Sticky edge="bottom"`
     holding a `Pin to="bottom"`, so it takes no layout room; it slides and
-    fades in, inert while nothing is selected. Render it AFTER the rows — a
+    fades in, inert while nothing is selected. The card slides within its
+    lift, never below the anchor, so the hidden pill adds no scroll height
+    either (a box past the content's end would). Render it AFTER the rows — a
     bottom sticky sticks within the box it ends.
 - **`MultiSelectWithBar({ keep, orderedIds, actions, bar })`** — the
   provider plus the bar placed right (before the rows, or after them for

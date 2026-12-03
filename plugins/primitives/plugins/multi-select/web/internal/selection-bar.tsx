@@ -106,7 +106,8 @@ function TopBar({
 /**
  * The bottom pill: a zero-height anchor stuck to the scroller's bottom edge
  * (`Sticky edge="bottom"`), the card pinned above it — so it takes no layout
- * room and the rows never move for it. It fades and slides up in while
+ * room and the rows never move for it, nor any scroll room (the card slides
+ * within its lift, never past the anchor). It fades and slides up in while
  * something is selected, and is inert (click-through, out of the tab order)
  * while nothing is.
  */
@@ -130,20 +131,21 @@ function BottomBar({
         layer="float"
         inert={!isActive}
         data-selection-bar="bottom"
-        className={cn(
-          "transition-[translate,opacity] duration-200",
-          isActive
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none translate-y-2 opacity-0",
-        )}
+        className={cn(!isActive && "pointer-events-none")}
       >
         {/* The overlay surface (a floating panel): its border, ground,
-            radius and shadow are the theme's; it moves with the pin. */}
+            radius and shadow are the theme's. It slides, not the pin, and at
+            most by its lift: a box past the anchor (the content's end) adds
+            scroll height the rows never had, which a sticky beside them
+            (Mail's sidebar) was pushed up by. */}
         <Surface
           level="overlay"
           motion={false}
           className={cn(
-            "rounded-selection-bar mb-selection-bar-lift",
+            "rounded-selection-bar mb-selection-bar-lift transition-[translate,opacity] duration-200",
+            isActive
+              ? "translate-y-0 opacity-100"
+              : "translate-y-[min(calc(var(--spacing)*2),var(--selection-bar-lift))] opacity-0",
             className,
           )}
           style={

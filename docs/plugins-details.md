@@ -8881,11 +8881,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "mail-threads"
               - `ThreadItemActions` "triage" → `RowTriage`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 82 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 81 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×14
               - `primitives/css/ui-kit` ×9
-              - `primitives/pane` ×6
               - `network/live/live-state` ×5
+              - `primitives/pane` ×5
               - `apps/mail/compose` ×3
               - `apps/mail/facts` ×3
               - `config_v2` ×3
@@ -58330,7 +58330,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 166 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 164 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×24
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
@@ -58353,7 +58353,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/status-dot` ×2
           - `primitives/css/sticky` ×2
           - `primitives/cursor-pagination` ×2
-          - `primitives/dom/auto-scroll` ×2
           - `primitives/dom/element-size` ×2
           - `primitives/dom/input-mode` ×2
           - `primitives/hover-reveal` ×2
@@ -58381,8 +58380,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/surface.Surface`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/yield.yieldClass`
+          - `primitives/dom/auto-scroll.KeepAnchorAcross`
           - `primitives/dom/in-view.createInViewWatcher`
-          - `primitives/dom/page-styles.usePageStylesApplied`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
           - `primitives/dom/web-storage.defineStore`
@@ -60165,7 +60164,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/website/pages/vision`
               - `apps/website/shell`
               - `framework/tooling/web-artifacts`
-              - `primitives/data-view`
               - `primitives/dom/auto-scroll`
               - `primitives/dom/in-view`
               - `primitives/outline/scroll-spy`

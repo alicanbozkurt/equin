@@ -350,11 +350,16 @@ export function DataViewShellFrame(props: {
   // whole surface: the root fills its parent's height (instead of growing to
   // its content) and is the positioning context the band and aside float in.
   const overlay = !hosted && !sectioned && toolbar?.overlay === true;
+  // An in-flow band beside an `aside` owns its scroller as well (the aside is
+  // a column beside it, never inside it, see `BandSurface`): the root fills
+  // its parent's height too.
   const rootClassName = hosted
     ? hoverRevealGroup
     : overlay
       ? "relative h-full"
-      : undefined;
+      : aside !== undefined && !sectioned
+        ? "h-full"
+        : undefined;
   assertSurfaceChrome(storageKey, {
     hosted,
     sectioned,

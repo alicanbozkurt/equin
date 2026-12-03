@@ -20,7 +20,6 @@ import {
   ResourceError,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
-  PaneScroll,
   useOpenPane,
   usePaneViewParam,
 } from "@plugins/primitives/plugins/pane/web";
@@ -236,28 +235,26 @@ export function MailScreen(): ReactNode {
   ) {
     return <Loading variant="rows" count={8} />;
   }
-  // The pane has no chrome (the sidebar names the view), so it opens its own
-  // one scroll: the DataView never owns one, and its sidebar is sized to it.
+  // The pane has no chrome (the sidebar names the view). The DataView fills
+  // it: its sidebar is a column beside the scroller it owns for the rows.
   return (
-    <PaneScroll>
-      <div ref={root} className="contents">
-        <DataViewSwitcher
-          storageKey={THREADS_VIEW}
-          sources={MailSources}
-          defaultSource={MAIL_THREADS_SOURCE}
-          hostProps={hostProps}
-          defaultView={MAIL_INBOX_VIEW.id}
-          // Mail opens on the Inbox, never on the last view picked here.
-          rememberView={false}
-          viewEdits={{ mode: "draft", locked: lockedViews }}
-          switcherForm="none"
-          toolbar={mailToolbar}
-          searchPlaceholder={`Search ${activeName(activeViewId, lockedViews)}`}
-          aside={<MailSidebar mailboxes={mailboxes} />}
-          measure={MAIL_MEASURE}
-        />
-      </div>
-    </PaneScroll>
+    <div ref={root} className="h-full">
+      <DataViewSwitcher
+        storageKey={THREADS_VIEW}
+        sources={MailSources}
+        defaultSource={MAIL_THREADS_SOURCE}
+        hostProps={hostProps}
+        defaultView={MAIL_INBOX_VIEW.id}
+        // Mail opens on the Inbox, never on the last view picked here.
+        rememberView={false}
+        viewEdits={{ mode: "draft", locked: lockedViews }}
+        switcherForm="none"
+        toolbar={mailToolbar}
+        searchPlaceholder={`Search ${activeName(activeViewId, lockedViews)}`}
+        aside={<MailSidebar mailboxes={mailboxes} />}
+        measure={MAIL_MEASURE}
+      />
+    </div>
   );
 }
 

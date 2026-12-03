@@ -74,6 +74,17 @@ describe("BandSurface", () => {
     ).toThrow();
   });
 
+  it("scrolls an in-flow band and body beside the aside, never the aside", () => {
+    renderSurface({ overlay: false, aside: true });
+
+    const scroller = screen.getByTestId("body").closest("[data-scroller]");
+    expect(scroller).not.toBeNull();
+    expect(scroller?.contains(screen.getByTestId("band"))).toBe(true);
+    // Outside the rows' scroller, nothing they do (paging, folds, a floating
+    // bar's overflow) moves the aside.
+    expect(screen.getByTestId("aside").closest("[data-scroller]")).toBeNull();
+  });
+
   it("gives an in-flow band no aside inset (the aside has its own column)", () => {
     const { insets } = renderSurface({ overlay: false, aside: true });
 
