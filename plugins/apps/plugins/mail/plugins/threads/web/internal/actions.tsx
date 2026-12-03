@@ -211,9 +211,9 @@ function primaryIcon(op: ReturnType<typeof primaryMailAction>) {
 
 /**
  * A thread's own actions, as the row's hover cluster and the reader's bar
- * draw them: Mark as read / unread (the reader), ⋯ — Pin / Unpin (the
- * Inbox), Label, Delete (not in the trash) —, Lock / Unlock (the Inbox) and
- * the primary action — Done in the inbox, Restore in the trash, Not spam in
+ * draw them: Mark as read / unread (the reader), Lock / Unlock (the Inbox),
+ * ⋯ — Pin / Unpin (the Inbox), Label, Delete (not in the trash) — and the
+ * primary action — Done in the inbox, Restore in the trash, Not spam in
  * spam, Move to Inbox elsewhere: an icon on a row, a labelled button ending
  * the reader's bar (the prototype's). A locked thread's Done is off.
  */
@@ -262,6 +262,15 @@ export function ThreadActions({
           }
         />
       ) : null}
+      {inInbox ? (
+        <IconButton
+          icon={lockIcon}
+          label={locked ? "Unlock" : "Lock"}
+          tooltip={locked ? "Unlock: Done on again" : "Lock: turn Done off"}
+          active={locked}
+          onClick={() => mark(row.id, "locked", !locked)}
+        />
+      ) : null}
       <DropdownMenu>
         <LabelPicker
           ids={[row.id]}
@@ -299,15 +308,6 @@ export function ThreadActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {inInbox ? (
-        <IconButton
-          icon={lockIcon}
-          label={locked ? "Unlock" : "Lock"}
-          tooltip={locked ? "Unlock: Done on again" : "Lock: turn Done off"}
-          active={locked}
-          onClick={() => mark(row.id, "locked", !locked)}
-        />
-      ) : null}
       {place === "reader" ? (
         <Button
           variant="outline"
