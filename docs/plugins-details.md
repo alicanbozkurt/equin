@@ -8345,20 +8345,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "mail-attachment"
               - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-            - Uses: 43 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+            - Uses: 49 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
               - `primitives/file-viewer` ×6
               - `primitives/pane` ×5
               - `network/live/live-state` ×3
               - `infra/endpoints` ×2
               - `primitives/css/rigid` ×2
+              - `primitives/css/row` ×2
               - `primitives/css/spacing` ×2
               - `primitives/css/ui-kit` ×2
+              - `primitives/hover-reveal` ×2
               - `primitives/overlay/image-viewer` ×2
               - `apps/mail/cache.MailProviderChoice`
               - `apps/mail/provider.MailProviderConnect`
               - `fields/date/format.useDateFormatter`
               - `network/live.useLive`
               - `primitives/bar.Bar`
+              - `primitives/collapsible.FoldMotion`
               - `primitives/copy-to-clipboard.useCopyToClipboard`
               - `primitives/css/center.Center`
               - `primitives/css/cluster.Cluster`
@@ -8368,6 +8371,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/text.Text`
+              - `primitives/css/yield.yieldClass`
               - `primitives/embed/frame.InlineFrame`
               - `primitives/icon-button.IconButton`
               - `primitives/loading.Loading`
@@ -8443,24 +8447,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ReaderMessageSchema`
               - `ReaderThreadSchema`
           - Cross-plugin:
-            - Uses tokens:
-              - `ui/tokens/color-palette --border`
-              - `ui/tokens/color-palette --card`
-              - `ui/tokens/color-palette --faint-foreground`
-              - `ui/tokens/color-palette --foreground`
-              - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --ring`
-              - `ui/tokens/density --space-2xs`
-              - `ui/tokens/density --space-smd`
-              - `ui/tokens/density --space-xl`
-              - `ui/tokens/density --space-xsm`
-              - `ui/tokens/shape --radius`
-              - `ui/tokens/shape --spacing`
-              - `ui/tokens/type-scale --font-scale`
-              - `ui/tokens/type-scale --font-size-3xs`
-              - `ui/tokens/type-scale --font-weight-normal`
-              - `ui/tokens/type-scale --font-weight-semibold`
-              - `ui/tokens/type-scale --line-height-3xs`
+            - Uses tokens: 22 vars — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+              - `ui/tokens/color-palette` ×8
+              - `ui/tokens/density` ×6
+              - `ui/tokens/type-scale` ×6
+              - `ui/tokens/shape` ×2
             - Imported by:
               - `apps/mail/sorting/check`
               - `apps/mail/thread-chip`
@@ -55942,10 +55933,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-caption`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-caption`
-        - Imported by: 64 plugins — full list in [`plugins/primitives/plugins/collapsible/REFERENCE.md`](../plugins/primitives/plugins/collapsible/REFERENCE.md)
+        - Imported by: 65 plugins — full list in [`plugins/primitives/plugins/collapsible/REFERENCE.md`](../plugins/primitives/plugins/collapsible/REFERENCE.md)
           - `conversations` ×15
+          - `apps` ×12
           - `ui` ×12
-          - `apps` ×11
           - `primitives` ×11
           - `plugin-meta` ×4
           - `review` ×3
@@ -57132,8 +57123,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×4
               - `ui/tokens/sidebar-metrics` ×4
               - `ui/tokens/shape` ×2
-            - Imported by: 78 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
-              - `apps` ×16
+            - Imported by: 79 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
+              - `apps` ×17
               - `ui` ×14
               - `page` ×11
               - `primitives` ×9
@@ -58144,9 +58135,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/pending-turn`
         - **`yield`** — Yielding-cell layout primitive: yieldClass(axis) is the flex child that falls below its own content width (min-w-0) but never takes slack. The half of <Fill> that gives, without the half that grows.
           - Cross-plugin:
-            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/css/plugins/yield/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/yield/REFERENCE.md)
+            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/css/plugins/yield/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/yield/REFERENCE.md)
               - `primitives` ×13
-              - `apps` ×11
+              - `apps` ×12
               - `conversations` ×9
               - `debug` ×5
               - `companions` ×3
@@ -61171,8 +61162,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `hoverRevealTargetWithGroupFocus`
           - `useHoverReveal`
       - Cross-plugin:
-        - Imported by: 43 plugins — full list in [`plugins/primitives/plugins/hover-reveal/REFERENCE.md`](../plugins/primitives/plugins/hover-reveal/REFERENCE.md)
-          - `apps` ×12
+        - Imported by: 44 plugins — full list in [`plugins/primitives/plugins/hover-reveal/REFERENCE.md`](../plugins/primitives/plugins/hover-reveal/REFERENCE.md)
+          - `apps` ×13
           - `page` ×9
           - `primitives` ×9
           - `ui` ×4

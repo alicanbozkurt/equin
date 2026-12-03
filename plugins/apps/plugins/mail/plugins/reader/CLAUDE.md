@@ -138,20 +138,23 @@ the painted body, prefetched vs cold.
   - Contributes:
     - `Pane.Register` "mail-attachment"
     - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/file-viewer` ×6
     - `primitives/pane` ×5
     - `network/live/live-state` ×3
     - `infra/endpoints` ×2
     - `primitives/css/rigid` ×2
+    - `primitives/css/row` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
+    - `primitives/hover-reveal` ×2
     - `primitives/overlay/image-viewer` ×2
     - `apps/mail/cache.MailProviderChoice`
     - `apps/mail/provider.MailProviderConnect`
     - `fields/date/format.useDateFormatter`
     - `network/live.useLive`
     - `primitives/bar.Bar`
+    - `primitives/collapsible.FoldMotion`
     - `primitives/copy-to-clipboard.useCopyToClipboard`
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
@@ -161,6 +164,7 @@ the painted body, prefetched vs cold.
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/text.Text`
+    - `primitives/css/yield.yieldClass`
     - `primitives/embed/frame.InlineFrame`
     - `primitives/icon-button.IconButton`
     - `primitives/loading.Loading`
@@ -236,24 +240,11 @@ the painted body, prefetched vs cold.
     - `ReaderMessageSchema`
     - `ReaderThreadSchema`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --card`
-    - `ui/tokens/color-palette --faint-foreground`
-    - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --ring`
-    - `ui/tokens/density --space-2xs`
-    - `ui/tokens/density --space-smd`
-    - `ui/tokens/density --space-xl`
-    - `ui/tokens/density --space-xsm`
-    - `ui/tokens/shape --radius`
-    - `ui/tokens/shape --spacing`
-    - `ui/tokens/type-scale --font-scale`
-    - `ui/tokens/type-scale --font-size-3xs`
-    - `ui/tokens/type-scale --font-weight-normal`
-    - `ui/tokens/type-scale --font-weight-semibold`
-    - `ui/tokens/type-scale --line-height-3xs`
+  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×8
+    - `ui/tokens/density` ×6
+    - `ui/tokens/type-scale` ×6
+    - `ui/tokens/shape` ×2
   - Imported by:
     - `apps/mail/sorting/check`
     - `apps/mail/thread-chip`

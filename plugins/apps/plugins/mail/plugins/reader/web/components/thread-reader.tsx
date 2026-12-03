@@ -39,6 +39,17 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { MailProviderConnect } from "@plugins/apps/plugins/mail/plugins/provider/web";
 import { MailProviderChoice } from "@plugins/apps/plugins/mail/plugins/cache/web";
+import { mailAccountStatus } from "@plugins/apps/plugins/mail/plugins/cache/core";
+import {
+  Row,
+  RowIsland,
+} from "@plugins/primitives/plugins/css/plugins/row/web";
+import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
+import { FoldMotion } from "@plugins/primitives/plugins/collapsible/web";
+import {
+  hoverRevealGroup,
+  hoverRevealTarget,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import {
   avatarColor,
   fullName,
@@ -65,12 +76,16 @@ import {
   opensInImageViewer,
   useOpensInPane,
 } from "../internal/attachment-file";
+import { isMe, repliesGoElsewhere, toWhom } from "../internal/recipients";
 import { mailAttachmentPane } from "../panes";
 
 const checkIcon = symbol("check");
 const contentCopyIcon = symbol("content-copy");
 const attachIcon = symbol("attach-file");
 const downloadIcon = symbol("download");
+const expandIcon = symbol("expand-more");
+const replyIcon = symbol("reply");
+const warningIcon = symbol("warning");
 
 /**
  * One thread, as the prototype's reading pane: a bar, the subject
@@ -360,33 +375,139 @@ export function OpenMessage({
   onFold: (() => void) | undefined;
 }): ReactNode {
   const fmt = useDateFormatter();
-  const to = [...m.to, ...m.cc].map(fullName).join(", ");
+  const me = useAccountAddress();
+  const [showAll, setShowAll] = useState(false);
+  const replies = repliesGoElsewhere(m);
+  // A sender with no display name: its address is the name, said once.
+  const named = m.from !== null && fullName(m.from) !== m.from.address;
+  const toWhomButton =
+    me.kind === "loading" ? null : (
+      <RowIsland className={rigidClass()}>
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          aria-expanded={showAll}
+          title="Show every address"
+          className="group/whom rounded-sm hover:bg-hover-fill"
+        >
+          <Line className="gap-2xs">
+            <Text
+              variant="caption"
+              tone="faint"
+              className="group-hover/whom:text-muted-foreground"
+            >
+              {toWhom(m, me.address)}
+            </Text>
+            <Icon
+              icon={expandIcon}
+              className={cn(
+                "size-3.5 text-faint-foreground",
+                showAll && "rotate-180",
+              )}
+            />
+          </Line>
+        </button>
+      </RowIsland>
+    );
+  // On the name's line, so it stays top-right when the addresses open.
+  const time =
+    m.date === null ? null : (
+      <Rigid>
+        <Text
+          variant="caption"
+          tone="faint"
+          className="tabular-nums"
+          title={fmt.numeric(new Date(m.date), { time: true, seconds: true })}
+        >
+          {listTime(new Date(m.date), now, fmt)}
+        </Text>
+      </Rigid>
+    );
   const header = (
-    <Line className="w-full gap-smd">
-      <Avatar who={m.from} large />
+    <Row
+      lead={<Avatar who={m.from} large />}
+      leadAlign="start"
+      onClick={onFold}
+      bodyControls={onFold !== undefined}
+      aria-label={onFold === undefined ? undefined : "Fold this message"}
+      // Flush with the message body and the folded lines: no inline inset
+      // (a row's own would push the avatar off the body's edge).
+      indent={0}
+      style={{ paddingInlineEnd: 0 }}
+      className="w-full gap-smd"
+    >
       <Fill>
         <Stack gap="none">
-          <Text variant="label" className="truncate font-semibold">
-            {m.from === null ? "(unknown sender)" : fullName(m.from)}
-          </Text>
-          <Text variant="caption" tone="faint" className="truncate">
-            {to === "" ? "" : `to ${to}`}
-          </Text>
+          <Line className="gap-sm">
+            <Fill>
+              {m.from === null ? (
+                <Text variant="label" className="truncate font-semibold">
+                  (unknown sender)
+                </Text>
+              ) : named ? (
+                <Text variant="label" className="truncate font-semibold">
+                  {fullName(m.from)}
+                </Text>
+              ) : (
+                <Line>
+                  <CopyAddress address={m.from.address} strong />
+                </Line>
+              )}
+            </Fill>
+            {time}
+          </Line>
+          <Line className="gap-xs">
+            {m.from !== null && named ? (
+              <>
+                <CopyAddress address={m.from.address} />
+                {toWhomButton === null ? null : (
+                  <Rigid>
+                    <Text variant="caption" tone="faint">
+                      ·
+                    </Text>
+                  </Rigid>
+                )}
+              </>
+            ) : null}
+            {toWhomButton}
+          </Line>
+          {replies === null ? null : (
+            <Line className="gap-2xs">
+              <Icon
+                icon={replies.otherOrg ? warningIcon : replyIcon}
+                className={cn(
+                  "size-3.5",
+                  replies.otherOrg
+                    ? "text-destructive"
+                    : "text-faint-foreground",
+                  rigidClass(),
+                )}
+              />
+              <Rigid>
+                <Text
+                  variant="caption"
+                  tone={replies.otherOrg ? "destructive" : "faint"}
+                >
+                  Replies go to
+                </Text>
+              </Rigid>
+              <CopyAddress
+                address={replies.to[0]!.address}
+                danger={replies.otherOrg}
+              />
+            </Line>
+          )}
+          <FoldMotion open={showAll}>
+            <RowIsland className="w-full">
+              <AllAddresses
+                message={m}
+                me={me.kind === "known" ? me.address : null}
+              />
+            </RowIsland>
+          </FoldMotion>
         </Stack>
       </Fill>
-      {m.date === null ? null : (
-        <Rigid>
-          <Text
-            variant="caption"
-            tone="faint"
-            className="tabular-nums"
-            title={fmt.numeric(new Date(m.date), { time: true, seconds: true })}
-          >
-            {listTime(new Date(m.date), now, fmt)}
-          </Text>
-        </Rigid>
-      )}
-    </Line>
+    </Row>
   );
   return (
     <Inset
@@ -396,13 +517,7 @@ export function OpenMessage({
       data-mail-message={m.id}
     >
       <Stack gap="md">
-        {onFold === undefined ? (
-          header
-        ) : (
-          <button type="button" onClick={onFold} className="text-left">
-            {header}
-          </button>
-        )}
+        {header}
         <MessageBody threadId={threadId} message={m} />
         {m.unknownCharset !== null ? (
           <Text variant="caption" tone="faint">
@@ -441,6 +556,137 @@ function MessageFiles({
         />
       ))}
     </Cluster>
+  );
+}
+
+/**
+ * The account's own address — what "me" is in a recipient list — read from
+ * the cache's account status; loading until the status is known, null when
+ * no account (or its status could not be read: people are then named).
+ */
+function useAccountAddress():
+  { kind: "loading" } | { kind: "known"; address: string | null } {
+  const status = useLive(mailAccountStatus);
+  if (status.status === "loading") return { kind: "loading" };
+  if (status.status === "error" || status.data.kind === "none") {
+    return { kind: "known", address: null };
+  }
+  return { kind: "known", address: status.data.address };
+}
+
+/**
+ * An address as a button: a click copies it, its domain a shade stronger
+ * than the rest (it is what says who really sent it); a copy glyph shows on
+ * hover, a check once copied. An island: in a message header that folds on
+ * a click, a click on the address only copies.
+ */
+function CopyAddress({
+  address,
+  strong = false,
+  danger = false,
+}: {
+  address: string;
+  /** Drawn as the sender's name (a sender with no display name). */
+  strong?: boolean;
+  /** Drawn in the destructive tone (replies leaving the sender's organisation). */
+  danger?: boolean;
+}): ReactNode {
+  const { copy, copied } = useCopyToClipboard(address);
+  const at = address.lastIndexOf("@");
+  const local = at < 0 ? address : address.slice(0, at);
+  const domain = at < 0 ? "" : address.slice(at);
+  return (
+    <RowIsland className={yieldClass("x")}>
+      <button
+        type="button"
+        onClick={copy}
+        title={copied ? "Copied" : `Copy ${address}`}
+        aria-label={`Copy ${address}`}
+        className={cn(
+          hoverRevealGroup,
+          "rounded-sm hover:bg-hover-fill",
+          yieldClass("x"),
+        )}
+      >
+        <Line className="gap-2xs">
+          <Text
+            variant={strong ? "label" : "caption"}
+            tone={danger ? "destructive" : strong ? "default" : "faint"}
+            className={cn("truncate", strong && "font-semibold")}
+          >
+            {local}
+            <span
+              className={danger || strong ? undefined : "text-muted-foreground"}
+            >
+              {domain}
+            </span>
+          </Text>
+          <Icon
+            icon={copied ? checkIcon : contentCopyIcon}
+            className={cn(
+              "size-3",
+              rigidClass(),
+              copied
+                ? "text-success"
+                : cn("text-faint-foreground", hoverRevealTarget),
+            )}
+          />
+        </Line>
+      </button>
+    </RowIsland>
+  );
+}
+
+/** Every address of a message's header in full, opened from its to-whom phrase. */
+function AllAddresses({
+  message: m,
+  me,
+}: {
+  message: ReaderMessage;
+  me: string | null;
+}): ReactNode {
+  const replies = repliesGoElsewhere(m);
+  const rows: [string, readonly { name: string | null; address: string }[]][] =
+    [];
+  if (m.from !== null) rows.push(["From", [m.from]]);
+  if (replies !== null) rows.push(["Reply to", replies.to]);
+  if (m.to.length > 0) rows.push(["To", m.to]);
+  if (m.cc.length > 0) rows.push(["Cc", m.cc]);
+  return (
+    <Inset x="md" y="smd" className="w-full rounded-md border border-border">
+      <Stack gap="xs">
+        {rows.map(([label, people]) => (
+          <Stack key={label} direction="row" gap="md" align="start">
+            <Rigid className="w-14">
+              <Text variant="caption" tone="faint">
+                {label}
+              </Text>
+            </Rigid>
+            <Fill>
+              <Stack gap="2xs">
+                {people.map((p) => (
+                  <Line key={p.address} className="gap-xs">
+                    {p.name === null || p.name.trim() === "" ? null : (
+                      <Rigid>
+                        <Text variant="caption" className="font-medium">
+                          {isMe(p, me) ? "me" : p.name}
+                        </Text>
+                      </Rigid>
+                    )}
+                    <CopyAddress
+                      address={p.address}
+                      danger={
+                        label === "Reply to" && replies?.otherOrg === true
+                      }
+                    />
+                  </Line>
+                ))}
+              </Stack>
+            </Fill>
+          </Stack>
+        ))}
+      </Stack>
+    </Inset>
   );
 }
 
