@@ -111,8 +111,21 @@ function ChipMenu({
     sort.userRule !== null &&
     sort.userRule.bundle === sort.bundle &&
     sort.userRule.needs === sort.needs;
-  const move = (bundle: MailBundleId, needs: boolean, always: boolean) => {
-    const name = BUNDLE.get(bundle)?.label ?? bundle;
+  // Only a bundle pick moves the thread out of its bundled label ("Remove
+  // <label> and sort into"): Needs you and Always keep the thread where it
+  // is, so they never name a label to take off. Before, every pick took
+  // the label off — unticking Needs you on a labelled thread dropped its
+  // label (the user's Resignation thread, 2026-12-04).
+  const move = (
+    bundle: MailBundleId,
+    needs: boolean,
+    always: boolean,
+    removeLabels: readonly string[],
+  ) => {
+    const name =
+      removeLabels.length === 0 && label !== null
+        ? label.name
+        : (BUNDLE.get(bundle)?.label ?? bundle);
     fetchEndpoint(
       moveMailSort,
       {},
@@ -122,7 +135,7 @@ function ChipMenu({
           bundle,
           needs,
           always,
-          removeLabels: label === null ? [] : [...label.ids],
+          removeLabels: [...removeLabels],
         },
       },
     ).then(({ undo }) => {
@@ -161,7 +174,10 @@ function ChipMenu({
         style={{ background: label.color ?? "var(--muted-foreground)" }}
       />
     );
-    words = `${label.name} · label`;
+    // A label's thread that needs you keeps its own Inbox row: say so,
+    // or the row reads as left out of its label's bundle for no reason.
+    words =
+      `${label.name} · label` + (sort.needs === true ? " · needs you" : "");
   } else if (sort.state === "failed") {
     words = "Could not sort";
   } else if (current === undefined) {
@@ -202,7 +218,9 @@ function ChipMenu({
               closeOnClick
               key={b.id}
               checked={label === null && current?.id === b.id}
-              onCheckedChange={() => move(b.id, false, always)}
+              onCheckedChange={() =>
+                move(b.id, false, always, label === null ? [] : label.ids)
+              }
             >
               <Icon icon={b.icon} />
               {b.id === "direct" ? "Direct, no bundle" : b.label}
@@ -215,7 +233,7 @@ function ChipMenu({
           checked={sort.needs === true}
           disabled={!canNeed}
           onCheckedChange={(on) => {
-            if (current !== undefined) move(current.id, on, always);
+            if (current !== undefined) move(current.id, on, always, []);
           }}
         >
           Needs you: its own Inbox row
@@ -229,7 +247,7 @@ function ChipMenu({
               disabled={ruleOn || current === undefined}
               onCheckedChange={() => {
                 if (current !== undefined)
-                  move(current.id, sort.needs === true, true);
+                  move(current.id, sort.needs === true, true, []);
               }}
             >
               <span className="truncate">Always for {sort.sender}</span>
