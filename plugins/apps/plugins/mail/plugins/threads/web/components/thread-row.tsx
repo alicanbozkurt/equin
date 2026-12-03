@@ -38,6 +38,7 @@ import {
 
 const attachIcon = symbol("attach-file");
 const pinIcon = symbol("keep");
+const lockIcon = symbol("lock");
 
 /** What a row needs besides its thread: the account's mailboxes, and whose names it shows. */
 /** How a label reads on a row: its `/` path and colour. */
@@ -193,8 +194,9 @@ export function ThreadRow({
       {listTime(thread.date, ctx.now, fmt)}
     </Text>
   );
-  // Pinned (kept through a Done all): a quiet pin by the time, faint ink —
-  // drawn active (filled), as the hover Unpin toggle draws it.
+  // Pinned (its own row, out of its bundle) and locked (Done off): a quiet
+  // glyph each by the time, faint ink — drawn active (filled), as the
+  // hover Lock toggle and the ⋯ menu's Unpin draw them.
   const pin =
     thread.pinned === true ? (
       <RowIsland presses="row">
@@ -203,7 +205,19 @@ export function ThreadRow({
           active
           className="size-3.5 text-faint-foreground"
           aria-label="Pinned"
-          title="Pinned: Done all keeps it"
+          title="Pinned: kept out of its bundle"
+        />
+      </RowIsland>
+    ) : null;
+  const lock =
+    thread.locked === true ? (
+      <RowIsland presses="row">
+        <Icon
+          icon={lockIcon}
+          active
+          className="size-3.5 text-faint-foreground"
+          aria-label="Locked"
+          title="Locked: Done is off"
         />
       </RowIsland>
     ) : null;
@@ -215,6 +229,7 @@ export function ThreadRow({
       time={
         <>
           {pin}
+          {lock}
           {time}
         </>
       }

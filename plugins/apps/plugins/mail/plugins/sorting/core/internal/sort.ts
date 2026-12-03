@@ -7,7 +7,10 @@ import { roleMailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core"
 import type { MailDerivedRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
 
 /** The derived columns sorting answers (the others are other derivers': pins, unsubscribe). */
-export type SortingDerivedRow = Omit<MailDerivedRow, "pinned" | "unsubscribe">;
+export type SortingDerivedRow = Omit<
+  MailDerivedRow,
+  "locked" | "pinned" | "unsubscribe"
+>;
 import { labelBundle } from "./bundles";
 import { matchRule, type MailSortRule } from "./rules";
 import { factWhen, type MailFact } from "./fact";

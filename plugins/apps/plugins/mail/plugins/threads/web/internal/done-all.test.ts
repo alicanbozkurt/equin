@@ -8,12 +8,12 @@ const inbox = roleMailboxId("inbox");
 
 function thread(
   id: string,
-  over: Partial<Pick<MailThreadRow, "mailboxes" | "pinned">> = {},
+  over: Partial<Pick<MailThreadRow, "mailboxes" | "locked">> = {},
 ): MailThreadRow {
   return {
     id,
     mailboxes: [inbox],
-    pinned: false,
+    locked: false,
     ...over,
   } as unknown as MailThreadRow;
 }
@@ -44,7 +44,7 @@ describe("Done all marks only the mail drawn", () => {
     const members = [thread("b1"), thread("b2"), thread("b3")];
     const group = bundle(members).foldGroup!;
     const target = doneAllTarget(group.rows as MailThreadRow[]);
-    expect(target).toEqual({ ids: ["b1", "b2", "b3"], pinnedKept: 0 });
+    expect(target).toEqual({ ids: ["b1", "b2", "b3"], lockedKept: 0 });
     expect(target!.ids.length).toBe(group.count.n);
   });
 
@@ -70,17 +70,17 @@ describe("Done all marks only the mail drawn", () => {
     ]);
   });
 
-  it("leaves pinned threads and threads already out of the Inbox, counting the pinned", () => {
+  it("leaves locked threads and threads already out of the Inbox, counting the locked", () => {
     const target = doneAllTarget([
       thread("a"),
-      thread("p", { pinned: true }),
+      thread("p", { locked: true }),
       thread("done", { mailboxes: [] }),
     ]);
-    expect(target).toEqual({ ids: ["a"], pinnedKept: 1 });
+    expect(target).toEqual({ ids: ["a"], lockedKept: 1 });
   });
 
-  it("offers nothing when nothing drawn is in the Inbox and unpinned", () => {
+  it("offers nothing when nothing drawn is in the Inbox and unlocked", () => {
     expect(doneAllTarget([])).toBeNull();
-    expect(doneAllTarget([thread("p", { pinned: true })])).toBeNull();
+    expect(doneAllTarget([thread("p", { locked: true })])).toBeNull();
   });
 });

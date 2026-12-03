@@ -130,8 +130,8 @@ function roleView(
  * The Inbox's fold while Mail sorting is on (Mail v2 design §3, the user's
  * prototype `proto-1795656296-rtsmk5`): mail that needs you, mail still being
  * sorted or that could not be, and a person's own mail (Direct: "no
- * bundle") keep their own rows (a pinned thread stays in its bundle: a pin
- * only keeps it through a Done all, `mail/pins`); everything else gathers into ONE
+ * bundle") keep their own rows, and so does a thread the user pinned
+ * (`mail/pins`); everything else gathers into ONE
  * row per bundle, at its newest mail's place (DataView's fold by a field). A
  * mail is in the Inbox OR its bundle, never both: one row set, folded or not.
  * A bundled label wins over a built-in bundle (the thread's `bundle` field),
@@ -148,6 +148,13 @@ export const MAIL_INBOX_FOLD: FoldByRule = {
         kind: "rule",
         id: "keep-needs-you",
         fieldId: "needsYou",
+        operatorId: "is",
+        value: true,
+      },
+      {
+        kind: "rule",
+        id: "keep-pinned",
+        fieldId: "pinned",
         operatorId: "is",
         value: true,
       },

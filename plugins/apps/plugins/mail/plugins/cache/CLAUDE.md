@@ -403,7 +403,7 @@ message processed once by an AI model").
   Two derivers answering one column of a thread throws. Registered:
   `mail/sorting`, `mail/pins`.
 - **The columns** (`core`, `MAIL_DERIVED_COLUMNS`): `bundle`, `needsYou`,
-  `sortState`, `kind`, `when` (`mail/sorting`), `pinned` (`mail/pins`) — per
+  `sortState`, `kind`, `when` (`mail/sorting`), `locked` and `pinned` (`mail/pins`) — per
   THREAD, null when no deriver answers;
   `fact` is carried (the cache does not know its kinds: its owner parses it). Ops:
   `MAIL_DERIVED_OPS`, part of `mail.threads`' `filterOps`.

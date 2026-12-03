@@ -1,14 +1,24 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { writeRows } from "@plugins/network/plugins/live/plugins/optimistic-mutation/web";
 import { useFetchEndpoint } from "@plugins/infra/plugins/endpoints/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { TagPickerPopover } from "@plugins/tag-tree/plugins/picker/web";
-import { setMailPin } from "@plugins/apps/plugins/mail/plugins/pins/core";
+import {
+  setMailPin,
+  type MailMark,
+} from "@plugins/apps/plugins/mail/plugins/pins/core";
 import {
   applyMailOp,
   applyMailThreadOp,
@@ -31,12 +41,14 @@ const notSpamIcon = symbol("report-off");
 const readIcon = symbol("drafts");
 const unreadIcon = symbol("mark-email-unread");
 const pinIcon = symbol("keep");
+const lockIcon = symbol("lock");
+const moreIcon = symbol("more-horiz");
 const doneAllIcon = symbol("done-all");
 
 /** The facts a triage op reads of a thread (any row of `mail.threads`). */
 export type MailActionRow = Pick<
   MailThreadRow,
-  "id" | "mailboxes" | "unread" | "pinned"
+  "id" | "mailboxes" | "unread" | "locked" | "pinned"
 >;
 
 /** How each op reads in a toast, for `n` threads. */
@@ -76,7 +88,7 @@ function sentence(op: MailThreadOp, n: number): string {
  */
 export function useMailActions(): {
   run: (ids: readonly string[], op: MailThreadOp, opts?: RunOptions) => void;
-  pin: (id: string, pinned: boolean) => void;
+  mark: (id: string, mark: MailMark, on: boolean) => void;
 } {
   const fetchEndpoint = useFetchEndpoint();
   const toast = useToast();
@@ -105,11 +117,11 @@ export function useMailActions(): {
     const sent = send(ids, op);
     sent.catch(failed);
     if (opts.toast === false) return;
-    const kept = opts.pinnedKept ?? 0;
+    const kept = opts.lockedKept ?? 0;
     toast({
       type: "mail-op",
       title:
-        sentence(op, ids.length) + (kept > 0 ? ` · ${kept} pinned kept` : ""),
+        sentence(op, ids.length) + (kept > 0 ? ` · ${kept} locked kept` : ""),
       description: "",
       category: "confirmations",
       replaces: "mail-op",
@@ -127,32 +139,32 @@ export function useMailActions(): {
       },
     });
   };
-  /** Pins or unpins one thread: drawn at once, then stored. */
-  const pin = (id: string, pinned: boolean) => {
+  /** Sets or clears one thread's lock or pin: drawn at once, then stored. */
+  const mark = (id: string, mark: MailMark, on: boolean) => {
     writeRows(mailThreads, {
       ids: [id],
-      columns: ["pinned"],
-      apply: (row) => ({ ...row, pinned }),
+      columns: [mark],
+      apply: (row) => ({ ...row, [mark]: on }),
       send: () =>
-        fetchEndpoint(setMailPin, {}, { body: { threadId: id, pinned } }),
+        fetchEndpoint(setMailPin, {}, { body: { threadId: id, mark, on } }),
     }).catch(failed);
   };
-  return { run, pin };
+  return { run, mark };
 }
 
 /** How `run` reports an op. */
 interface RunOptions {
   /** `false`: no toast (opening a thread marks it read). */
   toast?: boolean;
-  /** Pinned threads a Done all left out, said in its toast. */
-  pinnedKept?: number;
+  /** Locked threads a Done all left out, said in its toast. */
+  lockedKept?: number;
 }
 
-/** A Done all: its target marked Done, with Undo ("12 marked done · 2 pinned kept"). */
+/** A Done all: its target marked Done, with Undo ("12 marked done · 2 locked kept"). */
 export function useDoneAll(): (target: DoneAllTarget) => void {
   const { run } = useMailActions();
   return (target) =>
-    run(target.ids, { kind: "archive" }, { pinnedKept: target.pinnedKept });
+    run(target.ids, { kind: "archive" }, { lockedKept: target.lockedKept });
 }
 
 /** A day section's Done all (the prototype's, in the section header), with Undo. */
@@ -180,10 +192,11 @@ function primaryIcon(op: ReturnType<typeof primaryMailAction>) {
 
 /**
  * A thread's own actions, as the row's hover cluster and the reader's bar
- * draw them: Label, Delete (not in the trash), Mark as unread (the reader)
- * and the primary action — Done in the inbox, Restore in the trash, Not spam
- * in spam, Move to Inbox elsewhere: an icon on a row, a labelled button
- * ending the reader's bar (the prototype's).
+ * draw them: Mark as read / unread (the reader), ⋯ — Pin / Unpin (the
+ * Inbox), Label, Delete (not in the trash) —, Lock / Unlock (the Inbox) and
+ * the primary action — Done in the inbox, Restore in the trash, Not spam in
+ * spam, Move to Inbox elsewhere: an icon on a row, a labelled button ending
+ * the reader's bar (the prototype's). A locked thread's Done is off.
  */
 export function ThreadActions({
   row,
@@ -199,29 +212,24 @@ export function ThreadActions({
    */
   onLeave?: () => void;
 }): ReactNode {
-  const { run, pin } = useMailActions();
+  const { run, mark } = useMailActions();
   const primary = primaryMailAction(row.mailboxes);
+  // Lock and Pin are Inbox marks: only where Done is the thread's action.
+  const inInbox = primary.op === "archive";
   const pinned = row.pinned === true;
+  const locked = inInbox && row.locked === true;
+  // Label opens from the ⋯ menu, as a picker anchored on the ⋯ button.
+  const [labelOpen, setLabelOpen] = useState(false);
   const leave = (op: MailThreadOp) => {
     // Leave first: the reader steps on over the list as it was drawn.
     onLeave?.();
     run([row.id], op);
   };
+  const primaryTooltip = locked
+    ? `Locked: unlock it to mark it ${primary.label.toLowerCase()}`
+    : undefined;
   return (
     <Line className="gap-2xs">
-      {/* Pin: kept out of a Done all; only where Done is the thread's action (the Inbox). */}
-      {primary.op === "archive" ? (
-        <IconButton
-          icon={pinIcon}
-          label={pinned ? "Unpin" : "Pin"}
-          tooltip={
-            pinned ? "Unpin" : "Pin: keep it in the Inbox through Done all"
-          }
-          active={pinned}
-          onClick={() => pin(row.id, !pinned)}
-        />
-      ) : null}
-      <LabelPicker ids={[row.id]} selected={row.mailboxes} />
       {place === "reader" ? (
         <IconButton
           icon={row.unread ? readIcon : unreadIcon}
@@ -235,15 +243,59 @@ export function ThreadActions({
           }
         />
       ) : null}
-      {inMailTrash(row.mailboxes) ? null : (
-        <IconButton
-          icon={deleteIcon}
-          label="Delete"
-          onClick={() => leave({ kind: "trash" })}
+      <DropdownMenu>
+        <LabelPicker
+          ids={[row.id]}
+          selected={row.mailboxes}
+          open={labelOpen}
+          onOpenChange={setLabelOpen}
+          trigger={
+            <DropdownMenuTrigger
+              render={<IconButton icon={moreIcon} label="More actions" />}
+            />
+          }
         />
-      )}
+        <DropdownMenuContent align="end">
+          {inInbox ? (
+            <DropdownMenuItem onClick={() => mark(row.id, "pinned", !pinned)}>
+              <Icon icon={pinIcon} active={pinned} />
+              {pinned ? "Unpin" : "Pin: keep out of its bundle"}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem onClick={() => setLabelOpen(true)}>
+            <Icon icon={labelIcon} />
+            Label…
+          </DropdownMenuItem>
+          {inMailTrash(row.mailboxes) ? null : (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => leave({ kind: "trash" })}
+              >
+                <Icon icon={deleteIcon} />
+                Delete
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {inInbox ? (
+        <IconButton
+          icon={lockIcon}
+          label={locked ? "Unlock" : "Lock"}
+          tooltip={locked ? "Unlock: Done on again" : "Lock: turn Done off"}
+          active={locked}
+          onClick={() => mark(row.id, "locked", !locked)}
+        />
+      ) : null}
       {place === "reader" ? (
-        <Button variant="outline" onClick={() => leave({ kind: primary.op })}>
+        <Button
+          variant="outline"
+          disabled={locked}
+          {...(primaryTooltip === undefined ? {} : { tooltip: primaryTooltip })}
+          onClick={() => leave({ kind: primary.op })}
+        >
           <Icon icon={primaryIcon(primary)} />
           {primary.label}
         </Button>
@@ -251,6 +303,8 @@ export function ThreadActions({
         <IconButton
           icon={primaryIcon(primary)}
           label={primary.label}
+          disabled={locked}
+          {...(primaryTooltip === undefined ? {} : { tooltip: primaryTooltip })}
           onClick={() => leave({ kind: primary.op })}
         />
       )}
@@ -321,6 +375,9 @@ export function BulkThreadActions({
 export function LabelPicker({
   ids,
   selected,
+  trigger,
+  open,
+  onOpenChange,
 }: {
   ids: readonly string[];
   /**
@@ -328,6 +385,14 @@ export function LabelPicker({
    * selection, whose labels the picker tracks itself.
    */
   selected?: readonly string[];
+  /** What it opens from: a Label button unless given (a row's ⋯ menu). */
+  trigger?: ReactElement;
+  /**
+   * Opened by its owner rather than its trigger (the ⋯ menu's Label item):
+   * the trigger then only anchors it.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }): ReactNode {
   const source = useMailLabelSource();
   const { run } = useMailActions();
@@ -356,7 +421,16 @@ export function LabelPicker({
           );
         }
       }}
-      trigger={<IconButton icon={labelIcon} label="Label" />}
+      trigger={trigger ?? <IconButton icon={labelIcon} label="Label" />}
+      {...(open === undefined
+        ? {}
+        : {
+            open,
+            // Its trigger is the ⋯ menu's: only the owner opens it.
+            onOpenChange: (next: boolean) => {
+              if (!next) onOpenChange?.(false);
+            },
+          })}
     />
   );
 }

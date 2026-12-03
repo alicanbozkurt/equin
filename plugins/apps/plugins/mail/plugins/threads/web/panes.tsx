@@ -135,6 +135,10 @@ function MailThreadPaneView() {
     leave?.();
     run([row.id], op);
   };
+  const doneLocked =
+    row !== null &&
+    row.locked === true &&
+    primaryMailAction(row.mailboxes).op === "archive";
   // e: the primary action (Done in the inbox); #: delete — on the open thread.
   useSurfaceShortcuts([
     {
@@ -142,9 +146,11 @@ function MailThreadPaneView() {
       keys: "e",
       label: "Done (the open thread's primary action)",
       group: "Mail",
-      when: () => row !== null,
+      // A locked thread's Done is off (`mail/pins`).
+      when: () => row !== null && !doneLocked,
       handler: () => {
-        if (row !== null) act({ kind: primaryMailAction(row.mailboxes).op });
+        if (row !== null && !doneLocked)
+          act({ kind: primaryMailAction(row.mailboxes).op });
       },
     },
     {
@@ -209,7 +215,9 @@ function MailThreadPaneView() {
           </Cluster>
           <ReaderFactCard
             threadId={threadId}
-            {...(inInbox ? { onDone: () => act({ kind: "archive" }) } : {})}
+            {...(inInbox && !doneLocked
+              ? { onDone: () => act({ kind: "archive" }) }
+              : {})}
           />
         </Stack>
       }

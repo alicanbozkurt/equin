@@ -314,7 +314,8 @@ export function ThreadsSource({
         starred: { visible: false, filterable: false, groupable: false },
         hasAttachment: { label: "Attachment", visible: false },
         query: { visible: false, filterable: false, groupable: false },
-        // Drawn by the row itself (a quiet pin by the time).
+        // Drawn by the row itself (a quiet lock / pin by the time).
+        locked: { visible: false, groupable: false },
         pinned: { visible: false, groupable: false },
         ...sortFields,
       }),
@@ -398,7 +399,7 @@ export function ThreadsSource({
   });
 }
 
-/** Each day's Done all, in its header (what it draws; pinned threads kept). */
+/** Each day's Done all, in its header (what it draws; locked threads kept). */
 function doneAllAction(section: DataViewSection<unknown>): ReactNode {
   const target = sectionDoneAll(section);
   return target === null ? null : <SectionDoneAll target={target} />;

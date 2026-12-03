@@ -33,8 +33,8 @@ overlay start), as the prototype's `.pane` does.
 - **The Inbox's bundles** (Mail v2 design step 6, while `mail-sorting` is
   on: `MAIL_INBOX_VIEW_SORTED`): the same window, folded by Bundle
   (`MAIL_INBOX_FOLD`, DataView's `fold.by`) — needs you, sorting / could not
-  sort and Direct mail keep their own rows (a pinned mail stays in its
-  bundle; its Done all leaves it); everything else is ONE
+  sort, Direct mail and pinned mail keep their own rows (Pin, below:
+  `keep-pinned`); everything else is ONE
   row per bundle at its newest mail's place inside the date sections,
   opening in place. A mail is in the Inbox OR its bundle (one row set).
   A bundled label is a bundle value (`l:<id>`, the thread's `bundle`), and
@@ -117,20 +117,28 @@ overlay start), as the prototype's `.pane` does.
   has drawn** — a day's: every thread drawn in its section
   (`drawnThreads(section.entries)`: its rows, attached rows, and the bundle
   rows in it with all the members they count); a bundle's: its members as
-  the row counts them. Of those, the threads whose action is Done; pinned
+  the row counts them. Of those, the threads whose action is Done; locked
   ones left out (counted in the toast). Never a thread the list has not
   loaded — no older mail of the day or the bundle below the loaded window,
   no mail that arrived since. Sent as ids through `run` (`POST
   /api/mail/threads/apply`), drawn at once, toast with Undo ("12 marked
-  done · 2 pinned kept"). Offered only while that set is not empty. There
+  done · 2 locked kept"). Offered only while that set is not empty. There
   is no "whole section" op: DataView hands a section action its drawn
   entries only.
-- **Pin** (`mail/pins`): the row's hover Pin / Unpin and the reader's, only
-  where the thread's action is Done (the Inbox); pinned, a quiet filled pin by the
-  row's time. It never moves the row, nor takes it out of its bundle. A pin ends when the thread leaves the
-  Inbox.
-- **Where**: each row's hover cluster (`ThreadItemActions` "triage": Pin, Label,
-  Delete — not in the trash — and the primary action), the reader's bar
+- **Lock** (`mail/pins`, the `locked` column): the hover Lock / Unlock, only
+  where the thread's action is Done (the Inbox). A locked thread's Done is
+  off — its row's and the reader's Done disabled, `e` and the fact card's
+  Done not offered, every Done all leaving it — so it cannot be dropped by
+  accident; Delete still works. Locked, a quiet filled lock by the row's time.
+  Not yet the selection bar's Done: it acts on ids and reads no thread's
+  facts, so a checked locked thread is marked Done with the rest.
+- **Pin** (`mail/pins`, the `pinned` column): the ⋯ menu's Pin / Unpin
+  (the Inbox only): the thread keeps its own row in the Inbox, out of its
+  bundle (`MAIL_INBOX_FOLD`'s `keep-pinned`); a quiet filled pin by the
+  row's time. Both marks end when the thread leaves the Inbox.
+- **Where**: each row's hover cluster (`ThreadItemActions` "triage": ⋯ —
+  Pin, Label…, Delete (not in the trash) —, Lock and the primary action;
+  Label… opens the label picker anchored on the ⋯ button), the reader's bar
   (`panes.tsx`: the same plus Mark as read / unread; Done, Delete and the
   rest open the next thread of the list — the one below, else above, through
   the list's stepper (`mailThreadsStepper`, the same step as j / k) — and
@@ -172,7 +180,7 @@ overlay start), as the prototype's `.pane` does.
 
 ## Plugin reference
 
-- Description: Mail's index pane (/mail): one DataView over the live mail.threads window — rows are threads, newest first, grouped by received day, searched by the provider's own search (the query column) — whose views (one view list over the Mail surface's sources, MailSources: the threads, the default for every view naming none, and any other list of the same mail a plugin contributes — Upcoming, shown under the Inbox while Mail sorting is on) are the built-ins (Inbox, Sent, Drafts, Done, Spam, Trash: locked, copy-only, code-defined, the Inbox filter in one place for the boot preload), one per user label (a parent's includes its sub-labels) and the user's own saved views. The mail sidebar is the DataView's aside: the view name, one drag-reorderable list of views (Spam and Trash folded under More), + New view, and the label tree. The toolbar is the search box with Filter and Display inside it, and the view's rules as chips while it is the user's own or edited. A refused window renders by its code: not connected draws the provider's connect surface. Triage: each row's hover actions (Label, Delete, Done — Restore in the trash, Not spam in spam, Move to Inbox elsewhere), checkbox selection with a bottom selection bar (Done, Label, Mark as read, Delete / Restore), the reader's bar (the same, plus Mark as unread), a thread marked read when opened, undo toasts, and the keys j / k (next / previous thread), e (the primary action), # (delete) and / (search) — every op drawn at once on every view through the live row overlay and written through the cache. Labels: the shared tag picker over the account's labels (useMailLabelSource — create, nest, rename, recolour in the provider's palette, delete; no manual order or icons, which the provider has not) as the row, reader and selection bar's Label popover and as the sidebar's label tree, and the mailboxes field's options a tag forest (roles fixed) so the standard tags editor edits a thread's labels.
+- Description: Mail's index pane (/mail): one DataView over the live mail.threads window — rows are threads, newest first, grouped by received day, searched by the provider's own search (the query column) — whose views (one view list over the Mail surface's sources, MailSources: the threads, the default for every view naming none, and any other list of the same mail a plugin contributes — Upcoming, shown under the Inbox while Mail sorting is on) are the built-ins (Inbox, Sent, Drafts, Done, Spam, Trash: locked, copy-only, code-defined, the Inbox filter in one place for the boot preload), one per user label (a parent's includes its sub-labels) and the user's own saved views. The mail sidebar is the DataView's aside: the view name, one drag-reorderable list of views (Spam and Trash folded under More), + New view, and the label tree. The toolbar is the search box with Filter and Display inside it, and the view's rules as chips while it is the user's own or edited. A refused window renders by its code: not connected draws the provider's connect surface. Triage: each row's hover actions (⋯ — Pin, Label, Delete —, Lock, and Done — Restore in the trash, Not spam in spam, Move to Inbox elsewhere), checkbox selection with a bottom selection bar (Done, Label, Mark as read, Delete / Restore), the reader's bar (the same, plus Mark as unread), a thread marked read when opened, undo toasts, and the keys j / k (next / previous thread), e (the primary action), # (delete) and / (search) — every op drawn at once on every view through the live row overlay and written through the cache. Labels: the shared tag picker over the account's labels (useMailLabelSource — create, nest, rename, recolour in the provider's palette, delete; no manual order or icons, which the provider has not) as the row, reader and selection bar's Label popover and as the sidebar's label tree, and the mailboxes field's options a tag forest (roles fixed) so the standard tags editor edits a thread's labels.
 - Web:
   - Slots:
     - `mail.actions`

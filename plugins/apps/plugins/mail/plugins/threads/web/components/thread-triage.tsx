@@ -9,7 +9,7 @@ import { mailThreadsStepper, stepOffOpenThread } from "../internal/stepper";
 import { mailThreadPane } from "../panes";
 
 /**
- * A row's hover cluster: Label, Delete, the primary action. On the row of the
+ * A row's hover cluster: ⋯ (Pin, Label, Delete), Lock, the primary action. On the row of the
  * thread open in the reader, an action moving it away moves the reader on
  * too, as the reader's own Done does: to the next thread of the list (in an
  * open bundle, the bundle's next one), else it closes.

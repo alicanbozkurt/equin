@@ -128,9 +128,15 @@ const MAIL_THREAD_FIELDS = {
    */
   when: nullable(dateField({ label: "Date in mail" })),
   /**
-   * The user pinned the thread to keep it in the Inbox: a Done all over its
-   * section leaves it (`mail/pins`). A pin ends when the thread leaves the
+   * The user locked the thread: Done is off for it — its own Done and every
+   * Done all leave it (`mail/pins`). A lock ends when the thread leaves the
    * Inbox. Null: no pins deriver registered.
+   */
+  locked: nullable(boolField({ label: "Locked" })),
+  /**
+   * The user pinned the thread: it keeps its own row in the Inbox, out of
+   * its bundle (`mail/pins`). A pin ends when the thread leaves the Inbox.
+   * Null: no pins deriver registered.
    */
   pinned: nullable(boolField({ label: "Pinned" })),
 };
@@ -148,6 +154,7 @@ export const MAIL_DERIVED_COLUMNS = {
   sortState: liveText(),
   kind: liveText(),
   when: liveInstant(),
+  locked: liveBoolean(),
   pinned: liveBoolean(),
 } as const satisfies Filterable;
 
@@ -159,6 +166,7 @@ export const MAIL_DERIVED_OPS = {
   sortState: ["eq", "ne", "in", "notIn", "isEmpty", "isNotEmpty"],
   kind: ["eq", "ne", "in", "notIn", "isEmpty", "isNotEmpty"],
   when: ["lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
+  locked: ["eq", "ne"],
   pinned: ["eq", "ne"],
 } as const satisfies Record<
   keyof typeof MAIL_DERIVED_COLUMNS,
@@ -178,6 +186,7 @@ export type MailDerivedRow = {
    * filterable.
    */
   fact: Readonly<Record<string, unknown>> | null;
+  locked: boolean | null;
   pinned: boolean | null;
   /**
    * How the thread's sender can be left (Mail's `unsubscribe`'s

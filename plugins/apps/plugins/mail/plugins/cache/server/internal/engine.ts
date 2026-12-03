@@ -409,6 +409,7 @@ const NOT_DERIVED: MailDerivedRow = {
   kind: null,
   when: null,
   fact: null,
+  locked: null,
   pinned: null,
   unsubscribe: null,
   held: false,
@@ -548,6 +549,7 @@ function rowOf(
     kind: d.kind,
     when: d.when,
     fact: d.fact,
+    locked: d.locked,
     pinned: d.pinned,
     unsubscribe: d.unsubscribe,
   } as MailThreadRow;

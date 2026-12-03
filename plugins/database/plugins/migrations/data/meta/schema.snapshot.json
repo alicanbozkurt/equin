@@ -1,6 +1,6 @@
 {
-  "id": "957fe92e-acc9-44ca-8947-ef8d7a325b78",
-  "prevId": "46b5e0c0-1b7e-4315-968b-bbe4fb151e6b",
+  "id": "debf0f5b-98e8-46eb-9468-4896e2e87324",
+  "prevId": "957fe92e-acc9-44ca-8947-ef8d7a325b78",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5712,6 +5712,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "locked": {
+          "name": "locked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "pinned": {
+          "name": "pinned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
