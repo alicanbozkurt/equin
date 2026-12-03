@@ -145,11 +145,55 @@ describe("GroupedSections — group header", () => {
     renderSections((s) =>
       s.key === "queue" ? <button type="button">Fold</button> : null,
     );
-    const action = screen.getByRole("button", { name: "Fold" });
     const header = screen.getByRole("button", { name: "Queue6" });
+    // The hover cluster mounts its buttons once its row is reached.
+    fireEvent.pointerOver(header);
+    const action = screen.getByRole("button", { name: "Fold" });
     // A sibling of the control, never inside it.
     expect(header.contains(action)).toBe(false);
     expect(header.parentElement!.contains(action)).toBe(true);
+  });
+
+  // Mail's day "Done all" disappears once nothing is left to mark: were the
+  // header's height its action's, every row below would jump at the click.
+  it("holds the action slot one control tall whether or not the section has an action", () => {
+    const slotOf = (name: string) => {
+      const header = screen.getByRole("button", { name });
+      fireEvent.pointerOver(header);
+      const slots = header.parentElement!.querySelectorAll<HTMLElement>(
+        '[style*="min-block-size"]',
+      );
+      expect(slots).toHaveLength(1);
+      return slots[0]!;
+    };
+    const { rerender } = renderSections((s) =>
+      s.key === "queue" ? <button type="button">Done all</button> : null,
+    );
+    for (const name of ["Queue6", "Working2"]) {
+      expect(slotOf(name).style.minBlockSize).toBe("var(--control-height-xs)");
+    }
+    // The action goes away: the slot, and so the header's height, stays.
+    rerender(
+      <GroupedSections
+        sections={SECTIONS}
+        headerActions={() => null}
+        collapsedSections={new Set()}
+      >
+        {(section) => <div>rows of {section.key}</div>}
+      </GroupedSections>,
+    );
+    expect(screen.queryByRole("button", { name: "Done all" })).toBeNull();
+    expect(slotOf("Queue6").style.minBlockSize).toBe(
+      "var(--control-height-xs)",
+    );
+  });
+
+  it("a view without header actions draws no action slot", () => {
+    renderSections();
+    const header = screen.getByRole("button", { name: "Queue6" });
+    expect(
+      header.parentElement!.querySelector('[style*="min-block-size"]'),
+    ).toBeNull();
   });
 
   it("the band pays the rail and the header keeps its row pad", () => {

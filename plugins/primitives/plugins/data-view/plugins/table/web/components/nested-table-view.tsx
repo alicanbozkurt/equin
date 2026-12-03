@@ -1015,10 +1015,12 @@ export function NestedTableView(
                 summary={sectionSummary?.(section)}
                 // Fold / unfold this group's subtrees (a group holds whole
                 // subtrees: every descendant follows its root).
-                action={groupFoldAction(
-                  grouped.rowsBySectionKey.get(key)!,
-                  props.setExpanded,
-                )}
+                actionSlot={{
+                  action: groupFoldAction(
+                    grouped.rowsBySectionKey.get(key)!,
+                    props.setExpanded,
+                  ),
+                }}
               />
             ),
           }),

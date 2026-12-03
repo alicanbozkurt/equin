@@ -51,8 +51,10 @@ export interface GroupedSectionsProps {
    * An affordance scoped to ONE section, rendered in that section's header's
    * trailing cluster (before the fold chevron) — the tree's fold-this-group toggle today, and the seam
    * anything else section-scoped goes through tomorrow. Return `null` for a
-   * section that has nothing to offer; the wrapper is then not rendered either,
-   * so a header without an action keeps the exact node it has always had.
+   * section that has nothing to offer right now. Declaring it at all gives
+   * every header the action slot (`DataViewGroupHeader`'s `actionSlot`), one
+   * xs control tall whether or not this section's action renders, so an
+   * action coming or going never changes a header's height.
    *
    * The count and the action want opposite treatments, which is why they sit
    * apart: the count is information and reads at rest (in the label's run),
@@ -213,7 +215,12 @@ export function GroupedSections({
       collapsed,
       holdsSelection: collapsed && holdingSelection.has(key),
       setSectionCollapsed,
-      action: headerActions?.(section),
+      // The slot exists for every section once the view declares header
+      // actions, whatever this section's action is (`actionSlot`).
+      actionSlot:
+        headerActions === undefined
+          ? undefined
+          : { action: headerActions(section) },
       summary: sectionSummary?.(section),
       groupEdit,
       drop: canReseat,
@@ -265,7 +272,7 @@ interface SectionFrameProps {
   /** Collapsed, and holding the selected row (`sectionsHoldingRow`). */
   holdsSelection: boolean;
   setSectionCollapsed: GroupedSectionsProps["setSectionCollapsed"];
-  action: ReactNode;
+  actionSlot: { action: ReactNode } | undefined;
   summary: ReactNode;
   groupEdit: GroupEditConfig | undefined;
   /** The header takes a row dropped "into this section" (`onReseat`). */
@@ -298,7 +305,7 @@ function SectionFrame({
   collapsed,
   holdsSelection,
   setSectionCollapsed,
-  action,
+  actionSlot,
   summary,
   groupEdit,
   drop,
@@ -326,7 +333,7 @@ function SectionFrame({
     <DataViewGroupHeader
       section={section}
       holdsSelection={holdsSelection}
-      action={action}
+      actionSlot={actionSlot}
       summary={summary}
       rename={
         editable && groupEdit

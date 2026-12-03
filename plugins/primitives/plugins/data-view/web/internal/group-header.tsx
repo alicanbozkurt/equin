@@ -187,10 +187,18 @@ export interface DataViewGroupHeaderProps {
   open?: boolean;
   onClick?: () => void;
   /**
-   * A section-scoped affordance (`GroupedSectionsProps.headerActions`), hover-
-   * revealed in the trailing cluster. `null`/absent ⇒ no cluster at all.
+   * The header's action slot: present when the VIEW declares header actions
+   * (`GroupedSectionsProps.headerActions`, a nested table's group fold), its
+   * `action` this section's affordance, hover-revealed in the trailing
+   * cluster — `null` when this section has none right now.
+   *
+   * The slot, not the action, decides the header's height: a declared slot
+   * always holds one xs control's block size (`RowActions reserve`), so an
+   * action that comes or goes (Mail's "Done all" once nothing is left to
+   * mark) never resizes the header and moves every row below it. Absent ⇒
+   * no slot and no reservation: the header is its label line.
    */
-  action?: ReactNode;
+  actionSlot?: { action: ReactNode };
   /**
    * What the header says about its section at rest
    * (`GroupedSectionsProps.sectionSummary`) — always visible, trailing the
@@ -245,7 +253,7 @@ export function DataViewGroupHeader({
   section,
   open,
   onClick,
-  action,
+  actionSlot,
   summary,
   className,
   rename,
@@ -276,13 +284,12 @@ export function DataViewGroupHeader({
       onClick={onClick}
       className={className}
       {...dataPart("dv.group-header")}
-      // This `null` test is the ONLY thing between a section and an empty
-      // `RowActions` — which is not nothing: the cluster is a flex item, so an
-      // empty one still spends the row's `gap`. Hence the contract that
-      // `headerActions` returns `null`, not a component that renders nothing:
-      // a component is an element, and an element is never `null`.
+      // No slot and no summary ⇒ no trailing cluster at all: an empty one is
+      // not nothing (a flex item spends the row's `gap`). A declared slot is
+      // drawn even while its action is `null` — its reserved box is what
+      // keeps the header's height independent of the action.
       actions={
-        action == null && summary == null ? undefined : (
+        actionSlot === undefined && summary == null ? undefined : (
           <>
             {summary == null ? null : (
               <Text
@@ -293,8 +300,12 @@ export function DataViewGroupHeader({
                 {summary}
               </Text>
             )}
-            {action == null ? null : (
-              <RowActions pin={null}>{action}</RowActions>
+            {actionSlot === undefined ? null : (
+              // `reserve={0}`: no inline room held at rest, but at least one
+              // xs control tall, with or without a button in it.
+              <RowActions pin={null} reserve={0}>
+                {actionSlot.action}
+              </RowActions>
             )}
           </>
         )

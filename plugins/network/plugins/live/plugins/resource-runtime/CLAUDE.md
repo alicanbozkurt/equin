@@ -627,6 +627,38 @@ All but the version are co-produced by the starter. A push drain mints
 - `lastNotifyAt` is the MOST RECENT notify (not `enqueuedAt`), refreshed before
   `mergePending`'s FULL-absorb / degrade early returns. Assumes autocommit loaders.
 
+## Overtaken drains: a push never ships a read a newer notify outdated
+
+`notBefore` covers the notifies a drain TOOK; a notify for the same tuple
+landing WHILE the drain reads merges into a new pending and may name a change
+the read missed (a write whose endpoint notified, then answered — the page has
+acked its prediction). Shipping that read showed the pre-write rows for one
+frame (Mail's "Done all" / Undo bounce, 2026-12-03).
+
+- **Rule** (`handOverOvertaken`): right before it would ship — no await
+  between the check and the send — a push drain whose read began before the
+  tuple's newer pending last merged (`FlightValue.readStartedAt`, co-produced
+  by the flight's starter like the etag; `drainMembershipScoped` stamps its own
+  before its first ctx load) folds its pending into the newer one
+  (`foldPending`: `mergePending`'s rules, ack attribution unioned, earliest
+  `enqueuedAt` / `changedAt` kept) and ships nothing: no snapshot write, no
+  frame, no D8 `held`, no cascade (a version minted before the load is left
+  unshipped, as when a span ends mid-drain). The newer pending's drain re-reads
+  both. All three push sites: `drainMembershipFull`, `drainMembershipScoped`,
+  the non-keyed drain in `drainPendings` (only when a value would ship).
+- **Tuple-wide, not per id**: a paged read stamps the row overlay per tuple
+  frame, so any frame of the tuple after a write's ack is taken as carrying
+  it.
+- **Liveness bound** (`OVERTAKEN_HOLD_MS` = 2 s): a change first held back at
+  `PendingNotify.overtakenSince` (the earliest across folds) ships once the
+  bound passed, overtaken or not — a tuple notified during every read still
+  delivers within the bound plus one read.
+- **Read frames are not held** (`sub-ack`, HTTP): a reader must be answered.
+  One reading across a write reports the version seen before its load, so the
+  write's push, at a higher version, replaces it when it lands.
+- Counted per key in `_debug.overtakenDrains` (`onOvertakenDrain` hook).
+  Pinned by `runtime-overtaken-drain.test.ts`.
+
 ## Read path: version short-circuit (bootEpoch), gate-after-dedup, per-tab subs
 
 - **Version short-circuit.**

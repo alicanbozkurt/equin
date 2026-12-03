@@ -641,8 +641,12 @@ sliced read still re-renders only when its slice moves):
   entity it is about (a conversation's: tasks-core's
   `writeConversationClose`), so a slow write holds no other entity's behind
   it.
-- Residual: a frame computed before the write but delivered after its ack
-  shows the old row until the write's own re-read lands.
+- "Received after the ack" holds as "carries the write" because the write's
+  notify lands before its endpoint answers and the runtime never ships a
+  push whose read a newer notify for the tuple overtook (resource-runtime,
+  *Overtaken drains*). Residual: a tuple overtaken on every read past the
+  runtime's 2 s hold bound, and a notify reaching the runtime only after the
+  endpoint answered (a late change-feed NOTIFY).
 
 ## Paged reads — key-range pages through `useLive`
 

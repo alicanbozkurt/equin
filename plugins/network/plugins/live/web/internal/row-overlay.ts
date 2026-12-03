@@ -21,11 +21,19 @@
 //   acked entry never masks a later change, and lingering is harmless; old
 //   acked entries are dropped past a small cap.
 //
-// Residual window: a frame the server computed before the write but that
-// reached the page after the ack shows the old row for one frame, until the
-// re-read the write's notify triggered lands. The external arm's notify runs
-// before the endpoint answers, so this needs a re-read in flight across the
-// write.
+// Why "received after the ack" means "carries the write": the external arm's
+// notify runs before the endpoint answers, and the resource runtime never
+// ships a push whose read a newer notify for its tuple overtook
+// (resource-runtime's `handOverOvertaken`) — a drain reading across the
+// write hands its change over to the write's own re-read instead of shipping
+// the pre-write rows (the Mail "Done all" / Undo one-frame bounce). Residual
+// windows: a tuple notified during every read for longer than the runtime's
+// hold bound (`OVERTAKEN_HOLD_MS`, 2 s) ships an overtaken read anyway; a
+// read frame (a sub-ack — a tuple first read, or re-read on reconnect) is
+// not held, so one read across the write shows the old row until the write's
+// push, at a higher version, lands; and a write whose
+// notify reaches the runtime only after its endpoint answered (a change-feed
+// NOTIFY delivered late) is not covered — its frames carry `ackTx`.
 //
 // Leaving a window. A window's filter is re-decided over the predicted row
 // on the columns the write changes ONLY (`columns`), three-valued: a clause on

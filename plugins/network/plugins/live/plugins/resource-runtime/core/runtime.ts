@@ -1389,6 +1389,14 @@ interface PendingNotify {
    * absorbs / drops it, scoped ∪ scoped unions it. Routed entries only.
    */
   unresolved?: Map<string, PendingReverse>;
+  /**
+   * `performance.now()` of the first time a change folded here was held back
+   * because a newer notify overtook its read (`handOverOvertaken`); carried,
+   * as the earliest, through every later fold. Absent while no drain of it was
+   * ever overtaken. Bounds how long overtakes may keep it off the wire
+   * (`OVERTAKEN_HOLD_MS`).
+   */
+  overtakenSince?: number;
 }
 
 /** One reverse route's changed values awaiting resolution on a pending. */
@@ -1438,6 +1446,14 @@ interface FlightValue {
   etag: string | undefined;
   watermark: string | undefined;
   ackTx: readonly string[] | undefined;
+  /**
+   * `performance.now()` just before the flight's body began reading — the
+   * fifth co-produced stamp: the STARTER's, adopted wholesale by every joiner,
+   * so it is never later than the value's first read. A drain compares it with
+   * the tuple's newer pending (`handOverOvertaken`): a notify merged after it
+   * may name a change this value missed.
+   */
+  readStartedAt: number;
 }
 
 /**
@@ -2366,6 +2382,14 @@ export interface ResourceRuntimeOptions {
    * `subShortCircuits`. server: optional metric hook; central / omitted: no-op.
    */
   onStaleFlightSupersede?: (key: string) => void;
+  /**
+   * Fired once per overtaken drain — a push drain whose read a newer notify for
+   * the same tuple overtook, so it handed its change over to that notify's
+   * pending instead of shipping a value the change may have missed (see
+   * `handOverOvertaken`). The runtime also keeps its own per-key counter,
+   * surfaced in the `_debug` payload as `overtakenDrains`. Observability only.
+   */
+  onOvertakenDrain?: (key: string) => void;
   /**
    * The build this process's code was built from, in the identity its
    * clients name in `build` for THIS host, for judging a contract mismatch: a
@@ -4742,7 +4766,9 @@ export function createResourceRuntime(
       // A scoped load bypasses the inflight entirely, so it can never join
       // anything and `notBefore` has nothing to refuse — ignored, not forgotten.
       const sink = { raw: undefined as unknown };
+      const readStartedAt = performance.now();
       return {
+        readStartedAt,
         value: await timedLoad(entry, params, ctx, sink),
         raw: sink.raw,
         etag: undefined,
@@ -4767,6 +4793,9 @@ export function createResourceRuntime(
     // only if captured before the loader's first read), then the loader. Runs
     // only in the STARTER's frame; joiners coalesce onto the resolved object.
     const load = async (signal?: AbortSignal): Promise<FlightValue> => {
+      // Before the watermark capture, which reads nothing the value is built
+      // from: a lower bound on the loader's first read.
+      const readStartedAt = performance.now();
       let watermark: string | undefined;
       if (opts.captureWatermark && readsDb(entry)) {
         try {
@@ -4787,6 +4816,7 @@ export function createResourceRuntime(
       return {
         value,
         raw: sink.raw,
+        readStartedAt,
         etag: seedEtag,
         // A value built on held followed rows (`HeldFollows`) ships no causal
         // floor: a commit before this capture may have moved them with its
@@ -5110,6 +5140,7 @@ export function createResourceRuntime(
     members: readonly PointBatchMember[],
   ): Promise<void> {
     pointBatchStatsOf(entry.key).runs++;
+    const readStartedAt = performance.now();
     let watermark: string | undefined;
     if (opts.captureWatermark && readsDb(entry)) {
       try {
@@ -5125,6 +5156,7 @@ export function createResourceRuntime(
       const value = await timedLoad(entry, first.params, undefined, sink);
       first.resolve({
         value,
+        readStartedAt,
         raw: sink.raw,
         etag: first.seedEtag,
         watermark: sink.heldFollows === true ? undefined : watermark,
@@ -5177,6 +5209,7 @@ export function createResourceRuntime(
         const value = await timedLoad(entry, m.params, undefined, own);
         m.resolve({
           value,
+          readStartedAt,
           raw: own.raw,
           etag: m.seedEtag,
           watermark: own.heldFollows === true ? undefined : watermark,
@@ -5187,6 +5220,7 @@ export function createResourceRuntime(
       const value = served[i]!;
       m.resolve({
         value,
+        readStartedAt,
         // `raw` serves D8's identity fast path, for a `revalidate` entry
         // only — which never batches (`pointBatchOf`).
         raw: value,
@@ -5835,6 +5869,120 @@ export function createResourceRuntime(
       for (const id of deleted) d.add(id);
     }
     mergeUnresolved(existing, unresolved);
+  }
+
+  // ── Overtaken drains: never ship a read a newer notify already outdated ──
+  //
+  // A drain takes its tuple's pending, reads, and ships. A notify for the same
+  // tuple that lands WHILE it reads merges into a NEW pending (the drain took
+  // the old one), and names a change the read may have missed: a write whose
+  // endpoint notified and answered meanwhile. Shipping that read would show
+  // the page the tuple as it was before the write, after the write's answer —
+  // for one frame, until the next drain (which the new pending guarantees)
+  // ships it again (the Mail "Done all" / Undo bounce, 2026-12-03). The
+  // `notBefore` floor does not cover it: it refuses flights older than the
+  // notifies a drain TOOK, not the ones that arrive after it took them.
+  //
+  // So right before it would ship (no await between this check and the
+  // send), a drain whose read began before the tuple's newer pending last
+  // merged hands its change over instead: folds its pending into the newer one
+  // and ships nothing — no snapshot write, no version, no frame, no cascade.
+  // The newer pending's drain re-reads both changes. Tuple-wide, not per id: a
+  // page treats any frame of a tuple received after a write's answer as
+  // carrying that write for every row of the tuple (`network/live`'s row
+  // overlay stamps frames per tuple), so an unrelated row's change shipped
+  // from a pre-write read would undo the write's prediction all the same.
+  //
+  // Liveness: a tuple notified during every one of its reads would never ship.
+  // A change held back by overtakes ships once `OVERTAKEN_HOLD_MS` passed since
+  // it was first held back (`PendingNotify.overtakenSince`, the earliest across
+  // folds), overtaken or not — so overtakes add at most that bound plus one
+  // read to a change's delivery. No flaw: a producer may notify a tuple faster
+  // than the tuple can be read; the bound is how long the runtime waits for a
+  // read no notify overtook before it ships the freshest it has.
+  //
+  // Read frames (a sub-ack, an HTTP body) are not held: a read REPORTS the
+  // version it observed before its load, so the newer pending's frame, at a
+  // higher version, replaces it on the page.
+  const OVERTAKEN_HOLD_MS = 2_000;
+  function handOverOvertaken(
+    entry: RegistryEntry,
+    taken: PendingNotify,
+    readStartedAt: number,
+  ): boolean {
+    const newer = entry.pendingNotifies.get(paramsKey(taken.params));
+    if (newer === undefined || newer.lastNotifyAt <= readStartedAt) {
+      return false;
+    }
+    const now = performance.now();
+    const since = taken.overtakenSince ?? now;
+    if (now - since >= OVERTAKEN_HOLD_MS) return false;
+    foldPending(newer, taken, since);
+    // Handed over, not lost: the newer pending carries the change, and ends
+    // applied or marks its tuple itself.
+    appliedPendings.add(taken);
+    overtakenDrains.set(entry.key, (overtakenDrains.get(entry.key) ?? 0) + 1);
+    opts.onOvertakenDrain?.(entry.key);
+    return true;
+  }
+  const overtakenDrains = new Map<string, number>();
+
+  // Fold a taken pending's change into the tuple's newer pending, as if every
+  // notify of `from` had merged into `into` (`mergePending`'s rules: FULL
+  // absorbs scope, scoped ∪ scoped unions ids, deleted ids and reverse
+  // routes; ack attribution always unions). Its first change and earliest
+  // source change win, so delivery latency still counts from the oldest.
+  function foldPending(
+    into: PendingNotify,
+    from: PendingNotify,
+    overtakenSince: number,
+  ): void {
+    if (from.sourceTxOverflow) {
+      into.sourceTxOverflow = true;
+      into.sourceTx = undefined;
+    } else {
+      unionSourceTx(into, from.sourceTx);
+    }
+    into.enqueuedAt = Math.min(into.enqueuedAt, from.enqueuedAt);
+    into.overtakenSince = Math.min(
+      into.overtakenSince ?? overtakenSince,
+      overtakenSince,
+    );
+    if (
+      from.changedAt !== undefined &&
+      (into.changedAt === undefined || from.changedAt < into.changedAt)
+    ) {
+      into.changedAt = from.changedAt;
+      into.heardAt = from.heardAt;
+    }
+    if (into.affected === null) return;
+    if (from.affected === null) {
+      into.affected = null;
+      into.deleted = undefined;
+      into.unresolved = undefined;
+      return;
+    }
+    for (const id of from.affected) into.affected.add(id);
+    if (from.deleted && from.deleted.size > 0) {
+      const d = (into.deleted ??= new Set<string>());
+      for (const id of from.deleted) d.add(id);
+    }
+    if (from.unresolved) {
+      const map = (into.unresolved ??= new Map());
+      for (const [routeId, u] of from.unresolved) {
+        const existing = map.get(routeId);
+        if (existing) {
+          for (const v of u.changed) existing.changed.add(v);
+          if (u.membership) existing.membership = true;
+        } else {
+          map.set(routeId, {
+            route: u.route,
+            changed: new Set(u.changed),
+            membership: u.membership,
+          });
+        }
+      }
+    }
   }
 
   // Union reverse routes awaiting resolution into a SCOPED pending, by route id.
@@ -8425,6 +8573,7 @@ export function createResourceRuntime(
     // seed instead, so a pre-commit value is never stamped with this pending's
     // claim (missed ack safe, false ack structurally impossible).
     let flightAckTx: readonly string[] | undefined;
+    let readStartedAt = 0;
     let valueComputed = false;
     if (needValue) {
       const seedAckTx = pendingAckTx(pendingEntry);
@@ -8436,6 +8585,7 @@ export function createResourceRuntime(
           value,
           watermark: flightWatermark,
           ackTx: flightAckTx,
+          readStartedAt,
         } = await pushOrigin(meter, entry.key, () =>
               getResourceValue(
                 entry,
@@ -8495,6 +8645,9 @@ export function createResourceRuntime(
     // snapshot and its subscribers with it (`snapshotOwner`).
     const owns = owner !== undefined && snapshotOwner(entry, pk) === owner;
     if (owns && subs.length > 0 && valueComputed) {
+      // A notify for this tuple overtook the read: hand the change over to it
+      // — the snapshot, which the frames are diffed against, stays as is.
+      if (handOverOvertaken(entry, pendingEntry, readStartedAt)) return;
       const hadSnapshot = entry.snapshots?.has(pk) ?? false;
       const { upserts, deletes, order } = diffKeyed(entry, pk, value); // seeds/replaces snapshot
       let frameChars: number;
@@ -8608,6 +8761,9 @@ export function createResourceRuntime(
     const prevUnproven = entry.unprovenBases?.has(pk) === true;
     const owner = snapshotOwner(entry, pk);
 
+    // Every read below (refill, window ids, backfill) is a ctx load or an ids
+    // query, none of which joins an older flight: they all begin after this.
+    const readStartedAt = performance.now();
     // Refill only the requested (op-I ∪ op-U) ids — a pure DELETE runs NO loader.
     let refillRows: unknown[] = [];
     if (requestedIds.size > 0) {
@@ -8832,6 +8988,9 @@ export function createResourceRuntime(
     // is dropped whole — no snapshot, no frame, no ack (whoever asked for one is
     // gone). Nothing cascades from a membership entry (D32).
     if (snapshotOwner(entry, pk) !== owner) return;
+    // A notify for this tuple overtook these reads: hand the change over to it
+    // (nothing below runs — the snapshot stays `prev`, no version, no frame).
+    if (handOverOvertaken(entry, pendingEntry, readStartedAt)) return;
     // A sub-ack may have seeded the snapshot (and set its base floor to its own
     // read's watermark) while this drain read, when there was none before. The
     // snapshot written here is still `prev` + this refill, so its floor is
@@ -9271,6 +9430,7 @@ export function createResourceRuntime(
       // the flight; a joined stale (pre-commit) flight resolves the STARTER's
       // seed instead — missed ack safe, false ack impossible.
       let flightAckTx: readonly string[] | undefined;
+      let readStartedAt = 0;
       let valueComputed = false;
       if (needValue) {
         const seedAckTx = pendingAckTx(pendingEntry);
@@ -9286,6 +9446,7 @@ export function createResourceRuntime(
             raw,
             watermark: flightWatermark,
             ackTx: flightAckTx,
+            readStartedAt,
           } = await pushOrigin(meter, entry.key, () =>
                 getResourceValue(
                   entry,
@@ -9348,6 +9509,21 @@ export function createResourceRuntime(
         ? compareHeld(entry, pk, value, raw)
         : { unchanged: false };
       const unchanged = compared.unchanged;
+      // A notify for this tuple overtook the read: hand the change over to it
+      // instead of shipping (no frame, no cascade — the newer pending's drain
+      // runs both). Only a value some holder would be sent: an unchanged one
+      // ships nothing but its ack, which a newer read only delays.
+      if (
+        !unchanged &&
+        valueComputed &&
+        (deferMint ? subscribersFor(entry.key, pk) : subs).length > 0 &&
+        handOverOvertaken(entry, pendingEntry, readStartedAt)
+      ) {
+        // A version minted with no frame — nobody is known to hold anything at
+        // it (as below). A deferred mint minted nothing: the held value stands.
+        if (!deferMint) entry.held.delete(pk);
+        continue;
+      }
       if (unchanged) {
         broadcastAckOnly(entry, pendingEntry);
       } else if (deferMint) {
@@ -11732,6 +11908,7 @@ export function createResourceRuntime(
       handoff: string;
       resumedSubs: number;
       staleFlightSupersedes: number;
+      overtakenDrains: number;
       replaySkips: number;
       ackOverflows: number;
       derivedSubs: number;
@@ -11886,6 +12063,10 @@ export function createResourceRuntime(
         // revert is still reachable under load — and is now refused instead of
         // broadcast under a fresh version.
         staleFlightSupersedes: staleFlightSupersedes.get(entry.key) ?? 0,
+        // Push drains held back because a newer notify for their tuple
+        // overtook their read (`handOverOvertaken`): each one a frame that
+        // would have shown the tuple as it was before a change already heard.
+        overtakenDrains: overtakenDrains.get(entry.key) ?? 0,
         // Boot catch-up rows this key's `{}` skipped as already reflected in
         // its L2 row (see `replayReflected`).
         replaySkips: replaySkips.get(entry.key) ?? 0,

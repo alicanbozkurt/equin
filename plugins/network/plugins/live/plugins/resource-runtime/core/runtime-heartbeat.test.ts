@@ -184,18 +184,19 @@ describe("heartbeat — pushStallMs", () => {
       slow.release();
       slow.block();
       await tick();
-      expect(h.pushesFor("slow")).toHaveLength(1); // pass 1 delivered
+      // Pass 1 was overtaken by the mid-pass notify, so it handed its change
+      // over to pass 2 instead of shipping (`handOverOvertaken`).
+      expect(h.pushesFor("slow")).toHaveLength(0);
 
       // Still one mutex hold, but its age is the current pass's, not the hold's.
       clock.advance(1_000);
       expect(probe.beat().pushStallMs).toBe(1_000);
 
-      // Pass 2 reads a value of its own (pass 1 resolved at release with 2 —
-      // an equal recompute would ship nothing).
+      // Pass 2 reads a value of its own and ships both changes.
       slow.setValue(3);
       slow.release();
       await tick();
-      expect(h.pushesFor("slow")).toHaveLength(2);
+      expect(h.pushesFor("slow")).toHaveLength(1);
       expect(probe.beat().pushStallMs).toBe(0);
     } finally {
       clock.restore();

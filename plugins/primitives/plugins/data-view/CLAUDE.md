@@ -871,10 +871,18 @@ per-section affordance (a `+`, a `⋯` menu) to `GroupedSections` (list).
 ### `headerActions` — one affordance, scoped to one section
 
 `headerActions?: (section) => ReactNode` renders in the header's trailing cluster
-(the nested table's `groupFoldAction`); `null` skips the wrapper.
+(the nested table's `groupFoldAction`); `null` for a section with nothing to
+offer right now.
 
-- It sits in a nested `<RowActions pin={null}>`, hover-revealed (the count stays
-  at rest).
+- It sits in a nested `<RowActions pin={null} reserve={0}>`, hover-revealed
+  (the count stays at rest).
+- **A view that declares it gives every header the same height.** The slot
+  (`DataViewGroupHeader`'s `actionSlot`) is drawn whenever the view declares
+  `headerActions`, its action `null` or not, and `reserve` holds it one xs
+  control tall — so an action that comes or goes (Mail's day Done all, gone
+  once nothing is left to mark) never resizes the header and jumps every row
+  below it. A view without `headerActions` has no slot: its headers are their
+  label line, as before.
 - **It acts on what the section draws** — `section.entries` — never on rows not
   loaded: nothing names a section's unloaded rows, so an action cannot reach a
   row the user never saw. An action over "everything in this group" is an
