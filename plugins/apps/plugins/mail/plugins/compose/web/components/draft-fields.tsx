@@ -443,20 +443,6 @@ export function EditorFooter({
         }}
       />
       <IconButton
-        icon={attachIcon}
-        label="Attach files"
-        onClick={() => picker.current?.click()}
-      />
-      {canSign ? (
-        <IconButton
-          icon={signatureIcon}
-          label="Add signature"
-          onClick={() => editor.update({ signature: true })}
-        />
-      ) : null}
-      <DocumentFieldModeSwitch mode={view[0]} onModeChange={view[1]} />
-      <Fill />
-      <IconButton
         icon={discardIcon}
         label="Discard draft"
         onClick={async () => {
@@ -474,6 +460,20 @@ export function EditorFooter({
           }
         }}
       />
+      <IconButton
+        icon={attachIcon}
+        label="Attach files"
+        onClick={() => picker.current?.click()}
+      />
+      {canSign ? (
+        <IconButton
+          icon={signatureIcon}
+          label="Add signature"
+          onClick={() => editor.update({ signature: true })}
+        />
+      ) : null}
+      <DocumentFieldModeSwitch mode={view[0]} onModeChange={view[1]} />
+      <Fill />
       <Button
         onClick={async () => {
           try {
