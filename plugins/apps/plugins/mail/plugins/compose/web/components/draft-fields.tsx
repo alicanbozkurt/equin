@@ -391,8 +391,9 @@ export function SendError({ editor }: { editor: Ready }): ReactNode {
 }
 
 /**
- * The footer every editor shares: Send, Attach (a file picker; files go up at
- * once and are kept with the draft), and Discard at the far end.
+ * The footer every editor shares: Attach (a file picker; files go up at
+ * once and are kept with the draft), Add signature and the Markdown | Rich
+ * switch at the start; Discard, then Send at the far end.
  */
 export function EditorFooter({
   editor,
@@ -402,7 +403,7 @@ export function EditorFooter({
   onDiscarded,
 }: {
   editor: Ready;
-  /** The editor view: its Markdown | Rich switch sits before Discard. */
+  /** The editor view: its Markdown | Rich switch sits after Attach. */
   view: EditorView;
   /** The account's signature: Add signature shows while it was removed from this message. */
   signature: SignatureRead;
@@ -427,19 +428,6 @@ export function EditorFooter({
   };
   return (
     <Line className="gap-2xs px-smd pt-xsm pb-smd">
-      <Button
-        onClick={async () => {
-          try {
-            await editor.send();
-            onSent();
-          } catch (err) {
-            fail("Not sent")(err);
-          }
-        }}
-      >
-        <Icon icon={sendIcon} />
-        Send
-      </Button>
       <input
         ref={picker}
         type="file"
@@ -466,8 +454,8 @@ export function EditorFooter({
           onClick={() => editor.update({ signature: true })}
         />
       ) : null}
-      <Fill />
       <DocumentFieldModeSwitch mode={view[0]} onModeChange={view[1]} />
+      <Fill />
       <IconButton
         icon={discardIcon}
         label="Discard draft"
@@ -486,6 +474,19 @@ export function EditorFooter({
           }
         }}
       />
+      <Button
+        onClick={async () => {
+          try {
+            await editor.send();
+            onSent();
+          } catch (err) {
+            fail("Not sent")(err);
+          }
+        }}
+      >
+        <Icon icon={sendIcon} />
+        Send
+      </Button>
     </Line>
   );
 }
