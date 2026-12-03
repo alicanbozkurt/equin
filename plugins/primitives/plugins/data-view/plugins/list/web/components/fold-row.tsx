@@ -30,6 +30,7 @@ import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import { foldLiftClass, foldLiftStyle } from "./fold-lift";
 import { OPEN_ROW_TOP } from "./open-row-top";
 import { FOLD_GROUP_ATTR } from "./use-fold-dismiss";
+import { useFoldMembers } from "./fold-members";
 
 const chevronIcon = symbol("chevron-right");
 // The value as a view of its own: the view, filtered to it.
@@ -67,6 +68,8 @@ export function FoldRow({
   leadForm,
   leadAlign,
   framed,
+  query,
+  listedElsewhere,
   renderMember,
 }: {
   entry: DataViewRowEntry<unknown>;
@@ -81,6 +84,12 @@ export function FoldRow({
   leadForm: "lead" | "icon";
   leadAlign: "center" | "start" | undefined;
   framed: boolean;
+  /** What the list's rows are a window of (`rowsQueryOf`): while it holds,
+   *  a member leaving the open group folds away (`useFoldMembers`). */
+  query: string;
+  /** Keys the list draws as rows of their own: a member moving there is
+   *  not leaving. */
+  listedElsewhere: ReadonlySet<string>;
   renderMember: (member: DataViewRowEntry<unknown>) => ReactNode;
 }): ReactNode {
   if (foldBy?.renderRow !== undefined && foldBy.renderSummary !== undefined) {
@@ -90,7 +99,8 @@ export function FoldRow({
   }
   const openAsView = foldBy?.openAsView;
   const actions = foldBy?.renderActions?.(group) ?? null;
-  const members = entry.children ?? [];
+  const members = entry.children ?? EMPTY_MEMBERS;
+  const folding = useFoldMembers(members, { open, query, listedElsewhere });
   const glyph = foldBy?.renderLeading?.(group) ?? (
     <DataViewIdentityGlyph identity={group.identity} />
   );
@@ -142,11 +152,20 @@ export function FoldRow({
       </Sticky>
       <FoldMotion open={open}>
         <Stack gap="none">
-          {members.map((member) => (
-            // A hairline above each member, edge to edge of the card.
-            <div key={member.key} className="border-t border-border/60">
-              <Inset l="lg">{renderMember(member)}</Inset>
-            </div>
+          {folding.drawn.map((member) => (
+            // Each member its own fold: one that leaves the group (marked
+            // done, a Done all) folds away in place, and what is below it
+            // — the card's end, the list under it — follows.
+            <FoldMotion
+              key={member.key}
+              open={!folding.leaving(member.key)}
+              onClosed={() => folding.gone(member.key)}
+            >
+              {/* A hairline above each member, edge to edge of the card. */}
+              <div className="border-t border-border/60">
+                <Inset l="lg">{renderMember(member)}</Inset>
+              </div>
+            </FoldMotion>
           ))}
           {openAsView && group.count.kind === "atLeast" ? (
             <div className="border-t border-border/60">
@@ -235,6 +254,8 @@ function DefaultFoldBody({
     </>
   );
 }
+
+const EMPTY_MEMBERS: readonly DataViewRowEntry<unknown>[] = [];
 
 /** Every member entry's key, in order, attached rows after their parent. */
 function memberKeys(entries: readonly DataViewRowEntry<unknown>[]): string[] {

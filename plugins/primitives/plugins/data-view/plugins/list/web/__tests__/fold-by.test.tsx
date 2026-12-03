@@ -326,4 +326,50 @@ describe("data-view list: fold by a field", () => {
     expect(drawn()).toContain("b");
     expect(drawn()).toContain("[news]");
   });
+  // A Done all on a bundle holding a pinned thread (or one member marked
+  // done): the fold row stays, so the section sees no row leave — the members
+  // it lost fold away inside it, still drawn (inert) while they go.
+  it("a member leaving an open fold row folds away inside it", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { rerender } = renderList({ expanded: { [code]: true } });
+    expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);
+    rerender({
+      expanded: { [code]: true },
+      rows: ROWS.filter((r) => r.id !== "c" && r.id !== "e"),
+    });
+    expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);
+    const fold = (key: string) =>
+      document
+        .querySelector(`[data-row-key="${key}"]`)!
+        .closest("[data-state]")!;
+    expect(fold("c").getAttribute("data-state")).toBe("closed");
+    expect(fold("e").getAttribute("data-state")).toBe("closed");
+    expect(fold("a").getAttribute("data-state")).toBe("open");
+  });
+
+  it("members dropped by a new query land as they are", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { rerender } = renderList({ expanded: { [code]: true } });
+    rerender({
+      expanded: { [code]: true },
+      rows: ROWS.filter((r) => r.id !== "a"),
+      state: { ...STATE, query: "c" },
+    });
+    expect(drawn()).not.toContain("a");
+  });
+  // Two quick Dones: the second leaver was the first one's anchor — both
+  // stay drawn, in their places, while they fold.
+  it("a member leaving after the one anchored to it keeps both folding", () => {
+    const code = foldGroupExpandKey("bundle", "code");
+    const { rerender } = renderList({ expanded: { [code]: true } });
+    rerender({
+      expanded: { [code]: true },
+      rows: ROWS.filter((r) => r.id !== "e"),
+    });
+    rerender({
+      expanded: { [code]: true },
+      rows: ROWS.filter((r) => r.id !== "e" && r.id !== "c"),
+    });
+    expect(drawn()).toEqual(["[code]", "a", "c", "e", "b", "[news]"]);
+  });
 });

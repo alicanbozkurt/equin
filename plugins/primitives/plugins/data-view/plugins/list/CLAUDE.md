@@ -217,7 +217,16 @@ scroller, anywhere but inside the open group; a control outside the list
 open (`use-fold-dismiss.ts`, the group's box marked `data-fold-group`); open, its members are drawn
 beneath it, indented, a hairline above each, folding with `FoldMotion` (no
 rank, no drag), ending in "Open <value> as a view" when `foldBy.openAsView`
-is given and the count is a lower bound. `foldBy.renderActions(group)` is its
+is given and the count is a lower bound. A member that LEAVES an open
+group while the fold row stays (one marked done, a Done all leaving a
+pinned member) folds away in place (`fold-members.ts`, `useFoldMembers`):
+the section's `useRowFold` sees no row leave — the fold row survived — so
+each member is its own `FoldMotion`, and one that left stays drawn closing
+until its fold-away runs (`FoldMotion.onClosed`), the card and the list
+under it following its height. Read as `useRowFold` reads a departure
+(`detectDeparture`, only while the list's `query` holds; a member now drawn
+as a row of the list is not leaving). A fold row whose members ALL leave
+leaves the section and folds out there. `foldBy.renderActions(group)` is its
 hover cluster (`Row`'s `actions`; a press on one never toggles the row). A
 fold row is no row to select, step to (j / k), rank or drop on. **An open
 fold row stays pinned** while its members scroll under it — at the same

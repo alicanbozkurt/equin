@@ -233,6 +233,12 @@ export interface FoldMotionProps extends ComponentProps<"div"> {
    */
   onOpened?: () => void;
   /**
+   * Called once a fold-away has run, as the box unmounts — so an owner
+   * keeping content drawn only for its fold-away (a row that left a list)
+   * can let it go. Not called for content that starts closed.
+   */
+  onClosed?: () => void;
+  /**
    * What the closed content is. `"disclosure"` (default): content a reader
    * opens — so a static render, which nothing can open, writes it into the
    * markup, hidden. `"state"`: one state of a flow the fold swaps between (a
@@ -259,11 +265,12 @@ export function FoldMotion({
   open,
   warm = false,
   onOpened,
+  onClosed,
   kind = "disclosure",
   children,
   ...props
 }: FoldMotionProps) {
-  const { ref, present } = useFoldMotion(open, onOpened);
+  const { ref, present } = useFoldMotion(open, onOpened, onClosed);
   // A static render (HTML for robots, never hydrated) has no click to open a
   // fold with, so a closed disclosure's content is written into the markup,
   // hidden. A closed state is not content: it is left out, as live.
@@ -322,9 +329,14 @@ export function FoldMotion({
  * `performance.now()` rather than the stale frame stamp. A slow mount delays
  * the motion instead of swallowing it.
  */
-function useFoldMotion(open: boolean, onOpened?: () => void) {
+function useFoldMotion(
+  open: boolean,
+  onOpened?: () => void,
+  onClosed?: () => void,
+) {
   const ref = useRef<HTMLDivElement>(null);
   const onOpenedRef = useLatestRef(onOpened);
+  const onClosedRef = useLatestRef(onClosed);
   /** The tween in flight, and the box it runs on. */
   const running = useRef<{ anim: Animation; el: HTMLElement } | null>(null);
   /** The box is pinned at a tween's first frame, waiting for its start. */
@@ -395,6 +407,7 @@ function useFoldMotion(open: boolean, onOpened?: () => void) {
           // Stays `running`: a reopen landing before the unmount must cancel
           // this held frame, and starts from it (height 0).
           setPresent(false);
+          onClosedRef.current?.();
           return;
         }
         running.current = null;
@@ -418,7 +431,7 @@ function useFoldMotion(open: boolean, onOpened?: () => void) {
     // A flip before the start re-runs this from the pinned frame; an unmount
     // drops the box with it.
     return startFold((startTime) => start(false, startTime));
-  }, [motion, onOpenedRef]);
+  }, [motion, onOpenedRef, onClosedRef]);
 
   return { ref, present };
 }

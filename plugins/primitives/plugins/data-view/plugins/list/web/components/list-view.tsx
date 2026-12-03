@@ -643,6 +643,19 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
     () => paintedSequence(sections),
     [sections],
   );
+  // Every entry the list draws: its rows, and each open fold row's members.
+  // A fold row's member moving to one of them is not leaving the list
+  // (`FoldRow`'s `listedElsewhere`): drawn there, it must not fold here too.
+  const listedRows = new Set(
+    sections.flatMap((section) =>
+      section.entries.flatMap((e) => [
+        e.key,
+        ...(e.foldGroup && foldOpen(e)
+          ? (e.children ?? []).map((m) => m.key)
+          : []),
+      ]),
+    ),
+  );
   // One row's detail toggle. Exclusive: opening it closes every other drawn
   // row whose detail is open, in the same batch (one write of the expand map).
   const toggleDetail = useEventCallback((key: string, open: boolean) => {
@@ -998,6 +1011,8 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
           }
           leadAlign={config.leadAlign}
           framed={frame === "section"}
+          query={foldQuery}
+          listedElsewhere={listedRows}
           renderMember={(member) => renderEntry(member, group, true)}
         />
       );

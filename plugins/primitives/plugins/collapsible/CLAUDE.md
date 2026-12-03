@@ -105,7 +105,10 @@ and role. Its props land on the moving box, so padding, borders and vertical
 margins go on a box INSIDE it; a sideways bleed (a negative inline margin) may
 sit on it. `onOpened` fires once an unfold has settled at full height — the
 moment the content's final layout is on screen, e.g. to scroll an action inside
-it into view (the website contact card brings its Send button up this way).
+it into view (the website contact card brings its Send button up this way). `onClosed`
+fires once a fold-away has run, as the box unmounts — for an owner keeping
+content drawn only for its fold-away (a member leaving an open fold row in
+the DataView list) to let it go.
 
 The tween caps `max-height` and its far end is the box's own size measured with
 the cap released, never `scrollHeight` — the same motion for a block, and the
