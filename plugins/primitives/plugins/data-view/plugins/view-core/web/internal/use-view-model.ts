@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ConfigDescriptor } from "@plugins/config_v2/core";
 import type { SealContributions } from "@plugins/framework/plugins/web-sdk/core";
 import type { VariantValue } from "@plugins/fields/plugins/variant/core";
@@ -178,6 +178,14 @@ export interface ViewModelOptions {
    * Pass a referentially-stable array: the instance list memoizes on it.
    */
   locked?: readonly LockedViewRow[];
+  /**
+   * Whether the view picked last on this device is what the surface opens on
+   * next time (default `true`). `false`: a pick lasts while the surface is
+   * mounted (and in its URL, when it has one), and a bare address always
+   * opens `defaultView` — for a surface with one home view the user returns
+   * to (Mail's Inbox).
+   */
+  rememberView?: boolean;
 }
 
 const NO_LOCKED: readonly LockedViewRow[] = [];
@@ -244,7 +252,13 @@ export function useViewModel<T extends ViewTypeMeta>(
   // derived straight from each entry's contributions — that is "what view-types
   // exist per source", not "default instances".
   const cfg = useViewsConfig(storageKey, descriptorMap, entries);
-  const active = useActiveViewId(storageKey);
+  const remembered = useActiveViewId(storageKey);
+  const [picked, setPicked] = useState<string | null>(null);
+  const mounted = useMemo(
+    () => ({ activeViewId: picked, setActiveView: setPicked }),
+    [picked],
+  );
+  const active = opts?.rememberView === false ? mounted : remembered;
   const surfaceDrafts = useSurfaceDrafts(storageKey);
   const url = opts?.activeViewUrl ?? null;
   const urlValue = url?.value;

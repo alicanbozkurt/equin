@@ -364,6 +364,7 @@ export function useDataViewModel(
   defaultView: string | undefined,
   pinnedView?: string,
   edits?: ViewEditsOptions,
+  rememberView?: boolean,
 ): ViewModel {
   // The active view lives in the enclosing pane's URL, under this surface's
   // own key (`;view.<storageKey>`) — so any number of DataViews in one pane
@@ -381,6 +382,7 @@ export function useDataViewModel(
       drafts: edits?.drafts === true,
       canonical: canonicalViewValue,
       activeViewUrl,
+      ...(rememberView !== undefined ? { rememberView } : {}),
       ...(edits?.locked !== undefined ? { locked: edits.locked } : {}),
     },
   );

@@ -202,6 +202,8 @@ A DataView inside a pane puts its active view in the pane URL under
 
 - **Which view shows**: pinned → URL (if authored) → device's last pick →
   `defaultView` → first (`resolveActiveId`). Unknown ids fall through.
+  `rememberView={false}` (`DataViewSwitcher`; view-core `rememberView`) drops
+  the device's last pick: a bare address opens `defaultView` (Mail's Inbox).
 - **The URL is derived** (view-core `activeViewUrlValue`): absent on the static
   default, the active id otherwise; stale ids are rewritten; every write replaces
   (no history entry). Selecting also writes the device store.

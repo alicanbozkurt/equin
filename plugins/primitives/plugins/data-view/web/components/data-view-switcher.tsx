@@ -56,6 +56,12 @@ interface DataViewSwitcherBaseProps<THostProps> {
   /** The host surface's own props, threaded verbatim to every source. */
   hostProps: THostProps;
   defaultView?: string;
+  /**
+   * `false`: open on `defaultView` every time, not on the view picked last on
+   * this device (a pick still lasts while mounted, and in the pane URL).
+   * Default `true` — view-core's `rememberView`.
+   */
+  rememberView?: boolean;
   /** The surface's density, forwarded to the shell exactly like `title` /
    *  `actions`. It is a property of the surface, so it applies whichever source
    *  the active view-instance binds to. */
@@ -174,6 +180,7 @@ function DataViewSwitcherWithLayouts<THostProps>(props: {
     defaultView,
     undefined,
     viewEditsOptions(props.props.viewEdits),
+    props.props.rememberView,
   );
 
   return (

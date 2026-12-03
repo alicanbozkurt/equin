@@ -247,6 +247,8 @@ export function MailScreen(): ReactNode {
           defaultSource={MAIL_THREADS_SOURCE}
           hostProps={hostProps}
           defaultView={MAIL_INBOX_VIEW.id}
+          // Mail opens on the Inbox, never on the last view picked here.
+          rememberView={false}
           viewEdits={{ mode: "draft", locked: lockedViews }}
           switcherForm="none"
           toolbar={mailToolbar}

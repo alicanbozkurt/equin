@@ -45,7 +45,11 @@ beforeEach(() => {
   storageKey = `view-url-test-${++keySeq}`;
 });
 
-function renderBound(initialUrl: string | undefined, defaultView?: string) {
+function renderBound(
+  initialUrl: string | undefined,
+  defaultView?: string,
+  rememberView?: boolean,
+) {
   const writes: Array<string | undefined> = [];
   const hook = renderHook(() => {
     const [value, setValue] = useState(initialUrl);
@@ -65,7 +69,10 @@ function renderBound(initialUrl: string | undefined, defaultView?: string) {
       entries,
       defaultView,
       undefined,
-      { activeViewUrl: url },
+      {
+        activeViewUrl: url,
+        ...(rememberView !== undefined ? { rememberView } : {}),
+      },
     );
     return { model, url: value };
   });
@@ -181,5 +188,33 @@ describe("useViewModel — the URL derived from the active view", () => {
     const restored = renderBound("gone");
     expect(restored.result.current.model.activeId).toBe("all");
     expect(restored.result.current.url).toBe("all");
+  });
+});
+
+describe("useViewModel — rememberView: false", () => {
+  it("opens a bare address on the default view, not the device's last pick", () => {
+    persist("failures");
+    const { result, writes } = renderBound(undefined, "all", false);
+    expect(result.current.model.activeId).toBe("all");
+    expect(writes).toEqual([]);
+  });
+
+  it("keeps a pick while mounted and in the URL, then forgets it", () => {
+    const first = renderBound(undefined, "all", false);
+    act(() => first.result.current.model.setActiveView("failures"));
+    expect(first.result.current.model.activeId).toBe("failures");
+    expect(first.result.current.url).toBe("failures");
+    first.unmount();
+
+    const second = renderBound(undefined, "all", false);
+    expect(second.result.current.model.activeId).toBe("all");
+    // A remembering host of the same surface was not written to either.
+    const third = renderBound(undefined, "all");
+    expect(third.result.current.model.activeId).toBe("all");
+  });
+
+  it("still opens the view the URL names", () => {
+    const { result } = renderBound("failures", "all", false);
+    expect(result.current.model.activeId).toBe("failures");
   });
 });
