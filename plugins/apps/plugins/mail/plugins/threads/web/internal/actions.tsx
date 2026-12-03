@@ -211,8 +211,8 @@ function primaryIcon(op: ReturnType<typeof primaryMailAction>) {
 
 /**
  * A thread's own actions, as the row's hover cluster and the reader's bar
- * draw them: Mark as read / unread (the reader), Lock / Unlock (the Inbox),
- * ⋯ — Pin / Unpin (the Inbox), Label, Delete (not in the trash) — and the
+ * draw them: Lock / Unlock (the Inbox), ⋯ — Mark as read / unread (the
+ * reader), Pin / Unpin (the Inbox), Label, Delete (not in the trash) — and the
  * primary action — Done in the inbox, Restore in the trash, Not spam in
  * spam, Move to Inbox elsewhere: an icon on a row, a labelled button ending
  * the reader's bar (the prototype's). A locked thread's Done is off.
@@ -249,19 +249,6 @@ export function ThreadActions({
     : undefined;
   return (
     <Line className="gap-2xs">
-      {place === "reader" ? (
-        <IconButton
-          icon={row.unread ? readIcon : unreadIcon}
-          label={row.unread ? "Mark as read" : "Mark as unread"}
-          onClick={() =>
-            run(
-              [row.id],
-              { kind: "read", unread: !row.unread },
-              { toast: false },
-            )
-          }
-        />
-      ) : null}
       {inInbox ? (
         <IconButton
           icon={lockIcon}
@@ -284,6 +271,20 @@ export function ThreadActions({
           }
         />
         <DropdownMenuContent align="end">
+          {place === "reader" ? (
+            <DropdownMenuItem
+              onClick={() =>
+                run(
+                  [row.id],
+                  { kind: "read", unread: !row.unread },
+                  { toast: false },
+                )
+              }
+            >
+              <Icon icon={row.unread ? readIcon : unreadIcon} />
+              {row.unread ? "Mark as read" : "Mark as unread"}
+            </DropdownMenuItem>
+          ) : null}
           {inInbox ? (
             <DropdownMenuItem onClick={() => mark(row.id, "pinned", !pinned)}>
               <Icon icon={pinIcon} active={pinned} />
