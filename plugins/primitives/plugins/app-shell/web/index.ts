@@ -7,6 +7,7 @@ export type {
   AppShellSidebarItem,
   AppShellSidebarNav,
   AppShellSidebarComponent,
+  SidebarRailForm,
   AppShellToolbarItem,
   AppShellToolbarAction,
   AppShellToolbarComponent,

@@ -85,21 +85,46 @@ export type AppShellSidebarNav = {
   badge?: React.ComponentType;
   trail?: React.ComponentType;
   component?: never;
+  /** A nav entry's rail form is its icon, drawn by the shell. */
+  rail?: never;
 } & (
   | { opens: SidebarNavTarget; onClick?: never }
   | { onClick: () => void; opens?: never }
 );
 
 /**
+ * How a custom sidebar region reads in the sidebar's ICON RAIL (the desktop
+ * sidebar of a surface under 800px wide: one glyph wide at rest, the full
+ * sidebar peeking open over the content on hover, focus or the toggle — see
+ * app-shell's CLAUDE.md, "The icon rail"). Required: a region the shell cannot
+ * shrink by itself must say what it is in 48px.
+ *
+ * - `"self"` — the `component` draws its own rail form: its rows are `Row
+ *   size="nav"`, tree rows or the tag picker (which already draw their glyph
+ *   alone in a rail) and its own chrome says how it reads there with the
+ *   `rail:` variant (`rail:hidden`, `rail:sr-only`, …). Claim it only once
+ *   the region was looked at in the rail (Mail's sidebar).
+ * - a component — drawn in the rail INSTEAD of `component` (which stays
+ *   mounted, hidden, so the peek swaps them with no remount).
+ * - `"icon"` — the starting point: the shell draws the region as its
+ *   contribution `icon`, a click peeking the full sidebar open. Honest but
+ *   bare — replace it with a real rail design.
+ */
+export type SidebarRailForm = "self" | "icon" | React.ComponentType;
+
+/**
  * A custom sidebar region — a whole section the shell cannot describe as one
  * nav row (a tree, a search box, a split launch control). `title`/`icon` still
- * label it in the layout editor. Build its rows from `SidebarMenu`, which
- * applies the sidebar's rail inset itself, so they align with nav entries.
+ * label it in the layout editor (and draw it in the rail under `rail: "icon"`).
+ * Build its rows from `SidebarMenu`, which applies the sidebar's rail inset
+ * itself, so they align with nav entries.
  */
 export type AppShellSidebarComponent = {
   title: string;
   icon: IconRef;
   component: React.ComponentType;
+  /** What it is in the icon rail — required, see {@link SidebarRailForm}. */
+  rail: SidebarRailForm;
   onClick?: never;
   opens?: never;
   badge?: never;
@@ -439,6 +464,9 @@ export function AppShellLayout({
   // rendered as <Framing/>; route it through renderIsolated (which unseals and
   // applies the error-boundary middleware). No contribution → inline default.
   const framingProps: SidebarFramingProps = {
+    // In the icon rail at rest the header form draws its launcher alone (its
+    // name is `rail:hidden`): one mount, so the peek never hides the focused
+    // element.
     header: hasBrand ? <AppShellBrand form="header" /> : undefined,
     sidebarContent,
     body,

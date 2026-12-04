@@ -38330,9 +38330,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 224 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 225 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×70
-              - `primitives` ×33
+              - `primitives` ×34
               - `conversations` ×26
               - `page` ×26
               - `debug` ×11
@@ -55722,8 +55722,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors:
           - `AppShell.Framing` ← `ui.sidebar-framing`
           - `AppShell.Brand` ← `apps-core.app-launcher`
-        - Uses: 38 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `primitives/css/ui-kit` ×14
+        - Uses: 39 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `primitives/css/ui-kit` ×15
           - `primitives/pane` ×5
           - `primitives/collapsible` ×3
           - `primitives/css/spacing` ×2
@@ -55751,6 +55751,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FramingContribution`
           - `SidebarFramingProps`
           - `SidebarNavTarget`
+          - `SidebarRailForm`
         - Exports (values):
           - `AppShell`
           - `AppShellBrand`
@@ -57896,8 +57897,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — `useIsPhone()`: a real phone, or a tab in Mobile view — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 30 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `primitives/overlay/popup-open` ×4
+            - Uses: 31 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `primitives/overlay/popup-open` ×5
               - `primitives/dom/gestures` ×3
               - `primitives/dom/element-size` ×2
               - `primitives/latest-ref` ×2
@@ -66215,6 +66216,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Inset`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.cn`
+              - `primitives/css/ui-kit.Separator`
               - `primitives/css/ui-kit.SidebarMenu`
               - `primitives/css/ui-kit.useInSidebarPanel`
               - `reorder/node-types.ReorderNodes`

@@ -50,12 +50,18 @@ export default {
       title: "Pages",
       icon: symbol("description"),
       component: PagesSidebar,
+      // The starting-point rail form (app-shell, "The icon rail"): replace it
+      // with this section's real rail design.
+      rail: "icon",
     }),
     Pages.Sidebar({
       id: "new-page",
       title: "New page",
       icon: symbol("add"),
       component: NewPageItem,
+      // The starting-point rail form (app-shell, "The icon rail"): replace it
+      // with this section's real rail design.
+      rail: "icon",
     }),
     PageDetail.HeaderTool({
       id: "add-icon",

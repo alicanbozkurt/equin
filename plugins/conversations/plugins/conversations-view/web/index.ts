@@ -11,6 +11,9 @@ export default {
       title: "Conversations",
       icon: symbol("chat-bubble"),
       component: ConversationsSidebar,
+      // The starting-point rail form (app-shell, "The icon rail"): replace it
+      // with this section's real rail design.
+      rail: "icon",
       // This section fills the sidebar column and scrolls internally; keep that
       // bound in reorder edit mode so it doesn't overflow onto sibling sections.
       fill: true,

@@ -17,7 +17,10 @@ import {
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { DropdownMenuItem } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  DropdownMenuItem,
+  Separator,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
   ResourceError,
@@ -145,10 +148,13 @@ function ReadySidebar({ viewModel }: { viewModel: ReadyViewModel }) {
     // header row — the active view shows as the highlighted row, its edits
     // as the row's dot): the views scroll, Compose and the account stay.
     <Stack gap="none" className={`${fillClasses("y")} text-sidebar-foreground`}>
-      <Inset l="smd" r="smd" y="smd" className={`${rigidClass()}`}>
+      {/* In the sidebar's icon rail (`rail:`, the prototype's 800px) Compose
+          is its pen, the rows their glyphs, the headings hairlines and the
+          account its avatar — the shell peeks the full sidebar on hover. */}
+      <Inset l="smd" r="smd" y="smd" className={`${rigidClass()} rail:px-xsm`}>
         <ComposeButton className="w-full" />
       </Inset>
-      <Scroll fill className="pr-smd pb-lg">
+      <Scroll fill className="pr-smd pb-lg rail:px-xsm">
         <Stack gap="none">
           <DataViewViewList
             surface={THREADS_VIEW}
@@ -160,7 +166,8 @@ function ReadySidebar({ viewModel }: { viewModel: ReadyViewModel }) {
           />
           <Row
             size="nav"
-            className="rounded-nav-row"
+            // The rail lists places to go; More is the full sidebar's.
+            className="rounded-nav-row rail:hidden"
             icon={<Icon icon={more ? collapseIcon : expandIcon} />}
             aria-expanded={more}
             onClick={toggleMore}
@@ -181,17 +188,7 @@ function ReadySidebar({ viewModel }: { viewModel: ReadyViewModel }) {
               />
             </>
           ) : null}
-          {/* The Labels heading. */}
-          <Line className="px-sidebar-row pt-lg pb-xs">
-            <Text
-              as="h2"
-              variant="caption"
-              tone="faint"
-              className="font-medium"
-            >
-              Labels
-            </Text>
-          </Line>
+          <SectionHeading>Labels</SectionHeading>
           <Labels mailboxes={mailboxes} viewModel={viewModel} />
         </Stack>
       </Scroll>
@@ -209,14 +206,19 @@ function noCount(): undefined {
   return undefined;
 }
 
-/** A sidebar section's heading (Bundles). */
+/** A sidebar section's heading (Bundles, Labels); in the icon rail, a hairline. */
 function SectionHeading({ children }: { children: string }) {
   return (
-    <Line className="px-sidebar-row pt-lg pb-xs">
-      <Text as="h2" variant="caption" tone="faint" className="font-medium">
-        {children}
-      </Text>
-    </Line>
+    <>
+      <Line className="px-sidebar-row pt-lg pb-xs rail:hidden">
+        <Text as="h2" variant="caption" tone="faint" className="font-medium">
+          {children}
+        </Text>
+      </Line>
+      <Inset y="sm" className="hidden rail:block">
+        <Separator />
+      </Inset>
+    </>
   );
 }
 
@@ -228,8 +230,9 @@ function AccountFooter() {
   if (status.data.kind === "none") return null;
   const address = status.data.address;
   return (
+    // In the icon rail, the avatar alone, centred on the rail's glyphs.
     <Line
-      className={`h-12 gap-smd px-sidebar-row pr-smd ${rigidClass()}`}
+      className={`h-12 gap-smd px-sidebar-row pr-smd ${rigidClass()} rail:px-smd`}
       title={address}
     >
       <Center
@@ -242,7 +245,7 @@ function AccountFooter() {
           {address.slice(0, 1).toUpperCase()}
         </Text>
       </Center>
-      <Text variant="caption" tone="faint" className="truncate">
+      <Text variant="caption" tone="faint" className="truncate rail:hidden">
         {address}
       </Text>
     </Line>

@@ -19,6 +19,58 @@ The row's geometry (height, padding, icon size, icon gap, label weight) and the
 panel width are the `ui/tokens/sidebar-metrics` theme tokens; the icon wears
 `--sidebar-icon` at rest and the row's text colour on hover / when active.
 
+## The icon rail: every sidebar has a narrow form
+
+On a desktop surface narrower than 800px (`SIDEBAR_RAIL_BELOW_PX`, ui-kit
+`components/sidebar-rail.ts`) the sidebar is an **icon rail**: one glyph wide
+(`--sidebar-width-icon`, 48px), and the full sidebar **peeks open over the
+content** — the gap stays a rail wide, so the content never moves. A phone
+keeps its drawer.
+
+- **Chosen by the sidebar's own surface width**, never the viewport: a
+  desktop-mode window or a split view is narrow on a wide screen. The resting
+  geometry is CSS — a container query on `SidebarProvider`'s box
+  (`@max-[800px]/sidebar-surface:`), so a narrow surface paints the rail from
+  its first frame; the provider's measured width (`sidebarFormFor`) only drives
+  the behaviour (the peek, the toggle). The two spellings of 800 are pinned
+  together by `sidebar-rail.test.ts`. Before this, a hand-narrowed desktop window got neither the
+  panel (hidden below `md` by viewport) nor the drawer (phones only): no sidebar.
+- **What opens the peek** (`useRailPeek`): hover (after 120ms; released 280ms
+  after leaving), keyboard focus inside, the toggle (and mod+b) — pinned until
+  toggled again, Escape, a press outside or a link followed in it. It **stays
+  open while a popup opened from inside is open or focused**: React's pointer
+  and focus events bubble through portals, so moving onto a row's menu is no
+  leave, and `PopupOpenScope` holds it too. A click's leftover focus does not
+  hold it (pointer modality).
+- **One tree, restyled, never remounted.** The sidebar's inner box is the
+  `nav-rail` container the `rail:` variant queries (`app.css`): narrower than
+  5rem — the rail at rest — rows draw their glyph alone; peeking, the box is
+  the full width and they draw in full. `SidebarMenu*` carry `rail:` twins of
+  shadcn's icon look. The sidebar root carries `data-rail="rest" | "peek"`; the
+  peek widens the container (`group-data-[rail=peek]:`), never the gap.
+- **Every framing** (`ui/sidebar-framing` flush / floating / inset) gets it:
+  it lives in ui-kit's `Sidebar`.
+- **The brand** is its `header` form throughout; in the rail its name is
+  `rail:hidden`, the launcher alone. The `"icon"` rail glyph is out of the tab
+  order: keyboard focus peeks the rail, which would hide a focused glyph.
+
+### Every custom region declares its rail form (`rail`, required)
+
+Nav entries (`AppShellSidebarNav`) collapse to their icon by themselves. A
+custom region (`AppShellSidebarComponent`) cannot be shrunk by the shell, so
+its `rail: SidebarRailForm` is **required** — a contribution without one does
+not type-check:
+
+| `rail` | Drawn in the rail |
+|---|---|
+| `"self"` | the `component` itself — its rows are `Row size="nav"`, tree rows, the tag picker (all draw their glyph alone under `rail:`), and its own chrome says how it reads there with `rail:` (`rail:hidden`, `rail:sr-only`, a heading's hairline). Claim it only after looking at the region in the rail. Mail's sidebar. |
+| a component | that component INSTEAD (the full one stays mounted, hidden, so the peek swaps them without a remount) |
+| `"icon"` | **the starting point**: the contribution's `icon` as a rail row whose click peeks the sidebar open. Honest, but a placeholder — replace it with a real design. |
+
+Regions still on `"icon"` (2026-12-04): Deploy (Sites, Servers), File explorer
+(Places, Storage), Pages (Search, Pages, New page, Trash), Agent manager
+(Conversations, Claude account). Find them with `rg 'rail: "icon"'`.
+
 ## The brand: one `AppShell.Brand`, never a `header` prop
 
 `AppShellLayout` takes no header. The top-left brand is the single
@@ -55,8 +107,8 @@ reads what is on screen rather than a per-app flag.
   - Slot contributors:
     - `AppShell.Framing` ← `ui.sidebar-framing`
     - `AppShell.Brand` ← `apps-core.app-launcher`
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×14
+  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×15
     - `primitives/pane` ×5
     - `primitives/collapsible` ×3
     - `primitives/css/spacing` ×2
@@ -84,6 +136,7 @@ reads what is on screen rather than a per-app flag.
     - `FramingContribution`
     - `SidebarFramingProps`
     - `SidebarNavTarget`
+    - `SidebarRailForm`
   - Exports (values):
     - `AppShell`
     - `AppShellBrand`

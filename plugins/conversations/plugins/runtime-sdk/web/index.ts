@@ -33,6 +33,9 @@ export default {
       title: "Claude account",
       icon: symbol("person"),
       component: ClaudeAccountFoot,
+      // The starting-point rail form (app-shell, "The icon rail"): replace it
+      // with this section's real rail design.
+      rail: "icon",
     }),
     ConfigV2.WebRegister({ descriptor: autoResumeConfig }),
     ConfigV2.WebRegister({ descriptor: contextNudgeConfig }),

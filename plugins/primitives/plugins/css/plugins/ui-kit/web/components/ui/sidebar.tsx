@@ -24,6 +24,14 @@ import {
   TooltipTrigger,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/ui/tooltip";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import { PopupOpenScope } from "@plugins/primitives/plugins/overlay/plugins/popup-open/web";
+import {
+  sidebarFormFor,
+  useRailPeek,
+  type RailPeek,
+  type SidebarForm,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sidebar-rail";
 import { onLinkFollowed } from "@plugins/primitives/plugins/link-gesture/web";
 import {
   useSurfaceShortcuts,
@@ -60,6 +68,22 @@ const SIDEBAR_KEYBOARD_SHORTCUT = "mod+b";
 
 type SidebarContextProps = {
   state: "expanded" | "collapsed";
+  /**
+   * What the desktop sidebar is drawn as (`sidebar-rail.ts`): the full
+   * `panel`, or an icon `rail` (its surface under 800px wide) whose full
+   * sidebar peeks open over the content. Not read on a phone (the drawer).
+   */
+  form: SidebarForm;
+  /** The rail's peek — `open` false whenever the form is the panel. */
+  rail: Pick<
+    RailPeek,
+    | "open"
+    | "peekNow"
+    | "close"
+    | "setPopupHeld"
+    | "containerProps"
+    | "triggerProps"
+  >;
   open: boolean;
   setOpen: (open: boolean) => void;
   openMobile: boolean;
@@ -106,6 +130,13 @@ function SidebarProvider({
 }) {
   const isMobile = useIsPhone();
   const [openMobile, setOpenMobile] = React.useState(false);
+  // The rail is chosen by the room this sidebar's own surface has, never by
+  // the viewport: a desktop window or a split view narrows the surface alone.
+  const [measureRef, measuredForm] = useElementSize((size) =>
+    sidebarFormFor(size.width),
+  );
+  const form: SidebarForm = isMobile ? "panel" : measuredForm;
+  const railPeek = useRailPeek(form === "rail");
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -127,9 +158,14 @@ function SidebarProvider({
   );
 
   // Helper to toggle the sidebar.
+  // In the rail form the toggle peeks the full sidebar open (and shut): the
+  // rail itself is always drawn, whatever the panel's own open state.
+  const railToggle = railPeek.toggle;
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
-  }, [isMobile, setOpen, setOpenMobile]);
+    if (isMobile) return setOpenMobile((open) => !open);
+    if (form === "rail") return railToggle();
+    return setOpen((open) => !open);
+  }, [isMobile, form, railToggle, setOpen, setOpenMobile]);
 
   // Adds a keyboard shortcut to toggle the sidebar. Registered per surface, so
   // it fires only in the focused one: every open tab keeps its app shell
@@ -153,9 +189,30 @@ function SidebarProvider({
   // This makes it easier to style the sidebar with Tailwind classes.
   const state = open ? "expanded" : "collapsed";
 
+  const {
+    open: railOpen,
+    peekNow,
+    close,
+    setPopupHeld,
+    containerProps,
+    triggerProps,
+  } = railPeek;
+  const rail = React.useMemo(
+    () => ({
+      open: railOpen,
+      peekNow,
+      close,
+      setPopupHeld,
+      containerProps,
+      triggerProps,
+    }),
+    [railOpen, peekNow, close, setPopupHeld, containerProps, triggerProps],
+  );
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
       state,
+      form,
+      rail,
       open,
       setOpen,
       isMobile,
@@ -163,7 +220,17 @@ function SidebarProvider({
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [
+      state,
+      form,
+      rail,
+      open,
+      setOpen,
+      isMobile,
+      openMobile,
+      setOpenMobile,
+      toggleSidebar,
+    ],
   );
 
   return (
@@ -178,10 +245,14 @@ function SidebarProvider({
           } as React.CSSProperties
         }
         className={cn(
-          "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar",
+          // The surface the rail form is chosen by (`sidebar-surface`): its
+          // geometry is a container query on this box, so the first paint of
+          // a narrow surface is already the rail (sidebar-rail.ts).
+          "group/sidebar-wrapper @container/sidebar-surface flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar",
           className,
         )}
         {...props}
+        ref={measureRef}
       >
         {children}
       </div>
@@ -202,7 +273,8 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, form, rail } =
+    useSidebar();
   // The phone drawer closes on Back, as an Android navigation drawer does.
   useClaimBack(collapsible !== "none" && isMobile && openMobile, () =>
     setOpenMobile(false),
@@ -263,11 +335,23 @@ function Sidebar({
     );
   }
 
+  // The rail (`sidebar-rail.ts`). Its GEOMETRY is CSS, a container query on
+  // the provider's box (`@max-[800px]/sidebar-surface:` below — the literal
+  // of SIDEBAR_RAIL_BELOW_PX, pinned by sidebar-rail.test.ts): at rest the gap
+  // and the container are a glyph wide, whatever the panel's own open state,
+  // so a narrow surface paints the rail from its first frame. Rows draw their
+  // glyph alone through `rail:` (the inner box is the `nav-rail` container).
+  // JS only adds the PEEK (`data-rail="peek"`: the container widens over the
+  // content while the gap stays a rail wide) and the behaviour — never the
+  // resting geometry, which a late measurement would move after paint.
+  const isRail = form === "rail";
+  const railRest = isRail && !rail.open;
   return (
     <div
-      className="group peer hidden text-sidebar-foreground md:block"
+      className="group peer block text-sidebar-foreground"
       data-state={state}
-      data-collapsible={state === "collapsed" ? collapsible : ""}
+      data-collapsible={!isRail && state === "collapsed" ? collapsible : ""}
+      data-rail={isRail ? (railRest ? "rest" : "peek") : undefined}
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
@@ -280,8 +364,8 @@ function Sidebar({
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
+            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))] @max-[800px]/sidebar-surface:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]!"
+            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) @max-[800px]/sidebar-surface:w-(--sidebar-width-icon)!",
         )}
       />
       {/*
@@ -299,27 +383,72 @@ function Sidebar({
         data-slot="sidebar-container"
         data-side={side}
         className={cn(
-          "fixed inset-y-0 z-nav hidden h-full w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
+          "fixed inset-y-0 z-nav flex h-full w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
+          // Peeking, the full sidebar stands over the content: lifted, and
+          // above the content's own sticky chrome (a pane header or a list's
+          // band is `z-nav` too, and later in the tree). On the whole rail,
+          // not only the peek, so it stays on top while it closes.
+          "group-data-[rail=peek]:shadow-lg @max-[800px]/sidebar-surface:z-overlay @max-[800px]/sidebar-surface:data-[side=left]:left-0! @max-[800px]/sidebar-surface:data-[side=right]:right-0!",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
-            ? "p-sm group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+            ? "p-sm group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)] @max-[800px]/sidebar-surface:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]!"
+            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) @max-[800px]/sidebar-surface:w-(--sidebar-width-icon)! group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          // Peeking: the full sidebar, over the content.
+          "group-data-[rail=peek]:w-(--sidebar-width)!",
           className,
         )}
-        {...props}
+        // The peek's handlers merged with the caller's: neither replaces
+        // the other.
+        {...mergeProps<"div">(props, isRail ? rail.containerProps : {})}
       >
+        {/* The `nav-rail` container every `rail:` style queries: narrower
+            than a rail is wide, its rows draw their glyph alone (the rail at
+            rest); peeking, it is the full width and they draw in full —
+            one tree, restyled, never remounted. */}
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:inset-ring group-data-[variant=floating]:inset-ring-sidebar-border"
+          className="@container/nav-rail flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:inset-ring group-data-[variant=floating]:inset-ring-sidebar-border"
+          ref={(el) =>
+            el && isRail ? onLinkFollowed(el, rail.close) : undefined
+          }
         >
           <InSidebarPanelContext.Provider value>
-            {children}
+            {/* Always the same element tree, whatever the form, so crossing
+                the threshold never remounts the sidebar's content. */}
+            <PopupOpenScope>
+              {(popupOpen) => (
+                <>
+                  {isRail ? (
+                    <ReportPopupHeld
+                      held={popupOpen}
+                      report={rail.setPopupHeld}
+                    />
+                  ) : null}
+                  {children}
+                </>
+              )}
+            </PopupOpenScope>
           </InSidebarPanelContext.Provider>
         </div>
       </div>
     </div>
   );
+}
+
+/** Hands the rail whether a popup opened from inside it is open. */
+function ReportPopupHeld({
+  held,
+  report,
+}: {
+  held: boolean;
+  report: (held: boolean) => void;
+}) {
+  React.useEffect(() => {
+    report(held);
+    return () => report(false);
+  }, [held, report]);
+  return null;
 }
 
 /**
@@ -369,9 +498,10 @@ function SidebarTrigger({
    */
   icons?: SidebarToggleIcons;
 }) {
-  const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
+  const { toggleSidebar, isMobile, open, openMobile, form, rail } =
+    useSidebar();
   // The icon names what a click will do, from the same state toggleSidebar flips.
-  const isOpen = isMobile ? openMobile : open;
+  const isOpen = isMobile ? openMobile : form === "rail" ? rail.open : open;
   if (sameGlyph(icons.open, icons.closed)) {
     throw new Error(
       `SidebarTrigger: the open and closed glyphs are both "${icons.open.icon.name}" in the same fill — the toggle must show which state the sidebar is in.`,
@@ -390,6 +520,7 @@ function SidebarTrigger({
         onClick?.(event);
         toggleSidebar();
       }}
+      {...(form === "rail" && !isMobile ? rail.triggerProps : {})}
       {...props}
     >
       <Icon icon={glyph.icon} active={glyph.active} />
@@ -429,7 +560,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
       data-slot="sidebar-inset"
       // eslint-disable-next-line spacing/no-adhoc-spacing -- KEPT: variant-conditional inset margins (m-2/ml-0/ml-2) detach the main area as a floating card from its peer sidebar; the owning container is the shadcn SidebarProvider wrapper and the margin only applies for the `inset` variant, so no container-owned spelling exists
       className={cn(
-        "relative flex w-full flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
+        "relative flex w-full flex-1 flex-col bg-background peer-data-[variant=inset]:m-2 peer-data-[variant=inset]:ml-0 peer-data-[variant=inset]:rounded-xl peer-data-[variant=inset]:shadow-sm peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2 peer-data-[variant=inset]:@max-[800px]/sidebar-surface:ml-2",
         className,
       )}
       {...props}
@@ -493,7 +624,7 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="sidebar-content"
       data-sidebar="content"
       className={cn(
-        "part-reset hide-scrollbar flex min-h-0 flex-1 flex-col gap-none overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        "part-reset hide-scrollbar flex min-h-0 flex-1 flex-col gap-none overflow-auto group-data-[collapsible=icon]:overflow-hidden rail:overflow-hidden",
         className,
       )}
       {...props}
@@ -523,7 +654,7 @@ function SidebarGroupLabel({
       {
         // eslint-disable-next-line spacing/no-adhoc-spacing -- KEPT: -mt-8 only in icon-collapsed mode pulls the h-8 label out of flow (animated via transition-[margin]) so the rail closes up; variant-conditional on a group data attribute, not expressible as container gap/padding
         className: cn(
-          "flex h-8 shrink-0 items-center rounded-md px-sm text-label text-sidebar-foreground/70 transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-ring [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-8 shrink-0 items-center rounded-md px-sm text-label text-sidebar-foreground/70 transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 rail:-mt-8 rail:opacity-0 focus-ring [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
       },
@@ -547,7 +678,7 @@ function SidebarGroupAction({
     props: mergeProps<"button">(
       {
         className: cn(
-          "absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-none text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
+          "absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-none text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden rail:hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
       },
@@ -606,7 +737,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button group/menu-button flex w-full items-center gap-sidebar-icon overflow-hidden rounded-md px-sidebar-row py-sm text-left transition-[width,height,padding] [[data-sidebar=menu-item]:has([data-sidebar=menu-action])_&]:pr-2xl group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-sm! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-sidebar-icon [&_svg]:shrink-0 [&>span:last-child]:truncate",
+  "peer/menu-button group/menu-button flex w-full items-center gap-sidebar-icon overflow-hidden rounded-md px-sidebar-row py-sm text-left transition-[width,height,padding] [[data-sidebar=menu-item]:has([data-sidebar=menu-action])_&]:pr-2xl group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-sm! rail:size-8! rail:p-sm! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-sidebar-icon [&_svg]:shrink-0 [&>span:last-child]:truncate",
   {
     variants: {
       variant: {
@@ -617,7 +748,7 @@ const sidebarMenuButtonVariants = cva(
       size: {
         default: "h-sidebar-row text-label",
         sm: "h-7 text-caption",
-        lg: "h-12 text-body group-data-[collapsible=icon]:p-none!",
+        lg: "h-12 text-body group-data-[collapsible=icon]:p-none! rail:p-none!",
       },
     },
     defaultVariants: {
@@ -699,7 +830,7 @@ function SidebarMenuAction({
     props: mergeProps<"button">(
       {
         className: cn(
-          "absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-none text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
+          "absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-none text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden rail:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
       },
@@ -722,7 +853,7 @@ function SidebarMenuBadge({
       data-slot="sidebar-menu-badge"
       data-sidebar="menu-badge"
       className={cn(
-        "pointer-events-none absolute right-1 flex h-5 min-w-5 items-center justify-center rounded-md px-xs text-caption font-medium text-sidebar-foreground tabular-nums select-none group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 peer-data-active/menu-button:text-sidebar-accent-foreground",
+        "pointer-events-none absolute right-1 flex h-5 min-w-5 items-center justify-center rounded-md px-xs text-caption font-medium text-sidebar-foreground tabular-nums select-none group-data-[collapsible=icon]:hidden rail:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 peer-data-active/menu-button:text-sidebar-accent-foreground",
         className,
       )}
       {...props}
@@ -775,7 +906,7 @@ function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
       data-sidebar="menu-sub"
       // eslint-disable-next-line spacing/no-adhoc-spacing -- KEPT: mx-3.5 indents the sub-list (and its border-l) under the parent row's icon; the parent is the shared SidebarMenuItem li, which cannot carry padding for only the rows that hold a sub-list
       className={cn(
-        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-xs border-l border-sidebar-border px-sm py-2xs group-data-[collapsible=icon]:hidden",
+        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-xs border-l border-sidebar-border px-sm py-2xs group-data-[collapsible=icon]:hidden rail:hidden",
         className,
       )}
       {...props}
@@ -813,7 +944,7 @@ function SidebarMenuSubButton({
     props: mergeProps<"a">(
       {
         className: cn(
-          "flex h-7 min-w-0 -translate-x-px items-center gap-sm overflow-hidden rounded-md px-sm text-sidebar-foreground group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-body data-[size=sm]:text-caption data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
+          "flex h-7 min-w-0 -translate-x-px items-center gap-sm overflow-hidden rounded-md px-sm text-sidebar-foreground group-data-[collapsible=icon]:hidden rail:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-body data-[size=sm]:text-caption data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
           className,
         ),
       },

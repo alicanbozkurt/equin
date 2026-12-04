@@ -17,6 +17,9 @@ export default {
       title: "Trash",
       icon: symbol("delete"),
       component: PagesTrash,
+      // The starting-point rail form (app-shell, "The icon rail"): replace it
+      // with this section's real rail design.
+      rail: "icon",
     }),
     TrashItemActions({
       id: "restore",

@@ -25,12 +25,18 @@ export default {
       title: "Places",
       icon: symbol("folder-special"),
       component: PlacesSidebar,
+      // The starting-point rail form (app-shell, "The icon rail"): replace it
+      // with this section's real rail design.
+      rail: "icon",
     }),
     FileExplorer.Sidebar({
       id: "storage",
       title: "Storage",
       icon: symbol("hard-drive"),
       component: StorageMeter,
+      // The starting-point rail form (app-shell, "The icon rail"): replace it
+      // with this section's real rail design.
+      rail: "icon",
     }),
     ...placeContributions,
     ConfigV2.WebRegister({ descriptor: placesConfig }),
